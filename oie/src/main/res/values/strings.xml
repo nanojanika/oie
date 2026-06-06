@@ -1,3 +1,11 @@
 <resources>
-    <string name="app_name">Oie Info</string>
+    <string name="app_name">Õietolm</string>
+    <string name="loading">Laen andmeid…</string>
+    <string name="error_title">Andmete laadimine ebaõnnestus</string>
+    <string name="retry">Proovi uuesti</string>
+    <string name="refresh">Uuenda andmeid</string>
+    <string name="season_title">Õietolmu hooaeg</string>
+    <string name="season_subtitle">Ohuseire.ee • jaam 23</string>
+    <string name="measured_prefix">Mõõdetud: </string>
+    <string name="unit">tk/m³</string>
 </resources>
