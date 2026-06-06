@@ -26,10 +26,17 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
     private val _selectedPreset = MutableStateFlow(DateRangePreset.DAYS_30)
     val selectedPreset: StateFlow<DateRangePreset> = _selectedPreset
 
+    private var extraChildEntries: List<DiaryEntry> = emptyList()
+
     init { loadCorrelation() }
 
     fun selectPreset(preset: DateRangePreset) {
         _selectedPreset.value = preset
+        loadCorrelation()
+    }
+
+    fun setChildEntries(entries: List<DiaryEntry>) {
+        extraChildEntries = entries
         loadCorrelation()
     }
 
@@ -41,7 +48,13 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
                 val range  = preset.toRange()
                 val (startIso, endIso) = rangeToIso(range)
 
-                val entries = dao.getEntriesInRange(startIso, endIso)
+                val ownEntries = dao.getEntriesInRange(startIso, endIso)
+
+                val childEntries = extraChildEntries.filter {
+                    it.date in startIso..endIso
+                }
+                val entries = ownEntries + childEntries
+
                 if (entries.isEmpty()) {
                     _uiState.value = CorrelationUiState.Empty
                     return@launch

@@ -48,9 +48,18 @@ fun CorrelationStrength.color(): Color = when (this) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CorrelationSectionContent(viewModel: CorrelationViewModel) {
+fun CorrelationSectionContent(
+    viewModel:    CorrelationViewModel,
+    syncViewModel: SyncViewModel? = null
+) {
     val uiState        by viewModel.uiState.collectAsState()
     val selectedPreset by viewModel.selectedPreset.collectAsState()
+
+    if (syncViewModel != null) {
+        val selectedChildUids by syncViewModel.selectedChildUids.collectAsState()
+        val childEntries = syncViewModel.selectedChildEntries()
+        viewModel.setChildEntries(childEntries)
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
 
@@ -62,10 +71,14 @@ fun CorrelationSectionContent(viewModel: CorrelationViewModel) {
                     fontWeight = FontWeight.Bold
                 )
             },
-            colors = TopAppBarDefaults.topAppBarColors(
+            colors = TopAppBarDefaults.smallTopAppBarColors(
                 containerColor = MaterialTheme.colorScheme.surface
             )
         )
+
+        if (syncViewModel != null) {
+            ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
+        }
 
         Row(
             modifier = Modifier

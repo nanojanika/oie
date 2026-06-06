@@ -72,4 +72,25 @@ interface DiaryDao {
         WHERE de.date BETWEEN :start AND :end
     """)
     suspend fun getAllergensInRange(start: String, end: String): List<AllergenEntry>
+
+    @Insert
+    suspend fun insertQuickMark(mark: QuickMark): Long
+
+    @Delete
+    suspend fun deleteQuickMark(mark: QuickMark)
+
+    @Query("SELECT * FROM quick_marks WHERE date = :date ORDER BY created_at ASC")
+    suspend fun getQuickMarksForDate(date: String): List<QuickMark>
+
+    @Query("SELECT * FROM quick_marks WHERE date LIKE :yearMonth || '%' ORDER BY date ASC, created_at ASC")
+    suspend fun getQuickMarksForMonth(yearMonth: String): List<QuickMark>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCustomIcon(icon: CustomIcon): Long
+
+    @Query("SELECT * FROM custom_icons ORDER BY id ASC")
+    fun getAllCustomIcons(): Flow<List<CustomIcon>>
+
+    @Query("SELECT * FROM custom_icons ORDER BY id ASC")
+    suspend fun getAllCustomIconsOnce(): List<CustomIcon>
 }

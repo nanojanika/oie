@@ -52,8 +52,7 @@ fun SymptomPicker(
         )
 
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement   = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             allSymptoms.forEach { symptom ->
                 val isSelected = symptom.id in selectedSymptoms

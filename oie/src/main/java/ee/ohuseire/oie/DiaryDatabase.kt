@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 class DiaryConverters {
@@ -17,8 +18,15 @@ class DiaryConverters {
 }
 
 @Database(
-    entities  = [DiaryEntry::class, SymptomRecord::class, DiarySymptom::class, AllergenEntry::class],
-    version   = 1,
+    entities  = [
+        DiaryEntry::class,
+        SymptomRecord::class,
+        DiarySymptom::class,
+        AllergenEntry::class,
+        QuickMark::class,
+        CustomIcon::class
+    ],
+    version   = 2,
     exportSchema = false
 )
 @TypeConverters(DiaryConverters::class)
@@ -40,8 +48,36 @@ abstract class DiaryDatabase : RoomDatabase() {
                 DiaryDatabase::class.java,
                 "oie_diary.db"
             )
+            .addMigrations(MIGRATION_1_2)
             .addCallback(PrepopulateCallback())
+            .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS quick_marks (
+                        id          INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        date        TEXT    NOT NULL,
+                        time_slot   TEXT    NOT NULL,
+                        hour        INTEGER,
+                        icon        TEXT    NOT NULL,
+                        created_at  INTEGER NOT NULL
+                    )
+                """.trimIndent())
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS custom_icons (
+                        id   INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        icon TEXT    NOT NULL
+                    )
+                """.trimIndent())
+
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_custom_icons_icon ON custom_icons (icon)"
+                )
+            }
+        }
 
         private val PREDEFINED_SYMPTOMS = listOf(
             "Aevastamine"    to "🤧",

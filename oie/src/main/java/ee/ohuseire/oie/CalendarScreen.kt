@@ -43,7 +43,10 @@ import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CalendarSectionContent(viewModel: CalendarViewModel) {
+fun CalendarSectionContent(
+    viewModel:   CalendarViewModel,
+    syncViewModel: SyncViewModel? = null
+) {
     val calendarState by viewModel.calendarState.collectAsState()
     val selectedDay   by viewModel.selectedDay.collectAsState()
 
@@ -57,7 +60,7 @@ fun CalendarSectionContent(viewModel: CalendarViewModel) {
                     fontWeight = FontWeight.Bold
                 )
             },
-            colors = TopAppBarDefaults.topAppBarColors(
+            colors = TopAppBarDefaults.smallTopAppBarColors(
                 containerColor = MaterialTheme.colorScheme.surface
             )
         )
@@ -77,6 +80,10 @@ fun CalendarSectionContent(viewModel: CalendarViewModel) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (syncViewModel != null) {
+                    ParentCalendarOverlay(syncViewModel = syncViewModel)
+                }
+
                 CalendarGrid(
                     state     = state,
                     onPrev    = { viewModel.navigateMonth(-1) },
@@ -199,7 +206,37 @@ private fun DayCell(
                         DotIndicator(color = MaterialTheme.colorScheme.primary)
                     }
                 }
+                if (day.quickMarkIcons.isNotEmpty()) {
+                    QuickMarkCellRow(icons = day.quickMarkIcons)
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun QuickMarkCellRow(icons: List<String>) {
+    val visible  = icons.take(2)
+    val overflow = icons.size - visible.size
+
+    Row(
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment     = Alignment.CenterVertically
+    ) {
+        visible.forEach { emoji ->
+            Text(
+                text     = emoji,
+                fontSize = 8.sp,
+                modifier = Modifier.padding(horizontal = 0.5.dp)
+            )
+        }
+        if (overflow > 0) {
+            Text(
+                text      = "+$overflow",
+                fontSize  = 7.sp,
+                color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }

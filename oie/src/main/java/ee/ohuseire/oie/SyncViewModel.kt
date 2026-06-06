@@ -1,0 +1,75 @@
+package ee.ohuseire.oie
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+class SyncViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val profileStore = UserProfileStore(application)
+    val profile: UserProfile get() = profileStore.get()
+
+    val syncService: SyncService = SyncService(
+        context = application,
+        scope   = viewModelScope
+    )
+
+    val isFirebaseAvailable: StateFlow<Boolean> = syncService.isAvailable
+    val currentUid:          StateFlow<String?> = syncService.currentUid
+    val linkedChildren:      StateFlow<List<LinkedChild>> = syncService.linkedChildren
+    val childrenQuickMarks:  StateFlow<Map<String, List<QuickMark>>> = syncService.childrenQuickMarks
+    val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = syncService.childrenDiaryEntries
+    val lastError:           StateFlow<String?> = syncService.lastError
+
+    private val _selectedChildUids = MutableStateFlow<Set<String>>(emptySet())
+    val selectedChildUids: StateFlow<Set<String>> = _selectedChildUids
+
+    fun toggleChildSelection(uid: String) {
+        _selectedChildUids.value =
+            if (uid in _selectedChildUids.value) _selectedChildUids.value - uid
+            else _selectedChildUids.value + uid
+    }
+
+    fun selectAllChildren() {
+        _selectedChildUids.value = linkedChildren.value.map { it.uid }.toSet()
+    }
+
+    fun deselectAllChildren() {
+        _selectedChildUids.value = emptySet()
+    }
+
+    private val _pairingCode = MutableStateFlow<String?>(null)
+    val pairingCode: StateFlow<String?> = _pairingCode
+
+    fun generatePairingCode() {
+        viewModelScope.launch {
+            val code = syncService.generatePairingCode()
+            _pairingCode.value = code
+        }
+    }
+
+    fun linkChildByCode(code: String) {
+        viewModelScope.launch {
+            syncService.linkChildByCode(code.uppercase())
+        }
+    }
+
+    fun unlinkChild(uid: String) {
+        syncService.unlinkChild(uid)
+    }
+
+    fun clearLastError() = syncService.clearLastError()
+
+    fun selectedChildEntries(): List<DiaryEntry> =
+        selectedChildUids.value.flatMap { uid ->
+            childrenDiaryEntries.value[uid] ?: emptyList()
+        }
+
+    override fun onCleared() {
+        super.onCleared()
+        syncService.dispose()
+    }
+}

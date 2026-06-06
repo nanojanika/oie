@@ -14,11 +14,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Divider
@@ -65,7 +69,24 @@ fun DiaryEntrySheet(
     var selectedSymptoms by remember { mutableStateOf(initialData.initialSelectedSymptoms) }
     var allergens       by remember { mutableStateOf(initialData.initialAllergens) }
 
+    var quickMarks      by remember { mutableStateOf(initialData.quickMarks) }
+    var showMarkPicker  by remember { mutableStateOf(false) }
+
     val allSymptoms by viewModel.allSymptoms.collectAsState()
+
+    val latestData by viewModel.selectedDay.collectAsState()
+    latestData?.let { if (it.dateStr == initialData.dateStr) quickMarks = it.quickMarks }
+
+    if (showMarkPicker) {
+        QuickMarkPicker(
+            viewModel = viewModel,
+            onPick    = { icon, slot, h ->
+                viewModel.insertQuickMark(initialData.dateStr, slot, h, icon)
+                showMarkPicker = false
+            },
+            onDismiss = { showMarkPicker = false }
+        )
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -97,7 +118,7 @@ fun DiaryEntrySheet(
                             Icon(Icons.Default.Close, contentDescription = "Sulge")
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(
+                    colors = TopAppBarDefaults.smallTopAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     )
                 )
@@ -117,8 +138,7 @@ fun DiaryEntrySheet(
 
                     SectionLabel("Ajavahemik")
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement   = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         TimeSlot.values().forEach { slot ->
                             FilterChip(
@@ -194,6 +214,17 @@ fun DiaryEntrySheet(
 
                     Divider()
 
+                    QuickMarksSection(
+                        marks          = quickMarks,
+                        onDelete       = { mark ->
+                            viewModel.deleteQuickMark(mark)
+                            quickMarks = quickMarks.filter { it.id != mark.id }
+                        },
+                        onAddRequested = { showMarkPicker = true }
+                    )
+
+                    Divider()
+
                     SectionLabel("Märkmed")
                     OutlinedTextField(
                         value         = notes,
@@ -257,14 +288,71 @@ fun DiaryEntrySheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun QuickMarksSection(
+    marks:          List<QuickMark>,
+    onDelete:       (QuickMark) -> Unit,
+    onAddRequested: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel("Kiirmärgised")
+
+        if (marks.isEmpty()) {
+            Text(
+                text  = "Selle päeva kiirmärgiseid pole.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+            )
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                marks.forEach { mark ->
+                    AssistChip(
+                        onClick  = {  },
+                        label    = {
+                            Text(
+                                "${mark.icon} ${mark.timeSlot.labelEt}",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        },
+                        trailingIcon = {
+                            Icon(
+                                imageVector        = Icons.Default.Close,
+                                contentDescription = "Kustuta",
+                                modifier           = Modifier
+                                    .size(16.dp)
+                                    .clickable { onDelete(mark) }
+                            )
+                        },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            labelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                }
+            }
+        }
+
+        OutlinedButton(
+            onClick  = onAddRequested,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Lisa kiirmärgis")
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OieDaySummary(oieList: List<OieMeasurement>) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SectionLabel("Õietolm sel päeval")
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement   = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             oieList
                 .filter { (it.value.toFloatOrNull() ?: 0f) > 0f }
@@ -291,7 +379,7 @@ private fun OieDaySummary(oieList: List<OieMeasurement>) {
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String) {
     Text(
         text       = text,
         style      = MaterialTheme.typography.labelMedium,

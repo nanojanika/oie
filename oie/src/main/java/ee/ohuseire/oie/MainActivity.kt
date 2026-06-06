@@ -26,9 +26,11 @@ import androidx.compose.material.icons.filled.AutoGraph
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.LocalFlorist
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AutoGraph
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.LocalFlorist
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -57,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -75,7 +78,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color    = MaterialTheme.colorScheme.background
                 ) {
-                    AppShell()
+                    AppRoot()
                 }
             }
         }
@@ -83,12 +86,42 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+fun AppRoot() {
+    val context      = LocalContext.current
+    val profileStore = remember { UserProfileStore(context) }
+    var setupDone    by remember { mutableStateOf(profileStore.isSetupComplete()) }
+
+    if (!setupDone) {
+        SetupScreen { profile ->
+            profileStore.save(profile)
+            setupDone = true
+        }
+    } else {
+        AppShell()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun AppShell() {
     val oieVm:      OieViewModel      = viewModel()
     val calendarVm:    CalendarViewModel    = viewModel()
     val correlationVm: CorrelationViewModel = viewModel()
+    val syncVm:        SyncViewModel        = viewModel()
 
-    var activeSection by remember { mutableStateOf(NavSection.OIE) }
+    var activeSection  by remember { mutableStateOf(NavSection.OIE) }
+    var showEditProfile by remember { mutableStateOf(false) }
+
+    if (showEditProfile) {
+        val context      = LocalContext.current
+        val profileStore = remember { UserProfileStore(context) }
+        val current      = profileStore.get()
+        SetupScreen { updated ->
+            profileStore.save(updated)
+            showEditProfile = false
+        }
+        return
+    }
 
     Scaffold(
         bottomBar = {
@@ -116,8 +149,12 @@ fun AppShell() {
             .padding(bottom = innerPadding.calculateBottomPadding())) {
             when (activeSection) {
                 NavSection.OIE   -> OieSectionContent(oieVm)
-                NavSection.DIARY    -> CalendarSectionContent(calendarVm)
-                NavSection.ANALYSIS -> CorrelationSectionContent(correlationVm)
+                NavSection.DIARY    -> CalendarSectionContent(calendarVm, syncVm)
+                NavSection.ANALYSIS -> CorrelationSectionContent(correlationVm, syncVm)
+                NavSection.SETTINGS -> SettingsSectionContent(
+                    syncViewModel = syncVm,
+                    onEditProfile = { showEditProfile = true }
+                )
             }
         }
     }
@@ -127,6 +164,7 @@ private fun navIcons(section: NavSection): Pair<ImageVector, ImageVector> = when
     NavSection.OIE   -> Icons.Filled.LocalFlorist  to Icons.Outlined.LocalFlorist
     NavSection.DIARY    -> Icons.Filled.CalendarMonth to Icons.Outlined.CalendarMonth
     NavSection.ANALYSIS -> Icons.Filled.AutoGraph     to Icons.Outlined.AutoGraph
+    NavSection.SETTINGS -> Icons.Filled.Settings      to Icons.Outlined.Settings
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

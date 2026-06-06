@@ -30,5 +30,6 @@ enum class ActiveTab(val labelEt: String) {
 enum class NavSection(val labelEt: String) {
     OIE("Õietolm"),
     DIARY("Päevik"),
-    ANALYSIS("Analüüs")
+    ANALYSIS("Analüüs"),
+    SETTINGS("Seaded")
 }

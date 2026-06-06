@@ -16,7 +16,8 @@ data class CalendarDay(
     val oieMaxSeverity: OieSeverity = OieSeverity.NONE,
     val hasDiaryEntry: Boolean = false,
     val isToday: Boolean = false,
-    val isPadding: Boolean = false
+    val isPadding: Boolean = false,
+    val quickMarkIcons: List<String> = emptyList()
 )
 
 sealed class CalendarUiState {
@@ -35,7 +36,8 @@ data class DiaryInitialData(
     val existingEntry: DiaryEntry?,
     val initialSelectedSymptoms: Map<Long, Int>,
     val initialAllergens: List<AllergenEntry>,
-    val oieSummary: List<OieMeasurement>
+    val oieSummary: List<OieMeasurement>,
+    val quickMarks: List<QuickMark> = emptyList()
 )
 
 class CalendarViewModel(application: Application) : AndroidViewModel(application) {
@@ -51,6 +53,9 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     val selectedDay: StateFlow<DiaryInitialData?> = _selectedDay
 
     val allSymptoms: StateFlow<List<SymptomRecord>> = dao.getAllSymptoms()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    val allCustomIcons: StateFlow<List<CustomIcon>> = dao.getAllCustomIcons()
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private var currentYear:  Int
@@ -90,13 +95,16 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             val oieForDay = (oieCache[cacheKey] ?: emptyList())
                 .filter { it.measured.startsWith(dateStr) }
 
+            val quickMarks = dao.getQuickMarksForDate(dateStr)
+
             _selectedDay.value = DiaryInitialData(
                 dateStr               = dateStr,
                 displayDate           = formatDisplayDate(dateStr),
                 existingEntry         = existingEntry,
                 initialSelectedSymptoms = selectedSymptoms,
                 initialAllergens      = allergens,
-                oieSummary         = oieForDay
+                oieSummary         = oieForDay,
+                quickMarks            = quickMarks
             )
         }
     }
@@ -108,6 +116,30 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     fun addCustomSymptom(nameEt: String, icon: String) {
         viewModelScope.launch {
             dao.insertSymptom(SymptomRecord(nameEt = nameEt, icon = icon, isCustom = true))
+        }
+    }
+
+    fun addCustomIcon(icon: String) {
+        viewModelScope.launch {
+            dao.insertCustomIcon(CustomIcon(icon = icon))
+        }
+    }
+
+    fun insertQuickMark(date: String, timeSlot: TimeSlot, hour: Int?, icon: String) {
+        viewModelScope.launch {
+            dao.insertQuickMark(
+                QuickMark(date = date, timeSlot = timeSlot, hour = hour, icon = icon)
+            )
+            loadCalendar()
+            refreshSelectedDayQuickMarks(date)
+        }
+    }
+
+    fun deleteQuickMark(mark: QuickMark) {
+        viewModelScope.launch {
+            dao.deleteQuickMark(mark)
+            loadCalendar()
+            refreshSelectedDayQuickMarks(mark.date)
         }
     }
 
@@ -164,6 +196,13 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private suspend fun refreshSelectedDayQuickMarks(date: String) {
+        val current = _selectedDay.value ?: return
+        if (current.dateStr != date) return
+        val updatedMarks = dao.getQuickMarksForDate(date)
+        _selectedDay.value = current.copy(quickMarks = updatedMarks)
+    }
+
     private fun loadCalendar() {
         viewModelScope.launch {
             _calendarState.value = CalendarUiState.Loading
@@ -178,7 +217,12 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
             val datesWithEntries = dao.getDatesWithEntries(cacheKey).toSet()
 
-            val days = buildCalendarDays(oieForMonth, datesWithEntries)
+            val quickMarksByDate: Map<String, List<String>> = dao
+                .getQuickMarksForMonth(cacheKey)
+                .groupBy { it.date }
+                .mapValues { (_, marks) -> marks.map { it.icon } }
+
+            val days = buildCalendarDays(oieForMonth, datesWithEntries, quickMarksByDate)
             _calendarState.value = CalendarUiState.Ready(
                 year       = currentYear,
                 month      = currentMonth,
@@ -190,7 +234,8 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
     private fun buildCalendarDays(
         oieData:        List<OieMeasurement>,
-        datesWithEntries:  Set<String>
+        datesWithEntries:  Set<String>,
+        quickMarksByDate:  Map<String, List<String>> = emptyMap()
     ): List<CalendarDay> {
         val todayStr = Calendar.getInstance().let { c ->
             "${c.get(Calendar.YEAR)}-" +
@@ -225,7 +270,8 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
                 dayNum            = day,
                 oieMaxSeverity = oieByDate[dateStr] ?: OieSeverity.NONE,
                 hasDiaryEntry     = dateStr in datesWithEntries,
-                isToday           = dateStr == todayStr
+                isToday           = dateStr == todayStr,
+                quickMarkIcons    = quickMarksByDate[dateStr] ?: emptyList()
             )
         }
 
