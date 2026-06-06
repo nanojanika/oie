@@ -1,0 +1,253 @@
+package ee.ohuseire.oie
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.util.Calendar
+
+data class CalendarDay(
+    val dateStr: String = "",
+    val dayNum: Int = 0,
+    val oieMaxSeverity: OieSeverity = OieSeverity.NONE,
+    val hasDiaryEntry: Boolean = false,
+    val isToday: Boolean = false,
+    val isPadding: Boolean = false
+)
+
+sealed class CalendarUiState {
+    object Loading : CalendarUiState()
+    data class Ready(
+        val year: Int,
+        val month: Int,
+        val monthLabel: String,
+        val days: List<CalendarDay>
+    ) : CalendarUiState()
+}
+
+data class DiaryInitialData(
+    val dateStr: String,
+    val displayDate: String,
+    val existingEntry: DiaryEntry?,
+    val initialSelectedSymptoms: Map<Long, Int>,
+    val initialAllergens: List<AllergenEntry>,
+    val oieSummary: List<OieMeasurement>
+)
+
+class CalendarViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val db         = DiaryDatabase.getInstance(application)
+    private val dao        = db.diaryDao()
+    private val oieRepo = OieRepository()
+
+    private val _calendarState = MutableStateFlow<CalendarUiState>(CalendarUiState.Loading)
+    val calendarState: StateFlow<CalendarUiState> = _calendarState
+
+    private val _selectedDay = MutableStateFlow<DiaryInitialData?>(null)
+    val selectedDay: StateFlow<DiaryInitialData?> = _selectedDay
+
+    val allSymptoms: StateFlow<List<SymptomRecord>> = dao.getAllSymptoms()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    private var currentYear:  Int
+    private var currentMonth: Int
+
+    private val oieCache = mutableMapOf<String, List<OieMeasurement>>()
+
+    init {
+        val cal = Calendar.getInstance()
+        currentYear  = cal.get(Calendar.YEAR)
+        currentMonth = cal.get(Calendar.MONTH) + 1
+        loadCalendar()
+    }
+
+    fun navigateMonth(delta: Int) {
+        currentMonth += delta
+        when {
+            currentMonth > 12 -> { currentMonth = 1;  currentYear++ }
+            currentMonth < 1  -> { currentMonth = 12; currentYear-- }
+        }
+        loadCalendar()
+    }
+
+    fun selectDay(dateStr: String) {
+        viewModelScope.launch {
+            val existingEntry = dao.getEntriesForDate(dateStr).firstOrNull()
+
+            val selectedSymptoms: Map<Long, Int> = if (existingEntry != null)
+                dao.getDiarySymptomsForEntry(existingEntry.id).associate { it.symptomId to it.severity }
+            else emptyMap()
+
+            val allergens = if (existingEntry != null)
+                dao.getAllergensForEntryOnce(existingEntry.id)
+            else emptyList()
+
+            val cacheKey = dateStr.take(7)
+            val oieForDay = (oieCache[cacheKey] ?: emptyList())
+                .filter { it.measured.startsWith(dateStr) }
+
+            _selectedDay.value = DiaryInitialData(
+                dateStr               = dateStr,
+                displayDate           = formatDisplayDate(dateStr),
+                existingEntry         = existingEntry,
+                initialSelectedSymptoms = selectedSymptoms,
+                initialAllergens      = allergens,
+                oieSummary         = oieForDay
+            )
+        }
+    }
+
+    fun dismissDay() {
+        _selectedDay.value = null
+    }
+
+    fun addCustomSymptom(nameEt: String, icon: String) {
+        viewModelScope.launch {
+            dao.insertSymptom(SymptomRecord(nameEt = nameEt, icon = icon, isCustom = true))
+        }
+    }
+
+    fun saveEntry(
+        dateStr:          String,
+        existingEntry:    DiaryEntry?,
+        timeSlot:         TimeSlot,
+        hour:             Int?,
+        overallSeverity:  Int,
+        notes:            String,
+        selectedSymptoms: Map<Long, Int>,
+        allergens:        List<AllergenEntry>
+    ) {
+        viewModelScope.launch {
+            val entryId: Long
+            if (existingEntry != null) {
+                val updated = existingEntry.copy(
+                    timeSlot        = timeSlot,
+                    hour            = hour,
+                    overallSeverity = overallSeverity,
+                    notes           = notes
+                )
+                dao.updateEntry(updated)
+                entryId = existingEntry.id
+                dao.deleteDiarySymptomsByEntry(entryId)
+                dao.deleteAllergensByEntry(entryId)
+            } else {
+                entryId = dao.insertEntry(
+                    DiaryEntry(
+                        date            = dateStr,
+                        timeSlot        = timeSlot,
+                        hour            = hour,
+                        overallSeverity = overallSeverity,
+                        notes           = notes
+                    )
+                )
+            }
+            selectedSymptoms.forEach { (sid, sev) ->
+                dao.insertDiarySymptom(DiarySymptom(entryId, sid, sev))
+            }
+            allergens.forEach { a ->
+                dao.insertAllergen(a.copy(diaryEntryId = entryId, id = 0))
+            }
+            _selectedDay.value = null
+            loadCalendar()
+        }
+    }
+
+    fun deleteEntry(entry: DiaryEntry) {
+        viewModelScope.launch {
+            dao.deleteEntry(entry)
+            _selectedDay.value = null
+            loadCalendar()
+        }
+    }
+
+    private fun loadCalendar() {
+        viewModelScope.launch {
+            _calendarState.value = CalendarUiState.Loading
+            val cacheKey = "$currentYear-${currentMonth.toString().padStart(2, '0')}"
+
+            if (!oieCache.containsKey(cacheKey)) {
+                oieCache[cacheKey] = try {
+                    oieRepo.getOieDataForMonth(currentYear, currentMonth)
+                } catch (_: Exception) { emptyList() }
+            }
+            val oieForMonth = oieCache[cacheKey] ?: emptyList()
+
+            val datesWithEntries = dao.getDatesWithEntries(cacheKey).toSet()
+
+            val days = buildCalendarDays(oieForMonth, datesWithEntries)
+            _calendarState.value = CalendarUiState.Ready(
+                year       = currentYear,
+                month      = currentMonth,
+                monthLabel = formatMonthLabel(currentYear, currentMonth),
+                days       = days
+            )
+        }
+    }
+
+    private fun buildCalendarDays(
+        oieData:        List<OieMeasurement>,
+        datesWithEntries:  Set<String>
+    ): List<CalendarDay> {
+        val todayStr = Calendar.getInstance().let { c ->
+            "${c.get(Calendar.YEAR)}-" +
+            "${(c.get(Calendar.MONTH) + 1).toString().padStart(2, '0')}-" +
+            "${c.get(Calendar.DAY_OF_MONTH).toString().padStart(2, '0')}"
+        }
+
+        val cal = Calendar.getInstance()
+        cal.set(currentYear, currentMonth - 1, 1)
+
+        val firstDow     = cal.get(Calendar.DAY_OF_WEEK)
+        val startOffset  = (firstDow + 5) % 7
+        val daysInMonth  = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+
+        val oieByDate = oieData
+            .groupBy { it.measured.take(10) }
+            .mapValues { (_, readings) ->
+                val maxVal = readings.maxOfOrNull { it.value.toFloatOrNull() ?: 0f } ?: 0f
+                OieSeverity.fromValue(maxVal.toString())
+            }
+
+        val cells = mutableListOf<CalendarDay>()
+
+        repeat(startOffset) { cells += CalendarDay(isPadding = true) }
+
+        for (day in 1..daysInMonth) {
+            val dateStr = "$currentYear-" +
+                          "${currentMonth.toString().padStart(2,'0')}-" +
+                          "${day.toString().padStart(2,'0')}"
+            cells += CalendarDay(
+                dateStr           = dateStr,
+                dayNum            = day,
+                oieMaxSeverity = oieByDate[dateStr] ?: OieSeverity.NONE,
+                hasDiaryEntry     = dateStr in datesWithEntries,
+                isToday           = dateStr == todayStr
+            )
+        }
+
+        val trailing = (7 - cells.size % 7) % 7
+        repeat(trailing) { cells += CalendarDay(isPadding = true) }
+
+        return cells
+    }
+
+    private val estonianMonths = listOf(
+        "jaanuar", "veebruar", "märts", "aprill", "mai", "juuni",
+        "juuli", "august", "september", "oktoober", "november", "detsember"
+    )
+
+    private fun formatMonthLabel(year: Int, month: Int): String =
+        "${estonianMonths.getOrElse(month - 1) { month.toString() }} $year"
+
+    private fun formatDisplayDate(iso: String): String {
+        if (iso.length < 10) return iso
+        val p = iso.split("-")
+        if (p.size < 3) return iso
+        val monthName = estonianMonths.getOrElse(p[1].toIntOrNull()?.minus(1) ?: -1) { p[1] }
+        return "${p[2].trimStart('0')}. $monthName ${p[0]}"
+    }
+}

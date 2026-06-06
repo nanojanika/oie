@@ -1,0 +1,75 @@
+package ee.ohuseire.oie
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface DiaryDao {
+
+    @Insert
+    suspend fun insertEntry(entry: DiaryEntry): Long
+
+    @Update
+    suspend fun updateEntry(entry: DiaryEntry)
+
+    @Delete
+    suspend fun deleteEntry(entry: DiaryEntry)
+
+    @Query("SELECT * FROM diary_entries WHERE date = :date ORDER BY created_at DESC")
+    suspend fun getEntriesForDate(date: String): List<DiaryEntry>
+
+    @Query("SELECT DISTINCT date FROM diary_entries WHERE date LIKE :yearMonth || '%'")
+    suspend fun getDatesWithEntries(yearMonth: String): List<String>
+
+    @Query("SELECT * FROM diary_entries WHERE date BETWEEN :startDate AND :endDate ORDER BY date ASC")
+    suspend fun getEntriesInRange(startDate: String, endDate: String): List<DiaryEntry>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSymptom(symptom: SymptomRecord): Long
+
+    @Query("SELECT * FROM symptom_records ORDER BY is_custom ASC, name_et ASC")
+    fun getAllSymptoms(): Flow<List<SymptomRecord>>
+
+    @Query("SELECT * FROM symptom_records ORDER BY is_custom ASC, name_et ASC")
+    suspend fun getAllSymptomsOnce(): List<SymptomRecord>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDiarySymptom(ds: DiarySymptom)
+
+    @Query("SELECT * FROM diary_symptoms WHERE diary_entry_id = :entryId")
+    suspend fun getDiarySymptomsForEntry(entryId: Long): List<DiarySymptom>
+
+    @Query("DELETE FROM diary_symptoms WHERE diary_entry_id = :entryId")
+    suspend fun deleteDiarySymptomsByEntry(entryId: Long)
+
+    @Query("""
+        SELECT ds.* FROM diary_symptoms ds
+        INNER JOIN diary_entries de ON ds.diary_entry_id = de.id
+        WHERE de.date BETWEEN :start AND :end
+    """)
+    suspend fun getDiarySymptomsInRange(start: String, end: String): List<DiarySymptom>
+
+    @Insert
+    suspend fun insertAllergen(allergen: AllergenEntry): Long
+
+    @Delete
+    suspend fun deleteAllergen(allergen: AllergenEntry)
+
+    @Query("SELECT * FROM allergen_entries WHERE diary_entry_id = :entryId")
+    suspend fun getAllergensForEntryOnce(entryId: Long): List<AllergenEntry>
+
+    @Query("DELETE FROM allergen_entries WHERE diary_entry_id = :entryId")
+    suspend fun deleteAllergensByEntry(entryId: Long)
+
+    @Query("""
+        SELECT ae.* FROM allergen_entries ae
+        INNER JOIN diary_entries de ON ae.diary_entry_id = de.id
+        WHERE de.date BETWEEN :start AND :end
+    """)
+    suspend fun getAllergensInRange(start: String, end: String): List<AllergenEntry>
+}

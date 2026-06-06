@@ -1,0 +1,29 @@
+package ee.ohuseire.oie
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "diary_entries")
+data class DiaryEntry(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+
+    @ColumnInfo(name = "date")
+    val date: String,
+
+    @ColumnInfo(name = "time_slot")
+    val timeSlot: TimeSlot = TimeSlot.FULL_DAY,
+
+    @ColumnInfo(name = "hour")
+    val hour: Int? = null,
+
+    @ColumnInfo(name = "overall_severity")
+    val overallSeverity: Int = 5,
+
+    @ColumnInfo(name = "notes")
+    val notes: String = "",
+
+    @ColumnInfo(name = "created_at")
+    val createdAt: Long = System.currentTimeMillis()
+)

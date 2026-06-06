@@ -1,0 +1,79 @@
+package ee.ohuseire.oie
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+sealed class CorrelationUiState {
+    object Empty   : CorrelationUiState()
+    object Loading : CorrelationUiState()
+    data class Ready(val result: CorrelationResult, val preset: DateRangePreset) : CorrelationUiState()
+    data class Error(val message: String) : CorrelationUiState()
+}
+
+class CorrelationViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val db   = DiaryDatabase.getInstance(application)
+    private val dao  = db.diaryDao()
+    private val repo = OieRepository()
+
+    private val _uiState = MutableStateFlow<CorrelationUiState>(CorrelationUiState.Loading)
+    val uiState: StateFlow<CorrelationUiState> = _uiState
+
+    private val _selectedPreset = MutableStateFlow(DateRangePreset.DAYS_30)
+    val selectedPreset: StateFlow<DateRangePreset> = _selectedPreset
+
+    init { loadCorrelation() }
+
+    fun selectPreset(preset: DateRangePreset) {
+        _selectedPreset.value = preset
+        loadCorrelation()
+    }
+
+    fun loadCorrelation() {
+        viewModelScope.launch {
+            _uiState.value = CorrelationUiState.Loading
+            try {
+                val preset = _selectedPreset.value
+                val range  = preset.toRange()
+                val (startIso, endIso) = rangeToIso(range)
+
+                val entries = dao.getEntriesInRange(startIso, endIso)
+                if (entries.isEmpty()) {
+                    _uiState.value = CorrelationUiState.Empty
+                    return@launch
+                }
+
+                val symptoms      = dao.getAllSymptomsOnce()
+                val diarySymptoms = dao.getDiarySymptomsInRange(startIso, endIso)
+                val allergens     = dao.getAllergensInRange(startIso, endIso)
+                val oieData    = try { repo.getOieData(range) } catch (_: Exception) { emptyList() }
+
+                val result = CorrelationAnalyzer.analyze(
+                    entries            = entries,
+                    allDiarySymptoms   = diarySymptoms,
+                    symptoms           = symptoms,
+                    allergens          = allergens,
+                    oieMeasurements = oieData
+                )
+                _uiState.value = CorrelationUiState.Ready(result, preset)
+            } catch (e: Exception) {
+                _uiState.value = CorrelationUiState.Error(e.localizedMessage ?: "Tundmatu viga")
+            }
+        }
+    }
+
+    private fun rangeToIso(range: String): Pair<String, String> {
+        val parts = range.split(",")
+        return if (parts.size == 2) ddMmYyyyToIso(parts[0]) to ddMmYyyyToIso(parts[1])
+               else "" to ""
+    }
+
+    private fun ddMmYyyyToIso(d: String): String {
+        val p = d.split(".")
+        return if (p.size == 3) "${p[2]}-${p[1]}-${p[0]}" else d
+    }
+}

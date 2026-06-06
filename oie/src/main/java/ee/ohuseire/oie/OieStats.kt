@@ -26,3 +26,9 @@ enum class ActiveTab(val labelEt: String) {
     CURRENT("Praegune"),
     HISTORY("Ajalugu")
 }
+
+enum class NavSection(val labelEt: String) {
+    OIE("Õietolm"),
+    DIARY("Päevik"),
+    ANALYSIS("Analüüs")
+}

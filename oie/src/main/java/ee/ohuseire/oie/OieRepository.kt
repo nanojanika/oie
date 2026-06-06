@@ -31,4 +31,14 @@ class OieRepository {
             range = range
         )
     }
+
+    suspend fun getOieDataForMonth(year: Int, month: Int): List<OieMeasurement> {
+        val cal = java.util.Calendar.getInstance()
+        cal.set(year, month - 1, 1)
+        val lastDay = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+        val mm = month.toString().padStart(2, '0')
+        val dd = lastDay.toString().padStart(2, '0')
+        val range = "01.$mm.$year,$dd.$mm.$year"
+        return getOieData(range)
+    }
 }
