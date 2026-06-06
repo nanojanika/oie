@@ -5,35 +5,129 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.*
 
 sealed class OieUiState {
     object Loading : OieUiState()
-    data class Success(val measurements: List<OieMeasurement>) : OieUiState()
+    data class Success(
+        val measurements: List<OieMeasurement>,
+        val stats: Map<Int, OieStats>,
+        val sortedIndicatorIds: List<Int>
+    ) : OieUiState()
     data class Error(val message: String) : OieUiState()
 }
 
 class OieViewModel : ViewModel() {
+
     private val repository = OieRepository()
-    
+
     private val _uiState = MutableStateFlow<OieUiState>(OieUiState.Loading)
     val uiState: StateFlow<OieUiState> = _uiState
 
+    private val _selectedPreset = MutableStateFlow(DateRangePreset.DAYS_30)
+    val selectedPreset: StateFlow<DateRangePreset> = _selectedPreset
+
+    private val _sortMode = MutableStateFlow(SortMode.BY_VALUE)
+    val sortMode: StateFlow<SortMode> = _sortMode
+
+    private val _activeTab = MutableStateFlow(ActiveTab.CURRENT)
+    val activeTab: StateFlow<ActiveTab> = _activeTab
+
     init {
         fetchOieData()
+    }
+
+    fun selectPreset(preset: DateRangePreset) {
+        _selectedPreset.value = preset
+        fetchOieData()
+    }
+
+    fun setSortMode(mode: SortMode) {
+        _sortMode.value = mode
+        val current = _uiState.value
+        if (current is OieUiState.Success) {
+            _uiState.value = current.copy(
+                sortedIndicatorIds = sortIndicators(current.stats, mode)
+            )
+        }
+    }
+
+    fun setTab(tab: ActiveTab) {
+        _activeTab.value = tab
     }
 
     fun fetchOieData() {
         viewModelScope.launch {
             _uiState.value = OieUiState.Loading
             try {
-                val range = "01.05.2024,31.05.2024"
-                val data = repository.getOieData("04.05.2026,28.05.2026")
-                _uiState.value = OieUiState.Success(data)
+                val range = _selectedPreset.value.toRange()
+                val data = repository.getOieData(range)
+                val stats = computeStats(data)
+                val sorted = sortIndicators(stats, _sortMode.value)
+                _uiState.value = OieUiState.Success(data, stats, sorted)
             } catch (e: Exception) {
-                _uiState.value = OieUiState.Error(e.localizedMessage ?: "Unknown error")
+                _uiState.value = OieUiState.Error(e.localizedMessage ?: "Tundmatu viga")
             }
         }
+    }
+
+    private fun computeStats(measurements: List<OieMeasurement>): Map<Int, OieStats> {
+        return measurements
+            .groupBy { it.indicator }
+            .mapValues { (indicatorId, readings) ->
+
+                val dataPoints = readings
+                    .sortedBy { it.measured }
+                    .map { m -> Pair(m.measured.take(10), m.value.toFloatOrNull() ?: 0f) }
+
+                val floatValues = dataPoints.map { it.second }
+                val maxVal = floatValues.maxOrNull() ?: 0f
+                val avgVal = if (floatValues.isEmpty()) 0f
+                             else floatValues.average().toFloat()
+
+                val peakPair = dataPoints.maxByOrNull { it.second }
+                val peakDate = formatIsoDate(peakPair?.first ?: "")
+
+                val mid = floatValues.size / 2
+                val firstAvg  = if (mid > 0) floatValues.take(mid).average() else 0.0
+                val secondAvg = if (floatValues.size - mid > 0) floatValues.drop(mid).average() else 0.0
+                val trend = when {
+                    secondAvg > firstAvg * 1.15 -> OieTrend.UP
+                    secondAvg < firstAvg * 0.85 -> OieTrend.DOWN
+                    else                         -> OieTrend.STABLE
+                }
+
+                OieStats(
+                    indicatorId  = indicatorId,
+                    maxValue     = maxVal,
+                    avgValue     = avgVal,
+                    peakDate     = peakDate,
+                    totalReadings = readings.size,
+                    trend        = trend,
+                    dataPoints   = dataPoints
+                )
+            }
+    }
+
+    private fun sortIndicators(stats: Map<Int, OieStats>, mode: SortMode): List<Int> =
+        when (mode) {
+            SortMode.BY_VALUE -> stats.keys.sortedByDescending { stats[it]?.maxValue ?: 0f }
+            SortMode.BY_NAME  -> stats.keys.sortedBy {
+                OieIndicator.fromId(it)?.displayNameEt ?: "Ω$it"
+            }
+            SortMode.BY_TREND -> stats.keys.sortedWith(
+                compareByDescending<Int> {
+                    when (stats[it]?.trend) {
+                        OieTrend.UP     -> 2
+                        OieTrend.STABLE -> 1
+                        else               -> 0
+                    }
+                }.thenByDescending { stats[it]?.maxValue ?: 0f }
+            )
+        }
+
+    private fun formatIsoDate(iso: String): String {
+        if (iso.length < 10) return iso
+        val p = iso.split("-")
+        return if (p.size == 3) "${p[2]}.${p[1]}.${p[0]}" else iso
     }
 }
