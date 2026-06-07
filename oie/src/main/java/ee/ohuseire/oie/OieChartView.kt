@@ -7,17 +7,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
+private val SymptomOverlayColor = Color(0xFFE53935)
+
 @Composable
 fun OieSparkline(
-    dataPoints: List<Pair<String, Float>>,
-    lineColor: Color,
-    modifier: Modifier = Modifier
+    dataPoints:  List<Pair<String, Float>>,
+    lineColor:   Color,
+    markedDates: Set<String> = emptySet(),
+    modifier:    Modifier    = Modifier
         .fillMaxWidth()
         .height(56.dp)
 ) {
@@ -34,6 +38,36 @@ fun OieSparkline(
 
         fun xOf(i: Int)    = i * stepX
         fun yOf(v: Float)  = h - (v / maxValue) * h * (1f - 2 * padding) - h * padding
+
+        if (markedDates.isNotEmpty()) {
+            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+            dataPoints.forEachIndexed { i, (date, _) ->
+                if (date in markedDates) {
+                    val x = xOf(i)
+                    drawLine(
+                        color       = SymptomOverlayColor,
+                        start       = Offset(x, 0f),
+                        end         = Offset(x, h),
+                        strokeWidth = 1.5.dp.toPx(),
+                        pathEffect  = dashEffect
+                    )
+                    val xSize = 3.dp.toPx()
+                    val yTop  = 2.dp.toPx()
+                    drawLine(
+                        color       = SymptomOverlayColor,
+                        start       = Offset(x - xSize, yTop),
+                        end         = Offset(x + xSize, yTop + xSize * 2),
+                        strokeWidth = 1.5.dp.toPx()
+                    )
+                    drawLine(
+                        color       = SymptomOverlayColor,
+                        start       = Offset(x + xSize, yTop),
+                        end         = Offset(x - xSize, yTop + xSize * 2),
+                        strokeWidth = 1.5.dp.toPx()
+                    )
+                }
+            }
+        }
 
         val fillPath = Path().apply {
             dataPoints.forEachIndexed { i, (_, v) ->

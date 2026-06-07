@@ -44,6 +44,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -69,6 +70,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import java.text.SimpleDateFormat
 import java.util.Locale
 
+private const val GOOGLE_WEB_CLIENT_ID = "632310307158-upvs4jn959m66i72q13oeun4t85as8r6.apps.googleusercontent.com"
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,33 +92,51 @@ class MainActivity : ComponentActivity() {
 fun AppRoot() {
     val context      = LocalContext.current
     val profileStore = remember { UserProfileStore(context) }
-    var setupDone    by remember { mutableStateOf(profileStore.isSetupComplete()) }
 
-    if (!setupDone) {
-        SetupScreen { profile ->
+    val authVm: AuthViewModel = viewModel()
+
+    var authPassed by remember { mutableStateOf(false) }
+    var setupDone  by remember { mutableStateOf(profileStore.isSetupComplete()) }
+
+    when {
+        !authPassed -> AuthScreen(
+            viewModel   = authVm,
+            webClientId = GOOGLE_WEB_CLIENT_ID,
+            onSignedIn  = { authPassed = true }
+        )
+        !setupDone -> SetupScreen { profile ->
             profileStore.save(profile)
             setupDone = true
         }
-    } else {
-        AppShell()
+        else -> AppShell(authVm = authVm)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppShell() {
+fun AppShell(authVm: AuthViewModel? = null) {
     val oieVm:      OieViewModel      = viewModel()
     val calendarVm:    CalendarViewModel    = viewModel()
     val correlationVm: CorrelationViewModel = viewModel()
     val syncVm:        SyncViewModel        = viewModel()
 
-    var activeSection  by remember { mutableStateOf(NavSection.OIE) }
+    val context      = LocalContext.current
+    val profileStore = remember { UserProfileStore(context) }
+    val profile      = remember { profileStore.get() }
+
+    val (initialSection, initialDiarySubTab) = remember {
+        when (profile.resolvedDefaultTab) {
+            UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY    to DiarySubTab.ALLERGY
+            UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE   to DiarySubTab.SYMPTOM
+            else                            -> NavSection.DIARY    to DiarySubTab.SYMPTOM
+        }
+    }
+
+    var activeSection   by remember { mutableStateOf(initialSection) }
+    var diarySubTab     by remember { mutableStateOf(initialDiarySubTab) }
     var showEditProfile by remember { mutableStateOf(false) }
 
     if (showEditProfile) {
-        val context      = LocalContext.current
-        val profileStore = remember { UserProfileStore(context) }
-        val current      = profileStore.get()
         SetupScreen { updated ->
             profileStore.save(updated)
             showEditProfile = false
@@ -149,11 +170,24 @@ fun AppShell() {
             .padding(bottom = innerPadding.calculateBottomPadding())) {
             when (activeSection) {
                 NavSection.OIE   -> OieSectionContent(oieVm)
-                NavSection.DIARY    -> CalendarSectionContent(calendarVm, syncVm)
+                NavSection.DIARY    -> CalendarSectionContent(
+                    viewModel     = calendarVm,
+                    syncViewModel = syncVm,
+                    initialSubTab = diarySubTab
+                )
                 NavSection.ANALYSIS -> CorrelationSectionContent(correlationVm, syncVm)
                 NavSection.SETTINGS -> SettingsSectionContent(
-                    syncViewModel = syncVm,
-                    onEditProfile = { showEditProfile = true }
+                    syncViewModel        = syncVm,
+                    onEditProfile        = { showEditProfile = true },
+                    onDefaultTabChanged  = { newTab ->
+                        val (_, subTab) = when (newTab) {
+                            UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY  to DiarySubTab.ALLERGY
+                            UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE to DiarySubTab.SYMPTOM
+                            else                            -> NavSection.DIARY  to DiarySubTab.SYMPTOM
+                        }
+                        diarySubTab = subTab
+                    },
+                    onSignOut = { authVm?.signOut() }
                 )
             }
         }
@@ -170,11 +204,13 @@ private fun navIcons(section: NavSection): Pair<ImageVector, ImageVector> = when
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OieSectionContent(viewModel: OieViewModel) {
-    val uiState        by viewModel.uiState.collectAsState()
-    val selectedPreset by viewModel.selectedPreset.collectAsState()
-    val sortMode       by viewModel.sortMode.collectAsState()
-    val activeTab      by viewModel.activeTab.collectAsState()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val uiState          by viewModel.uiState.collectAsState()
+    val selectedPreset   by viewModel.selectedPreset.collectAsState()
+    val sortMode         by viewModel.sortMode.collectAsState()
+    val activeTab        by viewModel.activeTab.collectAsState()
+    val showSymptoms     by viewModel.showSymptoms.collectAsState()
+    val symptomMarked    by viewModel.symptomMarkedDates.collectAsState()
+    val scrollBehavior   = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Column(modifier = Modifier
         .fillMaxSize()
@@ -202,7 +238,25 @@ fun OieSectionContent(viewModel: OieViewModel) {
             modifier       = Modifier.padding(top = 4.dp)
         )
 
-        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier              = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text  = "Näita sümptomeid",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+            )
+            Switch(
+                checked         = showSymptoms,
+                onCheckedChange = { viewModel.toggleShowSymptoms() }
+            )
+        }
+
+        Spacer(Modifier.height(4.dp))
 
         val tabs = ActiveTab.values()
         TabRow(
@@ -223,7 +277,11 @@ fun OieSectionContent(viewModel: OieViewModel) {
                 is OieUiState.Loading -> LoadingState()
                 is OieUiState.Error   -> ErrorState(state.message) { viewModel.fetchOieData() }
                 is OieUiState.Success -> when (activeTab) {
-                    ActiveTab.CURRENT -> CurrentTab(state, selectedPreset)
+                    ActiveTab.CURRENT -> CurrentTab(
+                        state          = state,
+                        selectedPreset = selectedPreset,
+                        markedDates    = if (showSymptoms) symptomMarked else emptySet()
+                    )
                 }
             }
         }
@@ -231,7 +289,11 @@ fun OieSectionContent(viewModel: OieViewModel) {
 }
 
 @Composable
-fun CurrentTab(state: OieUiState.Success, selectedPreset: DateRangePreset) {
+fun CurrentTab(
+    state:          OieUiState.Success,
+    selectedPreset: DateRangePreset,
+    markedDates:    Set<String> = emptySet()
+) {
     LazyColumn(
         modifier            = Modifier.fillMaxSize(),
         contentPadding      = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -245,7 +307,11 @@ fun CurrentTab(state: OieUiState.Success, selectedPreset: DateRangePreset) {
                 .filter { it.indicator == indicatorId }
                 .maxByOrNull { it.measured }
             if (latest != null) {
-                OieCard(measurement = latest, stats = state.stats[indicatorId])
+                OieCard(
+                    measurement = latest,
+                    stats       = state.stats[indicatorId],
+                    markedDates = markedDates
+                )
             }
         }
         item { Spacer(Modifier.height(8.dp)) }
@@ -337,7 +403,11 @@ fun SeasonBanner() {
 }
 
 @Composable
-fun OieCard(measurement: OieMeasurement, stats: OieStats? = null) {
+fun OieCard(
+    measurement: OieMeasurement,
+    stats:       OieStats? = null,
+    markedDates: Set<String>  = emptySet()
+) {
     val indicator = OieIndicator.fromId(measurement.indicator)
     val severity  = OieSeverity.fromValue(measurement.value)
     val timeLabel = formatMeasuredTime(measurement.measured)
@@ -413,9 +483,10 @@ fun OieCard(measurement: OieMeasurement, stats: OieStats? = null) {
             if (stats != null && stats.dataPoints.size >= 2) {
                 Spacer(Modifier.height(12.dp))
                 OieSparkline(
-                    dataPoints = stats.dataPoints,
-                    lineColor  = severity.color,
-                    modifier   = Modifier.fillMaxWidth().height(52.dp)
+                    dataPoints  = stats.dataPoints,
+                    lineColor   = severity.color,
+                    markedDates = markedDates,
+                    modifier    = Modifier.fillMaxWidth().height(52.dp)
                 )
             }
 

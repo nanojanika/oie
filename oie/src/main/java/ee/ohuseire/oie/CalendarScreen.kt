@@ -26,12 +26,19 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,14 +48,40 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+enum class DiarySubTab(val labelEt: String) {
+    SYMPTOM("Sümptom"),
+    ALLERGY("Allergia")
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarSectionContent(
-    viewModel:   CalendarViewModel,
-    syncViewModel: SyncViewModel? = null
+    viewModel:     CalendarViewModel,
+    syncViewModel: SyncViewModel? = null,
+    initialSubTab: DiarySubTab    = DiarySubTab.SYMPTOM
 ) {
     val calendarState by viewModel.calendarState.collectAsState()
     val selectedDay   by viewModel.selectedDay.collectAsState()
+
+    var activeSubTab by rememberSaveable { mutableStateOf(initialSubTab) }
+
+    val selectedChildUid = syncViewModel?.let { svm ->
+        val selectedUids by svm.selectedChildUids.collectAsState()
+        selectedUids.firstOrNull()
+    }
+
+    DisposableEffect(viewModel, syncViewModel) {
+        if (syncViewModel != null) {
+            viewModel.onSymptomMarkToggled = { insertedMark, deletedMarkId ->
+                val uid = syncViewModel.currentUid.value ?: ""
+                val targetUid = selectedChildUid ?: uid
+                syncViewModel.onSymptomMarkToggled(targetUid, insertedMark, deletedMarkId)
+            }
+        }
+        onDispose {
+            viewModel.onSymptomMarkToggled = null
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
 
@@ -65,34 +98,64 @@ fun CalendarSectionContent(
             )
         )
 
-        when (val state = calendarState) {
-            is CalendarUiState.Loading -> Box(
-                modifier         = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        TabRow(
+            selectedTabIndex = DiarySubTab.values().indexOf(activeSubTab),
+            containerColor   = MaterialTheme.colorScheme.surface
+        ) {
+            DiarySubTab.values().forEach { tab ->
+                Tab(
+                    selected = tab == activeSubTab,
+                    onClick  = { activeSubTab = tab },
+                    text     = { Text(tab.labelEt, style = MaterialTheme.typography.labelLarge) }
+                )
+            }
+        }
+
+        when (activeSubTab) {
+            DiarySubTab.SYMPTOM -> {
+                if (syncViewModel != null) {
+                    val linkedChildren by syncViewModel.linkedChildren.collectAsState()
+                    if (linkedChildren.isNotEmpty()) {
+                        ParentCalendarOverlay(syncViewModel = syncViewModel)
+                    }
+                }
+                SymptomMarkCalendar(
+                    viewModel = viewModel,
+                    targetUid = selectedChildUid
+                )
             }
 
-            is CalendarUiState.Ready -> Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (syncViewModel != null) {
-                    ParentCalendarOverlay(syncViewModel = syncViewModel)
+            DiarySubTab.ALLERGY -> {
+                when (val state = calendarState) {
+                    is CalendarUiState.Loading -> Box(
+                        modifier         = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    }
+
+                    is CalendarUiState.Ready -> Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (syncViewModel != null) {
+                            ParentCalendarOverlay(syncViewModel = syncViewModel)
+                        }
+
+                        CalendarGrid(
+                            state    = state,
+                            onPrev   = { viewModel.navigateMonth(-1) },
+                            onNext   = { viewModel.navigateMonth(1) },
+                            onDayTap = { viewModel.selectDay(it) }
+                        )
+
+                        Spacer(Modifier.height(8.dp))
+                        CalendarLegend()
+                    }
                 }
-
-                CalendarGrid(
-                    state     = state,
-                    onPrev    = { viewModel.navigateMonth(-1) },
-                    onNext    = { viewModel.navigateMonth(1) },
-                    onDayTap  = { viewModel.selectDay(it) }
-                )
-
-                Spacer(Modifier.height(8.dp))
-                CalendarLegend()
             }
         }
     }

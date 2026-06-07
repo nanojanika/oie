@@ -24,9 +24,10 @@ class DiaryConverters {
         DiarySymptom::class,
         AllergenEntry::class,
         QuickMark::class,
-        CustomIcon::class
+        CustomIcon::class,
+        SymptomMark::class
     ],
-    version   = 2,
+    version   = 3,
     exportSchema = false
 )
 @TypeConverters(DiaryConverters::class)
@@ -48,10 +49,27 @@ abstract class DiaryDatabase : RoomDatabase() {
                 DiaryDatabase::class.java,
                 "oie_diary.db"
             )
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .addCallback(PrepopulateCallback())
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS symptom_marks (
+                        id         INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        date       TEXT    NOT NULL,
+                        notes      TEXT    NOT NULL DEFAULT '',
+                        created_at INTEGER NOT NULL
+                    )
+                """.trimIndent())
+
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_symptom_marks_date ON symptom_marks (date)"
+                )
+            }
+        }
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {

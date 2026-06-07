@@ -17,12 +17,13 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
         scope   = viewModelScope
     )
 
-    val isFirebaseAvailable: StateFlow<Boolean> = syncService.isAvailable
-    val currentUid:          StateFlow<String?> = syncService.currentUid
-    val linkedChildren:      StateFlow<List<LinkedChild>> = syncService.linkedChildren
-    val childrenQuickMarks:  StateFlow<Map<String, List<QuickMark>>> = syncService.childrenQuickMarks
+    val isFirebaseAvailable:  StateFlow<Boolean>                       = syncService.isAvailable
+    val currentUid:           StateFlow<String?>                       = syncService.currentUid
+    val linkedChildren:       StateFlow<List<LinkedChild>>             = syncService.linkedChildren
+    val childrenQuickMarks:   StateFlow<Map<String, List<QuickMark>>>  = syncService.childrenQuickMarks
     val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = syncService.childrenDiaryEntries
-    val lastError:           StateFlow<String?> = syncService.lastError
+    val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = syncService.childrenSymptomMarks
+    val lastError:            StateFlow<String?>                       = syncService.lastError
 
     private val _selectedChildUids = MutableStateFlow<Set<String>>(emptySet())
     val selectedChildUids: StateFlow<Set<String>> = _selectedChildUids
@@ -67,6 +68,16 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
         selectedChildUids.value.flatMap { uid ->
             childrenDiaryEntries.value[uid] ?: emptyList()
         }
+
+    fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?) {
+        val currentUid = syncService.currentUid.value ?: return
+        val targetUid  = uid.ifBlank { currentUid }
+        if (insertedMark != null) {
+            syncService.uploadSymptomMark(targetUid, insertedMark)
+        } else if (deletedMarkId != null) {
+            syncService.deleteSymptomMarkRemote(targetUid, deletedMarkId)
+        }
+    }
 
     override fun onCleared() {
         super.onCleared()

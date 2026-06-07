@@ -3,11 +3,10 @@ package ee.ohuseire.oie
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +22,8 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.RadioButtonChecked
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -60,14 +61,19 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun SettingsSectionContent(
     syncViewModel: SyncViewModel,
-    onEditProfile: () -> Unit
+    onEditProfile: () -> Unit,
+    onDefaultTabChanged: ((String) -> Unit)? = null,
+    onSignOut: (() -> Unit)? = null
 ) {
     val context        = LocalContext.current
+    val profileStore   = remember { UserProfileStore(context) }
     val profile        = syncViewModel.profile
     val pairingCode    by syncViewModel.pairingCode.collectAsState()
     val linkedChildren by syncViewModel.linkedChildren.collectAsState()
     val isFirebase     by syncViewModel.isFirebaseAvailable.collectAsState()
     val lastError      by syncViewModel.lastError.collectAsState()
+
+    var currentDefaultTab by remember { mutableStateOf(profile.resolvedDefaultTab) }
 
     var showLinkDialog    by remember { mutableStateOf(false) }
     var linkCodeInput     by remember { mutableStateOf("") }
@@ -227,6 +233,51 @@ fun SettingsSectionContent(
                 }
             }
 
+            if (profile.isChild) {
+                Divider()
+                SectionLabel("Vaikimisi vaade")
+
+                val tabOptions = listOf(
+                    UserProfile.DEFAULT_TAB_SYMPTOM to "Sümptom",
+                    UserProfile.DEFAULT_TAB_ALLERGY to "Allergia",
+                    UserProfile.DEFAULT_TAB_OIE  to "Õietolm"
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    tabOptions.forEach { (tabKey, tabLabel) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    currentDefaultTab = tabKey
+                                    profileStore.setDefaultTab(tabKey)
+                                    onDefaultTabChanged?.invoke(tabKey)
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment     = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector        = if (currentDefaultTab == tabKey)
+                                    Icons.Default.RadioButtonChecked
+                                else
+                                    Icons.Default.RadioButtonUnchecked,
+                                contentDescription = null,
+                                tint               = if (currentDefaultTab == tabKey)
+                                    MaterialTheme.colorScheme.primary
+                                else
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                                modifier           = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text  = tabLabel,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+
             if (profile.isParent) {
                 SectionLabel("Minu lapsed")
 
@@ -254,6 +305,19 @@ fun SettingsSectionContent(
                             onUnlink = { syncViewModel.unlinkChild(child.uid) }
                         )
                     }
+                }
+            }
+
+            if (onSignOut != null) {
+                Divider()
+                OutlinedButton(
+                    onClick  = onSignOut,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors   = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Logi välja")
                 }
             }
 

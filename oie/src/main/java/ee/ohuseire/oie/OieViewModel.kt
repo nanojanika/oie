@@ -1,6 +1,7 @@
 package ee.ohuseire.oie
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,9 +17,10 @@ sealed class OieUiState {
     data class Error(val message: String) : OieUiState()
 }
 
-class OieViewModel : ViewModel() {
+class OieViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = OieRepository()
+    private val dao        = DiaryDatabase.getInstance(application).diaryDao()
 
     private val _uiState = MutableStateFlow<OieUiState>(OieUiState.Loading)
     val uiState: StateFlow<OieUiState> = _uiState
@@ -31,6 +33,12 @@ class OieViewModel : ViewModel() {
 
     private val _activeTab = MutableStateFlow(ActiveTab.CURRENT)
     val activeTab: StateFlow<ActiveTab> = _activeTab
+
+    private val _showSymptoms = MutableStateFlow(false)
+    val showSymptoms: StateFlow<Boolean> = _showSymptoms
+
+    private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
+    val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates
 
     init {
         fetchOieData()
@@ -55,19 +63,63 @@ class OieViewModel : ViewModel() {
         _activeTab.value = tab
     }
 
+    fun toggleShowSymptoms() {
+        val newValue = !_showSymptoms.value
+        _showSymptoms.value = newValue
+        if (newValue) {
+            loadSymptomMarks()
+        } else {
+            _symptomMarkedDates.value = emptySet()
+        }
+    }
+
     fun fetchOieData() {
         viewModelScope.launch {
             _uiState.value = OieUiState.Loading
             try {
                 val range = _selectedPreset.value.toRange()
-                val data = repository.getOieData(range)
-                val stats = computeStats(data)
+                val data  = repository.getOieData(range)
+                val stats  = computeStats(data)
                 val sorted = sortIndicators(stats, _sortMode.value)
                 _uiState.value = OieUiState.Success(data, stats, sorted)
+                if (_showSymptoms.value) loadSymptomMarks()
             } catch (e: Exception) {
                 _uiState.value = OieUiState.Error(e.localizedMessage ?: "Tundmatu viga")
             }
         }
+    }
+
+    private fun loadSymptomMarks() {
+        viewModelScope.launch {
+            try {
+                val preset    = _selectedPreset.value
+                val endIso    = isoDateToday()
+                val startIso  = isoDateDaysAgo(preset.days)
+                val dates     = dao.getMarkedDatesInRange(startIso, endIso).toSet()
+                _symptomMarkedDates.value = dates
+            } catch (_: Exception) {
+                _symptomMarkedDates.value = emptySet()
+            }
+        }
+    }
+
+    private fun isoDateToday(): String {
+        val c = java.util.Calendar.getInstance()
+        return "%04d-%02d-%02d".format(
+            c.get(java.util.Calendar.YEAR),
+            c.get(java.util.Calendar.MONTH) + 1,
+            c.get(java.util.Calendar.DAY_OF_MONTH)
+        )
+    }
+
+    private fun isoDateDaysAgo(days: Int): String {
+        val c = java.util.Calendar.getInstance()
+        c.add(java.util.Calendar.DAY_OF_YEAR, -days)
+        return "%04d-%02d-%02d".format(
+            c.get(java.util.Calendar.YEAR),
+            c.get(java.util.Calendar.MONTH) + 1,
+            c.get(java.util.Calendar.DAY_OF_MONTH)
+        )
     }
 
     private fun computeStats(measurements: List<OieMeasurement>): Map<Int, OieStats> {

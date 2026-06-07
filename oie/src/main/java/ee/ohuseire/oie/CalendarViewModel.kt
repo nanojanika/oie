@@ -58,6 +58,11 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     val allCustomIcons: StateFlow<List<CustomIcon>> = dao.getAllCustomIcons()
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
+    private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
+    val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates
+
+    var onSymptomMarkToggled: ((SymptomMark?, Long?) -> Unit)? = null
+
     private var currentYear:  Int
     private var currentMonth: Int
 
@@ -143,6 +148,31 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun toggleSymptomMark(dateStr: String, note: String = "", targetUid: String? = null) {
+        viewModelScope.launch {
+            val existing = dao.getSymptomMarkForDate(dateStr)
+            if (existing != null) {
+                dao.deleteSymptomMark(existing)
+                onSymptomMarkToggled?.invoke(null, existing.id)
+            } else {
+                val newMark = SymptomMark(date = dateStr, notes = note)
+                val id      = dao.insertSymptomMark(newMark)
+                onSymptomMarkToggled?.invoke(newMark.copy(id = id), null)
+            }
+            refreshSymptomMarks()
+        }
+    }
+
+    fun upsertRemoteSymptomMark(mark: SymptomMark) {
+        viewModelScope.launch {
+            val existing = dao.getSymptomMarkForDate(mark.date)
+            if (existing == null) {
+                dao.insertSymptomMark(mark)
+                refreshSymptomMarks()
+            }
+        }
+    }
+
     fun saveEntry(
         dateStr:          String,
         existingEntry:    DiaryEntry?,
@@ -203,6 +233,12 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         _selectedDay.value = current.copy(quickMarks = updatedMarks)
     }
 
+    private suspend fun refreshSymptomMarks() {
+        val cacheKey = "$currentYear-${currentMonth.toString().padStart(2, '0')}"
+        val dates    = dao.getMarkedDatesForMonth(cacheKey).toSet()
+        _symptomMarkedDates.value = dates
+    }
+
     private fun loadCalendar() {
         viewModelScope.launch {
             _calendarState.value = CalendarUiState.Loading
@@ -221,6 +257,9 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
                 .getQuickMarksForMonth(cacheKey)
                 .groupBy { it.date }
                 .mapValues { (_, marks) -> marks.map { it.icon } }
+
+            val symptomDates = dao.getMarkedDatesForMonth(cacheKey).toSet()
+            _symptomMarkedDates.value = symptomDates
 
             val days = buildCalendarDays(oieForMonth, datesWithEntries, quickMarksByDate)
             _calendarState.value = CalendarUiState.Ready(

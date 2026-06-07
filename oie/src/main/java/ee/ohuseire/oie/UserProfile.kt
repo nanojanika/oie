@@ -8,14 +8,25 @@ data class UserProfile(
     val avatar: String = "🦊",
     val role: String = ROLE_CHILD,
     val firebaseUid: String? = null,
-    val pairingCode: String? = null
+    val pairingCode: String? = null,
+    val defaultTab: String = ""
 ) {
     val isParent: Boolean get() = role == ROLE_PARENT
     val isChild:  Boolean get() = role == ROLE_CHILD
 
+    val resolvedDefaultTab: String get() = when {
+        defaultTab.isNotBlank() -> defaultTab
+        isParent                -> DEFAULT_TAB_OIE
+        else                    -> DEFAULT_TAB_SYMPTOM
+    }
+
     companion object {
         const val ROLE_CHILD  = "child"
         const val ROLE_PARENT = "parent"
+
+        const val DEFAULT_TAB_SYMPTOM = "symptom"
+        const val DEFAULT_TAB_ALLERGY = "allergy"
+        const val DEFAULT_TAB_OIE  = "oie"
     }
 }
 
@@ -35,7 +46,8 @@ class UserProfileStore(context: Context) {
         avatar      = prefs.getString(KEY_AVATAR, "🦊") ?: "🦊",
         role        = prefs.getString(KEY_ROLE, UserProfile.ROLE_CHILD) ?: UserProfile.ROLE_CHILD,
         firebaseUid = prefs.getString(KEY_FIREBASE_UID, null),
-        pairingCode = prefs.getString(KEY_PAIRING_CODE, null)
+        pairingCode = prefs.getString(KEY_PAIRING_CODE, null),
+        defaultTab  = prefs.getString(KEY_DEFAULT_TAB, "") ?: ""
     )
 
     fun save(profile: UserProfile) {
@@ -47,6 +59,7 @@ class UserProfileStore(context: Context) {
         else ed.remove(KEY_FIREBASE_UID)
         if (profile.pairingCode != null) ed.putString(KEY_PAIRING_CODE, profile.pairingCode)
         else ed.remove(KEY_PAIRING_CODE)
+        ed.putString(KEY_DEFAULT_TAB, profile.defaultTab)
         ed.apply()
     }
 
@@ -60,6 +73,10 @@ class UserProfileStore(context: Context) {
     fun setPairingCode(code: String?) {
         if (code != null) prefs.edit().putString(KEY_PAIRING_CODE, code).apply()
         else              prefs.edit().remove(KEY_PAIRING_CODE).apply()
+    }
+
+    fun setDefaultTab(tab: String) {
+        prefs.edit().putString(KEY_DEFAULT_TAB, tab).apply()
     }
 
     fun saveLinkedChildUids(uids: List<String>) {
@@ -79,5 +96,6 @@ class UserProfileStore(context: Context) {
         const val KEY_FIREBASE_UID    = "firebase_uid"
         const val KEY_PAIRING_CODE    = "pairing_code"
         const val KEY_LINKED_CHILDREN = "linked_children"
+        const val KEY_DEFAULT_TAB     = "default_tab"
     }
 }

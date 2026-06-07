@@ -33,6 +33,9 @@ class SyncService(
     private val _childrenDiaryEntries = MutableStateFlow<Map<String, List<DiaryEntry>>>(emptyMap())
     val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = _childrenDiaryEntries
 
+    private val _childrenSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
+    val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _childrenSymptomMarks
+
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError
 
@@ -49,11 +52,27 @@ class SyncService(
             auth = FirebaseAuth.getInstance()
             db   = FirebaseFirestore.getInstance()
             _isAvailable.value = true
-            scope.launch { signInAnonymously() }
+            val currentUser = auth?.currentUser
+            if (currentUser != null) {
+                scope.launch { onSignedIn(currentUser.uid) }
+            } else {
+                scope.launch { signInAnonymously() }
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Firebase init failed: ${e.message}")
             _isAvailable.value = false
         }
+    }
+
+    fun onGoogleSignInComplete(uid: String) {
+        scope.launch { onSignedIn(uid) }
+    }
+
+    private suspend fun onSignedIn(uid: String) {
+        _currentUid.value = uid
+        profileStore.setFirebaseUid(uid)
+        uploadProfile(uid)
+        listenToLinkedChildren(uid)
     }
 
     private suspend fun signInAnonymously() {
@@ -61,10 +80,7 @@ class SyncService(
         try {
             val result = authInstance.signInAnonymously().await()
             val uid    = result.user?.uid ?: return
-            _currentUid.value = uid
-            profileStore.setFirebaseUid(uid)
-            uploadProfile(uid)
-            listenToLinkedChildren(uid)
+            onSignedIn(uid)
         } catch (e: Exception) {
             Log.w(TAG, "Anonymous sign-in failed: ${e.message}")
             _lastError.value = "Firebase auth failed: ${e.message}"
@@ -119,6 +135,38 @@ class SyncService(
                     .await()
             } catch (e: Exception) {
                 Log.w(TAG, "QuickMark delete failed: ${e.message}")
+            }
+        }
+    }
+
+    fun uploadSymptomMark(uid: String, mark: SymptomMark) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("marks").document(uid)
+                    .collection("symptomMarks").document(mark.id.toString())
+                    .set(mapOf(
+                        "date"      to mark.date,
+                        "notes"     to mark.notes,
+                        "createdAt" to mark.createdAt
+                    ))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "SymptomMark upload failed: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteSymptomMarkRemote(uid: String, markId: Long) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("marks").document(uid)
+                    .collection("symptomMarks").document(markId.toString())
+                    .delete()
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "SymptomMark delete failed: ${e.message}")
             }
         }
     }
@@ -229,9 +277,12 @@ class SyncService(
         }
         childListeners[childUid]?.remove()
         childListeners.remove(childUid)
-        _linkedChildren.value  = _linkedChildren.value.filter { it.uid != childUid }
-        _childrenQuickMarks.value  = _childrenQuickMarks.value - childUid
+        childListeners["$childUid:sm"]?.remove()
+        childListeners.remove("$childUid:sm")
+        _linkedChildren.value       = _linkedChildren.value.filter { it.uid != childUid }
+        _childrenQuickMarks.value   = _childrenQuickMarks.value - childUid
         _childrenDiaryEntries.value = _childrenDiaryEntries.value - childUid
+        _childrenSymptomMarks.value = _childrenSymptomMarks.value - childUid
     }
 
     private fun listenToLinkedChildren(parentUid: String) {
@@ -277,7 +328,25 @@ class SyncService(
                 _childrenQuickMarks.value = _childrenQuickMarks.value + (childUid to marks)
             }
 
+        val smListener = dbInstance.collection("marks").document(childUid)
+            .collection("symptomMarks")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "childSymptomMarks $childUid: $err"); return@addSnapshotListener }
+                val marks = snap?.documents?.mapNotNull { doc ->
+                    try {
+                        SymptomMark(
+                            id        = doc.id.toLongOrNull() ?: 0L,
+                            date      = doc.getString("date") ?: return@mapNotNull null,
+                            notes     = doc.getString("notes") ?: "",
+                            createdAt = doc.getLong("createdAt") ?: 0L
+                        )
+                    } catch (_: Exception) { null }
+                } ?: emptyList()
+                _childrenSymptomMarks.value = _childrenSymptomMarks.value + (childUid to marks)
+            }
+
         childListeners[childUid] = qmListener
+        childListeners["$childUid:sm"] = smListener
     }
 
     fun dispose() {

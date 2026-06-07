@@ -93,4 +93,22 @@ interface DiaryDao {
 
     @Query("SELECT * FROM custom_icons ORDER BY id ASC")
     suspend fun getAllCustomIconsOnce(): List<CustomIcon>
+
+    @Insert
+    suspend fun insertSymptomMark(mark: SymptomMark): Long
+
+    @Delete
+    suspend fun deleteSymptomMark(mark: SymptomMark)
+
+    @Query("SELECT * FROM symptom_marks WHERE date = :date LIMIT 1")
+    suspend fun getSymptomMarkForDate(date: String): SymptomMark?
+
+    @Query("SELECT date FROM symptom_marks WHERE date LIKE :yearMonth || '%'")
+    suspend fun getMarkedDatesForMonth(yearMonth: String): List<String>
+
+    @Query("SELECT * FROM symptom_marks WHERE date BETWEEN :startDate AND :endDate ORDER BY date ASC")
+    suspend fun getSymptomMarksInRange(startDate: String, endDate: String): List<SymptomMark>
+
+    @Query("SELECT date FROM symptom_marks WHERE date BETWEEN :startDate AND :endDate")
+    suspend fun getMarkedDatesInRange(startDate: String, endDate: String): List<String>
 }

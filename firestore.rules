@@ -28,6 +28,10 @@ service cloud.firestore {
       allow read: if isSignedIn() && isLinkedParent(uid);
     }
 
+    match /marks/{childUid}/symptomMarks/{markId} {
+      allow write: if isSignedIn() && isLinkedParent(childUid);
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
