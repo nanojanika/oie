@@ -42,6 +42,7 @@ class SyncService(
     private var auth: FirebaseAuth? = null
     private var db:   FirebaseFirestore? = null
     private val childListeners = mutableMapOf<String, ListenerRegistration>()
+    private var linkedChildrenListener: ListenerRegistration? = null
 
     init {
         tryInit()
@@ -283,7 +284,9 @@ class SyncService(
                 .set(mapOf("linked" to true))
                 .await()
 
-            dbInstance.collection("pairingCodes").document(upperCode).delete().await()
+            try {
+                dbInstance.collection("pairingCodes").document(upperCode).delete().await()
+            } catch (_: Exception) {  }
             try {
                 dbInstance.collection("users").document(childUid)
                     .collection("profile").document("data")
@@ -327,8 +330,9 @@ class SyncService(
     }
 
     private fun listenToLinkedChildren(parentUid: String) {
+        linkedChildrenListener?.remove()
         val dbInstance = db ?: return
-        dbInstance.collection("users").document(parentUid)
+        linkedChildrenListener = dbInstance.collection("users").document(parentUid)
             .collection("linkedChildren")
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "linkedChildren: $err"); return@addSnapshotListener }
@@ -391,6 +395,8 @@ class SyncService(
     }
 
     fun dispose() {
+        linkedChildrenListener?.remove()
+        linkedChildrenListener = null
         childListeners.values.forEach { it.remove() }
         childListeners.clear()
     }

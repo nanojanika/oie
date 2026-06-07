@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -67,6 +68,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 val googleIdOption = GetGoogleIdOption.Builder()
                     .setFilterByAuthorizedAccounts(false)
                     .setServerClientId(webClientId)
+                    .setAutoSelectEnabled(false)
                     .build()
 
                 val request = GetCredentialRequest.Builder()
@@ -97,10 +99,12 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     }
 
                     if (firebaseUser != null) {
-                        profileStore.setFirebaseUid(firebaseUser.uid)
+                        try { firebaseUser.reload().await() } catch (_: Exception) {}
+                        val freshUser = authInstance.currentUser
+                        profileStore.setFirebaseUid(freshUser?.uid ?: firebaseUser.uid)
                         _authState.value = AuthState.SignedIn(
-                            uid         = firebaseUser.uid,
-                            displayName = firebaseUser.displayName
+                            uid         = freshUser?.uid ?: firebaseUser.uid,
+                            displayName = freshUser?.displayName
                         )
                     } else {
                         _authState.value = AuthState.Error("Sisselogimine ebaõnnestus.")
@@ -108,6 +112,9 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     _authState.value = AuthState.Error("Tundmatu credential tüüp.")
                 }
+            } catch (e: GetCredentialCancellationException) {
+                Log.d(TAG, "Google Sign-In cancelled by user")
+                _authState.value = AuthState.SignedOut
             } catch (e: GetCredentialException) {
                 Log.w(TAG, "Google Sign-In failed: ${e.message}")
                 _authState.value = AuthState.Error(

@@ -17,7 +17,7 @@ service cloud.firestore {
     match /pairingCodes/{code} {
       allow read: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
-      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow delete: if isSignedIn();
       allow update: if false;
     }
 
@@ -27,6 +27,10 @@ service cloud.firestore {
 
     match /users/{childUid}/profile/{doc} {
       allow read: if isSignedIn() && isLinkedParent(childUid);
+    }
+
+    match /users/{childUid}/linkedParents/{parentUid} {
+      allow write: if isSignedIn() && request.auth.uid == parentUid;
     }
 
     match /marks/{uid}/{document=**} {

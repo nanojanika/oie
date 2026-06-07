@@ -345,11 +345,18 @@ fun SettingsSectionContent(
                         }
                     }
                     authState is AuthViewModel.AuthState.Loading -> {
-                        Row(
-                            modifier          = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center
+                        Button(
+                            onClick  = {},
+                            enabled  = false,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                            CircularProgressIndicator(
+                                modifier    = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color       = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Sisselogimine…")
                         }
                     }
                     else -> {
