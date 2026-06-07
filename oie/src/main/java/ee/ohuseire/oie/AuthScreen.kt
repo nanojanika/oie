@@ -19,6 +19,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -38,10 +39,13 @@ fun AuthScreen(
     val context   = LocalContext.current
     val authState by viewModel.authState.collectAsState()
 
-    if (authState is AuthViewModel.AuthState.SignedIn) {
-        onSignedIn()
-        return
+    LaunchedEffect(authState) {
+        if (authState is AuthViewModel.AuthState.SignedIn) {
+            onSignedIn()
+        }
     }
+
+    if (authState is AuthViewModel.AuthState.SignedIn) return
 
     Surface(
         modifier = Modifier.fillMaxSize(),

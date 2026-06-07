@@ -111,49 +111,53 @@ fun CalendarSectionContent(
             }
         }
 
-        when (activeSubTab) {
-            DiarySubTab.SYMPTOM -> {
-                if (syncViewModel != null) {
-                    val linkedChildren by syncViewModel.linkedChildren.collectAsState()
-                    if (linkedChildren.isNotEmpty()) {
-                        ParentCalendarOverlay(syncViewModel = syncViewModel)
+        Box(modifier = Modifier.weight(1f)) {
+            when (activeSubTab) {
+                DiarySubTab.SYMPTOM -> {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (syncViewModel != null) {
+                            val linkedChildren by syncViewModel.linkedChildren.collectAsState()
+                            if (linkedChildren.isNotEmpty()) {
+                                ParentCalendarOverlay(syncViewModel = syncViewModel)
+                            }
+                        }
+                        SymptomMarkCalendar(
+                            viewModel = viewModel,
+                            targetUid = selectedChildUid
+                        )
                     }
                 }
-                SymptomMarkCalendar(
-                    viewModel = viewModel,
-                    targetUid = selectedChildUid
-                )
-            }
 
-            DiarySubTab.ALLERGY -> {
-                when (val state = calendarState) {
-                    is CalendarUiState.Loading -> Box(
-                        modifier         = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                    }
-
-                    is CalendarUiState.Ready -> Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (syncViewModel != null) {
-                            ParentCalendarOverlay(syncViewModel = syncViewModel)
+                DiarySubTab.ALLERGY -> {
+                    when (val state = calendarState) {
+                        is CalendarUiState.Loading -> Box(
+                            modifier         = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                         }
 
-                        CalendarGrid(
-                            state    = state,
-                            onPrev   = { viewModel.navigateMonth(-1) },
-                            onNext   = { viewModel.navigateMonth(1) },
-                            onDayTap = { viewModel.selectDay(it) }
-                        )
+                        is CalendarUiState.Ready -> Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (syncViewModel != null) {
+                                ParentCalendarOverlay(syncViewModel = syncViewModel)
+                            }
 
-                        Spacer(Modifier.height(8.dp))
-                        CalendarLegend()
+                            CalendarGrid(
+                                state    = state,
+                                onPrev   = { viewModel.navigateMonth(-1) },
+                                onNext   = { viewModel.navigateMonth(1) },
+                                onDayTap = { viewModel.selectDay(it) }
+                            )
+
+                            Spacer(Modifier.height(8.dp))
+                            CalendarLegend()
+                        }
                     }
                 }
             }

@@ -57,13 +57,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+internal const val GOOGLE_WEB_CLIENT_ID =
+    "632310307158-upvs4jn959m66i72q13oeun4t85as8r6.apps.googleusercontent.com"
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsSectionContent(
-    syncViewModel: SyncViewModel,
-    onEditProfile: () -> Unit,
-    onDefaultTabChanged: ((String) -> Unit)? = null,
-    onSignOut: (() -> Unit)? = null
+    syncViewModel:       SyncViewModel,
+    authViewModel:       AuthViewModel? = null,
+    onEditProfile:       () -> Unit,
+    onDefaultTabChanged: ((String) -> Unit)? = null
 ) {
     val context        = LocalContext.current
     val profileStore   = remember { UserProfileStore(context) }
@@ -72,6 +75,7 @@ fun SettingsSectionContent(
     val linkedChildren by syncViewModel.linkedChildren.collectAsState()
     val isFirebase     by syncViewModel.isFirebaseAvailable.collectAsState()
     val lastError      by syncViewModel.lastError.collectAsState()
+    val authState = authViewModel?.authState?.collectAsState()?.value
 
     var currentDefaultTab by remember { mutableStateOf(profile.resolvedDefaultTab) }
 
@@ -308,16 +312,61 @@ fun SettingsSectionContent(
                 }
             }
 
-            if (onSignOut != null) {
+            if (authViewModel != null) {
                 Divider()
-                OutlinedButton(
-                    onClick  = onSignOut,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors   = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Text("Logi välja")
+                SectionLabel("Google konto")
+
+                when {
+                    authState is AuthViewModel.AuthState.SignedIn &&
+                    authState.displayName != null -> {
+                        Row(
+                            modifier              = Modifier.fillMaxWidth(),
+                            verticalAlignment     = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text(
+                                    text  = authState.displayName!!,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text  = "Google'iga sisse logitud",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                                )
+                            }
+                            OutlinedButton(
+                                onClick  = { authViewModel.signOut() },
+                                colors   = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                )
+                            ) { Text("Logi välja") }
+                        }
+                    }
+                    authState is AuthViewModel.AuthState.Loading -> {
+                        Row(
+                            modifier          = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        }
+                    }
+                    else -> {
+                        Text(
+                            text  = "Logi Google kontoga sisse, et kasutada rakendust mitmel seadmel.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Button(
+                            onClick  = { authViewModel.signInWithGoogle(context, GOOGLE_WEB_CLIENT_ID) },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled  = isFirebase && authState !is AuthViewModel.AuthState.Loading
+                        ) {
+                            Text("Logi sisse Google'iga")
+                        }
+                    }
                 }
             }
 

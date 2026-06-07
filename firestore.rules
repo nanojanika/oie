@@ -14,6 +14,13 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/users/$(childUid)/linkedParents/$(request.auth.uid));
     }
 
+    match /pairingCodes/{code} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow update: if false;
+    }
+
     match /users/{uid}/{document=**} {
       allow read, write: if isSignedIn() && isOwner(uid);
     }

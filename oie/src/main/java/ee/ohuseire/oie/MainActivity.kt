@@ -54,6 +54,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,8 +70,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.text.SimpleDateFormat
 import java.util.Locale
-
-private const val GOOGLE_WEB_CLIENT_ID = "632310307158-upvs4jn959m66i72q13oeun4t85as8r6.apps.googleusercontent.com"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,48 +92,45 @@ fun AppRoot() {
     val context      = LocalContext.current
     val profileStore = remember { UserProfileStore(context) }
 
-    val authVm: AuthViewModel = viewModel()
+    var setupDone by rememberSaveable { mutableStateOf(profileStore.isSetupComplete()) }
 
-    var authPassed by remember { mutableStateOf(false) }
-    var setupDone  by remember { mutableStateOf(profileStore.isSetupComplete()) }
-
-    when {
-        !authPassed -> AuthScreen(
-            viewModel   = authVm,
-            webClientId = GOOGLE_WEB_CLIENT_ID,
-            onSignedIn  = { authPassed = true }
-        )
-        !setupDone -> SetupScreen { profile ->
+    if (!setupDone) {
+        SetupScreen { profile ->
             profileStore.save(profile)
             setupDone = true
         }
-        else -> AppShell(authVm = authVm)
+    } else {
+        AppShell()
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppShell(authVm: AuthViewModel? = null) {
+fun AppShell() {
     val oieVm:      OieViewModel      = viewModel()
     val calendarVm:    CalendarViewModel    = viewModel()
     val correlationVm: CorrelationViewModel = viewModel()
     val syncVm:        SyncViewModel        = viewModel()
+    val authVm:        AuthViewModel        = viewModel()
 
     val context      = LocalContext.current
     val profileStore = remember { UserProfileStore(context) }
     val profile      = remember { profileStore.get() }
 
-    val (initialSection, initialDiarySubTab) = remember {
+    val (initialSectionName, initialSubTabName) = remember {
         when (profile.resolvedDefaultTab) {
-            UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY    to DiarySubTab.ALLERGY
-            UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE   to DiarySubTab.SYMPTOM
-            else                            -> NavSection.DIARY    to DiarySubTab.SYMPTOM
+            UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY.name  to DiarySubTab.ALLERGY.name
+            UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE.name to DiarySubTab.SYMPTOM.name
+            else                            -> NavSection.DIARY.name  to DiarySubTab.SYMPTOM.name
         }
     }
 
-    var activeSection   by remember { mutableStateOf(initialSection) }
-    var diarySubTab     by remember { mutableStateOf(initialDiarySubTab) }
-    var showEditProfile by remember { mutableStateOf(false) }
+    var activeSectionName by rememberSaveable { mutableStateOf(initialSectionName) }
+    var diarySubTabName   by rememberSaveable { mutableStateOf(initialSubTabName) }
+    var showEditProfile   by rememberSaveable { mutableStateOf(false) }
+
+    val activeSection = NavSection.valueOf(activeSectionName)
+    val diarySubTab   = DiarySubTab.valueOf(diarySubTabName)
 
     if (showEditProfile) {
         SetupScreen { updated ->
@@ -152,7 +148,7 @@ fun AppShell(authVm: AuthViewModel? = null) {
                     val (filled, outlined) = navIcons(section)
                     NavigationBarItem(
                         selected = selected,
-                        onClick  = { activeSection = section },
+                        onClick  = { activeSectionName = section.name },
                         icon     = {
                             Icon(
                                 imageVector        = if (selected) filled else outlined,
@@ -177,17 +173,17 @@ fun AppShell(authVm: AuthViewModel? = null) {
                 )
                 NavSection.ANALYSIS -> CorrelationSectionContent(correlationVm, syncVm)
                 NavSection.SETTINGS -> SettingsSectionContent(
-                    syncViewModel        = syncVm,
-                    onEditProfile        = { showEditProfile = true },
-                    onDefaultTabChanged  = { newTab ->
+                    syncViewModel       = syncVm,
+                    authViewModel       = authVm,
+                    onEditProfile       = { showEditProfile = true },
+                    onDefaultTabChanged = { newTab ->
                         val (_, subTab) = when (newTab) {
                             UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY  to DiarySubTab.ALLERGY
                             UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE to DiarySubTab.SYMPTOM
                             else                            -> NavSection.DIARY  to DiarySubTab.SYMPTOM
                         }
-                        diarySubTab = subTab
-                    },
-                    onSignOut = { authVm?.signOut() }
+                        diarySubTabName = subTab.name
+                    }
                 )
             }
         }
@@ -272,7 +268,7 @@ fun OieSectionContent(viewModel: OieViewModel) {
             }
         }
 
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.weight(1f)) {
             when (val state = uiState) {
                 is OieUiState.Loading -> LoadingState()
                 is OieUiState.Error   -> ErrorState(state.message) { viewModel.fetchOieData() }

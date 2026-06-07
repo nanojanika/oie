@@ -194,15 +194,45 @@ class SyncService(
 
     suspend fun generatePairingCode(): String? {
         val dbInstance = db ?: return null
-        val uid = _currentUid.value ?: return null
+        val uid        = _currentUid.value ?: return null
+        val profile    = profileStore.get()
         return try {
             val code = (1..8)
                 .map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }
                 .joinToString("")
-            dbInstance.collection("users").document(uid)
-                .collection("profile").document("data")
-                .update("pairingCode", code)
+
+            val prev = profileStore.get().pairingCode
+            if (prev != null) {
+                try {
+                    dbInstance.collection("pairingCodes").document(prev).delete().await()
+                } catch (_: Exception) {  }
+            }
+
+            dbInstance.collection("pairingCodes").document(code)
+                .set(mapOf(
+                    "uid"      to uid,
+                    "nickname" to profile.nickname,
+                    "avatar"   to profile.avatar
+                ))
                 .await()
+
+            try {
+                dbInstance.collection("users").document(uid)
+                    .collection("profile").document("data")
+                    .update("pairingCode", code)
+                    .await()
+            } catch (_: Exception) {
+                dbInstance.collection("users").document(uid)
+                    .collection("profile").document("data")
+                    .set(mapOf(
+                        "nickname"    to profile.nickname,
+                        "avatar"      to profile.avatar,
+                        "role"        to profile.role,
+                        "pairingCode" to code
+                    ))
+                    .await()
+            }
+
             profileStore.setPairingCode(code)
             code
         } catch (e: Exception) {
@@ -212,30 +242,31 @@ class SyncService(
     }
 
     suspend fun linkChildByCode(code: String): LinkedChild? {
-        val dbInstance  = db ?: return null
-        val parentUid   = _currentUid.value ?: return null
-        val upperCode   = code.uppercase(Locale.ROOT)
+        val dbInstance = db ?: return null
+        val parentUid  = _currentUid.value ?: return null
+        val upperCode  = code.uppercase(Locale.ROOT)
         return try {
-            val query = dbInstance.collectionGroup("data")
-                .whereEqualTo("pairingCode", upperCode)
+            val codeDoc = dbInstance.collection("pairingCodes").document(upperCode)
                 .get()
                 .await()
 
-            if (query.isEmpty) {
+            if (!codeDoc.exists()) {
                 _lastError.value = "Koodi ei leitud. Kontrolli ja proovi uuesti."
                 return null
             }
 
-            val childDoc = query.documents.first()
-            val childUid = childDoc.reference.parent.parent?.id ?: return null
+            val childUid = codeDoc.getString("uid") ?: run {
+                _lastError.value = "Vigane kood. Proovi uuesti."
+                return null
+            }
 
             if (childUid == parentUid) {
                 _lastError.value = "Sa ei saa iseennast lisada."
                 return null
             }
 
-            val nickname = childDoc.getString("nickname") ?: "Laps"
-            val avatar   = childDoc.getString("avatar")   ?: "🦊"
+            val nickname = codeDoc.getString("nickname") ?: "Laps"
+            val avatar   = codeDoc.getString("avatar")   ?: "🦊"
 
             dbInstance.collection("users").document(parentUid)
                 .collection("linkedChildren").document(childUid)
@@ -246,15 +277,19 @@ class SyncService(
                 .set(mapOf("linked" to true))
                 .await()
 
-            dbInstance.collection("users").document(childUid)
-                .collection("profile").document("data")
-                .update("pairingCode", null)
-                .await()
+            dbInstance.collection("pairingCodes").document(upperCode).delete().await()
+            try {
+                dbInstance.collection("users").document(childUid)
+                    .collection("profile").document("data")
+                    .update("pairingCode", null)
+                    .await()
+            } catch (_: Exception) {  }
 
             val colorIndex = _linkedChildren.value.size % CHILD_PALETTE.size
             val child      = LinkedChild(childUid, nickname, avatar, colorIndex)
             _linkedChildren.value = _linkedChildren.value + child
             listenToChildMarks(childUid)
+            profileStore.setPairingCode(null)
             child
         } catch (e: Exception) {
             _lastError.value = "Sidumine ebaõnnestus: ${e.message}"
