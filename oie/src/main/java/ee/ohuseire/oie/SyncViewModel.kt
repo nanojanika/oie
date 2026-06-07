@@ -64,6 +64,10 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearLastError() = syncService.clearLastError()
 
+    fun onGoogleSignInComplete(uid: String) {
+        syncService.onGoogleSignInComplete(uid)
+    }
+
     fun selectedChildEntries(): List<DiaryEntry> =
         selectedChildUids.value.flatMap { uid ->
             childrenDiaryEntries.value[uid] ?: emptyList()

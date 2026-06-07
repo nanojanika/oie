@@ -318,7 +318,7 @@ fun SettingsSectionContent(
 
                 when {
                     authState is AuthViewModel.AuthState.SignedIn &&
-                    authState.displayName != null -> {
+                    authState.uid != "offline" -> {
                         Row(
                             modifier              = Modifier.fillMaxWidth(),
                             verticalAlignment     = Alignment.CenterVertically,
@@ -326,7 +326,7 @@ fun SettingsSectionContent(
                         ) {
                             Column {
                                 Text(
-                                    text  = authState.displayName!!,
+                                    text  = authState.displayName ?: "Google konto",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -353,6 +353,22 @@ fun SettingsSectionContent(
                         }
                     }
                     else -> {
+                        if (authState is AuthViewModel.AuthState.Error) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors   = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer
+                                )
+                            ) {
+                                Text(
+                                    text     = (authState as AuthViewModel.AuthState.Error).message,
+                                    style    = MaterialTheme.typography.bodySmall,
+                                    color    = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
                         Text(
                             text  = "Logi Google kontoga sisse, et kasutada rakendust mitmel seadmel.",
                             style = MaterialTheme.typography.bodySmall,

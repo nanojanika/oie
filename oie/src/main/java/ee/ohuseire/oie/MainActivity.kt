@@ -50,6 +50,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -112,6 +113,15 @@ fun AppShell() {
     val correlationVm: CorrelationViewModel = viewModel()
     val syncVm:        SyncViewModel        = viewModel()
     val authVm:        AuthViewModel        = viewModel()
+
+    val authState by authVm.authState.collectAsState()
+
+    LaunchedEffect(authState) {
+        val state = authState
+        if (state is AuthViewModel.AuthState.SignedIn && state.uid != "offline") {
+            syncVm.onGoogleSignInComplete(state.uid)
+        }
+    }
 
     val context      = LocalContext.current
     val profileStore = remember { UserProfileStore(context) }

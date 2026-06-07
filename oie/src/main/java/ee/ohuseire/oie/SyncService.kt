@@ -193,8 +193,14 @@ class SyncService(
     }
 
     suspend fun generatePairingCode(): String? {
-        val dbInstance = db ?: return null
-        val uid        = _currentUid.value ?: return null
+        val dbInstance = db ?: run {
+            _lastError.value = "Firebase pole saadaval."
+            return null
+        }
+        val uid = _currentUid.value ?: run {
+            _lastError.value = "Ühenduse loomine. Proovi mõne hetke pärast uuesti."
+            return null
+        }
         val profile    = profileStore.get()
         return try {
             val code = (1..8)
