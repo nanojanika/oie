@@ -26,6 +26,8 @@ captures/
 *.jks
 *.keystore
 
+oie/google-services.json
+
 .DS_Store
 
 .svn
