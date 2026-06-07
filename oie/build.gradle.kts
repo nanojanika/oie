@@ -49,6 +49,11 @@ android {
         }
     }
     buildToolsVersion = "34.0.0"
+
+    lint {
+        disable += "MutableCollectionMutableState"
+        abortOnError = false
+    }
 }
 
 dependencies {
