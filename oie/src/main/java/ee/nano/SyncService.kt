@@ -296,8 +296,6 @@ class SyncService(
 
             val colorIndex = _linkedChildren.value.size % CHILD_PALETTE.size
             val child      = LinkedChild(childUid, nickname, avatar, colorIndex)
-            _linkedChildren.value = _linkedChildren.value + child
-            listenToChildMarks(childUid)
             profileStore.setPairingCode(null)
             child
         } catch (e: Exception) {

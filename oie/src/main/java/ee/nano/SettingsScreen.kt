@@ -214,25 +214,57 @@ fun SettingsSectionContent(
             if (profile.isChild) {
                 SectionLabel("Jaga vanemaga")
 
-                val existingCode = pairingCode ?: profile.pairingCode
+                var showCode by remember { mutableStateOf(false) }
 
-                if (existingCode != null) {
-                    PairingCodeCard(
-                        code      = existingCode,
-                        onCopy    = {
-                            copyToClipboard(context, existingCode)
-                        },
-                        onRefresh = { syncViewModel.generatePairingCode() }
-                    )
+                if (showCode) {
+                    val existingCode = pairingCode ?: profile.pairingCode
+                    if (existingCode != null) {
+                        PairingCodeCard(
+                            code      = existingCode,
+                            onCopy    = { copyToClipboard(context, existingCode) },
+                            onRefresh = { syncViewModel.generatePairingCode() }
+                        )
+                    } else {
+                        OutlinedButton(
+                            onClick  = { syncViewModel.generatePairingCode() },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled  = isFirebase
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Genereeri jagamiskood")
+                        }
+                    }
                 } else {
-                    OutlinedButton(
-                        onClick  = { syncViewModel.generatePairingCode() },
+                    Card(
                         modifier = Modifier.fillMaxWidth(),
-                        enabled  = isFirebase
+                        shape    = MaterialTheme.shapes.large,
+                        colors   = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                        )
                     ) {
-                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Genereeri jagamiskood")
+                        Row(
+                            modifier              = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = isFirebase) {
+                                    if ((pairingCode ?: profile.pairingCode) == null) {
+                                        syncViewModel.generatePairingCode()
+                                    }
+                                    showCode = true
+                                }
+                                .padding(16.dp),
+                            verticalAlignment     = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text("🤝", fontSize = 24.sp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text       = "Jaga koodi vanemaga",
+                                style      = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color      = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                     }
                 }
             }

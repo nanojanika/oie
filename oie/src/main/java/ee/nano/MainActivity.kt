@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoGraph
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -216,6 +220,7 @@ fun OieSectionContent(viewModel: OieViewModel) {
     val activeTab        by viewModel.activeTab.collectAsState()
     val showSymptoms     by viewModel.showSymptoms.collectAsState()
     val symptomMarked    by viewModel.symptomMarkedDates.collectAsState()
+    val selectedStation  by viewModel.selectedStation.collectAsState()
     val scrollBehavior   = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Column(modifier = Modifier
@@ -262,6 +267,26 @@ fun OieSectionContent(viewModel: OieViewModel) {
             )
         }
 
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OieStation.entries.forEach { station ->
+                FilterChip(
+                    selected = station == selectedStation,
+                    onClick  = { viewModel.setStation(station) },
+                    label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
+                    colors   = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                )
+            }
+        }
+
         Spacer(Modifier.height(4.dp))
 
         val tabs = ActiveTab.values()
@@ -286,7 +311,8 @@ fun OieSectionContent(viewModel: OieViewModel) {
                     ActiveTab.CURRENT -> CurrentTab(
                         state          = state,
                         selectedPreset = selectedPreset,
-                        markedDates    = if (showSymptoms) symptomMarked else emptySet()
+                        markedDates    = if (showSymptoms) symptomMarked else emptySet(),
+                        station        = selectedStation
                     )
                 }
             }
@@ -298,14 +324,15 @@ fun OieSectionContent(viewModel: OieViewModel) {
 fun CurrentTab(
     state:          OieUiState.Success,
     selectedPreset: DateRangePreset,
-    markedDates:    Set<String> = emptySet()
+    markedDates:    Set<String>   = emptySet(),
+    station:        OieStation = OieStation.DEFAULT
 ) {
     LazyColumn(
         modifier            = Modifier.fillMaxSize(),
         contentPadding      = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { SeasonBanner() }
+        item { SeasonBanner(station = station) }
         item { PeriodStatsCard(stats = state.stats, preset = selectedPreset) }
 
         items(state.sortedIndicatorIds, key = { it }) { indicatorId ->
@@ -379,7 +406,7 @@ fun ErrorState(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-fun SeasonBanner() {
+fun SeasonBanner(station: OieStation = OieStation.DEFAULT) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape    = MaterialTheme.shapes.large,
@@ -399,7 +426,7 @@ fun SeasonBanner() {
                     color      = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 Text(
-                    text  = "Ohuseire.ee  •  jaam 23",
+                    text  = "Ohuseire.ee  •  ${station.nameEt}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
                 )

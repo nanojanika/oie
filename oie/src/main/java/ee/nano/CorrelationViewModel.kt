@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 sealed class CorrelationUiState {
@@ -16,15 +17,19 @@ sealed class CorrelationUiState {
 
 class CorrelationViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val db   = DiaryDatabase.getInstance(application)
-    private val dao  = db.diaryDao()
-    private val repo = OieRepository()
+    private val db           = DiaryDatabase.getInstance(application)
+    private val dao          = db.diaryDao()
+    private val repo         = OieRepository()
+    private val profileStore = UserProfileStore(application)
 
     private val _uiState = MutableStateFlow<CorrelationUiState>(CorrelationUiState.Loading)
     val uiState: StateFlow<CorrelationUiState> = _uiState
 
     private val _selectedPreset = MutableStateFlow(DateRangePreset.DAYS_30)
     val selectedPreset: StateFlow<DateRangePreset> = _selectedPreset
+
+    private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
+    val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates.asStateFlow()
 
     private var extraChildEntries: List<DiaryEntry> = emptyList()
 
@@ -44,8 +49,9 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             _uiState.value = CorrelationUiState.Loading
             try {
-                val preset = _selectedPreset.value
-                val range  = preset.toRange()
+                val preset   = _selectedPreset.value
+                val range    = preset.toRange()
+                val station  = profileStore.getSelectedStation()
                 val (startIso, endIso) = rangeToIso(range)
 
                 val ownEntries = dao.getEntriesInRange(startIso, endIso)
@@ -55,6 +61,10 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
                 }
                 val entries = ownEntries + childEntries
 
+                _symptomMarkedDates.value = try {
+                    dao.getMarkedDatesInRange(startIso, endIso).toSet()
+                } catch (_: Exception) { emptySet() }
+
                 if (entries.isEmpty()) {
                     _uiState.value = CorrelationUiState.Empty
                     return@launch
@@ -63,7 +73,7 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
                 val symptoms      = dao.getAllSymptomsOnce()
                 val diarySymptoms = dao.getDiarySymptomsInRange(startIso, endIso)
                 val allergens     = dao.getAllergensInRange(startIso, endIso)
-                val oieData    = try { repo.getOieData(range) } catch (_: Exception) { emptyList() }
+                val oieData    = try { repo.getOieData(range, station) } catch (_: Exception) { emptyList() }
 
                 val result = CorrelationAnalyzer.analyze(
                     entries            = entries,
