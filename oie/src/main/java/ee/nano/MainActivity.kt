@@ -1,8 +1,11 @@
 package ee.nano
 
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -53,6 +57,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,6 +66,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,6 +84,12 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            )
+        )
         super.onCreate(savedInstanceState)
         setContent {
             OieTheme {
@@ -179,7 +191,7 @@ fun AppShell() {
             .fillMaxSize()
             .padding(bottom = innerPadding.calculateBottomPadding())) {
             when (activeSection) {
-                NavSection.OIE   -> OieSectionContent(oieVm)
+                NavSection.OIE   -> OieSectionContent(oieVm, syncVm)
                 NavSection.DIARY    -> CalendarSectionContent(
                     viewModel     = calendarVm,
                     syncViewModel = syncVm,
@@ -213,7 +225,7 @@ private fun navIcons(section: NavSection): Pair<ImageVector, ImageVector> = when
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OieSectionContent(viewModel: OieViewModel) {
+fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel? = null) {
     val uiState          by viewModel.uiState.collectAsState()
     val selectedPreset   by viewModel.selectedPreset.collectAsState()
     val sortMode         by viewModel.sortMode.collectAsState()
@@ -221,73 +233,149 @@ fun OieSectionContent(viewModel: OieViewModel) {
     val showSymptoms     by viewModel.showSymptoms.collectAsState()
     val symptomMarked    by viewModel.symptomMarkedDates.collectAsState()
     val selectedStation  by viewModel.selectedStation.collectAsState()
-    val scrollBehavior   = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    val scrollBehavior = if (isLandscape) {
+        TopAppBarDefaults.pinnedScrollBehavior()
+    } else {
+        TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    }
+
+    val selectedChildUid: String? = if (syncViewModel != null) {
+        val selectedUids by syncViewModel.selectedChildUids.collectAsState()
+        selectedUids.firstOrNull()
+    } else null
+
+    val effectiveMarkedDates: Set<String> = if (showSymptoms) {
+        if (selectedChildUid != null && syncViewModel != null) {
+            val childMarks by syncViewModel.childrenSymptomMarks.collectAsState()
+            childMarks[selectedChildUid]?.map { it.date }?.toSet() ?: emptySet()
+        } else {
+            symptomMarked
+        }
+    } else emptySet()
 
     Column(modifier = Modifier
         .fillMaxSize()
         .nestedScroll(scrollBehavior.nestedScrollConnection)) {
 
-        LargeTopAppBar(
-            title  = { Text("Õietolm", fontWeight = FontWeight.Bold) },
-            actions = {
-                IconButton(onClick = { viewModel.fetchOieData() }) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Uuenda andmeid")
-                }
-            },
-            colors = TopAppBarDefaults.largeTopAppBarColors(
-                containerColor         = MaterialTheme.colorScheme.surface,
-                scrolledContainerColor = MaterialTheme.colorScheme.surfaceVariant
-            ),
-            scrollBehavior = scrollBehavior
-        )
-
-        OieFilterBar(
-            selectedPreset = selectedPreset,
-            onPresetSelect = { viewModel.selectPreset(it) },
-            selectedSort   = sortMode,
-            onSortSelect   = { viewModel.setSortMode(it) },
-            modifier       = Modifier.padding(top = 4.dp)
-        )
-
-        Row(
-            modifier              = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text  = "Näita sümptomeid",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+        if (isLandscape) {
+            TopAppBar(
+                title  = { Text("Õietolm", fontWeight = FontWeight.Bold) },
+                actions = {
+                    IconButton(onClick = { viewModel.fetchOieData() }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Uuenda andmeid")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor         = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                ),
+                scrollBehavior = scrollBehavior
             )
-            Switch(
-                checked         = showSymptoms,
-                onCheckedChange = { viewModel.toggleShowSymptoms() }
+        } else {
+            LargeTopAppBar(
+                title  = { Text("Õietolm", fontWeight = FontWeight.Bold) },
+                actions = {
+                    IconButton(onClick = { viewModel.fetchOieData() }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Uuenda andmeid")
+                    }
+                },
+                colors = TopAppBarDefaults.largeTopAppBarColors(
+                    containerColor         = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                ),
+                scrollBehavior = scrollBehavior
             )
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OieStation.entries.forEach { station ->
-                FilterChip(
-                    selected = station == selectedStation,
-                    onClick  = { viewModel.setStation(station) },
-                    label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
-                    colors   = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                )
+        if (syncViewModel != null) {
+            val linkedChildren by syncViewModel.linkedChildren.collectAsState()
+            if (linkedChildren.isNotEmpty()) {
+                ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
             }
         }
 
-        Spacer(Modifier.height(4.dp))
+        if (isLandscape) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment     = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = showSymptoms,
+                    onClick  = { viewModel.toggleShowSymptoms() },
+                    label    = { Text("Sümptomid", style = MaterialTheme.typography.labelMedium) },
+                    colors   = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                )
+                OieStation.entries.forEach { station ->
+                    FilterChip(
+                        selected = station == selectedStation,
+                        onClick  = { viewModel.setStation(station) },
+                        label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
+                        colors   = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                }
+            }
+        } else {
+            OieFilterBar(
+                selectedPreset = selectedPreset,
+                onPresetSelect = { viewModel.selectPreset(it) },
+                selectedSort   = sortMode,
+                onSortSelect   = { viewModel.setSortMode(it) },
+                modifier       = Modifier.padding(top = 4.dp)
+            )
+
+            Row(
+                modifier              = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text  = "Näita sümptomeid",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                )
+                Switch(
+                    checked         = showSymptoms,
+                    onCheckedChange = { viewModel.toggleShowSymptoms() }
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OieStation.entries.forEach { station ->
+                    FilterChip(
+                        selected = station == selectedStation,
+                        onClick  = { viewModel.setStation(station) },
+                        label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
+                        colors   = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+        }
 
         val tabs = ActiveTab.values()
         TabRow(
@@ -311,7 +399,7 @@ fun OieSectionContent(viewModel: OieViewModel) {
                     ActiveTab.CURRENT -> CurrentTab(
                         state          = state,
                         selectedPreset = selectedPreset,
-                        markedDates    = if (showSymptoms) symptomMarked else emptySet(),
+                        markedDates    = effectiveMarkedDates,
                         station        = selectedStation
                     )
                 }
