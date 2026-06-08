@@ -83,6 +83,21 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun toggleChildSymptomMark(childUid: String, dateStr: String) {
+        val existingMark = childrenSymptomMarks.value[childUid]
+            ?.find { it.date == dateStr }
+        if (existingMark != null) {
+            syncService.deleteSymptomMarkRemote(childUid, existingMark.id)
+        } else {
+            val newMark = SymptomMark(
+                id        = System.currentTimeMillis(),
+                date      = dateStr,
+                createdAt = System.currentTimeMillis()
+            )
+            syncService.uploadSymptomMark(childUid, newMark)
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         syncService.dispose()

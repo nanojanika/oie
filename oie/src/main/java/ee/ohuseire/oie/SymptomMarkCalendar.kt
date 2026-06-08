@@ -50,11 +50,15 @@ private val SymptomMarkColor = Color(0xFFE53935)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SymptomMarkCalendar(
-    viewModel:  CalendarViewModel,
-    targetUid:  String? = null
+    viewModel:        CalendarViewModel,
+    targetUid:        String? = null,
+    childMarkedDates: Set<String> = emptySet(),
+    onChildDayTap:    ((String) -> Unit)? = null
 ) {
-    val calendarState by viewModel.calendarState.collectAsState()
-    val markedDates   by viewModel.symptomMarkedDates.collectAsState()
+    val calendarState    by viewModel.calendarState.collectAsState()
+    val localMarkedDates by viewModel.symptomMarkedDates.collectAsState()
+
+    val markedDates = if (targetUid != null) childMarkedDates else localMarkedDates
 
     var noteDialogDate  by remember { mutableStateOf<String?>(null) }
     var noteDialogText  by remember { mutableStateOf("") }
@@ -120,7 +124,11 @@ fun SymptomMarkCalendar(
                     onPrev      = { viewModel.navigateMonth(-1) },
                     onNext      = { viewModel.navigateMonth(1) },
                     onDayTap    = { dateStr ->
-                        viewModel.toggleSymptomMark(dateStr, "", targetUid)
+                        if (targetUid != null && onChildDayTap != null) {
+                            onChildDayTap(dateStr)
+                        } else {
+                            viewModel.toggleSymptomMark(dateStr, "", targetUid)
+                        }
                     },
                     onDayLongPress = { dateStr ->
                         noteDialogDate = dateStr

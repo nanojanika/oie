@@ -70,6 +70,15 @@ fun CalendarSectionContent(
         selectedUids.firstOrNull()
     }
 
+    val childMarkedDates: Set<String> = syncViewModel?.let { svm ->
+        if (selectedChildUid != null) {
+            val marks by svm.childrenSymptomMarks.collectAsState()
+            marks[selectedChildUid]?.map { it.date }?.toSet() ?: emptySet()
+        } else {
+            emptySet()
+        }
+    } ?: emptySet()
+
     DisposableEffect(viewModel, syncViewModel) {
         if (syncViewModel != null) {
             viewModel.onSymptomMarkToggled = { insertedMark, deletedMarkId ->
@@ -122,8 +131,14 @@ fun CalendarSectionContent(
                             }
                         }
                         SymptomMarkCalendar(
-                            viewModel = viewModel,
-                            targetUid = selectedChildUid
+                            viewModel        = viewModel,
+                            targetUid        = selectedChildUid,
+                            childMarkedDates = childMarkedDates,
+                            onChildDayTap    = selectedChildUid?.let { uid ->
+                                { dateStr: String ->
+                                    syncViewModel!!.toggleChildSymptomMark(uid, dateStr)
+                                }
+                            }
                         )
                     }
                 }
