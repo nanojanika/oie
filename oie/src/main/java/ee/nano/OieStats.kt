@@ -33,3 +33,10 @@ enum class NavSection(val labelEt: String) {
     ANALYSIS("Analüüs"),
     SETTINGS("Seaded")
 }
+
+enum class AnalysisViewMode { GRAPH, TABLE }
+
+enum class AnalysisSubTab(val labelEt: String) {
+    CORRELATION("Korrelatsioon"),
+    DATA("Andmed")
+}
