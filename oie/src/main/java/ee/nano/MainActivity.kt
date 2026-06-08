@@ -225,36 +225,33 @@ private fun navIcons(section: NavSection): Pair<ImageVector, ImageVector> = when
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel? = null) {
-    val uiState          by viewModel.uiState.collectAsState()
-    val selectedPreset   by viewModel.selectedPreset.collectAsState()
-    val sortMode         by viewModel.sortMode.collectAsState()
-    val activeTab        by viewModel.activeTab.collectAsState()
-    val showSymptoms     by viewModel.showSymptoms.collectAsState()
-    val symptomMarked    by viewModel.symptomMarkedDates.collectAsState()
-    val selectedStation  by viewModel.selectedStation.collectAsState()
+fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
 
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val uiState              by viewModel.uiState.collectAsState()
+    val selectedPreset       by viewModel.selectedPreset.collectAsState()
+    val sortMode             by viewModel.sortMode.collectAsState()
+    val activeTab            by viewModel.activeTab.collectAsState()
+    val showSymptoms         by viewModel.showSymptoms.collectAsState()
+    val symptomMarked        by viewModel.symptomMarkedDates.collectAsState()
+    val selectedStation      by viewModel.selectedStation.collectAsState()
+    val selectedChildUids    by syncViewModel.selectedChildUids.collectAsState()
+    val childrenSymptomMarks by syncViewModel.childrenSymptomMarks.collectAsState()
+    val linkedChildren       by syncViewModel.linkedChildren.collectAsState()
 
-    val scrollBehavior = if (isLandscape) {
-        TopAppBarDefaults.pinnedScrollBehavior()
-    } else {
-        TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val isLandscape      = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val selectedChildUid = selectedChildUids.firstOrNull()
+
+    val effectiveMarkedDates: Set<String> = when {
+        !showSymptoms            -> emptySet()
+        selectedChildUid != null -> childrenSymptomMarks[selectedChildUid]
+                                        ?.map { it.date }?.toSet() ?: emptySet()
+        else                     -> symptomMarked
     }
 
-    val selectedChildUid: String? = if (syncViewModel != null) {
-        val selectedUids by syncViewModel.selectedChildUids.collectAsState()
-        selectedUids.firstOrNull()
-    } else null
-
-    val effectiveMarkedDates: Set<String> = if (showSymptoms) {
-        if (selectedChildUid != null && syncViewModel != null) {
-            val childMarks by syncViewModel.childrenSymptomMarks.collectAsState()
-            childMarks[selectedChildUid]?.map { it.date }?.toSet() ?: emptySet()
-        } else {
-            symptomMarked
-        }
-    } else emptySet()
+    val topAppBarState    = rememberTopAppBarState()
+    val portraitBehavior  = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(topAppBarState)
+    val landscapeBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior    = if (isLandscape) landscapeBehavior else portraitBehavior
 
     Column(modifier = Modifier
         .fillMaxSize()
@@ -290,11 +287,8 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel? = n
             )
         }
 
-        if (syncViewModel != null) {
-            val linkedChildren by syncViewModel.linkedChildren.collectAsState()
-            if (linkedChildren.isNotEmpty()) {
-                ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
-            }
+        if (linkedChildren.isNotEmpty()) {
+            ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
         }
 
         if (isLandscape) {
@@ -401,6 +395,9 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel? = n
                         selectedPreset = selectedPreset,
                         markedDates    = effectiveMarkedDates,
                         station        = selectedStation
+                    )
+                        measurements = state.measurements,
+                        markedDates  = effectiveMarkedDates
                     )
                 }
             }
