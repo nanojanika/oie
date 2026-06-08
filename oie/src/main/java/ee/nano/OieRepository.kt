@@ -36,6 +36,18 @@ class OieRepository {
         )
     }
 
+    suspend fun getOieDataCustom(
+        indicators: String,
+        range:      String,
+        station:    OieStation = OieStation.DEFAULT
+    ): List<OieMeasurement> {
+        return api.getOieData(
+            indicators = indicators,
+            range      = range,
+            stations   = station.stationId
+        )
+    }
+
     suspend fun getOieDataForMonth(
         year:    Int,
         month:   Int,

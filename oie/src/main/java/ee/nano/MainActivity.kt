@@ -124,11 +124,12 @@ fun AppRoot() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppShell() {
-    val oieVm:      OieViewModel      = viewModel()
-    val calendarVm:    CalendarViewModel    = viewModel()
-    val correlationVm: CorrelationViewModel = viewModel()
-    val syncVm:        SyncViewModel        = viewModel()
-    val authVm:        AuthViewModel        = viewModel()
+    val oieVm:      OieViewModel         = viewModel()
+    val calendarVm:    CalendarViewModel       = viewModel()
+    val correlationVm: CorrelationViewModel    = viewModel()
+    val analysisDataVm: AnalysisDataViewModel  = viewModel()
+    val syncVm:        SyncViewModel           = viewModel()
+    val authVm:        AuthViewModel           = viewModel()
 
     val authState by authVm.authState.collectAsState()
 
@@ -197,7 +198,7 @@ fun AppShell() {
                     syncViewModel = syncVm,
                     initialSubTab = diarySubTab
                 )
-                NavSection.ANALYSIS -> CorrelationSectionContent(correlationVm, syncVm)
+                NavSection.ANALYSIS -> CorrelationSectionContent(correlationVm, syncVm, analysisDataVm)
                 NavSection.SETTINGS -> SettingsSectionContent(
                     syncViewModel       = syncVm,
                     authViewModel       = authVm,
