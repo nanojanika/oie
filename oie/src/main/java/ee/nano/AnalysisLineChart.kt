@@ -23,9 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -49,6 +49,14 @@ val IndicatorSeriesColors: List<Color> = listOf(
 
 private val SymptomLineColor = Color(0xFFE53935)
 
+private val SymptomVerticalColor = Color(0xFF37474F)
+
+private fun severityColor(severity: Int): Color = when (severity) {
+    in 0..3 -> Color(0xFF66BB6A)
+    in 4..6 -> Color(0xFFFFA726)
+    else    -> Color(0xFFE53935)
+}
+
 data class ChartSeries(
     val indicator: OieIndicator,
     val points: List<Pair<String, Float>>,
@@ -57,12 +65,13 @@ data class ChartSeries(
 
 @Composable
 fun AnalysisLineChart(
-    series:       List<ChartSeries>,
-    markedDates:  Set<String>     = emptySet(),
-    zoomLevel:    Float           = 1f,
-    showSymptoms: Boolean         = true,
-    chartHeight:  Dp              = 220.dp,
-    modifier:     Modifier        = Modifier.fillMaxWidth()
+    series:                 List<ChartSeries>,
+    markedDates:            Set<String>      = emptySet(),
+    symptomSeverityByDate:  Map<String, Int> = emptyMap(),
+    zoomLevel:              Float            = 1f,
+    showSymptoms:           Boolean          = true,
+    chartHeight:            Dp               = 220.dp,
+    modifier:               Modifier         = Modifier.fillMaxWidth()
 ) {
     val activeSeries = series.filter { it.points.size >= 2 }
     if (activeSeries.isEmpty()) {
@@ -83,7 +92,6 @@ fun AnalysisLineChart(
 
     val density    = LocalDensity.current
     val yAxisWidth = 44.dp
-    val xAxisHeight = 28.dp
     val vPadding   = 0.08f
 
     Column(modifier = modifier) {
@@ -117,21 +125,45 @@ fun AnalysisLineChart(
                         fun yOf(value: Float)   = h - (value / maxValue) * h * (1f - 2 * vPadding) - h * vPadding
 
                         if (showSymptoms && markedDates.isNotEmpty()) {
-                            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
                             allDates.forEachIndexed { i, date ->
                                 if (date in markedDates) {
-                                    val x = xOf(i)
+                                    val severity = symptomSeverityByDate[date]
+                                    if (severity != null && severity > 0) {
+                                        val x = xOf(i)
+                                        val stripOpacity = 0.08f + (severity / 10f) * 0.22f
+                                        val halfStep     = stepX / 2f
+                                        val stripH       = 8.dp.toPx()
+                                        drawRect(
+                                            color    = SymptomLineColor.copy(alpha = stripOpacity),
+                                            topLeft  = Offset((x - halfStep).coerceAtLeast(0f), h - stripH),
+                                            size     = Size(halfStep * 2, stripH)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (showSymptoms && markedDates.isNotEmpty()) {
+                            allDates.forEachIndexed { i, date ->
+                                if (date in markedDates) {
+                                    val x        = xOf(i)
+                                    val severity = symptomSeverityByDate[date]
+                                    val opacity: Float
+                                    val strokeWidthPx: Float
+                                    if (severity != null) {
+                                        val t = (severity / 10f).coerceIn(0f, 1f)
+                                        opacity       = 0.30f + t * 0.55f
+                                        strokeWidthPx = (1f + 1.5f * t).dp.toPx()
+                                    } else {
+                                        opacity       = 0.40f
+                                        strokeWidthPx = 1.dp.toPx()
+                                    }
                                     drawLine(
-                                        color       = SymptomLineColor,
+                                        color       = SymptomVerticalColor.copy(alpha = opacity),
                                         start       = Offset(x, 0f),
                                         end         = Offset(x, h),
-                                        strokeWidth = 1.5.dp.toPx(),
-                                        pathEffect  = dashEffect
+                                        strokeWidth = strokeWidthPx
                                     )
-                                    val sz  = 3.dp.toPx()
-                                    val top = 2.dp.toPx()
-                                    drawLine(SymptomLineColor, Offset(x - sz, top), Offset(x + sz, top + sz * 2), 1.5.dp.toPx())
-                                    drawLine(SymptomLineColor, Offset(x + sz, top), Offset(x - sz, top + sz * 2), 1.5.dp.toPx())
                                 }
                             }
                         }
@@ -177,6 +209,72 @@ fun AnalysisLineChart(
                             )
                         }
 
+                        if (showSymptoms && markedDates.isNotEmpty()) {
+                            val badgePaint = android.graphics.Paint().apply {
+                                textSize    = with(density) { 9.sp.toPx() }
+                                textAlign   = android.graphics.Paint.Align.CENTER
+                                isAntiAlias = true
+                                typeface    = android.graphics.Typeface.DEFAULT_BOLD
+                                color       = android.graphics.Color.WHITE
+                            }
+                            val crossSz = 4.dp.toPx()
+
+                            allDates.forEachIndexed { i, date ->
+                                if (date in markedDates) {
+                                    val x        = xOf(i)
+                                    val severity = symptomSeverityByDate[date]
+
+                                    activeSeries.forEach { chartSeries ->
+                                        val valueMap = valueByDateMap[chartSeries.indicator.id]
+                                            ?: return@forEach
+                                        val v = valueMap[date] ?: return@forEach
+                                        val crossY = yOf(v)
+                                        drawLine(
+                                            color       = SymptomVerticalColor.copy(alpha = 0.80f),
+                                            start       = Offset(x - crossSz, crossY - crossSz),
+                                            end         = Offset(x + crossSz, crossY + crossSz),
+                                            strokeWidth = 1.5.dp.toPx()
+                                        )
+                                        drawLine(
+                                            color       = SymptomVerticalColor.copy(alpha = 0.80f),
+                                            start       = Offset(x + crossSz, crossY - crossSz),
+                                            end         = Offset(x - crossSz, crossY + crossSz),
+                                            strokeWidth = 1.5.dp.toPx()
+                                        )
+                                    }
+
+                                    val badgeCenterY = 10.dp.toPx()
+                                    if (severity != null) {
+                                        drawCircle(
+                                            color  = severityColor(severity),
+                                            radius = 8.dp.toPx(),
+                                            center = Offset(x, badgeCenterY)
+                                        )
+                                        val textY = badgeCenterY -
+                                            (badgePaint.ascent() + badgePaint.descent()) / 2f
+                                        drawContext.canvas.nativeCanvas.drawText(
+                                            "$severity", x, textY, badgePaint
+                                        )
+                                    } else {
+                                        val sz  = 3.dp.toPx()
+                                        val top = 2.dp.toPx()
+                                        drawLine(
+                                            color       = SymptomLineColor.copy(alpha = 0.80f),
+                                            start       = Offset(x - sz, top),
+                                            end         = Offset(x + sz, top + sz * 2),
+                                            strokeWidth = 1.5.dp.toPx()
+                                        )
+                                        drawLine(
+                                            color       = SymptomLineColor.copy(alpha = 0.80f),
+                                            start       = Offset(x + sz, top),
+                                            end         = Offset(x - sz, top + sz * 2),
+                                            strokeWidth = 1.5.dp.toPx()
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         val labelCount  = minOf(count, if (zoomLevel >= 2f) count else 7)
                         val step        = (count.toFloat() / labelCount).coerceAtLeast(1f)
                         val labelColor  = android.graphics.Color.argb(153, 100, 100, 100)
@@ -216,7 +314,6 @@ private fun YAxisLabels(
     val ticks      = listOf(maxValue, maxValue * 0.75f, maxValue * 0.5f, maxValue * 0.25f, 0f)
 
     Canvas(modifier = modifier.height(height)) {
-        val h       = size.width
         val canvasH = size.height
         val paint   = android.graphics.Paint().apply {
             color       = android.graphics.Color.argb(153, 100, 100, 100)
@@ -251,27 +348,53 @@ private fun ChartLegend(
             LegendItem(color = s.color, label = "${s.indicator.icon} ${s.indicator.displayNameEt}")
         }
         if (showSymptoms) {
-            LegendItem(color = SymptomLineColor, label = "✕ Sümptomipäev", dashed = true)
+            LegendItem(
+                color            = SymptomVerticalColor,
+                label            = "✕ Sümptomipäev (kerge)",
+                lineThicknessDp  = 1f
+            )
+            LegendItem(
+                color            = SymptomVerticalColor,
+                label            = "✕ Sümptomipäev (tugev)",
+                lineThicknessDp  = 2.5f
+            )
         }
     }
 }
 
 @Composable
-private fun LegendItem(color: Color, label: String, dashed: Boolean = false) {
+private fun LegendItem(
+    color:           Color,
+    label:           String,
+    dashed:          Boolean = false,
+    lineThicknessDp: Float?  = null
+) {
     Row(
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
+        if (lineThicknessDp != null) {
+            Canvas(modifier = Modifier.size(width = 16.dp, height = 8.dp)) {
+                drawLine(
+                    color       = color,
+                    start       = Offset(0f, size.height / 2f),
+                    end         = Offset(size.width, size.height / 2f),
+                    strokeWidth = lineThicknessDp.dp.toPx(),
+                    cap         = StrokeCap.Round
+                )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(color)
+            )
+        }
         Text(
-            text  = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
+            text       = label,
+            style      = MaterialTheme.typography.labelSmall,
+            color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
             fontWeight = if (dashed) FontWeight.Normal else FontWeight.Medium
         )
     }

@@ -463,10 +463,11 @@ private fun DataContentArea(
                 uiState.viewMode == AnalysisViewMode.GRAPH -> {
                     val series = buildChartSeries(uiState)
                     AnalysisLineChart(
-                        series       = series,
-                        markedDates  = if (uiState.showSymptoms) uiState.symptomMarkedDates else emptySet(),
-                        zoomLevel    = uiState.zoomLevel,
-                        showSymptoms = uiState.showSymptoms
+                        series                = series,
+                        markedDates           = if (uiState.showSymptoms) uiState.symptomMarkedDates else emptySet(),
+                        symptomSeverityByDate = if (uiState.showSymptoms) uiState.symptomSeverityByDate else emptyMap(),
+                        zoomLevel             = uiState.zoomLevel,
+                        showSymptoms          = uiState.showSymptoms
                     )
                 }
 
@@ -534,25 +535,90 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
         }
 
         sortedDates.forEachIndexed { rowIdx, date ->
-            TableRow(isEven = rowIdx % 2 == 0) {
+            val hasSym = uiState.showSymptoms && date in uiState.symptomMarkedDates
+            TableRow(isEven = rowIdx % 2 == 0, hasSymptom = hasSym) {
                 TableCell(isoToDisplay(date), fontSize = cellFontSize, padding = cellPadding)
                 selectedIndicators.forEach { ind ->
-                    val v        = byDate[date]?.get(ind.id)
-                    val severity = v?.let { OieSeverity.fromValue(it.toString()) }
+                    val v           = byDate[date]?.get(ind.id)
+                    val oieLevel = v?.let { OieSeverity.fromValue(it.toString()) }
                     TableCell(
                         text     = if (v != null && v > 0f) "%.0f".format(v) else "–",
-                        color    = severity?.color?.copy(alpha = 0.85f),
+                        color    = oieLevel?.color?.copy(alpha = 0.85f),
                         fontSize = cellFontSize,
                         padding  = cellPadding
                     )
                 }
                 if (uiState.showSymptoms) {
-                    val hasSym = date in uiState.symptomMarkedDates
-                    TableCell(
-                        text    = if (hasSym) "✕" else "·",
-                        color   = if (hasSym) Color(0xFFE53935) else null,
-                        fontSize = cellFontSize,
-                        padding  = cellPadding
+                    SymptomSeverityCell(
+                        date                  = date,
+                        symptomMarkedDates    = uiState.symptomMarkedDates,
+                        symptomSeverityByDate = uiState.symptomSeverityByDate,
+                        padding               = cellPadding
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SymptomSeverityCell(
+    date:                  String,
+    symptomMarkedDates:    Set<String>,
+    symptomSeverityByDate: Map<String, Int>,
+    padding:               androidx.compose.ui.unit.Dp
+) {
+    val hasSymptom = date in symptomMarkedDates
+    val severity   = symptomSeverityByDate[date]
+
+    Box(
+        modifier         = Modifier
+            .padding(horizontal = padding, vertical = padding / 2)
+            .width(80.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            !hasSymptom -> Text(
+                text  = "–",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f)
+            )
+
+            severity != null -> {
+                val bgColor = when (severity) {
+                    in 0..3 -> Color(0xFF66BB6A)
+                    in 4..6 -> Color(0xFFFFA726)
+                    else    -> Color(0xFFE53935)
+                }
+                Box(
+                    modifier         = Modifier
+                        .size(width = 44.dp, height = 22.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(bgColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text       = "$severity/10",
+                        style      = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color      = Color.White
+                    )
+                }
+            }
+
+            else -> {
+                Box(
+                    modifier         = Modifier
+                        .size(width = 44.dp, height = 22.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color(0xFFE53935)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text       = "✕",
+                        style      = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color      = Color.White
                     )
                 }
             }
@@ -562,9 +628,10 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
 
 @Composable
 private fun TableRow(
-    isHeader: Boolean = false,
-    isEven:   Boolean = true,
-    content:  @Composable () -> Unit
+    isHeader:   Boolean = false,
+    isEven:     Boolean = true,
+    hasSymptom: Boolean = false,
+    content:    @Composable () -> Unit
 ) {
     val bg = when {
         isHeader -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.50f)
@@ -574,7 +641,17 @@ private fun TableRow(
     Row(
         modifier          = Modifier.background(bg),
         verticalAlignment = Alignment.CenterVertically
-    ) { content() }
+    ) {
+        if (hasSymptom) {
+            Box(
+                modifier = Modifier
+                    .width(2.dp)
+                    .height(22.dp)
+                    .background(Color(0xFFE53935).copy(alpha = 0.70f))
+            )
+        }
+        content()
+    }
 }
 
 @Composable
