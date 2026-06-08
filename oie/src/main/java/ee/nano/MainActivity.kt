@@ -1,0 +1,617 @@
+package ee.nano
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoGraph
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.LocalFlorist
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AutoGraph
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.LocalFlorist
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import java.text.SimpleDateFormat
+import java.util.Locale
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            OieTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color    = MaterialTheme.colorScheme.background
+                ) {
+                    AppRoot()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AppRoot() {
+    val context      = LocalContext.current
+    val profileStore = remember { UserProfileStore(context) }
+
+    var setupDone by rememberSaveable { mutableStateOf(profileStore.isSetupComplete()) }
+
+    if (!setupDone) {
+        SetupScreen { profile ->
+            profileStore.save(profile)
+            setupDone = true
+        }
+    } else {
+        AppShell()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppShell() {
+    val oieVm:      OieViewModel      = viewModel()
+    val calendarVm:    CalendarViewModel    = viewModel()
+    val correlationVm: CorrelationViewModel = viewModel()
+    val syncVm:        SyncViewModel        = viewModel()
+    val authVm:        AuthViewModel        = viewModel()
+
+    val authState by authVm.authState.collectAsState()
+
+    LaunchedEffect(authState) {
+        val state = authState
+        if (state is AuthViewModel.AuthState.SignedIn && state.uid != "offline") {
+            syncVm.onGoogleSignInComplete(state.uid)
+        }
+    }
+
+    val context      = LocalContext.current
+    val profileStore = remember { UserProfileStore(context) }
+    val profile      = remember { profileStore.get() }
+
+    val (initialSectionName, initialSubTabName) = remember {
+        when (profile.resolvedDefaultTab) {
+            UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY.name  to DiarySubTab.ALLERGY.name
+            UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE.name to DiarySubTab.SYMPTOM.name
+            else                            -> NavSection.DIARY.name  to DiarySubTab.SYMPTOM.name
+        }
+    }
+
+    var activeSectionName by rememberSaveable { mutableStateOf(initialSectionName) }
+    var diarySubTabName   by rememberSaveable { mutableStateOf(initialSubTabName) }
+    var showEditProfile   by rememberSaveable { mutableStateOf(false) }
+
+    val activeSection = NavSection.valueOf(activeSectionName)
+    val diarySubTab   = DiarySubTab.valueOf(diarySubTabName)
+
+    if (showEditProfile) {
+        SetupScreen { updated ->
+            profileStore.save(updated)
+            showEditProfile = false
+        }
+        return
+    }
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                NavSection.values().forEach { section ->
+                    val selected = section == activeSection
+                    val (filled, outlined) = navIcons(section)
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick  = { activeSectionName = section.name },
+                        icon     = {
+                            Icon(
+                                imageVector        = if (selected) filled else outlined,
+                                contentDescription = section.labelEt
+                            )
+                        },
+                        label = { Text(section.labelEt, style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        Box(modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = innerPadding.calculateBottomPadding())) {
+            when (activeSection) {
+                NavSection.OIE   -> OieSectionContent(oieVm)
+                NavSection.DIARY    -> CalendarSectionContent(
+                    viewModel     = calendarVm,
+                    syncViewModel = syncVm,
+                    initialSubTab = diarySubTab
+                )
+                NavSection.ANALYSIS -> CorrelationSectionContent(correlationVm, syncVm)
+                NavSection.SETTINGS -> SettingsSectionContent(
+                    syncViewModel       = syncVm,
+                    authViewModel       = authVm,
+                    onEditProfile       = { showEditProfile = true },
+                    onDefaultTabChanged = { newTab ->
+                        val (_, subTab) = when (newTab) {
+                            UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY  to DiarySubTab.ALLERGY
+                            UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE to DiarySubTab.SYMPTOM
+                            else                            -> NavSection.DIARY  to DiarySubTab.SYMPTOM
+                        }
+                        diarySubTabName = subTab.name
+                    }
+                )
+            }
+        }
+    }
+}
+
+private fun navIcons(section: NavSection): Pair<ImageVector, ImageVector> = when (section) {
+    NavSection.OIE   -> Icons.Filled.LocalFlorist  to Icons.Outlined.LocalFlorist
+    NavSection.DIARY    -> Icons.Filled.CalendarMonth to Icons.Outlined.CalendarMonth
+    NavSection.ANALYSIS -> Icons.Filled.AutoGraph     to Icons.Outlined.AutoGraph
+    NavSection.SETTINGS -> Icons.Filled.Settings      to Icons.Outlined.Settings
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OieSectionContent(viewModel: OieViewModel) {
+    val uiState          by viewModel.uiState.collectAsState()
+    val selectedPreset   by viewModel.selectedPreset.collectAsState()
+    val sortMode         by viewModel.sortMode.collectAsState()
+    val activeTab        by viewModel.activeTab.collectAsState()
+    val showSymptoms     by viewModel.showSymptoms.collectAsState()
+    val symptomMarked    by viewModel.symptomMarkedDates.collectAsState()
+    val scrollBehavior   = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    Column(modifier = Modifier
+        .fillMaxSize()
+        .nestedScroll(scrollBehavior.nestedScrollConnection)) {
+
+        LargeTopAppBar(
+            title  = { Text("Õietolm", fontWeight = FontWeight.Bold) },
+            actions = {
+                IconButton(onClick = { viewModel.fetchOieData() }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Uuenda andmeid")
+                }
+            },
+            colors = TopAppBarDefaults.largeTopAppBarColors(
+                containerColor         = MaterialTheme.colorScheme.surface,
+                scrolledContainerColor = MaterialTheme.colorScheme.surfaceVariant
+            ),
+            scrollBehavior = scrollBehavior
+        )
+
+        OieFilterBar(
+            selectedPreset = selectedPreset,
+            onPresetSelect = { viewModel.selectPreset(it) },
+            selectedSort   = sortMode,
+            onSortSelect   = { viewModel.setSortMode(it) },
+            modifier       = Modifier.padding(top = 4.dp)
+        )
+
+        Row(
+            modifier              = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text  = "Näita sümptomeid",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+            )
+            Switch(
+                checked         = showSymptoms,
+                onCheckedChange = { viewModel.toggleShowSymptoms() }
+            )
+        }
+
+        Spacer(Modifier.height(4.dp))
+
+        val tabs = ActiveTab.values()
+        TabRow(
+            selectedTabIndex = tabs.indexOf(activeTab),
+            containerColor   = MaterialTheme.colorScheme.surface
+        ) {
+            tabs.forEach { tab ->
+                Tab(
+                    selected = tab == activeTab,
+                    onClick  = { viewModel.setTab(tab) },
+                    text     = { Text(tab.labelEt, style = MaterialTheme.typography.labelLarge) }
+                )
+            }
+        }
+
+        Box(modifier = Modifier.weight(1f)) {
+            when (val state = uiState) {
+                is OieUiState.Loading -> LoadingState()
+                is OieUiState.Error   -> ErrorState(state.message) { viewModel.fetchOieData() }
+                is OieUiState.Success -> when (activeTab) {
+                    ActiveTab.CURRENT -> CurrentTab(
+                        state          = state,
+                        selectedPreset = selectedPreset,
+                        markedDates    = if (showSymptoms) symptomMarked else emptySet()
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CurrentTab(
+    state:          OieUiState.Success,
+    selectedPreset: DateRangePreset,
+    markedDates:    Set<String> = emptySet()
+) {
+    LazyColumn(
+        modifier            = Modifier.fillMaxSize(),
+        contentPadding      = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item { SeasonBanner() }
+        item { PeriodStatsCard(stats = state.stats, preset = selectedPreset) }
+
+        items(state.sortedIndicatorIds, key = { it }) { indicatorId ->
+            val latest = state.measurements
+                .filter { it.indicator == indicatorId }
+                .maxByOrNull { it.measured }
+            if (latest != null) {
+                OieCard(
+                    measurement = latest,
+                    stats       = state.stats[indicatorId],
+                    markedDates = markedDates
+                )
+            }
+        }
+        item { Spacer(Modifier.height(8.dp)) }
+    }
+}
+
+@Composable
+fun LoadingState() {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            CircularProgressIndicator(
+                modifier    = Modifier.size(52.dp),
+                color       = MaterialTheme.colorScheme.primary,
+                strokeWidth = 4.dp
+            )
+            Text(
+                text  = "Laen andmeid…",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            )
+        }
+    }
+}
+
+@Composable
+fun ErrorState(message: String, onRetry: () -> Unit) {
+    Box(
+        modifier         = Modifier.fillMaxSize().padding(32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("⚠️", fontSize = 48.sp)
+            Text(
+                text       = "Andmete laadimine ebaõnnestus",
+                style      = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                textAlign  = TextAlign.Center
+            )
+            Text(
+                text      = message,
+                style     = MaterialTheme.typography.bodySmall,
+                color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(4.dp))
+            Button(onClick = onRetry) {
+                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Proovi uuesti")
+            }
+        }
+    }
+}
+
+@Composable
+fun SeasonBanner() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape    = MaterialTheme.shapes.large,
+        colors   = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    ) {
+        Row(
+            modifier              = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("🌸", fontSize = 36.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text       = "Õietolmu hooaeg",
+                    style      = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color      = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    text  = "Ohuseire.ee  •  jaam 23",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun OieCard(
+    measurement: OieMeasurement,
+    stats:       OieStats? = null,
+    markedDates: Set<String>  = emptySet()
+) {
+    val indicator = OieIndicator.fromId(measurement.indicator)
+    val severity  = OieSeverity.fromValue(measurement.value)
+    val timeLabel = formatMeasuredTime(measurement.measured)
+
+    Card(
+        modifier  = Modifier.fillMaxWidth(),
+        shape     = MaterialTheme.shapes.large,
+        colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+
+            Row(
+                modifier              = Modifier.fillMaxWidth(),
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment    = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(indicator?.icon ?: "🌿", fontSize = 22.sp)
+                    Text(
+                        text       = indicator?.displayNameEt ?: "Tundmatu (${measurement.indicator})",
+                        style      = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Row(
+                    verticalAlignment    = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (stats != null) TrendArrow(stats.trend)
+                    SeverityBadge(severity)
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Row(
+                verticalAlignment     = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text       = measurement.value,
+                    style      = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
+                    color      = severity.color,
+                    lineHeight = 40.sp
+                )
+                Text(
+                    text     = "tk/m³",
+                    style    = MaterialTheme.typography.bodyMedium,
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    modifier = Modifier.padding(bottom = 5.dp)
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+            SeverityBar(severity)
+
+            if (stats != null && stats.totalReadings > 1) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier              = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    StatLabel("Keskmine", "%.1f tk/m³".format(stats.avgValue))
+                    StatLabel("Tipp", "${stats.maxValue.toInt()} tk/m³  •  ${stats.peakDate}")
+                }
+            }
+
+            if (stats != null && stats.dataPoints.size >= 2) {
+                Spacer(Modifier.height(12.dp))
+                OieSparkline(
+                    dataPoints  = stats.dataPoints,
+                    lineColor   = severity.color,
+                    markedDates = markedDates,
+                    modifier    = Modifier.fillMaxWidth().height(52.dp)
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text  = timeLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+            )
+        }
+    }
+}
+
+@Composable
+fun TrendArrow(trend: OieTrend) {
+    val (symbol, color) = when (trend) {
+        OieTrend.UP     -> "↑" to SeverityHigh
+        OieTrend.DOWN   -> "↓" to SeverityLow
+        OieTrend.STABLE -> "→" to SeverityNone
+    }
+    Text(symbol, fontSize = 16.sp, color = color, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+private fun StatLabel(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+        Text(value, style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f))
+    }
+}
+
+@Composable
+fun SeverityBadge(severity: OieSeverity) {
+    Surface(
+        shape    = RoundedCornerShape(50),
+        color    = severity.color.copy(alpha = 0.13f),
+        modifier = Modifier.wrapContentSize()
+    ) {
+        Row(
+            modifier              = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(severity.color)
+            )
+            Text(
+                text       = severity.labelEt,
+                style      = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color      = severity.color
+            )
+        }
+    }
+}
+
+@Composable
+fun SeverityBar(severity: OieSeverity) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(severity.fraction.coerceIn(0.02f, 1f))
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(3.dp))
+                .background(severity.color)
+        )
+    }
+}
+
+private val inputFmt  = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+private val outputFmt = SimpleDateFormat("d. MMM yyyy, HH:mm", Locale("et", "EE"))
+
+fun formatMeasuredTime(measured: String): String = try {
+    val date = inputFmt.parse(measured)
+    if (date != null) "Mõõdetud: ${outputFmt.format(date)}" else measured
+} catch (_: Exception) { measured }
+
+@Preview(showBackground = true)
+@Composable
+fun OieCardPreview() {
+    val sampleStats = OieStats(
+        indicatorId   = 48,
+        maxValue      = 174f,
+        avgValue      = 42.3f,
+        peakDate      = "02.05.2026",
+        totalReadings = 30,
+        trend         = OieTrend.DOWN,
+        dataPoints    = listOf(
+            "2026-05-01" to 11f, "2026-05-02" to 174f, "2026-05-03" to 94f,
+            "2026-05-04" to 9f,  "2026-05-05" to 41f,  "2026-05-06" to 25f,
+            "2026-05-07" to 67f, "2026-05-08" to 102f, "2026-05-09" to 151f
+        )
+    )
+    OieTheme {
+        Column(
+            modifier            = Modifier
+                .background(MaterialTheme.colorScheme.background)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OieCard(
+                OieMeasurement(null, "2026-05-15 01:00:00", "20", 23, 48),
+                sampleStats
+            )
+            OieCard(
+                OieMeasurement(null, "2026-05-15 06:00:00", "41", 23, 47)
+            )
+        }
+    }
+}

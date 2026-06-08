@@ -1,0 +1,397 @@
+package ee.nano
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Divider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun DiaryEntrySheet(
+    viewModel: CalendarViewModel,
+    initialData: DiaryInitialData,
+    onDismiss: () -> Unit
+) {
+    var timeSlot        by remember { mutableStateOf(initialData.existingEntry?.timeSlot ?: TimeSlot.FULL_DAY) }
+    var hour            by remember { mutableStateOf(initialData.existingEntry?.hour) }
+    var overallSeverity by remember { mutableStateOf((initialData.existingEntry?.overallSeverity ?: 5).toFloat()) }
+    var notes           by remember { mutableStateOf(initialData.existingEntry?.notes ?: "") }
+    var selectedSymptoms by remember { mutableStateOf(initialData.initialSelectedSymptoms) }
+    var allergens       by remember { mutableStateOf(initialData.initialAllergens) }
+
+    var quickMarks      by remember { mutableStateOf(initialData.quickMarks) }
+    var showMarkPicker  by remember { mutableStateOf(false) }
+
+    val allSymptoms by viewModel.allSymptoms.collectAsState()
+
+    val latestData by viewModel.selectedDay.collectAsState()
+    latestData?.let { if (it.dateStr == initialData.dateStr) quickMarks = it.quickMarks }
+
+    if (showMarkPicker) {
+        QuickMarkPicker(
+            viewModel = viewModel,
+            onPick    = { icon, slot, h ->
+                viewModel.insertQuickMark(initialData.dateStr, slot, h, icon)
+                showMarkPicker = false
+            },
+            onDismiss = { showMarkPicker = false }
+        )
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color    = MaterialTheme.colorScheme.background
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                text       = "Päevikusissekanne",
+                                style      = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text  = initialData.displayDate,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Default.Close, contentDescription = "Sulge")
+                        }
+                    },
+                    colors = TopAppBarDefaults.smallTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    )
+                )
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+
+                    if (initialData.oieSummary.isNotEmpty()) {
+                        OieDaySummary(initialData.oieSummary)
+                        Divider()
+                    }
+
+                    SectionLabel("Ajavahemik")
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TimeSlot.values().forEach { slot ->
+                            FilterChip(
+                                selected = slot == timeSlot,
+                                onClick  = { timeSlot = slot; if (slot != TimeSlot.HOURLY) hour = null },
+                                label    = { Text(slot.labelEt, style = MaterialTheme.typography.labelMedium) },
+                                colors   = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            )
+                        }
+                    }
+
+                    if (timeSlot == TimeSlot.HOURLY) {
+                        Row(
+                            modifier          = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text  = "Tund:  ${hour ?: 0}:00",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.width(80.dp)
+                            )
+                            Slider(
+                                value         = (hour ?: 0).toFloat(),
+                                onValueChange = { hour = it.toInt() },
+                                valueRange    = 0f..23f,
+                                steps         = 22,
+                                modifier      = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    Divider()
+
+                    SectionLabel("Üldine tugevus: ${overallSeverity.toInt()}/10")
+                    Slider(
+                        value         = overallSeverity,
+                        onValueChange = { overallSeverity = it },
+                        valueRange    = 0f..10f,
+                        steps         = 9,
+                        modifier      = Modifier.fillMaxWidth(),
+                        colors        = SliderDefaults.colors(
+                            thumbColor       = overallSeverityColor(overallSeverity.toInt()),
+                            activeTrackColor = overallSeverityColor(overallSeverity.toInt())
+                        )
+                    )
+
+                    Divider()
+
+                    SymptomPicker(
+                        allSymptoms      = allSymptoms,
+                        selectedSymptoms = selectedSymptoms,
+                        onToggle         = { sid, sev ->
+                            selectedSymptoms = if (sev == null)
+                                selectedSymptoms - sid
+                            else
+                                selectedSymptoms + (sid to sev)
+                        },
+                        onAddCustom = { name, icon ->
+                            viewModel.addCustomSymptom(name, icon)
+                        }
+                    )
+
+                    Divider()
+
+                    AllergenInput(
+                        allergens = allergens,
+                        onChange  = { allergens = it }
+                    )
+
+                    Divider()
+
+                    QuickMarksSection(
+                        marks          = quickMarks,
+                        onDelete       = { mark ->
+                            viewModel.deleteQuickMark(mark)
+                            quickMarks = quickMarks.filter { it.id != mark.id }
+                        },
+                        onAddRequested = { showMarkPicker = true }
+                    )
+
+                    Divider()
+
+                    SectionLabel("Märkmed")
+                    OutlinedTextField(
+                        value         = notes,
+                        onValueChange = { notes = it },
+                        placeholder   = { Text("Vabatekst…") },
+                        modifier      = Modifier
+                            .fillMaxWidth()
+                            .height(100.dp),
+                        maxLines      = 5
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment     = Alignment.CenterVertically
+                    ) {
+                        if (initialData.existingEntry != null) {
+                            OutlinedButton(
+                                onClick = { viewModel.deleteEntry(initialData.existingEntry) },
+                                colors  = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                )
+                            ) {
+                                Icon(
+                                    imageVector    = Icons.Default.Delete,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("Kustuta")
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Button(
+                            onClick = {
+                                viewModel.saveEntry(
+                                    dateStr         = initialData.dateStr,
+                                    existingEntry   = initialData.existingEntry,
+                                    timeSlot        = timeSlot,
+                                    hour            = hour,
+                                    overallSeverity = overallSeverity.toInt(),
+                                    notes           = notes,
+                                    selectedSymptoms = selectedSymptoms,
+                                    allergens       = allergens
+                                )
+                            }
+                        ) { Text("Salvesta") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun QuickMarksSection(
+    marks:          List<QuickMark>,
+    onDelete:       (QuickMark) -> Unit,
+    onAddRequested: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel("Kiirmärgised")
+
+        if (marks.isEmpty()) {
+            Text(
+                text  = "Selle päeva kiirmärgiseid pole.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+            )
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                marks.forEach { mark ->
+                    AssistChip(
+                        onClick  = {  },
+                        label    = {
+                            Text(
+                                "${mark.icon} ${mark.timeSlot.labelEt}",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        },
+                        trailingIcon = {
+                            Icon(
+                                imageVector        = Icons.Default.Close,
+                                contentDescription = "Kustuta",
+                                modifier           = Modifier
+                                    .size(16.dp)
+                                    .clickable { onDelete(mark) }
+                            )
+                        },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            labelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                }
+            }
+        }
+
+        OutlinedButton(
+            onClick  = onAddRequested,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Lisa kiirmärgis")
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OieDaySummary(oieList: List<OieMeasurement>) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SectionLabel("Õietolm sel päeval")
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            oieList
+                .filter { (it.value.toFloatOrNull() ?: 0f) > 0f }
+                .sortedByDescending { it.value.toFloatOrNull() ?: 0f }
+                .forEach { m ->
+                    val ind = OieIndicator.fromId(m.indicator)
+                    val sev = OieSeverity.fromValue(m.value)
+                    Box(
+                        modifier = Modifier
+                            .background(sev.color.copy(alpha = 0.12f), shape = MaterialTheme.shapes.small)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text  = "${ind?.icon ?: "🌿"} ${ind?.displayNameEt ?: m.indicator.toString()}: ${m.value}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = sev.color,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+        }
+    }
+}
+
+@Composable
+internal fun SectionLabel(text: String) {
+    Text(
+        text       = text,
+        style      = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold,
+        color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+    )
+}
+
+private fun overallSeverityColor(severity: Int): Color = when {
+    severity <= 0 -> SeverityNone
+    severity <= 3 -> SeverityLow
+    severity <= 6 -> SeverityModerate
+    severity <= 8 -> SeverityHigh
+    else          -> SeverityVeryHigh
+}

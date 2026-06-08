@@ -1,0 +1,119 @@
+package ee.nano
+
+enum class CorrelationStrength(val labelEt: String) {
+    NONE("Puudub"),
+    LOW("Nõrk"),
+    MODERATE("Mõõdukas"),
+    HIGH("Tugev")
+}
+
+data class IndicatorCorrelation(
+    val indicatorId: Int,
+    val indicator:   OieIndicator?,
+    val strength:    CorrelationStrength,
+    val symptomDayAvg: Float,
+    val nonSymptomDayAvg: Float,
+    val dataPoints: List<Pair<String, Float>>
+)
+
+data class CorrelationResult(
+    val indicatorCorrelations: List<IndicatorCorrelation>,
+    val dominantTrigger:       OieIndicator?,
+    val dominantStrength:      CorrelationStrength,
+    val symptomFrequency:      List<Pair<SymptomRecord, Int>>,
+    val allergenFrequency:     List<Triple<String, AllergenCategory, Int>>,
+    val timeOfDayPattern:      Map<TimeSlot, Int>,
+    val totalEntries:          Int,
+    val totalSymptomDays:      Int
+)
+
+object CorrelationAnalyzer {
+
+    fun analyze(
+        entries:             List<DiaryEntry>,
+        allDiarySymptoms:    List<DiarySymptom>,
+        symptoms:            List<SymptomRecord>,
+        allergens:           List<AllergenEntry>,
+        oieMeasurements:  List<OieMeasurement>
+    ): CorrelationResult {
+        val symptomMap = symptoms.associateBy { it.id }
+
+        val entriesByDate = entries.groupBy { it.date }
+
+        val symptomDates = entriesByDate
+            .filter { (_, dayEntries) -> dayEntries.any { it.overallSeverity >= 4 } }
+            .keys
+
+        val oieByDate: Map<String, Map<Int, Float>> = oieMeasurements
+            .groupBy { it.measured.take(10) }
+            .mapValues { (_, readings) ->
+                readings.groupBy { it.indicator }
+                    .mapValues { (_, r) -> r.maxOfOrNull { it.value.toFloatOrNull() ?: 0f } ?: 0f }
+            }
+
+        val allIndicatorIds = oieMeasurements.map { it.indicator }.toSet()
+
+        val indicatorCorrelations = allIndicatorIds.map { id ->
+            val dataPoints = oieByDate.entries
+                .mapNotNull { (date, iMap) -> iMap[id]?.let { date to it } }
+                .sortedBy { it.first }
+
+            val symptomDayValues    = dataPoints.filter { it.first in symptomDates }.map { it.second }
+            val nonSymptomDayValues = dataPoints.filter { it.first !in symptomDates }.map { it.second }
+
+            val sAvg  = if (symptomDayValues.isEmpty())    0f else symptomDayValues.average().toFloat()
+            val nsAvg = if (nonSymptomDayValues.isEmpty()) 0f else nonSymptomDayValues.average().toFloat()
+
+            val ratio = if (nsAvg < 0.5f) {
+                if (sAvg > 1f) 4f else 1f
+            } else sAvg / nsAvg
+
+            val strength = when {
+                sAvg < 1f   -> CorrelationStrength.NONE
+                ratio < 1.2f -> CorrelationStrength.NONE
+                ratio < 1.8f -> CorrelationStrength.LOW
+                ratio < 2.5f -> CorrelationStrength.MODERATE
+                else         -> CorrelationStrength.HIGH
+            }
+
+            IndicatorCorrelation(
+                indicatorId      = id,
+                indicator        = OieIndicator.fromId(id),
+                strength         = strength,
+                symptomDayAvg    = sAvg,
+                nonSymptomDayAvg = nsAvg,
+                dataPoints       = dataPoints
+            )
+        }.sortedByDescending { it.strength.ordinal }
+
+        val dominant = indicatorCorrelations.firstOrNull { it.strength != CorrelationStrength.NONE }
+
+        val symptomCountMap = mutableMapOf<Long, Int>()
+        allDiarySymptoms.forEach { ds -> symptomCountMap[ds.symptomId] = (symptomCountMap[ds.symptomId] ?: 0) + 1 }
+        val symptomFrequency = symptomCountMap.entries
+            .mapNotNull { (id, count) -> symptomMap[id]?.let { it to count } }
+            .sortedByDescending { it.second }
+
+        val allergenCountMap = mutableMapOf<Pair<String, AllergenCategory>, Int>()
+        allergens.forEach { a ->
+            val key = a.name to a.category
+            allergenCountMap[key] = (allergenCountMap[key] ?: 0) + 1
+        }
+        val allergenFrequency = allergenCountMap.entries
+            .map { (k, count) -> Triple(k.first, k.second, count) }
+            .sortedByDescending { it.third }
+
+        val timePattern = entries.groupingBy { it.timeSlot }.eachCount()
+
+        return CorrelationResult(
+            indicatorCorrelations = indicatorCorrelations,
+            dominantTrigger       = dominant?.indicator,
+            dominantStrength      = dominant?.strength ?: CorrelationStrength.NONE,
+            symptomFrequency      = symptomFrequency,
+            allergenFrequency     = allergenFrequency,
+            timeOfDayPattern      = timePattern,
+            totalEntries          = entries.size,
+            totalSymptomDays      = symptomDates.size
+        )
+    }
+}

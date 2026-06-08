@@ -1,0 +1,409 @@
+package ee.nano
+
+import android.content.Context
+import android.util.Log
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import java.util.Locale
+
+class SyncService(
+    private val context: Context,
+    private val scope:   CoroutineScope
+) {
+    private val profileStore = UserProfileStore(context)
+
+    private val _isAvailable = MutableStateFlow(false)
+    val isAvailable: StateFlow<Boolean> = _isAvailable
+
+    private val _currentUid = MutableStateFlow<String?>(null)
+    val currentUid: StateFlow<String?> = _currentUid
+
+    private val _linkedChildren = MutableStateFlow<List<LinkedChild>>(emptyList())
+    val linkedChildren: StateFlow<List<LinkedChild>> = _linkedChildren
+
+    private val _childrenQuickMarks = MutableStateFlow<Map<String, List<QuickMark>>>(emptyMap())
+    val childrenQuickMarks: StateFlow<Map<String, List<QuickMark>>> = _childrenQuickMarks
+
+    private val _childrenDiaryEntries = MutableStateFlow<Map<String, List<DiaryEntry>>>(emptyMap())
+    val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = _childrenDiaryEntries
+
+    private val _childrenSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
+    val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _childrenSymptomMarks
+
+    private val _lastError = MutableStateFlow<String?>(null)
+    val lastError: StateFlow<String?> = _lastError
+
+    private var auth: FirebaseAuth? = null
+    private var db:   FirebaseFirestore? = null
+    private val childListeners = mutableMapOf<String, ListenerRegistration>()
+    private var linkedChildrenListener: ListenerRegistration? = null
+
+    init {
+        tryInit()
+    }
+
+    private fun tryInit() {
+        try {
+            auth = FirebaseAuth.getInstance()
+            db   = FirebaseFirestore.getInstance()
+            _isAvailable.value = true
+            val currentUser = auth?.currentUser
+            if (currentUser != null) {
+                scope.launch { onSignedIn(currentUser.uid) }
+            } else {
+                scope.launch { signInAnonymously() }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Firebase init failed: ${e.message}")
+            _isAvailable.value = false
+        }
+    }
+
+    fun onGoogleSignInComplete(uid: String) {
+        scope.launch { onSignedIn(uid) }
+    }
+
+    private suspend fun onSignedIn(uid: String) {
+        _currentUid.value = uid
+        profileStore.setFirebaseUid(uid)
+        uploadProfile(uid)
+        listenToLinkedChildren(uid)
+    }
+
+    private suspend fun signInAnonymously() {
+        val authInstance = auth ?: return
+        try {
+            val result = authInstance.signInAnonymously().await()
+            val uid    = result.user?.uid ?: return
+            onSignedIn(uid)
+        } catch (e: Exception) {
+            Log.w(TAG, "Anonymous sign-in failed: ${e.message}")
+            _lastError.value = "Firebase auth failed: ${e.message}"
+        }
+    }
+
+    private suspend fun uploadProfile(uid: String) {
+        val dbInstance = db ?: return
+        val profile    = profileStore.get()
+        try {
+            dbInstance.collection("users").document(uid)
+                .collection("profile").document("data")
+                .set(mapOf(
+                    "nickname" to profile.nickname,
+                    "avatar"   to profile.avatar,
+                    "role"     to profile.role
+                ))
+                .await()
+        } catch (e: Exception) {
+            Log.w(TAG, "Profile upload failed: ${e.message}")
+        }
+    }
+
+    fun uploadQuickMark(uid: String, mark: QuickMark) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                val docId = mark.id.toString()
+                dbInstance.collection("marks").document(uid)
+                    .collection("quickMarks").document(docId)
+                    .set(mapOf(
+                        "date"      to mark.date,
+                        "timeSlot"  to mark.timeSlot.name,
+                        "hour"      to mark.hour,
+                        "icon"      to mark.icon,
+                        "createdAt" to mark.createdAt
+                    ))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "QuickMark upload failed: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteQuickMarkRemote(uid: String, markId: Long) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("marks").document(uid)
+                    .collection("quickMarks").document(markId.toString())
+                    .delete()
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "QuickMark delete failed: ${e.message}")
+            }
+        }
+    }
+
+    fun uploadSymptomMark(uid: String, mark: SymptomMark) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("marks").document(uid)
+                    .collection("symptomMarks").document(mark.id.toString())
+                    .set(mapOf(
+                        "date"      to mark.date,
+                        "notes"     to mark.notes,
+                        "createdAt" to mark.createdAt
+                    ))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "SymptomMark upload failed: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteSymptomMarkRemote(uid: String, markId: Long) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("marks").document(uid)
+                    .collection("symptomMarks").document(markId.toString())
+                    .delete()
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "SymptomMark delete failed: ${e.message}")
+            }
+        }
+    }
+
+    fun uploadDiaryEntry(uid: String, entry: DiaryEntry) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("marks").document(uid)
+                    .collection("diaryEntries").document(entry.id.toString())
+                    .set(mapOf(
+                        "date"            to entry.date,
+                        "timeSlot"        to entry.timeSlot.name,
+                        "hour"            to entry.hour,
+                        "overallSeverity" to entry.overallSeverity,
+                        "notes"           to entry.notes,
+                        "createdAt"       to entry.createdAt
+                    ))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "DiaryEntry upload failed: ${e.message}")
+            }
+        }
+    }
+
+    suspend fun generatePairingCode(): String? {
+        val dbInstance = db ?: run {
+            _lastError.value = "Firebase pole saadaval."
+            return null
+        }
+        val uid = _currentUid.value ?: run {
+            _lastError.value = "Ühenduse loomine. Proovi mõne hetke pärast uuesti."
+            return null
+        }
+        val profile    = profileStore.get()
+        return try {
+            val code = (1..8)
+                .map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }
+                .joinToString("")
+
+            val prev = profileStore.get().pairingCode
+            if (prev != null) {
+                try {
+                    dbInstance.collection("pairingCodes").document(prev).delete().await()
+                } catch (_: Exception) {  }
+            }
+
+            dbInstance.collection("pairingCodes").document(code)
+                .set(mapOf(
+                    "uid"      to uid,
+                    "nickname" to profile.nickname,
+                    "avatar"   to profile.avatar
+                ))
+                .await()
+
+            try {
+                dbInstance.collection("users").document(uid)
+                    .collection("profile").document("data")
+                    .update("pairingCode", code)
+                    .await()
+            } catch (_: Exception) {
+                dbInstance.collection("users").document(uid)
+                    .collection("profile").document("data")
+                    .set(mapOf(
+                        "nickname"    to profile.nickname,
+                        "avatar"      to profile.avatar,
+                        "role"        to profile.role,
+                        "pairingCode" to code
+                    ))
+                    .await()
+            }
+
+            profileStore.setPairingCode(code)
+            code
+        } catch (e: Exception) {
+            _lastError.value = "Koodi genereerimine ebaõnnestus: ${e.message}"
+            null
+        }
+    }
+
+    suspend fun linkChildByCode(code: String): LinkedChild? {
+        val dbInstance = db ?: return null
+        val parentUid  = _currentUid.value ?: return null
+        val upperCode  = code.uppercase(Locale.ROOT)
+        return try {
+            val codeDoc = dbInstance.collection("pairingCodes").document(upperCode)
+                .get()
+                .await()
+
+            if (!codeDoc.exists()) {
+                _lastError.value = "Koodi ei leitud. Kontrolli ja proovi uuesti."
+                return null
+            }
+
+            val childUid = codeDoc.getString("uid") ?: run {
+                _lastError.value = "Vigane kood. Proovi uuesti."
+                return null
+            }
+
+            if (childUid == parentUid) {
+                _lastError.value = "Sa ei saa iseennast lisada."
+                return null
+            }
+
+            val nickname = codeDoc.getString("nickname") ?: "Laps"
+            val avatar   = codeDoc.getString("avatar")   ?: "🦊"
+
+            dbInstance.collection("users").document(parentUid)
+                .collection("linkedChildren").document(childUid)
+                .set(mapOf("nickname" to nickname, "avatar" to avatar))
+                .await()
+            dbInstance.collection("users").document(childUid)
+                .collection("linkedParents").document(parentUid)
+                .set(mapOf("linked" to true))
+                .await()
+
+            try {
+                dbInstance.collection("pairingCodes").document(upperCode).delete().await()
+            } catch (_: Exception) {  }
+            try {
+                dbInstance.collection("users").document(childUid)
+                    .collection("profile").document("data")
+                    .update("pairingCode", null)
+                    .await()
+            } catch (_: Exception) {  }
+
+            val colorIndex = _linkedChildren.value.size % CHILD_PALETTE.size
+            val child      = LinkedChild(childUid, nickname, avatar, colorIndex)
+            _linkedChildren.value = _linkedChildren.value + child
+            listenToChildMarks(childUid)
+            profileStore.setPairingCode(null)
+            child
+        } catch (e: Exception) {
+            _lastError.value = "Sidumine ebaõnnestus: ${e.message}"
+            null
+        }
+    }
+
+    fun unlinkChild(childUid: String) {
+        val dbInstance = db ?: return
+        val parentUid  = _currentUid.value ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("users").document(parentUid)
+                    .collection("linkedChildren").document(childUid)
+                    .delete()
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Unlink child failed: ${e.message}")
+            }
+        }
+        childListeners[childUid]?.remove()
+        childListeners.remove(childUid)
+        childListeners["$childUid:sm"]?.remove()
+        childListeners.remove("$childUid:sm")
+        _linkedChildren.value       = _linkedChildren.value.filter { it.uid != childUid }
+        _childrenQuickMarks.value   = _childrenQuickMarks.value - childUid
+        _childrenDiaryEntries.value = _childrenDiaryEntries.value - childUid
+        _childrenSymptomMarks.value = _childrenSymptomMarks.value - childUid
+    }
+
+    private fun listenToLinkedChildren(parentUid: String) {
+        linkedChildrenListener?.remove()
+        val dbInstance = db ?: return
+        linkedChildrenListener = dbInstance.collection("users").document(parentUid)
+            .collection("linkedChildren")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "linkedChildren: $err"); return@addSnapshotListener }
+                if (snap == null) return@addSnapshotListener
+                val children = snap.documents.mapIndexed { idx, doc ->
+                    LinkedChild(
+                        uid        = doc.id,
+                        nickname   = doc.getString("nickname") ?: "Laps",
+                        avatar     = doc.getString("avatar")   ?: "🦊",
+                        colorIndex = idx % CHILD_PALETTE.size
+                    )
+                }
+                _linkedChildren.value = children
+                children.forEach { listenToChildMarks(it.uid) }
+            }
+    }
+
+    private fun listenToChildMarks(childUid: String) {
+        val dbInstance = db ?: return
+        if (childListeners.containsKey(childUid)) return
+
+        val qmListener = dbInstance.collection("marks").document(childUid)
+            .collection("quickMarks")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "childMarks $childUid: $err"); return@addSnapshotListener }
+                val marks = snap?.documents?.mapNotNull { doc ->
+                    try {
+                        QuickMark(
+                            id        = doc.id.toLongOrNull() ?: 0L,
+                            date      = doc.getString("date") ?: return@mapNotNull null,
+                            timeSlot  = TimeSlot.valueOf(doc.getString("timeSlot") ?: "FULL_DAY"),
+                            hour      = doc.getLong("hour")?.toInt(),
+                            icon      = doc.getString("icon") ?: "⭐",
+                            createdAt = doc.getLong("createdAt") ?: 0L
+                        )
+                    } catch (_: Exception) { null }
+                } ?: emptyList()
+                _childrenQuickMarks.value = _childrenQuickMarks.value + (childUid to marks)
+            }
+
+        val smListener = dbInstance.collection("marks").document(childUid)
+            .collection("symptomMarks")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "childSymptomMarks $childUid: $err"); return@addSnapshotListener }
+                val marks = snap?.documents?.mapNotNull { doc ->
+                    try {
+                        SymptomMark(
+                            id        = doc.id.toLongOrNull() ?: 0L,
+                            date      = doc.getString("date") ?: return@mapNotNull null,
+                            notes     = doc.getString("notes") ?: "",
+                            createdAt = doc.getLong("createdAt") ?: 0L
+                        )
+                    } catch (_: Exception) { null }
+                } ?: emptyList()
+                _childrenSymptomMarks.value = _childrenSymptomMarks.value + (childUid to marks)
+            }
+
+        childListeners[childUid] = qmListener
+        childListeners["$childUid:sm"] = smListener
+    }
+
+    fun dispose() {
+        linkedChildrenListener?.remove()
+        linkedChildrenListener = null
+        childListeners.values.forEach { it.remove() }
+        childListeners.clear()
+    }
+
+    fun clearLastError() { _lastError.value = null }
+
+    companion object {
+        private const val TAG = "SyncService"
+    }
+}
