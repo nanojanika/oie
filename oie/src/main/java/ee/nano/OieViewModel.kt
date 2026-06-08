@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.asStateFlow
 
 sealed class OieUiState {
     object Loading : OieUiState()
@@ -19,8 +20,9 @@ sealed class OieUiState {
 
 class OieViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val repository = OieRepository()
-    private val dao        = DiaryDatabase.getInstance(application).diaryDao()
+    private val repository   = OieRepository()
+    private val dao          = DiaryDatabase.getInstance(application).diaryDao()
+    private val profileStore = UserProfileStore(application)
 
     private val _uiState = MutableStateFlow<OieUiState>(OieUiState.Loading)
     val uiState: StateFlow<OieUiState> = _uiState
@@ -34,6 +36,9 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
     private val _activeTab = MutableStateFlow(ActiveTab.CURRENT)
     val activeTab: StateFlow<ActiveTab> = _activeTab
 
+    private val _selectedStation = MutableStateFlow(profileStore.getSelectedStation())
+    val selectedStation: StateFlow<OieStation> = _selectedStation.asStateFlow()
+
     private val _showSymptoms = MutableStateFlow(false)
     val showSymptoms: StateFlow<Boolean> = _showSymptoms
 
@@ -46,6 +51,12 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectPreset(preset: DateRangePreset) {
         _selectedPreset.value = preset
+        fetchOieData()
+    }
+
+    fun setStation(station: OieStation) {
+        _selectedStation.value = station
+        profileStore.setSelectedStation(station.id)
         fetchOieData()
     }
 
@@ -77,10 +88,11 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.value = OieUiState.Loading
             try {
-                val range = _selectedPreset.value.toRange()
-                val data  = repository.getOieData(range)
-                val stats  = computeStats(data)
-                val sorted = sortIndicators(stats, _sortMode.value)
+                val range   = _selectedPreset.value.toRange()
+                val station = _selectedStation.value
+                val data    = repository.getOieData(range, station)
+                val stats   = computeStats(data)
+                val sorted  = sortIndicators(stats, _sortMode.value)
                 _uiState.value = OieUiState.Success(data, stats, sorted)
                 if (_showSymptoms.value) loadSymptomMarks()
             } catch (e: Exception) {

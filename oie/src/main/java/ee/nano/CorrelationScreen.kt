@@ -30,6 +30,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,8 +53,9 @@ fun CorrelationSectionContent(
     viewModel:    CorrelationViewModel,
     syncViewModel: SyncViewModel? = null
 ) {
-    val uiState        by viewModel.uiState.collectAsState()
-    val selectedPreset by viewModel.selectedPreset.collectAsState()
+    val uiState            by viewModel.uiState.collectAsState()
+    val selectedPreset     by viewModel.selectedPreset.collectAsState()
+    val symptomMarkedDates by viewModel.symptomMarkedDates.collectAsState()
 
     if (syncViewModel != null) {
         val selectedChildUids by syncViewModel.selectedChildUids.collectAsState()
@@ -123,13 +125,19 @@ fun CorrelationSectionContent(
                 )
             }
 
-            is CorrelationUiState.Ready -> CorrelationContent(state.result)
+            is CorrelationUiState.Ready -> CorrelationContent(
+                result             = state.result,
+                symptomMarkedDates = symptomMarkedDates
+            )
         }
     }
 }
 
 @Composable
-private fun CorrelationContent(result: CorrelationResult) {
+private fun CorrelationContent(
+    result:             CorrelationResult,
+    symptomMarkedDates: Set<String> = emptySet()
+) {
     LazyColumn(
         modifier       = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -148,6 +156,35 @@ private fun CorrelationContent(result: CorrelationResult) {
             }
             items(result.indicatorCorrelations) { ic ->
                 IndicatorCorrelationCard(ic)
+            }
+        }
+
+        val chartsWithData = result.indicatorCorrelations.filter { it.dataPoints.size >= 2 }
+        if (chartsWithData.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text       = "Graafik",
+                    style      = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                )
+            }
+            items(chartsWithData) { ic ->
+                IndicatorLineChart(ic, symptomMarkedDates)
+            }
+            item {
+                Row(
+                    modifier              = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment     = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text  = "✕ = sümptomipäev",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFE53935)
+                    )
+                }
             }
         }
 
@@ -182,6 +219,41 @@ private fun CorrelationContent(result: CorrelationResult) {
         }
 
         item { Spacer(Modifier.height(8.dp)) }
+    }
+}
+
+@Composable
+private fun IndicatorLineChart(
+    ic:                 IndicatorCorrelation,
+    symptomMarkedDates: Set<String>,
+    chartHeight:        Dp = 120.dp
+) {
+    val strengthColor = ic.strength.color()
+    Card(
+        modifier  = Modifier.fillMaxWidth(),
+        shape     = MaterialTheme.shapes.medium,
+        colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text       = "${ic.indicator?.icon ?: "🌿"} ${ic.indicator?.displayNameEt ?: ic.indicatorId.toString()}",
+                style      = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+            )
+            OieSparkline(
+                dataPoints  = ic.dataPoints,
+                lineColor   = strengthColor,
+                markedDates = symptomMarkedDates,
+                modifier    = Modifier
+                    .fillMaxWidth()
+                    .height(chartHeight)
+            )
+        }
     }
 }
 

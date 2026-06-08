@@ -9,7 +9,8 @@ data class UserProfile(
     val role: String = ROLE_CHILD,
     val firebaseUid: String? = null,
     val pairingCode: String? = null,
-    val defaultTab: String = ""
+    val defaultTab: String = "",
+    val selectedStation: Int = OieStation.DEFAULT.id
 ) {
     val isParent: Boolean get() = role == ROLE_PARENT
     val isChild:  Boolean get() = role == ROLE_CHILD
@@ -42,12 +43,13 @@ class UserProfileStore(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun get(): UserProfile = UserProfile(
-        nickname    = prefs.getString(KEY_NICKNAME, "") ?: "",
-        avatar      = prefs.getString(KEY_AVATAR, "🦊") ?: "🦊",
-        role        = prefs.getString(KEY_ROLE, UserProfile.ROLE_CHILD) ?: UserProfile.ROLE_CHILD,
-        firebaseUid = prefs.getString(KEY_FIREBASE_UID, null),
-        pairingCode = prefs.getString(KEY_PAIRING_CODE, null),
-        defaultTab  = prefs.getString(KEY_DEFAULT_TAB, "") ?: ""
+        nickname         = prefs.getString(KEY_NICKNAME, "") ?: "",
+        avatar           = prefs.getString(KEY_AVATAR, "🦊") ?: "🦊",
+        role             = prefs.getString(KEY_ROLE, UserProfile.ROLE_CHILD) ?: UserProfile.ROLE_CHILD,
+        firebaseUid      = prefs.getString(KEY_FIREBASE_UID, null),
+        pairingCode      = prefs.getString(KEY_PAIRING_CODE, null),
+        defaultTab       = prefs.getString(KEY_DEFAULT_TAB, "") ?: "",
+        selectedStation  = prefs.getInt(KEY_SELECTED_STATION, OieStation.DEFAULT.id)
     )
 
     fun save(profile: UserProfile) {
@@ -60,6 +62,7 @@ class UserProfileStore(context: Context) {
         if (profile.pairingCode != null) ed.putString(KEY_PAIRING_CODE, profile.pairingCode)
         else ed.remove(KEY_PAIRING_CODE)
         ed.putString(KEY_DEFAULT_TAB, profile.defaultTab)
+        ed.putInt(KEY_SELECTED_STATION, profile.selectedStation)
         ed.apply()
     }
 
@@ -79,6 +82,13 @@ class UserProfileStore(context: Context) {
         prefs.edit().putString(KEY_DEFAULT_TAB, tab).apply()
     }
 
+    fun setSelectedStation(stationId: Int) {
+        prefs.edit().putInt(KEY_SELECTED_STATION, stationId).apply()
+    }
+
+    fun getSelectedStation(): OieStation =
+        OieStation.fromIdOrDefault(prefs.getInt(KEY_SELECTED_STATION, OieStation.DEFAULT.id))
+
     fun saveLinkedChildUids(uids: List<String>) {
         prefs.edit()
             .putStringSet(KEY_LINKED_CHILDREN, uids.toSet())
@@ -89,13 +99,14 @@ class UserProfileStore(context: Context) {
         prefs.getStringSet(KEY_LINKED_CHILDREN, emptySet()) ?: emptySet()
 
     private companion object {
-        const val PREFS_NAME          = "user_profile"
-        const val KEY_NICKNAME        = "nickname"
-        const val KEY_AVATAR          = "avatar"
-        const val KEY_ROLE            = "role"
-        const val KEY_FIREBASE_UID    = "firebase_uid"
-        const val KEY_PAIRING_CODE    = "pairing_code"
-        const val KEY_LINKED_CHILDREN = "linked_children"
-        const val KEY_DEFAULT_TAB     = "default_tab"
+        const val PREFS_NAME             = "user_profile"
+        const val KEY_NICKNAME           = "nickname"
+        const val KEY_AVATAR             = "avatar"
+        const val KEY_ROLE               = "role"
+        const val KEY_FIREBASE_UID       = "firebase_uid"
+        const val KEY_PAIRING_CODE       = "pairing_code"
+        const val KEY_LINKED_CHILDREN    = "linked_children"
+        const val KEY_DEFAULT_TAB        = "default_tab"
+        const val KEY_SELECTED_STATION   = "selected_station"
     }
 }
