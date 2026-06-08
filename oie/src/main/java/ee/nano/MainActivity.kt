@@ -268,7 +268,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel? = n
                         Icon(Icons.Default.Refresh, contentDescription = "Uuenda andmeid")
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
+                colors = TopAppBarDefaults.smallTopAppBarColors(
                     containerColor         = MaterialTheme.colorScheme.surface,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceVariant
                 ),
