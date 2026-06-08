@@ -8,11 +8,11 @@ plugins {
 }
 
 android {
-    namespace = "ee.ohuseire.oie"
+    namespace = "ee.nano"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "ee.ohuseire.oie"
+        applicationId = "ee.nano"
         minSdk = 24
         targetSdk = 34
         versionCode = 1

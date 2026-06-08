@@ -1,0 +1,140 @@
+package ee.nano
+
+import android.app.Application
+import android.content.Context
+import android.util.Log
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+
+class AuthViewModel(application: Application) : AndroidViewModel(application) {
+
+    sealed class AuthState {
+        object Loading    : AuthState()
+        object SignedOut  : AuthState()
+        data class SignedIn(val uid: String, val displayName: String?) : AuthState()
+        data class Error(val message: String) : AuthState()
+    }
+
+    private val profileStore = UserProfileStore(application)
+
+    private val _authState = MutableStateFlow<AuthState>(AuthState.Loading)
+    val authState: StateFlow<AuthState> = _authState
+
+    private var auth: FirebaseAuth? = null
+
+    init {
+        tryInit()
+    }
+
+    private fun tryInit() {
+        try {
+            auth = FirebaseAuth.getInstance()
+            val user = auth?.currentUser
+            if (user != null && !user.isAnonymous) {
+                _authState.value = AuthState.SignedIn(user.uid, user.displayName)
+            } else {
+                _authState.value = AuthState.SignedOut
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Firebase init failed: ${e.message}")
+            _authState.value = AuthState.SignedIn("offline", null)
+        }
+    }
+
+    fun signInWithGoogle(context: Context, webClientId: String) {
+        val authInstance = auth ?: run {
+            _authState.value = AuthState.SignedIn("offline", null)
+            return
+        }
+
+        viewModelScope.launch {
+            _authState.value = AuthState.Loading
+            try {
+                val credentialManager = CredentialManager.create(context)
+
+                val googleIdOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setServerClientId(webClientId)
+                    .setAutoSelectEnabled(false)
+                    .build()
+
+                val request = GetCredentialRequest.Builder()
+                    .addCredentialOption(googleIdOption)
+                    .build()
+
+                val result   = credentialManager.getCredential(context, request)
+                val credential = result.credential
+
+                if (credential is CustomCredential &&
+                    credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                ) {
+                    val googleIdToken = GoogleIdTokenCredential
+                        .createFrom(credential.data)
+                        .idToken
+
+                    val firebaseCredential = GoogleAuthProvider.getCredential(googleIdToken, null)
+
+                    val anonUser = authInstance.currentUser
+                    val firebaseUser = if (anonUser != null && anonUser.isAnonymous) {
+                        try {
+                            anonUser.linkWithCredential(firebaseCredential).await().user
+                        } catch (_: Exception) {
+                            authInstance.signInWithCredential(firebaseCredential).await().user
+                        }
+                    } else {
+                        authInstance.signInWithCredential(firebaseCredential).await().user
+                    }
+
+                    if (firebaseUser != null) {
+                        try { firebaseUser.reload().await() } catch (_: Exception) {}
+                        val freshUser = authInstance.currentUser
+                        profileStore.setFirebaseUid(freshUser?.uid ?: firebaseUser.uid)
+                        _authState.value = AuthState.SignedIn(
+                            uid         = freshUser?.uid ?: firebaseUser.uid,
+                            displayName = freshUser?.displayName
+                        )
+                    } else {
+                        _authState.value = AuthState.Error("Sisselogimine ebaõnnestus.")
+                    }
+                } else {
+                    _authState.value = AuthState.Error("Tundmatu credential tüüp.")
+                }
+            } catch (e: GetCredentialCancellationException) {
+                Log.d(TAG, "Google Sign-In cancelled by user")
+                _authState.value = AuthState.SignedOut
+            } catch (e: GetCredentialException) {
+                Log.w(TAG, "Google Sign-In failed: ${e.message}")
+                _authState.value = AuthState.Error(
+                    "Google sisselogimine ebaõnnestus: ${e.errorMessage ?: e.message}"
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "Sign-in error: ${e.message}")
+                _authState.value = AuthState.Error("Viga: ${e.message}")
+            }
+        }
+    }
+
+    fun signOut() {
+        try {
+            auth?.signOut()
+        } catch (_: Exception) {}
+        _authState.value = AuthState.SignedOut
+    }
+
+    companion object {
+        private const val TAG = "AuthViewModel"
+    }
+}
