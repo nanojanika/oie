@@ -21,17 +21,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+private val SymptomMarkColor = Color(0xFFE53935)
+
 @Composable
-fun OieHistoryView(measurements: List<OieMeasurement>) {
+fun OieHistoryView(
+    measurements: List<OieMeasurement>,
+    markedDates:  Set<String> = emptySet()
+) {
     val byDate = measurements
         .groupBy { it.measured.take(10) }
         .entries
@@ -53,7 +60,11 @@ fun OieHistoryView(measurements: List<OieMeasurement>) {
         }
 
         items(byDate, key = { it.key }) { (dateIso, readings) ->
-            DayCard(dateIso = dateIso, readings = readings)
+            DayCard(
+                dateIso  = dateIso,
+                readings = readings,
+                isMarked = dateIso in markedDates
+            )
         }
 
         item { Spacer(modifier = Modifier.height(8.dp)) }
@@ -62,16 +73,23 @@ fun OieHistoryView(measurements: List<OieMeasurement>) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DayCard(dateIso: String, readings: List<OieMeasurement>) {
-    val displayDate = formatHistoryDate(dateIso)
-    val totalIndex  = readings.sumOf { it.value.toFloatOrNull()?.toDouble() ?: 0.0 }
+private fun DayCard(
+    dateIso:  String,
+    readings: List<OieMeasurement>,
+    isMarked: Boolean = false
+) {
+    val displayDate   = formatHistoryDate(dateIso)
+    val totalIndex    = readings.sumOf { it.value.toFloatOrNull()?.toDouble() ?: 0.0 }
     val totalSeverity = OieSeverity.fromValue(totalIndex.toFloat().toString())
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape    = MaterialTheme.shapes.medium,
         colors   = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = if (isMarked)
+                MaterialTheme.colorScheme.surface
+            else
+                MaterialTheme.colorScheme.surface
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
@@ -82,12 +100,20 @@ private fun DayCard(dateIso: String, readings: List<OieMeasurement>) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text       = displayDate,
-                    style      = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color      = MaterialTheme.colorScheme.onSurface
-                )
+                Row(
+                    verticalAlignment    = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text       = displayDate,
+                        style      = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color      = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (isMarked) {
+                        SymptomXBadge()
+                    }
+                }
                 TotalIndexChip(total = totalIndex.toInt(), severity = totalSeverity)
             }
 
@@ -169,6 +195,21 @@ private fun IndicatorChip(measurement: OieMeasurement) {
             style      = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color      = severity.color
+        )
+    }
+}
+
+@Composable
+private fun SymptomXBadge() {
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = SymptomMarkColor.copy(alpha = 0.12f)
+    ) {
+        Text(
+            text     = "✕",
+            style    = MaterialTheme.typography.labelSmall,
+            color    = SymptomMarkColor,
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
         )
     }
 }
