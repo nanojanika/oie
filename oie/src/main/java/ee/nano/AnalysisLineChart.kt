@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.sp
 
 val IndicatorSeriesColors: List<Color> = listOf(
     Color(0xFF43A047),
-    Color(0xFF7CB342),
+    Color(0xFF9C27B0),
     Color(0xFFF9A825),
     Color(0xFF8D6E63),
     Color(0xFF26A69A),
@@ -49,7 +49,7 @@ val IndicatorSeriesColors: List<Color> = listOf(
 
 private val SymptomLineColor = Color(0xFFE53935)
 
-private val SymptomVerticalColor = Color(0xFF37474F)
+private val SymptomVerticalColor = Color.Black
 
 private fun severityColor(severity: Int): Color = when (severity) {
     in 0..3 -> Color(0xFF66BB6A)
@@ -58,9 +58,10 @@ private fun severityColor(severity: Int): Color = when (severity) {
 }
 
 data class ChartSeries(
-    val indicator: OieIndicator,
-    val points: List<Pair<String, Float>>,
-    val color: Color
+    val indicator: OieIndicator?,
+    val label:     String,
+    val points:    List<Pair<String, Float>>,
+    val color:     Color
 )
 
 @Composable
@@ -86,8 +87,8 @@ fun AnalysisLineChart(
     val maxValue = activeSeries.flatMap { s -> s.points.map { it.second } }.maxOrNull()
         ?.coerceAtLeast(1f) ?: 1f
 
-    val valueByDateMap: Map<Int, Map<String, Float>> = activeSeries.associate { s ->
-        s.indicator.id to s.points.toMap()
+    val valueByDateMap: Map<ChartSeries, Map<String, Float>> = activeSeries.associateWith { s ->
+        s.points.toMap()
     }
 
     val density    = LocalDensity.current
@@ -169,7 +170,7 @@ fun AnalysisLineChart(
                         }
 
                         activeSeries.forEachIndexed { _, chartSeries ->
-                            val valueMap = valueByDateMap[chartSeries.indicator.id] ?: return@forEachIndexed
+                            val valueMap = valueByDateMap[chartSeries] ?: return@forEachIndexed
                             val points   = allDates.mapIndexedNotNull { i, date ->
                                 val v = valueMap[date] ?: return@mapIndexedNotNull null
                                 Pair(xOf(i), yOf(v))
@@ -224,9 +225,10 @@ fun AnalysisLineChart(
                                     val x        = xOf(i)
                                     val severity = symptomSeverityByDate[date]
 
-                                    activeSeries.forEach { chartSeries ->
-                                        val valueMap = valueByDateMap[chartSeries.indicator.id]
-                                            ?: return@forEach
+                            activeSeries.forEach { chartSeries ->
+                                if (chartSeries.indicator == null) return@forEach
+                                val valueMap = valueByDateMap[chartSeries]
+                                    ?: return@forEach
                                         val v = valueMap[date] ?: return@forEach
                                         val crossY = yOf(v)
                                         drawLine(
@@ -345,7 +347,7 @@ private fun ChartLegend(
         verticalAlignment     = Alignment.CenterVertically
     ) {
         activeSeries.forEach { s ->
-            LegendItem(color = s.color, label = "${s.indicator.icon} ${s.indicator.displayNameEt}")
+            LegendItem(color = s.color, label = s.label)
         }
         if (showSymptoms) {
             LegendItem(

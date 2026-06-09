@@ -23,6 +23,7 @@ data class AnalysisDataUiState(
     val viewMode: AnalysisViewMode = AnalysisViewMode.GRAPH,
     val showSymptoms: Boolean = true,
     val symptomMarkedDates: Set<String> = emptySet(),
+    val symptomSeverityByDate: Map<String, Int> = emptyMap(),
     val zoomLevel: Float = 1.0f
 )
 
@@ -119,10 +120,22 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
                     emptySet()
                 }
 
+                val diaryEntries = try {
+                    dao.getEntriesInRange(state.startDate, state.endDate)
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                val severityByDate: Map<String, Int> = diaryEntries
+                    .groupBy { it.date }
+                    .mapValues { (_, entries) -> entries.maxOf { it.overallSeverity } }
+
+                val allSymptomDates = markedDates + severityByDate.keys
+
                 _uiState.value = _uiState.value.copy(
-                    isLoading           = false,
-                    measurements        = measurements,
-                    symptomMarkedDates  = markedDates
+                    isLoading             = false,
+                    measurements          = measurements,
+                    symptomMarkedDates    = allSymptomDates,
+                    symptomSeverityByDate = severityByDate
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
@@ -156,7 +169,13 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
                 val v = byDate[date]?.get(ind.id) ?: 0f
                 sb.append(",").append(if (v == 0f) "" else "%.0f".format(v))
             }
-            sb.append(",").append(if (date in state.symptomMarkedDates) "Jah" else "Ei")
+            val symCell = when {
+                date !in state.symptomMarkedDates                  -> "Ei"
+                state.symptomSeverityByDate.containsKey(date)      ->
+                    "Jah (${state.symptomSeverityByDate[date]}/10)"
+                else                                               -> "Jah"
+            }
+            sb.append(",").append(symCell)
             sb.append("\n")
         }
         return sb.toString()
