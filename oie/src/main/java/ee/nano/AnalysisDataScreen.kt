@@ -193,6 +193,40 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                 }
             }
 
+            Row(
+                modifier          = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier              = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    OieStation.entries.forEach { station ->
+                        FilterChip(
+                            selected = station == uiState.selectedStation,
+                            onClick  = { viewModel.setStation(station) },
+                            label    = {
+                                Text(
+                                    station.nameEt,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            },
+                            colors   = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        )
+                    }
+                }
+                Spacer(Modifier.width(6.dp))
+                IndicatorSelector(
+                    selectedIds = uiState.selectedIndicatorIds,
+                    onToggle    = { viewModel.toggleIndicator(it) }
+                )
+            }
+
             AnimatedVisibility(
                 visible = filtersExpanded,
                 enter   = expandVertically() + fadeIn(),
@@ -201,43 +235,9 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                 Column(
                     modifier            = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp),
+                        .padding(top = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier          = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            modifier              = Modifier
-                                .weight(1f)
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            OieStation.entries.forEach { station ->
-                                FilterChip(
-                                    selected = station == uiState.selectedStation,
-                                    onClick  = { viewModel.setStation(station) },
-                                    label    = {
-                                        Text(
-                                            station.nameEt,
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
-                                    },
-                                    colors   = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        IndicatorSelector(
-                            selectedIds = uiState.selectedIndicatorIds,
-                            onToggle    = { viewModel.toggleIndicator(it) }
-                        )
-                    }
-
                     DatePresetAndRangeRow(
                         startDate       = uiState.startDate,
                         endDate         = uiState.endDate,
@@ -272,8 +272,9 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                 .padding(horizontal = 16.dp)
         ) {
             DataContentArea(
-                uiState = uiState,
-                onRetry = { viewModel.fetchData() }
+                uiState      = uiState,
+                onRetry      = { viewModel.fetchData() },
+                onZoomChange = { viewModel.setZoom(it) }
             )
         }
 
@@ -582,8 +583,9 @@ private fun ViewModeRow(
 
 @Composable
 private fun DataContentArea(
-    uiState: AnalysisDataUiState,
-    onRetry: () -> Unit
+    uiState:      AnalysisDataUiState,
+    onRetry:      () -> Unit,
+    onZoomChange: (Float) -> Unit = {}
 ) {
     Card(
         modifier  = Modifier.fillMaxSize(),
@@ -653,7 +655,8 @@ private fun DataContentArea(
                         markedDates           = if (uiState.showSymptoms) uiState.symptomMarkedDates else emptySet(),
                         symptomSeverityByDate = if (uiState.showSymptoms) uiState.symptomSeverityByDate else emptyMap(),
                         zoomLevel             = uiState.zoomLevel,
-                        showSymptoms          = uiState.showSymptoms
+                        showSymptoms          = uiState.showSymptoms,
+                        onZoomChange          = onZoomChange
                     )
                 }
 
