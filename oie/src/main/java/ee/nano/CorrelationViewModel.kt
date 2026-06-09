@@ -31,7 +31,8 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
     private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
     val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates.asStateFlow()
 
-    private var extraChildEntries: List<DiaryEntry> = emptyList()
+    private var extraChildEntries:      List<DiaryEntry>  = emptyList()
+    private var extraChildSymptomMarks: List<SymptomMark> = emptyList()
 
     init { loadCorrelation() }
 
@@ -42,6 +43,11 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
 
     fun setChildEntries(entries: List<DiaryEntry>) {
         extraChildEntries = entries
+        loadCorrelation()
+    }
+
+    fun setChildSymptomMarks(marks: List<SymptomMark>) {
+        extraChildSymptomMarks = marks
         loadCorrelation()
     }
 
@@ -61,9 +67,14 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
                 }
                 val entries = ownEntries + childEntries
 
-                _symptomMarkedDates.value = try {
+                val ownMarkedDates = try {
                     dao.getMarkedDatesInRange(startIso, endIso).toSet()
                 } catch (_: Exception) { emptySet() }
+                val childMarkDates = extraChildSymptomMarks
+                    .filter { it.date in startIso..endIso }
+                    .map    { it.date }
+                    .toSet()
+                _symptomMarkedDates.value = ownMarkedDates + childMarkDates
 
                 if (entries.isEmpty()) {
                     _uiState.value = CorrelationUiState.Empty

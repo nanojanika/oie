@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
@@ -277,6 +278,47 @@ fun AnalysisLineChart(
                             }
                         }
 
+                        if (showSymptoms && markedDates.isNotEmpty() && allDates.isNotEmpty()) {
+                            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+                            markedDates.forEach { md ->
+                                if (md !in allDates) {
+                                    val first = allDates.first()
+                                    val last  = allDates.last()
+                                    if (md in first..last) {
+                                        val leftIdx  = allDates.indexOfLast  { it <= md }
+                                        val rightIdx = allDates.indexOfFirst { it >= md }
+                                        if (leftIdx >= 0 && rightIdx >= 0 && leftIdx != rightIdx) {
+                                            val daysLeft = daysBetween(allDates[leftIdx], md)
+                                            val daysSpan = daysBetween(allDates[leftIdx], allDates[rightIdx])
+                                            val fraction = if (daysSpan > 0) daysLeft.toFloat() / daysSpan else 0.5f
+                                            val x = xOf(leftIdx) + (xOf(rightIdx) - xOf(leftIdx)) * fraction
+                                            drawLine(
+                                                color       = SymptomLineColor.copy(alpha = 0.60f),
+                                                start       = Offset(x, 0f),
+                                                end         = Offset(x, h),
+                                                strokeWidth = 1.dp.toPx(),
+                                                pathEffect  = dashEffect
+                                            )
+                                            val sz  = 3.dp.toPx()
+                                            val top = 2.dp.toPx()
+                                            drawLine(
+                                                color       = SymptomLineColor.copy(alpha = 0.80f),
+                                                start       = Offset(x - sz, top),
+                                                end         = Offset(x + sz, top + sz * 2),
+                                                strokeWidth = 1.5.dp.toPx()
+                                            )
+                                            drawLine(
+                                                color       = SymptomLineColor.copy(alpha = 0.80f),
+                                                start       = Offset(x + sz, top),
+                                                end         = Offset(x - sz, top + sz * 2),
+                                                strokeWidth = 1.5.dp.toPx()
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         val labelCount  = minOf(count, if (zoomLevel >= 2f) count else 7)
                         val step        = (count.toFloat() / labelCount).coerceAtLeast(1f)
                         val labelColor  = android.graphics.Color.argb(153, 100, 100, 100)
@@ -420,4 +462,19 @@ private fun formatChartDate(iso: String): String {
     val parts = iso.split("-")
     if (parts.size != 3) return iso
     return "${parts[2].trimStart('0')}.${parts[1].trimStart('0')}"
+}
+
+private fun daysBetween(isoA: String, isoB: String): Int {
+    fun toJdn(iso: String): Int {
+        val p = iso.split("-")
+        if (p.size != 3) return 0
+        val y = p[0].toIntOrNull() ?: return 0
+        val m = p[1].toIntOrNull() ?: return 0
+        val d = p[2].toIntOrNull() ?: return 0
+        val a  = (14 - m) / 12
+        val y2 = y + 4800 - a
+        val m2 = m + 12 * a - 3
+        return d + (153 * m2 + 2) / 5 + 365 * y2 + y2 / 4 - y2 / 100 + y2 / 400 - 32045
+    }
+    return toJdn(isoB) - toJdn(isoA)
 }
