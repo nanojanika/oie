@@ -285,12 +285,19 @@ private fun SymptomCalendarLegend() {
         ) {
             Box(
                 modifier = Modifier
-                    .size(16.dp)
+                    .size(18.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .background(SymptomMarkColor.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
-                Text("✕", fontSize = 9.sp, color = SymptomMarkColor, fontWeight = FontWeight.Bold)
+                Text(
+                    text       = "✕",
+                    fontSize   = 10.sp,
+                    lineHeight = 10.sp,
+                    color      = SymptomMarkColor,
+                    fontWeight = FontWeight.Bold,
+                    textAlign  = TextAlign.Center
+                )
             }
             Text(
                 text  = "Sümptomipäev",
