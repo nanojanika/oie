@@ -1,6 +1,7 @@
 package ee.nano
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,9 @@ import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -87,7 +91,8 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 context.startActivity(Intent.createChooser(intent, "Ekspordi CSV"))
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Toast.makeText(context, "CSV eksport ebaõnnestus", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -233,45 +238,37 @@ private fun DateInputDialog(
     onConfirm:  (String) -> Unit,
     onDismiss:  () -> Unit
 ) {
-    var text by remember { mutableStateOf(isoToDisplay(initialIso)) }
-    var error by remember { mutableStateOf(false) }
-
-    AlertDialog(
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = isoToUtcMillis(initialIso)
+    )
+    DatePickerDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, style = MaterialTheme.typography.titleSmall) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedTextField(
-                    value         = text,
-                    onValueChange = { text = it; error = false },
-                    label         = { Text("pp.KK.aaaa") },
-                    isError       = error,
-                    singleLine    = true
-                )
-                if (error) {
-                    Text(
-                        "Vigane kuupäev. Kasuta pp.KK.aaaa",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val iso = displayToIso(text.trim())
-                if (iso != null) {
-                    onConfirm(iso)
+        confirmButton    = {
+            TextButton(
+                onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        onConfirm(utcMillisToIso(millis))
+                    }
                     onDismiss()
-                } else {
-                    error = true
                 }
-            }) { Text("OK") }
+            ) { Text("OK") }
         },
-        dismissButton = {
+        dismissButton    = {
             TextButton(onClick = onDismiss) { Text("Tühista") }
         }
-    )
+    ) {
+        DatePicker(
+            state          = datePickerState,
+            title          = {
+                Text(
+                    text     = title,
+                    modifier = Modifier.padding(start = 24.dp, top = 16.dp),
+                    style    = MaterialTheme.typography.labelLarge
+                )
+            },
+            showModeToggle = true
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -482,7 +479,7 @@ private fun buildChartSeries(uiState: AnalysisDataUiState): List<ChartSeries> {
         .filter { it.id in uiState.selectedIndicatorIds }
         .sortedBy { it.id }
 
-    return selectedIndicators.mapIndexed { idx, indicator ->
+    val indicatorSeries = selectedIndicators.mapIndexed { idx, indicator ->
         val points = uiState.measurements
             .filter { it.indicator == indicator.id }
             .groupBy { it.measured.take(10) }
@@ -492,9 +489,35 @@ private fun buildChartSeries(uiState: AnalysisDataUiState): List<ChartSeries> {
 
         ChartSeries(
             indicator = indicator,
+            label     = "${indicator.icon} ${indicator.displayNameEt}",
             points    = points,
             color     = IndicatorSeriesColors[idx % IndicatorSeriesColors.size]
         )
+    }
+
+    if (indicatorSeries.size < 2) return indicatorSeries
+
+    val allDates = indicatorSeries
+        .flatMap { s -> s.points.map { it.first } }
+        .distinct()
+        .sorted()
+
+    val sumPoints = allDates.mapNotNull { date ->
+        val total = indicatorSeries.sumOf { s ->
+            s.points.toMap()[date]?.toDouble() ?: 0.0
+        }.toFloat()
+        if (total > 0f) Pair(date, total) else null
+    }
+
+    return if (sumPoints.size >= 2) {
+        indicatorSeries + ChartSeries(
+            indicator = null,
+            label     = "∑ Kokku",
+            points    = sumPoints,
+            color     = Color(0xFF424242)
+        )
+    } else {
+        indicatorSeries
     }
 }
 
@@ -511,156 +534,131 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
     }
     val sortedDates = byDate.keys.sorted()
 
-    val cellFontSize = (12 * uiState.zoomLevel).coerceIn(10f, 20f).sp
-    val cellPadding  = (4 * uiState.zoomLevel).coerceIn(3f, 10f).dp
+    val cellFontSize  = (12 * uiState.zoomLevel).coerceIn(10f, 20f).sp
+    val cellPadding   = (4  * uiState.zoomLevel).coerceIn(3f, 10f).dp
+    val dateColWidth  = 72.dp
+    val dataCellWidth = 80.dp
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-    ) {
-        TableRow(isHeader = true) {
-            TableCell("Kuupäev", isHeader = true, fontSize = cellFontSize, padding = cellPadding)
-            selectedIndicators.forEach { ind ->
-                TableCell(
-                    "${ind.icon} ${ind.displayNameEt}",
+    val sumByDate: Map<String, Float> = sortedDates.associateWith { date ->
+        selectedIndicators.sumOf { ind ->
+            byDate[date]?.get(ind.id)?.toDouble() ?: 0.0
+        }.toFloat()
+    }
+
+    val hScrollState = rememberScrollState()
+
+    val headerBg  = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.50f)
+    val evenRowBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+
+        Row(
+            modifier          = Modifier
+                .fillMaxWidth()
+                .background(headerBg),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StickyCell(
+                text     = "Kuupäev",
+                width    = dateColWidth,
+                isHeader = true,
+                fontSize = cellFontSize,
+                padding  = cellPadding
+            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(hScrollState)
+            ) {
+                selectedIndicators.forEach { ind ->
+                    StickyCell(
+                        text     = "${ind.icon} ${ind.displayNameEt}",
+                        width    = dataCellWidth,
+                        isHeader = true,
+                        fontSize = cellFontSize,
+                        padding  = cellPadding
+                    )
+                }
+                StickyCell(
+                    text     = "∑ Kokku",
+                    width    = dataCellWidth,
                     isHeader = true,
+                    isBold   = true,
                     fontSize = cellFontSize,
                     padding  = cellPadding
                 )
-            }
-            if (uiState.showSymptoms) {
-                TableCell("Sümptom", isHeader = true, fontSize = cellFontSize, padding = cellPadding)
             }
         }
 
         sortedDates.forEachIndexed { rowIdx, date ->
             val hasSym = uiState.showSymptoms && date in uiState.symptomMarkedDates
-            TableRow(isEven = rowIdx % 2 == 0, hasSymptom = hasSym) {
-                TableCell(isoToDisplay(date), fontSize = cellFontSize, padding = cellPadding)
-                selectedIndicators.forEach { ind ->
-                    val v           = byDate[date]?.get(ind.id)
-                    val oieLevel = v?.let { OieSeverity.fromValue(it.toString()) }
-                    TableCell(
-                        text     = if (v != null && v > 0f) "%.0f".format(v) else "–",
-                        color    = oieLevel?.color?.copy(alpha = 0.85f),
+            val symptomSev: Int? = when {
+                !hasSym -> null
+                uiState.symptomSeverityByDate.containsKey(date) -> uiState.symptomSeverityByDate[date]
+                else -> -1
+            }
+            val rowBg = when {
+                symptomSev != null -> when {
+                    symptomSev < 0     -> Color(0xFFE53935).copy(alpha = 0.08f)
+                    symptomSev in 0..3 -> Color(0xFF66BB6A).copy(alpha = 0.15f)
+                    symptomSev in 4..6 -> Color(0xFFFFA726).copy(alpha = 0.15f)
+                    else               -> Color(0xFFE53935).copy(alpha = 0.15f)
+                }
+                rowIdx % 2 == 0 -> evenRowBg
+                else            -> Color.Transparent
+            }
+
+            Row(
+                modifier          = Modifier
+                    .fillMaxWidth()
+                    .background(rowBg),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StickyCell(
+                    text     = isoToDisplay(date),
+                    width    = dateColWidth,
+                    fontSize = cellFontSize,
+                    padding  = cellPadding
+                )
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(hScrollState)
+                ) {
+                    selectedIndicators.forEach { ind ->
+                        val v           = byDate[date]?.get(ind.id)
+                        val oieLevel = v?.let { OieSeverity.fromValue(it.toString()) }
+                        StickyCell(
+                            text     = if (v != null && v > 0f) "%.0f".format(v) else "–",
+                            width    = dataCellWidth,
+                            color    = oieLevel?.color?.copy(alpha = 0.85f),
+                            fontSize = cellFontSize,
+                            padding  = cellPadding
+                        )
+                    }
+                    val sum = sumByDate[date] ?: 0f
+                    StickyCell(
+                        text     = if (sum > 0f) "%.0f".format(sum) else "–",
+                        width    = dataCellWidth,
+                        isBold   = true,
                         fontSize = cellFontSize,
                         padding  = cellPadding
                     )
                 }
-                if (uiState.showSymptoms) {
-                    SymptomSeverityCell(
-                        date                  = date,
-                        symptomMarkedDates    = uiState.symptomMarkedDates,
-                        symptomSeverityByDate = uiState.symptomSeverityByDate,
-                        padding               = cellPadding
-                    )
-                }
             }
         }
     }
 }
 
 @Composable
-private fun SymptomSeverityCell(
-    date:                  String,
-    symptomMarkedDates:    Set<String>,
-    symptomSeverityByDate: Map<String, Int>,
-    padding:               androidx.compose.ui.unit.Dp
-) {
-    val hasSymptom = date in symptomMarkedDates
-    val severity   = symptomSeverityByDate[date]
-
-    Box(
-        modifier         = Modifier
-            .padding(horizontal = padding, vertical = padding / 2)
-            .width(80.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        when {
-            !hasSymptom -> Text(
-                text  = "–",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f)
-            )
-
-            severity != null -> {
-                val bgColor = when (severity) {
-                    in 0..3 -> Color(0xFF66BB6A)
-                    in 4..6 -> Color(0xFFFFA726)
-                    else    -> Color(0xFFE53935)
-                }
-                Box(
-                    modifier         = Modifier
-                        .size(width = 44.dp, height = 22.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(bgColor),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text       = "$severity/10",
-                        style      = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color      = Color.White
-                    )
-                }
-            }
-
-            else -> {
-                Box(
-                    modifier         = Modifier
-                        .size(width = 44.dp, height = 22.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Color(0xFFE53935)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text       = "✕",
-                        style      = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color      = Color.White
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TableRow(
-    isHeader:   Boolean = false,
-    isEven:     Boolean = true,
-    hasSymptom: Boolean = false,
-    content:    @Composable () -> Unit
-) {
-    val bg = when {
-        isHeader -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.50f)
-        isEven   -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-        else     -> Color.Transparent
-    }
-    Row(
-        modifier          = Modifier.background(bg),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (hasSymptom) {
-            Box(
-                modifier = Modifier
-                    .width(2.dp)
-                    .height(22.dp)
-                    .background(Color(0xFFE53935).copy(alpha = 0.70f))
-            )
-        }
-        content()
-    }
-}
-
-@Composable
-private fun TableCell(
+private fun StickyCell(
     text:     String,
-    isHeader: Boolean = false,
-    color:    Color?  = null,
-    fontSize: androidx.compose.ui.unit.TextUnit = 12.sp,
-    padding:  androidx.compose.ui.unit.Dp       = 4.dp
+    width:    androidx.compose.ui.unit.Dp,
+    isHeader: Boolean                            = false,
+    isBold:   Boolean                            = false,
+    color:    Color?                             = null,
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    padding:  androidx.compose.ui.unit.Dp
 ) {
     val textColor = color ?: if (isHeader)
         MaterialTheme.colorScheme.onPrimaryContainer
@@ -671,11 +669,11 @@ private fun TableCell(
         text       = text,
         style      = MaterialTheme.typography.bodySmall,
         fontSize   = fontSize,
-        fontWeight = if (isHeader) FontWeight.SemiBold else FontWeight.Normal,
+        fontWeight = if (isHeader || isBold) FontWeight.SemiBold else FontWeight.Normal,
         color      = textColor,
         modifier   = Modifier
             .padding(horizontal = padding, vertical = padding / 2)
-            .width(80.dp),
+            .width(width),
         maxLines   = 2,
         textAlign  = TextAlign.Center
     )
@@ -753,4 +751,26 @@ private fun displayToIso(display: String): String? {
     if (month < 1 || month > 12) return null
     if (year < 2000 || year > 2100) return null
     return "%04d-%02d-%02d".format(year, month, day)
+}
+
+private fun isoToUtcMillis(iso: String): Long? {
+    val parts = iso.split("-")
+    if (parts.size != 3) return null
+    val year  = parts[0].toIntOrNull() ?: return null
+    val month = parts[1].toIntOrNull() ?: return null
+    val day   = parts[2].toIntOrNull() ?: return null
+    return Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+        set(year, month - 1, day, 0, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+}
+
+private fun utcMillisToIso(millis: Long): String {
+    val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
+    cal.timeInMillis = millis
+    return "%04d-%02d-%02d".format(
+        cal.get(Calendar.YEAR),
+        cal.get(Calendar.MONTH) + 1,
+        cal.get(Calendar.DAY_OF_MONTH)
+    )
 }
