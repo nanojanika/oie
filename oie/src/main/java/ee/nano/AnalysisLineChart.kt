@@ -2,6 +2,8 @@ package ee.nano
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,8 +21,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -73,7 +81,8 @@ fun AnalysisLineChart(
     zoomLevel:              Float            = 1f,
     showSymptoms:           Boolean          = true,
     chartHeight:            Dp               = 220.dp,
-    modifier:               Modifier         = Modifier.fillMaxWidth()
+    modifier:               Modifier         = Modifier.fillMaxWidth(),
+    onZoomChange:           ((Float) -> Unit)? = null
 ) {
     val activeSeries = series.filter { it.points.size >= 2 }
     if (activeSeries.isEmpty()) {
@@ -96,10 +105,15 @@ fun AnalysisLineChart(
     val yAxisWidth = 44.dp
     val vPadding   = 0.08f
 
+    var localZoom by remember { mutableFloatStateOf(zoomLevel) }
+    LaunchedEffect(zoomLevel) {
+        if (localZoom != zoomLevel) localZoom = zoomLevel
+    }
+
     Column(modifier = modifier) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val screenWidth   = maxWidth
-            val chartBodyWidth = (screenWidth - yAxisWidth) * zoomLevel
+            val screenWidth    = maxWidth
+            val chartBodyWidth = (screenWidth - yAxisWidth) * localZoom
 
             Row(modifier = Modifier.fillMaxWidth()) {
                 YAxisLabels(
@@ -111,6 +125,30 @@ fun AnalysisLineChart(
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                var prevSpan = 0f
+                                do {
+                                    val event   = awaitPointerEvent()
+                                    val pressed = event.changes.filter { it.pressed }
+                                    if (pressed.size >= 2) {
+                                        val span = (pressed[1].position - pressed[0].position)
+                                            .getDistance()
+                                        if (prevSpan > 0f) {
+                                            val newZoom = (localZoom * (span / prevSpan))
+                                                .coerceIn(1f, 4f)
+                                            localZoom = newZoom
+                                            onZoomChange?.invoke(newZoom)
+                                        }
+                                        prevSpan = span
+                                        pressed.forEach { it.consume() }
+                                    } else {
+                                        prevSpan = 0f
+                                    }
+                                } while (event.changes.any { it.pressed })
+                            }
+                        }
                         .horizontalScroll(rememberScrollState())
                 ) {
                     Canvas(

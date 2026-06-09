@@ -99,6 +99,10 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
         _uiState.value = _uiState.value.copy(zoomLevel = 1.0f)
     }
 
+    fun setZoom(zoom: Float) {
+        _uiState.value = _uiState.value.copy(zoomLevel = zoom.coerceIn(1f, 4f))
+    }
+
     fun exportCsv() {
         val state = _uiState.value
         viewModelScope.launch {
