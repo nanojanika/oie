@@ -101,25 +101,92 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
         Column(
             modifier            = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            StationSelector(uiState.selectedStation) { viewModel.setStation(it) }
-            DateRangeRow(
-                startDate       = uiState.startDate,
-                endDate         = uiState.endDate,
-                onRangeSelected = { s, e -> viewModel.setDateRange(s, e) }
-            )
-            IndicatorSelector(
-                selectedIds = uiState.selectedIndicatorIds,
-                onToggle    = { viewModel.toggleIndicator(it) }
-            )
-            ViewModeRow(
-                viewMode        = uiState.viewMode,
-                showSymptoms    = uiState.showSymptoms,
-                onModeChange    = { viewModel.setViewMode(it) },
-                onSymptomToggle = { viewModel.toggleShowSymptoms() }
-            )
+            Row(
+                modifier          = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier              = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OieStation.entries.forEach { station ->
+                        FilterChip(
+                            selected = station == uiState.selectedStation,
+                            onClick  = { viewModel.setStation(station) },
+                            label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
+                            colors   = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        )
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                IndicatorSelector(
+                    selectedIds = uiState.selectedIndicatorIds,
+                    onToggle    = { viewModel.toggleIndicator(it) }
+                )
+            }
+
+            Row(
+                modifier          = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                DateRangeRow(
+                    startDate       = uiState.startDate,
+                    endDate         = uiState.endDate,
+                    onRangeSelected = { s, e -> viewModel.setDateRange(s, e) },
+                    modifier        = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(
+                        onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(
+                                if (uiState.viewMode == AnalysisViewMode.GRAPH)
+                                    MaterialTheme.colorScheme.primaryContainer
+                                else Color.Transparent
+                            )
+                    ) {
+                        Icon(
+                            imageVector        = Icons.Filled.ShowChart,
+                            contentDescription = "Graafik",
+                            tint               = if (uiState.viewMode == AnalysisViewMode.GRAPH)
+                                                     MaterialTheme.colorScheme.onPrimaryContainer
+                                                 else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        )
+                    }
+                    IconButton(
+                        onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(
+                                if (uiState.viewMode == AnalysisViewMode.TABLE)
+                                    MaterialTheme.colorScheme.primaryContainer
+                                else Color.Transparent
+                            )
+                    ) {
+                        Icon(
+                            imageVector        = Icons.Filled.BarChart,
+                            contentDescription = "Tabel",
+                            tint               = if (uiState.viewMode == AnalysisViewMode.TABLE)
+                                                     MaterialTheme.colorScheme.onPrimaryContainer
+                                                 else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        )
+                    }
+                    Switch(
+                        checked         = uiState.showSymptoms,
+                        onCheckedChange = { viewModel.toggleShowSymptoms() }
+                    )
+                }
+            }
         }
 
         Box(
@@ -139,7 +206,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
             onZoomOut   = { viewModel.zoomOut() },
             onZoomReset = { viewModel.resetZoom() },
             onExport    = { viewModel.exportCsv() },
-            modifier    = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            modifier    = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
         )
     }
 }
@@ -175,13 +242,14 @@ private fun StationSelector(
 private fun DateRangeRow(
     startDate:       String,
     endDate:         String,
-    onRangeSelected: (String, String) -> Unit
+    onRangeSelected: (String, String) -> Unit,
+    modifier:        Modifier = Modifier.fillMaxWidth()
 ) {
     var showStartDialog by remember { mutableStateOf(false) }
     var showEndDialog   by remember { mutableStateOf(false) }
 
     Row(
-        modifier              = Modifier.fillMaxWidth(),
+        modifier              = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment     = Alignment.CenterVertically
     ) {
