@@ -67,6 +67,11 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import java.io.File
 import java.util.Calendar
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,8 +106,8 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
         Column(
             modifier            = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier          = Modifier.fillMaxWidth(),
@@ -112,13 +117,13 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                     modifier              = Modifier
                         .weight(1f)
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     OieStation.entries.forEach { station ->
                         FilterChip(
                             selected = station == uiState.selectedStation,
                             onClick  = { viewModel.setStation(station) },
-                            label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
+                            label    = { Text(station.nameEt, style = MaterialTheme.typography.labelSmall) },
                             colors   = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                 selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
@@ -133,54 +138,56 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                 )
             }
 
+            DatePresetAndRangeRow(
+                startDate       = uiState.startDate,
+                endDate         = uiState.endDate,
+                onRangeSelected = { s, e -> viewModel.setDateRange(s, e) }
+            )
+
             Row(
                 modifier          = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                DateRangeRow(
-                    startDate       = uiState.startDate,
-                    endDate         = uiState.endDate,
-                    onRangeSelected = { s, e -> viewModel.setDateRange(s, e) },
-                    modifier        = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
+                    SegmentedButton(
+                        selected = uiState.viewMode == AnalysisViewMode.GRAPH,
                         onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (uiState.viewMode == AnalysisViewMode.GRAPH)
-                                    MaterialTheme.colorScheme.primaryContainer
-                                else Color.Transparent
+                        shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                        icon     = {
+                            Icon(
+                                imageVector        = Icons.Filled.ShowChart,
+                                contentDescription = null,
+                                modifier           = Modifier.size(18.dp)
                             )
+                        }
                     ) {
-                        Icon(
-                            imageVector        = Icons.Filled.ShowChart,
-                            contentDescription = "Graafik",
-                            tint               = if (uiState.viewMode == AnalysisViewMode.GRAPH)
-                                                     MaterialTheme.colorScheme.onPrimaryContainer
-                                                 else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                        )
+                        Text("Graafik", style = MaterialTheme.typography.labelSmall)
                     }
-                    IconButton(
+                    SegmentedButton(
+                        selected = uiState.viewMode == AnalysisViewMode.TABLE,
                         onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (uiState.viewMode == AnalysisViewMode.TABLE)
-                                    MaterialTheme.colorScheme.primaryContainer
-                                else Color.Transparent
+                        shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                        icon     = {
+                            Icon(
+                                imageVector        = Icons.Filled.BarChart,
+                                contentDescription = null,
+                                modifier           = Modifier.size(18.dp)
                             )
+                        }
                     ) {
-                        Icon(
-                            imageVector        = Icons.Filled.BarChart,
-                            contentDescription = "Tabel",
-                            tint               = if (uiState.viewMode == AnalysisViewMode.TABLE)
-                                                     MaterialTheme.colorScheme.onPrimaryContainer
-                                                 else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                        )
+                        Text("Tabel", style = MaterialTheme.typography.labelSmall)
                     }
+                }
+                Row(
+                    verticalAlignment     = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text  = "Sümptomid",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                    )
                     Switch(
                         checked         = uiState.showSymptoms,
                         onCheckedChange = { viewModel.toggleShowSymptoms() }
@@ -239,37 +246,88 @@ private fun StationSelector(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DateRangeRow(
+private fun DatePresetAndRangeRow(
     startDate:       String,
     endDate:         String,
-    onRangeSelected: (String, String) -> Unit,
-    modifier:        Modifier = Modifier.fillMaxWidth()
+    onRangeSelected: (String, String) -> Unit
 ) {
     var showStartDialog by remember { mutableStateOf(false) }
     var showEndDialog   by remember { mutableStateOf(false) }
 
-    Row(
-        modifier              = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment     = Alignment.CenterVertically
-    ) {
-        Text(
-            text  = "Periood:",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-        )
-        OutlinedButton(
-            onClick = { showStartDialog = true },
-            modifier = Modifier.weight(1f)
+    val activePreset: DateRangePreset? = DateRangePreset.values().firstOrNull { preset ->
+        val (ps, pe) = presetToIsoRange(preset)
+        ps == startDate && pe == endDate
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier              = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(isoToDisplay(startDate), style = MaterialTheme.typography.labelMedium)
+            DateRangePreset.values().forEach { preset ->
+                FilterChip(
+                    selected = preset == activePreset,
+                    onClick  = {
+                        val (ps, pe) = presetToIsoRange(preset)
+                        onRangeSelected(ps, pe)
+                    },
+                    label    = { Text(preset.labelEt, style = MaterialTheme.typography.labelSmall) },
+                    colors   = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                )
+            }
         }
-        Text("–", style = MaterialTheme.typography.bodyMedium)
-        OutlinedButton(
-            onClick = { showEndDialog = true },
-            modifier = Modifier.weight(1f)
+
+        Row(
+            modifier              = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment     = Alignment.CenterVertically
         ) {
-            Text(isoToDisplay(endDate), style = MaterialTheme.typography.labelMedium)
+            InputChip(
+                selected    = true,
+                onClick     = { showStartDialog = true },
+                label       = {
+                    Text(
+                        text  = isoToDisplay(startDate),
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector        = Icons.Filled.DateRange,
+                        contentDescription = "Alguskuupäev",
+                        modifier           = Modifier.size(14.dp)
+                    )
+                },
+                modifier    = Modifier.weight(1f)
+            )
+            Text(
+                text  = "–",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+            )
+            InputChip(
+                selected    = true,
+                onClick     = { showEndDialog = true },
+                label       = {
+                    Text(
+                        text  = isoToDisplay(endDate),
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector        = Icons.Filled.DateRange,
+                        contentDescription = "Lõppkuupäev",
+                        modifier           = Modifier.size(14.dp)
+                    )
+                },
+                modifier    = Modifier.weight(1f)
+            )
         }
     }
 
@@ -839,4 +897,20 @@ private fun utcMillisToIso(millis: Long): String {
         cal.get(Calendar.MONTH) + 1,
         cal.get(Calendar.DAY_OF_MONTH)
     )
+}
+
+private fun presetToIsoRange(preset: DateRangePreset): Pair<String, String> {
+    val endCal = Calendar.getInstance()
+    val endIso = "%04d-%02d-%02d".format(
+        endCal.get(Calendar.YEAR),
+        endCal.get(Calendar.MONTH) + 1,
+        endCal.get(Calendar.DAY_OF_MONTH)
+    )
+    val startCal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -preset.days) }
+    val startIso = "%04d-%02d-%02d".format(
+        startCal.get(Calendar.YEAR),
+        startCal.get(Calendar.MONTH) + 1,
+        startCal.get(Calendar.DAY_OF_MONTH)
+    )
+    return startIso to endIso
 }
