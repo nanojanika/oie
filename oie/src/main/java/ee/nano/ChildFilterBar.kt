@@ -37,13 +37,16 @@ fun ChildFilterBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (showOwnChip) {
+            val showOwnData by syncViewModel.showOwnData.collectAsState()
             FilterChip(
-                selected = true,
-                onClick  = { },
+                selected = showOwnData,
+                onClick  = { syncViewModel.toggleOwnData() },
                 label    = { Text("Minu", style = MaterialTheme.typography.labelMedium) },
                 colors   = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor         = MaterialTheme.colorScheme.surfaceVariant,
+                    labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             )
         }

@@ -16,9 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Download
@@ -98,56 +98,49 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier            = Modifier.fillMaxSize(),
-            contentPadding      = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        Column(
+            modifier            = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item { StationSelector(uiState.selectedStation) { viewModel.setStation(it) } }
-
-            item {
-                DateRangeRow(
-                    startDate       = uiState.startDate,
-                    endDate         = uiState.endDate,
-                    onRangeSelected = { s, e -> viewModel.setDateRange(s, e) }
-                )
-            }
-
-            item {
-                IndicatorSelector(
-                    selectedIds = uiState.selectedIndicatorIds,
-                    onToggle    = { viewModel.toggleIndicator(it) }
-                )
-            }
-
-            item {
-                ViewModeRow(
-                    viewMode        = uiState.viewMode,
-                    showSymptoms    = uiState.showSymptoms,
-                    onModeChange    = { viewModel.setViewMode(it) },
-                    onSymptomToggle = { viewModel.toggleShowSymptoms() }
-                )
-            }
-
-            item {
-                DataContentArea(
-                    uiState = uiState,
-                    onRetry = { viewModel.fetchData() }
-                )
-            }
-
-            item {
-                ActionBar(
-                    zoomLevel   = uiState.zoomLevel,
-                    onZoomIn    = { viewModel.zoomIn() },
-                    onZoomOut   = { viewModel.zoomOut() },
-                    onZoomReset = { viewModel.resetZoom() },
-                    onExport    = { viewModel.exportCsv() }
-                )
-            }
-
-            item { Spacer(Modifier.height(8.dp)) }
+            StationSelector(uiState.selectedStation) { viewModel.setStation(it) }
+            DateRangeRow(
+                startDate       = uiState.startDate,
+                endDate         = uiState.endDate,
+                onRangeSelected = { s, e -> viewModel.setDateRange(s, e) }
+            )
+            IndicatorSelector(
+                selectedIds = uiState.selectedIndicatorIds,
+                onToggle    = { viewModel.toggleIndicator(it) }
+            )
+            ViewModeRow(
+                viewMode        = uiState.viewMode,
+                showSymptoms    = uiState.showSymptoms,
+                onModeChange    = { viewModel.setViewMode(it) },
+                onSymptomToggle = { viewModel.toggleShowSymptoms() }
+            )
         }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 16.dp)
+        ) {
+            DataContentArea(
+                uiState = uiState,
+                onRetry = { viewModel.fetchData() }
+            )
+        }
+
+        ActionBar(
+            zoomLevel   = uiState.zoomLevel,
+            onZoomIn    = { viewModel.zoomIn() },
+            onZoomOut   = { viewModel.zoomOut() },
+            onZoomReset = { viewModel.resetZoom() },
+            onExport    = { viewModel.exportCsv() },
+            modifier    = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
     }
 }
 
@@ -397,12 +390,12 @@ private fun DataContentArea(
     onRetry: () -> Unit
 ) {
     Card(
-        modifier  = Modifier.fillMaxWidth(),
+        modifier  = Modifier.fillMaxSize(),
         shape     = MaterialTheme.shapes.medium,
         colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Box(modifier = Modifier.padding(12.dp)) {
+        Box(modifier = Modifier.fillMaxSize().padding(12.dp)) {
             when {
                 uiState.isLoading -> Box(
                     modifier         = Modifier
@@ -550,7 +543,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
     val headerBg  = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.50f)
     val evenRowBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxSize()) {
 
         Row(
             modifier          = Modifier
@@ -590,7 +583,11 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
             }
         }
 
-        sortedDates.forEachIndexed { rowIdx, date ->
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+        ) { sortedDates.forEachIndexed { rowIdx, date ->
             val hasSym = uiState.showSymptoms && date in uiState.symptomMarkedDates
             val symptomSev: Int? = when {
                 !hasSym -> null
@@ -646,7 +643,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
                     )
                 }
             }
-        }
+        } }
     }
 }
 
@@ -685,10 +682,11 @@ private fun ActionBar(
     onZoomIn:    () -> Unit,
     onZoomOut:   () -> Unit,
     onZoomReset: () -> Unit,
-    onExport:    () -> Unit
+    onExport:    () -> Unit,
+    modifier:    Modifier = Modifier
 ) {
     Row(
-        modifier              = Modifier.fillMaxWidth(),
+        modifier              = modifier.fillMaxWidth(),
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {

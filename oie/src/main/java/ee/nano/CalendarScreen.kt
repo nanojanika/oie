@@ -70,6 +70,11 @@ fun CalendarSectionContent(
         selectedUids.firstOrNull()
     }
 
+    val showOwnData: Boolean = syncViewModel?.let { svm ->
+        val show by svm.showOwnData.collectAsState()
+        show
+    } ?: true
+
     val childMarkedDates: Set<String> = syncViewModel?.let { svm ->
         if (selectedChildUid != null) {
             val marks by svm.childrenSymptomMarks.collectAsState()
@@ -134,6 +139,7 @@ fun CalendarSectionContent(
                             viewModel        = viewModel,
                             targetUid        = selectedChildUid,
                             childMarkedDates = childMarkedDates,
+                            showOwnData      = showOwnData,
                             onChildDayTap    = selectedChildUid?.let { uid ->
                                 { dateStr: String ->
                                     syncViewModel!!.toggleChildSymptomMark(uid, dateStr)
@@ -164,10 +170,11 @@ fun CalendarSectionContent(
                             }
 
                             CalendarGrid(
-                                state    = state,
-                                onPrev   = { viewModel.navigateMonth(-1) },
-                                onNext   = { viewModel.navigateMonth(1) },
-                                onDayTap = { viewModel.selectDay(it) }
+                                state       = state,
+                                showOwnData = showOwnData,
+                                onPrev      = { viewModel.navigateMonth(-1) },
+                                onNext      = { viewModel.navigateMonth(1) },
+                                onDayTap    = { viewModel.selectDay(it) }
                             )
 
                             Spacer(Modifier.height(8.dp))
@@ -190,10 +197,11 @@ fun CalendarSectionContent(
 
 @Composable
 fun CalendarGrid(
-    state:    CalendarUiState.Ready,
-    onPrev:   () -> Unit,
-    onNext:   () -> Unit,
-    onDayTap: (dateStr: String) -> Unit
+    state:       CalendarUiState.Ready,
+    showOwnData: Boolean = true,
+    onPrev:      () -> Unit,
+    onNext:      () -> Unit,
+    onDayTap:    (dateStr: String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
 
@@ -235,9 +243,10 @@ fun CalendarGrid(
             Row(modifier = Modifier.fillMaxWidth()) {
                 week.forEach { day ->
                     DayCell(
-                        day      = day,
-                        modifier = Modifier.weight(1f),
-                        onClick  = { if (!day.isPadding) onDayTap(day.dateStr) }
+                        day         = day,
+                        modifier    = Modifier.weight(1f),
+                        showOwnData = showOwnData,
+                        onClick     = { if (!day.isPadding) onDayTap(day.dateStr) }
                     )
                 }
                 repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
@@ -248,9 +257,10 @@ fun CalendarGrid(
 
 @Composable
 private fun DayCell(
-    day:      CalendarDay,
-    modifier: Modifier = Modifier,
-    onClick:  () -> Unit
+    day:         CalendarDay,
+    modifier:    Modifier = Modifier,
+    showOwnData: Boolean = true,
+    onClick:     () -> Unit
 ) {
     Box(
         modifier = modifier
@@ -284,7 +294,7 @@ private fun DayCell(
                     if (day.oieMaxSeverity != OieSeverity.NONE) {
                         DotIndicator(color = day.oieMaxSeverity.color)
                     }
-                    if (day.hasDiaryEntry) {
+                    if (day.hasDiaryEntry && showOwnData) {
                         DotIndicator(color = MaterialTheme.colorScheme.primary)
                     }
                 }

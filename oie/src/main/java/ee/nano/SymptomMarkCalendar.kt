@@ -53,12 +53,17 @@ fun SymptomMarkCalendar(
     viewModel:        CalendarViewModel,
     targetUid:        String? = null,
     childMarkedDates: Set<String> = emptySet(),
+    showOwnData:      Boolean = true,
     onChildDayTap:    ((String) -> Unit)? = null
 ) {
     val calendarState    by viewModel.calendarState.collectAsState()
     val localMarkedDates by viewModel.symptomMarkedDates.collectAsState()
 
-    val markedDates = if (targetUid != null) childMarkedDates else localMarkedDates
+    val markedDates: Set<String> = when {
+        targetUid != null -> childMarkedDates
+        showOwnData       -> localMarkedDates
+        else              -> emptySet()
+    }
 
     var noteDialogDate  by remember { mutableStateOf<String?>(null) }
     var noteDialogText  by remember { mutableStateOf("") }

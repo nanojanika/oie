@@ -28,6 +28,13 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedChildUids = MutableStateFlow<Set<String>>(emptySet())
     val selectedChildUids: StateFlow<Set<String>> = _selectedChildUids
 
+    private val _showOwnData = MutableStateFlow(true)
+    val showOwnData: StateFlow<Boolean> = _showOwnData
+
+    fun toggleOwnData() {
+        _showOwnData.value = !_showOwnData.value
+    }
+
     fun toggleChildSelection(uid: String) {
         _selectedChildUids.value =
             if (uid in _selectedChildUids.value) _selectedChildUids.value - uid

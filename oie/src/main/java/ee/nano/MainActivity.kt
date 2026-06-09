@@ -238,6 +238,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     val selectedChildUids    by syncViewModel.selectedChildUids.collectAsState()
     val childrenSymptomMarks by syncViewModel.childrenSymptomMarks.collectAsState()
     val linkedChildren       by syncViewModel.linkedChildren.collectAsState()
+    val showOwnData          by syncViewModel.showOwnData.collectAsState()
 
     val isLandscape      = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val selectedChildUid = selectedChildUids.firstOrNull()
@@ -246,6 +247,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
         !showSymptoms            -> emptySet()
         selectedChildUid != null -> childrenSymptomMarks[selectedChildUid]
                                         ?.map { it.date }?.toSet() ?: emptySet()
+        !showOwnData             -> emptySet()
         else                     -> symptomMarked
     }
 
