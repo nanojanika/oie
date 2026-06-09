@@ -69,6 +69,48 @@ fun OieSparkline(
             }
         }
 
+        if (markedDates.isNotEmpty()) {
+            val dpDates    = dataPoints.map { it.first }
+            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+            markedDates.forEach { md ->
+                if (md !in dpDates && dpDates.isNotEmpty()) {
+                    val first = dpDates.first()
+                    val last  = dpDates.last()
+                    if (md in first..last) {
+                        val leftIdx  = dpDates.indexOfLast  { it <= md }
+                        val rightIdx = dpDates.indexOfFirst { it >= md }
+                        if (leftIdx >= 0 && rightIdx >= 0 && leftIdx != rightIdx) {
+                            val daysLeft = daysBetween(dpDates[leftIdx], md)
+                            val daysSpan = daysBetween(dpDates[leftIdx], dpDates[rightIdx])
+                            val fraction = if (daysSpan > 0) daysLeft.toFloat() / daysSpan else 0.5f
+                            val x = xOf(leftIdx) + (xOf(rightIdx) - xOf(leftIdx)) * fraction
+                            drawLine(
+                                color       = SymptomOverlayColor,
+                                start       = Offset(x, 0f),
+                                end         = Offset(x, h),
+                                strokeWidth = 1.5.dp.toPx(),
+                                pathEffect  = dashEffect
+                            )
+                            val xSize = 3.dp.toPx()
+                            val yTop  = 2.dp.toPx()
+                            drawLine(
+                                color       = SymptomOverlayColor,
+                                start       = Offset(x - xSize, yTop),
+                                end         = Offset(x + xSize, yTop + xSize * 2),
+                                strokeWidth = 1.5.dp.toPx()
+                            )
+                            drawLine(
+                                color       = SymptomOverlayColor,
+                                start       = Offset(x + xSize, yTop),
+                                end         = Offset(x - xSize, yTop + xSize * 2),
+                                strokeWidth = 1.5.dp.toPx()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         val fillPath = Path().apply {
             dataPoints.forEachIndexed { i, (_, v) ->
                 val x = xOf(i); val y = yOf(v)
@@ -106,7 +148,22 @@ fun OieSparkline(
             color  = lineColor,
             radius = 3.dp.toPx(),
             center = Offset(xOf(lastIndex), yOf(lastV)),
-            style  = Stroke(width = 1.5.dp.toPx())
-        )
+        style  = Stroke(width = 1.5.dp.toPx())
+    )
     }
+}
+
+private fun daysBetween(isoA: String, isoB: String): Int {
+    fun toJdn(iso: String): Int {
+        val p = iso.split("-")
+        if (p.size != 3) return 0
+        val y = p[0].toIntOrNull() ?: return 0
+        val m = p[1].toIntOrNull() ?: return 0
+        val d = p[2].toIntOrNull() ?: return 0
+        val a  = (14 - m) / 12
+        val y2 = y + 4800 - a
+        val m2 = m + 12 * a - 3
+        return d + (153 * m2 + 2) / 5 + 365 * y2 + y2 / 4 - y2 / 100 + y2 / 400 - 32045
+    }
+    return toJdn(isoB) - toJdn(isoA)
 }

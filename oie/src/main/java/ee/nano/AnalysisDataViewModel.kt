@@ -34,6 +34,9 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
     private val repo         = OieRepository()
     private val profileStore = UserProfileStore(application)
 
+    private var externalSymptomMarks: List<SymptomMark> = emptyList()
+    private var externalDiaryEntries: List<DiaryEntry>  = emptyList()
+
     private val _uiState = MutableStateFlow(
         AnalysisDataUiState(
             selectedStation = profileStore.getSelectedStation()
@@ -96,6 +99,13 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    fun setExternalSymptomData(marks: List<SymptomMark>, diaryEntries: List<DiaryEntry>) {
+        if (marks == externalSymptomMarks && diaryEntries == externalDiaryEntries) return
+        externalSymptomMarks = marks
+        externalDiaryEntries = diaryEntries
+        fetchData()
+    }
+
     fun fetchData() {
         viewModelScope.launch {
             val state = _uiState.value
@@ -114,17 +124,25 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
                     }
                 }
 
-                val markedDates = try {
+                val ownMarkedDates = try {
                     dao.getMarkedDatesInRange(state.startDate, state.endDate).toSet()
                 } catch (_: Exception) {
                     emptySet()
                 }
+                val childMarkDates = externalSymptomMarks
+                    .filter { it.date in state.startDate..state.endDate }
+                    .map    { it.date }
+                    .toSet()
+                val markedDates = ownMarkedDates + childMarkDates
 
-                val diaryEntries = try {
+                val ownDiaryEntries = try {
                     dao.getEntriesInRange(state.startDate, state.endDate)
                 } catch (_: Exception) {
                     emptyList()
                 }
+                val childDiaryEntries = externalDiaryEntries
+                    .filter { it.date in state.startDate..state.endDate }
+                val diaryEntries = ownDiaryEntries + childDiaryEntries
                 val severityByDate: Map<String, Int> = diaryEntries
                     .groupBy { it.date }
                     .mapValues { (_, entries) -> entries.maxOf { it.overallSeverity } }
