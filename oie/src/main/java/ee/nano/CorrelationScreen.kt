@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -67,6 +69,7 @@ fun CorrelationSectionContent(
         val selectedChildUids    by syncViewModel.selectedChildUids.collectAsState()
         val childrenSymptomMarks by syncViewModel.childrenSymptomMarks.collectAsState()
         val childrenDiaryEntries by syncViewModel.childrenDiaryEntries.collectAsState()
+        val showOwnData          by syncViewModel.showOwnData.collectAsState()
 
         val childEntries     = syncViewModel.selectedChildEntries()
         val childMarks       = selectedChildUids.flatMap { uid -> childrenSymptomMarks[uid] ?: emptyList() }
@@ -74,11 +77,13 @@ fun CorrelationSectionContent(
 
         viewModel.setChildEntries(childEntries)
         viewModel.setChildSymptomMarks(childMarks)
+        viewModel.setShowOwnData(showOwnData)
 
         dataViewModel?.setExternalSymptomData(childMarks, childDataEntries)
+        dataViewModel?.setShowOwnData(showOwnData)
     }
 
-    var activeSubTabName by rememberSaveable { mutableStateOf(AnalysisSubTab.CORRELATION.name) }
+    var activeSubTabName by rememberSaveable { mutableStateOf(AnalysisSubTab.DATA.name) }
     val activeSubTab = AnalysisSubTab.valueOf(activeSubTabName)
     val subTabs = AnalysisSubTab.values()
 
@@ -114,26 +119,28 @@ fun CorrelationSectionContent(
             }
         }
 
-        when (activeSubTab) {
-            AnalysisSubTab.CORRELATION -> CorrelationTabContent(
-                uiState            = uiState,
-                selectedPreset     = selectedPreset,
-                symptomMarkedDates = symptomMarkedDates,
-                onPresetSelect     = { viewModel.selectPreset(it) }
-            )
-            AnalysisSubTab.DATA -> {
-                if (dataViewModel != null) {
-                    AnalysisDataContent(viewModel = dataViewModel)
-                } else {
-                    Box(
-                        modifier         = Modifier.fillMaxSize().padding(32.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text  = "Andmete vaade pole saadaval",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                        )
+        Box(modifier = Modifier.weight(1f)) {
+            when (activeSubTab) {
+                AnalysisSubTab.CORRELATION -> CorrelationTabContent(
+                    uiState            = uiState,
+                    selectedPreset     = selectedPreset,
+                    symptomMarkedDates = symptomMarkedDates,
+                    onPresetSelect     = { viewModel.selectPreset(it) }
+                )
+                AnalysisSubTab.DATA -> {
+                    if (dataViewModel != null) {
+                        AnalysisDataContent(viewModel = dataViewModel)
+                    } else {
+                        Box(
+                            modifier         = Modifier.fillMaxSize().padding(32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text  = "Andmete vaade pole saadaval",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                            )
+                        }
                     }
                 }
             }
@@ -215,6 +222,20 @@ private fun CorrelationContent(
 
         if (result.indicatorCorrelations.isNotEmpty()) {
             item {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text       = "Kokkuvõtte tabel",
+                    style      = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                )
+            }
+            item { CorrelationSummaryTable(result.indicatorCorrelations) }
+        }
+
+        if (result.indicatorCorrelations.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text       = "Korrelatsioon indikaatori kaupa",
                     style      = MaterialTheme.typography.titleSmall,
@@ -284,6 +305,19 @@ private fun CorrelationContent(
             items(result.allergenFrequency.take(5)) { (name, cat, count) ->
                 FrequencyRow(label = "$name (${cat.labelEt})", count = count)
             }
+        }
+
+        if (result.timeOfDayPattern.values.any { it > 0 }) {
+            item {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text       = "Kellaajaline muster",
+                    style      = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                )
+            }
+            item { TimeOfDayPatternCard(result.timeOfDayPattern) }
         }
 
         item { Spacer(Modifier.height(8.dp)) }
@@ -492,6 +526,160 @@ private fun FrequencyRow(label: String, count: Int) {
             fontWeight = FontWeight.Bold,
             color      = MaterialTheme.colorScheme.primary
         )
+    }
+}
+
+@Composable
+private fun CorrelationSummaryTable(correlations: List<IndicatorCorrelation>) {
+    val headerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+    Card(
+        modifier  = Modifier.fillMaxWidth(),
+        shape     = MaterialTheme.shapes.medium,
+        colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text      = "Indikaator",
+                    style     = MaterialTheme.typography.labelSmall,
+                    color     = headerColor,
+                    modifier  = Modifier.weight(2f),
+                    fontSize  = 10.sp
+                )
+                Text(
+                    text      = "Seos",
+                    style     = MaterialTheme.typography.labelSmall,
+                    color     = headerColor,
+                    modifier  = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    fontSize  = 10.sp
+                )
+                Text(
+                    text      = "Sümpt.",
+                    style     = MaterialTheme.typography.labelSmall,
+                    color     = headerColor,
+                    modifier  = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    fontSize  = 10.sp
+                )
+                Text(
+                    text      = "Norm.",
+                    style     = MaterialTheme.typography.labelSmall,
+                    color     = headerColor,
+                    modifier  = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    fontSize  = 10.sp
+                )
+            }
+            Spacer(
+                Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f))
+            )
+            correlations.forEach { ic ->
+                Row(
+                    modifier          = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text     = "${ic.indicator?.icon ?: "🌿"} ${ic.indicator?.displayNameEt ?: ic.indicatorId.toString()}",
+                        style    = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(2f),
+                        maxLines = 1,
+                        fontSize = 11.sp
+                    )
+                    Text(
+                        text      = ic.strength.labelEt,
+                        style     = MaterialTheme.typography.labelSmall,
+                        color     = ic.strength.color(),
+                        modifier  = Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize  = 11.sp
+                    )
+                    Text(
+                        text      = "%.1f".format(ic.symptomDayAvg),
+                        style     = MaterialTheme.typography.bodySmall,
+                        modifier  = Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        fontSize  = 11.sp
+                    )
+                    Text(
+                        text      = "%.1f".format(ic.nonSymptomDayAvg),
+                        style     = MaterialTheme.typography.bodySmall,
+                        modifier  = Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        fontSize  = 11.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimeOfDayPatternCard(pattern: Map<TimeSlot, Int>) {
+    val total = pattern.values.sum().coerceAtLeast(1)
+    val slots = TimeSlot.values().mapNotNull { slot ->
+        val count = pattern[slot] ?: 0
+        if (count > 0) slot to count else null
+    }
+    if (slots.isEmpty()) return
+
+    Card(
+        modifier  = Modifier.fillMaxWidth(),
+        shape     = MaterialTheme.shapes.medium,
+        colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(
+            modifier            = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            slots.forEach { (slot, count) ->
+                val fraction = count.toFloat() / total
+                Row(
+                    modifier          = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text     = slot.labelEt,
+                        style    = MaterialTheme.typography.labelSmall,
+                        color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
+                        modifier = Modifier.width(72.dp),
+                        fontSize = 11.sp,
+                        maxLines = 1
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(12.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(fraction)
+                                .fillMaxHeight()
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+                        )
+                    }
+                    Text(
+                        text  = "$count",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
+                        modifier = Modifier.width(24.dp),
+                        textAlign = TextAlign.End,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
     }
 }
 

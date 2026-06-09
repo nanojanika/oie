@@ -37,6 +37,14 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
     private var externalSymptomMarks: List<SymptomMark> = emptyList()
     private var externalDiaryEntries: List<DiaryEntry>  = emptyList()
 
+    private var showOwnData: Boolean = true
+
+    fun setShowOwnData(show: Boolean) {
+        if (show == showOwnData) return
+        showOwnData = show
+        fetchData()
+    }
+
     private val _uiState = MutableStateFlow(
         AnalysisDataUiState(
             selectedStation = profileStore.getSelectedStation()
@@ -124,22 +132,22 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
                     }
                 }
 
-                val ownMarkedDates = try {
+                val ownMarkedDates: Set<String> = if (showOwnData) try {
                     dao.getMarkedDatesInRange(state.startDate, state.endDate).toSet()
                 } catch (_: Exception) {
                     emptySet()
-                }
+                } else emptySet()
                 val childMarkDates = externalSymptomMarks
                     .filter { it.date in state.startDate..state.endDate }
                     .map    { it.date }
                     .toSet()
                 val markedDates = ownMarkedDates + childMarkDates
 
-                val ownDiaryEntries = try {
+                val ownDiaryEntries: List<DiaryEntry> = if (showOwnData) try {
                     dao.getEntriesInRange(state.startDate, state.endDate)
                 } catch (_: Exception) {
                     emptyList()
-                }
+                } else emptyList()
                 val childDiaryEntries = externalDiaryEntries
                     .filter { it.date in state.startDate..state.endDate }
                 val diaryEntries = ownDiaryEntries + childDiaryEntries

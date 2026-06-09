@@ -34,6 +34,14 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
     private var extraChildEntries:      List<DiaryEntry>  = emptyList()
     private var extraChildSymptomMarks: List<SymptomMark> = emptyList()
 
+    private var showOwnData: Boolean = true
+
+    fun setShowOwnData(show: Boolean) {
+        if (show == showOwnData) return
+        showOwnData = show
+        loadCorrelation()
+    }
+
     init { loadCorrelation() }
 
     fun selectPreset(preset: DateRangePreset) {
@@ -60,16 +68,16 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
                 val station  = profileStore.getSelectedStation()
                 val (startIso, endIso) = rangeToIso(range)
 
-                val ownEntries = dao.getEntriesInRange(startIso, endIso)
+                val ownEntries = if (showOwnData) dao.getEntriesInRange(startIso, endIso) else emptyList()
 
                 val childEntries = extraChildEntries.filter {
                     it.date in startIso..endIso
                 }
                 val entries = ownEntries + childEntries
 
-                val ownMarkedDates = try {
+                val ownMarkedDates: Set<String> = if (showOwnData) try {
                     dao.getMarkedDatesInRange(startIso, endIso).toSet()
-                } catch (_: Exception) { emptySet() }
+                } catch (_: Exception) { emptySet() } else emptySet()
                 val childMarkDates = extraChildSymptomMarks
                     .filter { it.date in startIso..endIso }
                     .map    { it.date }
