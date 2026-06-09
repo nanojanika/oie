@@ -67,17 +67,29 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import java.io.File
 import java.util.Calendar
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    var filtersExpanded by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.csvExportEvent.collect { csv ->
@@ -103,95 +115,153 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+
         Column(
             modifier            = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             Row(
                 modifier          = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier              = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    OieStation.entries.forEach { station ->
-                        FilterChip(
-                            selected = station == uiState.selectedStation,
-                            onClick  = { viewModel.setStation(station) },
-                            label    = { Text(station.nameEt, style = MaterialTheme.typography.labelSmall) },
-                            colors   = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                IndicatorSelector(
-                    selectedIds = uiState.selectedIndicatorIds,
-                    onToggle    = { viewModel.toggleIndicator(it) }
-                )
-            }
-
-            DatePresetAndRangeRow(
-                startDate       = uiState.startDate,
-                endDate         = uiState.endDate,
-                onRangeSelected = { s, e -> viewModel.setDateRange(s, e) }
-            )
-
-            Row(
-                modifier          = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
+                InputChip(
+                    selected    = filtersExpanded,
+                    onClick     = { filtersExpanded = !filtersExpanded },
+                    label       = {
+                        Text(
+                            text     = "${uiState.selectedStation.nameEt}  •  " +
+                                       "${isoToShortDisplay(uiState.startDate)} – ${isoToShortDisplay(uiState.endDate)}",
+                            style    = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    leadingIcon  = {
+                        Icon(Icons.Filled.Tune, null, Modifier.size(14.dp))
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector        = if (filtersExpanded) Icons.Filled.ExpandLess
+                                                 else Icons.Filled.ExpandMore,
+                            contentDescription = if (filtersExpanded) "Peida filtrid"
+                                                 else "Näita filtreid",
+                            modifier           = Modifier.size(14.dp)
+                        )
+                    },
+                    modifier    = Modifier.weight(1f)
+                )
+
+                SingleChoiceSegmentedButtonRow {
                     SegmentedButton(
                         selected = uiState.viewMode == AnalysisViewMode.GRAPH,
                         onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
                         shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                        icon     = {
-                            Icon(
-                                imageVector        = Icons.Filled.ShowChart,
-                                contentDescription = null,
-                                modifier           = Modifier.size(18.dp)
-                            )
-                        }
+                        icon     = {}
                     ) {
-                        Text("Graafik", style = MaterialTheme.typography.labelSmall)
+                        Icon(Icons.Filled.ShowChart, "Graafik", Modifier.size(16.dp))
                     }
                     SegmentedButton(
                         selected = uiState.viewMode == AnalysisViewMode.TABLE,
                         onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
                         shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                        icon     = {
-                            Icon(
-                                imageVector        = Icons.Filled.BarChart,
-                                contentDescription = null,
-                                modifier           = Modifier.size(18.dp)
-                            )
-                        }
+                        icon     = {}
                     ) {
-                        Text("Tabel", style = MaterialTheme.typography.labelSmall)
+                        Icon(Icons.Filled.BarChart, "Tabel", Modifier.size(16.dp))
                     }
                 }
+
                 Row(
                     verticalAlignment     = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(
-                        text  = "Sümptomid",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                    Icon(
+                        imageVector        = Icons.Filled.Favorite,
+                        contentDescription = "Sümptomid",
+                        modifier           = Modifier.size(14.dp),
+                        tint               = if (uiState.showSymptoms)
+                                                 MaterialTheme.colorScheme.primary
+                                             else
+                                                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
                     )
                     Switch(
                         checked         = uiState.showSymptoms,
                         onCheckedChange = { viewModel.toggleShowSymptoms() }
                     )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = filtersExpanded,
+                enter   = expandVertically() + fadeIn(),
+                exit    = shrinkVertically() + fadeOut()
+            ) {
+                Column(
+                    modifier            = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier          = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier              = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OieStation.entries.forEach { station ->
+                                FilterChip(
+                                    selected = station == uiState.selectedStation,
+                                    onClick  = { viewModel.setStation(station) },
+                                    label    = {
+                                        Text(
+                                            station.nameEt,
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    },
+                                    colors   = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        IndicatorSelector(
+                            selectedIds = uiState.selectedIndicatorIds,
+                            onToggle    = { viewModel.toggleIndicator(it) }
+                        )
+                    }
+
+                    DatePresetAndRangeRow(
+                        startDate       = uiState.startDate,
+                        endDate         = uiState.endDate,
+                        onRangeSelected = { s, e -> viewModel.setDateRange(s, e) }
+                    )
+
+                    Row(
+                        modifier          = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        Text(
+                            text  = "Sümptomid",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Switch(
+                            checked         = uiState.showSymptoms,
+                            onCheckedChange = { viewModel.toggleShowSymptoms() }
+                        )
+                    }
+
+                    Spacer(Modifier.height(2.dp))
                 }
             }
         }
@@ -863,6 +933,11 @@ private fun ActionBar(
 private fun isoToDisplay(iso: String): String {
     val parts = iso.split("-")
     return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
+}
+
+private fun isoToShortDisplay(iso: String): String {
+    val parts = iso.split("-")
+    return if (parts.size == 3) "${parts[2]}.${parts[1]}" else iso
 }
 
 private fun displayToIso(display: String): String? {
