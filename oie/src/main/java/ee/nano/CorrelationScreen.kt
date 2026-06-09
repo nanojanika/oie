@@ -29,6 +29,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -86,6 +88,19 @@ fun CorrelationSectionContent(
     val subTabs = AnalysisSubTab.values()
 
     Column(modifier = Modifier.fillMaxSize()) {
+
+        TopAppBar(
+            title = {
+                Text(
+                    text       = "Analüüs",
+                    style      = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            colors = TopAppBarDefaults.smallTopAppBarColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            )
+        )
 
         if (syncViewModel != null) {
             ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
