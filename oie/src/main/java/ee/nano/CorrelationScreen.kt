@@ -101,7 +101,7 @@ fun CorrelationSectionContent(
                 modifier          = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Analüüs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -133,7 +133,7 @@ fun CorrelationSectionContent(
                 Tab(
                     selected = tab == activeSubTab,
                     onClick  = { activeSubTabName = tab.name },
-                    modifier = if (isLandscape) Modifier.height(36.dp) else Modifier,
+                    modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
                     text     = { Text(tab.labelEt, style = MaterialTheme.typography.labelLarge) }
                 )
             }

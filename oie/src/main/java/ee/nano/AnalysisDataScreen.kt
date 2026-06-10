@@ -212,38 +212,40 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                 }
             }
 
-            Row(
-                modifier          = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            if (!isLandscape || filtersExpanded) {
                 Row(
-                    modifier              = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier          = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OieStation.entries.forEach { station ->
-                        FilterChip(
-                            selected = station == uiState.selectedStation,
-                            onClick  = { viewModel.setStation(station) },
-                            label    = {
-                                Text(
-                                    station.nameEt,
-                                    style = MaterialTheme.typography.labelSmall
+                    Row(
+                        modifier              = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OieStation.entries.forEach { station ->
+                            FilterChip(
+                                selected = station == uiState.selectedStation,
+                                onClick  = { viewModel.setStation(station) },
+                                label    = {
+                                    Text(
+                                        station.nameEt,
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                },
+                                colors   = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
-                            },
-                            colors   = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
                             )
-                        )
+                        }
                     }
+                    Spacer(Modifier.width(6.dp))
+                    IndicatorSelector(
+                        selectedIds = uiState.selectedIndicatorIds,
+                        onToggle    = { viewModel.toggleIndicator(it) }
+                    )
                 }
-                Spacer(Modifier.width(6.dp))
-                IndicatorSelector(
-                    selectedIds = uiState.selectedIndicatorIds,
-                    onToggle    = { viewModel.toggleIndicator(it) }
-                )
             }
 
             AnimatedVisibility(
