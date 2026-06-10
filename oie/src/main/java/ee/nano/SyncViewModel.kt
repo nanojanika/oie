@@ -137,6 +137,16 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun uploadMedicationTakenLog(log: MedicationTakenLog) {
+        val uid = syncService.currentUid.value ?: return
+        syncService.uploadMedicationTakenLog(uid, log)
+    }
+
+    fun deleteMedicationTakenLogRemote(logId: Long) {
+        val uid = syncService.currentUid.value ?: return
+        syncService.deleteMedicationTakenLogRemote(uid, logId)
+    }
+
     fun toggleChildSymptomMark(childUid: String, dateStr: String) {
         val existingMark = childrenSymptomMarks.value[childUid]
             ?.find { it.date == dateStr }

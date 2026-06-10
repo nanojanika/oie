@@ -10,6 +10,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
+private fun todayDateStr(): String {
+    val c = Calendar.getInstance()
+    return "%04d-%02d-%02d".format(
+        c.get(Calendar.YEAR),
+        c.get(Calendar.MONTH) + 1,
+        c.get(Calendar.DAY_OF_MONTH)
+    )
+}
+
 data class MedicationDayInfo(
     val entryId:  Long,
     val category: MedicationCategory,
@@ -73,6 +82,11 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     private val _activeMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
     val activeMedicationEntries: StateFlow<List<MedicationEntry>> = _activeMedicationEntries
 
+    private val _takenEntryIdsToday = MutableStateFlow<Set<Long>>(emptySet())
+    val takenEntryIdsToday: StateFlow<Set<Long>> = _takenEntryIdsToday
+
+    var onMedicationTakenToggled: ((MedicationTakenLog?, Long?) -> Unit)? = null
+
     private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
     val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates
 
@@ -88,6 +102,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         currentYear  = cal.get(Calendar.YEAR)
         currentMonth = cal.get(Calendar.MONTH) + 1
         loadCalendar()
+        viewModelScope.launch { refreshTakenToday() }
     }
 
     fun navigateMonth(delta: Int) {
@@ -96,6 +111,12 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             currentMonth > 12 -> { currentMonth = 1;  currentYear++ }
             currentMonth < 1  -> { currentMonth = 12; currentYear-- }
         }
+        loadCalendar()
+    }
+
+    fun navigateToMonth(year: Int, month: Int) {
+        currentYear  = year
+        currentMonth = month.coerceIn(1, 12)
         loadCalendar()
     }
 
@@ -164,7 +185,12 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
     fun insertMedicationEntry(entry: MedicationEntry) {
         viewModelScope.launch {
-            dao.insertMedicationEntry(entry)
+            val insertedId = dao.insertMedicationEntry(entry)
+            if (entry.reminderEnabled) {
+                val entryWithId = entry.copy(id = insertedId)
+                val name = dao.getAllMedicationsOnce().find { it.id == entry.medicationId }?.name ?: ""
+                MedicationReminderScheduler.scheduleReminder(getApplication(), entryWithId, name)
+            }
             loadCalendar()
             refreshActiveMedicationEntries()
         }
@@ -173,6 +199,11 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     fun updateMedicationEntry(entry: MedicationEntry) {
         viewModelScope.launch {
             dao.updateMedicationEntry(entry)
+            MedicationReminderScheduler.cancelReminder(getApplication(), entry.id)
+            if (entry.reminderEnabled) {
+                val name = dao.getAllMedicationsOnce().find { it.id == entry.medicationId }?.name ?: ""
+                MedicationReminderScheduler.scheduleReminder(getApplication(), entry, name)
+            }
             loadCalendar()
             refreshActiveMedicationEntries()
         }
@@ -181,6 +212,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     fun deleteMedicationEntry(entry: MedicationEntry) {
         viewModelScope.launch {
             dao.deleteMedicationEntry(entry)
+            MedicationReminderScheduler.cancelReminder(getApplication(), entry.id)
             loadCalendar()
             refreshActiveMedicationEntries()
         }
@@ -192,8 +224,40 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun markMedicationTakenToday(entryId: Long) {
+        viewModelScope.launch {
+            val today    = todayDateStr()
+            val existing = dao.getMedicationTakenLogForDate(entryId, today)
+            if (existing == null) {
+                val log = MedicationTakenLog(medicationEntryId = entryId, date = today)
+                val id  = dao.insertMedicationTakenLog(log)
+                val inserted = log.copy(id = id)
+                onMedicationTakenToggled?.invoke(inserted, null)
+            }
+            refreshTakenToday()
+        }
+    }
+
+    fun unmarkMedicationTakenToday(entryId: Long) {
+        viewModelScope.launch {
+            val today    = todayDateStr()
+            val existing = dao.getMedicationTakenLogForDate(entryId, today)
+            if (existing != null) {
+                dao.deleteMedicationTakenLog(existing)
+                onMedicationTakenToggled?.invoke(null, existing.id)
+            }
+            refreshTakenToday()
+        }
+    }
+
+    private suspend fun refreshTakenToday() {
+        val logs = dao.getMedicationTakenLogsForDate(todayDateStr())
+        _takenEntryIdsToday.value = logs.map { it.medicationEntryId }.toSet()
+    }
+
     private suspend fun refreshActiveMedicationEntries() {
         _activeMedicationEntries.value = dao.getActiveMedicationEntries()
+        refreshTakenToday()
     }
 
     fun insertQuickMark(date: String, timeSlot: TimeSlot, hour: Int?, icon: String) {

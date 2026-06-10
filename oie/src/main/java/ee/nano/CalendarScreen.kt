@@ -27,6 +27,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -237,11 +240,12 @@ fun CalendarSectionContent(
                             }
 
                             CalendarGrid(
-                                state       = state,
-                                showOwnData = showOwnData,
-                                onPrev      = { viewModel.navigateMonth(-1) },
-                                onNext      = { viewModel.navigateMonth(1) },
-                                onDayTap    = { viewModel.selectDay(it) }
+                                state            = state,
+                                showOwnData      = showOwnData,
+                                onPrev           = { viewModel.navigateMonth(-1) },
+                                onNext           = { viewModel.navigateMonth(1) },
+                                onDayTap         = { viewModel.selectDay(it) },
+                                onMonthSelected  = { y, m -> viewModel.navigateToMonth(y, m) }
                             )
 
                             Spacer(Modifier.height(8.dp))
@@ -251,11 +255,12 @@ fun CalendarSectionContent(
                 }
 
                 DiarySubTab.MEDICATION -> {
-                    val allMedications        by viewModel.allMedications.collectAsState()
+                    val allMedications          by viewModel.allMedications.collectAsState()
                     val activeMedicationEntries by viewModel.activeMedicationEntries.collectAsState()
-                    var showMedicationPicker  by remember { mutableStateOf(false) }
-                    var editingEntry          by remember { mutableStateOf<MedicationEntry?>(null) }
-                    var selectedDateForEntry  by remember { mutableStateOf<String?>(null) }
+                    val takenEntryIdsToday      by viewModel.takenEntryIdsToday.collectAsState()
+                    var showMedicationPicker    by remember { mutableStateOf(false) }
+                    var editingEntry            by remember { mutableStateOf<MedicationEntry?>(null) }
+                    var selectedDateForEntry    by remember { mutableStateOf<String?>(null) }
 
                     if (showMedicationPicker) {
                         MedicationPickerSheet(
@@ -313,32 +318,36 @@ fun CalendarSectionContent(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     MedicationCalendarGrid(
-                                        state      = state,
-                                        onPrev     = { viewModel.navigateMonth(-1) },
-                                        onNext     = { viewModel.navigateMonth(1) },
-                                        onDayTap   = { dateStr ->
+                                        state           = state,
+                                        onPrev          = { viewModel.navigateMonth(-1) },
+                                        onNext          = { viewModel.navigateMonth(1) },
+                                        onDayTap        = { dateStr ->
                                             selectedDateForEntry = dateStr
                                             editingEntry = null
                                             showMedicationPicker = true
-                                        }
+                                        },
+                                        onMonthSelected = { y, m -> viewModel.navigateToMonth(y, m) }
                                     )
                                     Spacer(Modifier.height(8.dp))
                                     MedicationCalendarLegend()
                                     Spacer(Modifier.height(8.dp))
-                                    MedicationListSection(
-                                        entries     = activeMedicationEntries,
-                                        medications = allMedications,
-                                        onEdit      = { entry ->
+                                     MedicationListSection(
+                                        entries        = activeMedicationEntries,
+                                        medications    = allMedications,
+                                        onEdit         = { entry ->
                                             editingEntry = entry
                                             selectedDateForEntry = null
                                             showMedicationPicker = true
                                         },
-                                        onDelete    = { viewModel.deleteMedicationEntry(it) },
-                                        onAdd       = {
+                                        onDelete       = { viewModel.deleteMedicationEntry(it) },
+                                        onAdd          = {
                                             editingEntry = null
                                             selectedDateForEntry = null
                                             showMedicationPicker = true
-                                        }
+                                        },
+                                        takenToday     = takenEntryIdsToday,
+                                        onMarkTaken    = { viewModel.markMedicationTakenToday(it) },
+                                        onUnmarkTaken  = { viewModel.unmarkMedicationTakenToday(it) }
                                     )
                                     Spacer(Modifier.height(16.dp))
                                 }
@@ -361,33 +370,23 @@ fun CalendarSectionContent(
 
 @Composable
 fun CalendarGrid(
-    state:       CalendarUiState.Ready,
-    showOwnData: Boolean = true,
-    onPrev:      () -> Unit,
-    onNext:      () -> Unit,
-    onDayTap:    (dateStr: String) -> Unit
+    state:            CalendarUiState.Ready,
+    showOwnData:      Boolean = true,
+    onPrev:           () -> Unit,
+    onNext:           () -> Unit,
+    onDayTap:         (dateStr: String) -> Unit,
+    onMonthSelected:  ((year: Int, month: Int) -> Unit)? = null
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
 
-        Row(
-            modifier              = Modifier.fillMaxWidth(),
-            verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            IconButton(onClick = onPrev) {
-                Icon(Icons.Default.ChevronLeft, contentDescription = "Eelmine kuu")
-            }
-            Text(
-                text       = state.monthLabel,
-                style      = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign  = TextAlign.Center,
-                modifier   = Modifier.weight(1f)
-            )
-            IconButton(onClick = onNext) {
-                Icon(Icons.Default.ChevronRight, contentDescription = "Järgmine kuu")
-            }
-        }
+        MonthNavigationHeader(
+            year             = state.year,
+            month            = state.month,
+            monthLabel       = state.monthLabel,
+            onPrev           = onPrev,
+            onNext           = onNext,
+            onMonthSelected  = onMonthSelected ?: { _, _ -> }
+        )
 
         val weekdays = listOf("E", "T", "K", "N", "R", "L", "P")
         Row(modifier = Modifier.fillMaxWidth()) {
@@ -559,31 +558,21 @@ fun BoxScope.MedicationLeftStrip(
 
 @Composable
 private fun MedicationCalendarGrid(
-    state:    CalendarUiState.Ready,
-    onPrev:   () -> Unit,
-    onNext:   () -> Unit,
-    onDayTap: (String) -> Unit
+    state:           CalendarUiState.Ready,
+    onPrev:          () -> Unit,
+    onNext:          () -> Unit,
+    onDayTap:        (String) -> Unit,
+    onMonthSelected: ((year: Int, month: Int) -> Unit)? = null
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier              = Modifier.fillMaxWidth(),
-            verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            IconButton(onClick = onPrev) {
-                Icon(Icons.Default.ChevronLeft, contentDescription = "Eelmine kuu")
-            }
-            Text(
-                text       = state.monthLabel,
-                style      = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign  = TextAlign.Center,
-                modifier   = Modifier.weight(1f)
-            )
-            IconButton(onClick = onNext) {
-                Icon(Icons.Default.ChevronRight, contentDescription = "Järgmine kuu")
-            }
-        }
+        MonthNavigationHeader(
+            year            = state.year,
+            month           = state.month,
+            monthLabel      = state.monthLabel,
+            onPrev          = onPrev,
+            onNext          = onNext,
+            onMonthSelected = onMonthSelected ?: { _, _ -> }
+        )
         val weekdays = listOf("E", "T", "K", "N", "R", "L", "P")
         Row(modifier = Modifier.fillMaxWidth()) {
             weekdays.forEach { d ->
@@ -662,11 +651,14 @@ private fun MedicationDayCell(
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun MedicationListSection(
-    entries:     List<MedicationEntry>,
-    medications: List<MedicationRecord>,
-    onEdit:      (MedicationEntry) -> Unit,
-    onDelete:    (MedicationEntry) -> Unit,
-    onAdd:       () -> Unit
+    entries:         List<MedicationEntry>,
+    medications:     List<MedicationRecord>,
+    onEdit:          (MedicationEntry) -> Unit,
+    onDelete:        (MedicationEntry) -> Unit,
+    onAdd:           () -> Unit,
+    takenToday:      Set<Long>               = emptySet(),
+    onMarkTaken:     ((Long) -> Unit)?       = null,
+    onUnmarkTaken:   ((Long) -> Unit)?       = null
 ) {
     val medMap = medications.associateBy { it.id }
 
@@ -744,6 +736,14 @@ fun MedicationListSection(
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha * 0.65f)
                             )
                         }
+                        if (entry.reminderEnabled) {
+                            Icon(
+                                imageVector        = Icons.Default.Notifications,
+                                contentDescription = "Meeldetuletus aktiivne",
+                                modifier           = Modifier.size(14.dp),
+                                tint               = color.copy(alpha = 0.70f)
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
@@ -757,17 +757,65 @@ fun MedicationListSection(
                                 fontSize = 9.sp
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                            androidx.compose.material3.IconButton(
-                                onClick  = { onEdit(entry) },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector        = androidx.compose.material.icons.Icons.Default.ChevronRight,
-                                    contentDescription = "Muuda",
-                                    modifier           = Modifier.size(16.dp),
-                                    tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                        androidx.compose.material3.IconButton(
+                            onClick  = { onEdit(entry) },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector        = Icons.Default.ChevronRight,
+                                contentDescription = "Muuda",
+                                modifier           = Modifier.size(16.dp),
+                                tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                            )
+                        }
+                    }
+
+                    if (entry.reminderEnabled && entry.status == MedicationStatus.ACTIVE && onMarkTaken != null) {
+                        val isTaken = entry.id in takenToday
+                        Row(
+                            modifier              = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 42.dp, bottom = 4.dp),
+                            verticalAlignment     = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (isTaken) {
+                                Text(
+                                    text  = "✓ Võetud täna",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = color.copy(alpha = 0.70f)
                                 )
+                                if (onUnmarkTaken != null) {
+                                    androidx.compose.material3.TextButton(
+                                        onClick      = { onUnmarkTaken(entry.id) },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                            horizontal = 6.dp, vertical = 0.dp
+                                        )
+                                    ) {
+                                        Text(
+                                            text  = "Tühista",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                        )
+                                    }
+                                }
+                            } else {
+                                Button(
+                                    onClick        = { onMarkTaken(entry.id) },
+                                    modifier       = Modifier.height(28.dp),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                        horizontal = 10.dp, vertical = 2.dp
+                                    ),
+                                    colors         = ButtonDefaults.buttonColors(
+                                        containerColor = color.copy(alpha = 0.15f),
+                                        contentColor   = color
+                                    )
+                                ) {
+                                    Text(
+                                        text  = "Märgi võetuks",
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
                             }
                         }
                     }

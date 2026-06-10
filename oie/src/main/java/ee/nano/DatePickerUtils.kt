@@ -1,16 +1,38 @@
 package ee.nano
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -79,4 +101,129 @@ fun utcMillisToIso(millis: Long): String {
         cal.get(Calendar.MONTH) + 1,
         cal.get(Calendar.DAY_OF_MONTH)
     )
+}
+
+private val ESTONIAN_MONTHS_SHORT = listOf(
+    "jaan", "veebr", "märts", "apr", "mai", "juuni",
+    "juuli", "aug", "sept", "okt", "nov", "dets"
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MonthYearPickerDialog(
+    initialYear:  Int,
+    initialMonth: Int,
+    onConfirm:    (year: Int, month: Int) -> Unit,
+    onDismiss:    () -> Unit
+) {
+    var selectedYear  by remember { mutableStateOf(initialYear) }
+    var selectedMonth by remember { mutableStateOf(initialMonth.coerceIn(1, 12)) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = null,
+        text  = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier              = Modifier.fillMaxWidth(),
+                    verticalAlignment     = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(onClick = { selectedYear-- }) {
+                        Icon(Icons.Default.ChevronLeft, contentDescription = "Eelmine aasta")
+                    }
+                    Text(
+                        text       = selectedYear.toString(),
+                        style      = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign  = TextAlign.Center
+                    )
+                    IconButton(onClick = { selectedYear++ }) {
+                        Icon(Icons.Default.ChevronRight, contentDescription = "Järgmine aasta")
+                    }
+                }
+
+                ESTONIAN_MONTHS_SHORT.chunked(4).forEachIndexed { rowIdx, row ->
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        row.forEachIndexed { colIdx, name ->
+                            val monthNum  = rowIdx * 4 + colIdx + 1
+                            val isSelected = monthNum == selectedMonth
+                            FilterChip(
+                                selected = isSelected,
+                                onClick  = { selectedMonth = monthNum },
+                                label    = {
+                                    Text(
+                                        text      = name,
+                                        style     = MaterialTheme.typography.labelSmall,
+                                        fontSize  = 11.sp,
+                                        textAlign = TextAlign.Center
+                                    )
+                                },
+                                colors   = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                                ),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(selectedYear, selectedMonth) }) { Text("OK") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Tühista") }
+        }
+    )
+}
+
+@Composable
+fun MonthNavigationHeader(
+    year:             Int,
+    month:            Int,
+    monthLabel:       String,
+    onPrev:           () -> Unit,
+    onNext:           () -> Unit,
+    onMonthSelected:  (year: Int, month: Int) -> Unit
+) {
+    var showPicker by remember { mutableStateOf(false) }
+
+    if (showPicker) {
+        MonthYearPickerDialog(
+            initialYear  = year,
+            initialMonth = month,
+            onConfirm    = { y, m ->
+                onMonthSelected(y, m)
+                showPicker = false
+            },
+            onDismiss    = { showPicker = false }
+        )
+    }
+
+    Row(
+        modifier              = Modifier.fillMaxWidth(),
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        IconButton(onClick = onPrev) {
+            Icon(Icons.Default.ChevronLeft, contentDescription = "Eelmine kuu")
+        }
+        Text(
+            text       = monthLabel,
+            style      = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            textAlign  = TextAlign.Center,
+            modifier   = Modifier
+                .weight(1f)
+                .clickable { showPicker = true }
+        )
+        IconButton(onClick = onNext) {
+            Icon(Icons.Default.ChevronRight, contentDescription = "Järgmine kuu")
+        }
+    }
 }

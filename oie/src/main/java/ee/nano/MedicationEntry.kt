@@ -26,10 +26,14 @@ enum class MedicationStatus(val labelEt: String) {
 )
 data class MedicationEntry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    @ColumnInfo(name = "medication_id") val medicationId: Long,
-    @ColumnInfo(name = "start_date")    val startDate: String,
-    @ColumnInfo(name = "end_date")      val endDate: String? = null,
-    @ColumnInfo(name = "status")        val status: MedicationStatus = MedicationStatus.ACTIVE,
-    @ColumnInfo(name = "notes")         val notes: String = "",
-    @ColumnInfo(name = "created_at")    val createdAt: Long = System.currentTimeMillis()
+    @ColumnInfo(name = "medication_id")         val medicationId: Long,
+    @ColumnInfo(name = "start_date")            val startDate: String,
+    @ColumnInfo(name = "end_date")              val endDate: String? = null,
+    @ColumnInfo(name = "status")                val status: MedicationStatus = MedicationStatus.ACTIVE,
+    @ColumnInfo(name = "notes")                 val notes: String = "",
+    @ColumnInfo(name = "created_at")            val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "reminder_enabled")       val reminderEnabled: Boolean = false,
+    @ColumnInfo(name = "reminder_interval_days") val reminderIntervalDays: Int = 1,
+    @ColumnInfo(name = "reminder_time")          val reminderTime: String = "08:00",
+    @ColumnInfo(name = "target_uid")             val targetUid: String? = null
 )

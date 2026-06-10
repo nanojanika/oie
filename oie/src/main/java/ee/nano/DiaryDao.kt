@@ -160,4 +160,19 @@ interface DiaryDao {
         AND (me.end_date IS NULL OR me.end_date >= :startDate)
     """)
     suspend fun getMedicationEntriesForMonth(startDate: String, endDate: String): List<MedicationEntry>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long
+
+    @Delete
+    suspend fun deleteMedicationTakenLog(log: MedicationTakenLog)
+
+    @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId ORDER BY date ASC")
+    suspend fun getMedicationTakenLogsForEntry(entryId: Long): List<MedicationTakenLog>
+
+    @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId AND date = :date LIMIT 1")
+    suspend fun getMedicationTakenLogForDate(entryId: Long, date: String): MedicationTakenLog?
+
+    @Query("SELECT * FROM medication_taken_log WHERE date = :date")
+    suspend fun getMedicationTakenLogsForDate(date: String): List<MedicationTakenLog>
 }
