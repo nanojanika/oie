@@ -36,6 +36,9 @@ class SyncService(
     private val _childrenSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
     val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _childrenSymptomMarks
 
+    private val _childrenMedicationEntries = MutableStateFlow<Map<String, List<MedicationEntry>>>(emptyMap())
+    val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = _childrenMedicationEntries
+
     private val _dependents = MutableStateFlow<List<DependentPerson>>(emptyList())
     val dependents: StateFlow<List<DependentPerson>> = _dependents
 

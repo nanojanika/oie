@@ -60,20 +60,6 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
             else _selectedDependentIds.value + id
     }
 
-    fun toggleChildSelection(uid: String) {
-        _selectedChildUids.value =
-            if (uid in _selectedChildUids.value) _selectedChildUids.value - uid
-            else _selectedChildUids.value + uid
-    }
-
-    fun selectAllChildren() {
-        _selectedChildUids.value = linkedChildren.value.map { it.uid }.toSet()
-    }
-
-    fun deselectAllChildren() {
-        _selectedChildUids.value = emptySet()
-    }
-
     fun createDependent(nickname: String, avatar: String) {
         val parentUid = syncService.currentUid.value ?: return
         syncService.createDependent(parentUid, nickname, avatar)
