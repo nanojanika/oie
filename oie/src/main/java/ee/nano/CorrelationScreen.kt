@@ -96,17 +96,7 @@ fun CorrelationSectionContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
 
-        if (isLandscape) {
-            Row(
-                modifier          = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Analüüs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
-        } else {
+        if (!isLandscape) {
             TopAppBar(
                 title = {
                     Text(

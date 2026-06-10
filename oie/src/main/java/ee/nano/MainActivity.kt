@@ -408,27 +408,17 @@ fun CurrentTab(
         item { SeasonBanner(station = station) }
         item { PeriodStatsCard(stats = state.stats, preset = selectedPreset) }
 
-        if (selectedPreset == DateRangePreset.DAYS_7) {
-            item {
-                WeekOverviewCard(
-                    measurements      = state.measurements,
+        items(state.sortedIndicatorIds, key = { it }) { indicatorId ->
+            val latest = state.measurements
+                .filter { it.indicator == indicatorId }
+                .maxByOrNull { it.measured }
+            if (latest != null) {
+                OieCard(
+                    measurement       = latest,
+                    stats             = state.stats[indicatorId],
                     markedDates       = markedDates,
                     medicationPeriods = medicationPeriods
                 )
-            }
-        } else {
-            items(state.sortedIndicatorIds, key = { it }) { indicatorId ->
-                val latest = state.measurements
-                    .filter { it.indicator == indicatorId }
-                    .maxByOrNull { it.measured }
-                if (latest != null) {
-                    OieCard(
-                        measurement       = latest,
-                        stats             = state.stats[indicatorId],
-                        markedDates       = markedDates,
-                        medicationPeriods = medicationPeriods
-                    )
-                }
             }
         }
         item { Spacer(Modifier.height(8.dp)) }
