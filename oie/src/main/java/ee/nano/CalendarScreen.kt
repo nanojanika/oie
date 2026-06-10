@@ -285,53 +285,63 @@ fun CalendarSectionContent(
                         )
                     }
 
-                    when (val state = calendarState) {
-                        is CalendarUiState.Loading -> Box(
-                            modifier         = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (syncViewModel != null) {
+                            val linkedChildren by syncViewModel.linkedChildren.collectAsState()
+                            val dependents     by syncViewModel.dependents.collectAsState()
+                            if (linkedChildren.isNotEmpty() || dependents.isNotEmpty()) {
+                                ParentCalendarOverlay(syncViewModel = syncViewModel)
+                            }
                         }
 
-                        is CalendarUiState.Ready -> Column(
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                        when (val state = calendarState) {
+                            is CalendarUiState.Loading -> Box(
+                                modifier         = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
                             ) {
-                                MedicationCalendarGrid(
-                                    state      = state,
-                                    onPrev     = { viewModel.navigateMonth(-1) },
-                                    onNext     = { viewModel.navigateMonth(1) },
-                                    onDayTap   = { dateStr ->
-                                        selectedDateForEntry = dateStr
-                                        editingEntry = null
-                                        showMedicationPicker = true
-                                    }
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                MedicationCalendarLegend()
-                                Spacer(Modifier.height(8.dp))
-                                MedicationListSection(
-                                    entries     = activeMedicationEntries,
-                                    medications = allMedications,
-                                    onEdit      = { entry ->
-                                        editingEntry = entry
-                                        selectedDateForEntry = null
-                                        showMedicationPicker = true
-                                    },
-                                    onDelete    = { viewModel.deleteMedicationEntry(it) },
-                                    onAdd       = {
-                                        editingEntry = null
-                                        selectedDateForEntry = null
-                                        showMedicationPicker = true
-                                    }
-                                )
-                                Spacer(Modifier.height(16.dp))
+                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                            }
+
+                            is CalendarUiState.Ready -> Column(
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    MedicationCalendarGrid(
+                                        state      = state,
+                                        onPrev     = { viewModel.navigateMonth(-1) },
+                                        onNext     = { viewModel.navigateMonth(1) },
+                                        onDayTap   = { dateStr ->
+                                            selectedDateForEntry = dateStr
+                                            editingEntry = null
+                                            showMedicationPicker = true
+                                        }
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    MedicationCalendarLegend()
+                                    Spacer(Modifier.height(8.dp))
+                                    MedicationListSection(
+                                        entries     = activeMedicationEntries,
+                                        medications = allMedications,
+                                        onEdit      = { entry ->
+                                            editingEntry = entry
+                                            selectedDateForEntry = null
+                                            showMedicationPicker = true
+                                        },
+                                        onDelete    = { viewModel.deleteMedicationEntry(it) },
+                                        onAdd       = {
+                                            editingEntry = null
+                                            selectedDateForEntry = null
+                                            showMedicationPicker = true
+                                        }
+                                    )
+                                    Spacer(Modifier.height(16.dp))
+                                }
                             }
                         }
                     }

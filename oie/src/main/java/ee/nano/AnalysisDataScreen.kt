@@ -210,6 +210,17 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                         onCheckedChange = { viewModel.toggleShowMedications() }
                     )
                 }
+
+                if (isLandscape) {
+                    IconButton(onClick = { viewModel.exportCsv() }) {
+                        Icon(
+                            imageVector        = Icons.Filled.Download,
+                            contentDescription = "Ekspordi CSV",
+                            modifier           = Modifier.size(20.dp),
+                            tint               = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
             }
 
             if (!isLandscape || filtersExpanded) {
@@ -299,14 +310,16 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
             )
         }
 
-        ActionBar(
-            zoomLevel   = uiState.zoomLevel,
-            onZoomIn    = { viewModel.zoomIn() },
-            onZoomOut   = { viewModel.zoomOut() },
-            onZoomReset = { viewModel.resetZoom() },
-            onExport    = { viewModel.exportCsv() },
-            modifier    = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-        )
+        if (!isLandscape) {
+            ActionBar(
+                zoomLevel   = uiState.zoomLevel,
+                onZoomIn    = { viewModel.zoomIn() },
+                onZoomOut   = { viewModel.zoomOut() },
+                onZoomReset = { viewModel.resetZoom() },
+                onExport    = { viewModel.exportCsv() },
+                modifier    = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+            )
+        }
     }
 }
 
