@@ -494,7 +494,7 @@ fun medicationCategoryColor(category: MedicationCategory): Color = when (categor
 }
 
 @Composable
-fun MedicationLeftStrip(
+fun BoxScope.MedicationLeftStrip(
     medications: List<MedicationDayInfo>,
     modifier:    Modifier = Modifier
 ) {
