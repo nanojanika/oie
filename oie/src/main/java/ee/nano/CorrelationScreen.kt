@@ -66,20 +66,24 @@ fun CorrelationSectionContent(
     val symptomMarkedDates by viewModel.symptomMarkedDates.collectAsState()
 
     if (syncViewModel != null) {
-        val selectedChildUids    by syncViewModel.selectedChildUids.collectAsState()
-        val childrenSymptomMarks by syncViewModel.childrenSymptomMarks.collectAsState()
-        val childrenDiaryEntries by syncViewModel.childrenDiaryEntries.collectAsState()
-        val showOwnData          by syncViewModel.showOwnData.collectAsState()
+        val selectedChildUids     by syncViewModel.selectedChildUids.collectAsState()
+        val childrenSymptomMarks  by syncViewModel.childrenSymptomMarks.collectAsState()
+        val childrenDiaryEntries  by syncViewModel.childrenDiaryEntries.collectAsState()
+        val showOwnData           by syncViewModel.showOwnData.collectAsState()
+        val selectedDependentIds  by syncViewModel.selectedDependentIds.collectAsState()
+        val dependentSymptomMarks by syncViewModel.dependentSymptomMarks.collectAsState()
 
         val childEntries     = syncViewModel.selectedChildEntries()
         val childMarks       = selectedChildUids.flatMap { uid -> childrenSymptomMarks[uid] ?: emptyList() }
         val childDataEntries = selectedChildUids.flatMap { uid -> childrenDiaryEntries[uid] ?: emptyList() }
+        val depMarks         = selectedDependentIds.flatMap { id -> dependentSymptomMarks[id] ?: emptyList() }
+        val allExternalMarks = childMarks + depMarks
 
         viewModel.setChildEntries(childEntries)
-        viewModel.setChildSymptomMarks(childMarks)
+        viewModel.setChildSymptomMarks(allExternalMarks)
         viewModel.setShowOwnData(showOwnData)
 
-        dataViewModel?.setExternalSymptomData(childMarks, childDataEntries)
+        dataViewModel?.setExternalSymptomData(allExternalMarks, childDataEntries)
         dataViewModel?.setShowOwnData(showOwnData)
     }
 

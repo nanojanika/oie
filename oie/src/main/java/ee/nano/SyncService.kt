@@ -36,8 +36,11 @@ class SyncService(
     private val _childrenSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
     val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _childrenSymptomMarks
 
-    private val _childrenMedicationEntries = MutableStateFlow<Map<String, List<MedicationEntry>>>(emptyMap())
-    val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = _childrenMedicationEntries
+    private val _dependents = MutableStateFlow<List<DependentPerson>>(emptyList())
+    val dependents: StateFlow<List<DependentPerson>> = _dependents
+
+    private val _dependentSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
+    val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _dependentSymptomMarks
 
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError
@@ -46,6 +49,8 @@ class SyncService(
     private var db:   FirebaseFirestore? = null
     private val childListeners = mutableMapOf<String, ListenerRegistration>()
     private var linkedChildrenListener: ListenerRegistration? = null
+    private val dependentListeners = mutableMapOf<String, ListenerRegistration>()
+    private var dependentsListener: ListenerRegistration? = null
 
     init {
         tryInit()
@@ -77,6 +82,7 @@ class SyncService(
         profileStore.setFirebaseUid(uid)
         uploadProfile(uid)
         listenToLinkedChildren(uid)
+        listenToDependents(uid)
     }
 
     private suspend fun signInAnonymously() {
@@ -489,11 +495,137 @@ class SyncService(
         childListeners["$childUid:me"] = meListener
     }
 
+    fun createDependent(parentUid: String, nickname: String, avatar: String) {
+        val dbInstance = db ?: return
+        val id = java.util.UUID.randomUUID().toString()
+        scope.launch {
+            try {
+                dbInstance.collection("users").document(parentUid)
+                    .collection("dependents").document(id)
+                    .set(mapOf("nickname" to nickname, "avatar" to avatar))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "createDependent failed: ${e.message}")
+                _lastError.value = "Isiku loomine ebaõnnestus: ${e.message}"
+            }
+        }
+    }
+
+    fun deleteDependent(parentUid: String, dependentId: String) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                val marksSnap = dbInstance
+                    .collection("marks").document(parentUid)
+                    .collection("dependents").document(dependentId)
+                    .collection("symptomMarks")
+                    .get().await()
+                marksSnap.documents.forEach { it.reference.delete() }
+
+                dbInstance.collection("users").document(parentUid)
+                    .collection("dependents").document(dependentId)
+                    .delete().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "deleteDependent failed: ${e.message}")
+            }
+        }
+        dependentListeners[dependentId]?.remove()
+        dependentListeners.remove(dependentId)
+        _dependents.value             = _dependents.value.filter { it.id != dependentId }
+        _dependentSymptomMarks.value  = _dependentSymptomMarks.value - dependentId
+    }
+
+    fun uploadDependentSymptomMark(parentUid: String, dependentId: String, mark: SymptomMark) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance
+                    .collection("marks").document(parentUid)
+                    .collection("dependents").document(dependentId)
+                    .collection("symptomMarks").document(mark.id.toString())
+                    .set(mapOf(
+                        "date"      to mark.date,
+                        "notes"     to mark.notes,
+                        "createdAt" to mark.createdAt
+                    ))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "uploadDependentSymptomMark failed: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteDependentSymptomMark(parentUid: String, dependentId: String, markId: Long) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance
+                    .collection("marks").document(parentUid)
+                    .collection("dependents").document(dependentId)
+                    .collection("symptomMarks").document(markId.toString())
+                    .delete().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "deleteDependentSymptomMark failed: ${e.message}")
+            }
+        }
+    }
+
+    private fun listenToDependents(parentUid: String) {
+        dependentsListener?.remove()
+        val dbInstance = db ?: return
+        dependentsListener = dbInstance
+            .collection("users").document(parentUid)
+            .collection("dependents")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "dependents: $err"); return@addSnapshotListener }
+                if (snap == null) return@addSnapshotListener
+                val deps = snap.documents.mapIndexed { idx, doc ->
+                    DependentPerson(
+                        id         = doc.id,
+                        nickname   = doc.getString("nickname") ?: "Isik",
+                        avatar     = doc.getString("avatar")   ?: "👤",
+                        colorIndex = idx % DEPENDENT_PALETTE.size
+                    )
+                }
+                _dependents.value = deps
+                deps.forEach { listenToDependentMarks(parentUid, it.id) }
+            }
+    }
+
+    private fun listenToDependentMarks(parentUid: String, dependentId: String) {
+        val dbInstance = db ?: return
+        if (dependentListeners.containsKey(dependentId)) return
+
+        val listener = dbInstance
+            .collection("marks").document(parentUid)
+            .collection("dependents").document(dependentId)
+            .collection("symptomMarks")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "dependentMarks $dependentId: $err"); return@addSnapshotListener }
+                val marks = snap?.documents?.mapNotNull { doc ->
+                    try {
+                        SymptomMark(
+                            id        = doc.id.toLongOrNull() ?: 0L,
+                            date      = doc.getString("date") ?: return@mapNotNull null,
+                            notes     = doc.getString("notes") ?: "",
+                            createdAt = doc.getLong("createdAt") ?: 0L
+                        )
+                    } catch (_: Exception) { null }
+                } ?: emptyList()
+                _dependentSymptomMarks.value = _dependentSymptomMarks.value + (dependentId to marks)
+            }
+        dependentListeners[dependentId] = listener
+    }
+
     fun dispose() {
         linkedChildrenListener?.remove()
         linkedChildrenListener = null
         childListeners.values.forEach { it.remove() }
         childListeners.clear()
+        dependentsListener?.remove()
+        dependentsListener = null
+        dependentListeners.values.forEach { it.remove() }
+        dependentListeners.clear()
     }
 
     fun clearLastError() { _lastError.value = null }

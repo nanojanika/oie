@@ -17,17 +17,21 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
         scope   = viewModelScope
     )
 
-    val isFirebaseAvailable:  StateFlow<Boolean>                       = syncService.isAvailable
-    val currentUid:           StateFlow<String?>                       = syncService.currentUid
-    val linkedChildren:       StateFlow<List<LinkedChild>>             = syncService.linkedChildren
-    val childrenQuickMarks:   StateFlow<Map<String, List<QuickMark>>>  = syncService.childrenQuickMarks
-    val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = syncService.childrenDiaryEntries
-    val childrenSymptomMarks:      StateFlow<Map<String, List<SymptomMark>>>      = syncService.childrenSymptomMarks
-    val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = syncService.childrenMedicationEntries
-    val lastError:                 StateFlow<String?>                            = syncService.lastError
+    val isFirebaseAvailable:  StateFlow<Boolean>                        = syncService.isAvailable
+    val currentUid:           StateFlow<String?>                        = syncService.currentUid
+    val linkedChildren:       StateFlow<List<LinkedChild>>              = syncService.linkedChildren
+    val childrenQuickMarks:   StateFlow<Map<String, List<QuickMark>>>   = syncService.childrenQuickMarks
+    val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>>  = syncService.childrenDiaryEntries
+    val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = syncService.childrenSymptomMarks
+    val dependents:           StateFlow<List<DependentPerson>>          = syncService.dependents
+    val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = syncService.dependentSymptomMarks
+    val lastError:            StateFlow<String?>                        = syncService.lastError
 
     private val _selectedChildUids = MutableStateFlow<Set<String>>(emptySet())
     val selectedChildUids: StateFlow<Set<String>> = _selectedChildUids
+
+    private val _selectedDependentIds = MutableStateFlow<Set<String>>(emptySet())
+    val selectedDependentIds: StateFlow<Set<String>> = _selectedDependentIds
 
     private val _showOwnData = MutableStateFlow(true)
     val showOwnData: StateFlow<Boolean> = _showOwnData
@@ -48,6 +52,62 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deselectAllChildren() {
         _selectedChildUids.value = emptySet()
+    }
+
+    fun toggleDependentSelection(id: String) {
+        _selectedDependentIds.value =
+            if (id in _selectedDependentIds.value) _selectedDependentIds.value - id
+            else _selectedDependentIds.value + id
+    }
+
+    fun toggleChildSelection(uid: String) {
+        _selectedChildUids.value =
+            if (uid in _selectedChildUids.value) _selectedChildUids.value - uid
+            else _selectedChildUids.value + uid
+    }
+
+    fun selectAllChildren() {
+        _selectedChildUids.value = linkedChildren.value.map { it.uid }.toSet()
+    }
+
+    fun deselectAllChildren() {
+        _selectedChildUids.value = emptySet()
+    }
+
+    fun createDependent(nickname: String, avatar: String) {
+        val parentUid = syncService.currentUid.value ?: return
+        syncService.createDependent(parentUid, nickname, avatar)
+    }
+
+    fun deleteDependent(id: String) {
+        val parentUid = syncService.currentUid.value ?: return
+        syncService.deleteDependent(parentUid, id)
+        _selectedDependentIds.value = _selectedDependentIds.value - id
+    }
+
+    fun toggleDependentSymptomMark(dependentId: String, dateStr: String) {
+        val parentUid = syncService.currentUid.value ?: return
+        val existing  = dependentSymptomMarks.value[dependentId]?.find { it.date == dateStr }
+        if (existing != null) {
+            syncService.deleteDependentSymptomMark(parentUid, dependentId, existing.id)
+        } else {
+            val newMark = SymptomMark(
+                id        = System.currentTimeMillis(),
+                date      = dateStr,
+                createdAt = System.currentTimeMillis()
+            )
+            syncService.uploadDependentSymptomMark(parentUid, dependentId, newMark)
+        }
+    }
+
+    fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark) {
+        val parentUid = syncService.currentUid.value ?: return
+        syncService.uploadDependentSymptomMark(parentUid, dependentId, mark)
+    }
+
+    fun deleteDependentSymptomMark(dependentId: String, markId: Long) {
+        val parentUid = syncService.currentUid.value ?: return
+        syncService.deleteDependentSymptomMark(parentUid, dependentId, markId)
     }
 
     private val _pairingCode = MutableStateFlow<String?>(null)

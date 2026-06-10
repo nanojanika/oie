@@ -3,10 +3,14 @@ package ee.nano
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -73,6 +79,7 @@ fun SettingsSectionContent(
     val profile        = syncViewModel.profile
     val pairingCode    by syncViewModel.pairingCode.collectAsState()
     val linkedChildren by syncViewModel.linkedChildren.collectAsState()
+    val dependents     by syncViewModel.dependents.collectAsState()
     val isFirebase     by syncViewModel.isFirebaseAvailable.collectAsState()
     val lastError      by syncViewModel.lastError.collectAsState()
     val authState = authViewModel?.authState?.collectAsState()?.value
@@ -82,6 +89,10 @@ fun SettingsSectionContent(
     var showLinkDialog    by remember { mutableStateOf(false) }
     var linkCodeInput     by remember { mutableStateOf("") }
     var linkingInProgress by remember { mutableStateOf(false) }
+
+    var showAddDependentDialog by remember { mutableStateOf(false) }
+    var depNicknameInput       by remember { mutableStateOf("") }
+    var depAvatarInput         by remember { mutableStateOf(AVATAR_OPTIONS.first()) }
 
     if (showLinkDialog) {
         AlertDialog(
@@ -129,6 +140,82 @@ fun SettingsSectionContent(
                 TextButton(onClick = { showLinkDialog = false; syncViewModel.clearLastError() }) {
                     Text("Tühista")
                 }
+            }
+        )
+    }
+
+    if (showAddDependentDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showAddDependentDialog = false
+                depNicknameInput = ""
+                depAvatarInput   = AVATAR_OPTIONS.first()
+            },
+            title = { Text("Lisa hallatav isik") },
+            text  = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value         = depNicknameInput,
+                        onValueChange = { depNicknameInput = it.take(30) },
+                        label         = { Text("Nimi") },
+                        placeholder   = { Text("nt. Isa") },
+                        singleLine    = true,
+                        modifier      = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text  = "Vali avatar",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier              = Modifier.fillMaxWidth()
+                    ) {
+                        AVATAR_OPTIONS.forEach { emoji ->
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (emoji == depAvatarInput)
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        else
+                                            MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                    .border(
+                                        2.dp,
+                                        if (emoji == depAvatarInput)
+                                            MaterialTheme.colorScheme.primary
+                                        else
+                                            MaterialTheme.colorScheme.outlineVariant,
+                                        CircleShape
+                                    )
+                                    .clickable { depAvatarInput = emoji },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(emoji, fontSize = 20.sp)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick  = {
+                        syncViewModel.createDependent(depNicknameInput.trim(), depAvatarInput)
+                        showAddDependentDialog = false
+                        depNicknameInput = ""
+                        depAvatarInput   = AVATAR_OPTIONS.first()
+                    },
+                    enabled  = depNicknameInput.isNotBlank()
+                ) { Text("Lisa") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showAddDependentDialog = false
+                    depNicknameInput = ""
+                    depAvatarInput   = AVATAR_OPTIONS.first()
+                }) { Text("Tühista") }
             }
         )
     }
@@ -344,6 +431,45 @@ fun SettingsSectionContent(
                 }
             }
 
+            if (profile.isParent) {
+                Divider()
+                SectionLabel("Hallatavad isikud")
+
+                Text(
+                    text  = "Lisa isikuid, kelle sümptomeid haldad ise (nt. vanem pereliige " +
+                            "ilma nutitelefonita). Neil ei pea olema rakendust.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+
+                OutlinedButton(
+                    onClick  = { showAddDependentDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled  = isFirebase
+                ) {
+                    Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Lisa isik")
+                }
+
+                if (dependents.isEmpty()) {
+                    Text(
+                        text  = "Ühtegi hallatavat isikut pole lisatud.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f),
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
+                } else {
+                    dependents.forEach { dep ->
+                        DependentPersonRow(
+                            dependent = dep,
+                            onDelete  = { syncViewModel.deleteDependent(dep.id) }
+                        )
+                    }
+                }
+            }
+
             if (authViewModel != null) {
                 Divider()
                 SectionLabel("Google konto")
@@ -526,6 +652,45 @@ private fun LinkedChildRow(
             )
         }
         IconButton(onClick = onUnlink) {
+            Icon(
+                Icons.Default.Delete,
+                contentDescription = "Eemalda",
+                tint = MaterialTheme.colorScheme.error
+            )
+        }
+    }
+}
+
+@Composable
+private fun DependentPersonRow(
+    dependent: DependentPerson,
+    onDelete:  () -> Unit
+) {
+    Row(
+        modifier              = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(dependent.avatar, fontSize = 28.sp)
+            Column {
+                Text(
+                    text  = dependent.nickname,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    text  = "Hallatav isik",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f)
+                )
+            }
+        }
+        IconButton(onClick = onDelete) {
             Icon(
                 Icons.Default.Delete,
                 contentDescription = "Eemalda",

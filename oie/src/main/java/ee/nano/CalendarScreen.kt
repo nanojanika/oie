@@ -80,6 +80,11 @@ fun CalendarSectionContent(
         selectedUids.firstOrNull()
     }
 
+    val selectedDependentId = syncViewModel?.let { svm ->
+        val selectedIds by svm.selectedDependentIds.collectAsState()
+        selectedIds.firstOrNull()
+    }
+
     val showOwnData: Boolean = syncViewModel?.let { svm ->
         val show by svm.showOwnData.collectAsState()
         show
@@ -94,12 +99,37 @@ fun CalendarSectionContent(
         }
     } ?: emptySet()
 
-    DisposableEffect(viewModel, syncViewModel) {
+    val dependentMarkedDates: Set<String> = syncViewModel?.let { svm ->
+        if (selectedDependentId != null) {
+            val marks by svm.dependentSymptomMarks.collectAsState()
+            marks[selectedDependentId]?.map { it.date }?.toSet() ?: emptySet()
+        } else {
+            emptySet()
+        }
+    } ?: emptySet()
+
+    val activeTargetUid   = selectedChildUid ?: selectedDependentId
+    val activeMarkedDates = when {
+        selectedChildUid    != null -> childMarkedDates
+        selectedDependentId != null -> dependentMarkedDates
+        else                        -> emptySet()
+    }
+
+    DisposableEffect(viewModel, syncViewModel, selectedChildUid, selectedDependentId) {
         if (syncViewModel != null) {
             viewModel.onSymptomMarkToggled = { insertedMark, deletedMarkId ->
-                val uid = syncViewModel.currentUid.value ?: ""
-                val targetUid = selectedChildUid ?: uid
-                syncViewModel.onSymptomMarkToggled(targetUid, insertedMark, deletedMarkId)
+                val uid   = syncViewModel.currentUid.value ?: ""
+                val depId = selectedDependentId
+                if (depId != null && selectedChildUid == null) {
+                    if (insertedMark != null) {
+                        syncViewModel.uploadDependentSymptomMark(depId, insertedMark)
+                    } else if (deletedMarkId != null) {
+                        syncViewModel.deleteDependentSymptomMark(depId, deletedMarkId)
+                    }
+                } else {
+                    val targetUid = selectedChildUid ?: uid
+                    syncViewModel.onSymptomMarkToggled(targetUid, insertedMark, deletedMarkId)
+                }
             }
         }
         onDispose {
@@ -141,19 +171,24 @@ fun CalendarSectionContent(
                     Column(modifier = Modifier.fillMaxSize()) {
                         if (syncViewModel != null) {
                             val linkedChildren by syncViewModel.linkedChildren.collectAsState()
-                            if (linkedChildren.isNotEmpty()) {
+                            val dependents     by syncViewModel.dependents.collectAsState()
+                            if (linkedChildren.isNotEmpty() || dependents.isNotEmpty()) {
                                 ParentCalendarOverlay(syncViewModel = syncViewModel)
                             }
                         }
                         SymptomMarkCalendar(
                             viewModel        = viewModel,
-                            targetUid        = selectedChildUid,
-                            childMarkedDates = childMarkedDates,
+                            targetUid        = activeTargetUid,
+                            childMarkedDates = activeMarkedDates,
                             showOwnData      = showOwnData,
-                            onChildDayTap    = selectedChildUid?.let { uid ->
-                                { dateStr: String ->
-                                    syncViewModel!!.toggleChildSymptomMark(uid, dateStr)
+                            onChildDayTap    = when {
+                                selectedChildUid != null -> { dateStr: String ->
+                                    syncViewModel!!.toggleChildSymptomMark(selectedChildUid, dateStr)
                                 }
+                                selectedDependentId != null -> { dateStr: String ->
+                                    syncViewModel!!.toggleDependentSymptomMark(selectedDependentId, dateStr)
+                                }
+                                else -> null
                             }
                         )
                     }
@@ -176,7 +211,11 @@ fun CalendarSectionContent(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             if (syncViewModel != null) {
-                                ParentCalendarOverlay(syncViewModel = syncViewModel)
+                                val linkedChildren by syncViewModel.linkedChildren.collectAsState()
+                                val dependents     by syncViewModel.dependents.collectAsState()
+                                if (linkedChildren.isNotEmpty() || dependents.isNotEmpty()) {
+                                    ParentCalendarOverlay(syncViewModel = syncViewModel)
+                                }
                             }
 
                             CalendarGrid(
