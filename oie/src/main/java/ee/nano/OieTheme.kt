@@ -31,6 +31,16 @@ val NeutralGreen90 = Color(0xFFE4E3D8)
 val NeutralGreen95 = Color(0xFFF2F1E6)
 val NeutralGreen99 = Color(0xFFF9FAF2)
 
+val MedicationBlue   = Color(0xFF42A5F5)
+val MedicationTeal   = Color(0xFF26A69A)
+val MedicationPurple = Color(0xFF7E57C2)
+val MedicationAmber  = Color(0xFFFFA726)
+val MedicationGrey   = Color(0xFF78909C)
+
+const val MedicationStripAlpha = 0.30f
+const val MedicationBandAlpha  = 0.08f
+const val MedicationRowAlpha   = 0.06f
+
 val SeverityNone     = Color(0xFF9E9E9E)
 val SeverityLow      = Color(0xFF43A047)
 val SeverityModerate = Color(0xFFF9A825)

@@ -45,6 +45,12 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
     private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
     val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates
 
+    private val _showMedications = MutableStateFlow(false)
+    val showMedications: StateFlow<Boolean> = _showMedications
+
+    private val _medicationPeriods = MutableStateFlow<List<MedicationPeriodDisplay>>(emptyList())
+    val medicationPeriods: StateFlow<List<MedicationPeriodDisplay>> = _medicationPeriods.asStateFlow()
+
     init {
         fetchOieData()
     }
@@ -84,6 +90,16 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun toggleShowMedications() {
+        val newValue = !_showMedications.value
+        _showMedications.value = newValue
+        if (newValue) {
+            loadMedicationPeriods()
+        } else {
+            _medicationPeriods.value = emptyList()
+        }
+    }
+
     fun fetchOieData() {
         viewModelScope.launch {
             _uiState.value = OieUiState.Loading
@@ -94,7 +110,8 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
                 val stats   = computeStats(data)
                 val sorted  = sortIndicators(stats, _sortMode.value)
                 _uiState.value = OieUiState.Success(data, stats, sorted)
-                if (_showSymptoms.value) loadSymptomMarks()
+                if (_showSymptoms.value)    loadSymptomMarks()
+                if (_showMedications.value) loadMedicationPeriods()
             } catch (e: Exception) {
                 _uiState.value = OieUiState.Error(e.localizedMessage ?: "Tundmatu viga")
             }
@@ -111,6 +128,30 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
                 _symptomMarkedDates.value = dates
             } catch (_: Exception) {
                 _symptomMarkedDates.value = emptySet()
+            }
+        }
+    }
+
+    private fun loadMedicationPeriods() {
+        viewModelScope.launch {
+            try {
+                val preset    = _selectedPreset.value
+                val endIso    = isoDateToday()
+                val startIso  = isoDateDaysAgo(preset.days)
+                val entries   = dao.getMedicationEntriesInRange(startIso, endIso)
+                val records   = dao.getAllMedicationsOnce().associateBy { it.id }
+                _medicationPeriods.value = entries.mapNotNull { entry ->
+                    val record = records[entry.medicationId] ?: return@mapNotNull null
+                    MedicationPeriodDisplay(
+                        medicationName = record.name,
+                        category       = record.category,
+                        startDate      = entry.startDate,
+                        endDate        = entry.endDate,
+                        status         = entry.status
+                    )
+                }
+            } catch (_: Exception) {
+                _medicationPeriods.value = emptyList()
             }
         }
     }

@@ -111,4 +111,53 @@ interface DiaryDao {
 
     @Query("SELECT date FROM symptom_marks WHERE date BETWEEN :startDate AND :endDate")
     suspend fun getMarkedDatesInRange(startDate: String, endDate: String): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMedication(medication: MedicationRecord): Long
+
+    @Update
+    suspend fun updateMedication(medication: MedicationRecord)
+
+    @Delete
+    suspend fun deleteMedication(medication: MedicationRecord)
+
+    @Query("SELECT * FROM medication_records ORDER BY is_custom ASC, name ASC")
+    fun getAllMedications(): Flow<List<MedicationRecord>>
+
+    @Query("SELECT * FROM medication_records ORDER BY is_custom ASC, name ASC")
+    suspend fun getAllMedicationsOnce(): List<MedicationRecord>
+
+    @Insert
+    suspend fun insertMedicationEntry(entry: MedicationEntry): Long
+
+    @Update
+    suspend fun updateMedicationEntry(entry: MedicationEntry)
+
+    @Delete
+    suspend fun deleteMedicationEntry(entry: MedicationEntry)
+
+    @Query("""
+        SELECT me.* FROM medication_entries me
+        WHERE me.start_date <= :endDate
+        AND (me.end_date IS NULL OR me.end_date >= :startDate)
+        ORDER BY me.start_date ASC
+    """)
+    suspend fun getMedicationEntriesInRange(startDate: String, endDate: String): List<MedicationEntry>
+
+    @Query("""
+        SELECT me.* FROM medication_entries me
+        WHERE me.start_date <= :date
+        AND (me.end_date IS NULL OR me.end_date >= :date)
+    """)
+    suspend fun getMedicationEntriesForDate(date: String): List<MedicationEntry>
+
+    @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' ORDER BY start_date ASC")
+    suspend fun getActiveMedicationEntries(): List<MedicationEntry>
+
+    @Query("""
+        SELECT me.* FROM medication_entries me
+        WHERE me.start_date <= :endDate
+        AND (me.end_date IS NULL OR me.end_date >= :startDate)
+    """)
+    suspend fun getMedicationEntriesForMonth(startDate: String, endDate: String): List<MedicationEntry>
 }

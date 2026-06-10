@@ -40,3 +40,14 @@ enum class AnalysisSubTab(val labelEt: String) {
     DATA("Andmed"),
     CORRELATION("Korrelatsioon")
 }
+
+data class MedicationPeriodDisplay(
+    val medicationName: String,
+    val category:       MedicationCategory,
+    val startDate:      String,
+    val endDate:        String?,
+    val status:         MedicationStatus
+) {
+    fun coversDate(date: String): Boolean =
+        date >= startDate && (endDate == null || date <= endDate)
+}

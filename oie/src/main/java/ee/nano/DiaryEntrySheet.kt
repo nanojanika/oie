@@ -214,6 +214,10 @@ fun DiaryEntrySheet(
 
                     Divider()
 
+                    MedicationsSection(activeMedications = initialData.activeMedications)
+
+                    Divider()
+
                     QuickMarksSection(
                         marks          = quickMarks,
                         onDelete       = { mark ->
@@ -281,6 +285,41 @@ fun DiaryEntrySheet(
                                 )
                             }
                         ) { Text("Salvesta") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MedicationsSection(activeMedications: List<MedicationDayInfo>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel("Ravimid")
+
+        if (activeMedications.isEmpty()) {
+            Text(
+                text  = "Selle päeva jaoks pole aktiivseid ravimeid.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+            )
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                activeMedications.forEach { med ->
+                    val color = medicationCategoryColor(med.category)
+                    Box(
+                        modifier = Modifier
+                            .background(color.copy(alpha = 0.12f), shape = MaterialTheme.shapes.small)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text  = "${med.category.icon} ${med.name}  •  ${med.status.labelEt}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = color,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            fontSize = 11.sp
+                        )
                     }
                 }
             }

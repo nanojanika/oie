@@ -22,8 +22,9 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
     val linkedChildren:       StateFlow<List<LinkedChild>>             = syncService.linkedChildren
     val childrenQuickMarks:   StateFlow<Map<String, List<QuickMark>>>  = syncService.childrenQuickMarks
     val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = syncService.childrenDiaryEntries
-    val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = syncService.childrenSymptomMarks
-    val lastError:            StateFlow<String?>                       = syncService.lastError
+    val childrenSymptomMarks:      StateFlow<Map<String, List<SymptomMark>>>      = syncService.childrenSymptomMarks
+    val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = syncService.childrenMedicationEntries
+    val lastError:                 StateFlow<String?>                            = syncService.lastError
 
     private val _selectedChildUids = MutableStateFlow<Set<String>>(emptySet())
     val selectedChildUids: StateFlow<Set<String>> = _selectedChildUids

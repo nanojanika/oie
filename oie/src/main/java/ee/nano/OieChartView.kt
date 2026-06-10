@@ -18,10 +18,11 @@ private val SymptomOverlayColor = Color(0xFFE53935)
 
 @Composable
 fun OieSparkline(
-    dataPoints:  List<Pair<String, Float>>,
-    lineColor:   Color,
-    markedDates: Set<String> = emptySet(),
-    modifier:    Modifier    = Modifier
+    dataPoints:         List<Pair<String, Float>>,
+    lineColor:          Color,
+    markedDates:        Set<String>                = emptySet(),
+    medicationPeriods:  List<MedicationPeriodDisplay> = emptyList(),
+    modifier:           Modifier                   = Modifier
         .fillMaxWidth()
         .height(56.dp)
 ) {
@@ -38,6 +39,26 @@ fun OieSparkline(
 
         fun xOf(i: Int)    = i * stepX
         fun yOf(v: Float)  = h - (v / maxValue) * h * (1f - 2 * padding) - h * padding
+
+        if (medicationPeriods.isNotEmpty() && count >= 2) {
+            val firstDate = dataPoints.first().first
+            val lastDate  = dataPoints.last().first
+            val bandH     = 4.dp.toPx()
+            medicationPeriods.forEach { period ->
+                val pStart = maxOf(period.startDate, firstDate)
+                val pEnd   = period.endDate?.let { minOf(it, lastDate) } ?: lastDate
+                val startIdx = dataPoints.indexOfFirst { it.first >= pStart }
+                val endIdx   = dataPoints.indexOfLast  { it.first <= pEnd   }
+                if (startIdx < 0 || endIdx < 0 || startIdx > endIdx) return@forEach
+                val xStart = (xOf(startIdx) - stepX / 2f).coerceAtLeast(0f)
+                val xEnd   = (xOf(endIdx)   + stepX / 2f).coerceAtMost(w)
+                drawRect(
+                    color    = MedicationBlue.copy(alpha = 0.25f),
+                    topLeft  = androidx.compose.ui.geometry.Offset(xStart, h - bandH),
+                    size     = androidx.compose.ui.geometry.Size((xEnd - xStart).coerceAtLeast(0f), bandH)
+                )
+            }
+        }
 
         if (markedDates.isNotEmpty()) {
             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))

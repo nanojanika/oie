@@ -24,7 +24,9 @@ data class AnalysisDataUiState(
     val showSymptoms: Boolean = true,
     val symptomMarkedDates: Set<String> = emptySet(),
     val symptomSeverityByDate: Map<String, Int> = emptyMap(),
-    val zoomLevel: Float = 1.0f
+    val zoomLevel: Float = 1.0f,
+    val showMedications: Boolean = true,
+    val medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
 )
 
 class AnalysisDataViewModel(application: Application) : AndroidViewModel(application) {
@@ -85,6 +87,10 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
 
     fun toggleShowSymptoms() {
         _uiState.value = _uiState.value.copy(showSymptoms = !_uiState.value.showSymptoms)
+    }
+
+    fun toggleShowMedications() {
+        _uiState.value = _uiState.value.copy(showMedications = !_uiState.value.showMedications)
     }
 
     fun zoomIn() {
@@ -161,11 +167,29 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
 
                 val allSymptomDates = markedDates + severityByDate.keys
 
+                val medicationEntries = try {
+                    dao.getMedicationEntriesInRange(state.startDate, state.endDate)
+                } catch (_: Exception) { emptyList() }
+                val medicationRecords = try {
+                    dao.getAllMedicationsOnce().associateBy { it.id }
+                } catch (_: Exception) { emptyMap() }
+                val medicationPeriods = medicationEntries.mapNotNull { entry ->
+                    val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
+                    MedicationPeriodDisplay(
+                        medicationName = record.name,
+                        category       = record.category,
+                        startDate      = entry.startDate,
+                        endDate        = entry.endDate,
+                        status         = entry.status
+                    )
+                }
+
                 _uiState.value = _uiState.value.copy(
                     isLoading             = false,
                     measurements          = measurements,
                     symptomMarkedDates    = allSymptomDates,
-                    symptomSeverityByDate = severityByDate
+                    symptomSeverityByDate = severityByDate,
+                    medicationPeriods     = medicationPeriods
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
@@ -190,7 +214,7 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
         val sb = StringBuilder()
         sb.append("Kuupäev")
         selectedIndicators.forEach { ind -> sb.append(",").append(ind.displayNameEt) }
-        sb.append(",Sümptom\n")
+        sb.append(",Sümptom,Ravim\n")
 
         val allDates = byDate.keys.sorted()
         allDates.forEach { date ->
@@ -206,6 +230,10 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
                 else                                               -> "Jah"
             }
             sb.append(",").append(symCell)
+            val medNames = state.medicationPeriods
+                .filter { it.coversDate(date) }
+                .joinToString("; ") { it.medicationName }
+            sb.append(",").append(medNames)
             sb.append("\n")
         }
         return sb.toString()

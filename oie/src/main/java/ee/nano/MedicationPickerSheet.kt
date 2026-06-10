@@ -1,0 +1,349 @@
+package ee.nano
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.util.Calendar
+
+private fun todayIso(): String {
+    val c = Calendar.getInstance()
+    return "%04d-%02d-%02d".format(
+        c.get(Calendar.YEAR),
+        c.get(Calendar.MONTH) + 1,
+        c.get(Calendar.DAY_OF_MONTH)
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun MedicationPickerSheet(
+    medications:          List<MedicationRecord>,
+    initialEntry:         MedicationEntry?  = null,
+    initialDate:          String?           = null,
+    onSave:               (MedicationEntry) -> Unit,
+    onDelete:             ((MedicationEntry) -> Unit)? = null,
+    onAddCustomMedication: (MedicationRecord) -> Unit,
+    onDismiss:            () -> Unit
+) {
+    var selectedMedicationId by remember {
+        mutableStateOf(initialEntry?.medicationId ?: medications.firstOrNull()?.id ?: 0L)
+    }
+    var startDate by remember {
+        mutableStateOf(initialEntry?.startDate ?: initialDate ?: todayIso())
+    }
+    var endDate by remember { mutableStateOf(initialEntry?.endDate) }
+    var status  by remember { mutableStateOf(initialEntry?.status ?: MedicationStatus.ACTIVE) }
+    var dosage  by remember { mutableStateOf(initialEntry?.notes ?: "") }
+
+    var showCustomMedicationDialog by remember { mutableStateOf(false) }
+
+    if (showCustomMedicationDialog) {
+        AddCustomMedicationDialog(
+            onSave    = { med ->
+                onAddCustomMedication(med)
+                showCustomMedicationDialog = false
+            },
+            onDismiss = { showCustomMedicationDialog = false }
+        )
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties       = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color    = MaterialTheme.colorScheme.background
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+
+                TopAppBar(
+                    title = {
+                        Text(
+                            text       = if (initialEntry != null) "Muuda ravimikuuri" else "Lisa ravim",
+                            style      = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Default.Close, contentDescription = "Sulge")
+                        }
+                    },
+                    colors = TopAppBarDefaults.smallTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    )
+                )
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+
+                    SectionLabel("Ravim")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        medications.forEach { med ->
+                            FilterChip(
+                                selected = med.id == selectedMedicationId,
+                                onClick  = { selectedMedicationId = med.id },
+                                label    = {
+                                    Text(
+                                        "${med.icon.ifEmpty { med.category.icon }} ${med.name}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontSize = 11.sp
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = medicationCategoryColor(med.category).copy(alpha = 0.18f),
+                                    selectedLabelColor     = medicationCategoryColor(med.category)
+                                )
+                            )
+                        }
+                        OutlinedButton(
+                            onClick      = { showCustomMedicationDialog = true },
+                            modifier     = Modifier.height(32.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                horizontal = 10.dp, vertical = 4.dp
+                            )
+                        ) {
+                            Icon(Icons.Default.Add, null, Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Lisa uus", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+
+                    SectionLabel("Periood")
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment     = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value         = startDate,
+                            onValueChange = { startDate = it },
+                            label         = { Text("Algus (yyyy-MM-dd)") },
+                            modifier      = Modifier.weight(1f),
+                            singleLine    = true,
+                            textStyle     = MaterialTheme.typography.bodySmall
+                        )
+                        Text("–", style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+                        OutlinedTextField(
+                            value         = endDate ?: "",
+                            onValueChange = { endDate = it.ifBlank { null } },
+                            label         = { Text("Lõpp (vabatahtlik)") },
+                            modifier      = Modifier.weight(1f),
+                            singleLine    = true,
+                            textStyle     = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    SectionLabel("Olek")
+                    val statuses = MedicationStatus.values()
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        statuses.forEachIndexed { idx, s ->
+                            SegmentedButton(
+                                selected = s == status,
+                                onClick  = { status = s },
+                                shape    = SegmentedButtonDefaults.itemShape(idx, statuses.size),
+                                icon     = {}
+                            ) {
+                                Text(s.labelEt, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+
+                    SectionLabel("Märkmed (valikuline)")
+                    OutlinedTextField(
+                        value         = dosage,
+                        onValueChange = { dosage = it },
+                        placeholder   = { Text("nt. 10mg, 1 tablett…") },
+                        modifier      = Modifier
+                            .fillMaxWidth()
+                            .height(80.dp),
+                        maxLines      = 3
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment     = Alignment.CenterVertically
+                    ) {
+                        if (initialEntry != null && onDelete != null) {
+                            OutlinedButton(
+                                onClick = { onDelete(initialEntry) },
+                                colors  = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                )
+                            ) {
+                                Icon(Icons.Default.Delete, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Kustuta")
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Button(
+                            onClick = {
+                                if (selectedMedicationId != 0L && startDate.isNotBlank()) {
+                                    val entry = MedicationEntry(
+                                        id           = initialEntry?.id ?: 0L,
+                                        medicationId = selectedMedicationId,
+                                        startDate    = startDate,
+                                        endDate      = endDate,
+                                        status       = status,
+                                        notes        = dosage
+                                    )
+                                    onSave(entry)
+                                }
+                            }
+                        ) { Text("Salvesta") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun AddCustomMedicationDialog(
+    onSave:    (MedicationRecord) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name     by remember { mutableStateOf("") }
+    var dosage   by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf(MedicationCategory.ANTIHISTAMINE) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title            = { Text("Lisa uus ravim") },
+        text             = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value         = name,
+                    onValueChange = { name = it },
+                    label         = { Text("Ravimi nimi") },
+                    singleLine    = true,
+                    modifier      = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value         = dosage,
+                    onValueChange = { dosage = it },
+                    label         = { Text("Annus (vabatahtlik)") },
+                    singleLine    = true,
+                    modifier      = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text  = "Kategooria",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MedicationCategory.values().forEach { cat ->
+                        FilterChip(
+                            selected = cat == category,
+                            onClick  = { category = cat },
+                            label    = {
+                                Text(
+                                    "${cat.icon} ${cat.labelEt}",
+                                    style    = MaterialTheme.typography.labelSmall,
+                                    fontSize = 11.sp
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = medicationCategoryColor(cat).copy(alpha = 0.18f),
+                                selectedLabelColor     = medicationCategoryColor(cat)
+                            )
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick  = {
+                    if (name.isNotBlank()) {
+                        onSave(
+                            MedicationRecord(
+                                name     = name.trim(),
+                                dosage   = dosage.trim(),
+                                category = category,
+                                icon     = category.icon,
+                                isCustom = true
+                            )
+                        )
+                    }
+                },
+                enabled = name.isNotBlank()
+            ) { Text("Lisa") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Tühista") }
+        }
+    )
+}

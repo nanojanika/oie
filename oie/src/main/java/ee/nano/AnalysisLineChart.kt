@@ -76,13 +76,14 @@ data class ChartSeries(
 @Composable
 fun AnalysisLineChart(
     series:                 List<ChartSeries>,
-    markedDates:            Set<String>      = emptySet(),
-    symptomSeverityByDate:  Map<String, Int> = emptyMap(),
-    zoomLevel:              Float            = 1f,
-    showSymptoms:           Boolean          = true,
-    chartHeight:            Dp               = 220.dp,
-    modifier:               Modifier         = Modifier.fillMaxWidth(),
-    onZoomChange:           ((Float) -> Unit)? = null
+    markedDates:            Set<String>                = emptySet(),
+    symptomSeverityByDate:  Map<String, Int>           = emptyMap(),
+    zoomLevel:              Float                      = 1f,
+    showSymptoms:           Boolean                    = true,
+    medicationPeriods:      List<MedicationPeriodDisplay> = emptyList(),
+    chartHeight:            Dp                         = 220.dp,
+    modifier:               Modifier                   = Modifier.fillMaxWidth(),
+    onZoomChange:           ((Float) -> Unit)?         = null
 ) {
     val activeSeries = series.filter { it.points.size >= 2 }
     if (activeSeries.isEmpty()) {
@@ -163,6 +164,39 @@ fun AnalysisLineChart(
 
                         fun xOf(dateIndex: Int) = dateIndex * stepX
                         fun yOf(value: Float)   = h - (value / maxValue) * h * (1f - 2 * vPadding) - h * vPadding
+
+                        if (medicationPeriods.isNotEmpty() && allDates.isNotEmpty()) {
+                            val firstDate = allDates.first()
+                            val lastDate  = allDates.last()
+                            medicationPeriods.forEach { period ->
+                                val bandColor = when (period.category) {
+                                    MedicationCategory.ANTIHISTAMINE  -> MedicationBlue
+                                    MedicationCategory.NASAL_SPRAY    -> MedicationTeal
+                                    MedicationCategory.EYE_DROPS      -> MedicationPurple
+                                    MedicationCategory.CORTICOSTEROID -> MedicationAmber
+                                    else                              -> MedicationGrey
+                                }
+                                val pStart = maxOf(period.startDate, firstDate)
+                                val pEnd   = period.endDate?.let { minOf(it, lastDate) } ?: lastDate
+
+                                val startIdx = allDates.indexOfFirst { it >= pStart }
+                                val endIdx   = allDates.indexOfLast  { it <= pEnd   }
+                                if (startIdx < 0 || endIdx < 0 || startIdx > endIdx) return@forEach
+
+                                val xStart = xOf(startIdx) - stepX / 2f
+                                val xEnd   = xOf(endIdx)   + stepX / 2f
+
+                                drawRect(
+                                    color    = bandColor.copy(alpha = MedicationBandAlpha),
+                                    topLeft  = androidx.compose.ui.geometry.Offset(
+                                        xStart.coerceAtLeast(0f), 0f
+                                    ),
+                                    size     = androidx.compose.ui.geometry.Size(
+                                        (xEnd - xStart).coerceAtLeast(0f), h
+                                    )
+                                )
+                            }
+                        }
 
                         if (showSymptoms && markedDates.isNotEmpty()) {
                             allDates.forEachIndexed { i, date ->
@@ -381,7 +415,11 @@ fun AnalysisLineChart(
         }
 
         Spacer(Modifier.height(6.dp))
-        ChartLegend(activeSeries = activeSeries, showSymptoms = showSymptoms)
+        ChartLegend(
+            activeSeries      = activeSeries,
+            showSymptoms      = showSymptoms,
+            medicationPeriods = medicationPeriods
+        )
     }
 }
 
@@ -415,8 +453,9 @@ private fun YAxisLabels(
 
 @Composable
 private fun ChartLegend(
-    activeSeries: List<ChartSeries>,
-    showSymptoms: Boolean
+    activeSeries:      List<ChartSeries>,
+    showSymptoms:      Boolean,
+    medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
 ) {
     Row(
         modifier              = Modifier
@@ -441,6 +480,13 @@ private fun ChartLegend(
                 lineThicknessDp  = 2.5f
             )
         }
+        if (medicationPeriods.isNotEmpty()) {
+            LegendItem(
+                color  = MedicationBlue.copy(alpha = 0.40f),
+                label  = "💊 Ravim",
+                isFill = true
+            )
+        }
     }
 }
 
@@ -449,29 +495,40 @@ private fun LegendItem(
     color:           Color,
     label:           String,
     dashed:          Boolean = false,
-    lineThicknessDp: Float?  = null
+    lineThicknessDp: Float?  = null,
+    isFill:          Boolean = false
 ) {
     Row(
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        if (lineThicknessDp != null) {
-            Canvas(modifier = Modifier.size(width = 16.dp, height = 8.dp)) {
-                drawLine(
-                    color       = color,
-                    start       = Offset(0f, size.height / 2f),
-                    end         = Offset(size.width, size.height / 2f),
-                    strokeWidth = lineThicknessDp.dp.toPx(),
-                    cap         = StrokeCap.Round
+        when {
+            lineThicknessDp != null -> {
+                Canvas(modifier = Modifier.size(width = 16.dp, height = 8.dp)) {
+                    drawLine(
+                        color       = color,
+                        start       = Offset(0f, size.height / 2f),
+                        end         = Offset(size.width, size.height / 2f),
+                        strokeWidth = lineThicknessDp.dp.toPx(),
+                        cap         = StrokeCap.Round
+                    )
+                }
+            }
+            isFill -> {
+                Box(
+                    modifier = Modifier
+                        .size(width = 14.dp, height = 8.dp)
+                        .background(color, shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
                 )
             }
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(color)
-            )
+            else -> {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(color)
+                )
+            }
         }
         Text(
             text       = label,

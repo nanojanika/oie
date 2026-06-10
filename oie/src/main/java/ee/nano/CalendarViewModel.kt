@@ -10,6 +10,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
+data class MedicationDayInfo(
+    val entryId:  Long,
+    val category: MedicationCategory,
+    val status:   MedicationStatus,
+    val name:     String
+)
+
 data class CalendarDay(
     val dateStr: String = "",
     val dayNum: Int = 0,
@@ -17,7 +24,8 @@ data class CalendarDay(
     val hasDiaryEntry: Boolean = false,
     val isToday: Boolean = false,
     val isPadding: Boolean = false,
-    val quickMarkIcons: List<String> = emptyList()
+    val quickMarkIcons: List<String> = emptyList(),
+    val activeMedications: List<MedicationDayInfo> = emptyList()
 )
 
 sealed class CalendarUiState {
@@ -37,7 +45,8 @@ data class DiaryInitialData(
     val initialSelectedSymptoms: Map<Long, Int>,
     val initialAllergens: List<AllergenEntry>,
     val oieSummary: List<OieMeasurement>,
-    val quickMarks: List<QuickMark> = emptyList()
+    val quickMarks: List<QuickMark> = emptyList(),
+    val activeMedications: List<MedicationDayInfo> = emptyList()
 )
 
 class CalendarViewModel(application: Application) : AndroidViewModel(application) {
@@ -57,6 +66,12 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
     val allCustomIcons: StateFlow<List<CustomIcon>> = dao.getAllCustomIcons()
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    val allMedications: StateFlow<List<MedicationRecord>> = dao.getAllMedications()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    private val _activeMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
+    val activeMedicationEntries: StateFlow<List<MedicationEntry>> = _activeMedicationEntries
 
     private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
     val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates
@@ -102,14 +117,31 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
             val quickMarks = dao.getQuickMarksForDate(dateStr)
 
+            val medicationEntries = try {
+                dao.getMedicationEntriesForDate(dateStr)
+            } catch (_: Exception) { emptyList() }
+            val medicationRecords = try {
+                dao.getAllMedicationsOnce().associateBy { it.id }
+            } catch (_: Exception) { emptyMap() }
+            val activeMedications = medicationEntries.mapNotNull { entry ->
+                val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
+                MedicationDayInfo(
+                    entryId  = entry.id,
+                    category = record.category,
+                    status   = entry.status,
+                    name     = record.name
+                )
+            }
+
             _selectedDay.value = DiaryInitialData(
-                dateStr               = dateStr,
-                displayDate           = formatDisplayDate(dateStr),
-                existingEntry         = existingEntry,
+                dateStr                = dateStr,
+                displayDate            = formatDisplayDate(dateStr),
+                existingEntry          = existingEntry,
                 initialSelectedSymptoms = selectedSymptoms,
-                initialAllergens      = allergens,
-                oieSummary         = oieForDay,
-                quickMarks            = quickMarks
+                initialAllergens       = allergens,
+                oieSummary          = oieForDay,
+                quickMarks             = quickMarks,
+                activeMedications      = activeMedications
             )
         }
     }
@@ -128,6 +160,40 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             dao.insertCustomIcon(CustomIcon(icon = icon))
         }
+    }
+
+    fun insertMedicationEntry(entry: MedicationEntry) {
+        viewModelScope.launch {
+            dao.insertMedicationEntry(entry)
+            loadCalendar()
+            refreshActiveMedicationEntries()
+        }
+    }
+
+    fun updateMedicationEntry(entry: MedicationEntry) {
+        viewModelScope.launch {
+            dao.updateMedicationEntry(entry)
+            loadCalendar()
+            refreshActiveMedicationEntries()
+        }
+    }
+
+    fun deleteMedicationEntry(entry: MedicationEntry) {
+        viewModelScope.launch {
+            dao.deleteMedicationEntry(entry)
+            loadCalendar()
+            refreshActiveMedicationEntries()
+        }
+    }
+
+    fun insertMedicationRecord(medication: MedicationRecord) {
+        viewModelScope.launch {
+            dao.insertMedication(medication)
+        }
+    }
+
+    private suspend fun refreshActiveMedicationEntries() {
+        _activeMedicationEntries.value = dao.getActiveMedicationEntries()
     }
 
     fun insertQuickMark(date: String, timeSlot: TimeSlot, hour: Int?, icon: String) {
@@ -261,7 +327,26 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             val symptomDates = dao.getMarkedDatesForMonth(cacheKey).toSet()
             _symptomMarkedDates.value = symptomDates
 
-            val days = buildCalendarDays(oieForMonth, datesWithEntries, quickMarksByDate)
+            val monthStart  = "$cacheKey-01"
+            val monthEnd    = "$cacheKey-31"
+            val medicationEntries = try {
+                dao.getMedicationEntriesForMonth(monthStart, monthEnd)
+            } catch (_: Exception) { emptyList() }
+            val medicationRecords = try {
+                dao.getAllMedicationsOnce().associateBy { it.id }
+            } catch (_: Exception) { emptyMap() }
+
+            _activeMedicationEntries.value = try {
+                dao.getActiveMedicationEntries()
+            } catch (_: Exception) { emptyList() }
+
+            val days = buildCalendarDays(
+                oieForMonth,
+                datesWithEntries,
+                quickMarksByDate,
+                medicationEntries,
+                medicationRecords
+            )
             _calendarState.value = CalendarUiState.Ready(
                 year       = currentYear,
                 month      = currentMonth,
@@ -272,9 +357,11 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun buildCalendarDays(
-        oieData:        List<OieMeasurement>,
-        datesWithEntries:  Set<String>,
-        quickMarksByDate:  Map<String, List<String>> = emptyMap()
+        oieData:         List<OieMeasurement>,
+        datesWithEntries:   Set<String>,
+        quickMarksByDate:   Map<String, List<String>> = emptyMap(),
+        medicationEntries:  List<MedicationEntry>     = emptyList(),
+        medicationRecords:  Map<Long, MedicationRecord> = emptyMap()
     ): List<CalendarDay> {
         val todayStr = Calendar.getInstance().let { c ->
             "${c.get(Calendar.YEAR)}-" +
@@ -304,13 +391,30 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             val dateStr = "$currentYear-" +
                           "${currentMonth.toString().padStart(2,'0')}-" +
                           "${day.toString().padStart(2,'0')}"
+
+            val activeMeds = medicationEntries
+                .filter { entry ->
+                    dateStr >= entry.startDate &&
+                    (entry.endDate == null || dateStr <= entry.endDate)
+                }
+                .mapNotNull { entry ->
+                    val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
+                    MedicationDayInfo(
+                        entryId  = entry.id,
+                        category = record.category,
+                        status   = entry.status,
+                        name     = record.name
+                    )
+                }
+
             cells += CalendarDay(
-                dateStr           = dateStr,
-                dayNum            = day,
-                oieMaxSeverity = oieByDate[dateStr] ?: OieSeverity.NONE,
-                hasDiaryEntry     = dateStr in datesWithEntries,
-                isToday           = dateStr == todayStr,
-                quickMarkIcons    = quickMarksByDate[dateStr] ?: emptyList()
+                dateStr            = dateStr,
+                dayNum             = day,
+                oieMaxSeverity  = oieByDate[dateStr] ?: OieSeverity.NONE,
+                hasDiaryEntry      = dateStr in datesWithEntries,
+                isToday            = dateStr == todayStr,
+                quickMarkIcons     = quickMarksByDate[dateStr] ?: emptyList(),
+                activeMedications  = activeMeds
             )
         }
 

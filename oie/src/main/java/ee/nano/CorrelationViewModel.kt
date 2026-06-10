@@ -94,12 +94,32 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
                 val allergens     = dao.getAllergensInRange(startIso, endIso)
                 val oieData    = try { repo.getOieData(range, station) } catch (_: Exception) { emptyList() }
 
+                val medicationEntries = try {
+                    dao.getMedicationEntriesInRange(startIso, endIso)
+                } catch (_: Exception) { emptyList() }
+                val medicationRecords = try {
+                    dao.getAllMedicationsOnce().associateBy { it.id }
+                } catch (_: Exception) { emptyMap() }
+                val medicationPeriods = medicationEntries.mapNotNull { entry ->
+                    val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
+                    MedicationPeriodDisplay(
+                        medicationName = record.name,
+                        category       = record.category,
+                        startDate      = entry.startDate,
+                        endDate        = entry.endDate,
+                        status         = entry.status
+                    )
+                }
+
                 val result = CorrelationAnalyzer.analyze(
                     entries            = entries,
                     allDiarySymptoms   = diarySymptoms,
                     symptoms           = symptoms,
                     allergens          = allergens,
-                    oieMeasurements = oieData
+                    oieMeasurements = oieData,
+                    medicationPeriods  = medicationPeriods,
+                    startIso           = startIso,
+                    endIso             = endIso
                 )
                 _uiState.value = CorrelationUiState.Ready(result, preset)
             } catch (e: Exception) {
