@@ -24,8 +24,29 @@ data class CorrelationResult(
     val allergenFrequency:     List<Triple<String, AllergenCategory, Int>>,
     val timeOfDayPattern:      Map<TimeSlot, Int>,
     val totalEntries:          Int,
-    val totalSymptomDays:      Int
+    val totalSymptomDays:      Int,
+    val medicationPeriods:     List<MedicationPeriodDisplay> = emptyList(),
+    val totalMedicationDays:   Int = 0
 )
+
+private fun generateDateSequence(start: String, end: String): Sequence<String> = sequence {
+    if (start.isEmpty() || end.isEmpty() || start > end) return@sequence
+    val cal = java.util.Calendar.getInstance()
+    val parts = start.split("-")
+    if (parts.size != 3) return@sequence
+    cal.set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt(), 0, 0, 0)
+    cal.set(java.util.Calendar.MILLISECOND, 0)
+    while (true) {
+        val iso = "%04d-%02d-%02d".format(
+            cal.get(java.util.Calendar.YEAR),
+            cal.get(java.util.Calendar.MONTH) + 1,
+            cal.get(java.util.Calendar.DAY_OF_MONTH)
+        )
+        if (iso > end) break
+        yield(iso)
+        cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
+    }
+}
 
 object CorrelationAnalyzer {
 
@@ -34,7 +55,10 @@ object CorrelationAnalyzer {
         allDiarySymptoms:    List<DiarySymptom>,
         symptoms:            List<SymptomRecord>,
         allergens:           List<AllergenEntry>,
-        oieMeasurements:  List<OieMeasurement>
+        oieMeasurements:  List<OieMeasurement>,
+        medicationPeriods:   List<MedicationPeriodDisplay> = emptyList(),
+        startIso:            String = "",
+        endIso:              String = ""
     ): CorrelationResult {
         val symptomMap = symptoms.associateBy { it.id }
 
@@ -105,6 +129,14 @@ object CorrelationAnalyzer {
 
         val timePattern = entries.groupingBy { it.timeSlot }.eachCount()
 
+        val totalMedicationDays: Int = if (medicationPeriods.isEmpty() || startIso.isEmpty() || endIso.isEmpty()) {
+            0
+        } else {
+            generateDateSequence(startIso, endIso).count { date ->
+                medicationPeriods.any { it.coversDate(date) }
+            }
+        }
+
         return CorrelationResult(
             indicatorCorrelations = indicatorCorrelations,
             dominantTrigger       = dominant?.indicator,
@@ -113,7 +145,9 @@ object CorrelationAnalyzer {
             allergenFrequency     = allergenFrequency,
             timeOfDayPattern      = timePattern,
             totalEntries          = entries.size,
-            totalSymptomDays      = symptomDates.size
+            totalSymptomDays      = symptomDates.size,
+            medicationPeriods     = medicationPeriods,
+            totalMedicationDays   = totalMedicationDays
         )
     }
 }

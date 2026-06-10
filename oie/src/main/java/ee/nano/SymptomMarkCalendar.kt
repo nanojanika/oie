@@ -237,6 +237,9 @@ private fun SymptomDayCell(
             .clickable(enabled = !day.isPadding, onClick = onTap),
         contentAlignment = Alignment.Center
     ) {
+        if (!day.isPadding && day.activeMedications.isNotEmpty()) {
+            MedicationLeftStrip(medications = day.activeMedications)
+        }
         if (!day.isPadding) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -275,53 +278,76 @@ private fun SymptomDayCell(
 
 @Composable
 private fun SymptomCalendarLegend() {
-    Row(
-        modifier              = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
-            verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            modifier              = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(18.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(SymptomMarkColor.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center
+            Row(
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(SymptomMarkColor.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text       = "✕",
+                        fontSize   = 10.sp,
+                        lineHeight = 10.sp,
+                        color      = SymptomMarkColor,
+                        fontWeight = FontWeight.Bold,
+                        textAlign  = TextAlign.Center
+                    )
+                }
                 Text(
-                    text       = "✕",
-                    fontSize   = 10.sp,
-                    lineHeight = 10.sp,
-                    color      = SymptomMarkColor,
-                    fontWeight = FontWeight.Bold,
-                    textAlign  = TextAlign.Center
+                    text  = "Sümptomipäev",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
                 )
             }
-            Text(
-                text  = "Sümptomipäev",
-                style = MaterialTheme.typography.labelSmall,
-                fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
-            )
+            Row(
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(SeverityHigh)
+                )
+                Text(
+                    text     = "Õietolm",
+                    style    = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                )
+            }
         }
         Row(
-            verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            modifier              = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(SeverityHigh)
-            )
-            Text(
-                text     = "Õietolm",
-                style    = MaterialTheme.typography.labelSmall,
-                fontSize = 10.sp,
-                color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
-            )
+            Row(
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 3.dp, height = 12.dp)
+                        .background(MedicationBlue.copy(alpha = MedicationStripAlpha))
+                )
+                Text(
+                    text     = "Ravim (aktiivne)",
+                    style    = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                )
+            }
         }
     }
 }

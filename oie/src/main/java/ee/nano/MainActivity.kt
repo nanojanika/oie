@@ -230,6 +230,8 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     val activeTab            by viewModel.activeTab.collectAsState()
     val showSymptoms         by viewModel.showSymptoms.collectAsState()
     val symptomMarked        by viewModel.symptomMarkedDates.collectAsState()
+    val showMedications      by viewModel.showMedications.collectAsState()
+    val medicationPeriods    by viewModel.medicationPeriods.collectAsState()
     val selectedStation      by viewModel.selectedStation.collectAsState()
     val selectedChildUids    by syncViewModel.selectedChildUids.collectAsState()
     val childrenSymptomMarks by syncViewModel.childrenSymptomMarks.collectAsState()
@@ -312,6 +314,15 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                 colors   = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                     selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            )
+            FilterChip(
+                selected = showMedications,
+                onClick  = { viewModel.toggleShowMedications() },
+                label    = { Text("💊 Ravimid", style = MaterialTheme.typography.labelMedium) },
+                colors   = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
+                    selectedLabelColor     = MedicationBlue
                 )
             )
             OieStation.entries.forEach { station ->
@@ -478,9 +489,10 @@ fun SeasonBanner(station: OieStation = OieStation.DEFAULT) {
 
 @Composable
 fun OieCard(
-    measurement: OieMeasurement,
-    stats:       OieStats? = null,
-    markedDates: Set<String>  = emptySet()
+    measurement:       OieMeasurement,
+    stats:             OieStats? = null,
+    markedDates:       Set<String>  = emptySet(),
+    medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
 ) {
     val indicator = OieIndicator.fromId(measurement.indicator)
     val severity  = OieSeverity.fromValue(measurement.value)
@@ -557,10 +569,11 @@ fun OieCard(
             if (stats != null && stats.dataPoints.size >= 2) {
                 Spacer(Modifier.height(12.dp))
                 OieSparkline(
-                    dataPoints  = stats.dataPoints,
-                    lineColor   = severity.color,
-                    markedDates = markedDates,
-                    modifier    = Modifier.fillMaxWidth().height(52.dp)
+                    dataPoints        = stats.dataPoints,
+                    lineColor         = severity.color,
+                    markedDates       = markedDates,
+                    medicationPeriods = medicationPeriods,
+                    modifier          = Modifier.fillMaxWidth().height(52.dp)
                 )
             }
 

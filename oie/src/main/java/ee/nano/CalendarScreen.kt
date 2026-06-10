@@ -1,5 +1,6 @@
 package ee.nano
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,7 +48,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,7 +59,8 @@ import androidx.compose.ui.unit.sp
 
 enum class DiarySubTab(val labelEt: String) {
     SYMPTOM("Sümptom"),
-    ALLERGY("Allergia")
+    ALLERGY("Allergia"),
+    MEDICATION("Ravim")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -182,6 +192,93 @@ fun CalendarSectionContent(
                         }
                     }
                 }
+
+                DiarySubTab.MEDICATION -> {
+                    val allMedications        by viewModel.allMedications.collectAsState()
+                    val activeMedicationEntries by viewModel.activeMedicationEntries.collectAsState()
+                    var showMedicationPicker  by remember { mutableStateOf(false) }
+                    var editingEntry          by remember { mutableStateOf<MedicationEntry?>(null) }
+                    var selectedDateForEntry  by remember { mutableStateOf<String?>(null) }
+
+                    if (showMedicationPicker) {
+                        MedicationPickerSheet(
+                            medications    = allMedications,
+                            initialEntry   = editingEntry,
+                            initialDate    = selectedDateForEntry,
+                            onSave         = { entry ->
+                                if (editingEntry != null) viewModel.updateMedicationEntry(entry)
+                                else viewModel.insertMedicationEntry(entry)
+                                showMedicationPicker = false
+                                editingEntry = null
+                                selectedDateForEntry = null
+                            },
+                            onDelete       = { entry ->
+                                viewModel.deleteMedicationEntry(entry)
+                                showMedicationPicker = false
+                                editingEntry = null
+                            },
+                            onAddCustomMedication = { medication ->
+                                viewModel.insertMedicationRecord(medication)
+                            },
+                            onDismiss      = {
+                                showMedicationPicker = false
+                                editingEntry = null
+                                selectedDateForEntry = null
+                            }
+                        )
+                    }
+
+                    when (val state = calendarState) {
+                        is CalendarUiState.Loading -> Box(
+                            modifier         = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                        }
+
+                        is CalendarUiState.Ready -> Column(
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                MedicationCalendarGrid(
+                                    state      = state,
+                                    onPrev     = { viewModel.navigateMonth(-1) },
+                                    onNext     = { viewModel.navigateMonth(1) },
+                                    onDayTap   = { dateStr ->
+                                        selectedDateForEntry = dateStr
+                                        editingEntry = null
+                                        showMedicationPicker = true
+                                    }
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                MedicationCalendarLegend()
+                                Spacer(Modifier.height(8.dp))
+                                MedicationListSection(
+                                    entries     = activeMedicationEntries,
+                                    medications = allMedications,
+                                    onEdit      = { entry ->
+                                        editingEntry = entry
+                                        selectedDateForEntry = null
+                                        showMedicationPicker = true
+                                    },
+                                    onDelete    = { viewModel.deleteMedicationEntry(it) },
+                                    onAdd       = {
+                                        editingEntry = null
+                                        selectedDateForEntry = null
+                                        showMedicationPicker = true
+                                    }
+                                )
+                                Spacer(Modifier.height(16.dp))
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -275,6 +372,9 @@ private fun DayCell(
             .clickable(enabled = !day.isPadding, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
+        if (!day.isPadding && day.activeMedications.isNotEmpty()) {
+            MedicationLeftStrip(medications = day.activeMedications)
+        }
         if (!day.isPadding) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -300,6 +400,9 @@ private fun DayCell(
                 }
                 if (day.quickMarkIcons.isNotEmpty()) {
                     QuickMarkCellRow(icons = day.quickMarkIcons)
+                }
+                if (day.activeMedications.isNotEmpty()) {
+                    Text(text = "💊", fontSize = 7.sp)
                 }
             }
         }
@@ -343,15 +446,345 @@ private fun DotIndicator(color: Color) {
     )
 }
 
+fun medicationCategoryColor(category: MedicationCategory): Color = when (category) {
+    MedicationCategory.ANTIHISTAMINE   -> MedicationBlue
+    MedicationCategory.NASAL_SPRAY     -> MedicationTeal
+    MedicationCategory.EYE_DROPS       -> MedicationPurple
+    MedicationCategory.CORTICOSTEROID  -> MedicationAmber
+    else                               -> MedicationGrey
+}
+
+@Composable
+fun MedicationLeftStrip(
+    medications: List<MedicationDayInfo>,
+    modifier:    Modifier = Modifier
+) {
+    val strips = medications.take(2)
+    val stripWidthDp = if (strips.size >= 2) 1.5.dp else 3.dp
+
+    Box(modifier = modifier.matchParentSize()) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val height = size.height
+            strips.forEachIndexed { idx, med ->
+                val color  = medicationCategoryColor(med.category)
+                val xStart = idx * stripWidthDp.toPx()
+                if (med.status == MedicationStatus.PLANNED) {
+                    drawLine(
+                        color       = color.copy(alpha = MedicationStripAlpha),
+                        start       = Offset(xStart + stripWidthDp.toPx() / 2f, 0f),
+                        end         = Offset(xStart + stripWidthDp.toPx() / 2f, height),
+                        strokeWidth = stripWidthDp.toPx(),
+                        pathEffect  = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))
+                    )
+                } else {
+                    drawRect(
+                        color    = color.copy(alpha = MedicationStripAlpha),
+                        topLeft  = Offset(xStart, 0f),
+                        size     = androidx.compose.ui.geometry.Size(stripWidthDp.toPx(), height)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MedicationCalendarGrid(
+    state:    CalendarUiState.Ready,
+    onPrev:   () -> Unit,
+    onNext:   () -> Unit,
+    onDayTap: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier              = Modifier.fillMaxWidth(),
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            IconButton(onClick = onPrev) {
+                Icon(Icons.Default.ChevronLeft, contentDescription = "Eelmine kuu")
+            }
+            Text(
+                text       = state.monthLabel,
+                style      = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                textAlign  = TextAlign.Center,
+                modifier   = Modifier.weight(1f)
+            )
+            IconButton(onClick = onNext) {
+                Icon(Icons.Default.ChevronRight, contentDescription = "Järgmine kuu")
+            }
+        }
+        val weekdays = listOf("E", "T", "K", "N", "R", "L", "P")
+        Row(modifier = Modifier.fillMaxWidth()) {
+            weekdays.forEach { d ->
+                Text(
+                    text      = d,
+                    style     = MaterialTheme.typography.labelSmall,
+                    textAlign = TextAlign.Center,
+                    color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    modifier  = Modifier.weight(1f)
+                )
+            }
+        }
+        val rows = state.days.chunked(7)
+        rows.forEach { week ->
+            Row(modifier = Modifier.fillMaxWidth()) {
+                week.forEach { day ->
+                    MedicationDayCell(
+                        day      = day,
+                        modifier = Modifier.weight(1f),
+                        onClick  = { if (!day.isPadding) onDayTap(day.dateStr) }
+                    )
+                }
+                repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MedicationDayCell(
+    day:      CalendarDay,
+    modifier: Modifier = Modifier,
+    onClick:  () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
+            .padding(2.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .then(
+                if (day.isToday) Modifier.border(
+                    1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)
+                ) else Modifier
+            )
+            .clickable(enabled = !day.isPadding, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!day.isPadding && day.activeMedications.isNotEmpty()) {
+            MedicationLeftStrip(medications = day.activeMedications)
+        }
+        if (!day.isPadding) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text      = day.dayNum.toString(),
+                    style     = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
+                    color     = if (day.isToday) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface
+                )
+                if (day.activeMedications.isNotEmpty()) {
+                    Text(text = "💊", fontSize = 9.sp)
+                }
+                if (day.oieMaxSeverity != OieSeverity.NONE) {
+                    DotIndicator(color = day.oieMaxSeverity.color)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun MedicationListSection(
+    entries:     List<MedicationEntry>,
+    medications: List<MedicationRecord>,
+    onEdit:      (MedicationEntry) -> Unit,
+    onDelete:    (MedicationEntry) -> Unit,
+    onAdd:       () -> Unit
+) {
+    val medMap = medications.associateBy { it.id }
+
+    val sorted = entries.sortedWith(
+        compareBy { when (it.status) {
+            MedicationStatus.ACTIVE    -> 0
+            MedicationStatus.PLANNED   -> 1
+            MedicationStatus.COMPLETED -> 2
+        } }
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier              = Modifier.fillMaxWidth(),
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text       = "Ravimid",
+                style      = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
+            )
+            androidx.compose.material3.TextButton(onClick = onAdd) {
+                Text("+ Lisa", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+
+        if (sorted.isEmpty()) {
+            Text(
+                text  = "Ravimeid pole lisatud.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+            )
+        } else {
+            sorted.forEach { entry ->
+                val record = medMap[entry.medicationId]
+                val alpha  = if (entry.status == MedicationStatus.COMPLETED) 0.55f else 1.0f
+                val color  = record?.let { medicationCategoryColor(it.category) } ?: MedicationGrey
+
+                Card(
+                    modifier  = Modifier.fillMaxWidth(),
+                    shape     = MaterialTheme.shapes.small,
+                    colors    = CardDefaults.cardColors(
+                        containerColor = color.copy(alpha = 0.08f)
+                    ),
+                    elevation = CardDefaults.cardElevation(0.dp)
+                ) {
+                    Row(
+                        modifier          = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text  = record?.icon?.ifEmpty { "💊" } ?: "💊",
+                            fontSize = 18.sp
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text  = record?.name ?: "Tundmatu ravim",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)
+                            )
+                            val dateRange = buildString {
+                                append(entry.startDate)
+                                if (entry.endDate != null) append(" – ${entry.endDate}")
+                                else if (entry.status == MedicationStatus.ACTIVE) append(" –")
+                            }
+                            Text(
+                                text  = dateRange,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha * 0.65f)
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(color.copy(alpha = 0.20f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text  = entry.status.labelEt,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = color,
+                                fontSize = 9.sp
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                            androidx.compose.material3.IconButton(
+                                onClick  = { onEdit(entry) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector        = androidx.compose.material.icons.Icons.Default.ChevronRight,
+                                    contentDescription = "Muuda",
+                                    modifier           = Modifier.size(16.dp),
+                                    tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MedicationCalendarLegend() {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier              = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 3.dp, height = 16.dp)
+                        .background(MedicationBlue.copy(alpha = MedicationStripAlpha))
+                )
+                Text(
+                    text     = "Ravim (aktiivne)",
+                    style    = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                )
+            }
+            Row(
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Canvas(modifier = Modifier.size(width = 3.dp, height = 16.dp)) {
+                    drawLine(
+                        color       = MedicationGrey.copy(alpha = MedicationStripAlpha),
+                        start       = androidx.compose.ui.geometry.Offset(size.width / 2f, 0f),
+                        end         = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height),
+                        strokeWidth = size.width,
+                        pathEffect  = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))
+                    )
+                }
+                Text(
+                    text     = "Ravim (planeeritud)",
+                    style    = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun CalendarLegend() {
-    Row(
-        modifier              = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        LegendItem(color = MaterialTheme.colorScheme.primary, label = "Päevikusissekanne")
-        LegendItem(color = SeverityLow,      label = "Madal õietolm")
-        LegendItem(color = SeverityHigh,     label = "Kõrge õietolm")
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier              = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            LegendItem(color = MaterialTheme.colorScheme.primary, label = "Päevikusissekanne")
+            LegendItem(color = SeverityLow,      label = "Madal õietolm")
+            LegendItem(color = SeverityHigh,     label = "Kõrge õietolm")
+        }
+        Row(
+            modifier              = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 3.dp, height = 12.dp)
+                        .background(MedicationBlue.copy(alpha = MedicationStripAlpha))
+                )
+                Text(
+                    text     = "Ravim",
+                    style    = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                )
+            }
+        }
     }
 }
 

@@ -36,6 +36,9 @@ class SyncService(
     private val _childrenSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
     val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _childrenSymptomMarks
 
+    private val _childrenMedicationEntries = MutableStateFlow<Map<String, List<MedicationEntry>>>(emptyMap())
+    val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = _childrenMedicationEntries
+
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError
 
@@ -168,6 +171,76 @@ class SyncService(
                     .await()
             } catch (e: Exception) {
                 Log.w(TAG, "SymptomMark delete failed: ${e.message}")
+            }
+        }
+    }
+
+    fun uploadMedicationRecord(uid: String, record: MedicationRecord) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("marks").document(uid)
+                    .collection("medicationRecords").document(record.id.toString())
+                    .set(mapOf(
+                        "name"      to record.name,
+                        "dosage"    to record.dosage,
+                        "category"  to record.category.name,
+                        "icon"      to record.icon,
+                        "isCustom"  to record.isCustom,
+                        "createdAt" to record.createdAt
+                    ))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "MedicationRecord upload failed: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteMedicationRecordRemote(uid: String, recordId: Long) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("marks").document(uid)
+                    .collection("medicationRecords").document(recordId.toString())
+                    .delete()
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "MedicationRecord delete failed: ${e.message}")
+            }
+        }
+    }
+
+    fun uploadMedicationEntry(uid: String, entry: MedicationEntry) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("marks").document(uid)
+                    .collection("medicationEntries").document(entry.id.toString())
+                    .set(mapOf(
+                        "medicationId" to entry.medicationId,
+                        "startDate"    to entry.startDate,
+                        "endDate"      to entry.endDate,
+                        "status"       to entry.status.name,
+                        "notes"        to entry.notes,
+                        "createdAt"    to entry.createdAt
+                    ))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "MedicationEntry upload failed: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteMedicationEntryRemote(uid: String, entryId: Long) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("marks").document(uid)
+                    .collection("medicationEntries").document(entryId.toString())
+                    .delete()
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "MedicationEntry delete failed: ${e.message}")
             }
         }
     }
@@ -321,10 +394,13 @@ class SyncService(
         childListeners.remove(childUid)
         childListeners["$childUid:sm"]?.remove()
         childListeners.remove("$childUid:sm")
-        _linkedChildren.value       = _linkedChildren.value.filter { it.uid != childUid }
-        _childrenQuickMarks.value   = _childrenQuickMarks.value - childUid
-        _childrenDiaryEntries.value = _childrenDiaryEntries.value - childUid
-        _childrenSymptomMarks.value = _childrenSymptomMarks.value - childUid
+        childListeners["$childUid:me"]?.remove()
+        childListeners.remove("$childUid:me")
+        _linkedChildren.value              = _linkedChildren.value.filter { it.uid != childUid }
+        _childrenQuickMarks.value          = _childrenQuickMarks.value - childUid
+        _childrenDiaryEntries.value        = _childrenDiaryEntries.value - childUid
+        _childrenSymptomMarks.value        = _childrenSymptomMarks.value - childUid
+        _childrenMedicationEntries.value   = _childrenMedicationEntries.value - childUid
     }
 
     private fun listenToLinkedChildren(parentUid: String) {
@@ -388,8 +464,29 @@ class SyncService(
                 _childrenSymptomMarks.value = _childrenSymptomMarks.value + (childUid to marks)
             }
 
+        val meListener = dbInstance.collection("marks").document(childUid)
+            .collection("medicationEntries")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "childMedicationEntries $childUid: $err"); return@addSnapshotListener }
+                val entries = snap?.documents?.mapNotNull { doc ->
+                    try {
+                        MedicationEntry(
+                            id           = doc.id.toLongOrNull() ?: 0L,
+                            medicationId = doc.getLong("medicationId") ?: return@mapNotNull null,
+                            startDate    = doc.getString("startDate") ?: return@mapNotNull null,
+                            endDate      = doc.getString("endDate"),
+                            status       = MedicationStatus.valueOf(doc.getString("status") ?: "ACTIVE"),
+                            notes        = doc.getString("notes") ?: "",
+                            createdAt    = doc.getLong("createdAt") ?: 0L
+                        )
+                    } catch (_: Exception) { null }
+                } ?: emptyList()
+                _childrenMedicationEntries.value = _childrenMedicationEntries.value + (childUid to entries)
+            }
+
         childListeners[childUid] = qmListener
         childListeners["$childUid:sm"] = smListener
+        childListeners["$childUid:me"] = meListener
     }
 
     fun dispose() {

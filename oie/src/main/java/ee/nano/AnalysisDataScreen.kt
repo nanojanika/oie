@@ -191,6 +191,22 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                         onCheckedChange = { viewModel.toggleShowSymptoms() }
                     )
                 }
+
+                Row(
+                    verticalAlignment     = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text     = "💊",
+                        fontSize = 12.sp,
+                        color    = if (uiState.showMedications) Color.Unspecified
+                                   else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                    )
+                    Switch(
+                        checked         = uiState.showMedications,
+                        onCheckedChange = { viewModel.toggleShowMedications() }
+                    )
+                }
             }
 
             Row(
@@ -656,6 +672,7 @@ private fun DataContentArea(
                         symptomSeverityByDate = if (uiState.showSymptoms) uiState.symptomSeverityByDate else emptyMap(),
                         zoomLevel             = uiState.zoomLevel,
                         showSymptoms          = uiState.showSymptoms,
+                        medicationPeriods     = if (uiState.showMedications) uiState.medicationPeriods else emptyList(),
                         onZoomChange          = onZoomChange
                     )
                 }
@@ -779,6 +796,15 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
                     fontSize = cellFontSize,
                     padding  = cellPadding
                 )
+                if (uiState.showMedications) {
+                    StickyCell(
+                        text     = "💊 Ravim",
+                        width    = dataCellWidth * 1.5f,
+                        isHeader = true,
+                        fontSize = cellFontSize,
+                        padding  = cellPadding
+                    )
+                }
             }
         }
 
@@ -793,6 +819,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
                 uiState.symptomSeverityByDate.containsKey(date) -> uiState.symptomSeverityByDate[date]
                 else -> -1
             }
+            val hasMed = uiState.showMedications && uiState.medicationPeriods.any { it.coversDate(date) }
             val rowBg = when {
                 symptomSev != null -> when {
                     symptomSev < 0     -> Color(0xFFE53935).copy(alpha = 0.08f)
@@ -800,6 +827,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
                     symptomSev in 4..6 -> Color(0xFFFFA726).copy(alpha = 0.15f)
                     else               -> Color(0xFFE53935).copy(alpha = 0.15f)
                 }
+                hasMed          -> MedicationBlue.copy(alpha = MedicationRowAlpha)
                 rowIdx % 2 == 0 -> evenRowBg
                 else            -> Color.Transparent
             }
@@ -840,6 +868,18 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
                         fontSize = cellFontSize,
                         padding  = cellPadding
                     )
+                    if (uiState.showMedications) {
+                        val medNames = uiState.medicationPeriods
+                            .filter { it.coversDate(date) }
+                            .joinToString(", ") { it.medicationName }
+                        StickyCell(
+                            text     = medNames.ifEmpty { "–" },
+                            width    = dataCellWidth * 1.5f,
+                            fontSize = cellFontSize,
+                            padding  = cellPadding,
+                            color    = if (medNames.isNotEmpty()) MedicationBlue.copy(alpha = 0.85f) else null
+                        )
+                    }
                 }
             }
         } }

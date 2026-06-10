@@ -213,6 +213,8 @@ private fun CorrelationContent(
     result:             CorrelationResult,
     symptomMarkedDates: Set<String> = emptySet()
 ) {
+    val medicationPeriods = result.medicationPeriods
+
     LazyColumn(
         modifier       = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -260,7 +262,7 @@ private fun CorrelationContent(
                 )
             }
             items(chartsWithData) { ic ->
-                IndicatorLineChart(ic, symptomMarkedDates)
+                IndicatorLineChart(ic, symptomMarkedDates, medicationPeriods)
             }
             item {
                 Row(
@@ -328,6 +330,7 @@ private fun CorrelationContent(
 private fun IndicatorLineChart(
     ic:                 IndicatorCorrelation,
     symptomMarkedDates: Set<String>,
+    medicationPeriods:  List<MedicationPeriodDisplay> = emptyList(),
     chartHeight:        Dp = 120.dp
 ) {
     val strengthColor = ic.strength.color()
@@ -348,10 +351,11 @@ private fun IndicatorLineChart(
                 color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
             )
             OieSparkline(
-                dataPoints  = ic.dataPoints,
-                lineColor   = strengthColor,
-                markedDates = symptomMarkedDates,
-                modifier    = Modifier
+                dataPoints        = ic.dataPoints,
+                lineColor         = strengthColor,
+                markedDates       = symptomMarkedDates,
+                medicationPeriods = medicationPeriods,
+                modifier          = Modifier
                     .fillMaxWidth()
                     .height(chartHeight)
             )
@@ -402,6 +406,9 @@ private fun SummaryCard(result: CorrelationResult) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 StatPill("${result.totalEntries}", "kirjet")
                 StatPill("${result.totalSymptomDays}", "sümptomipäeva")
+                if (result.totalMedicationDays > 0) {
+                    StatPill("${result.totalMedicationDays}", "ravimipäeva")
+                }
             }
         }
     }
