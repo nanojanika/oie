@@ -1,5 +1,6 @@
 package ee.nano
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -218,6 +220,7 @@ private fun SymptomDayCell(
     onTap:        () -> Unit,
     onLongPress:  () -> Unit
 ) {
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val bgColor = when {
         isMarked  -> SymptomMarkColor.copy(alpha = 0.15f)
         else      -> Color.Transparent
@@ -225,8 +228,8 @@ private fun SymptomDayCell(
 
     Box(
         modifier = modifier
-            .aspectRatio(1f)
-            .padding(2.dp)
+            .aspectRatio(if (isLandscape) 1.4f else 1f)
+            .padding(if (isLandscape) 1.dp else 2.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(bgColor)
             .then(
@@ -248,15 +251,16 @@ private fun SymptomDayCell(
                 if (isMarked) {
                     Text(
                         text       = "✕",
-                        fontSize   = 14.sp,
+                        fontSize   = if (isLandscape) 11.sp else 14.sp,
                         color      = SymptomMarkColor,
                         fontWeight = FontWeight.Bold,
-                        lineHeight = 14.sp
+                        lineHeight = if (isLandscape) 11.sp else 14.sp
                     )
                 } else {
                     Text(
                         text      = day.dayNum.toString(),
                         style     = MaterialTheme.typography.bodySmall,
+                        fontSize  = if (isLandscape) 10.sp else MaterialTheme.typography.bodySmall.fontSize,
                         fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
                         color     = if (day.isToday) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurface

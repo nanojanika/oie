@@ -26,11 +26,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -45,7 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -276,24 +271,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                         onRangeSelected = { s, e -> viewModel.setDateRange(s, e) }
                     )
 
-                    Row(
-                        modifier          = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        Text(
-                            text  = "Sümptomid",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Switch(
-                            checked         = uiState.showSymptoms,
-                            onCheckedChange = { viewModel.toggleShowSymptoms() }
-                        )
-                    }
 
-                    Spacer(Modifier.height(2.dp))
                 }
             }
         }
@@ -454,46 +432,7 @@ private fun DatePresetAndRangeRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DateInputDialog(
-    title:      String,
-    initialIso: String,
-    onConfirm:  (String) -> Unit,
-    onDismiss:  () -> Unit
-) {
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = isoToUtcMillis(initialIso)
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton    = {
-            TextButton(
-                onClick = {
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        onConfirm(utcMillisToIso(millis))
-                    }
-                    onDismiss()
-                }
-            ) { Text("OK") }
-        },
-        dismissButton    = {
-            TextButton(onClick = onDismiss) { Text("Tühista") }
-        }
-    ) {
-        DatePicker(
-            state          = datePickerState,
-            title          = {
-                Text(
-                    text     = title,
-                    modifier = Modifier.padding(start = 24.dp, top = 16.dp),
-                    style    = MaterialTheme.typography.labelLarge
-                )
-            },
-            showModeToggle = true
-        )
-    }
-}
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -998,11 +937,6 @@ private fun isoToDisplay(iso: String): String {
     return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
 }
 
-private fun isoToShortDisplay(iso: String): String {
-    val parts = iso.split("-")
-    return if (parts.size == 3) "${parts[2]}.${parts[1]}" else iso
-}
-
 private fun displayToIso(display: String): String? {
     val parts = display.split(".")
     if (parts.size != 3) return null
@@ -1013,28 +947,6 @@ private fun displayToIso(display: String): String? {
     if (month < 1 || month > 12) return null
     if (year < 2000 || year > 2100) return null
     return "%04d-%02d-%02d".format(year, month, day)
-}
-
-private fun isoToUtcMillis(iso: String): Long? {
-    val parts = iso.split("-")
-    if (parts.size != 3) return null
-    val year  = parts[0].toIntOrNull() ?: return null
-    val month = parts[1].toIntOrNull() ?: return null
-    val day   = parts[2].toIntOrNull() ?: return null
-    return Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
-        set(year, month - 1, day, 0, 0, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-}
-
-private fun utcMillisToIso(millis: Long): String {
-    val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
-    cal.timeInMillis = millis
-    return "%04d-%02d-%02d".format(
-        cal.get(Calendar.YEAR),
-        cal.get(Calendar.MONTH) + 1,
-        cal.get(Calendar.DAY_OF_MONTH)
-    )
 }
 
 private fun presetToIsoRange(preset: DateRangePreset): Pair<String, String> {

@@ -39,6 +39,15 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedStation = MutableStateFlow(profileStore.getSelectedStation())
     val selectedStation: StateFlow<OieStation> = _selectedStation.asStateFlow()
 
+    private val _customStartDate = MutableStateFlow<String?>(null)
+    val customStartDate: StateFlow<String?> = _customStartDate.asStateFlow()
+
+    private val _customEndDate = MutableStateFlow<String?>(null)
+    val customEndDate: StateFlow<String?> = _customEndDate.asStateFlow()
+
+    private val _useCustomRange = MutableStateFlow(false)
+    val useCustomRange: StateFlow<Boolean> = _useCustomRange.asStateFlow()
+
     private val _showSymptoms = MutableStateFlow(false)
     val showSymptoms: StateFlow<Boolean> = _showSymptoms
 
@@ -56,7 +65,17 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectPreset(preset: DateRangePreset) {
+        _useCustomRange.value = false
+        _customStartDate.value = null
+        _customEndDate.value = null
         _selectedPreset.value = preset
+        fetchOieData()
+    }
+
+    fun setCustomDateRange(start: String, end: String) {
+        _customStartDate.value = start
+        _customEndDate.value   = end
+        _useCustomRange.value  = true
         fetchOieData()
     }
 
@@ -104,7 +123,14 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.value = OieUiState.Loading
             try {
-                val range   = _selectedPreset.value.toRange()
+                val range = if (_useCustomRange.value &&
+                               _customStartDate.value != null &&
+                               _customEndDate.value != null) {
+                    "${isoToApiFormat(_customStartDate.value!!)}," +
+                    isoToApiFormat(_customEndDate.value!!)
+                } else {
+                    _selectedPreset.value.toRange()
+                }
                 val station = _selectedStation.value
                 val data    = repository.getOieData(range, station)
                 val stats   = computeStats(data)
@@ -121,10 +147,8 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
     private fun loadSymptomMarks() {
         viewModelScope.launch {
             try {
-                val preset    = _selectedPreset.value
-                val endIso    = isoDateToday()
-                val startIso  = isoDateDaysAgo(preset.days)
-                val dates     = dao.getMarkedDatesInRange(startIso, endIso).toSet()
+                val (startIso, endIso) = effectiveDateRange()
+                val dates = dao.getMarkedDatesInRange(startIso, endIso).toSet()
                 _symptomMarkedDates.value = dates
             } catch (_: Exception) {
                 _symptomMarkedDates.value = emptySet()
@@ -135,11 +159,9 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
     private fun loadMedicationPeriods() {
         viewModelScope.launch {
             try {
-                val preset    = _selectedPreset.value
-                val endIso    = isoDateToday()
-                val startIso  = isoDateDaysAgo(preset.days)
-                val entries   = dao.getMedicationEntriesInRange(startIso, endIso)
-                val records   = dao.getAllMedicationsOnce().associateBy { it.id }
+                val (startIso, endIso) = effectiveDateRange()
+                val entries  = dao.getMedicationEntriesInRange(startIso, endIso)
+                val records  = dao.getAllMedicationsOnce().associateBy { it.id }
                 _medicationPeriods.value = entries.mapNotNull { entry ->
                     val record = records[entry.medicationId] ?: return@mapNotNull null
                     MedicationPeriodDisplay(
@@ -153,6 +175,16 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
             } catch (_: Exception) {
                 _medicationPeriods.value = emptyList()
             }
+        }
+    }
+
+    private fun effectiveDateRange(): Pair<String, String> {
+        val start = _customStartDate.value
+        val end   = _customEndDate.value
+        return if (_useCustomRange.value && start != null && end != null) {
+            start to end
+        } else {
+            isoDateDaysAgo(_selectedPreset.value.days) to isoDateToday()
         }
     }
 
@@ -229,6 +261,11 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
                 }.thenByDescending { stats[it]?.maxValue ?: 0f }
             )
         }
+
+    private fun isoToApiFormat(iso: String): String {
+        val parts = iso.split("-")
+        return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
+    }
 
     private fun formatIsoDate(iso: String): String {
         if (iso.length < 10) return iso
