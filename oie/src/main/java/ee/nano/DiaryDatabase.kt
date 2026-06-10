@@ -33,9 +33,10 @@ class DiaryConverters {
         CustomIcon::class,
         SymptomMark::class,
         MedicationRecord::class,
-        MedicationEntry::class
+        MedicationEntry::class,
+        MedicationTakenLog::class
     ],
-    version   = 4,
+    version   = 5,
     exportSchema = false
 )
 @TypeConverters(DiaryConverters::class)
@@ -57,10 +58,32 @@ abstract class DiaryDatabase : RoomDatabase() {
                 DiaryDatabase::class.java,
                 "oie_diary.db"
             )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .addCallback(PrepopulateCallback())
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE medication_entries ADD COLUMN reminder_enabled INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE medication_entries ADD COLUMN reminder_interval_days INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE medication_entries ADD COLUMN reminder_time TEXT NOT NULL DEFAULT '08:00'")
+                db.execSQL("ALTER TABLE medication_entries ADD COLUMN target_uid TEXT")
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS medication_taken_log (
+                        id                   INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        medication_entry_id  INTEGER NOT NULL,
+                        date                 TEXT    NOT NULL,
+                        taken_at             INTEGER NOT NULL,
+                        taken_by_uid         TEXT,
+                        FOREIGN KEY (medication_entry_id) REFERENCES medication_entries(id) ON DELETE CASCADE
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_medication_taken_log_medication_entry_id ON medication_taken_log (medication_entry_id)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_medication_taken_log_entry_date ON medication_taken_log (medication_entry_id, date)")
+            }
+        }
 
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {

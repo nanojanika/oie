@@ -19,9 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -126,21 +123,22 @@ fun SymptomMarkCalendar(
 
             is CalendarUiState.Ready -> {
                 SymptomCalendarGrid(
-                    state       = state,
-                    markedDates = markedDates,
-                    onPrev      = { viewModel.navigateMonth(-1) },
-                    onNext      = { viewModel.navigateMonth(1) },
-                    onDayTap    = { dateStr ->
+                    state            = state,
+                    markedDates      = markedDates,
+                    onPrev           = { viewModel.navigateMonth(-1) },
+                    onNext           = { viewModel.navigateMonth(1) },
+                    onDayTap         = { dateStr ->
                         if (targetUid != null && onChildDayTap != null) {
                             onChildDayTap(dateStr)
                         } else {
                             viewModel.toggleSymptomMark(dateStr, "", targetUid)
                         }
                     },
-                    onDayLongPress = { dateStr ->
+                    onDayLongPress   = { dateStr ->
                         noteDialogDate = dateStr
                         noteDialogText = ""
-                    }
+                    },
+                    onMonthSelected  = { y, m -> viewModel.navigateToMonth(y, m) }
                 )
 
                 Spacer(Modifier.height(8.dp))
@@ -152,34 +150,24 @@ fun SymptomMarkCalendar(
 
 @Composable
 private fun SymptomCalendarGrid(
-    state:          CalendarUiState.Ready,
-    markedDates:    Set<String>,
-    onPrev:         () -> Unit,
-    onNext:         () -> Unit,
-    onDayTap:       (String) -> Unit,
-    onDayLongPress: (String) -> Unit
+    state:           CalendarUiState.Ready,
+    markedDates:     Set<String>,
+    onPrev:          () -> Unit,
+    onNext:          () -> Unit,
+    onDayTap:        (String) -> Unit,
+    onDayLongPress:  (String) -> Unit,
+    onMonthSelected: ((year: Int, month: Int) -> Unit)? = null
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
 
-        Row(
-            modifier              = Modifier.fillMaxWidth(),
-            verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            IconButton(onClick = onPrev) {
-                Icon(Icons.Default.ChevronLeft, contentDescription = "Eelmine kuu")
-            }
-            Text(
-                text       = state.monthLabel,
-                style      = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign  = TextAlign.Center,
-                modifier   = Modifier.weight(1f)
-            )
-            IconButton(onClick = onNext) {
-                Icon(Icons.Default.ChevronRight, contentDescription = "Järgmine kuu")
-            }
-        }
+        MonthNavigationHeader(
+            year            = state.year,
+            month           = state.month,
+            monthLabel      = state.monthLabel,
+            onPrev          = onPrev,
+            onNext          = onNext,
+            onMonthSelected = onMonthSelected ?: { _, _ -> }
+        )
 
         val weekdays = listOf("E", "T", "K", "N", "R", "L", "P")
         Row(modifier = Modifier.fillMaxWidth()) {

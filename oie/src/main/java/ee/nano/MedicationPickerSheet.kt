@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,6 +39,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -67,6 +69,18 @@ private fun todayIso(): String {
     )
 }
 
+private val ESTONIAN_MONTHS = listOf(
+    "jaanuar", "veebruar", "märts", "aprill", "mai", "juuni",
+    "juuli", "august", "september", "oktoober", "november", "detsember"
+)
+
+private fun isoToLocalDisplay(iso: String): String {
+    val parts = iso.split("-")
+    if (parts.size != 3) return iso
+    val month = ESTONIAN_MONTHS.getOrElse(parts[1].toIntOrNull()?.minus(1) ?: -1) { parts[1] }
+    return "${parts[2].trimStart('0')}. $month ${parts[0]}"
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MedicationPickerSheet(
@@ -89,6 +103,19 @@ fun MedicationPickerSheet(
     var dosage  by remember { mutableStateOf(initialEntry?.notes ?: "") }
 
     var showCustomMedicationDialog by remember { mutableStateOf(false) }
+    var isSingleDay by remember {
+        mutableStateOf(
+            initialEntry != null &&
+            initialEntry.endDate != null &&
+            initialEntry.startDate == initialEntry.endDate
+        )
+    }
+    var showStartDatePicker  by remember { mutableStateOf(false) }
+    var showEndDatePicker    by remember { mutableStateOf(false) }
+
+    var reminderEnabled      by remember { mutableStateOf(initialEntry?.reminderEnabled ?: false) }
+    var reminderTime         by remember { mutableStateOf(initialEntry?.reminderTime ?: "08:00") }
+    var reminderIntervalDays by remember { mutableStateOf((initialEntry?.reminderIntervalDays ?: 1).toString()) }
 
     if (showCustomMedicationDialog) {
         AddCustomMedicationDialog(
@@ -97,6 +124,26 @@ fun MedicationPickerSheet(
                 showCustomMedicationDialog = false
             },
             onDismiss = { showCustomMedicationDialog = false }
+        )
+    }
+
+    if (showStartDatePicker) {
+        DateInputDialog(
+            title      = "Alguskuupäev",
+            initialIso = startDate.takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) } ?: todayIso(),
+            onConfirm  = { iso ->
+                startDate = iso
+                if (isSingleDay) endDate = iso
+            },
+            onDismiss  = { showStartDatePicker = false }
+        )
+    }
+    if (showEndDatePicker) {
+        DateInputDialog(
+            title      = "Lõppkuupäev",
+            initialIso = endDate?.takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) } ?: todayIso(),
+            onConfirm  = { iso -> endDate = iso },
+            onDismiss  = { showEndDatePicker = false }
         )
     }
 
@@ -169,28 +216,75 @@ fun MedicationPickerSheet(
                     }
 
                     SectionLabel("Periood")
+
                     Row(
-                        modifier              = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment     = Alignment.CenterVertically
+                        modifier          = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        OutlinedTextField(
-                            value         = startDate,
-                            onValueChange = { startDate = it },
-                            label         = { Text("Algus (yyyy-MM-dd)") },
-                            modifier      = Modifier.weight(1f),
-                            singleLine    = true,
-                            textStyle     = MaterialTheme.typography.bodySmall
+                        Text(
+                            text  = "Ühekordne ravim",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
                         )
-                        Text("–", style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+                        Switch(
+                            checked         = isSingleDay,
+                            onCheckedChange = { on ->
+                                isSingleDay = on
+                                if (on) {
+                                    endDate = startDate
+                                    status = when {
+                                        startDate < todayIso() -> MedicationStatus.COMPLETED
+                                        startDate > todayIso() -> MedicationStatus.PLANNED
+                                        else                   -> MedicationStatus.ACTIVE
+                                    }
+                                } else {
+                                    endDate = null
+                                }
+                            }
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value         = startDate,
+                        onValueChange = { v ->
+                            startDate = v
+                            if (isSingleDay) endDate = v
+                        },
+                        label         = { Text("Algus (yyyy-MM-dd)") },
+                        modifier      = Modifier.fillMaxWidth(),
+                        singleLine    = true,
+                        textStyle     = MaterialTheme.typography.bodySmall,
+                        isError       = startDate.isNotBlank() && !startDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")),
+                        trailingIcon  = {
+                            IconButton(onClick = { showStartDatePicker = true }) {
+                                Icon(Icons.Default.DateRange, contentDescription = "Vali kuupäev")
+                            }
+                        },
+                        supportingText = if (startDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) {
+                            { Text(isoToLocalDisplay(startDate), style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)) }
+                        } else null
+                    )
+
+                    if (!isSingleDay) {
                         OutlinedTextField(
                             value         = endDate ?: "",
                             onValueChange = { endDate = it.ifBlank { null } },
-                            label         = { Text("Lõpp (vabatahtlik)") },
-                            modifier      = Modifier.weight(1f),
+                            label         = { Text("Lõpp (vabatahtlik, yyyy-MM-dd)") },
+                            modifier      = Modifier.fillMaxWidth(),
                             singleLine    = true,
-                            textStyle     = MaterialTheme.typography.bodySmall
+                            textStyle     = MaterialTheme.typography.bodySmall,
+                            isError       = !endDate.isNullOrBlank() && endDate?.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) == false,
+                            trailingIcon  = {
+                                IconButton(onClick = { showEndDatePicker = true }) {
+                                    Icon(Icons.Default.DateRange, contentDescription = "Vali kuupäev")
+                                }
+                            },
+                            supportingText = if (endDate?.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) == true) {
+                                { Text(isoToLocalDisplay(endDate!!), style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)) }
+                            } else null
                         )
                     }
 
@@ -207,6 +301,56 @@ fun MedicationPickerSheet(
                                 Text(s.labelEt, style = MaterialTheme.typography.labelSmall)
                             }
                         }
+                    }
+
+                    SectionLabel("Meeldetuletus")
+                    Row(
+                        modifier          = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text  = "Luba meeldetuletus",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
+                        )
+                        Switch(
+                            checked         = reminderEnabled,
+                            onCheckedChange = { reminderEnabled = it }
+                        )
+                    }
+                    if (reminderEnabled) {
+                        Row(
+                            modifier              = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment     = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value         = reminderTime,
+                                onValueChange = { reminderTime = it },
+                                label         = { Text("Kellaaeg (HH:mm)") },
+                                modifier      = Modifier.weight(1f),
+                                singleLine    = true,
+                                textStyle     = MaterialTheme.typography.bodySmall,
+                                isError       = !reminderTime.matches(Regex("\\d{2}:\\d{2}"))
+                            )
+                            OutlinedTextField(
+                                value         = reminderIntervalDays,
+                                onValueChange = { v -> if (v.all { it.isDigit() } && v.length <= 3) reminderIntervalDays = v },
+                                label         = { Text("Iga N päev") },
+                                modifier      = Modifier.weight(1f),
+                                singleLine    = true,
+                                textStyle     = MaterialTheme.typography.bodySmall,
+                                isError       = reminderIntervalDays.toIntOrNull()?.let { it < 1 } ?: true
+                            )
+                        }
+                        val intervalInt = reminderIntervalDays.toIntOrNull() ?: 1
+                        Text(
+                            text  = if (intervalInt == 1) "Iga päev kell $reminderTime"
+                                    else "Iga $intervalInt päev kell $reminderTime",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        )
                     }
 
                     SectionLabel("Märkmed (valikuline)")
@@ -250,13 +394,19 @@ fun MedicationPickerSheet(
                         Button(
                             onClick = {
                                 if (selectedMedicationId != 0L && startDate.isNotBlank()) {
+                                    val resolvedEndDate = if (isSingleDay) startDate else endDate
                                     val entry = MedicationEntry(
-                                        id           = initialEntry?.id ?: 0L,
-                                        medicationId = selectedMedicationId,
-                                        startDate    = startDate,
-                                        endDate      = endDate,
-                                        status       = status,
-                                        notes        = dosage
+                                        id                   = initialEntry?.id ?: 0L,
+                                        medicationId         = selectedMedicationId,
+                                        startDate            = startDate,
+                                        endDate              = resolvedEndDate,
+                                        status               = status,
+                                        notes                = dosage,
+                                        reminderEnabled      = reminderEnabled,
+                                        reminderIntervalDays = reminderIntervalDays.toIntOrNull()?.coerceAtLeast(1) ?: 1,
+                                        reminderTime         = reminderTime.takeIf {
+                                            it.matches(Regex("\\d{2}:\\d{2}"))
+                                        } ?: "08:00"
                                     )
                                     onSave(entry)
                                 }

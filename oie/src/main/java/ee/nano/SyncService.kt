@@ -226,12 +226,16 @@ class SyncService(
                 dbInstance.collection("marks").document(uid)
                     .collection("medicationEntries").document(entry.id.toString())
                     .set(mapOf(
-                        "medicationId" to entry.medicationId,
-                        "startDate"    to entry.startDate,
-                        "endDate"      to entry.endDate,
-                        "status"       to entry.status.name,
-                        "notes"        to entry.notes,
-                        "createdAt"    to entry.createdAt
+                        "medicationId"        to entry.medicationId,
+                        "startDate"           to entry.startDate,
+                        "endDate"             to entry.endDate,
+                        "status"              to entry.status.name,
+                        "notes"               to entry.notes,
+                        "createdAt"           to entry.createdAt,
+                        "reminderEnabled"     to entry.reminderEnabled,
+                        "reminderIntervalDays" to entry.reminderIntervalDays,
+                        "reminderTime"        to entry.reminderTime,
+                        "targetUid"           to entry.targetUid
                     ))
                     .await()
             } catch (e: Exception) {
@@ -250,6 +254,39 @@ class SyncService(
                     .await()
             } catch (e: Exception) {
                 Log.w(TAG, "MedicationEntry delete failed: ${e.message}")
+            }
+        }
+    }
+
+    fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("marks").document(uid)
+                    .collection("medicationTakenLogs").document(log.id.toString())
+                    .set(mapOf(
+                        "medicationEntryId" to log.medicationEntryId,
+                        "date"              to log.date,
+                        "takenAt"           to log.takenAt,
+                        "takenByUid"        to log.takenByUid
+                    ))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "MedicationTakenLog upload failed: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteMedicationTakenLogRemote(uid: String, logId: Long) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("marks").document(uid)
+                    .collection("medicationTakenLogs").document(logId.toString())
+                    .delete()
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "MedicationTakenLog delete failed: ${e.message}")
             }
         }
     }
@@ -480,13 +517,17 @@ class SyncService(
                 val entries = snap?.documents?.mapNotNull { doc ->
                     try {
                         MedicationEntry(
-                            id           = doc.id.toLongOrNull() ?: 0L,
-                            medicationId = doc.getLong("medicationId") ?: return@mapNotNull null,
-                            startDate    = doc.getString("startDate") ?: return@mapNotNull null,
-                            endDate      = doc.getString("endDate"),
-                            status       = MedicationStatus.valueOf(doc.getString("status") ?: "ACTIVE"),
-                            notes        = doc.getString("notes") ?: "",
-                            createdAt    = doc.getLong("createdAt") ?: 0L
+                            id                   = doc.id.toLongOrNull() ?: 0L,
+                            medicationId         = doc.getLong("medicationId") ?: return@mapNotNull null,
+                            startDate            = doc.getString("startDate") ?: return@mapNotNull null,
+                            endDate              = doc.getString("endDate"),
+                            status               = MedicationStatus.valueOf(doc.getString("status") ?: "ACTIVE"),
+                            notes                = doc.getString("notes") ?: "",
+                            createdAt            = doc.getLong("createdAt") ?: 0L,
+                            reminderEnabled      = doc.getBoolean("reminderEnabled") ?: false,
+                            reminderIntervalDays = doc.getLong("reminderIntervalDays")?.toInt() ?: 1,
+                            reminderTime         = doc.getString("reminderTime") ?: "08:00",
+                            targetUid            = doc.getString("targetUid")
                         )
                     } catch (_: Exception) { null }
                 } ?: emptyList()

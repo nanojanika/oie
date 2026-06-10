@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Õietolm</string>
+    <string name="app_name">Õie</string>
     <string name="loading">Laen andmeid…</string>
     <string name="error_title">Andmete laadimine ebaõnnestus</string>
     <string name="retry">Proovi uuesti</string>
