@@ -27,17 +27,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
@@ -63,10 +58,6 @@ fun CorrelationSectionContent(
     syncViewModel:    SyncViewModel? = null,
     dataViewModel:    AnalysisDataViewModel? = null
 ) {
-    val uiState            by viewModel.uiState.collectAsState()
-    val selectedPreset     by viewModel.selectedPreset.collectAsState()
-    val symptomMarkedDates by viewModel.symptomMarkedDates.collectAsState()
-
     if (syncViewModel != null) {
         val selectedChildUids     by syncViewModel.selectedChildUids.collectAsState()
         val childrenSymptomMarks  by syncViewModel.childrenSymptomMarks.collectAsState()
@@ -89,9 +80,6 @@ fun CorrelationSectionContent(
         dataViewModel?.setShowOwnData(showOwnData)
     }
 
-    var activeSubTabName by rememberSaveable { mutableStateOf(AnalysisSubTab.DATA.name) }
-    val activeSubTab = AnalysisSubTab.valueOf(activeSubTabName)
-    val subTabs = AnalysisSubTab.values()
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -115,43 +103,19 @@ fun CorrelationSectionContent(
             ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
         }
 
-        TabRow(
-            selectedTabIndex = subTabs.indexOf(activeSubTab),
-            containerColor   = MaterialTheme.colorScheme.surface
-        ) {
-            subTabs.forEach { tab ->
-                Tab(
-                    selected = tab == activeSubTab,
-                    onClick  = { activeSubTabName = tab.name },
-                    modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
-                    text     = { Text(tab.labelEt, style = MaterialTheme.typography.labelLarge) }
-                )
-            }
-        }
-
         Box(modifier = Modifier.weight(1f)) {
-            when (activeSubTab) {
-                AnalysisSubTab.CORRELATION -> CorrelationTabContent(
-                    uiState            = uiState,
-                    selectedPreset     = selectedPreset,
-                    symptomMarkedDates = symptomMarkedDates,
-                    onPresetSelect     = { viewModel.selectPreset(it) }
-                )
-                AnalysisSubTab.DATA -> {
-                    if (dataViewModel != null) {
-                        AnalysisDataContent(viewModel = dataViewModel)
-                    } else {
-                        Box(
-                            modifier         = Modifier.fillMaxSize().padding(32.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text  = "Andmete vaade pole saadaval",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                            )
-                        }
-                    }
+            if (dataViewModel != null) {
+                AnalysisDataContent(viewModel = dataViewModel)
+            } else {
+                Box(
+                    modifier         = Modifier.fillMaxSize().padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text  = "Andmete vaade pole saadaval",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                    )
                 }
             }
         }

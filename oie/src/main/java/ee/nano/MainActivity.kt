@@ -28,9 +28,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.InputChip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoGraph
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.LocalFlorist
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -77,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -234,9 +237,14 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     val showMedications      by viewModel.showMedications.collectAsState()
     val medicationPeriods    by viewModel.medicationPeriods.collectAsState()
     val selectedStation      by viewModel.selectedStation.collectAsState()
+    val useCustomRange       by viewModel.useCustomRange.collectAsState()
+    val customStartDate      by viewModel.customStartDate.collectAsState()
+    val customEndDate        by viewModel.customEndDate.collectAsState()
     val selectedChildUids    by syncViewModel.selectedChildUids.collectAsState()
     val childrenSymptomMarks by syncViewModel.childrenSymptomMarks.collectAsState()
     val linkedChildren       by syncViewModel.linkedChildren.collectAsState()
+    val dependents           by syncViewModel.dependents.collectAsState()
+    val selectedDepIds       by syncViewModel.selectedDependentIds.collectAsState()
     val showOwnData          by syncViewModel.showOwnData.collectAsState()
 
     val isLandscape      = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -248,6 +256,23 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                                         ?.map { it.date }?.toSet() ?: emptySet()
         !showOwnData             -> emptySet()
         else                     -> symptomMarked
+    }
+
+    var showStartDatePicker by remember { mutableStateOf(false) }
+    var showEndDatePicker   by remember { mutableStateOf(false) }
+
+    val effectiveStartIso: String = if (useCustomRange && customStartDate != null) {
+        customStartDate!!
+    } else {
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_YEAR, -selectedPreset.days)
+        "%04d-%02d-%02d".format(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
+    }
+    val effectiveEndIso: String = if (useCustomRange && customEndDate != null) {
+        customEndDate!!
+    } else {
+        val cal = Calendar.getInstance()
+        "%04d-%02d-%02d".format(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
     }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -286,28 +311,126 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
             )
         }
 
-        if (linkedChildren.isNotEmpty()) {
+        if (!isLandscape && linkedChildren.isNotEmpty()) {
             ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = if (isLandscape) 8.dp else 16.dp, vertical = if (isLandscape) 0.dp else 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment     = Alignment.CenterVertically
-        ) {
-            if (!isLandscape) {
+        if (isLandscape) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 0.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment     = Alignment.CenterVertically
+            ) {
+                val hasUserChips = linkedChildren.isNotEmpty() || dependents.isNotEmpty()
+                if (hasUserChips) {
+                    val profile  = syncViewModel.profile
+                    val ownLabel = "${profile.avatar} ${profile.nickname.ifBlank { "Minu" }}"
+                    FilterChip(
+                        selected = showOwnData,
+                        onClick  = { syncViewModel.toggleOwnData() },
+                        label    = { Text(ownLabel, style = MaterialTheme.typography.labelMedium) },
+                        colors   = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer,
+                            containerColor         = MaterialTheme.colorScheme.surfaceVariant,
+                            labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
+                    linkedChildren.forEach { child ->
+                        FilterChip(
+                            selected = child.uid in selectedChildUids,
+                            onClick  = { syncViewModel.toggleChildSelection(child.uid) },
+                            label    = {
+                                Text(
+                                    "${child.avatar} ${child.nickname}",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            },
+                            colors   = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = child.color.copy(alpha = 0.20f),
+                                selectedLabelColor     = child.color,
+                                containerColor         = MaterialTheme.colorScheme.surfaceVariant,
+                                labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                    }
+                    dependents.forEach { dep ->
+                        FilterChip(
+                            selected = dep.id in selectedDepIds,
+                            onClick  = { syncViewModel.toggleDependentSelection(dep.id) },
+                            label    = {
+                                Text(
+                                    "${dep.avatar} ${dep.nickname}",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            },
+                            colors   = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = dep.color.copy(alpha = 0.20f),
+                                selectedLabelColor     = dep.color,
+                                containerColor         = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.40f),
+                                labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .height(24.dp)
+                            .width(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
+                }
+
+                FilterChip(
+                    selected = showSymptoms,
+                    onClick  = { viewModel.toggleShowSymptoms() },
+                    label    = { Text("Sümptomid", style = MaterialTheme.typography.labelMedium) },
+                    colors   = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                )
+                FilterChip(
+                    selected = showMedications,
+                    onClick  = { viewModel.toggleShowMedications() },
+                    label    = { Text("💊 Ravimid", style = MaterialTheme.typography.labelMedium) },
+                    colors   = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
+                        selectedLabelColor     = MedicationBlue
+                    )
+                )
+                OieStation.entries.forEach { station ->
+                    FilterChip(
+                        selected = station == selectedStation,
+                        onClick  = { viewModel.setStation(station) },
+                        label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
+                        colors   = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment     = Alignment.CenterVertically
+            ) {
                 DateRangePreset.values().forEach { preset ->
                     FilterChip(
-                        selected = preset == selectedPreset,
+                        selected = !useCustomRange && preset == selectedPreset,
                         onClick  = { viewModel.selectPreset(preset) },
                         label    = {
                             Text(
                                 text       = preset.labelEt,
                                 style      = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (preset == selectedPreset) FontWeight.Bold
+                                fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
                                              else FontWeight.Normal
                             )
                         },
@@ -323,36 +446,97 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                         .width(1.dp)
                         .background(MaterialTheme.colorScheme.outlineVariant)
                 )
-            }
-            FilterChip(
-                selected = showSymptoms,
-                onClick  = { viewModel.toggleShowSymptoms() },
-                label    = { Text("Sümptomid", style = MaterialTheme.typography.labelMedium) },
-                colors   = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
+                InputChip(
+                    selected    = useCustomRange,
+                    onClick     = { showStartDatePicker = true },
+                    label       = {
+                        Text(
+                            text  = isoToShortDisplay(effectiveStartIso),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector        = Icons.Filled.DateRange,
+                            contentDescription = "Alguskuupäev",
+                            modifier           = Modifier.size(14.dp)
+                        )
+                    }
                 )
-            )
-            FilterChip(
-                selected = showMedications,
-                onClick  = { viewModel.toggleShowMedications() },
-                label    = { Text("💊 Ravimid", style = MaterialTheme.typography.labelMedium) },
-                colors   = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
-                    selectedLabelColor     = MedicationBlue
+                InputChip(
+                    selected    = useCustomRange,
+                    onClick     = { showEndDatePicker = true },
+                    label       = {
+                        Text(
+                            text  = isoToShortDisplay(effectiveEndIso),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector        = Icons.Filled.DateRange,
+                            contentDescription = "Lõppkuupäev",
+                            modifier           = Modifier.size(14.dp)
+                        )
+                    }
                 )
-            )
-            OieStation.entries.forEach { station ->
+                Box(
+                    modifier = Modifier
+                        .height(24.dp)
+                        .width(1.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                )
                 FilterChip(
-                    selected = station == selectedStation,
-                    onClick  = { viewModel.setStation(station) },
-                    label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
+                    selected = showSymptoms,
+                    onClick  = { viewModel.toggleShowSymptoms() },
+                    label    = { Text("Sümptomid", style = MaterialTheme.typography.labelMedium) },
                     colors   = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 )
+                FilterChip(
+                    selected = showMedications,
+                    onClick  = { viewModel.toggleShowMedications() },
+                    label    = { Text("💊 Ravimid", style = MaterialTheme.typography.labelMedium) },
+                    colors   = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
+                        selectedLabelColor     = MedicationBlue
+                    )
+                )
+                OieStation.entries.forEach { station ->
+                    FilterChip(
+                        selected = station == selectedStation,
+                        onClick  = { viewModel.setStation(station) },
+                        label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
+                        colors   = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                }
             }
+        }
+
+        if (showStartDatePicker) {
+            DateInputDialog(
+                title      = "Alguskuupäev",
+                initialIso = effectiveStartIso,
+                onConfirm  = { newStart ->
+                    viewModel.setCustomDateRange(newStart, effectiveEndIso)
+                },
+                onDismiss  = { showStartDatePicker = false }
+            )
+        }
+        if (showEndDatePicker) {
+            DateInputDialog(
+                title      = "Lõppkuupäev",
+                initialIso = effectiveEndIso,
+                onConfirm  = { newEnd ->
+                    viewModel.setCustomDateRange(effectiveStartIso, newEnd)
+                },
+                onDismiss  = { showEndDatePicker = false }
+            )
         }
 
         val tabs = ActiveTab.values()

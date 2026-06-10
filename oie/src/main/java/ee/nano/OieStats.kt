@@ -23,8 +23,8 @@ enum class SortMode(val labelEt: String) {
 }
 
 enum class ActiveTab(val labelEt: String) {
-    CURRENT("Praegune"),
-    HISTORY("Ajalugu")
+    CURRENT("Jooned"),
+    HISTORY("Numbrid")
 }
 
 enum class NavSection(val labelEt: String) {

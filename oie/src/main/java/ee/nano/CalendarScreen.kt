@@ -426,10 +426,11 @@ private fun DayCell(
     showOwnData: Boolean = true,
     onClick:     () -> Unit
 ) {
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Box(
         modifier = modifier
-            .aspectRatio(1f)
-            .padding(2.dp)
+            .aspectRatio(if (isLandscape) 1.4f else 1f)
+            .padding(if (isLandscape) 1.dp else 2.dp)
             .clip(RoundedCornerShape(8.dp))
             .then(
                 if (day.isToday) Modifier.border(
@@ -450,6 +451,7 @@ private fun DayCell(
                 Text(
                     text      = day.dayNum.toString(),
                     style     = MaterialTheme.typography.bodySmall,
+                    fontSize  = if (isLandscape) 10.sp else MaterialTheme.typography.bodySmall.fontSize,
                     fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
                     color     = if (day.isToday) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurface
@@ -616,10 +618,11 @@ private fun MedicationDayCell(
     modifier: Modifier = Modifier,
     onClick:  () -> Unit
 ) {
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Box(
         modifier = modifier
-            .aspectRatio(1f)
-            .padding(2.dp)
+            .aspectRatio(if (isLandscape) 1.4f else 1f)
+            .padding(if (isLandscape) 1.dp else 2.dp)
             .clip(RoundedCornerShape(8.dp))
             .then(
                 if (day.isToday) Modifier.border(
@@ -640,6 +643,7 @@ private fun MedicationDayCell(
                 Text(
                     text      = day.dayNum.toString(),
                     style     = MaterialTheme.typography.bodySmall,
+                    fontSize  = if (isLandscape) 10.sp else MaterialTheme.typography.bodySmall.fontSize,
                     fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
                     color     = if (day.isToday) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurface
