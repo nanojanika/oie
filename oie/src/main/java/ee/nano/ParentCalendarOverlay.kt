@@ -10,8 +10,9 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun ParentCalendarOverlay(syncViewModel: SyncViewModel) {
     val linkedChildren by syncViewModel.linkedChildren.collectAsState()
+    val dependents     by syncViewModel.dependents.collectAsState()
 
-    if (linkedChildren.isEmpty()) return
+    if (linkedChildren.isEmpty() && dependents.isEmpty()) return
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         ChildFilterBar(

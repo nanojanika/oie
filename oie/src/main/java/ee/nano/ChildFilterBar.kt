@@ -26,8 +26,10 @@ fun ChildFilterBar(
 ) {
     val linkedChildren by syncViewModel.linkedChildren.collectAsState()
     val selectedUids   by syncViewModel.selectedChildUids.collectAsState()
+    val dependents     by syncViewModel.dependents.collectAsState()
+    val selectedDepIds by syncViewModel.selectedDependentIds.collectAsState()
 
-    if (linkedChildren.isEmpty()) return
+    if (linkedChildren.isEmpty() && dependents.isEmpty()) return
 
     Row(
         modifier = Modifier
@@ -38,10 +40,12 @@ fun ChildFilterBar(
     ) {
         if (showOwnChip) {
             val showOwnData by syncViewModel.showOwnData.collectAsState()
+            val profile = syncViewModel.profile
+            val ownLabel = "${profile.avatar} ${profile.nickname.ifBlank { "Minu" }}"
             FilterChip(
                 selected = showOwnData,
                 onClick  = { syncViewModel.toggleOwnData() },
-                label    = { Text("Minu", style = MaterialTheme.typography.labelMedium) },
+                label    = { Text(ownLabel, style = MaterialTheme.typography.labelMedium) },
                 colors   = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -57,6 +61,15 @@ fun ChildFilterBar(
                 child    = child,
                 selected = selected,
                 onClick  = { syncViewModel.toggleChildSelection(child.uid) }
+            )
+        }
+
+        dependents.forEach { dep ->
+            val selected = dep.id in selectedDepIds
+            DependentChip(
+                dependent = dep,
+                selected  = selected,
+                onClick   = { syncViewModel.toggleDependentSelection(dep.id) }
             )
         }
     }
@@ -82,6 +95,31 @@ private fun ChildChip(
             selectedContainerColor = child.color.copy(alpha = 0.20f),
             selectedLabelColor     = child.color,
             containerColor         = MaterialTheme.colorScheme.surfaceVariant,
+            labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DependentChip(
+    dependent: DependentPerson,
+    selected:  Boolean,
+    onClick:   () -> Unit
+) {
+    FilterChip(
+        selected = selected,
+        onClick  = onClick,
+        label    = {
+            Text(
+                "${dependent.avatar} ${dependent.nickname}",
+                style = MaterialTheme.typography.labelMedium
+            )
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = dependent.color.copy(alpha = 0.20f),
+            selectedLabelColor     = dependent.color,
+            containerColor         = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.40f),
             labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
         )
     )

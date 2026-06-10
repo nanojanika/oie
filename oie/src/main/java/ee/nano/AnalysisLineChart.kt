@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -451,41 +455,53 @@ private fun YAxisLabels(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChartLegend(
     activeSeries:      List<ChartSeries>,
     showSymptoms:      Boolean,
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
 ) {
-    Row(
-        modifier              = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment     = Alignment.CenterVertically
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape    = MaterialTheme.shapes.small,
+        colors   = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
+        )
     ) {
-        activeSeries.forEach { s ->
-            LegendItem(color = s.color, label = s.label)
-        }
-        if (showSymptoms) {
-            LegendItem(
-                color            = SymptomVerticalColor,
-                label            = "✕ Sümptomipäev (kerge)",
-                lineThicknessDp  = 1f
-            )
-            LegendItem(
-                color            = SymptomVerticalColor,
-                label            = "✕ Sümptomipäev (tugev)",
-                lineThicknessDp  = 2.5f
-            )
-        }
-        if (medicationPeriods.isNotEmpty()) {
-            LegendItem(
-                color  = MedicationBlue.copy(alpha = 0.40f),
-                label  = "💊 Ravim",
-                isFill = true
-            )
+        FlowRow(
+            modifier              = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement   = Arrangement.spacedBy(4.dp)
+        ) {
+            activeSeries.forEach { s ->
+                LegendItem(color = s.color, label = s.label, lineThicknessDp = 1.5f)
+            }
+            if (showSymptoms) {
+                LegendItem(
+                    color           = SymptomVerticalColor,
+                    label           = "Sümptomipäev (kerge)",
+                    lineThicknessDp = 1f
+                )
+                LegendItem(
+                    color           = SymptomVerticalColor,
+                    label           = "Sümptomipäev (tugev)",
+                    lineThicknessDp = 2.5f
+                )
+                LegendItem(color = Color(0xFF66BB6A), label = "Kerge (0–3)")
+                LegendItem(color = Color(0xFFFFA726), label = "Mõõdukas (4–6)")
+                LegendItem(color = Color(0xFFE53935), label = "Tugev (7–10)")
+                LegendItem(color = SymptomLineColor,  label = "Kiirmärge", isX = true)
+            }
+            if (medicationPeriods.isNotEmpty()) {
+                LegendItem(
+                    color  = MedicationBlue.copy(alpha = 0.40f),
+                    label  = "💊 Ravim",
+                    isFill = true
+                )
+            }
         }
     }
 }
@@ -496,13 +512,22 @@ private fun LegendItem(
     label:           String,
     dashed:          Boolean = false,
     lineThicknessDp: Float?  = null,
-    isFill:          Boolean = false
+    isFill:          Boolean = false,
+    isX:             Boolean = false
 ) {
     Row(
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         when {
+            isX -> {
+                Text(
+                    text       = "✕",
+                    style      = MaterialTheme.typography.labelMedium,
+                    color      = color,
+                    fontWeight = FontWeight.Bold
+                )
+            }
             lineThicknessDp != null -> {
                 Canvas(modifier = Modifier.size(width = 16.dp, height = 8.dp)) {
                     drawLine(
@@ -524,7 +549,7 @@ private fun LegendItem(
             else -> {
                 Box(
                     modifier = Modifier
-                        .size(8.dp)
+                        .size(10.dp)
                         .clip(CircleShape)
                         .background(color)
                 )
