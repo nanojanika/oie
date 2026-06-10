@@ -155,6 +155,7 @@ fun AppShell() {
 
     val activeSection = NavSection.valueOf(activeSectionName)
     val diarySubTab   = DiarySubTab.valueOf(diarySubTabName)
+    val isLandscape   = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     if (showEditProfile) {
         SetupScreen { updated ->
@@ -166,7 +167,7 @@ fun AppShell() {
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            NavigationBar(modifier = if (isLandscape) Modifier.height(48.dp) else Modifier) {
                 NavSection.values().forEach { section ->
                     val selected = section == activeSection
                     val (filled, outlined) = navIcons(section)
@@ -179,7 +180,7 @@ fun AppShell() {
                                 contentDescription = section.labelEt
                             )
                         },
-                        label = { Text(section.labelEt, style = MaterialTheme.typography.labelSmall) }
+                        label = if (!isLandscape) { { Text(section.labelEt, style = MaterialTheme.typography.labelSmall) } } else null
                     )
                 }
             }
@@ -255,19 +256,35 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
         .fillMaxSize()
         .nestedScroll(scrollBehavior.nestedScrollConnection)) {
 
-        TopAppBar(
-            title  = { Text("Õietolm", fontWeight = FontWeight.Bold) },
-            actions = {
+        if (isLandscape) {
+            Row(
+                modifier              = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Õietolm", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 IconButton(onClick = { viewModel.fetchOieData() }) {
                     Icon(Icons.Default.Refresh, contentDescription = "Uuenda andmeid")
                 }
-            },
-            colors = TopAppBarDefaults.smallTopAppBarColors(
-                containerColor         = MaterialTheme.colorScheme.surface,
-                scrolledContainerColor = MaterialTheme.colorScheme.surfaceVariant
-            ),
-            scrollBehavior = scrollBehavior
-        )
+            }
+        } else {
+            TopAppBar(
+                title  = { Text("Õietolm", fontWeight = FontWeight.Bold) },
+                actions = {
+                    IconButton(onClick = { viewModel.fetchOieData() }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Uuenda andmeid")
+                    }
+                },
+                colors = TopAppBarDefaults.smallTopAppBarColors(
+                    containerColor         = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                ),
+                scrollBehavior = scrollBehavior
+            )
+        }
 
         if (linkedChildren.isNotEmpty()) {
             ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
@@ -277,7 +294,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 2.dp),
+                .padding(horizontal = if (isLandscape) 8.dp else 16.dp, vertical = if (isLandscape) 0.dp else 2.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment     = Alignment.CenterVertically
         ) {
@@ -347,6 +364,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                 Tab(
                     selected = tab == activeTab,
                     onClick  = { viewModel.setTab(tab) },
+                    modifier = if (isLandscape) Modifier.height(36.dp) else Modifier,
                     text     = { Text(tab.labelEt, style = MaterialTheme.typography.labelLarge) }
                 )
             }
@@ -358,10 +376,11 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                 is OieUiState.Error   -> ErrorState(state.message) { viewModel.fetchOieData() }
                 is OieUiState.Success -> when (activeTab) {
                     ActiveTab.CURRENT -> CurrentTab(
-                        state          = state,
-                        selectedPreset = selectedPreset,
-                        markedDates    = effectiveMarkedDates,
-                        station        = selectedStation
+                        state             = state,
+                        selectedPreset    = selectedPreset,
+                        markedDates       = effectiveMarkedDates,
+                        medicationPeriods = if (showMedications) medicationPeriods else emptyList(),
+                        station           = selectedStation
                     )
                         measurements = state.measurements,
                         markedDates  = effectiveMarkedDates
@@ -374,10 +393,11 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
 
 @Composable
 fun CurrentTab(
-    state:          OieUiState.Success,
-    selectedPreset: DateRangePreset,
-    markedDates:    Set<String>   = emptySet(),
-    station:        OieStation = OieStation.DEFAULT
+    state:             OieUiState.Success,
+    selectedPreset:    DateRangePreset,
+    markedDates:       Set<String>   = emptySet(),
+    medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
+    station:           OieStation = OieStation.DEFAULT
 ) {
     LazyColumn(
         modifier            = Modifier.fillMaxSize(),
@@ -393,9 +413,10 @@ fun CurrentTab(
                 .maxByOrNull { it.measured }
             if (latest != null) {
                 OieCard(
-                    measurement = latest,
-                    stats       = state.stats[indicatorId],
-                    markedDates = markedDates
+                    measurement       = latest,
+                    stats             = state.stats[indicatorId],
+                    markedDates       = markedDates,
+                    medicationPeriods = medicationPeriods
                 )
             }
         }

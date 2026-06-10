@@ -1,5 +1,6 @@
 package ee.nano
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,21 +92,34 @@ fun CorrelationSectionContent(
     var activeSubTabName by rememberSaveable { mutableStateOf(AnalysisSubTab.DATA.name) }
     val activeSubTab = AnalysisSubTab.valueOf(activeSubTabName)
     val subTabs = AnalysisSubTab.values()
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     Column(modifier = Modifier.fillMaxSize()) {
 
-        TopAppBar(
-            title = {
-                Text(
-                    text       = "Analüüs",
-                    style      = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+        if (isLandscape) {
+            Row(
+                modifier          = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Analüüs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+        } else {
+            TopAppBar(
+                title = {
+                    Text(
+                        text       = "Analüüs",
+                        style      = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                colors = TopAppBarDefaults.smallTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
                 )
-            },
-            colors = TopAppBarDefaults.smallTopAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface
             )
-        )
+        }
 
         if (syncViewModel != null) {
             ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
@@ -118,6 +133,7 @@ fun CorrelationSectionContent(
                 Tab(
                     selected = tab == activeSubTab,
                     onClick  = { activeSubTabName = tab.name },
+                    modifier = if (isLandscape) Modifier.height(36.dp) else Modifier,
                     text     = { Text(tab.labelEt, style = MaterialTheme.typography.labelLarge) }
                 )
             }
