@@ -1,6 +1,7 @@
 package ee.nano
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -59,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -90,6 +92,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     var filtersExpanded by rememberSaveable { mutableStateOf(false) }
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     LaunchedEffect(Unit) {
         viewModel.csvExportEvent.collect { csv ->
@@ -119,7 +122,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
         Column(
             modifier            = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = if (isLandscape) 8.dp else 16.dp, vertical = if (isLandscape) 2.dp else 4.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             Row(
@@ -666,15 +669,17 @@ private fun DataContentArea(
 
                 uiState.viewMode == AnalysisViewMode.GRAPH -> {
                     val series = buildChartSeries(uiState)
-                    AnalysisLineChart(
-                        series                = series,
-                        markedDates           = if (uiState.showSymptoms) uiState.symptomMarkedDates else emptySet(),
-                        symptomSeverityByDate = if (uiState.showSymptoms) uiState.symptomSeverityByDate else emptyMap(),
-                        zoomLevel             = uiState.zoomLevel,
-                        showSymptoms          = uiState.showSymptoms,
-                        medicationPeriods     = if (uiState.showMedications) uiState.medicationPeriods else emptyList(),
-                        onZoomChange          = onZoomChange
-                    )
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        AnalysisLineChart(
+                            series                = series,
+                            markedDates           = if (uiState.showSymptoms) uiState.symptomMarkedDates else emptySet(),
+                            symptomSeverityByDate = if (uiState.showSymptoms) uiState.symptomSeverityByDate else emptyMap(),
+                            zoomLevel             = uiState.zoomLevel,
+                            showSymptoms          = uiState.showSymptoms,
+                            medicationPeriods     = if (uiState.showMedications) uiState.medicationPeriods else emptyList(),
+                            onZoomChange          = onZoomChange
+                        )
+                    }
                 }
 
                 else -> AnalysisDataTable(uiState = uiState)

@@ -1,5 +1,6 @@
 package ee.nano
 
+import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -138,20 +140,34 @@ fun CalendarSectionContent(
         }
     }
 
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
     Column(modifier = Modifier.fillMaxSize()) {
 
-        TopAppBar(
-            title = {
-                Text(
-                    text       = "Päevik",
-                    style      = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+        if (isLandscape) {
+            Row(
+                modifier          = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Päevik", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+        } else {
+            TopAppBar(
+                title = {
+                    Text(
+                        text       = "Päevik",
+                        style      = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                colors = TopAppBarDefaults.smallTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
                 )
-            },
-            colors = TopAppBarDefaults.smallTopAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface
             )
-        )
+        }
 
         TabRow(
             selectedTabIndex = DiarySubTab.values().indexOf(activeSubTab),
@@ -161,6 +177,7 @@ fun CalendarSectionContent(
                 Tab(
                     selected = tab == activeSubTab,
                     onClick  = { activeSubTab = tab },
+                    modifier = if (isLandscape) Modifier.height(36.dp) else Modifier,
                     text     = { Text(tab.labelEt, style = MaterialTheme.typography.labelLarge) }
                 )
             }
