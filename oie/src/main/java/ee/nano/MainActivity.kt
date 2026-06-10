@@ -167,7 +167,7 @@ fun AppShell() {
 
     Scaffold(
         bottomBar = {
-            NavigationBar(modifier = if (isLandscape) Modifier.height(48.dp) else Modifier) {
+            NavigationBar(modifier = if (isLandscape) Modifier.height(40.dp) else Modifier) {
                 NavSection.values().forEach { section ->
                     val selected = section == activeSection
                     val (filled, outlined) = navIcons(section)
@@ -261,7 +261,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                 modifier              = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
                 verticalAlignment     = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -364,7 +364,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                 Tab(
                     selected = tab == activeTab,
                     onClick  = { viewModel.setTab(tab) },
-                    modifier = if (isLandscape) Modifier.height(36.dp) else Modifier,
+                    modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
                     text     = { Text(tab.labelEt, style = MaterialTheme.typography.labelLarge) }
                 )
             }
@@ -382,8 +382,9 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                         medicationPeriods = if (showMedications) medicationPeriods else emptyList(),
                         station           = selectedStation
                     )
-                        measurements = state.measurements,
-                        markedDates  = effectiveMarkedDates
+                        measurements      = state.measurements,
+                        markedDates       = effectiveMarkedDates,
+                        medicationPeriods = if (showMedications) medicationPeriods else emptyList()
                     )
                 }
             }
@@ -407,17 +408,27 @@ fun CurrentTab(
         item { SeasonBanner(station = station) }
         item { PeriodStatsCard(stats = state.stats, preset = selectedPreset) }
 
-        items(state.sortedIndicatorIds, key = { it }) { indicatorId ->
-            val latest = state.measurements
-                .filter { it.indicator == indicatorId }
-                .maxByOrNull { it.measured }
-            if (latest != null) {
-                OieCard(
-                    measurement       = latest,
-                    stats             = state.stats[indicatorId],
+        if (selectedPreset == DateRangePreset.DAYS_7) {
+            item {
+                WeekOverviewCard(
+                    measurements      = state.measurements,
                     markedDates       = markedDates,
                     medicationPeriods = medicationPeriods
                 )
+            }
+        } else {
+            items(state.sortedIndicatorIds, key = { it }) { indicatorId ->
+                val latest = state.measurements
+                    .filter { it.indicator == indicatorId }
+                    .maxByOrNull { it.measured }
+                if (latest != null) {
+                    OieCard(
+                        measurement       = latest,
+                        stats             = state.stats[indicatorId],
+                        markedDates       = markedDates,
+                        medicationPeriods = medicationPeriods
+                    )
+                }
             }
         }
         item { Spacer(Modifier.height(8.dp)) }
