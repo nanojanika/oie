@@ -44,17 +44,21 @@ fun OieSparkline(
             val firstDate = dataPoints.first().first
             val lastDate  = dataPoints.last().first
             val bandH     = 4.dp.toPx()
+            val distinctMeds = medicationPeriods.distinctBy { it.medicationName }
+            val medIndexMap  = distinctMeds.mapIndexed { i, m -> m.medicationName to i }.toMap()
             medicationPeriods.forEach { period ->
                 val pStart = maxOf(period.startDate, firstDate)
                 val pEnd   = period.endDate?.let { minOf(it, lastDate) } ?: lastDate
                 val startIdx = dataPoints.indexOfFirst { it.first >= pStart }
                 val endIdx   = dataPoints.indexOfLast  { it.first <= pEnd   }
                 if (startIdx < 0 || endIdx < 0 || startIdx > endIdx) return@forEach
-                val xStart = (xOf(startIdx) - stepX / 2f).coerceAtLeast(0f)
-                val xEnd   = (xOf(endIdx)   + stepX / 2f).coerceAtMost(w)
+                val xStart  = (xOf(startIdx) - stepX / 2f).coerceAtLeast(0f)
+                val xEnd    = (xOf(endIdx)   + stepX / 2f).coerceAtMost(w)
+                val medIdx  = medIndexMap[period.medicationName] ?: 0
+                val color   = medicationCategoryColor(period.category)
                 drawRect(
-                    color    = MedicationBlue.copy(alpha = 0.25f),
-                    topLeft  = androidx.compose.ui.geometry.Offset(xStart, h - bandH),
+                    color    = color.copy(alpha = 0.25f),
+                    topLeft  = androidx.compose.ui.geometry.Offset(xStart, h - bandH * (medIdx + 1)),
                     size     = androidx.compose.ui.geometry.Size((xEnd - xStart).coerceAtLeast(0f), bandH)
                 )
             }

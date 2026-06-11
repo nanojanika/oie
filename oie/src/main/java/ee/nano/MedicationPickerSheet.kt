@@ -81,6 +81,23 @@ private fun isoToLocalDisplay(iso: String): String {
     return "${parts[2].trimStart('0')}. $month ${parts[0]}"
 }
 
+private fun isoToEstonianDate(iso: String): String {
+    val parts = iso.split("-")
+    return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
+}
+
+private fun estonianDateToIso(display: String): String? {
+    val parts = display.split(".")
+    if (parts.size != 3) return null
+    val day   = parts[0].toIntOrNull() ?: return null
+    val month = parts[1].toIntOrNull() ?: return null
+    val year  = parts[2].toIntOrNull() ?: return null
+    if (day < 1 || day > 31) return null
+    if (month < 1 || month > 12) return null
+    if (year < 2000 || year > 2100) return null
+    return "%04d-%02d-%02d".format(year, month, day)
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MedicationPickerSheet(
@@ -96,9 +113,9 @@ fun MedicationPickerSheet(
         mutableStateOf(initialEntry?.medicationId ?: medications.firstOrNull()?.id ?: 0L)
     }
     var startDate by remember {
-        mutableStateOf(initialEntry?.startDate ?: initialDate ?: todayIso())
+        mutableStateOf(isoToEstonianDate(initialEntry?.startDate ?: initialDate ?: todayIso()))
     }
-    var endDate by remember { mutableStateOf(initialEntry?.endDate) }
+    var endDate by remember { mutableStateOf(initialEntry?.endDate?.let { isoToEstonianDate(it) }) }
     var status  by remember { mutableStateOf(initialEntry?.status ?: MedicationStatus.ACTIVE) }
     var dosage  by remember { mutableStateOf(initialEntry?.notes ?: "") }
 
@@ -130,10 +147,10 @@ fun MedicationPickerSheet(
     if (showStartDatePicker) {
         DateInputDialog(
             title      = "Alguskuupäev",
-            initialIso = startDate.takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) } ?: todayIso(),
+            initialIso = estonianDateToIso(startDate) ?: todayIso(),
             onConfirm  = { iso ->
-                startDate = iso
-                if (isSingleDay) endDate = iso
+                startDate = isoToEstonianDate(iso)
+                if (isSingleDay) endDate = isoToEstonianDate(iso)
             },
             onDismiss  = { showStartDatePicker = false }
         )
@@ -141,8 +158,8 @@ fun MedicationPickerSheet(
     if (showEndDatePicker) {
         DateInputDialog(
             title      = "Lõppkuupäev",
-            initialIso = endDate?.takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) } ?: todayIso(),
-            onConfirm  = { iso -> endDate = iso },
+            initialIso = endDate?.let { estonianDateToIso(it) } ?: todayIso(),
+            onConfirm  = { iso -> endDate = isoToEstonianDate(iso) },
             onDismiss  = { showEndDatePicker = false }
         )
     }
@@ -233,10 +250,11 @@ fun MedicationPickerSheet(
                                 isSingleDay = on
                                 if (on) {
                                     endDate = startDate
+                                    val isoStart = estonianDateToIso(startDate) ?: ""
                                     status = when {
-                                        startDate < todayIso() -> MedicationStatus.COMPLETED
-                                        startDate > todayIso() -> MedicationStatus.PLANNED
-                                        else                   -> MedicationStatus.ACTIVE
+                                        isoStart < todayIso() -> MedicationStatus.COMPLETED
+                                        isoStart > todayIso() -> MedicationStatus.PLANNED
+                                        else                  -> MedicationStatus.ACTIVE
                                     }
                                 } else {
                                     endDate = null
@@ -251,19 +269,22 @@ fun MedicationPickerSheet(
                             startDate = v
                             if (isSingleDay) endDate = v
                         },
-                        label         = { Text("Algus (yyyy-MM-dd)") },
+                        label         = { Text("Algus (pp.kk.aaaa)") },
                         modifier      = Modifier.fillMaxWidth(),
                         singleLine    = true,
                         textStyle     = MaterialTheme.typography.bodySmall,
-                        isError       = startDate.isNotBlank() && !startDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")),
+                        isError       = startDate.isNotBlank() && !startDate.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}")),
                         trailingIcon  = {
                             IconButton(onClick = { showStartDatePicker = true }) {
                                 Icon(Icons.Default.DateRange, contentDescription = "Vali kuupäev")
                             }
                         },
-                        supportingText = if (startDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) {
-                            { Text(isoToLocalDisplay(startDate), style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)) }
+                        supportingText = if (startDate.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}"))) {
+                            { Text(
+                                estonianDateToIso(startDate)?.let { isoToLocalDisplay(it) } ?: startDate,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                            ) }
                         } else null
                     )
 
@@ -271,19 +292,22 @@ fun MedicationPickerSheet(
                         OutlinedTextField(
                             value         = endDate ?: "",
                             onValueChange = { endDate = it.ifBlank { null } },
-                            label         = { Text("Lõpp (vabatahtlik, yyyy-MM-dd)") },
+                            label         = { Text("Lõpp (vabatahtlik, pp.kk.aaaa)") },
                             modifier      = Modifier.fillMaxWidth(),
                             singleLine    = true,
                             textStyle     = MaterialTheme.typography.bodySmall,
-                            isError       = !endDate.isNullOrBlank() && endDate?.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) == false,
+                            isError       = !endDate.isNullOrBlank() && endDate?.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}")) == false,
                             trailingIcon  = {
                                 IconButton(onClick = { showEndDatePicker = true }) {
                                     Icon(Icons.Default.DateRange, contentDescription = "Vali kuupäev")
                                 }
                             },
-                            supportingText = if (endDate?.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) == true) {
-                                { Text(isoToLocalDisplay(endDate!!), style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)) }
+                            supportingText = if (endDate?.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}")) == true) {
+                                { Text(
+                                    endDate?.let { estonianDateToIso(it)?.let { iso -> isoToLocalDisplay(iso) } } ?: "",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                                ) }
                             } else null
                         )
                     }
@@ -393,13 +417,15 @@ fun MedicationPickerSheet(
                         Spacer(Modifier.weight(1f))
                         Button(
                             onClick = {
-                                if (selectedMedicationId != 0L && startDate.isNotBlank()) {
-                                    val resolvedEndDate = if (isSingleDay) startDate else endDate
+                                val isoStart = estonianDateToIso(startDate)
+                                if (selectedMedicationId != 0L && isoStart != null) {
+                                    val isoEnd = if (isSingleDay) isoStart
+                                                 else endDate?.let { estonianDateToIso(it) }
                                     val entry = MedicationEntry(
                                         id                   = initialEntry?.id ?: 0L,
                                         medicationId         = selectedMedicationId,
-                                        startDate            = startDate,
-                                        endDate              = resolvedEndDate,
+                                        startDate            = isoStart,
+                                        endDate              = isoEnd,
                                         status               = status,
                                         notes                = dosage,
                                         reminderEnabled      = reminderEnabled,

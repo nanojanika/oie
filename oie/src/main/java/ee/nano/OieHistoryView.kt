@@ -210,30 +210,31 @@ private fun IndicatorChip(measurement: OieMeasurement) {
 private fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>) {
     val visible  = medications.take(2)
     val overflow = medications.size - visible.size
-    Surface(
-        shape = RoundedCornerShape(4.dp),
-        color = MedicationBlue.copy(alpha = 0.12f)
+    Row(
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Row(
-            modifier              = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-            verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            visible.forEach { med ->
+        visible.forEach { med ->
+            val color = medicationCategoryColor(med.category)
+            Surface(
+                shape = RoundedCornerShape(4.dp),
+                color = color.copy(alpha = 0.12f)
+            ) {
                 Text(
                     text     = med.category.icon,
                     style    = MaterialTheme.typography.labelSmall,
-                    fontSize = 11.sp
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp)
                 )
             }
-            if (overflow > 0) {
-                Text(
-                    text  = "+$overflow",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MedicationBlue,
-                    fontSize = 10.sp
-                )
-            }
+        }
+        if (overflow > 0) {
+            Text(
+                text     = "+$overflow",
+                style    = MaterialTheme.typography.labelSmall,
+                color    = MedicationGrey,
+                fontSize = 10.sp
+            )
         }
     }
 }

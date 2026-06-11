@@ -60,6 +60,26 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
             else _selectedDependentIds.value + id
     }
 
+    fun selectExclusivePerson(uid: String?) {
+        when {
+            uid == null -> {
+                _selectedChildUids.value   = emptySet()
+                _selectedDependentIds.value = emptySet()
+                _showOwnData.value         = true
+            }
+            linkedChildren.value.any { it.uid == uid } -> {
+                _selectedChildUids.value   = setOf(uid)
+                _selectedDependentIds.value = emptySet()
+                _showOwnData.value         = false
+            }
+            dependents.value.any { it.id == uid } -> {
+                _selectedDependentIds.value = setOf(uid)
+                _selectedChildUids.value   = emptySet()
+                _showOwnData.value         = false
+            }
+        }
+    }
+
     fun createDependent(nickname: String, avatar: String) {
         val parentUid = syncService.currentUid.value ?: return
         syncService.createDependent(parentUid, nickname, avatar)
