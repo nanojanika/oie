@@ -104,11 +104,13 @@ fun SymptomMarkCalendar(
         )
     }
 
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(if (isLandscape) 8.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         when (val state = calendarState) {
@@ -216,7 +218,7 @@ private fun SymptomDayCell(
 
     Box(
         modifier = modifier
-            .aspectRatio(if (isLandscape) 1.4f else 1f)
+            .aspectRatio(if (isLandscape) 2.2f else 1f)
             .padding(if (isLandscape) 1.dp else 2.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(bgColor)
