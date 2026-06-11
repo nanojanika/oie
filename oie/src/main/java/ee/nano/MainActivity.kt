@@ -26,6 +26,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.InputChip
@@ -33,9 +38,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoGraph
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LocalFlorist
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.AutoGraph
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.LocalFlorist
@@ -74,6 +82,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -108,22 +117,14 @@ class MainActivity : ComponentActivity() {
 fun AppRoot() {
     val context      = LocalContext.current
     val profileStore = remember { UserProfileStore(context) }
+    val setupDone    = profileStore.isSetupComplete()
 
-    var setupDone by rememberSaveable { mutableStateOf(profileStore.isSetupComplete()) }
-
-    if (!setupDone) {
-        SetupScreen { profile ->
-            profileStore.save(profile)
-            setupDone = true
-        }
-    } else {
-        AppShell()
-    }
+    AppShell(forceOieTab = !setupDone)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppShell() {
+fun AppShell(forceOieTab: Boolean = false) {
     val oieVm:      OieViewModel         = viewModel()
     val calendarVm:    CalendarViewModel       = viewModel()
     val correlationVm: CorrelationViewModel    = viewModel()
@@ -145,10 +146,14 @@ fun AppShell() {
     val profile      = remember { profileStore.get() }
 
     val (initialSectionName, initialSubTabName) = remember {
-        when (profile.resolvedDefaultTab) {
-            UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY.name  to DiarySubTab.ALLERGY.name
-            UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE.name to DiarySubTab.SYMPTOM.name
-            else                            -> NavSection.DIARY.name  to DiarySubTab.SYMPTOM.name
+        if (forceOieTab) {
+            NavSection.OIE.name to DiarySubTab.SYMPTOM.name
+        } else {
+            when (profile.resolvedDefaultTab) {
+                UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY.name  to DiarySubTab.ALLERGY.name
+                UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE.name to DiarySubTab.SYMPTOM.name
+                else                            -> NavSection.DIARY.name  to DiarySubTab.SYMPTOM.name
+            }
         }
     }
 
@@ -260,6 +265,8 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
 
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showEndDatePicker   by remember { mutableStateOf(false) }
+
+    var filtersExpanded by rememberSaveable { mutableStateOf(true) }
 
     val effectiveStartIso: String = if (useCustomRange && customStartDate != null) {
         customStartDate!!
@@ -414,106 +421,148 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                 }
             }
         } else {
+            val filterSummary = if (useCustomRange) {
+                "${isoToShortDisplay(effectiveStartIso)} – ${isoToShortDisplay(effectiveEndIso)}  •  ${selectedStation.nameEt}"
+            } else {
+                "${selectedPreset.labelEt}  •  ${selectedStation.nameEt}"
+            }
             Row(
-                modifier = Modifier
+                modifier          = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment     = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                DateRangePreset.values().forEach { preset ->
-                    FilterChip(
-                        selected = !useCustomRange && preset == selectedPreset,
-                        onClick  = { viewModel.selectPreset(preset) },
-                        label    = {
+                InputChip(
+                    selected    = filtersExpanded,
+                    onClick     = { filtersExpanded = !filtersExpanded },
+                    label       = {
+                        Text(
+                            text     = filterSummary,
+                            style    = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    leadingIcon  = {
+                        Icon(Icons.Filled.Tune, null, Modifier.size(14.dp))
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector        = if (filtersExpanded) Icons.Filled.ExpandLess
+                                                 else Icons.Filled.ExpandMore,
+                            contentDescription = if (filtersExpanded) "Peida filtrid"
+                                                 else "Näita filtreid",
+                            modifier           = Modifier.size(14.dp)
+                        )
+                    }
+                )
+            }
+            AnimatedVisibility(
+                visible = filtersExpanded,
+                enter   = expandVertically() + fadeIn(),
+                exit    = shrinkVertically() + fadeOut()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment     = Alignment.CenterVertically
+                ) {
+                    DateRangePreset.values().forEach { preset ->
+                        FilterChip(
+                            selected = !useCustomRange && preset == selectedPreset,
+                            onClick  = { viewModel.selectPreset(preset) },
+                            label    = {
+                                Text(
+                                    text       = preset.labelEt,
+                                    style      = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
+                                                 else FontWeight.Normal
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .height(24.dp)
+                            .width(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
+                    InputChip(
+                        selected    = useCustomRange,
+                        onClick     = { showStartDatePicker = true },
+                        label       = {
                             Text(
-                                text       = preset.labelEt,
-                                style      = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
-                                             else FontWeight.Normal
+                                text  = isoToShortDisplay(effectiveStartIso),
+                                style = MaterialTheme.typography.labelMedium
                             )
                         },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                        leadingIcon = {
+                            Icon(
+                                imageVector        = Icons.Filled.DateRange,
+                                contentDescription = "Alguskuupäev",
+                                modifier           = Modifier.size(14.dp)
+                            )
+                        }
                     )
-                }
-                Box(
-                    modifier = Modifier
-                        .height(24.dp)
-                        .width(1.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant)
-                )
-                InputChip(
-                    selected    = useCustomRange,
-                    onClick     = { showStartDatePicker = true },
-                    label       = {
-                        Text(
-                            text  = isoToShortDisplay(effectiveStartIso),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector        = Icons.Filled.DateRange,
-                            contentDescription = "Alguskuupäev",
-                            modifier           = Modifier.size(14.dp)
-                        )
-                    }
-                )
-                InputChip(
-                    selected    = useCustomRange,
-                    onClick     = { showEndDatePicker = true },
-                    label       = {
-                        Text(
-                            text  = isoToShortDisplay(effectiveEndIso),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector        = Icons.Filled.DateRange,
-                            contentDescription = "Lõppkuupäev",
-                            modifier           = Modifier.size(14.dp)
-                        )
-                    }
-                )
-                Box(
-                    modifier = Modifier
-                        .height(24.dp)
-                        .width(1.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant)
-                )
-                FilterChip(
-                    selected = showSymptoms,
-                    onClick  = { viewModel.toggleShowSymptoms() },
-                    label    = { Text("Sümptomid", style = MaterialTheme.typography.labelMedium) },
-                    colors   = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
+                    InputChip(
+                        selected    = useCustomRange,
+                        onClick     = { showEndDatePicker = true },
+                        label       = {
+                            Text(
+                                text  = isoToShortDisplay(effectiveEndIso),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector        = Icons.Filled.DateRange,
+                                contentDescription = "Lõppkuupäev",
+                                modifier           = Modifier.size(14.dp)
+                            )
+                        }
                     )
-                )
-                FilterChip(
-                    selected = showMedications,
-                    onClick  = { viewModel.toggleShowMedications() },
-                    label    = { Text("💊 Ravimid", style = MaterialTheme.typography.labelMedium) },
-                    colors   = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
-                        selectedLabelColor     = MedicationBlue
+                    Box(
+                        modifier = Modifier
+                            .height(24.dp)
+                            .width(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
                     )
-                )
-                OieStation.entries.forEach { station ->
                     FilterChip(
-                        selected = station == selectedStation,
-                        onClick  = { viewModel.setStation(station) },
-                        label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
+                        selected = showSymptoms,
+                        onClick  = { viewModel.toggleShowSymptoms() },
+                        label    = { Text("Sümptomid", style = MaterialTheme.typography.labelMedium) },
                         colors   = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     )
+                    FilterChip(
+                        selected = showMedications,
+                        onClick  = { viewModel.toggleShowMedications() },
+                        label    = { Text("💊 Ravimid", style = MaterialTheme.typography.labelMedium) },
+                        colors   = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
+                            selectedLabelColor     = MedicationBlue
+                        )
+                    )
+                    OieStation.entries.forEach { station ->
+                        FilterChip(
+                            selected = station == selectedStation,
+                            onClick  = { viewModel.setStation(station) },
+                            label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
+                            colors   = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        )
+                    }
                 }
             }
         }
