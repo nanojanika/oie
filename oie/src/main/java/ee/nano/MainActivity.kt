@@ -778,11 +778,12 @@ fun OieCard(
             if (stats != null && stats.dataPoints.size >= 2) {
                 Spacer(Modifier.height(12.dp))
                 OieSparkline(
-                    dataPoints        = stats.dataPoints,
-                    lineColor         = severity.color,
-                    markedDates       = markedDates,
-                    medicationPeriods = medicationPeriods,
-                    modifier          = Modifier.fillMaxWidth().height(52.dp)
+                    dataPoints           = stats.dataPoints,
+                    lineColor            = severity.color,
+                    markedDates          = markedDates,
+                    medicationPeriods    = medicationPeriods,
+                    useSeverityColoring  = true,
+                    modifier             = Modifier.fillMaxWidth().height(52.dp)
                 )
             }
 
