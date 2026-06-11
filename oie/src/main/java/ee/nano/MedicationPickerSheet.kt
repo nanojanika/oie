@@ -59,8 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.activity.compose.BackHandler
 import java.util.Calendar
 
 private fun todayIso(): String {
@@ -197,14 +196,11 @@ fun MedicationPickerSheet(
         )
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties       = DialogProperties(usePlatformDefaultWidth = false)
+    BackHandler(onBack = onDismiss)
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color    = MaterialTheme.colorScheme.background
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color    = MaterialTheme.colorScheme.background
-        ) {
             Column(modifier = Modifier.fillMaxSize()) {
 
                 TopAppBar(
@@ -530,7 +526,6 @@ fun MedicationPickerSheet(
                 }
             }
         }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

@@ -255,92 +255,94 @@ fun CalendarSectionContent(
                     var selectedDateForEntry    by rememberSaveable { mutableStateOf<String?>(null) }
                     val editingEntry = editingEntryId?.let { id -> activeMedicationEntries.firstOrNull { it.id == id } }
 
-                    if (showMedicationPicker) {
-                        MedicationPickerSheet(
-                            medications    = allMedications,
-                            initialEntry   = editingEntry,
-                            initialDate    = selectedDateForEntry,
-                            onSave         = { entry ->
-                                if (editingEntry != null) viewModel.updateMedicationEntry(entry)
-                                else viewModel.insertMedicationEntry(entry)
-                                showMedicationPicker = false
-                                editingEntryId = null
-                                selectedDateForEntry = null
-                            },
-                            onDelete       = { entry ->
-                                viewModel.deleteMedicationEntry(entry)
-                                showMedicationPicker = false
-                                editingEntryId = null
-                            },
-                            onAddCustomMedication = { medication ->
-                                viewModel.insertMedicationRecord(medication)
-                            },
-                            onDismiss      = {
-                                showMedicationPicker = false
-                                editingEntryId = null
-                                selectedDateForEntry = null
-                            }
-                        )
-                    }
-
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        if (syncViewModel != null) {
-                            DiaryPersonSelector(syncViewModel = syncViewModel)
-                        }
-
-                        when (val state = calendarState) {
-                            is CalendarUiState.Loading -> Box(
-                                modifier         = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            if (syncViewModel != null) {
+                                DiaryPersonSelector(syncViewModel = syncViewModel)
                             }
 
-                            is CalendarUiState.Ready -> Column(
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(if (isLandscape) 8.dp else 16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                            when (val state = calendarState) {
+                                is CalendarUiState.Loading -> Box(
+                                    modifier         = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    MedicationCalendarGrid(
-                                        state           = state,
-                                        onPrev          = { viewModel.navigateMonth(-1) },
-                                        onNext          = { viewModel.navigateMonth(1) },
-                                        onDayTap        = { dateStr ->
-                                            selectedDateForEntry = dateStr
-                                            editingEntryId = null
-                                            showMedicationPicker = true
-                                        },
-                                        onMonthSelected = { y, m -> viewModel.navigateToMonth(y, m) }
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    MedicationCalendarLegend()
-                                    Spacer(Modifier.height(8.dp))
-                                     MedicationListSection(
-                                        entries        = activeMedicationEntries,
-                                        medications    = allMedications,
-                                        onEdit         = { entry ->
-                                            editingEntryId = entry.id
-                                            selectedDateForEntry = null
-                                            showMedicationPicker = true
-                                        },
-                                        onDelete       = { viewModel.deleteMedicationEntry(it) },
-                                        onAdd          = {
-                                            editingEntryId = null
-                                            selectedDateForEntry = null
-                                            showMedicationPicker = true
-                                        },
-                                        takenToday     = takenEntryIdsToday,
-                                        onMarkTaken    = { viewModel.markMedicationTakenToday(it) },
-                                        onUnmarkTaken  = { viewModel.unmarkMedicationTakenToday(it) }
-                                    )
-                                    Spacer(Modifier.height(16.dp))
+                                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                                }
+
+                                is CalendarUiState.Ready -> Column(
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(if (isLandscape) 8.dp else 16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        MedicationCalendarGrid(
+                                            state           = state,
+                                            onPrev          = { viewModel.navigateMonth(-1) },
+                                            onNext          = { viewModel.navigateMonth(1) },
+                                            onDayTap        = { dateStr ->
+                                                selectedDateForEntry = dateStr
+                                                editingEntryId = null
+                                                showMedicationPicker = true
+                                            },
+                                            onMonthSelected = { y, m -> viewModel.navigateToMonth(y, m) }
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        MedicationCalendarLegend()
+                                        Spacer(Modifier.height(8.dp))
+                                        MedicationListSection(
+                                            entries        = activeMedicationEntries,
+                                            medications    = allMedications,
+                                            onEdit         = { entry ->
+                                                editingEntryId = entry.id
+                                                selectedDateForEntry = null
+                                                showMedicationPicker = true
+                                            },
+                                            onDelete       = { viewModel.deleteMedicationEntry(it) },
+                                            onAdd          = {
+                                                editingEntryId = null
+                                                selectedDateForEntry = null
+                                                showMedicationPicker = true
+                                            },
+                                            takenToday     = takenEntryIdsToday,
+                                            onMarkTaken    = { viewModel.markMedicationTakenToday(it) },
+                                            onUnmarkTaken  = { viewModel.unmarkMedicationTakenToday(it) }
+                                        )
+                                        Spacer(Modifier.height(16.dp))
+                                    }
                                 }
                             }
+                        }
+
+                        if (showMedicationPicker) {
+                            MedicationPickerSheet(
+                                medications    = allMedications,
+                                initialEntry   = editingEntry,
+                                initialDate    = selectedDateForEntry,
+                                onSave         = { entry ->
+                                    if (editingEntry != null) viewModel.updateMedicationEntry(entry)
+                                    else viewModel.insertMedicationEntry(entry)
+                                    showMedicationPicker = false
+                                    editingEntryId = null
+                                    selectedDateForEntry = null
+                                },
+                                onDelete       = { entry ->
+                                    viewModel.deleteMedicationEntry(entry)
+                                    showMedicationPicker = false
+                                    editingEntryId = null
+                                },
+                                onAddCustomMedication = { medication ->
+                                    viewModel.insertMedicationRecord(medication)
+                                },
+                                onDismiss      = {
+                                    showMedicationPicker = false
+                                    editingEntryId = null
+                                    selectedDateForEntry = null
+                                }
+                            )
                         }
                     }
                 }
