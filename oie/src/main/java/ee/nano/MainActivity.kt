@@ -191,10 +191,7 @@ fun AppShell() {
     ) { innerPadding ->
         Box(modifier = Modifier
             .fillMaxSize()
-            .padding(
-                top = innerPadding.calculateTopPadding(),
-                bottom = innerPadding.calculateBottomPadding()
-            )) {
+            .padding(innerPadding)) {
             when (activeSection) {
                 NavSection.OIE   -> OieSectionContent(oieVm, syncVm)
                 NavSection.DIARY    -> CalendarSectionContent(

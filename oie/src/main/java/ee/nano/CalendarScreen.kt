@@ -250,9 +250,10 @@ fun CalendarSectionContent(
                     val allMedications          by viewModel.allMedications.collectAsState()
                     val activeMedicationEntries by viewModel.activeMedicationEntries.collectAsState()
                     val takenEntryIdsToday      by viewModel.takenEntryIdsToday.collectAsState()
-                    var showMedicationPicker    by remember { mutableStateOf(false) }
-                    var editingEntry            by remember { mutableStateOf<MedicationEntry?>(null) }
-                    var selectedDateForEntry    by remember { mutableStateOf<String?>(null) }
+                    var showMedicationPicker    by rememberSaveable { mutableStateOf(false) }
+                    var editingEntryId          by rememberSaveable { mutableStateOf<Long?>(null) }
+                    var selectedDateForEntry    by rememberSaveable { mutableStateOf<String?>(null) }
+                    val editingEntry = editingEntryId?.let { id -> activeMedicationEntries.firstOrNull { it.id == id } }
 
                     if (showMedicationPicker) {
                         MedicationPickerSheet(
@@ -263,20 +264,20 @@ fun CalendarSectionContent(
                                 if (editingEntry != null) viewModel.updateMedicationEntry(entry)
                                 else viewModel.insertMedicationEntry(entry)
                                 showMedicationPicker = false
-                                editingEntry = null
+                                editingEntryId = null
                                 selectedDateForEntry = null
                             },
                             onDelete       = { entry ->
                                 viewModel.deleteMedicationEntry(entry)
                                 showMedicationPicker = false
-                                editingEntry = null
+                                editingEntryId = null
                             },
                             onAddCustomMedication = { medication ->
                                 viewModel.insertMedicationRecord(medication)
                             },
                             onDismiss      = {
                                 showMedicationPicker = false
-                                editingEntry = null
+                                editingEntryId = null
                                 selectedDateForEntry = null
                             }
                         )
@@ -311,7 +312,7 @@ fun CalendarSectionContent(
                                         onNext          = { viewModel.navigateMonth(1) },
                                         onDayTap        = { dateStr ->
                                             selectedDateForEntry = dateStr
-                                            editingEntry = null
+                                            editingEntryId = null
                                             showMedicationPicker = true
                                         },
                                         onMonthSelected = { y, m -> viewModel.navigateToMonth(y, m) }
@@ -323,13 +324,13 @@ fun CalendarSectionContent(
                                         entries        = activeMedicationEntries,
                                         medications    = allMedications,
                                         onEdit         = { entry ->
-                                            editingEntry = entry
+                                            editingEntryId = entry.id
                                             selectedDateForEntry = null
                                             showMedicationPicker = true
                                         },
                                         onDelete       = { viewModel.deleteMedicationEntry(it) },
                                         onAdd          = {
-                                            editingEntry = null
+                                            editingEntryId = null
                                             selectedDateForEntry = null
                                             showMedicationPicker = true
                                         },
@@ -416,7 +417,7 @@ private fun DayCell(
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Box(
         modifier = modifier
-            .aspectRatio(if (isLandscape) 2.2f else 1f)
+            .aspectRatio(if (isLandscape) 1.8f else 0.85f)
             .padding(if (isLandscape) 1.dp else 2.dp)
             .clip(RoundedCornerShape(8.dp))
             .then(
@@ -615,7 +616,7 @@ private fun MedicationDayCell(
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Box(
         modifier = modifier
-            .aspectRatio(if (isLandscape) 2.2f else 1f)
+            .aspectRatio(if (isLandscape) 1.8f else 0.85f)
             .padding(if (isLandscape) 1.dp else 2.dp)
             .clip(RoundedCornerShape(8.dp))
             .then(
