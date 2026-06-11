@@ -243,38 +243,71 @@ fun SettingsSectionContent(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape    = MaterialTheme.shapes.large,
-                colors   = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                )
-            ) {
-                Row(
-                    modifier              = Modifier.padding(16.dp),
-                    verticalAlignment     = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+            if (profile.nickname.isBlank()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape    = MaterialTheme.shapes.large,
+                    colors   = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    )
                 ) {
-                    Text(profile.avatar, fontSize = 48.sp)
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier              = Modifier.padding(16.dp),
+                        verticalArrangement   = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
-                            text       = profile.nickname.ifBlank { "Nimetu" },
+                            text       = "Seadista profiil",
                             style      = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color      = MaterialTheme.colorScheme.onPrimaryContainer
+                            color      = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
-                            text  = if (profile.isParent) "Vanem" else "Laps",
+                            text  = "Lisa nimi ja avatar, et jälgida sümptomeid ning sünkroonida andmeid.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.70f)
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f)
                         )
+                        Button(
+                            onClick  = onEditProfile,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Seadista")
+                        }
                     }
-                    IconButton(onClick = onEditProfile) {
-                        Icon(
-                            Icons.Default.Edit,
-                            contentDescription = "Muuda profiili",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                }
+            } else {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape    = MaterialTheme.shapes.large,
+                    colors   = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    )
+                ) {
+                    Row(
+                        modifier              = Modifier.padding(16.dp),
+                        verticalAlignment     = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Text(profile.avatar, fontSize = 48.sp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text       = profile.nickname,
+                                style      = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color      = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text  = if (profile.isParent) "Vanem" else "Laps",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.70f)
+                            )
+                        }
+                        IconButton(onClick = onEditProfile) {
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = "Muuda profiili",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                     }
                 }
             }
