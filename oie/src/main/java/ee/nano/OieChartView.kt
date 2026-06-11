@@ -20,9 +20,10 @@ private val SymptomOverlayColor = Color(0xFFE53935)
 fun OieSparkline(
     dataPoints:         List<Pair<String, Float>>,
     lineColor:          Color,
-    markedDates:        Set<String>                = emptySet(),
-    medicationPeriods:  List<MedicationPeriodDisplay> = emptyList(),
-    modifier:           Modifier                   = Modifier
+    markedDates:         Set<String>                = emptySet(),
+    medicationPeriods:   List<MedicationPeriodDisplay> = emptyList(),
+    useSeverityColoring: Boolean                    = true,
+    modifier:            Modifier                   = Modifier
         .fillMaxWidth()
         .height(56.dp)
 ) {
@@ -136,47 +137,79 @@ fun OieSparkline(
             }
         }
 
-        val fillPath = Path().apply {
-            dataPoints.forEachIndexed { i, (_, v) ->
-                val x = xOf(i); val y = yOf(v)
-                if (i == 0) moveTo(x, y) else lineTo(x, y)
+        if (useSeverityColoring) {
+            for (i in 0 until count - 1) {
+                val (_, v1) = dataPoints[i]
+                val (_, v2) = dataPoints[i + 1]
+                val x1 = xOf(i);     val y1 = yOf(v1)
+                val x2 = xOf(i + 1); val y2 = yOf(v2)
+                val segFill = Path().apply {
+                    moveTo(x1, y1); lineTo(x2, y2); lineTo(x2, h); lineTo(x1, h); close()
+                }
+                drawPath(segFill, color = severityColorForSegment(v1, v2).copy(alpha = 0.13f))
             }
-            lineTo(xOf(count - 1), h)
-            lineTo(xOf(0), h)
-            close()
-        }
-        drawPath(fillPath, color = lineColor.copy(alpha = 0.15f))
-
-        val linePath = Path().apply {
-            dataPoints.forEachIndexed { i, (_, v) ->
-                val x = xOf(i); val y = yOf(v)
-                if (i == 0) moveTo(x, y) else lineTo(x, y)
+        } else {
+            val fillPath = Path().apply {
+                dataPoints.forEachIndexed { i, (_, v) ->
+                    val x = xOf(i); val y = yOf(v)
+                    if (i == 0) moveTo(x, y) else lineTo(x, y)
+                }
+                lineTo(xOf(count - 1), h)
+                lineTo(xOf(0), h)
+                close()
             }
+            drawPath(fillPath, color = lineColor.copy(alpha = 0.15f))
         }
-        drawPath(
-            path  = linePath,
-            color = lineColor,
-            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
 
-        val peakIndex = dataPoints.indices.maxByOrNull { dataPoints[it].second } ?: 0
-        val (_, peakV) = dataPoints[peakIndex]
+        if (useSeverityColoring) {
+            for (i in 0 until count - 1) {
+                val (_, v1) = dataPoints[i]
+                val (_, v2) = dataPoints[i + 1]
+                drawLine(
+                    color       = severityColorForSegment(v1, v2),
+                    start       = Offset(xOf(i), yOf(v1)),
+                    end         = Offset(xOf(i + 1), yOf(v2)),
+                    strokeWidth = 2.dp.toPx(),
+                    cap         = StrokeCap.Round
+                )
+            }
+        } else {
+            val linePath = Path().apply {
+                dataPoints.forEachIndexed { i, (_, v) ->
+                    val x = xOf(i); val y = yOf(v)
+                    if (i == 0) moveTo(x, y) else lineTo(x, y)
+                }
+            }
+            drawPath(
+                path  = linePath,
+                color = lineColor,
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+        }
+
+        val peakIndex    = dataPoints.indices.maxByOrNull { dataPoints[it].second } ?: 0
+        val (_, peakV)   = dataPoints[peakIndex]
+        val peakDotColor = if (useSeverityColoring) OieSeverity.fromValue(peakV.toString()).color else lineColor
         drawCircle(
-            color  = lineColor,
+            color  = peakDotColor,
             radius = 3.5.dp.toPx(),
             center = Offset(xOf(peakIndex), yOf(peakV))
         )
 
-        val lastIndex = count - 1
-        val (_, lastV) = dataPoints[lastIndex]
+        val lastIndex    = count - 1
+        val (_, lastV)   = dataPoints[lastIndex]
+        val lastDotColor = if (useSeverityColoring) OieSeverity.fromValue(lastV.toString()).color else lineColor
         drawCircle(
-            color  = lineColor,
+            color  = lastDotColor,
             radius = 3.dp.toPx(),
             center = Offset(xOf(lastIndex), yOf(lastV)),
-        style  = Stroke(width = 1.5.dp.toPx())
-    )
+            style  = Stroke(width = 1.5.dp.toPx())
+        )
     }
 }
+
+private fun severityColorForSegment(v1: Float, v2: Float): Color =
+    OieSeverity.fromValue(maxOf(v1, v2).toString()).color
 
 private fun daysBetween(isoA: String, isoB: String): Int {
     fun toJdn(iso: String): Int {

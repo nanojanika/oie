@@ -196,6 +196,37 @@ fun AnalysisLineChart(
                             }
                         }
 
+                        val severityBands = listOf(
+                            Triple(0f,   10f,            SeverityLow.copy(alpha = 0.04f)),
+                            Triple(10f,  30f,            SeverityModerate.copy(alpha = 0.06f)),
+                            Triple(30f,  100f,           SeverityHigh.copy(alpha = 0.06f)),
+                            Triple(100f, Float.MAX_VALUE, SeverityVeryHigh.copy(alpha = 0.06f))
+                        )
+                        severityBands.forEach { (bandLow, bandHigh, bandColor) ->
+                            val clampedHigh = minOf(bandHigh, maxValue)
+                            val clampedLow  = maxOf(bandLow, 0f)
+                            if (clampedHigh <= clampedLow) return@forEach
+                            val topY    = yOf(clampedHigh)
+                            val bottomY = yOf(clampedLow)
+                            drawRect(
+                                color   = bandColor,
+                                topLeft = Offset(0f, topY),
+                                size    = Size(w, (bottomY - topY).coerceAtLeast(0f))
+                            )
+                        }
+                        val thresholdDash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
+                        listOf(10f, 30f, 100f).forEach { tv ->
+                            if (tv <= maxValue) {
+                                drawLine(
+                                    color       = Color.Gray.copy(alpha = 0.25f),
+                                    start       = Offset(0f, yOf(tv)),
+                                    end         = Offset(w, yOf(tv)),
+                                    strokeWidth = 0.5.dp.toPx(),
+                                    pathEffect  = thresholdDash
+                                )
+                            }
+                        }
+
                         if (showSymptoms && markedDates.isNotEmpty()) {
                             allDates.forEachIndexed { i, date ->
                                 if (date in markedDates) {
@@ -279,6 +310,15 @@ fun AnalysisLineChart(
                                 radius = 3.5.dp.toPx(),
                                 center = Offset(peak.first, peak.second)
                             )
+
+                            allDates.forEachIndexed severityDots@{ i, date ->
+                                val v = valueMap[date] ?: return@severityDots
+                                drawCircle(
+                                    color  = OieSeverity.fromValue(v.toString()).color,
+                                    radius = 2.5.dp.toPx(),
+                                    center = Offset(xOf(i), yOf(v))
+                                )
+                            }
                         }
 
                         if (showSymptoms && markedDates.isNotEmpty()) {
@@ -473,6 +513,10 @@ private fun ChartLegend(
             activeSeries.forEach { s ->
                 LegendItem(color = s.color, label = s.label, lineThicknessDp = 1.5f)
             }
+            LegendItem(color = SeverityLow,      label = "Madal (0-10)")
+            LegendItem(color = SeverityModerate, label = "Mõõdukas (10-30)")
+            LegendItem(color = SeverityHigh,     label = "Kõrge (30-100)")
+            LegendItem(color = SeverityVeryHigh, label = "Väga kõrge (>100)")
             if (showSymptoms) {
                 LegendItem(
                     color           = SymptomVerticalColor,
