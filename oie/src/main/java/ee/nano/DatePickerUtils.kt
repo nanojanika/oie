@@ -104,7 +104,7 @@ fun utcMillisToIso(millis: Long): String {
 }
 
 private val ESTONIAN_MONTHS_SHORT = listOf(
-    "jaan", "veeb", "mar", "apr", "mai", "juun",
+    "jaan", "veeb", "mär", "apr", "mai", "juun",
     "juul", "aug", "sept", "okt", "nov", "dets"
 )
 
