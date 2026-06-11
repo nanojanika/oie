@@ -218,7 +218,7 @@ private fun SymptomDayCell(
 
     Box(
         modifier = modifier
-            .aspectRatio(if (isLandscape) 2.2f else 1f)
+            .aspectRatio(if (isLandscape) 1.8f else 0.85f)
             .padding(if (isLandscape) 1.dp else 2.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(bgColor)

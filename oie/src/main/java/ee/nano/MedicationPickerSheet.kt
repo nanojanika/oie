@@ -46,8 +46,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -109,32 +112,52 @@ fun MedicationPickerSheet(
     onAddCustomMedication: (MedicationRecord) -> Unit,
     onDismiss:            () -> Unit
 ) {
-    var selectedMedicationId by remember {
+    var selectedMedicationId by rememberSaveable {
         mutableStateOf(initialEntry?.medicationId ?: medications.firstOrNull()?.id ?: 0L)
     }
-    var startDate by remember {
+    var startDate by rememberSaveable {
         mutableStateOf(isoToEstonianDate(initialEntry?.startDate ?: initialDate ?: todayIso()))
     }
-    var endDate by remember { mutableStateOf(initialEntry?.endDate?.let { isoToEstonianDate(it) }) }
-    var status  by remember { mutableStateOf(initialEntry?.status ?: MedicationStatus.ACTIVE) }
-    var dosage  by remember { mutableStateOf(initialEntry?.notes ?: "") }
+    var endDate by rememberSaveable { mutableStateOf(initialEntry?.endDate?.let { isoToEstonianDate(it) }) }
+    var status  by rememberSaveable(
+        saver = Saver(
+            save    = { state: MutableState<MedicationStatus> -> state.value.name },
+            restore = { name: String -> mutableStateOf(MedicationStatus.valueOf(name)) }
+        )
+    ) { mutableStateOf(initialEntry?.status ?: MedicationStatus.ACTIVE) }
+    var dosage  by rememberSaveable { mutableStateOf(initialEntry?.notes ?: "") }
 
-    var showCustomMedicationDialog by remember { mutableStateOf(false) }
-    var isSingleDay by remember {
+    var showCustomMedicationDialog by rememberSaveable { mutableStateOf(false) }
+    var isSingleDay by rememberSaveable {
         mutableStateOf(
             initialEntry != null &&
             initialEntry.endDate != null &&
             initialEntry.startDate == initialEntry.endDate
         )
     }
-    var showStartDatePicker  by remember { mutableStateOf(false) }
-    var showEndDatePicker    by remember { mutableStateOf(false) }
+    var showStartDatePicker  by rememberSaveable { mutableStateOf(false) }
+    var showEndDatePicker    by rememberSaveable { mutableStateOf(false) }
 
-    var reminderEnabled      by remember { mutableStateOf(initialEntry?.reminderEnabled ?: false) }
-    var reminderTime         by remember { mutableStateOf(initialEntry?.reminderTime ?: "08:00") }
-    var reminderIntervalDays by remember { mutableStateOf((initialEntry?.reminderIntervalDays ?: 1).toString()) }
-    var reminderType         by remember { mutableStateOf(initialEntry?.reminderType ?: ReminderType.DAYS) }
-    var reminderWeekdays     by remember {
+    var reminderEnabled      by rememberSaveable { mutableStateOf(initialEntry?.reminderEnabled ?: false) }
+    var reminderTime         by rememberSaveable { mutableStateOf(initialEntry?.reminderTime ?: "08:00") }
+    var reminderIntervalDays by rememberSaveable { mutableStateOf((initialEntry?.reminderIntervalDays ?: 1).toString()) }
+    var reminderType         by rememberSaveable(
+        saver = Saver(
+            save    = { state: MutableState<ReminderType> -> state.value.name },
+            restore = { name: String -> mutableStateOf(ReminderType.valueOf(name)) }
+        )
+    ) { mutableStateOf(initialEntry?.reminderType ?: ReminderType.DAYS) }
+    var reminderWeekdays     by rememberSaveable(
+        saver = Saver(
+            save    = { state: MutableState<Set<Int>> -> state.value.sorted().joinToString(",") },
+            restore = { s: String ->
+                mutableStateOf(
+                    if (s.isEmpty()) emptySet()
+                    else s.split(",").mapNotNull { it.toIntOrNull() }.toSet()
+                )
+            }
+        )
+    ) {
         mutableStateOf(
             initialEntry?.reminderWeekdays
                 ?.split(",")
@@ -409,7 +432,8 @@ fun MedicationPickerSheet(
                                         },
                                         label    = {
                                             Text(label, style = MaterialTheme.typography.labelSmall)
-                                        }
+                                        },
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
                             }
