@@ -496,11 +496,14 @@ private fun ChartLegend(
                 LegendItem(color = SymptomLineColor,  label = "Kiirmärge", isX = true)
             }
             if (medicationPeriods.isNotEmpty()) {
-                LegendItem(
-                    color  = MedicationBlue.copy(alpha = 0.40f),
-                    label  = "💊 Ravim",
-                    isFill = true
-                )
+                medicationPeriods.distinctBy { it.medicationName }.forEach { med ->
+                    val color = medicationCategoryColor(med.category)
+                    LegendItem(
+                        color  = color.copy(alpha = 0.40f),
+                        label  = "💊 ${med.medicationName}",
+                        isFill = true
+                    )
+                }
             }
         }
     }

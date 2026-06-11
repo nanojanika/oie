@@ -828,16 +828,41 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
                         padding  = cellPadding
                     )
                     if (uiState.showMedications) {
-                        val medNames = uiState.medicationPeriods
-                            .filter { it.coversDate(date) }
-                            .joinToString(", ") { it.medicationName }
-                        StickyCell(
-                            text     = medNames.ifEmpty { "–" },
-                            width    = dataCellWidth * 1.5f,
-                            fontSize = cellFontSize,
-                            padding  = cellPadding,
-                            color    = if (medNames.isNotEmpty()) MedicationBlue.copy(alpha = 0.85f) else null
-                        )
+                        val activeMeds = uiState.medicationPeriods.filter { it.coversDate(date) }
+                        Box(
+                            modifier         = Modifier
+                                .padding(horizontal = cellPadding, vertical = cellPadding / 2)
+                                .width(dataCellWidth * 1.5f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (activeMeds.isEmpty()) {
+                                Text(
+                                    text      = "–",
+                                    style     = MaterialTheme.typography.bodySmall,
+                                    fontSize  = cellFontSize,
+                                    color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
+                                    textAlign = TextAlign.Center
+                                )
+                            } else {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    activeMeds.forEach { med ->
+                                        val medColor = medicationCategoryColor(med.category)
+                                        Text(
+                                            text      = med.medicationName,
+                                            style     = MaterialTheme.typography.bodySmall,
+                                            fontSize  = cellFontSize,
+                                            color     = medColor.copy(alpha = 0.85f),
+                                            maxLines  = 1,
+                                            overflow  = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

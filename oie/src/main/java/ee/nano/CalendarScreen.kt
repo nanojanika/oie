@@ -191,11 +191,7 @@ fun CalendarSectionContent(
                 DiarySubTab.SYMPTOM -> {
                     Column(modifier = Modifier.fillMaxSize()) {
                         if (syncViewModel != null) {
-                            val linkedChildren by syncViewModel.linkedChildren.collectAsState()
-                            val dependents     by syncViewModel.dependents.collectAsState()
-                            if (linkedChildren.isNotEmpty() || dependents.isNotEmpty()) {
-                                ParentCalendarOverlay(syncViewModel = syncViewModel)
-                            }
+                            DiaryPersonSelector(syncViewModel = syncViewModel)
                         }
                         SymptomMarkCalendar(
                             viewModel        = viewModel,
@@ -232,11 +228,7 @@ fun CalendarSectionContent(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             if (syncViewModel != null) {
-                                val linkedChildren by syncViewModel.linkedChildren.collectAsState()
-                                val dependents     by syncViewModel.dependents.collectAsState()
-                                if (linkedChildren.isNotEmpty() || dependents.isNotEmpty()) {
-                                    ParentCalendarOverlay(syncViewModel = syncViewModel)
-                                }
+                                DiaryPersonSelector(syncViewModel = syncViewModel)
                             }
 
                             CalendarGrid(
@@ -292,11 +284,7 @@ fun CalendarSectionContent(
 
                     Column(modifier = Modifier.fillMaxSize()) {
                         if (syncViewModel != null) {
-                            val linkedChildren by syncViewModel.linkedChildren.collectAsState()
-                            val dependents     by syncViewModel.dependents.collectAsState()
-                            if (linkedChildren.isNotEmpty() || dependents.isNotEmpty()) {
-                                ParentCalendarOverlay(syncViewModel = syncViewModel)
-                            }
+                            DiaryPersonSelector(syncViewModel = syncViewModel)
                         }
 
                         when (val state = calendarState) {
@@ -648,6 +636,11 @@ private fun MedicationDayCell(
     }
 }
 
+private fun isoToEstonianDate(iso: String): String {
+    val parts = iso.split("-")
+    return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
+}
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun MedicationListSection(
@@ -726,8 +719,8 @@ fun MedicationListSection(
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)
                             )
                             val dateRange = buildString {
-                                append(entry.startDate)
-                                if (entry.endDate != null) append(" – ${entry.endDate}")
+                                append(isoToEstonianDate(entry.startDate))
+                                if (entry.endDate != null) append(" – ${isoToEstonianDate(entry.endDate)}")
                                 else if (entry.status == MedicationStatus.ACTIVE) append(" –")
                             }
                             Text(
