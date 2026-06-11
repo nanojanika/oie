@@ -21,6 +21,10 @@ class DiaryConverters {
 
     @TypeConverter fun medicationStatusToString(v: MedicationStatus): String = v.name
     @TypeConverter fun stringToMedicationStatus(v: String): MedicationStatus = MedicationStatus.valueOf(v)
+
+    @TypeConverter fun reminderTypeToString(v: ReminderType): String = v.name
+    @TypeConverter fun stringToReminderType(v: String): ReminderType =
+        ReminderType.entries.firstOrNull { it.name == v } ?: ReminderType.DAYS
 }
 
 @Database(
@@ -36,7 +40,7 @@ class DiaryConverters {
         MedicationEntry::class,
         MedicationTakenLog::class
     ],
-    version   = 5,
+    version   = 6,
     exportSchema = false
 )
 @TypeConverters(DiaryConverters::class)
@@ -58,10 +62,17 @@ abstract class DiaryDatabase : RoomDatabase() {
                 DiaryDatabase::class.java,
                 "oie_diary.db"
             )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .addCallback(PrepopulateCallback())
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE medication_entries ADD COLUMN reminder_type TEXT NOT NULL DEFAULT 'DAYS'")
+                db.execSQL("ALTER TABLE medication_entries ADD COLUMN reminder_weekdays TEXT NOT NULL DEFAULT ''")
+            }
+        }
 
         val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {

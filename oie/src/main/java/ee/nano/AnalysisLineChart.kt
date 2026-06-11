@@ -173,13 +173,7 @@ fun AnalysisLineChart(
                             val firstDate = allDates.first()
                             val lastDate  = allDates.last()
                             medicationPeriods.forEach { period ->
-                                val bandColor = when (period.category) {
-                                    MedicationCategory.ANTIHISTAMINE  -> MedicationBlue
-                                    MedicationCategory.NASAL_SPRAY    -> MedicationTeal
-                                    MedicationCategory.EYE_DROPS      -> MedicationPurple
-                                    MedicationCategory.CORTICOSTEROID -> MedicationAmber
-                                    else                              -> MedicationGrey
-                                }
+                                val bandColor = medicationCategoryColor(period.category, period.medicationName)
                                 val pStart = maxOf(period.startDate, firstDate)
                                 val pEnd   = period.endDate?.let { minOf(it, lastDate) } ?: lastDate
 
@@ -497,7 +491,7 @@ private fun ChartLegend(
             }
             if (medicationPeriods.isNotEmpty()) {
                 medicationPeriods.distinctBy { it.medicationName }.forEach { med ->
-                    val color = medicationCategoryColor(med.category)
+                    val color = medicationCategoryColor(med.category, med.medicationName)
                     LegendItem(
                         color  = color.copy(alpha = 0.40f),
                         label  = "💊 ${med.medicationName}",

@@ -17,21 +17,36 @@ object MedicationReminderScheduler {
 
     fun scheduleReminder(context: Context, entry: MedicationEntry, medicationName: String) {
         if (!entry.reminderEnabled) return
-        val timeParts  = entry.reminderTime.split(":")
-        val hour       = timeParts.getOrNull(0)?.toIntOrNull() ?: 8
-        val minute     = timeParts.getOrNull(1)?.toIntOrNull() ?: 0
+        val timeParts = entry.reminderTime.split(":")
+        val hour      = timeParts.getOrNull(0)?.toIntOrNull() ?: 8
+        val minute    = timeParts.getOrNull(1)?.toIntOrNull() ?: 0
+        val now       = System.currentTimeMillis()
 
-        val trigger = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE,      minute)
-            set(Calendar.SECOND,      0)
-            set(Calendar.MILLISECOND, 0)
-            if (timeInMillis <= System.currentTimeMillis()) {
-                add(Calendar.DAY_OF_YEAR, 1)
+        val trigger: Long = when (entry.reminderType) {
+            ReminderType.DAYS, ReminderType.WEEKLY -> {
+                Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, hour)
+                    set(Calendar.MINUTE,      minute)
+                    set(Calendar.SECOND,      0)
+                    set(Calendar.MILLISECOND, 0)
+                    if (timeInMillis <= now) add(Calendar.DAY_OF_YEAR, 1)
+                }.timeInMillis
+            }
+            ReminderType.MONTHLY -> {
+                Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, hour)
+                    set(Calendar.MINUTE,      minute)
+                    set(Calendar.SECOND,      0)
+                    set(Calendar.MILLISECOND, 0)
+                    if (timeInMillis <= now) add(Calendar.MONTH, 1)
+                }.timeInMillis
+            }
+            ReminderType.WEEKDAYS -> {
+                nextWeekdayTrigger(entry.reminderWeekdays, hour, minute, fromMillis = now)
             }
         }
 
-        setAlarm(context, entry, medicationName, trigger.timeInMillis)
+        setAlarm(context, entry, medicationName, trigger)
     }
 
     fun scheduleNextReminder(
@@ -41,9 +56,65 @@ object MedicationReminderScheduler {
         prevTriggerMillis: Long = System.currentTimeMillis()
     ) {
         if (!entry.reminderEnabled) return
-        val intervalMillis = entry.reminderIntervalDays.toLong() * 24 * 60 * 60 * 1000L
-        val nextTrigger    = prevTriggerMillis + intervalMillis
+
+        val nextTrigger: Long = when (entry.reminderType) {
+            ReminderType.DAYS -> {
+                val intervalMillis = entry.reminderIntervalDays.toLong() * 24 * 60 * 60 * 1000L
+                prevTriggerMillis + intervalMillis
+            }
+            ReminderType.WEEKLY -> {
+                prevTriggerMillis + 7L * 24 * 60 * 60 * 1000L
+            }
+            ReminderType.MONTHLY -> {
+                Calendar.getInstance().apply {
+                    timeInMillis = prevTriggerMillis
+                    add(Calendar.MONTH, 1)
+                }.timeInMillis
+            }
+            ReminderType.WEEKDAYS -> {
+                val timeParts = entry.reminderTime.split(":")
+                val hour      = timeParts.getOrNull(0)?.toIntOrNull() ?: 8
+                val minute    = timeParts.getOrNull(1)?.toIntOrNull() ?: 0
+                nextWeekdayTrigger(entry.reminderWeekdays, hour, minute, fromMillis = prevTriggerMillis + 60_000L)
+            }
+        }
+
         setAlarm(context, entry, medicationName, nextTrigger)
+    }
+
+    private fun nextWeekdayTrigger(
+        weekdaysStr: String,
+        hour:        Int,
+        minute:      Int,
+        fromMillis:  Long
+    ): Long {
+        val days = weekdaysStr.split(",").mapNotNull { it.trim().toIntOrNull() }
+            .filter { it in 1..7 }
+        if (days.isEmpty()) {
+            return Calendar.getInstance().apply {
+                timeInMillis = fromMillis
+                add(Calendar.DAY_OF_YEAR, 1)
+                set(Calendar.HOUR_OF_DAY, hour)
+                set(Calendar.MINUTE,      minute)
+                set(Calendar.SECOND,      0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        }
+        val candidate = Calendar.getInstance().apply {
+            timeInMillis = fromMillis
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE,      minute)
+            set(Calendar.SECOND,      0)
+            set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= fromMillis) add(Calendar.DAY_OF_YEAR, 1)
+        }
+        repeat(7) {
+            val calDow = candidate.get(Calendar.DAY_OF_WEEK)
+            val isoDow = if (calDow == Calendar.SUNDAY) 7 else calDow - 1
+            if (isoDow in days) return candidate.timeInMillis
+            candidate.add(Calendar.DAY_OF_YEAR, 1)
+        }
+        return candidate.timeInMillis
     }
 
     private fun setAlarm(

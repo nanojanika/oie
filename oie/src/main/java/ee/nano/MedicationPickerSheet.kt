@@ -133,6 +133,16 @@ fun MedicationPickerSheet(
     var reminderEnabled      by remember { mutableStateOf(initialEntry?.reminderEnabled ?: false) }
     var reminderTime         by remember { mutableStateOf(initialEntry?.reminderTime ?: "08:00") }
     var reminderIntervalDays by remember { mutableStateOf((initialEntry?.reminderIntervalDays ?: 1).toString()) }
+    var reminderType         by remember { mutableStateOf(initialEntry?.reminderType ?: ReminderType.DAYS) }
+    var reminderWeekdays     by remember {
+        mutableStateOf(
+            initialEntry?.reminderWeekdays
+                ?.split(",")
+                ?.mapNotNull { it.trim().toIntOrNull() }
+                ?.toSet()
+                ?: emptySet()
+        )
+    }
 
     if (showCustomMedicationDialog) {
         AddCustomMedicationDialog(
@@ -214,8 +224,8 @@ fun MedicationPickerSheet(
                                     )
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = medicationCategoryColor(med.category).copy(alpha = 0.18f),
-                                    selectedLabelColor     = medicationCategoryColor(med.category)
+                                    selectedContainerColor = medicationCategoryColor(med.category, med.name).copy(alpha = 0.18f),
+                                    selectedLabelColor     = medicationCategoryColor(med.category, med.name)
                                 )
                             )
                         }
@@ -344,34 +354,86 @@ fun MedicationPickerSheet(
                         )
                     }
                     if (reminderEnabled) {
-                        Row(
-                            modifier              = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment     = Alignment.CenterVertically
-                        ) {
-                            OutlinedTextField(
-                                value         = reminderTime,
-                                onValueChange = { reminderTime = it },
-                                label         = { Text("Kellaaeg (HH:mm)") },
-                                modifier      = Modifier.weight(1f),
-                                singleLine    = true,
-                                textStyle     = MaterialTheme.typography.bodySmall,
-                                isError       = !reminderTime.matches(Regex("\\d{2}:\\d{2}"))
-                            )
+                        OutlinedTextField(
+                            value         = reminderTime,
+                            onValueChange = { reminderTime = it },
+                            label         = { Text("Kellaaeg (HH:mm)") },
+                            modifier      = Modifier.fillMaxWidth(),
+                            singleLine    = true,
+                            textStyle     = MaterialTheme.typography.bodySmall,
+                            isError       = !reminderTime.matches(Regex("\\d{2}:\\d{2}"))
+                        )
+
+                        val reminderTypes = ReminderType.entries
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            reminderTypes.forEachIndexed { idx, type ->
+                                SegmentedButton(
+                                    selected = type == reminderType,
+                                    onClick  = { reminderType = type },
+                                    shape    = SegmentedButtonDefaults.itemShape(idx, reminderTypes.size),
+                                    icon     = {}
+                                ) {
+                                    Text(type.labelEt, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+
+                        if (reminderType == ReminderType.DAYS) {
                             OutlinedTextField(
                                 value         = reminderIntervalDays,
                                 onValueChange = { v -> if (v.all { it.isDigit() } && v.length <= 3) reminderIntervalDays = v },
                                 label         = { Text("Iga N päev") },
-                                modifier      = Modifier.weight(1f),
+                                modifier      = Modifier.fillMaxWidth(),
                                 singleLine    = true,
                                 textStyle     = MaterialTheme.typography.bodySmall,
                                 isError       = reminderIntervalDays.toIntOrNull()?.let { it < 1 } ?: true
                             )
                         }
-                        val intervalInt = reminderIntervalDays.toIntOrNull() ?: 1
+
+                        if (reminderType == ReminderType.WEEKDAYS) {
+                            val weekdayLabels = listOf("E", "T", "K", "N", "R", "L", "P")
+                            Row(
+                                modifier              = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                weekdayLabels.forEachIndexed { idx, label ->
+                                    val dayNum  = idx + 1
+                                    val selected = dayNum in reminderWeekdays
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick  = {
+                                            reminderWeekdays = if (selected)
+                                                reminderWeekdays - dayNum
+                                            else
+                                                reminderWeekdays + dayNum
+                                        },
+                                        label    = {
+                                            Text(label, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        val summaryText = when (reminderType) {
+                            ReminderType.DAYS -> {
+                                val n = reminderIntervalDays.toIntOrNull() ?: 1
+                                if (n == 1) "Iga päev kell $reminderTime"
+                                else "Iga $n päev kell $reminderTime"
+                            }
+                            ReminderType.WEEKLY   -> "Iga nädal kell $reminderTime"
+                            ReminderType.MONTHLY  -> "Iga kuu kell $reminderTime"
+                            ReminderType.WEEKDAYS -> {
+                                val labels = listOf("E", "T", "K", "N", "R", "L", "P")
+                                val sel = reminderWeekdays.sorted()
+                                    .mapNotNull { labels.getOrNull(it - 1) }
+                                    .joinToString(", ")
+                                if (sel.isEmpty()) "Vali nädalapäev(ad)"
+                                else "$sel kell $reminderTime"
+                            }
+                        }
                         Text(
-                            text  = if (intervalInt == 1) "Iga päev kell $reminderTime"
-                                    else "Iga $intervalInt päev kell $reminderTime",
+                            text  = summaryText,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                         )
@@ -432,7 +494,9 @@ fun MedicationPickerSheet(
                                         reminderIntervalDays = reminderIntervalDays.toIntOrNull()?.coerceAtLeast(1) ?: 1,
                                         reminderTime         = reminderTime.takeIf {
                                             it.matches(Regex("\\d{2}:\\d{2}"))
-                                        } ?: "08:00"
+                                        } ?: "08:00",
+                                        reminderType         = reminderType,
+                                        reminderWeekdays     = reminderWeekdays.sorted().joinToString(",")
                                     )
                                     onSave(entry)
                                 }

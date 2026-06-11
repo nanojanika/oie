@@ -215,7 +215,7 @@ private fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>) {
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         visible.forEach { med ->
-            val color = medicationCategoryColor(med.category)
+            val color = medicationCategoryColor(med.category, med.medicationName)
             Surface(
                 shape = RoundedCornerShape(4.dp),
                 color = color.copy(alpha = 0.12f)

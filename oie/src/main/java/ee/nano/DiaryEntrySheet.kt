@@ -307,7 +307,7 @@ private fun MedicationsSection(activeMedications: List<MedicationDayInfo>) {
         } else {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 activeMedications.forEach { med ->
-                    val color = medicationCategoryColor(med.category)
+                    val color = medicationCategoryColor(med.category, med.name)
                     Box(
                         modifier = Modifier
                             .background(color.copy(alpha = 0.12f), shape = MaterialTheme.shapes.small)
