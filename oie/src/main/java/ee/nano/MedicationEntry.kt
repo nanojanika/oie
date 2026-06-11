@@ -6,6 +6,13 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
+enum class ReminderType(val labelEt: String) {
+    DAYS("Iga N päeva"),
+    WEEKLY("Iga nädal"),
+    MONTHLY("Iga kuu"),
+    WEEKDAYS("Nädalapäevad")
+}
+
 enum class MedicationStatus(val labelEt: String) {
     COMPLETED("Lõpetatud"),
     ACTIVE("Aktiivne"),
@@ -35,5 +42,7 @@ data class MedicationEntry(
     @ColumnInfo(name = "reminder_enabled")       val reminderEnabled: Boolean = false,
     @ColumnInfo(name = "reminder_interval_days") val reminderIntervalDays: Int = 1,
     @ColumnInfo(name = "reminder_time")          val reminderTime: String = "08:00",
-    @ColumnInfo(name = "target_uid")             val targetUid: String? = null
+    @ColumnInfo(name = "target_uid")             val targetUid: String? = null,
+    @ColumnInfo(name = "reminder_type")          val reminderType: ReminderType = ReminderType.DAYS,
+    @ColumnInfo(name = "reminder_weekdays")      val reminderWeekdays: String = ""
 )

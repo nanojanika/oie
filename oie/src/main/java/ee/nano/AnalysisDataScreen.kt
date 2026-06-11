@@ -849,7 +849,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
                                     verticalArrangement = Arrangement.Center
                                 ) {
                                     activeMeds.forEach { med ->
-                                        val medColor = medicationCategoryColor(med.category)
+                                        val medColor = medicationCategoryColor(med.category, med.medicationName)
                                         Text(
                                             text      = med.medicationName,
                                             style     = MaterialTheme.typography.bodySmall,

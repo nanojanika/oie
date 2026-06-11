@@ -502,12 +502,29 @@ private fun DotIndicator(color: Color) {
     )
 }
 
-fun medicationCategoryColor(category: MedicationCategory): Color = when (category) {
-    MedicationCategory.ANTIHISTAMINE   -> MedicationBlue
-    MedicationCategory.NASAL_SPRAY     -> MedicationTeal
-    MedicationCategory.EYE_DROPS       -> MedicationPurple
-    MedicationCategory.CORTICOSTEROID  -> MedicationAmber
-    else                               -> MedicationGrey
+fun medicationOtherColor(name: String): Color {
+    val palette = listOf(
+        Color(0xFF8D6E63),
+        Color(0xFF78909C),
+        Color(0xFFAB47BC),
+        Color(0xFFEC407A),
+        Color(0xFF5C6BC0),
+        Color(0xFF26C6DA),
+        Color(0xFFD4E157),
+        Color(0xFFFF7043),
+    )
+    val idx = (name.hashCode().and(0x7FFFFFFF)) % palette.size
+    return palette[idx]
+}
+
+fun medicationCategoryColor(category: MedicationCategory, name: String = ""): Color = when (category) {
+    MedicationCategory.ANTIHISTAMINE  -> MedicationBlue
+    MedicationCategory.NASAL_SPRAY    -> MedicationTeal
+    MedicationCategory.EYE_DROPS      -> MedicationPurple
+    MedicationCategory.CORTICOSTEROID -> MedicationAmber
+    MedicationCategory.DECONGESTANT   -> MedicationGrey
+    MedicationCategory.IMMUNOTHERAPY  -> MedicationGrey
+    MedicationCategory.OTHER          -> medicationOtherColor(name)
 }
 
 @Composable
@@ -522,7 +539,7 @@ fun BoxScope.MedicationLeftStrip(
         Canvas(modifier = Modifier.matchParentSize()) {
             val height = size.height
             strips.forEachIndexed { idx, med ->
-                val color  = medicationCategoryColor(med.category)
+                val color  = medicationCategoryColor(med.category, med.name)
                 val xStart = idx * stripWidthDp.toPx()
                 if (med.status == MedicationStatus.PLANNED) {
                     drawLine(
@@ -690,7 +707,7 @@ fun MedicationListSection(
             sorted.forEach { entry ->
                 val record = medMap[entry.medicationId]
                 val alpha  = if (entry.status == MedicationStatus.COMPLETED) 0.55f else 1.0f
-                val color  = record?.let { medicationCategoryColor(it.category) } ?: MedicationGrey
+                val color  = record?.let { medicationCategoryColor(it.category, it.name) } ?: MedicationGrey
 
                 Card(
                     modifier  = Modifier.fillMaxWidth(),

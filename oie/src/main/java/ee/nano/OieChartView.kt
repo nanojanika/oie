@@ -55,7 +55,7 @@ fun OieSparkline(
                 val xStart  = (xOf(startIdx) - stepX / 2f).coerceAtLeast(0f)
                 val xEnd    = (xOf(endIdx)   + stepX / 2f).coerceAtMost(w)
                 val medIdx  = medIndexMap[period.medicationName] ?: 0
-                val color   = medicationCategoryColor(period.category)
+                val color   = medicationCategoryColor(period.category, period.medicationName)
                 drawRect(
                     color    = color.copy(alpha = 0.25f),
                     topLeft  = androidx.compose.ui.geometry.Offset(xStart, h - bandH * (medIdx + 1)),
