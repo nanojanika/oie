@@ -24,7 +24,7 @@ enum class SortMode(val labelEt: String) {
 
 enum class ActiveTab(val labelEt: String) {
     CURRENT("Trendid"),
-    HISTORY("Vaartused")
+    HISTORY("Väärtused")
 }
 
 enum class NavSection(val labelEt: String) {
