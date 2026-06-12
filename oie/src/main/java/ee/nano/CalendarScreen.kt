@@ -133,6 +133,20 @@ fun CalendarSectionContent(
         } else emptySet()
     } ?: emptySet()
 
+    val remoteOwnDiaryDates: Set<String> = syncViewModel?.let { svm ->
+        if (hasLinkedParents && activeTargetUid == null) {
+            val entries by svm.remoteOwnDiaryEntries.collectAsState()
+            entries.map { it.date }.toSet()
+        } else emptySet()
+    } ?: emptySet()
+
+    val remoteOwnQuickMarksByDate: Map<String, List<String>> = syncViewModel?.let { svm ->
+        if (hasLinkedParents && activeTargetUid == null) {
+            val marks by svm.remoteOwnQuickMarks.collectAsState()
+            marks.groupBy { it.date }.mapValues { (_, ms) -> ms.map { it.icon } }
+        } else emptyMap()
+    } ?: emptyMap()
+
     val remoteOwnMedicationEntries: List<MedicationEntry> = syncViewModel?.let { svm ->
         if (hasLinkedParents && activeTargetUid == null) {
             val entries by svm.remoteOwnMedicationEntries.collectAsState()
@@ -329,6 +343,8 @@ fun CalendarSectionContent(
                             CalendarGrid(
                                 state            = state,
                                 showOwnData      = showOwnData,
+                                extraDiaryDates  = remoteOwnDiaryDates,
+                                extraQuickMarks  = remoteOwnQuickMarksByDate,
                                 onPrev           = { viewModel.navigateMonth(-1) },
                                 onNext           = { viewModel.navigateMonth(1) },
                                 onDayTap         = { viewModel.selectDay(it) },
@@ -564,7 +580,9 @@ fun CalendarSectionContent(
 @Composable
 fun CalendarGrid(
     state:            CalendarUiState.Ready,
-    showOwnData:      Boolean = true,
+    showOwnData:      Boolean                    = true,
+    extraDiaryDates:  Set<String>               = emptySet(),
+    extraQuickMarks:  Map<String, List<String>>  = emptyMap(),
     onPrev:           () -> Unit,
     onNext:           () -> Unit,
     onDayTap:         (dateStr: String) -> Unit,
@@ -599,10 +617,12 @@ fun CalendarGrid(
             Row(modifier = Modifier.fillMaxWidth()) {
                 week.forEach { day ->
                     DayCell(
-                        day         = day,
-                        modifier    = Modifier.weight(1f),
-                        showOwnData = showOwnData,
-                        onClick     = { if (!day.isPadding) onDayTap(day.dateStr) }
+                        day             = day,
+                        modifier        = Modifier.weight(1f),
+                        showOwnData     = showOwnData,
+                        extraHasDiary   = !day.isPadding && day.dateStr in extraDiaryDates,
+                        extraQuickIcons = if (!day.isPadding) extraQuickMarks[day.dateStr] ?: emptyList() else emptyList(),
+                        onClick         = { if (!day.isPadding) onDayTap(day.dateStr) }
                     )
                 }
                 repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
@@ -613,10 +633,12 @@ fun CalendarGrid(
 
 @Composable
 private fun DayCell(
-    day:         CalendarDay,
-    modifier:    Modifier = Modifier,
-    showOwnData: Boolean = true,
-    onClick:     () -> Unit
+    day:             CalendarDay,
+    modifier:        Modifier = Modifier,
+    showOwnData:     Boolean = true,
+    extraHasDiary:   Boolean = false,
+    extraQuickIcons: List<String> = emptyList(),
+    onClick:         () -> Unit
 ) {
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Box(
@@ -655,12 +677,13 @@ private fun DayCell(
                     if (day.oieMaxSeverity != OieSeverity.NONE) {
                         DotIndicator(color = day.oieMaxSeverity.color)
                     }
-                    if (day.hasDiaryEntry && showOwnData) {
+                    if ((day.hasDiaryEntry || extraHasDiary) && showOwnData) {
                         DotIndicator(color = MaterialTheme.colorScheme.primary)
                     }
                 }
-                if (day.quickMarkIcons.isNotEmpty()) {
-                    QuickMarkCellRow(icons = day.quickMarkIcons)
+                val mergedQuickIcons = day.quickMarkIcons + extraQuickIcons
+                if (mergedQuickIcons.isNotEmpty()) {
+                    QuickMarkCellRow(icons = mergedQuickIcons)
                 }
                 if (day.activeMedications.isNotEmpty()) {
                     Text(text = "💊", fontSize = 7.sp)

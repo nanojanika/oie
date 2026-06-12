@@ -72,17 +72,22 @@ fun CorrelationSectionContent(
         val childrenMedEntries     by syncViewModel.childrenMedicationEntries.collectAsState()
         val childrenMedRecords     by syncViewModel.childrenMedicationRecords.collectAsState()
 
+        val remoteOwnDiaryEntries  by syncViewModel.remoteOwnDiaryEntries.collectAsState()
+
         val childEntries     = syncViewModel.selectedChildEntries()
         val childMarks       = selectedChildUids.flatMap { uid -> childrenSymptomMarks[uid] ?: emptyList() }
         val childDataEntries = selectedChildUids.flatMap { uid -> childrenDiaryEntries[uid] ?: emptyList() }
         val depMarks         = selectedDependentIds.flatMap { id -> dependentSymptomMarks[id] ?: emptyList() }
         val allExternalMarks = childMarks + depMarks
 
-        viewModel.setChildEntries(childEntries)
+        val effectiveChildEntries     = if (hasLinkedParents) childEntries + remoteOwnDiaryEntries else childEntries
+        val effectiveChildDataEntries = if (hasLinkedParents) childDataEntries + remoteOwnDiaryEntries else childDataEntries
+
+        viewModel.setChildEntries(effectiveChildEntries)
         viewModel.setChildSymptomMarks(allExternalMarks)
         viewModel.setShowOwnData(showOwnData)
 
-        dataViewModel?.setExternalSymptomData(allExternalMarks, childDataEntries)
+        dataViewModel?.setExternalSymptomData(allExternalMarks, effectiveChildDataEntries)
         dataViewModel?.setShowOwnData(showOwnData)
 
         if (hasLinkedParents) {

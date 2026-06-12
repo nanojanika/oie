@@ -253,6 +253,8 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     val showOwnData          by syncViewModel.showOwnData.collectAsState()
     val hasLinkedParents     by syncViewModel.hasLinkedParents.collectAsState()
     val remoteOwnSymptomMarks by syncViewModel.remoteOwnSymptomMarks.collectAsState()
+    val remoteOwnMedEntries  by syncViewModel.remoteOwnMedicationEntries.collectAsState()
+    val remoteOwnMedRecords  by syncViewModel.remoteOwnMedicationRecords.collectAsState()
 
     val isLandscape      = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val selectedChildUid = selectedChildUids.firstOrNull()
@@ -260,6 +262,24 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     val remoteOwnDates: Set<String> = if (hasLinkedParents && selectedChildUid == null && showOwnData) {
         remoteOwnSymptomMarks.map { it.date }.toSet()
     } else emptySet()
+
+    val effectiveMedicationPeriods: List<MedicationPeriodDisplay> =
+        if (hasLinkedParents && selectedChildUid == null && showOwnData) {
+            val localKeys   = medicationPeriods.map { it.startDate to it.medicationName }.toSet()
+            val recordsById = remoteOwnMedRecords.associateBy { it.id }
+            val extraPeriods = remoteOwnMedEntries.mapNotNull { entry ->
+                val record = recordsById[entry.medicationId] ?: return@mapNotNull null
+                if ((entry.startDate to record.name) in localKeys) return@mapNotNull null
+                MedicationPeriodDisplay(
+                    medicationName = record.name,
+                    category       = record.category,
+                    startDate      = entry.startDate,
+                    endDate        = entry.endDate,
+                    status         = entry.status
+                )
+            }
+            medicationPeriods + extraPeriods
+        } else medicationPeriods
 
     val effectiveMarkedDates: Set<String> = when {
         !showSymptoms            -> emptySet()
@@ -618,12 +638,12 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                         state             = state,
                         selectedPreset    = selectedPreset,
                         markedDates       = effectiveMarkedDates,
-                        medicationPeriods = if (showMedications) medicationPeriods else emptyList(),
+                        medicationPeriods = if (showMedications) effectiveMedicationPeriods else emptyList(),
                         station           = selectedStation
                     )
                         measurements      = state.measurements,
                         markedDates       = effectiveMarkedDates,
-                        medicationPeriods = if (showMedications) medicationPeriods else emptyList()
+                        medicationPeriods = if (showMedications) effectiveMedicationPeriods else emptyList()
                     )
                 }
             }

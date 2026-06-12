@@ -37,6 +37,10 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
 
     val remoteOwnMedicationTakenLogs: StateFlow<List<MedicationTakenLog>> = syncService.remoteOwnMedicationTakenLogs
 
+    val remoteOwnQuickMarks: StateFlow<List<QuickMark>> = syncService.remoteOwnQuickMarks
+
+    val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = syncService.remoteOwnDiaryEntries
+
     val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = syncService.childrenMedicationEntries
 
     val childrenMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = syncService.childrenMedicationRecords

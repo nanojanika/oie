@@ -60,6 +60,12 @@ class SyncService(
     private val _remoteOwnMedicationTakenLogs = MutableStateFlow<List<MedicationTakenLog>>(emptyList())
     val remoteOwnMedicationTakenLogs: StateFlow<List<MedicationTakenLog>> = _remoteOwnMedicationTakenLogs
 
+    private val _remoteOwnQuickMarks = MutableStateFlow<List<QuickMark>>(emptyList())
+    val remoteOwnQuickMarks: StateFlow<List<QuickMark>> = _remoteOwnQuickMarks
+
+    private val _remoteOwnDiaryEntries = MutableStateFlow<List<DiaryEntry>>(emptyList())
+    val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = _remoteOwnDiaryEntries
+
     private val _dependents = MutableStateFlow<List<DependentPerson>>(emptyList())
     val dependents: StateFlow<List<DependentPerson>> = _dependents
 
@@ -708,10 +714,51 @@ class SyncService(
                 _remoteOwnMedicationTakenLogs.value = logs
             }
 
+        val qmListener = dbInstance.collection("marks").document(ownUid)
+            .collection("quickMarks")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "ownRemoteQuickMarks: $err"); return@addSnapshotListener }
+                val marks = snap?.documents?.mapNotNull { doc ->
+                    try {
+                        QuickMark(
+                            id        = doc.id.toLongOrNull() ?: 0L,
+                            date      = doc.getString("date") ?: return@mapNotNull null,
+                            timeSlot  = TimeSlot.valueOf(doc.getString("timeSlot") ?: "FULL_DAY"),
+                            hour      = doc.getLong("hour")?.toInt(),
+                            icon      = doc.getString("icon") ?: "⭐",
+                            createdAt = doc.getLong("createdAt") ?: 0L
+                        )
+                    } catch (_: Exception) { null }
+                } ?: emptyList()
+                _remoteOwnQuickMarks.value = marks
+            }
+
+        val deListener = dbInstance.collection("marks").document(ownUid)
+            .collection("diaryEntries")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "ownRemoteDiaryEntries: $err"); return@addSnapshotListener }
+                val entries = snap?.documents?.mapNotNull { doc ->
+                    try {
+                        DiaryEntry(
+                            id              = doc.id.toLongOrNull() ?: 0L,
+                            date            = doc.getString("date") ?: return@mapNotNull null,
+                            timeSlot        = TimeSlot.valueOf(doc.getString("timeSlot") ?: "FULL_DAY"),
+                            hour            = doc.getLong("hour")?.toInt(),
+                            overallSeverity = doc.getLong("overallSeverity")?.toInt() ?: 0,
+                            notes           = doc.getString("notes") ?: "",
+                            createdAt       = doc.getLong("createdAt") ?: 0L
+                        )
+                    } catch (_: Exception) { null }
+                } ?: emptyList()
+                _remoteOwnDiaryEntries.value = entries
+            }
+
         ownRemoteListeners["$ownUid:sm"] = smListener
         ownRemoteListeners["$ownUid:me"] = meListener
         ownRemoteListeners["$ownUid:mr"] = mrListener
         ownRemoteListeners["$ownUid:tl"] = tlListener
+        ownRemoteListeners["$ownUid:qm"] = qmListener
+        ownRemoteListeners["$ownUid:de"] = deListener
     }
 
     fun createDependent(parentUid: String, nickname: String, avatar: String) {
