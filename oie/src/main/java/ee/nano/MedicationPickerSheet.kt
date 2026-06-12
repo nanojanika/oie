@@ -1,5 +1,6 @@
 package ee.nano
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,6 +55,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -196,6 +198,8 @@ fun MedicationPickerSheet(
         )
     }
 
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
     BackHandler(onBack = onDismiss)
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -203,30 +207,52 @@ fun MedicationPickerSheet(
     ) {
             Column(modifier = Modifier.fillMaxSize()) {
 
-                TopAppBar(
-                    title = {
-                        Text(
-                            text       = if (initialEntry != null) "Muuda ravimikuuri" else "Lisa ravim",
-                            style      = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    },
-                    navigationIcon = {
+                if (isLandscape) {
+                    Row(
+                        modifier          = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Default.Close, contentDescription = "Sulge")
                         }
-                    },
-                    colors = TopAppBarDefaults.smallTopAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        Text(
+                            text       = if (initialEntry != null) "Muuda ravimikuuri" else "Lisa ravim",
+                            style      = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                } else {
+                    TopAppBar(
+                        title = {
+                            Text(
+                                text       = if (initialEntry != null) "Muuda ravimikuuri" else "Lisa ravim",
+                                style      = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = onDismiss) {
+                                Icon(Icons.Default.Close, contentDescription = "Sulge")
+                            }
+                        },
+                        colors = TopAppBarDefaults.smallTopAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        )
                     )
-                )
+                }
 
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                        .padding(
+                            horizontal = if (isLandscape) 12.dp else 16.dp,
+                            vertical   = if (isLandscape) 4.dp  else 8.dp
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(if (isLandscape) 8.dp else 16.dp)
                 ) {
 
                     SectionLabel("Ravim")
@@ -466,18 +492,21 @@ fun MedicationPickerSheet(
                         placeholder   = { Text("nt. 10mg, 1 tablett…") },
                         modifier      = Modifier
                             .fillMaxWidth()
-                            .height(80.dp),
+                            .height(if (isLandscape) 56.dp else 80.dp),
                         maxLines      = 3
                     )
 
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(if (isLandscape) 2.dp else 8.dp))
                 }
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface)
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(
+                            horizontal = if (isLandscape) 12.dp else 16.dp,
+                            vertical   = if (isLandscape) 4.dp  else 12.dp
+                        )
                 ) {
                     Row(
                         modifier              = Modifier.fillMaxWidth(),
