@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -166,8 +167,12 @@ fun AppShell(forceOieTab: Boolean = false) {
     val isLandscape   = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     if (showEditProfile) {
+        BackHandler { showEditProfile = false }
         val currentProfile = profileStore.get()
-        SetupScreen(existingProfile = currentProfile) { updated ->
+        SetupScreen(
+            existingProfile = currentProfile,
+            onCancel        = { showEditProfile = false }
+        ) { updated ->
             profileStore.save(updated)
             showEditProfile = false
         }

@@ -1,5 +1,6 @@
 package ee.nano
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,14 +20,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +50,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun SetupScreen(
     existingProfile: UserProfile? = null,
+    onCancel: (() -> Unit)? = null,
     onComplete: (UserProfile) -> Unit
 ) {
     val isEditMode = existingProfile != null
@@ -51,72 +59,81 @@ fun SetupScreen(
     var avatar    by remember { mutableStateOf(existingProfile?.avatar ?: AVATAR_OPTIONS.first()) }
     var role      by remember { mutableStateOf(existingProfile?.role ?: UserProfile.ROLE_CHILD) }
 
+    BackHandler(enabled = onCancel != null) { onCancel?.invoke() }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color    = MaterialTheme.colorScheme.background
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            Spacer(Modifier.height(32.dp))
+        Column(modifier = Modifier.fillMaxSize()) {
 
-            if (!isEditMode) {
-                Text("🌸", fontSize = 64.sp)
-            }
-
-            Text(
-                text       = if (isEditMode) "Muuda profiili" else "Tere tulemast!",
-                style      = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign  = TextAlign.Center
-            )
-            Text(
-                text      = if (isEditMode) "Muuda oma nime ja avatari."
-                            else "Räägi meile natuke enda kohta.",
-                style     = MaterialTheme.typography.bodyLarge,
-                color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            OutlinedTextField(
-                value         = nickname,
-                onValueChange = { nickname = it.take(30) },
-                label         = { Text("Sinu nimi") },
-                placeholder   = { Text("nt. Mari") },
-                singleLine    = true,
-                modifier      = Modifier.fillMaxWidth()
-            )
-
-            Text(
-                text       = "Vali avatar",
-                style      = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                modifier   = Modifier.fillMaxWidth()
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier              = Modifier.fillMaxWidth()
-            ) {
-                AVATAR_OPTIONS.forEach { emoji ->
-                    AvatarOption(
-                        emoji    = emoji,
-                        selected = emoji == avatar,
-                        onClick  = { avatar = emoji }
+            if (isEditMode && onCancel != null) {
+                Row(
+                    modifier          = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onCancel) {
+                        Icon(
+                            imageVector        = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Tagasi"
+                        )
+                    }
+                    Text(
+                        text       = "Muuda profiili",
+                        style      = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
 
-            if (!isEditMode) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                if (!(isEditMode && onCancel != null)) {
+                    Spacer(Modifier.height(32.dp))
+                }
+
+                if (!isEditMode) {
+                    Text("🌸", fontSize = 64.sp)
+                }
+
+                if (!(isEditMode && onCancel != null)) {
+                    Text(
+                        text       = if (isEditMode) "Muuda profiili" else "Tere tulemast!",
+                        style      = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign  = TextAlign.Center
+                    )
+                }
+
                 Text(
-                    text       = "Kes sa oled?",
+                    text      = if (isEditMode) "Muuda oma nime ja avatari."
+                                else "Räägi meile natuke enda kohta.",
+                    style     = MaterialTheme.typography.bodyLarge,
+                    color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value         = nickname,
+                    onValueChange = { nickname = it.take(30) },
+                    label         = { Text("Sinu nimi") },
+                    placeholder   = { Text("nt. Mari") },
+                    singleLine    = true,
+                    modifier      = Modifier.fillMaxWidth()
+                )
+
+                Text(
+                    text       = "Vali avatar",
                     style      = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
@@ -126,43 +143,77 @@ fun SetupScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier              = Modifier.fillMaxWidth()
                 ) {
-                    listOf(UserProfile.ROLE_CHILD to "Laps", UserProfile.ROLE_PARENT to "Vanem").forEach { (r, label) ->
-                        FilterChip(
-                            selected = role == r,
-                            onClick  = { role = r },
-                            label    = { Text(label) },
-                            colors   = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
+                    AVATAR_OPTIONS.forEach { emoji ->
+                        AvatarOption(
+                            emoji    = emoji,
+                            selected = emoji == avatar,
+                            onClick  = { avatar = emoji }
                         )
                     }
                 }
-            }
 
-            Spacer(Modifier.height(8.dp))
-
-            Button(
-                onClick  = {
-                    val base = existingProfile ?: UserProfile()
-                    onComplete(
-                        base.copy(
-                            nickname = nickname.trim(),
-                            avatar   = avatar,
-                            role     = if (isEditMode) base.role else role
-                        )
+                if (!isEditMode) {
+                    Text(
+                        text       = "Kes sa oled?",
+                        style      = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                        modifier   = Modifier.fillMaxWidth()
                     )
-                },
-                enabled  = nickname.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text  = if (isEditMode) "Salvesta" else "Alusta",
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier              = Modifier.fillMaxWidth()
+                    ) {
+                        listOf(UserProfile.ROLE_CHILD to "Laps", UserProfile.ROLE_PARENT to "Vanem").forEach { (r, label) ->
+                            FilterChip(
+                                selected = role == r,
+                                onClick  = { role = r },
+                                label    = { Text(label) },
+                                colors   = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            )
+                        }
+                    }
+                }
 
-            Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(8.dp))
+
+                Button(
+                    onClick  = {
+                        val base = existingProfile ?: UserProfile()
+                        onComplete(
+                            base.copy(
+                                nickname = nickname.trim(),
+                                avatar   = avatar,
+                                role     = if (isEditMode) base.role else role
+                            )
+                        )
+                    },
+                    enabled  = nickname.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text  = if (isEditMode) "Salvesta" else "Alusta",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+
+                if (isEditMode && onCancel != null) {
+                    TextButton(
+                        onClick  = { onCancel() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text  = "Tühista",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+            }
         }
     }
 }
