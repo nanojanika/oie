@@ -292,6 +292,17 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun deleteAllTakenLogsInRange(entryId: Long, startDate: String, endDate: String) {
+        viewModelScope.launch {
+            val logs = dao.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate)
+            logs.forEach { log ->
+                dao.deleteMedicationTakenLog(log)
+                onMedicationTakenToggled?.invoke(null, log.id)
+            }
+            refreshTakenToday()
+        }
+    }
+
     suspend fun loadTakenLogsForEntryInRange(
         entryId:   Long,
         startDate: String,

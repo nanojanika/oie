@@ -38,6 +38,9 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
     private var ownRemoteMedicationEntries: List<MedicationEntry>  = emptyList()
     private var ownRemoteMedicationRecords: List<MedicationRecord> = emptyList()
 
+    private var externalMedicationEntries: List<MedicationEntry>  = emptyList()
+    private var externalMedicationRecords: List<MedicationRecord> = emptyList()
+
     private var showOwnData: Boolean = true
 
     fun setShowOwnData(show: Boolean) {
@@ -74,6 +77,16 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
         ownRemoteSymptomMarks      = marks
         ownRemoteMedicationEntries = medicationEntries
         ownRemoteMedicationRecords = medicationRecords
+        loadCorrelation()
+    }
+
+    fun setExternalMedicationData(
+        entries: List<MedicationEntry>,
+        records: List<MedicationRecord>
+    ) {
+        if (entries == externalMedicationEntries && records == externalMedicationRecords) return
+        externalMedicationEntries = entries
+        externalMedicationRecords = records
         loadCorrelation()
     }
 
@@ -132,8 +145,17 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
                 val extraRemoteRecords = ownRemoteMedicationRecords
                     .filter { it.id !in localRecordIds && it.name !in localRecordNames }
                     .associateBy { it.id }
-                val medicationEntries = localMedicationEntries + extraRemoteEntries
-                val medicationRecords = localMedicationRecords + extraRemoteRecords
+                val allKnownEntryIds  = localEntryIds + extraRemoteEntries.map { it.id }.toSet()
+                val allKnownRecordIds = localRecordIds + extraRemoteRecords.keys
+                val extraExternalEntries = externalMedicationEntries
+                    .filter { it.id !in allKnownEntryIds &&
+                        it.startDate <= endIso &&
+                        (it.endDate == null || it.endDate >= startIso) }
+                val extraExternalRecords = externalMedicationRecords
+                    .filter { it.id !in allKnownRecordIds }
+                    .associateBy { it.id }
+                val medicationEntries = localMedicationEntries + extraRemoteEntries + extraExternalEntries
+                val medicationRecords = localMedicationRecords + extraRemoteRecords + extraExternalRecords
                 val medicationPeriods = medicationEntries.mapNotNull { entry ->
                     val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationPeriodDisplay(

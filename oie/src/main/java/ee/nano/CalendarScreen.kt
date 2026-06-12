@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -582,14 +583,23 @@ fun CalendarSectionContent(
                                         )
                                          Spacer(Modifier.height(4.dp))
                                          Row(
-                                             modifier              = Modifier.fillMaxWidth(),
-                                             horizontalArrangement = Arrangement.End
+                                             modifier              = Modifier
+                                                 .fillMaxWidth()
+                                                 .padding(horizontal = 8.dp),
+                                             horizontalArrangement = Arrangement.Center
                                          ) {
-                                             androidx.compose.material3.TextButton(
-                                                 onClick = { showManageTakenLogs = true }
+                                             OutlinedButton(
+                                                 onClick  = { showManageTakenLogs = true },
+                                                 modifier = Modifier.fillMaxWidth()
                                              ) {
+                                                 Icon(
+                                                     Icons.Default.Notifications,
+                                                     contentDescription = null,
+                                                     modifier = Modifier.size(16.dp)
+                                                 )
+                                                 Spacer(Modifier.width(6.dp))
                                                  Text(
-                                                     "Halda võtmisi",
+                                                     "Halda võtmisi ja kuure",
                                                      style = MaterialTheme.typography.labelMedium
                                                  )
                                              }
@@ -1604,15 +1614,50 @@ private fun MedicationTakenLogManagementOverlay(
         mutableStateOf(manageableEntries.firstOrNull()?.id)
     }
 
-    val (monthStart, monthEnd) = remember(calendarState) {
-        if (calendarState is CalendarUiState.Ready) {
-            val y = calendarState.year
-            val m = calendarState.month
-            val cal = java.util.Calendar.getInstance().apply { set(y, m - 1, 1) }
-            val lastDay = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
-            "$y-${m.toString().padStart(2, '0')}-01" to
-            "$y-${m.toString().padStart(2, '0')}-${lastDay.toString().padStart(2, '0')}"
-        } else "" to ""
+    val initYear  = if (calendarState is CalendarUiState.Ready) calendarState.year
+                    else java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    val initMonth = if (calendarState is CalendarUiState.Ready) calendarState.month
+                    else java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1
+    var overlayYear  by rememberSaveable { mutableStateOf(initYear) }
+    var overlayMonth by rememberSaveable { mutableStateOf(initMonth) }
+
+    val overlayMonthStr = overlayMonth.toString().padStart(2, '0')
+    val lastDayOfMonth  = java.util.Calendar.getInstance()
+        .apply { set(overlayYear, overlayMonth - 1, 1) }
+        .getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+    val monthStart = "$overlayYear-$overlayMonthStr-01"
+    val monthEnd   = "$overlayYear-$overlayMonthStr-${lastDayOfMonth.toString().padStart(2, '0')}"
+
+    val estonianMonths = listOf(
+        "jaanuar", "veebruar", "märts", "aprill", "mai", "juuni",
+        "juuli", "august", "september", "oktoober", "november", "detsember"
+    )
+    val monthLabel = "${estonianMonths.getOrElse(overlayMonth - 1) { overlayMonth.toString() }} $overlayYear"
+
+    val todayStr = java.util.Calendar.getInstance().let { c ->
+        "${c.get(java.util.Calendar.YEAR)}-" +
+        "${(c.get(java.util.Calendar.MONTH) + 1).toString().padStart(2, '0')}-" +
+        "${c.get(java.util.Calendar.DAY_OF_MONTH).toString().padStart(2, '0')}"
+    }
+    val overlayDays = remember(overlayYear, overlayMonth) {
+        val cal = java.util.Calendar.getInstance().apply { set(overlayYear, overlayMonth - 1, 1) }
+        val firstDow    = cal.get(java.util.Calendar.DAY_OF_WEEK)
+        val startOffset = (firstDow + 5) % 7
+        val daysInMonth = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+        val cells = mutableListOf<CalendarDay>()
+        repeat(startOffset) { cells += CalendarDay(isPadding = true) }
+        for (day in 1..daysInMonth) {
+            val dateStr = "$overlayYear-$overlayMonthStr-${day.toString().padStart(2, '0')}"
+            cells += CalendarDay(
+                dateStr   = dateStr,
+                dayNum    = day,
+                isToday   = dateStr == todayStr,
+                isPadding = false
+            )
+        }
+        val trailing = (7 - cells.size % 7) % 7
+        repeat(trailing) { cells += CalendarDay(isPadding = true) }
+        cells
     }
 
     var reloadTrigger by remember { mutableStateOf(0) }
@@ -1624,7 +1669,7 @@ private fun MedicationTakenLogManagementOverlay(
         key3 = reloadTrigger
     ) {
         val entryId = selectedEntryId
-        if (entryId != null && monthStart.isNotEmpty() && monthEnd.isNotEmpty()) {
+        if (entryId != null) {
             value = viewModel.loadTakenLogsForEntryInRange(entryId, monthStart, monthEnd)
         } else {
             value = emptyList()
@@ -1632,8 +1677,62 @@ private fun MedicationTakenLogManagementOverlay(
     }
 
     val takenDates = takenLogs.map { it.date }.toSet()
-    val days = (calendarState as? CalendarUiState.Ready)?.days ?: emptyList()
-    val monthLabel = (calendarState as? CalendarUiState.Ready)?.monthLabel ?: ""
+
+    var showDeleteEntryDialog   by remember { mutableStateOf(false) }
+    var showDeleteAllLogsDialog by remember { mutableStateOf(false) }
+
+    if (showDeleteEntryDialog) {
+        val entry     = manageableEntries.firstOrNull { it.id == selectedEntryId }
+        val entryName = entry?.let { medMap[it.medicationId]?.name } ?: "?"
+        AlertDialog(
+            onDismissRequest = { showDeleteEntryDialog = false },
+            title            = { Text("Kustuta ravimikuur") },
+            text             = { Text("Kas kustutada ravimikuur \"$entryName\" koos kõigi võtmistega?") },
+            confirmButton    = {
+                Button(
+                    onClick = {
+                        showDeleteEntryDialog = false
+                        if (entry != null) viewModel.deleteMedicationEntry(entry)
+                        onDismiss()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) { Text("Kustuta") }
+            },
+            dismissButton    = {
+                androidx.compose.material3.TextButton(
+                    onClick = { showDeleteEntryDialog = false }
+                ) { Text("Tühista") }
+            }
+        )
+    }
+
+    if (showDeleteAllLogsDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAllLogsDialog = false },
+            title            = { Text("Kustuta kõik kuu võtmised") },
+            text             = { Text("Kas eemaldada kõik \"$monthLabel\" võtmised valitud ravimikuurist?") },
+            confirmButton    = {
+                Button(
+                    onClick = {
+                        showDeleteAllLogsDialog = false
+                        val entryId = selectedEntryId ?: return@Button
+                        viewModel.deleteAllTakenLogsInRange(entryId, monthStart, monthEnd)
+                        reloadTrigger++
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) { Text("Kustuta") }
+            },
+            dismissButton    = {
+                androidx.compose.material3.TextButton(
+                    onClick = { showDeleteAllLogsDialog = false }
+                ) { Text("Tühista") }
+            }
+        )
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -1690,40 +1789,89 @@ private fun MedicationTakenLogManagementOverlay(
                     }
                 }
 
+                if (selectedEntryId != null) {
+                    Row(
+                        modifier              = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.Start
+                    ) {
+                        androidx.compose.material3.TextButton(
+                            onClick = { showDeleteEntryDialog = true },
+                            colors  = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("Kustuta ravimikuur", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+
                 Row(
                     modifier              = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment     = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    IconButton(onClick = {
+                        overlayMonth--
+                        if (overlayMonth < 1) { overlayMonth = 12; overlayYear-- }
+                    }) {
+                        Icon(Icons.Default.ChevronLeft, contentDescription = "Eelmine kuu")
+                    }
                     Text(
-                        text  = monthLabel,
-                        style = MaterialTheme.typography.titleSmall,
+                        text       = monthLabel,
+                        style      = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Row {
-                        androidx.compose.material3.TextButton(
-                            onClick = {
-                                val entryId = selectedEntryId ?: return@TextButton
-                                days.filter { !it.isPadding }.forEach { day ->
-                                    if (day.dateStr !in takenDates) {
-                                        viewModel.markMedicationTakenForDate(entryId, day.dateStr)
-                                    }
-                                }
-                                reloadTrigger++
-                            }
-                        ) { Text("Vali kõik", style = MaterialTheme.typography.labelMedium) }
-                        androidx.compose.material3.TextButton(
-                            onClick = {
-                                val entryId = selectedEntryId ?: return@TextButton
-                                days.filter { !it.isPadding && it.dateStr in takenDates }.forEach { day ->
-                                    viewModel.unmarkMedicationTakenForDate(entryId, day.dateStr)
-                                }
-                                reloadTrigger++
-                            }
-                        ) { Text("Eemalda kõik", style = MaterialTheme.typography.labelMedium) }
+                    IconButton(onClick = {
+                        overlayMonth++
+                        if (overlayMonth > 12) { overlayMonth = 1; overlayYear++ }
+                    }) {
+                        Icon(Icons.Default.ChevronRight, contentDescription = "Järgmine kuu")
                     }
+                }
+
+                Row(
+                    modifier              = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 0.dp),
+                    verticalAlignment     = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            val entryId = selectedEntryId ?: return@TextButton
+                            overlayDays.filter { !it.isPadding }.forEach { day ->
+                                if (day.dateStr !in takenDates) {
+                                    viewModel.markMedicationTakenForDate(entryId, day.dateStr)
+                                }
+                            }
+                            reloadTrigger++
+                        }
+                    ) { Text("Vali kõik", style = MaterialTheme.typography.labelMedium) }
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            val entryId = selectedEntryId ?: return@TextButton
+                            overlayDays.filter { !it.isPadding && it.dateStr in takenDates }.forEach { day ->
+                                viewModel.unmarkMedicationTakenForDate(entryId, day.dateStr)
+                            }
+                            reloadTrigger++
+                        }
+                    ) { Text("Eemalda kõik", style = MaterialTheme.typography.labelMedium) }
+                    androidx.compose.material3.TextButton(
+                        onClick = { showDeleteAllLogsDialog = true },
+                        colors  = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) { Text("Kustuta kõik", style = MaterialTheme.typography.labelMedium) }
                 }
 
                 val weekdayLabels = listOf("E", "T", "K", "N", "R", "L", "P")
@@ -1751,7 +1899,7 @@ private fun MedicationTakenLogManagementOverlay(
                         .padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    days.chunked(7).forEach { week ->
+                    overlayDays.chunked(7).forEach { week ->
                         Row(modifier = Modifier.fillMaxWidth()) {
                             week.forEach { day ->
                                 if (day.isPadding) {

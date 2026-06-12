@@ -246,7 +246,7 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
                         it.startDate <= state.endDate &&
                         (it.endDate == null || it.endDate >= state.startDate) }
                 val extraExternalRecords = externalMedicationRecords
-                    .filter { it.id !in allKnownRecordIds && it.name !in allKnownRecordNames }
+                    .filter { it.id !in allKnownRecordIds }
                     .associateBy { it.id }
                 val medicationEntries = localMedicationEntries + extraRemoteEntries + extraExternalEntries
                 val medicationRecords  = localMedicationRecords + extraRemoteRecords + extraExternalRecords

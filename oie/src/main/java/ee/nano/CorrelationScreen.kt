@@ -99,6 +99,10 @@ fun CorrelationSectionContent(
             val extMedEntries = selectedChildUids.flatMap { uid -> childrenMedEntries[uid] ?: emptyList() }
             val extMedRecords = selectedChildUids.flatMap { uid -> childrenMedRecords[uid] ?: emptyList() }
             dataViewModel?.setExternalMedicationData(extMedEntries, extMedRecords)
+            viewModel.setExternalMedicationData(extMedEntries, extMedRecords)
+        } else {
+            dataViewModel?.setExternalMedicationData(emptyList(), emptyList())
+            viewModel.setExternalMedicationData(emptyList(), emptyList())
         }
     }
 
