@@ -95,7 +95,10 @@ class SyncService(
             _isAvailable.value = true
             val currentUser = auth?.currentUser
             if (currentUser != null) {
-                scope.launch { onSignedIn(currentUser.uid) }
+                scope.launch {
+                    try { onSignedIn(currentUser.uid) }
+                    catch (e: Exception) { Log.w(TAG, "onSignedIn failed: ${e.message}") }
+                }
             } else {
                 scope.launch { signInAnonymously() }
             }
@@ -249,7 +252,7 @@ class SyncService(
         }
     }
 
-    fun uploadMedicationEntry(uid: String, entry: MedicationEntry) {
+    fun uploadMedicationEntry(uid: String, entry: MedicationEntry, record: MedicationRecord? = null) {
         val dbInstance = db ?: return
         scope.launch {
             try {
@@ -268,6 +271,25 @@ class SyncService(
                         "targetUid"           to entry.targetUid
                     ))
                     .await()
+                if (record != null) {
+                    try {
+                        val recordRef = dbInstance.collection("marks").document(uid)
+                            .collection("medicationRecords").document(record.id.toString())
+                        val existing = recordRef.get().await()
+                        if (!existing.exists()) {
+                            recordRef.set(mapOf(
+                                "name"      to record.name,
+                                "dosage"    to record.dosage,
+                                "category"  to record.category.name,
+                                "icon"      to record.icon,
+                                "isCustom"  to record.isCustom,
+                                "createdAt" to record.createdAt
+                            )).await()
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Auto-upload medication record failed: ${e.message}")
+                    }
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "MedicationEntry upload failed: ${e.message}")
             }

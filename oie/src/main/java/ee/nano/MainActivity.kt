@@ -255,6 +255,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     val remoteOwnSymptomMarks by syncViewModel.remoteOwnSymptomMarks.collectAsState()
     val remoteOwnMedEntries  by syncViewModel.remoteOwnMedicationEntries.collectAsState()
     val remoteOwnMedRecords  by syncViewModel.remoteOwnMedicationRecords.collectAsState()
+    val allMedicationRecords by viewModel.allMedicationRecords.collectAsState()
 
     val isLandscape      = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val selectedChildUid = selectedChildUids.firstOrNull()
@@ -266,7 +267,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     val effectiveMedicationPeriods: List<MedicationPeriodDisplay> =
         if (hasLinkedParents && selectedChildUid == null && showOwnData) {
             val localKeys   = medicationPeriods.map { it.startDate to it.medicationName }.toSet()
-            val recordsById = remoteOwnMedRecords.associateBy { it.id }
+            val recordsById = (allMedicationRecords + remoteOwnMedRecords).associateBy { it.id }
             val extraPeriods = remoteOwnMedEntries.mapNotNull { entry ->
                 val record = recordsById[entry.medicationId] ?: return@mapNotNull null
                 if ((entry.startDate to record.name) in localKeys) return@mapNotNull null
@@ -344,23 +345,183 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
             )
         }
 
-        if (!isLandscape && linkedChildren.isNotEmpty()) {
-            ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
+        val filterSummary = if (useCustomRange) {
+            "${isoToShortDisplay(effectiveStartIso)} – ${isoToShortDisplay(effectiveEndIso)}  •  ${selectedStation.nameEt}"
+        } else {
+            "${selectedPreset.labelEt}  •  ${selectedStation.nameEt}"
         }
+        val hasUserChips = linkedChildren.isNotEmpty() || dependents.isNotEmpty()
 
         if (isLandscape) {
             Row(
-                modifier = Modifier
+                modifier          = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 8.dp, vertical = 0.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment     = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val hasUserChips = linkedChildren.isNotEmpty() || dependents.isNotEmpty()
-                if (hasUserChips) {
-                    val profile  = syncViewModel.profile
-                    val ownLabel = "${profile.avatar} ${profile.nickname.ifBlank { "Minu" }}"
+                InputChip(
+                    selected    = filtersExpanded,
+                    onClick     = { filtersExpanded = !filtersExpanded },
+                    label       = {
+                        Text(
+                            text     = filterSummary,
+                            style    = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    leadingIcon  = {
+                        Icon(Icons.Filled.Tune, null, Modifier.size(14.dp))
+                    },
+                    trailingIcon = {
+                        Icon(
+                            imageVector        = if (filtersExpanded) Icons.Filled.ExpandLess
+                                                 else Icons.Filled.ExpandMore,
+                            contentDescription = if (filtersExpanded) "Peida filtrid"
+                                                 else "Näita filtreid",
+                            modifier           = Modifier.size(14.dp)
+                        )
+                    }
+                )
+            }
+            AnimatedVisibility(
+                visible = filtersExpanded,
+                enter   = expandVertically() + fadeIn(),
+                exit    = shrinkVertically() + fadeOut()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 0.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment     = Alignment.CenterVertically
+                ) {
+                    if (hasUserChips) {
+                        val ownProfile = try { syncViewModel.profile } catch (_: Exception) { UserProfile() }
+                        val ownLabel   = "${ownProfile.avatar} ${ownProfile.nickname.ifBlank { "Minu" }}"
+                        FilterChip(
+                            selected = showOwnData,
+                            onClick  = { syncViewModel.toggleOwnData() },
+                            label    = { Text(ownLabel, style = MaterialTheme.typography.labelMedium) },
+                            colors   = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer,
+                                containerColor         = MaterialTheme.colorScheme.surfaceVariant,
+                                labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                        linkedChildren.forEach { child ->
+                            FilterChip(
+                                selected = child.uid in selectedChildUids,
+                                onClick  = { syncViewModel.toggleChildSelection(child.uid) },
+                                label    = {
+                                    Text(
+                                        "${child.avatar} ${child.nickname}",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                },
+                                colors   = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = child.color.copy(alpha = 0.20f),
+                                    selectedLabelColor     = child.color,
+                                    containerColor         = MaterialTheme.colorScheme.surfaceVariant,
+                                    labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                        }
+                        dependents.forEach { dep ->
+                            FilterChip(
+                                selected = dep.id in selectedDepIds,
+                                onClick  = { syncViewModel.toggleDependentSelection(dep.id) },
+                                label    = {
+                                    Text(
+                                        "${dep.avatar} ${dep.nickname}",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                },
+                                colors   = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = dep.color.copy(alpha = 0.20f),
+                                    selectedLabelColor     = dep.color,
+                                    containerColor         = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.40f),
+                                    labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .height(24.dp)
+                                .width(1.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant)
+                        )
+                    }
+
+                    FilterChip(
+                        selected = showSymptoms,
+                        onClick  = { viewModel.toggleShowSymptoms() },
+                        label    = { Text("Sümptomid", style = MaterialTheme.typography.labelMedium) },
+                        colors   = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    )
+                    FilterChip(
+                        selected = showMedications,
+                        onClick  = { viewModel.toggleShowMedications() },
+                        label    = { Text("💊 Ravimid", style = MaterialTheme.typography.labelMedium) },
+                        colors   = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
+                            selectedLabelColor     = MedicationBlue
+                        )
+                    )
+                    OieStation.entries.forEach { station ->
+                        FilterChip(
+                            selected = station == selectedStation,
+                            onClick  = { viewModel.setStation(station) },
+                            label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
+                            colors   = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        )
+                    }
+                }
+            }
+        } else {
+            if (hasUserChips) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment     = Alignment.CenterVertically
+                ) {
+                    InputChip(
+                        selected    = filtersExpanded,
+                        onClick     = { filtersExpanded = !filtersExpanded },
+                        label       = {
+                            Text(
+                                text     = filterSummary,
+                                style    = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon  = {
+                            Icon(Icons.Filled.Tune, null, Modifier.size(14.dp))
+                        },
+                        trailingIcon = {
+                            Icon(
+                                imageVector        = if (filtersExpanded) Icons.Filled.ExpandLess
+                                                     else Icons.Filled.ExpandMore,
+                                contentDescription = if (filtersExpanded) "Peida filtrid"
+                                                     else "Näita filtreid",
+                                modifier           = Modifier.size(14.dp)
+                            )
+                        }
+                    )
+                    val ownProfile = try { syncViewModel.profile } catch (_: Exception) { UserProfile() }
+                    val ownLabel   = "${ownProfile.avatar} ${ownProfile.nickname.ifBlank { "Minu" }}"
                     FilterChip(
                         selected = showOwnData,
                         onClick  = { syncViewModel.toggleOwnData() },
@@ -408,80 +569,39 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                             )
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .height(24.dp)
-                            .width(1.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant)
-                    )
                 }
-
-                FilterChip(
-                    selected = showSymptoms,
-                    onClick  = { viewModel.toggleShowSymptoms() },
-                    label    = { Text("Sümptomid", style = MaterialTheme.typography.labelMedium) },
-                    colors   = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                )
-                FilterChip(
-                    selected = showMedications,
-                    onClick  = { viewModel.toggleShowMedications() },
-                    label    = { Text("💊 Ravimid", style = MaterialTheme.typography.labelMedium) },
-                    colors   = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
-                        selectedLabelColor     = MedicationBlue
-                    )
-                )
-                OieStation.entries.forEach { station ->
-                    FilterChip(
-                        selected = station == selectedStation,
-                        onClick  = { viewModel.setStation(station) },
-                        label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
-                        colors   = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    )
-                }
-            }
-        } else {
-            val filterSummary = if (useCustomRange) {
-                "${isoToShortDisplay(effectiveStartIso)} – ${isoToShortDisplay(effectiveEndIso)}  •  ${selectedStation.nameEt}"
             } else {
-                "${selectedPreset.labelEt}  •  ${selectedStation.nameEt}"
-            }
-            Row(
-                modifier          = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                InputChip(
-                    selected    = filtersExpanded,
-                    onClick     = { filtersExpanded = !filtersExpanded },
-                    label       = {
-                        Text(
-                            text     = filterSummary,
-                            style    = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    leadingIcon  = {
-                        Icon(Icons.Filled.Tune, null, Modifier.size(14.dp))
-                    },
-                    trailingIcon = {
-                        Icon(
-                            imageVector        = if (filtersExpanded) Icons.Filled.ExpandLess
-                                                 else Icons.Filled.ExpandMore,
-                            contentDescription = if (filtersExpanded) "Peida filtrid"
-                                                 else "Näita filtreid",
-                            modifier           = Modifier.size(14.dp)
-                        )
-                    }
-                )
+                Row(
+                    modifier          = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    InputChip(
+                        selected    = filtersExpanded,
+                        onClick     = { filtersExpanded = !filtersExpanded },
+                        label       = {
+                            Text(
+                                text     = filterSummary,
+                                style    = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon  = {
+                            Icon(Icons.Filled.Tune, null, Modifier.size(14.dp))
+                        },
+                        trailingIcon = {
+                            Icon(
+                                imageVector        = if (filtersExpanded) Icons.Filled.ExpandLess
+                                                     else Icons.Filled.ExpandMore,
+                                contentDescription = if (filtersExpanded) "Peida filtrid"
+                                                     else "Näita filtreid",
+                                modifier           = Modifier.size(14.dp)
+                            )
+                        }
+                    )
+                }
             }
             AnimatedVisibility(
                 visible = filtersExpanded,

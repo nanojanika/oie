@@ -391,6 +391,7 @@ fun CalendarSectionContent(
                     val mergedEntries     = activeMedicationEntries + extraRemoteEntries + extraChildEntries
                     val mergedMedications = allMedications + extraRemoteRecords + extraChildRecords
                     val mergedRemoteRecordMap: Map<Long, MedicationRecord> =
+                        allMedications.associateBy { it.id } +
                         (extraRemoteRecords + extraChildRecords).associateBy { it.id }
 
                     val remoteTakenIds: Set<Long> = (

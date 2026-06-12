@@ -53,11 +53,11 @@ fun DateInputDialog(
     val estonianConfig = remember(currentConfig) {
         Configuration(currentConfig).also { it.setLocale(Locale("et", "EE")) }
     }
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = isoToUtcMillis(initialIso),
-        initialDisplayMode = if (isLandscape) DisplayMode.Input else DisplayMode.Picker
-    )
     CompositionLocalProvider(LocalConfiguration provides estonianConfig) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = isoToUtcMillis(initialIso),
+            initialDisplayMode        = if (isLandscape) DisplayMode.Input else DisplayMode.Picker
+        )
         DatePickerDialog(
             onDismissRequest = onDismiss,
             confirmButton    = {
