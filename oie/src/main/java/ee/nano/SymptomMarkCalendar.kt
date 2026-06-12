@@ -49,18 +49,19 @@ private val SymptomMarkColor = Color(0xFFE53935)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SymptomMarkCalendar(
-    viewModel:        CalendarViewModel,
-    targetUid:        String? = null,
-    childMarkedDates: Set<String> = emptySet(),
-    showOwnData:      Boolean = true,
-    onChildDayTap:    ((String) -> Unit)? = null
+    viewModel:            CalendarViewModel,
+    targetUid:            String? = null,
+    childMarkedDates:     Set<String> = emptySet(),
+    showOwnData:          Boolean = true,
+    extraOwnMarkedDates:  Set<String> = emptySet(),
+    onChildDayTap:        ((String) -> Unit)? = null
 ) {
     val calendarState    by viewModel.calendarState.collectAsState()
     val localMarkedDates by viewModel.symptomMarkedDates.collectAsState()
 
     val markedDates: Set<String> = when {
         targetUid != null -> childMarkedDates
-        showOwnData       -> localMarkedDates
+        showOwnData       -> localMarkedDates + extraOwnMarkedDates
         else              -> emptySet()
     }
 

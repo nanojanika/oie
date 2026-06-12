@@ -251,16 +251,22 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     val dependents           by syncViewModel.dependents.collectAsState()
     val selectedDepIds       by syncViewModel.selectedDependentIds.collectAsState()
     val showOwnData          by syncViewModel.showOwnData.collectAsState()
+    val hasLinkedParents     by syncViewModel.hasLinkedParents.collectAsState()
+    val remoteOwnSymptomMarks by syncViewModel.remoteOwnSymptomMarks.collectAsState()
 
     val isLandscape      = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val selectedChildUid = selectedChildUids.firstOrNull()
+
+    val remoteOwnDates: Set<String> = if (hasLinkedParents && selectedChildUid == null && showOwnData) {
+        remoteOwnSymptomMarks.map { it.date }.toSet()
+    } else emptySet()
 
     val effectiveMarkedDates: Set<String> = when {
         !showSymptoms            -> emptySet()
         selectedChildUid != null -> childrenSymptomMarks[selectedChildUid]
                                         ?.map { it.date }?.toSet() ?: emptySet()
         !showOwnData             -> emptySet()
-        else                     -> symptomMarked
+        else                     -> symptomMarked + remoteOwnDates
     }
 
     var showStartDatePicker by remember { mutableStateOf(false) }

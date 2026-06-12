@@ -39,6 +39,10 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
     private var externalSymptomMarks: List<SymptomMark> = emptyList()
     private var externalDiaryEntries: List<DiaryEntry>  = emptyList()
 
+    private var ownRemoteSymptomMarks:      List<SymptomMark>      = emptyList()
+    private var ownRemoteMedicationEntries: List<MedicationEntry>  = emptyList()
+    private var ownRemoteMedicationRecords: List<MedicationRecord> = emptyList()
+
     private var showOwnData: Boolean = true
 
     fun setShowOwnData(show: Boolean) {
@@ -124,6 +128,20 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
         fetchData()
     }
 
+    fun setOwnRemoteData(
+        marks:            List<SymptomMark>,
+        medicationEntries: List<MedicationEntry>,
+        medicationRecords: List<MedicationRecord>
+    ) {
+        if (marks == ownRemoteSymptomMarks &&
+            medicationEntries == ownRemoteMedicationEntries &&
+            medicationRecords == ownRemoteMedicationRecords) return
+        ownRemoteSymptomMarks      = marks
+        ownRemoteMedicationEntries = medicationEntries
+        ownRemoteMedicationRecords = medicationRecords
+        fetchData()
+    }
+
     fun fetchData() {
         viewModelScope.launch {
             val state = _uiState.value
@@ -151,7 +169,11 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
                     .filter { it.date in state.startDate..state.endDate }
                     .map    { it.date }
                     .toSet()
-                val markedDates = ownMarkedDates + childMarkDates
+                val ownRemoteMarkDates = ownRemoteSymptomMarks
+                    .filter { it.date in state.startDate..state.endDate }
+                    .map    { it.date }
+                    .toSet()
+                val markedDates = ownMarkedDates + childMarkDates + ownRemoteMarkDates
 
                 val ownDiaryEntries: List<DiaryEntry> = if (showOwnData) try {
                     dao.getEntriesInRange(state.startDate, state.endDate)
@@ -167,12 +189,24 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
 
                 val allSymptomDates = markedDates + severityByDate.keys
 
-                val medicationEntries = try {
+                val localMedicationEntries = try {
                     dao.getMedicationEntriesInRange(state.startDate, state.endDate)
                 } catch (_: Exception) { emptyList() }
-                val medicationRecords = try {
+                val localMedicationRecords = try {
                     dao.getAllMedicationsOnce().associateBy { it.id }
                 } catch (_: Exception) { emptyMap() }
+                val localEntryIds   = localMedicationEntries.map { it.id }.toSet()
+                val localRecordIds  = localMedicationRecords.keys
+                val localRecordNames = localMedicationRecords.values.map { it.name }.toSet()
+                val extraRemoteEntries = ownRemoteMedicationEntries
+                    .filter { it.id !in localEntryIds &&
+                        it.startDate <= state.endDate &&
+                        (it.endDate == null || it.endDate >= state.startDate) }
+                val extraRemoteRecords = ownRemoteMedicationRecords
+                    .filter { it.id !in localRecordIds && it.name !in localRecordNames }
+                    .associateBy { it.id }
+                val medicationEntries = localMedicationEntries + extraRemoteEntries
+                val medicationRecords = localMedicationRecords + extraRemoteRecords
                 val medicationPeriods = medicationEntries.mapNotNull { entry ->
                     val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationPeriodDisplay(

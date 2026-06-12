@@ -34,6 +34,10 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
     private var extraChildEntries:      List<DiaryEntry>  = emptyList()
     private var extraChildSymptomMarks: List<SymptomMark> = emptyList()
 
+    private var ownRemoteSymptomMarks:      List<SymptomMark>      = emptyList()
+    private var ownRemoteMedicationEntries: List<MedicationEntry>  = emptyList()
+    private var ownRemoteMedicationRecords: List<MedicationRecord> = emptyList()
+
     private var showOwnData: Boolean = true
 
     fun setShowOwnData(show: Boolean) {
@@ -56,6 +60,20 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
 
     fun setChildSymptomMarks(marks: List<SymptomMark>) {
         extraChildSymptomMarks = marks
+        loadCorrelation()
+    }
+
+    fun setOwnRemoteData(
+        marks:            List<SymptomMark>,
+        medicationEntries: List<MedicationEntry>,
+        medicationRecords: List<MedicationRecord>
+    ) {
+        if (marks == ownRemoteSymptomMarks &&
+            medicationEntries == ownRemoteMedicationEntries &&
+            medicationRecords == ownRemoteMedicationRecords) return
+        ownRemoteSymptomMarks      = marks
+        ownRemoteMedicationEntries = medicationEntries
+        ownRemoteMedicationRecords = medicationRecords
         loadCorrelation()
     }
 
@@ -82,7 +100,11 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
                     .filter { it.date in startIso..endIso }
                     .map    { it.date }
                     .toSet()
-                _symptomMarkedDates.value = ownMarkedDates + childMarkDates
+                val ownRemoteMarkDates = ownRemoteSymptomMarks
+                    .filter { it.date in startIso..endIso }
+                    .map    { it.date }
+                    .toSet()
+                _symptomMarkedDates.value = ownMarkedDates + childMarkDates + ownRemoteMarkDates
 
                 if (entries.isEmpty()) {
                     _uiState.value = CorrelationUiState.Empty
@@ -94,12 +116,24 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
                 val allergens     = dao.getAllergensInRange(startIso, endIso)
                 val oieData    = try { repo.getOieData(range, station) } catch (_: Exception) { emptyList() }
 
-                val medicationEntries = try {
+                val localMedicationEntries = try {
                     dao.getMedicationEntriesInRange(startIso, endIso)
                 } catch (_: Exception) { emptyList() }
-                val medicationRecords = try {
+                val localMedicationRecords = try {
                     dao.getAllMedicationsOnce().associateBy { it.id }
                 } catch (_: Exception) { emptyMap() }
+                val localEntryIds    = localMedicationEntries.map { it.id }.toSet()
+                val localRecordIds   = localMedicationRecords.keys
+                val localRecordNames = localMedicationRecords.values.map { it.name }.toSet()
+                val extraRemoteEntries = ownRemoteMedicationEntries
+                    .filter { it.id !in localEntryIds &&
+                        it.startDate <= endIso &&
+                        (it.endDate == null || it.endDate >= startIso) }
+                val extraRemoteRecords = ownRemoteMedicationRecords
+                    .filter { it.id !in localRecordIds && it.name !in localRecordNames }
+                    .associateBy { it.id }
+                val medicationEntries = localMedicationEntries + extraRemoteEntries
+                val medicationRecords = localMedicationRecords + extraRemoteRecords
                 val medicationPeriods = medicationEntries.mapNotNull { entry ->
                     val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationPeriodDisplay(

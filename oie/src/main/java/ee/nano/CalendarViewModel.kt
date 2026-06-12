@@ -87,6 +87,11 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
     var onMedicationTakenToggled: ((MedicationTakenLog?, Long?) -> Unit)? = null
 
+    var onMedicationEntryInserted: ((MedicationEntry) -> Unit)? = null
+    var onMedicationEntryUpdated: ((MedicationEntry) -> Unit)? = null
+    var onMedicationEntryDeleted: ((Long) -> Unit)? = null
+    var onMedicationRecordInserted: ((MedicationRecord) -> Unit)? = null
+
     private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
     val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates
 
@@ -186,11 +191,12 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     fun insertMedicationEntry(entry: MedicationEntry) {
         viewModelScope.launch {
             val insertedId = dao.insertMedicationEntry(entry)
+            val entryWithId = entry.copy(id = insertedId)
             if (entry.reminderEnabled) {
-                val entryWithId = entry.copy(id = insertedId)
                 val name = dao.getAllMedicationsOnce().find { it.id == entry.medicationId }?.name ?: ""
                 MedicationReminderScheduler.scheduleReminder(getApplication(), entryWithId, name)
             }
+            onMedicationEntryInserted?.invoke(entryWithId)
             loadCalendar()
             refreshActiveMedicationEntries()
         }
@@ -204,6 +210,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
                 val name = dao.getAllMedicationsOnce().find { it.id == entry.medicationId }?.name ?: ""
                 MedicationReminderScheduler.scheduleReminder(getApplication(), entry, name)
             }
+            onMedicationEntryUpdated?.invoke(entry)
             loadCalendar()
             refreshActiveMedicationEntries()
         }
@@ -213,6 +220,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             dao.deleteMedicationEntry(entry)
             MedicationReminderScheduler.cancelReminder(getApplication(), entry.id)
+            onMedicationEntryDeleted?.invoke(entry.id)
             loadCalendar()
             refreshActiveMedicationEntries()
         }
@@ -220,7 +228,8 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
     fun insertMedicationRecord(medication: MedicationRecord) {
         viewModelScope.launch {
-            dao.insertMedication(medication)
+            val insertedId = dao.insertMedication(medication)
+            onMedicationRecordInserted?.invoke(medication.copy(id = insertedId))
         }
     }
 
