@@ -41,10 +41,15 @@ import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun SetupScreen(onComplete: (UserProfile) -> Unit) {
-    var nickname  by remember { mutableStateOf("") }
-    var avatar    by remember { mutableStateOf(AVATAR_OPTIONS.first()) }
-    var role      by remember { mutableStateOf(UserProfile.ROLE_CHILD) }
+fun SetupScreen(
+    existingProfile: UserProfile? = null,
+    onComplete: (UserProfile) -> Unit
+) {
+    val isEditMode = existingProfile != null
+
+    var nickname  by remember { mutableStateOf(existingProfile?.nickname ?: "") }
+    var avatar    by remember { mutableStateOf(existingProfile?.avatar ?: AVATAR_OPTIONS.first()) }
+    var role      by remember { mutableStateOf(existingProfile?.role ?: UserProfile.ROLE_CHILD) }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -60,16 +65,19 @@ fun SetupScreen(onComplete: (UserProfile) -> Unit) {
         ) {
             Spacer(Modifier.height(32.dp))
 
-            Text("🌸", fontSize = 64.sp)
+            if (!isEditMode) {
+                Text("🌸", fontSize = 64.sp)
+            }
 
             Text(
-                text       = "Tere tulemast!",
+                text       = if (isEditMode) "Muuda profiili" else "Tere tulemast!",
                 style      = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 textAlign  = TextAlign.Center
             )
             Text(
-                text      = "Räägi meile natuke enda kohta.",
+                text      = if (isEditMode) "Muuda oma nime ja avatari."
+                            else "Räägi meile natuke enda kohta.",
                 style     = MaterialTheme.typography.bodyLarge,
                 color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                 textAlign = TextAlign.Center
@@ -106,27 +114,29 @@ fun SetupScreen(onComplete: (UserProfile) -> Unit) {
                 }
             }
 
-            Text(
-                text       = "Kes sa oled?",
-                style      = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                modifier   = Modifier.fillMaxWidth()
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier              = Modifier.fillMaxWidth()
-            ) {
-                listOf(UserProfile.ROLE_CHILD to "Laps", UserProfile.ROLE_PARENT to "Vanem").forEach { (r, label) ->
-                    FilterChip(
-                        selected = role == r,
-                        onClick  = { role = r },
-                        label    = { Text(label) },
-                        colors   = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+            if (!isEditMode) {
+                Text(
+                    text       = "Kes sa oled?",
+                    style      = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    modifier   = Modifier.fillMaxWidth()
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier              = Modifier.fillMaxWidth()
+                ) {
+                    listOf(UserProfile.ROLE_CHILD to "Laps", UserProfile.ROLE_PARENT to "Vanem").forEach { (r, label) ->
+                        FilterChip(
+                            selected = role == r,
+                            onClick  = { role = r },
+                            label    = { Text(label) },
+                            colors   = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
                         )
-                    )
+                    }
                 }
             }
 
@@ -134,12 +144,22 @@ fun SetupScreen(onComplete: (UserProfile) -> Unit) {
 
             Button(
                 onClick  = {
-                    onComplete(UserProfile(nickname = nickname.trim(), avatar = avatar, role = role))
+                    val base = existingProfile ?: UserProfile()
+                    onComplete(
+                        base.copy(
+                            nickname = nickname.trim(),
+                            avatar   = avatar,
+                            role     = if (isEditMode) base.role else role
+                        )
+                    )
                 },
                 enabled  = nickname.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Alusta", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text  = if (isEditMode) "Salvesta" else "Alusta",
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
 
             Spacer(Modifier.height(16.dp))
