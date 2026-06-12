@@ -27,7 +27,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -934,6 +936,41 @@ fun MedicationListSection(
         } }
     )
 
+    var confirmDeleteEntry by remember { mutableStateOf<MedicationEntry?>(null) }
+
+    confirmDeleteEntry?.let { entryToDelete ->
+        val deleteRecord    = medMap[entryToDelete.medicationId]
+        val deleteDateRange = buildString {
+            append(isoToEstonianDate(entryToDelete.startDate))
+            if (entryToDelete.endDate != null) append(" – ${isoToEstonianDate(entryToDelete.endDate)}")
+        }
+        AlertDialog(
+            onDismissRequest = { confirmDeleteEntry = null },
+            title            = { Text("Kustuta ravimikuur?") },
+            text             = {
+                Text("${deleteRecord?.name ?: "Tundmatu ravim"}\n$deleteDateRange")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDelete(entryToDelete)
+                        confirmDeleteEntry = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Kustuta")
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmDeleteEntry = null }) {
+                    Text("Tühista")
+                }
+            }
+        )
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier              = Modifier.fillMaxWidth(),
@@ -1019,6 +1056,17 @@ fun MedicationListSection(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = color,
                                 fontSize = 9.sp
+                            )
+                        }
+                        androidx.compose.material3.IconButton(
+                            onClick  = { confirmDeleteEntry = entry },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector        = Icons.Default.Delete,
+                                contentDescription = "Kustuta",
+                                modifier           = Modifier.size(16.dp),
+                                tint               = MaterialTheme.colorScheme.error.copy(alpha = 0.70f)
                             )
                         }
                         androidx.compose.material3.IconButton(
