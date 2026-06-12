@@ -215,10 +215,14 @@ fun CalendarSectionContent(
         if (syncViewModel != null) {
             val target = activeTargetUid
             viewModel.onMedicationEntryInserted = { entry ->
-                syncViewModel.uploadMedicationEntry(entry, target)
+                val record = viewModel.allMedications.value
+                    .firstOrNull { it.id == entry.medicationId }
+                syncViewModel.uploadMedicationEntry(entry, target, record)
             }
             viewModel.onMedicationEntryUpdated = { entry ->
-                syncViewModel.uploadMedicationEntry(entry, target)
+                val record = viewModel.allMedications.value
+                    .firstOrNull { it.id == entry.medicationId }
+                syncViewModel.uploadMedicationEntry(entry, target, record)
             }
             viewModel.onMedicationEntryDeleted = { id ->
                 syncViewModel.deleteMedicationEntryRemote(id, target)

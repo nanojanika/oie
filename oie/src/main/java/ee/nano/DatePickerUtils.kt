@@ -24,7 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.DatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,11 +53,14 @@ fun DateInputDialog(
     val estonianConfig = remember(currentConfig) {
         Configuration(currentConfig).also { it.setLocale(Locale("et", "EE")) }
     }
-    CompositionLocalProvider(LocalConfiguration provides estonianConfig) {
-        val datePickerState = rememberDatePickerState(
+    val datePickerState = remember {
+        DatePickerState(
+            locale                    = Locale("et", "EE"),
             initialSelectedDateMillis = isoToUtcMillis(initialIso),
             initialDisplayMode        = if (isLandscape) DisplayMode.Input else DisplayMode.Picker
         )
+    }
+    CompositionLocalProvider(LocalConfiguration provides estonianConfig) {
         DatePickerDialog(
             onDismissRequest = onDismiss,
             confirmButton    = {
