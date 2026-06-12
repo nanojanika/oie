@@ -129,6 +129,7 @@ fun MedicationPickerSheet(
     var dosage  by rememberSaveable { mutableStateOf(initialEntry?.notes ?: "") }
 
     var showCustomMedicationDialog by rememberSaveable { mutableStateOf(false) }
+    var showConfirmDelete          by rememberSaveable { mutableStateOf(false) }
     var isSingleDay by rememberSaveable {
         mutableStateOf(
             initialEntry != null &&
@@ -195,6 +196,39 @@ fun MedicationPickerSheet(
             initialIso = endDate?.let { estonianDateToIso(it) } ?: todayIso(),
             onConfirm  = { iso -> endDate = isoToEstonianDate(iso) },
             onDismiss  = { showEndDatePicker = false }
+        )
+    }
+
+    if (showConfirmDelete && initialEntry != null && onDelete != null) {
+        val deleteRecord    = medications.firstOrNull { it.id == initialEntry.medicationId }
+        val deleteDateRange = buildString {
+            append(isoToEstonianDate(initialEntry.startDate))
+            if (initialEntry.endDate != null) append(" – ${isoToEstonianDate(initialEntry.endDate)}")
+        }
+        AlertDialog(
+            onDismissRequest = { showConfirmDelete = false },
+            title            = { Text("Kustuta ravimikuur?") },
+            text             = {
+                Text("${deleteRecord?.name ?: "Tundmatu ravim"}\n$deleteDateRange")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showConfirmDelete = false
+                        onDelete(initialEntry)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Kustuta")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmDelete = false }) {
+                    Text("Tühista")
+                }
+            }
         )
     }
 
@@ -515,7 +549,7 @@ fun MedicationPickerSheet(
                     ) {
                         if (initialEntry != null && onDelete != null) {
                             OutlinedButton(
-                                onClick = { onDelete(initialEntry) },
+                                onClick = { showConfirmDelete = true },
                                 colors  = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.error
                                 )
