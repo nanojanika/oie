@@ -259,6 +259,41 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun adoptRemoteMedicationEntry(entry: MedicationEntry) {
+        viewModelScope.launch {
+            try {
+                val insertedId = dao.insertMedicationEntry(entry.copy(id = 0))
+                val localEntry = entry.copy(id = insertedId)
+                if (localEntry.reminderEnabled && localEntry.status == MedicationStatus.ACTIVE) {
+                    val name = dao.getAllMedicationsOnce().find { it.id == localEntry.medicationId }?.name ?: ""
+                    if (name.isNotEmpty()) {
+                        MedicationReminderScheduler.scheduleReminder(getApplication(), localEntry, name)
+                    }
+                }
+                loadCalendar()
+                refreshActiveMedicationEntries()
+            } catch (e: Exception) {
+                android.util.Log.w("CalendarViewModel", "adoptRemoteMedicationEntry failed: ${e.message}")
+            }
+        }
+    }
+
+    fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String? = null) {
+        val log = MedicationTakenLog(
+            id                = System.currentTimeMillis(),
+            medicationEntryId = remoteEntryId,
+            date              = todayDateStr(),
+            takenByUid        = takenByUid
+        )
+        onMedicationTakenToggled?.invoke(log, null)
+        _takenEntryIdsToday.value = _takenEntryIdsToday.value + remoteEntryId
+    }
+
+    fun unmarkRemoteEntryTakenToday(remoteEntryId: Long, remoteLogId: Long) {
+        onMedicationTakenToggled?.invoke(null, remoteLogId)
+        _takenEntryIdsToday.value = _takenEntryIdsToday.value - remoteEntryId
+    }
+
     private suspend fun refreshTakenToday() {
         val logs = dao.getMedicationTakenLogsForDate(todayDateStr())
         _takenEntryIdsToday.value = logs.map { it.medicationEntryId }.toSet()
