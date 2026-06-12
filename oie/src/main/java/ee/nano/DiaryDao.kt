@@ -161,6 +161,28 @@ interface DiaryDao {
     """)
     suspend fun getMedicationEntriesForMonth(startDate: String, endDate: String): List<MedicationEntry>
 
+    @Query("""
+        SELECT me.* FROM medication_entries me
+        WHERE me.start_date <= :endDate
+        AND (me.end_date IS NULL OR me.end_date >= :startDate)
+        AND (me.target_uid IS NULL)
+    """)
+    suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String): List<MedicationEntry>
+
+    @Query("""
+        SELECT me.* FROM medication_entries me
+        WHERE me.start_date <= :endDate
+        AND (me.end_date IS NULL OR me.end_date >= :startDate)
+        AND me.target_uid = :targetUid
+    """)
+    suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String): List<MedicationEntry>
+
+    @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' AND target_uid IS NULL ORDER BY start_date ASC")
+    suspend fun getActiveMedicationEntriesOwn(): List<MedicationEntry>
+
+    @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' AND target_uid = :targetUid ORDER BY start_date ASC")
+    suspend fun getActiveMedicationEntriesTarget(targetUid: String): List<MedicationEntry>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long
 
