@@ -92,6 +92,15 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     var onMedicationEntryDeleted: ((Long) -> Unit)? = null
     var onMedicationRecordInserted: ((MedicationRecord) -> Unit)? = null
 
+    private var _activeTargetUid: String? = null
+
+    fun setActiveTargetUid(uid: String?) {
+        if (_activeTargetUid != uid) {
+            _activeTargetUid = uid
+            loadCalendar()
+        }
+    }
+
     private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
     val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates
 
@@ -300,7 +309,13 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     }
 
     private suspend fun refreshActiveMedicationEntries() {
-        _activeMedicationEntries.value = dao.getActiveMedicationEntries()
+        _activeMedicationEntries.value = try {
+            if (_activeTargetUid != null) {
+                dao.getActiveMedicationEntriesTarget(_activeTargetUid!!)
+            } else {
+                dao.getActiveMedicationEntriesOwn()
+            }
+        } catch (_: Exception) { emptyList() }
         refreshTakenToday()
     }
 
@@ -438,14 +453,22 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             val monthStart  = "$cacheKey-01"
             val monthEnd    = "$cacheKey-31"
             val medicationEntries = try {
-                dao.getMedicationEntriesForMonth(monthStart, monthEnd)
+                if (_activeTargetUid != null) {
+                    dao.getMedicationEntriesForMonthTarget(monthStart, monthEnd, _activeTargetUid!!)
+                } else {
+                    dao.getMedicationEntriesForMonthOwn(monthStart, monthEnd)
+                }
             } catch (_: Exception) { emptyList() }
             val medicationRecords = try {
                 dao.getAllMedicationsOnce().associateBy { it.id }
             } catch (_: Exception) { emptyMap() }
 
             _activeMedicationEntries.value = try {
-                dao.getActiveMedicationEntries()
+                if (_activeTargetUid != null) {
+                    dao.getActiveMedicationEntriesTarget(_activeTargetUid!!)
+                } else {
+                    dao.getActiveMedicationEntriesOwn()
+                }
             } catch (_: Exception) { emptyList() }
 
             val days = buildCalendarDays(
