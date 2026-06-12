@@ -129,12 +129,12 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
                 val allergens     = dao.getAllergensInRange(startIso, endIso)
                 val oieData    = try { repo.getOieData(range, station) } catch (_: Exception) { emptyList() }
 
-                val localMedicationEntries = try {
+                val localMedicationEntries = if (showOwnData) try {
                     dao.getMedicationEntriesInRange(startIso, endIso)
-                } catch (_: Exception) { emptyList() }
-                val localMedicationRecords = try {
+                } catch (_: Exception) { emptyList() } else emptyList()
+                val localMedicationRecords = if (showOwnData) try {
                     dao.getAllMedicationsOnce().associateBy { it.id }
-                } catch (_: Exception) { emptyMap() }
+                } catch (_: Exception) { emptyMap() } else emptyMap()
                 val localEntryIds    = localMedicationEntries.map { it.id }.toSet()
                 val localRecordIds   = localMedicationRecords.keys
                 val localRecordNames = localMedicationRecords.values.map { it.name }.toSet()

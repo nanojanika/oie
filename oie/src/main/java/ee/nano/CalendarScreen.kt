@@ -396,13 +396,16 @@ fun CalendarSectionContent(
                     val localEntryIds    = activeMedicationEntries.map { it.id }.toSet()
                     val localRecordIds   = allMedications.map { it.id }.toSet()
                     val localRecordNames = allMedications.map { it.name }.toSet()
-                    val extraRemoteEntries = remoteOwnMedicationEntries.filter { it.id !in localEntryIds }
+                    val effectiveLocalEntryIds    = if (showOwnData) localEntryIds else emptySet()
+                    val effectiveLocalRecordIds   = if (showOwnData) localRecordIds else emptySet()
+                    val effectiveLocalRecordNames = if (showOwnData) localRecordNames else emptySet()
+                    val extraRemoteEntries = remoteOwnMedicationEntries.filter { it.id !in effectiveLocalEntryIds }
                     val extraRemoteRecords = remoteOwnMedicationRecords.filter {
-                        it.id !in localRecordIds && it.name !in localRecordNames
+                        it.id !in effectiveLocalRecordIds && it.name !in effectiveLocalRecordNames
                     }
-                    val allKnownEntryIds    = localEntryIds + extraRemoteEntries.map { it.id }
-                    val allKnownRecordIds   = localRecordIds + extraRemoteRecords.map { it.id }
-                    val allKnownRecordNames = localRecordNames + extraRemoteRecords.map { it.name }
+                    val allKnownEntryIds    = effectiveLocalEntryIds + extraRemoteEntries.map { it.id }
+                    val allKnownRecordIds   = effectiveLocalRecordIds + extraRemoteRecords.map { it.id }
+                    val allKnownRecordNames = effectiveLocalRecordNames + extraRemoteRecords.map { it.name }
                     val extraChildEntries = childMedicationEntries.filter { it.id !in allKnownEntryIds }
                     val extraChildRecords = childMedicationRecords.filter {
                         it.id !in allKnownRecordIds && it.name !in allKnownRecordNames
@@ -412,11 +415,8 @@ fun CalendarSectionContent(
                     } else {
                         extraRemoteEntries + extraChildEntries
                     }
-                    val mergedMedications: List<MedicationRecord> = if (showOwnData) {
+                    val mergedMedications: List<MedicationRecord> =
                         allMedications + extraRemoteRecords + extraChildRecords
-                    } else {
-                        extraRemoteRecords + extraChildRecords
-                    }
                     val mergedRemoteRecordMap: Map<Long, MedicationRecord> =
                         allMedications.associateBy { it.id } +
                         (extraRemoteRecords + extraChildRecords).associateBy { it.id }
