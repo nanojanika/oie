@@ -177,9 +177,9 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String? = null) {
+    fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String? = null, record: MedicationRecord? = null) {
         val uid = targetUid ?: syncService.currentUid.value ?: return
-        syncService.uploadMedicationEntry(uid, entry)
+        syncService.uploadMedicationEntry(uid, entry, record)
     }
 
     fun deleteMedicationEntryRemote(entryId: Long, targetUid: String? = null) {

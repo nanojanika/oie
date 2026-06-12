@@ -60,8 +60,21 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
     private val _medicationPeriods = MutableStateFlow<List<MedicationPeriodDisplay>>(emptyList())
     val medicationPeriods: StateFlow<List<MedicationPeriodDisplay>> = _medicationPeriods.asStateFlow()
 
+    private val _allMedicationRecords = MutableStateFlow<List<MedicationRecord>>(emptyList())
+    val allMedicationRecords: StateFlow<List<MedicationRecord>> = _allMedicationRecords.asStateFlow()
+
     init {
         fetchOieData()
+        loadAllMedicationRecords()
+    }
+
+    private fun loadAllMedicationRecords() {
+        viewModelScope.launch {
+            try {
+                _allMedicationRecords.value = dao.getAllMedicationsOnce()
+            } catch (_: Exception) {
+            }
+        }
     }
 
     fun selectPreset(preset: DateRangePreset) {
