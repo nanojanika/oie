@@ -128,7 +128,6 @@ fun AppRoot() {
 fun AppShell(forceOieTab: Boolean = false) {
     val oieVm:      OieViewModel         = viewModel()
     val calendarVm:    CalendarViewModel       = viewModel()
-    val correlationVm: CorrelationViewModel    = viewModel()
     val analysisDataVm: AnalysisDataViewModel  = viewModel()
     val syncVm:        SyncViewModel           = viewModel()
     val authVm:        AuthViewModel           = viewModel()
@@ -210,7 +209,7 @@ fun AppShell(forceOieTab: Boolean = false) {
                     syncViewModel = syncVm,
                     initialSubTab = diarySubTab
                 )
-                NavSection.ANALYSIS -> CorrelationSectionContent(correlationVm, syncVm, analysisDataVm)
+                NavSection.ANALYSIS -> CorrelationSectionContent(syncVm, analysisDataVm)
                 NavSection.SETTINGS -> SettingsSectionContent(
                     syncViewModel       = syncVm,
                     authViewModel       = authVm,

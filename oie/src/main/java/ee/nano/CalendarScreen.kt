@@ -135,47 +135,47 @@ fun CalendarSectionContent(
         v
     } ?: false
 
-    val remoteOwnSymptomDates: Set<String> = syncViewModel?.let { svm ->
-        if (hasLinkedParents && activeTargetUid == null) {
-            val marks by svm.remoteOwnSymptomMarks.collectAsState()
-            marks.map { it.date }.toSet()
-        } else emptySet()
-    } ?: emptySet()
-
-    val remoteOwnDiaryDates: Set<String> = syncViewModel?.let { svm ->
-        if (hasLinkedParents && activeTargetUid == null) {
-            val entries by svm.remoteOwnDiaryEntries.collectAsState()
-            entries.map { it.date }.toSet()
-        } else emptySet()
-    } ?: emptySet()
-
-    val remoteOwnQuickMarksByDate: Map<String, List<String>> = syncViewModel?.let { svm ->
-        if (hasLinkedParents && activeTargetUid == null) {
-            val marks by svm.remoteOwnQuickMarks.collectAsState()
-            marks.groupBy { it.date }.mapValues { (_, ms) -> ms.map { it.icon } }
-        } else emptyMap()
-    } ?: emptyMap()
-
-    val remoteOwnMedicationEntries: List<MedicationEntry> = syncViewModel?.let { svm ->
-        if (hasLinkedParents && activeTargetUid == null) {
-            val entries by svm.remoteOwnMedicationEntries.collectAsState()
-            entries
-        } else emptyList()
+    val rawRemoteOwnSymptomMarks: List<SymptomMark> = syncViewModel?.let { svm ->
+        val marks by svm.remoteOwnSymptomMarks.collectAsState()
+        marks
     } ?: emptyList()
+    val remoteOwnSymptomDates: Set<String> = if (hasLinkedParents && activeTargetUid == null)
+        rawRemoteOwnSymptomMarks.map { it.date }.toSet() else emptySet()
 
-    val remoteOwnMedicationRecords: List<MedicationRecord> = syncViewModel?.let { svm ->
-        if (hasLinkedParents && activeTargetUid == null) {
-            val records by svm.remoteOwnMedicationRecords.collectAsState()
-            records
-        } else emptyList()
+    val rawRemoteOwnDiaryEntries: List<DiaryEntry> = syncViewModel?.let { svm ->
+        val entries by svm.remoteOwnDiaryEntries.collectAsState()
+        entries
     } ?: emptyList()
+    val remoteOwnDiaryDates: Set<String> = if (hasLinkedParents && activeTargetUid == null)
+        rawRemoteOwnDiaryEntries.map { it.date }.toSet() else emptySet()
 
-    val remoteOwnMedicationTakenLogs: List<MedicationTakenLog> = syncViewModel?.let { svm ->
-        if (hasLinkedParents && activeTargetUid == null) {
-            val logs by svm.remoteOwnMedicationTakenLogs.collectAsState()
-            logs
-        } else emptyList()
+    val rawRemoteOwnQuickMarks: List<QuickMark> = syncViewModel?.let { svm ->
+        val marks by svm.remoteOwnQuickMarks.collectAsState()
+        marks
     } ?: emptyList()
+    val remoteOwnQuickMarksByDate: Map<String, List<String>> = if (hasLinkedParents && activeTargetUid == null)
+        rawRemoteOwnQuickMarks.groupBy { it.date }.mapValues { (_, ms) -> ms.map { it.icon } } else emptyMap()
+
+    val rawRemoteOwnMedicationEntries: List<MedicationEntry> = syncViewModel?.let { svm ->
+        val entries by svm.remoteOwnMedicationEntries.collectAsState()
+        entries
+    } ?: emptyList()
+    val remoteOwnMedicationEntries = if (hasLinkedParents && activeTargetUid == null)
+        rawRemoteOwnMedicationEntries else emptyList()
+
+    val rawRemoteOwnMedicationRecords: List<MedicationRecord> = syncViewModel?.let { svm ->
+        val records by svm.remoteOwnMedicationRecords.collectAsState()
+        records
+    } ?: emptyList()
+    val remoteOwnMedicationRecords = if (hasLinkedParents && activeTargetUid == null)
+        rawRemoteOwnMedicationRecords else emptyList()
+
+    val rawRemoteOwnMedicationTakenLogs: List<MedicationTakenLog> = syncViewModel?.let { svm ->
+        val logs by svm.remoteOwnMedicationTakenLogs.collectAsState()
+        logs
+    } ?: emptyList()
+    val remoteOwnMedicationTakenLogs = if (hasLinkedParents && activeTargetUid == null)
+        rawRemoteOwnMedicationTakenLogs else emptyList()
 
     val childMedicationTakenLogs: List<MedicationTakenLog> = syncViewModel?.let { svm ->
         if (selectedChildUid != null) {
@@ -233,8 +233,8 @@ fun CalendarSectionContent(
                     .firstOrNull { it.id == entry.medicationId }
                 syncViewModel.uploadMedicationEntry(entry, target, record)
             }
-            viewModel.onMedicationEntryDeleted = { id ->
-                syncViewModel.deleteMedicationEntryRemote(id, target)
+            viewModel.onMedicationEntryDeleted = { id, entryTargetUid ->
+                syncViewModel.deleteMedicationEntryRemote(id, entryTargetUid ?: target)
             }
             viewModel.onMedicationRecordInserted = { record ->
                 syncViewModel.uploadMedicationRecord(record, target)
@@ -534,7 +534,8 @@ fun CalendarSectionContent(
                                                 if (entry.id in localEntryIds) {
                                                     viewModel.deleteMedicationEntry(entry)
                                                 } else {
-                                                    syncViewModel?.deleteMedicationEntryRemote(entry.id, activeTargetUid)
+                                                    syncViewModel?.deleteMedicationEntryRemote(entry.id, entry.targetUid ?: activeTargetUid)
+                                                    viewModel.deleteMedicationEntryLocal(entry.id)
                                                 }
                                             },
                                             onAdd          = {
@@ -645,7 +646,8 @@ fun CalendarSectionContent(
                                     if (entry.id in localEntryIds) {
                                         viewModel.deleteMedicationEntry(entry)
                                     } else {
-                                        syncViewModel?.deleteMedicationEntryRemote(entry.id, activeTargetUid)
+                                        syncViewModel?.deleteMedicationEntryRemote(entry.id, entry.targetUid ?: activeTargetUid)
+                                        viewModel.deleteMedicationEntryLocal(entry.id)
                                     }
                                     showMedicationPicker = false
                                     editingEntryId = null
@@ -718,7 +720,8 @@ fun CalendarSectionContent(
                                     if (entry.id in localEntryIds) {
                                         viewModel.deleteMedicationEntry(entry)
                                     } else {
-                                        syncViewModel?.deleteMedicationEntryRemote(entry.id, activeTargetUid)
+                                        syncViewModel?.deleteMedicationEntryRemote(entry.id, entry.targetUid ?: activeTargetUid)
+                                        viewModel.deleteMedicationEntryLocal(entry.id)
                                     }
                                     val remaining = entriesOnDay.count { it.id != entry.id }
                                     if (remaining == 0) showDayMedicationsDialog = false

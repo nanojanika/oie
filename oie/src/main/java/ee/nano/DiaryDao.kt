@@ -177,6 +177,9 @@ interface DiaryDao {
     """)
     suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String): List<MedicationEntry>
 
+    @Query("DELETE FROM medication_entries WHERE id = :id")
+    suspend fun deleteMedicationEntryById(id: Long)
+
     @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' AND target_uid IS NULL ORDER BY start_date ASC")
     suspend fun getActiveMedicationEntriesOwn(): List<MedicationEntry>
 

@@ -89,7 +89,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
     var onMedicationEntryInserted: ((MedicationEntry) -> Unit)? = null
     var onMedicationEntryUpdated: ((MedicationEntry) -> Unit)? = null
-    var onMedicationEntryDeleted: ((Long) -> Unit)? = null
+    var onMedicationEntryDeleted: ((Long, String?) -> Unit)? = null
     var onMedicationRecordInserted: ((MedicationRecord) -> Unit)? = null
 
     private var _activeTargetUid: String? = null
@@ -229,7 +229,16 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             dao.deleteMedicationEntry(entry)
             MedicationReminderScheduler.cancelReminder(getApplication(), entry.id)
-            onMedicationEntryDeleted?.invoke(entry.id)
+            onMedicationEntryDeleted?.invoke(entry.id, entry.targetUid)
+            loadCalendar()
+            refreshActiveMedicationEntries()
+        }
+    }
+
+    fun deleteMedicationEntryLocal(id: Long) {
+        viewModelScope.launch {
+            dao.deleteMedicationEntryById(id)
+            MedicationReminderScheduler.cancelReminder(getApplication(), id)
             loadCalendar()
             refreshActiveMedicationEntries()
         }
