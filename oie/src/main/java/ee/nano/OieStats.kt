@@ -36,11 +36,6 @@ enum class NavSection(val labelEt: String) {
 
 enum class AnalysisViewMode { GRAPH, TABLE }
 
-enum class AnalysisSubTab(val labelEt: String) {
-    DATA("Andmed"),
-    CORRELATION("Korrelatsioon")
-}
-
 data class MedicationPeriodDisplay(
     val medicationName: String,
     val category:       MedicationCategory,
