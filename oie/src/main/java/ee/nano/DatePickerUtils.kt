@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import android.content.res.Configuration
 import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Calendar
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,37 +49,43 @@ fun DateInputDialog(
     onDismiss:  () -> Unit
 ) {
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val currentConfig = LocalConfiguration.current
+    val estonianConfig = remember(currentConfig) {
+        Configuration(currentConfig).also { it.setLocale(Locale("et", "EE")) }
+    }
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = isoToUtcMillis(initialIso),
         initialDisplayMode = if (isLandscape) DisplayMode.Input else DisplayMode.Picker
     )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton    = {
-            TextButton(
-                onClick = {
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        onConfirm(utcMillisToIso(millis))
+    CompositionLocalProvider(LocalConfiguration provides estonianConfig) {
+        DatePickerDialog(
+            onDismissRequest = onDismiss,
+            confirmButton    = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            onConfirm(utcMillisToIso(millis))
+                        }
+                        onDismiss()
                     }
-                    onDismiss()
-                }
-            ) { Text("OK") }
-        },
-        dismissButton    = {
-            TextButton(onClick = onDismiss) { Text("Tühista") }
-        }
-    ) {
-        DatePicker(
-            state          = datePickerState,
-            title          = {
-                Text(
-                    text     = title,
-                    modifier = Modifier.padding(start = 24.dp, top = 16.dp),
-                    style    = MaterialTheme.typography.labelLarge
-                )
+                ) { Text("OK") }
             },
-            showModeToggle = true
-        )
+            dismissButton    = {
+                TextButton(onClick = onDismiss) { Text("Tühista") }
+            }
+        ) {
+            DatePicker(
+                state          = datePickerState,
+                title          = {
+                    Text(
+                        text     = title,
+                        modifier = Modifier.padding(start = 24.dp, top = 16.dp),
+                        style    = MaterialTheme.typography.labelLarge
+                    )
+                },
+                showModeToggle = true
+            )
+        }
     }
 }
 
