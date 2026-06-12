@@ -166,7 +166,8 @@ fun AppShell(forceOieTab: Boolean = false) {
     val isLandscape   = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     if (showEditProfile) {
-        SetupScreen { updated ->
+        val currentProfile = profileStore.get()
+        SetupScreen(existingProfile = currentProfile) { updated ->
             profileStore.save(updated)
             showEditProfile = false
         }
