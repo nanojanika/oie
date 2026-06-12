@@ -26,7 +26,8 @@ data class AnalysisDataUiState(
     val symptomSeverityByDate: Map<String, Int> = emptyMap(),
     val zoomLevel: Float = 1.0f,
     val showMedications: Boolean = true,
-    val medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
+    val medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
+    val showSumSeries: Boolean = true
 )
 
 class AnalysisDataViewModel(application: Application) : AndroidViewModel(application) {
@@ -42,6 +43,9 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
     private var ownRemoteSymptomMarks:      List<SymptomMark>      = emptyList()
     private var ownRemoteMedicationEntries: List<MedicationEntry>  = emptyList()
     private var ownRemoteMedicationRecords: List<MedicationRecord> = emptyList()
+
+    private var externalMedicationEntries: List<MedicationEntry>  = emptyList()
+    private var externalMedicationRecords: List<MedicationRecord> = emptyList()
 
     private var showOwnData: Boolean = true
 
@@ -97,6 +101,21 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
         _uiState.value = _uiState.value.copy(showMedications = !_uiState.value.showMedications)
     }
 
+    fun toggleShowSum() {
+        _uiState.value = _uiState.value.copy(showSumSeries = !_uiState.value.showSumSeries)
+    }
+
+    fun selectAllIndicators() {
+        val allIds = OieIndicator.values().map { it.id }.toSet()
+        _uiState.value = _uiState.value.copy(selectedIndicatorIds = allIds)
+        fetchData()
+    }
+
+    fun deselectAllIndicators() {
+        _uiState.value = _uiState.value.copy(selectedIndicatorIds = emptySet())
+        fetchData()
+    }
+
     fun zoomIn() {
         _uiState.value = _uiState.value.copy(zoomLevel = (_uiState.value.zoomLevel + 0.5f).coerceAtMost(4.0f))
     }
@@ -125,6 +144,16 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
         if (marks == externalSymptomMarks && diaryEntries == externalDiaryEntries) return
         externalSymptomMarks = marks
         externalDiaryEntries = diaryEntries
+        fetchData()
+    }
+
+    fun setExternalMedicationData(
+        entries: List<MedicationEntry>,
+        records: List<MedicationRecord>
+    ) {
+        if (entries == externalMedicationEntries && records == externalMedicationRecords) return
+        externalMedicationEntries = entries
+        externalMedicationRecords = records
         fetchData()
     }
 
@@ -195,8 +224,8 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
                 val localMedicationRecords = try {
                     dao.getAllMedicationsOnce().associateBy { it.id }
                 } catch (_: Exception) { emptyMap() }
-                val localEntryIds   = localMedicationEntries.map { it.id }.toSet()
-                val localRecordIds  = localMedicationRecords.keys
+                val localEntryIds    = localMedicationEntries.map { it.id }.toSet()
+                val localRecordIds   = localMedicationRecords.keys
                 val localRecordNames = localMedicationRecords.values.map { it.name }.toSet()
                 val extraRemoteEntries = ownRemoteMedicationEntries
                     .filter { it.id !in localEntryIds &&
@@ -205,8 +234,18 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
                 val extraRemoteRecords = ownRemoteMedicationRecords
                     .filter { it.id !in localRecordIds && it.name !in localRecordNames }
                     .associateBy { it.id }
-                val medicationEntries = localMedicationEntries + extraRemoteEntries
-                val medicationRecords = localMedicationRecords + extraRemoteRecords
+                val allKnownEntryIds    = localEntryIds + extraRemoteEntries.map { it.id }
+                val allKnownRecordIds   = localRecordIds + extraRemoteRecords.keys
+                val allKnownRecordNames = localRecordNames + extraRemoteRecords.values.map { it.name }
+                val extraExternalEntries = externalMedicationEntries
+                    .filter { it.id !in allKnownEntryIds &&
+                        it.startDate <= state.endDate &&
+                        (it.endDate == null || it.endDate >= state.startDate) }
+                val extraExternalRecords = externalMedicationRecords
+                    .filter { it.id !in allKnownRecordIds && it.name !in allKnownRecordNames }
+                    .associateBy { it.id }
+                val medicationEntries = localMedicationEntries + extraRemoteEntries + extraExternalEntries
+                val medicationRecords  = localMedicationRecords + extraRemoteRecords + extraExternalRecords
                 val medicationPeriods = medicationEntries.mapNotNull { entry ->
                     val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationPeriodDisplay(

@@ -35,6 +35,14 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
 
     val remoteOwnMedicationRecords: StateFlow<List<MedicationRecord>> = syncService.remoteOwnMedicationRecords
 
+    val remoteOwnMedicationTakenLogs: StateFlow<List<MedicationTakenLog>> = syncService.remoteOwnMedicationTakenLogs
+
+    val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = syncService.childrenMedicationEntries
+
+    val childrenMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = syncService.childrenMedicationRecords
+
+    val childrenMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = syncService.childrenMedicationTakenLogs
+
     private val _selectedChildUids = MutableStateFlow<Set<String>>(emptySet())
     val selectedChildUids: StateFlow<Set<String>> = _selectedChildUids
 
@@ -180,13 +188,13 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
         syncService.uploadMedicationRecord(uid, record)
     }
 
-    fun uploadMedicationTakenLog(log: MedicationTakenLog) {
-        val uid = syncService.currentUid.value ?: return
+    fun uploadMedicationTakenLog(log: MedicationTakenLog, targetUid: String? = null) {
+        val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.uploadMedicationTakenLog(uid, log)
     }
 
-    fun deleteMedicationTakenLogRemote(logId: Long) {
-        val uid = syncService.currentUid.value ?: return
+    fun deleteMedicationTakenLogRemote(logId: Long, targetUid: String? = null) {
+        val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.deleteMedicationTakenLogRemote(uid, logId)
     }
 

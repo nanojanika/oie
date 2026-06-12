@@ -34,6 +34,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -248,8 +249,12 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                     }
                     Spacer(Modifier.width(6.dp))
                     IndicatorSelector(
-                        selectedIds = uiState.selectedIndicatorIds,
-                        onToggle    = { viewModel.toggleIndicator(it) }
+                        selectedIds   = uiState.selectedIndicatorIds,
+                        onToggle      = { viewModel.toggleIndicator(it) },
+                        onSelectAll   = { viewModel.selectAllIndicators() },
+                        onDeselectAll = { viewModel.deselectAllIndicators() },
+                        showSum       = uiState.showSumSeries,
+                        onToggleSum   = { viewModel.toggleShowSum() }
                     )
                 }
             }
@@ -437,8 +442,12 @@ private fun DatePresetAndRangeRow(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IndicatorSelector(
-    selectedIds: Set<Int>,
-    onToggle:    (Int) -> Unit
+    selectedIds:   Set<Int>,
+    onToggle:      (Int) -> Unit,
+    onSelectAll:   () -> Unit   = {},
+    onDeselectAll: () -> Unit   = {},
+    showSum:       Boolean      = true,
+    onToggleSum:   () -> Unit   = {}
 ) {
     var expanded by remember { mutableStateOf(false) }
     val allIndicators = OieIndicator.values()
@@ -460,6 +469,16 @@ private fun IndicatorSelector(
             expanded         = expanded,
             onDismissRequest = { expanded = false }
         ) {
+            DropdownMenuItem(
+                text    = { Text("Vali kõik", style = MaterialTheme.typography.bodySmall) },
+                onClick = { onSelectAll(); expanded = false }
+            )
+            DropdownMenuItem(
+                text    = { Text("Eemalda kõik", style = MaterialTheme.typography.bodySmall) },
+                onClick = { onDeselectAll(); expanded = false }
+            )
+            HorizontalDivider()
+
             allIndicators.forEach { ind ->
                 val isSelected = ind.id in selectedIds
                 DropdownMenuItem(
@@ -482,6 +501,24 @@ private fun IndicatorSelector(
                     onClick = { onToggle(ind.id) }
                 )
             }
+
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = {
+                    Row(
+                        verticalAlignment     = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Checkbox(
+                            checked         = showSum,
+                            onCheckedChange = null,
+                            modifier        = Modifier.size(20.dp)
+                        )
+                        Text("∑ Kokku", style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                onClick = { onToggleSum() }
+            )
         }
     }
 }
@@ -663,7 +700,7 @@ private fun buildChartSeries(uiState: AnalysisDataUiState): List<ChartSeries> {
         )
     }
 
-    if (indicatorSeries.size < 2) return indicatorSeries
+    if (indicatorSeries.size < 2 || !uiState.showSumSeries) return indicatorSeries
 
     val allDates = indicatorSeries
         .flatMap { s -> s.points.map { it.first } }
@@ -747,14 +784,16 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
                         padding  = cellPadding
                     )
                 }
-                StickyCell(
-                    text     = "∑ Kokku",
-                    width    = dataCellWidth,
-                    isHeader = true,
-                    isBold   = true,
-                    fontSize = cellFontSize,
-                    padding  = cellPadding
-                )
+                if (uiState.showSumSeries) {
+                    StickyCell(
+                        text     = "∑ Kokku",
+                        width    = dataCellWidth,
+                        isHeader = true,
+                        isBold   = true,
+                        fontSize = cellFontSize,
+                        padding  = cellPadding
+                    )
+                }
                 if (uiState.showMedications) {
                     StickyCell(
                         text     = "💊 Ravim",
@@ -819,14 +858,16 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
                             padding  = cellPadding
                         )
                     }
-                    val sum = sumByDate[date] ?: 0f
-                    StickyCell(
-                        text     = if (sum > 0f) "%.0f".format(sum) else "–",
-                        width    = dataCellWidth,
-                        isBold   = true,
-                        fontSize = cellFontSize,
-                        padding  = cellPadding
-                    )
+                    if (uiState.showSumSeries) {
+                        val sum = sumByDate[date] ?: 0f
+                        StickyCell(
+                            text     = if (sum > 0f) "%.0f".format(sum) else "–",
+                            width    = dataCellWidth,
+                            isBold   = true,
+                            fontSize = cellFontSize,
+                            padding  = cellPadding
+                        )
+                    }
                     if (uiState.showMedications) {
                         val activeMeds = uiState.medicationPeriods.filter { it.coversDate(date) }
                         Box(
