@@ -253,16 +253,16 @@ fun MedicationPickerSheet(
                             Icon(Icons.Default.Close, contentDescription = "Sulge")
                         }
                         Text(
-                            text       = if (initialEntry != null) "Muuda ravimikuuri" else "Lisa ravim",
-                            style      = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                        text       = if (initialEntry != null) "Muuda ravimikuuri" else "Lisa ravimikuur",
+                        style      = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
                         )
                     }
                 } else {
                     TopAppBar(
                         title = {
                             Text(
-                                text       = if (initialEntry != null) "Muuda ravimikuuri" else "Lisa ravim",
+                                text       = if (initialEntry != null) "Muuda ravimikuuri" else "Lisa ravimikuur",
                                 style      = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )

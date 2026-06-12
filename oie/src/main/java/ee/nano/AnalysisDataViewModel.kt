@@ -218,12 +218,16 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
 
                 val allSymptomDates = markedDates + severityByDate.keys
 
-                val localMedicationEntries = try {
-                    dao.getMedicationEntriesInRange(state.startDate, state.endDate)
-                } catch (_: Exception) { emptyList() }
-                val localMedicationRecords = try {
-                    dao.getAllMedicationsOnce().associateBy { it.id }
-                } catch (_: Exception) { emptyMap() }
+                val localMedicationEntries = if (showOwnData) {
+                    try {
+                        dao.getMedicationEntriesInRange(state.startDate, state.endDate)
+                    } catch (_: Exception) { emptyList() }
+                } else emptyList()
+                val localMedicationRecords = if (showOwnData) {
+                    try {
+                        dao.getAllMedicationsOnce().associateBy { it.id }
+                    } catch (_: Exception) { emptyMap() }
+                } else emptyMap()
                 val localEntryIds    = localMedicationEntries.map { it.id }.toSet()
                 val localRecordIds   = localMedicationRecords.keys
                 val localRecordNames = localMedicationRecords.values.map { it.name }.toSet()

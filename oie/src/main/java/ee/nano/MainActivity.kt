@@ -256,6 +256,8 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     val remoteOwnMedEntries  by syncViewModel.remoteOwnMedicationEntries.collectAsState()
     val remoteOwnMedRecords  by syncViewModel.remoteOwnMedicationRecords.collectAsState()
     val allMedicationRecords by viewModel.allMedicationRecords.collectAsState()
+    val childrenMedEntries   by syncViewModel.childrenMedicationEntries.collectAsState()
+    val childrenMedRecords   by syncViewModel.childrenMedicationRecords.collectAsState()
 
     val isLandscape      = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val selectedChildUid = selectedChildUids.firstOrNull()
@@ -264,8 +266,23 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
         remoteOwnSymptomMarks.map { it.date }.toSet()
     } else emptySet()
 
-    val effectiveMedicationPeriods: List<MedicationPeriodDisplay> =
-        if (hasLinkedParents && selectedChildUid == null && showOwnData) {
+    val effectiveMedicationPeriods: List<MedicationPeriodDisplay> = when {
+        selectedChildUid != null -> {
+            val childEntries = childrenMedEntries[selectedChildUid] ?: emptyList()
+            val childRecords = (childrenMedRecords[selectedChildUid] ?: emptyList()).associateBy { it.id }
+            childEntries.mapNotNull { entry ->
+                val record = childRecords[entry.medicationId] ?: return@mapNotNull null
+                MedicationPeriodDisplay(
+                    medicationName = record.name,
+                    category       = record.category,
+                    startDate      = entry.startDate,
+                    endDate        = entry.endDate,
+                    status         = entry.status
+                )
+            }
+        }
+        !showOwnData -> emptyList()
+        hasLinkedParents -> {
             val localKeys   = medicationPeriods.map { it.startDate to it.medicationName }.toSet()
             val recordsById = (allMedicationRecords + remoteOwnMedRecords).associateBy { it.id }
             val extraPeriods = remoteOwnMedEntries.mapNotNull { entry ->
@@ -280,7 +297,9 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                 )
             }
             medicationPeriods + extraPeriods
-        } else medicationPeriods
+        }
+        else -> medicationPeriods
+    }
 
     val effectiveMarkedDates: Set<String> = when {
         !showSymptoms            -> emptySet()

@@ -268,6 +268,44 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun markMedicationTakenForDate(entryId: Long, date: String) {
+        viewModelScope.launch {
+            val existing = dao.getMedicationTakenLogForDate(entryId, date)
+            if (existing == null) {
+                val log = MedicationTakenLog(medicationEntryId = entryId, date = date)
+                val id  = dao.insertMedicationTakenLog(log)
+                val inserted = log.copy(id = id)
+                onMedicationTakenToggled?.invoke(inserted, null)
+            }
+            if (date == todayDateStr()) refreshTakenToday()
+        }
+    }
+
+    fun unmarkMedicationTakenForDate(entryId: Long, date: String) {
+        viewModelScope.launch {
+            val existing = dao.getMedicationTakenLogForDate(entryId, date)
+            if (existing != null) {
+                dao.deleteMedicationTakenLog(existing)
+                onMedicationTakenToggled?.invoke(null, existing.id)
+            }
+            if (date == todayDateStr()) refreshTakenToday()
+        }
+    }
+
+    suspend fun loadTakenLogsForEntryInRange(
+        entryId:   Long,
+        startDate: String,
+        endDate:   String
+    ): List<MedicationTakenLog> =
+        try {
+            dao.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate)
+        } catch (_: Exception) { emptyList() }
+
+    suspend fun loadTakenLogsForDate(date: String): List<MedicationTakenLog> =
+        try {
+            dao.getMedicationTakenLogsForDate(date)
+        } catch (_: Exception) { emptyList() }
+
     fun adoptRemoteMedicationEntry(entry: MedicationEntry) {
         viewModelScope.launch {
             try {
