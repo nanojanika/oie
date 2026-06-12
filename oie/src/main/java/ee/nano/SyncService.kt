@@ -39,6 +39,18 @@ class SyncService(
     private val _childrenMedicationEntries = MutableStateFlow<Map<String, List<MedicationEntry>>>(emptyMap())
     val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = _childrenMedicationEntries
 
+    private val _hasLinkedParents = MutableStateFlow(false)
+    val hasLinkedParents: StateFlow<Boolean> = _hasLinkedParents
+
+    private val _remoteOwnSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
+    val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = _remoteOwnSymptomMarks
+
+    private val _remoteOwnMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
+    val remoteOwnMedicationEntries: StateFlow<List<MedicationEntry>> = _remoteOwnMedicationEntries
+
+    private val _remoteOwnMedicationRecords = MutableStateFlow<List<MedicationRecord>>(emptyList())
+    val remoteOwnMedicationRecords: StateFlow<List<MedicationRecord>> = _remoteOwnMedicationRecords
+
     private val _dependents = MutableStateFlow<List<DependentPerson>>(emptyList())
     val dependents: StateFlow<List<DependentPerson>> = _dependents
 
@@ -54,6 +66,8 @@ class SyncService(
     private var linkedChildrenListener: ListenerRegistration? = null
     private val dependentListeners = mutableMapOf<String, ListenerRegistration>()
     private var dependentsListener: ListenerRegistration? = null
+    private var linkedParentsListener: ListenerRegistration? = null
+    private val ownRemoteListeners = mutableMapOf<String, ListenerRegistration>()
 
     init {
         tryInit()
@@ -86,6 +100,7 @@ class SyncService(
         uploadProfile(uid)
         listenToLinkedChildren(uid)
         listenToDependents(uid)
+        listenToLinkedParents(uid)
     }
 
     private suspend fun signInAnonymously() {
@@ -539,6 +554,92 @@ class SyncService(
         childListeners["$childUid:me"] = meListener
     }
 
+    private fun listenToLinkedParents(ownUid: String) {
+        linkedParentsListener?.remove()
+        val dbInstance = db ?: return
+        linkedParentsListener = dbInstance.collection("users").document(ownUid)
+            .collection("linkedParents")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "linkedParents: $err"); return@addSnapshotListener }
+                if (snap == null) return@addSnapshotListener
+                val hasParents = snap.documents.isNotEmpty()
+                _hasLinkedParents.value = hasParents
+                if (hasParents) {
+                    listenToOwnRemoteData(ownUid)
+                }
+            }
+    }
+
+    private fun listenToOwnRemoteData(ownUid: String) {
+        val dbInstance = db ?: return
+        if (ownRemoteListeners.containsKey("$ownUid:sm")) return
+
+        val smListener = dbInstance.collection("marks").document(ownUid)
+            .collection("symptomMarks")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "ownRemoteSymptomMarks: $err"); return@addSnapshotListener }
+                val marks = snap?.documents?.mapNotNull { doc ->
+                    try {
+                        SymptomMark(
+                            id        = doc.id.toLongOrNull() ?: 0L,
+                            date      = doc.getString("date") ?: return@mapNotNull null,
+                            notes     = doc.getString("notes") ?: "",
+                            createdAt = doc.getLong("createdAt") ?: 0L
+                        )
+                    } catch (_: Exception) { null }
+                } ?: emptyList()
+                _remoteOwnSymptomMarks.value = marks
+            }
+
+        val meListener = dbInstance.collection("marks").document(ownUid)
+            .collection("medicationEntries")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "ownRemoteMedicationEntries: $err"); return@addSnapshotListener }
+                val entries = snap?.documents?.mapNotNull { doc ->
+                    try {
+                        MedicationEntry(
+                            id                   = doc.id.toLongOrNull() ?: 0L,
+                            medicationId         = doc.getLong("medicationId") ?: return@mapNotNull null,
+                            startDate            = doc.getString("startDate") ?: return@mapNotNull null,
+                            endDate              = doc.getString("endDate"),
+                            status               = MedicationStatus.valueOf(doc.getString("status") ?: "ACTIVE"),
+                            notes                = doc.getString("notes") ?: "",
+                            createdAt            = doc.getLong("createdAt") ?: 0L,
+                            reminderEnabled      = doc.getBoolean("reminderEnabled") ?: false,
+                            reminderIntervalDays = doc.getLong("reminderIntervalDays")?.toInt() ?: 1,
+                            reminderTime         = doc.getString("reminderTime") ?: "08:00",
+                            targetUid            = doc.getString("targetUid")
+                        )
+                    } catch (_: Exception) { null }
+                } ?: emptyList()
+                _remoteOwnMedicationEntries.value = entries
+            }
+
+        val mrListener = dbInstance.collection("marks").document(ownUid)
+            .collection("medicationRecords")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "ownRemoteMedicationRecords: $err"); return@addSnapshotListener }
+                val records = snap?.documents?.mapNotNull { doc ->
+                    try {
+                        MedicationRecord(
+                            id        = doc.id.toLongOrNull() ?: 0L,
+                            name      = doc.getString("name") ?: return@mapNotNull null,
+                            dosage    = doc.getString("dosage") ?: "",
+                            category  = MedicationCategory.valueOf(doc.getString("category") ?: "OTHER"),
+                            icon      = doc.getString("icon") ?: "💊",
+                            isCustom  = doc.getBoolean("isCustom") ?: false,
+                            createdAt = doc.getLong("createdAt") ?: 0L
+                        )
+                    } catch (_: Exception) { null }
+                } ?: emptyList()
+                _remoteOwnMedicationRecords.value = records
+            }
+
+        ownRemoteListeners["$ownUid:sm"] = smListener
+        ownRemoteListeners["$ownUid:me"] = meListener
+        ownRemoteListeners["$ownUid:mr"] = mrListener
+    }
+
     fun createDependent(parentUid: String, nickname: String, avatar: String) {
         val dbInstance = db ?: return
         val id = java.util.UUID.randomUUID().toString()
@@ -670,6 +771,10 @@ class SyncService(
         dependentsListener = null
         dependentListeners.values.forEach { it.remove() }
         dependentListeners.clear()
+        linkedParentsListener?.remove()
+        linkedParentsListener = null
+        ownRemoteListeners.values.forEach { it.remove() }
+        ownRemoteListeners.clear()
     }
 
     fun clearLastError() { _lastError.value = null }

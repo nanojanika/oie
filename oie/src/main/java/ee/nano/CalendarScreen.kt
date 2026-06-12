@@ -121,6 +121,32 @@ fun CalendarSectionContent(
         else                        -> emptySet()
     }
 
+    val hasLinkedParents: Boolean = syncViewModel?.let { svm ->
+        val v by svm.hasLinkedParents.collectAsState()
+        v
+    } ?: false
+
+    val remoteOwnSymptomDates: Set<String> = syncViewModel?.let { svm ->
+        if (hasLinkedParents && activeTargetUid == null) {
+            val marks by svm.remoteOwnSymptomMarks.collectAsState()
+            marks.map { it.date }.toSet()
+        } else emptySet()
+    } ?: emptySet()
+
+    val remoteOwnMedicationEntries: List<MedicationEntry> = syncViewModel?.let { svm ->
+        if (hasLinkedParents && activeTargetUid == null) {
+            val entries by svm.remoteOwnMedicationEntries.collectAsState()
+            entries
+        } else emptyList()
+    } ?: emptyList()
+
+    val remoteOwnMedicationRecords: List<MedicationRecord> = syncViewModel?.let { svm ->
+        if (hasLinkedParents && activeTargetUid == null) {
+            val records by svm.remoteOwnMedicationRecords.collectAsState()
+            records
+        } else emptyList()
+    } ?: emptyList()
+
     DisposableEffect(viewModel, syncViewModel, selectedChildUid, selectedDependentId) {
         if (syncViewModel != null) {
             viewModel.onSymptomMarkToggled = { insertedMark, deletedMarkId ->
@@ -140,6 +166,30 @@ fun CalendarSectionContent(
         }
         onDispose {
             viewModel.onSymptomMarkToggled = null
+        }
+    }
+
+    DisposableEffect(viewModel, syncViewModel, selectedChildUid, selectedDependentId) {
+        if (syncViewModel != null) {
+            val target = activeTargetUid
+            viewModel.onMedicationEntryInserted = { entry ->
+                syncViewModel.uploadMedicationEntry(entry, target)
+            }
+            viewModel.onMedicationEntryUpdated = { entry ->
+                syncViewModel.uploadMedicationEntry(entry, target)
+            }
+            viewModel.onMedicationEntryDeleted = { id ->
+                syncViewModel.deleteMedicationEntryRemote(id, target)
+            }
+            viewModel.onMedicationRecordInserted = { record ->
+                syncViewModel.uploadMedicationRecord(record, target)
+            }
+        }
+        onDispose {
+            viewModel.onMedicationEntryInserted = null
+            viewModel.onMedicationEntryUpdated  = null
+            viewModel.onMedicationEntryDeleted  = null
+            viewModel.onMedicationRecordInserted = null
         }
     }
 
@@ -194,10 +244,11 @@ fun CalendarSectionContent(
                             DiaryPersonSelector(syncViewModel = syncViewModel)
                         }
                         SymptomMarkCalendar(
-                            viewModel        = viewModel,
-                            targetUid        = activeTargetUid,
-                            childMarkedDates = activeMarkedDates,
-                            showOwnData      = showOwnData,
+                            viewModel             = viewModel,
+                            targetUid             = activeTargetUid,
+                            childMarkedDates      = activeMarkedDates,
+                            showOwnData           = showOwnData,
+                            extraOwnMarkedDates   = remoteOwnSymptomDates,
                             onChildDayTap    = when {
                                 selectedChildUid != null -> { dateStr: String ->
                                     syncViewModel!!.toggleChildSymptomMark(selectedChildUid, dateStr)
@@ -253,7 +304,20 @@ fun CalendarSectionContent(
                     var showMedicationPicker    by rememberSaveable { mutableStateOf(false) }
                     var editingEntryId          by rememberSaveable { mutableStateOf<Long?>(null) }
                     var selectedDateForEntry    by rememberSaveable { mutableStateOf<String?>(null) }
-                    val editingEntry = editingEntryId?.let { id -> activeMedicationEntries.firstOrNull { it.id == id } }
+
+                    val localEntryIds  = activeMedicationEntries.map { it.id }.toSet()
+                    val localRecordIds = allMedications.map { it.id }.toSet()
+                    val localRecordNames = allMedications.map { it.name }.toSet()
+                    val extraRemoteEntries = remoteOwnMedicationEntries.filter { it.id !in localEntryIds }
+                    val extraRemoteRecords = remoteOwnMedicationRecords.filter {
+                        it.id !in localRecordIds && it.name !in localRecordNames
+                    }
+                    val mergedEntries   = activeMedicationEntries + extraRemoteEntries
+                    val mergedMedications = allMedications + extraRemoteRecords
+                    val mergedRemoteRecordMap: Map<Long, MedicationRecord> =
+                        extraRemoteRecords.associateBy { it.id }
+
+                    val editingEntry = editingEntryId?.let { id -> mergedEntries.firstOrNull { it.id == id } }
 
                     Box(modifier = Modifier.fillMaxSize()) {
                         Column(modifier = Modifier.fillMaxSize()) {
@@ -280,7 +344,9 @@ fun CalendarSectionContent(
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         MedicationCalendarGrid(
-                                            state           = state,
+                                            state                = state,
+                                            extraMedicationEntries = extraRemoteEntries,
+                                            extraMedicationRecords = mergedRemoteRecordMap,
                                             onPrev          = { viewModel.navigateMonth(-1) },
                                             onNext          = { viewModel.navigateMonth(1) },
                                             onDayTap        = { dateStr ->
@@ -294,14 +360,20 @@ fun CalendarSectionContent(
                                         MedicationCalendarLegend()
                                         Spacer(Modifier.height(8.dp))
                                         MedicationListSection(
-                                            entries        = activeMedicationEntries,
-                                            medications    = allMedications,
+                                            entries        = mergedEntries,
+                                            medications    = mergedMedications,
                                             onEdit         = { entry ->
-                                                editingEntryId = entry.id
-                                                selectedDateForEntry = null
-                                                showMedicationPicker = true
+                                                if (entry.id in localEntryIds) {
+                                                    editingEntryId = entry.id
+                                                    selectedDateForEntry = null
+                                                    showMedicationPicker = true
+                                                }
                                             },
-                                            onDelete       = { viewModel.deleteMedicationEntry(it) },
+                                            onDelete       = { entry ->
+                                                if (entry.id in localEntryIds) {
+                                                    viewModel.deleteMedicationEntry(entry)
+                                                }
+                                            },
                                             onAdd          = {
                                                 editingEntryId = null
                                                 selectedDateForEntry = null
@@ -319,7 +391,7 @@ fun CalendarSectionContent(
 
                         if (showMedicationPicker) {
                             MedicationPickerSheet(
-                                medications    = allMedications,
+                                medications    = mergedMedications,
                                 initialEntry   = editingEntry,
                                 initialDate    = selectedDateForEntry,
                                 onSave         = { entry ->
@@ -566,7 +638,9 @@ fun BoxScope.MedicationLeftStrip(
 
 @Composable
 private fun MedicationCalendarGrid(
-    state:           CalendarUiState.Ready,
+    state:                   CalendarUiState.Ready,
+    extraMedicationEntries:  List<MedicationEntry>      = emptyList(),
+    extraMedicationRecords:  Map<Long, MedicationRecord> = emptyMap(),
     onPrev:          () -> Unit,
     onNext:          () -> Unit,
     onDayTap:        (String) -> Unit,
@@ -597,8 +671,27 @@ private fun MedicationCalendarGrid(
         rows.forEach { week ->
             Row(modifier = Modifier.fillMaxWidth()) {
                 week.forEach { day ->
+                    val extraMeds: List<MedicationDayInfo> = if (!day.isPadding && extraMedicationEntries.isNotEmpty()) {
+                        extraMedicationEntries
+                            .filter { entry ->
+                                day.dateStr >= entry.startDate &&
+                                (entry.endDate == null || day.dateStr <= entry.endDate)
+                            }
+                            .mapNotNull { entry ->
+                                val record = extraMedicationRecords[entry.medicationId] ?: return@mapNotNull null
+                                MedicationDayInfo(
+                                    entryId  = entry.id,
+                                    category = record.category,
+                                    status   = entry.status,
+                                    name     = record.name
+                                )
+                            }
+                    } else emptyList()
+                    val dayWithExtra = if (extraMeds.isNotEmpty())
+                        day.copy(activeMedications = day.activeMedications + extraMeds)
+                    else day
                     MedicationDayCell(
-                        day      = day,
+                        day      = dayWithExtra,
                         modifier = Modifier.weight(1f),
                         onClick  = { if (!day.isPadding) onDayTap(day.dateStr) }
                     )

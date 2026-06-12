@@ -59,12 +59,16 @@ fun CorrelationSectionContent(
     dataViewModel:    AnalysisDataViewModel? = null
 ) {
     if (syncViewModel != null) {
-        val selectedChildUids     by syncViewModel.selectedChildUids.collectAsState()
-        val childrenSymptomMarks  by syncViewModel.childrenSymptomMarks.collectAsState()
-        val childrenDiaryEntries  by syncViewModel.childrenDiaryEntries.collectAsState()
-        val showOwnData           by syncViewModel.showOwnData.collectAsState()
-        val selectedDependentIds  by syncViewModel.selectedDependentIds.collectAsState()
-        val dependentSymptomMarks by syncViewModel.dependentSymptomMarks.collectAsState()
+        val selectedChildUids      by syncViewModel.selectedChildUids.collectAsState()
+        val childrenSymptomMarks   by syncViewModel.childrenSymptomMarks.collectAsState()
+        val childrenDiaryEntries   by syncViewModel.childrenDiaryEntries.collectAsState()
+        val showOwnData            by syncViewModel.showOwnData.collectAsState()
+        val selectedDependentIds   by syncViewModel.selectedDependentIds.collectAsState()
+        val dependentSymptomMarks  by syncViewModel.dependentSymptomMarks.collectAsState()
+        val hasLinkedParents       by syncViewModel.hasLinkedParents.collectAsState()
+        val remoteOwnSymptomMarks  by syncViewModel.remoteOwnSymptomMarks.collectAsState()
+        val remoteOwnMedEntries    by syncViewModel.remoteOwnMedicationEntries.collectAsState()
+        val remoteOwnMedRecords    by syncViewModel.remoteOwnMedicationRecords.collectAsState()
 
         val childEntries     = syncViewModel.selectedChildEntries()
         val childMarks       = selectedChildUids.flatMap { uid -> childrenSymptomMarks[uid] ?: emptyList() }
@@ -78,6 +82,11 @@ fun CorrelationSectionContent(
 
         dataViewModel?.setExternalSymptomData(allExternalMarks, childDataEntries)
         dataViewModel?.setShowOwnData(showOwnData)
+
+        if (hasLinkedParents) {
+            viewModel.setOwnRemoteData(remoteOwnSymptomMarks, remoteOwnMedEntries, remoteOwnMedRecords)
+            dataViewModel?.setOwnRemoteData(remoteOwnSymptomMarks, remoteOwnMedEntries, remoteOwnMedRecords)
+        }
     }
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE

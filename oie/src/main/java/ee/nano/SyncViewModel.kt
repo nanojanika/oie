@@ -27,6 +27,14 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
     val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = syncService.dependentSymptomMarks
     val lastError:            StateFlow<String?>                        = syncService.lastError
 
+    val hasLinkedParents: StateFlow<Boolean> = syncService.hasLinkedParents
+
+    val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = syncService.remoteOwnSymptomMarks
+
+    val remoteOwnMedicationEntries: StateFlow<List<MedicationEntry>> = syncService.remoteOwnMedicationEntries
+
+    val remoteOwnMedicationRecords: StateFlow<List<MedicationRecord>> = syncService.remoteOwnMedicationRecords
+
     private val _selectedChildUids = MutableStateFlow<Set<String>>(emptySet())
     val selectedChildUids: StateFlow<Set<String>> = _selectedChildUids
 
@@ -155,6 +163,21 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
         } else if (deletedMarkId != null) {
             syncService.deleteSymptomMarkRemote(targetUid, deletedMarkId)
         }
+    }
+
+    fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String? = null) {
+        val uid = targetUid ?: syncService.currentUid.value ?: return
+        syncService.uploadMedicationEntry(uid, entry)
+    }
+
+    fun deleteMedicationEntryRemote(entryId: Long, targetUid: String? = null) {
+        val uid = targetUid ?: syncService.currentUid.value ?: return
+        syncService.deleteMedicationEntryRemote(uid, entryId)
+    }
+
+    fun uploadMedicationRecord(record: MedicationRecord, targetUid: String? = null) {
+        val uid = targetUid ?: syncService.currentUid.value ?: return
+        syncService.uploadMedicationRecord(uid, record)
     }
 
     fun uploadMedicationTakenLog(log: MedicationTakenLog) {
