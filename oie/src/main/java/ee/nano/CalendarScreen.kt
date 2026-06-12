@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -36,9 +38,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -49,6 +54,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -375,6 +381,7 @@ fun CalendarSectionContent(
                     var selectedDateForEntry    by rememberSaveable { mutableStateOf<String?>(null) }
                     var showDayMedicationsDialog by rememberSaveable { mutableStateOf(false) }
                     var selectedDateStr         by rememberSaveable { mutableStateOf<String?>(null) }
+                    var showManageTakenLogs     by rememberSaveable { mutableStateOf(false) }
 
                     val today = run {
                         val c = java.util.Calendar.getInstance()
@@ -399,8 +406,16 @@ fun CalendarSectionContent(
                     val extraChildRecords = childMedicationRecords.filter {
                         it.id !in allKnownRecordIds && it.name !in allKnownRecordNames
                     }
-                    val mergedEntries     = activeMedicationEntries + extraRemoteEntries + extraChildEntries
-                    val mergedMedications = allMedications + extraRemoteRecords + extraChildRecords
+                    val mergedEntries: List<MedicationEntry> = if (showOwnData) {
+                        activeMedicationEntries + extraRemoteEntries + extraChildEntries
+                    } else {
+                        extraRemoteEntries + extraChildEntries
+                    }
+                    val mergedMedications: List<MedicationRecord> = if (showOwnData) {
+                        allMedications + extraRemoteRecords + extraChildRecords
+                    } else {
+                        extraRemoteRecords + extraChildRecords
+                    }
                     val mergedRemoteRecordMap: Map<Long, MedicationRecord> =
                         allMedications.associateBy { it.id } +
                         (extraRemoteRecords + extraChildRecords).associateBy { it.id }
@@ -413,7 +428,11 @@ fun CalendarSectionContent(
                             .filter { it.date == today }
                             .map { it.medicationEntryId }
                     ).toSet()
-                    val mergedTakenIds = takenEntryIdsToday + remoteTakenIds
+                    val mergedTakenIds: Set<Long> = if (showOwnData) {
+                        takenEntryIdsToday + remoteTakenIds
+                    } else {
+                        remoteTakenIds
+                    }
 
                     androidx.compose.runtime.LaunchedEffect(remoteOwnMedicationEntries) {
                         if (hasLinkedParents && activeTargetUid == null) {
@@ -424,6 +443,28 @@ fun CalendarSectionContent(
                     }
 
                     val editingEntry = editingEntryId?.let { id -> mergedEntries.firstOrNull { it.id == id } }
+
+                    val takenLogsForDialog by produceState(
+                        initialValue = emptyList<MedicationTakenLog>(),
+                        key1 = selectedDateStr,
+                        key2 = showDayMedicationsDialog
+                    ) {
+                        val date = selectedDateStr
+                        if (date != null && showDayMedicationsDialog) {
+                            value = viewModel.loadTakenLogsForDate(date)
+                        } else {
+                            value = emptyList()
+                        }
+                    }
+
+                    val dialogTakenEntryIds: Set<Long> = selectedDateStr?.let { dialogDate ->
+                        val localIds  = takenLogsForDialog.map { it.medicationEntryId }.toSet()
+                        val remoteIds = (
+                            remoteOwnMedicationTakenLogs.filter { it.date == dialogDate }.map { it.medicationEntryId } +
+                            childMedicationTakenLogs.filter { it.date == dialogDate }.map { it.medicationEntryId }
+                        ).toSet()
+                        localIds + remoteIds
+                    } ?: emptySet()
 
                     Box(modifier = Modifier.fillMaxSize()) {
                         Column(modifier = Modifier.fillMaxSize()) {
@@ -539,11 +580,36 @@ fun CalendarSectionContent(
                                                 }
                                             }
                                         )
-                                        Spacer(Modifier.height(16.dp))
-                                    }
-                                }
-                            }
-                        }
+                                         Spacer(Modifier.height(4.dp))
+                                         Row(
+                                             modifier              = Modifier.fillMaxWidth(),
+                                             horizontalArrangement = Arrangement.End
+                                         ) {
+                                             androidx.compose.material3.TextButton(
+                                                 onClick = { showManageTakenLogs = true }
+                                             ) {
+                                                 Text(
+                                                     "Halda võtmisi",
+                                                     style = MaterialTheme.typography.labelMedium
+                                                 )
+                                             }
+                                         }
+                                         Spacer(Modifier.height(8.dp))
+                                     }
+                                 }
+                             }
+                         }
+
+                         if (showManageTakenLogs) {
+                             MedicationTakenLogManagementOverlay(
+                                 entries        = mergedEntries,
+                                 medications    = mergedMedications,
+                                 calendarState  = calendarState,
+                                 localEntryIds  = localEntryIds,
+                                 viewModel      = viewModel,
+                                 onDismiss      = { showManageTakenLogs = false }
+                             )
+                         }
 
                         if (showMedicationPicker) {
                             MedicationPickerSheet(
@@ -595,6 +661,43 @@ fun CalendarSectionContent(
                                 entries       = entriesOnDay,
                                 medications   = mergedMedications.associateBy { it.id },
                                 localEntryIds = localEntryIds,
+                                takenEntryIds = dialogTakenEntryIds,
+                                onMarkTaken   = { entryId ->
+                                    val dialogDate = selectedDateStr ?: return@MedicationDayDialog
+                                    if (entryId in localEntryIds) {
+                                        viewModel.markMedicationTakenForDate(entryId, dialogDate)
+                                    } else if (selectedChildUid != null) {
+                                        val log = MedicationTakenLog(
+                                            id                = System.currentTimeMillis(),
+                                            medicationEntryId = entryId,
+                                            date              = dialogDate,
+                                            takenByUid        = syncViewModel?.currentUid?.value
+                                        )
+                                        syncViewModel?.uploadMedicationTakenLog(log, selectedChildUid)
+                                    } else {
+                                        viewModel.markMedicationTakenForDate(entryId, dialogDate)
+                                    }
+                                },
+                                onUnmarkTaken = { entryId ->
+                                    val dialogDate = selectedDateStr ?: return@MedicationDayDialog
+                                    if (entryId in localEntryIds) {
+                                        viewModel.unmarkMedicationTakenForDate(entryId, dialogDate)
+                                    } else if (selectedChildUid != null) {
+                                        val log = childMedicationTakenLogs.find {
+                                            it.medicationEntryId == entryId && it.date == dialogDate
+                                        }
+                                        if (log != null) {
+                                            syncViewModel?.deleteMedicationTakenLogRemote(log.id, selectedChildUid)
+                                        }
+                                    } else {
+                                        val log = remoteOwnMedicationTakenLogs.find {
+                                            it.medicationEntryId == entryId && it.date == dialogDate
+                                        }
+                                        if (log != null) {
+                                            viewModel.unmarkRemoteEntryTakenToday(entryId, log.id)
+                                        }
+                                    }
+                                },
                                 onEdit        = { entry ->
                                     showDayMedicationsDialog = false
                                     editingEntryId = entry.id
@@ -1034,7 +1137,7 @@ fun MedicationListSection(
                 color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
             )
             androidx.compose.material3.TextButton(onClick = onAdd) {
-                Text("+ Lisa", style = MaterialTheme.typography.labelMedium)
+                Text("+ Lisa ravimikuur", style = MaterialTheme.typography.labelMedium)
             }
         }
 
@@ -1132,7 +1235,7 @@ fun MedicationListSection(
                         }
                     }
 
-                    if (entry.reminderEnabled && entry.status == MedicationStatus.ACTIVE && onMarkTaken != null) {
+                    if (entry.status == MedicationStatus.ACTIVE && onMarkTaken != null) {
                         val isTaken = entry.id in takenToday
                         Row(
                             modifier              = Modifier
@@ -1296,6 +1399,9 @@ private fun MedicationDayDialog(
     entries:       List<MedicationEntry>,
     medications:   Map<Long, MedicationRecord>,
     localEntryIds: Set<Long>,
+    takenEntryIds: Set<Long>               = emptySet(),
+    onMarkTaken:   ((Long) -> Unit)?       = null,
+    onUnmarkTaken: ((Long) -> Unit)?       = null,
     onEdit:        (MedicationEntry) -> Unit,
     onDelete:      (MedicationEntry) -> Unit,
     onAddNew:      () -> Unit,
@@ -1411,6 +1517,55 @@ private fun MedicationDayDialog(
                                 )
                             }
                         }
+                        if (onMarkTaken != null) {
+                            val isTaken = entry.id in takenEntryIds
+                            Row(
+                                modifier              = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 42.dp, bottom = 4.dp),
+                                verticalAlignment     = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (isTaken) {
+                                    Text(
+                                        text  = "✓ Võetud",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = color.copy(alpha = 0.70f)
+                                    )
+                                    if (onUnmarkTaken != null) {
+                                        androidx.compose.material3.TextButton(
+                                            onClick        = { onUnmarkTaken(entry.id) },
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                                horizontal = 6.dp, vertical = 0.dp
+                                            )
+                                        ) {
+                                            Text(
+                                                text  = "Tühista",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Button(
+                                        onClick        = { onMarkTaken(entry.id) },
+                                        modifier       = Modifier.height(28.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                            horizontal = 10.dp, vertical = 2.dp
+                                        ),
+                                        colors         = ButtonDefaults.buttonColors(
+                                            containerColor = color.copy(alpha = 0.15f),
+                                            contentColor   = color
+                                        )
+                                    ) {
+                                        Text(
+                                            text  = "Märgi võetuks",
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(4.dp))
@@ -1418,7 +1573,7 @@ private fun MedicationDayDialog(
                     onClick  = onAddNew,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) {
-                    Text("+ Lisa uus")
+                    Text("+ Lisa ravimikuur")
                 }
             }
         },
@@ -1429,4 +1584,221 @@ private fun MedicationDayDialog(
             }
         }
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MedicationTakenLogManagementOverlay(
+    entries:       List<MedicationEntry>,
+    medications:   List<MedicationRecord>,
+    calendarState: CalendarUiState,
+    localEntryIds: Set<Long>,
+    viewModel:     CalendarViewModel,
+    onDismiss:     () -> Unit
+) {
+    val medMap = medications.associateBy { it.id }
+
+    val manageableEntries = entries.filter { it.id in localEntryIds }
+
+    var selectedEntryId by rememberSaveable {
+        mutableStateOf(manageableEntries.firstOrNull()?.id)
+    }
+
+    val (monthStart, monthEnd) = remember(calendarState) {
+        if (calendarState is CalendarUiState.Ready) {
+            val y = calendarState.year
+            val m = calendarState.month
+            val cal = java.util.Calendar.getInstance().apply { set(y, m - 1, 1) }
+            val lastDay = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+            "$y-${m.toString().padStart(2, '0')}-01" to
+            "$y-${m.toString().padStart(2, '0')}-${lastDay.toString().padStart(2, '0')}"
+        } else "" to ""
+    }
+
+    var reloadTrigger by remember { mutableStateOf(0) }
+
+    val takenLogs by produceState(
+        initialValue = emptyList<MedicationTakenLog>(),
+        key1 = selectedEntryId,
+        key2 = monthStart,
+        key3 = reloadTrigger
+    ) {
+        val entryId = selectedEntryId
+        if (entryId != null && monthStart.isNotEmpty() && monthEnd.isNotEmpty()) {
+            value = viewModel.loadTakenLogsForEntryInRange(entryId, monthStart, monthEnd)
+        } else {
+            value = emptyList()
+        }
+    }
+
+    val takenDates = takenLogs.map { it.date }.toSet()
+    val days = (calendarState as? CalendarUiState.Ready)?.days ?: emptyList()
+    val monthLabel = (calendarState as? CalendarUiState.Ready)?.monthLabel ?: ""
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color    = MaterialTheme.colorScheme.background
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier          = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = "Sulge")
+                }
+                Text(
+                    text       = "Halda võtmisi",
+                    style      = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier   = Modifier.weight(1f)
+                )
+            }
+
+            if (manageableEntries.isEmpty()) {
+                Text(
+                    text     = "Kohalikke ravimikuure pole.",
+                    style    = MaterialTheme.typography.bodySmall,
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    manageableEntries.forEach { entry ->
+                        val label = medMap[entry.medicationId]?.name ?: "Tundmatu"
+                        val color = medMap[entry.medicationId]?.let {
+                            medicationCategoryColor(it.category, it.name)
+                        } ?: MedicationGrey
+                        FilterChip(
+                            selected = entry.id == selectedEntryId,
+                            onClick  = { selectedEntryId = entry.id },
+                            label    = { Text(label, style = MaterialTheme.typography.labelMedium) },
+                            colors   = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = color.copy(alpha = 0.20f),
+                                selectedLabelColor     = color
+                            )
+                        )
+                    }
+                }
+
+                Row(
+                    modifier              = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment     = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text  = monthLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row {
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                val entryId = selectedEntryId ?: return@TextButton
+                                days.filter { !it.isPadding }.forEach { day ->
+                                    if (day.dateStr !in takenDates) {
+                                        viewModel.markMedicationTakenForDate(entryId, day.dateStr)
+                                    }
+                                }
+                                reloadTrigger++
+                            }
+                        ) { Text("Vali kõik", style = MaterialTheme.typography.labelMedium) }
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                val entryId = selectedEntryId ?: return@TextButton
+                                days.filter { !it.isPadding && it.dateStr in takenDates }.forEach { day ->
+                                    viewModel.unmarkMedicationTakenForDate(entryId, day.dateStr)
+                                }
+                                reloadTrigger++
+                            }
+                        ) { Text("Eemalda kõik", style = MaterialTheme.typography.labelMedium) }
+                    }
+                }
+
+                val weekdayLabels = listOf("E", "T", "K", "N", "R", "L", "P")
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    weekdayLabels.forEach { label ->
+                        Text(
+                            text      = label,
+                            modifier  = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            style     = MaterialTheme.typography.labelSmall,
+                            color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        )
+                    }
+                }
+
+                val selectedColor = selectedEntryId?.let { id ->
+                    medMap[entries.firstOrNull { it.id == id }?.medicationId]?.let {
+                        medicationCategoryColor(it.category, it.name)
+                    }
+                } ?: MedicationGrey
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    days.chunked(7).forEach { week ->
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            week.forEach { day ->
+                                if (day.isPadding) {
+                                    Box(modifier = Modifier.weight(1f).aspectRatio(1f))
+                                } else {
+                                    val isTaken = day.dateStr in takenDates
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(1f)
+                                            .padding(2.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isTaken) selectedColor.copy(alpha = 0.60f)
+                                                else Color.Transparent
+                                            )
+                                            .border(
+                                                width = 1.dp,
+                                                color = if (!isTaken) selectedColor.copy(alpha = 0.30f)
+                                                        else Color.Transparent,
+                                                shape = CircleShape
+                                            )
+                                            .clickable {
+                                                val entryId = selectedEntryId ?: return@clickable
+                                                if (isTaken) {
+                                                    viewModel.unmarkMedicationTakenForDate(entryId, day.dateStr)
+                                                } else {
+                                                    viewModel.markMedicationTakenForDate(entryId, day.dateStr)
+                                                }
+                                                reloadTrigger++
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text  = day.dayNum.toString(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isTaken) Color.White
+                                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                            fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

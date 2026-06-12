@@ -197,4 +197,10 @@ interface DiaryDao {
 
     @Query("SELECT * FROM medication_taken_log WHERE date = :date")
     suspend fun getMedicationTakenLogsForDate(date: String): List<MedicationTakenLog>
+
+    @Query("SELECT * FROM medication_taken_log WHERE date BETWEEN :startDate AND :endDate")
+    suspend fun getMedicationTakenLogsInRange(startDate: String, endDate: String): List<MedicationTakenLog>
+
+    @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId AND date BETWEEN :startDate AND :endDate ORDER BY date ASC")
+    suspend fun getMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String): List<MedicationTakenLog>
 }
