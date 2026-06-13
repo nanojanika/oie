@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -1128,6 +1130,7 @@ fun ErrorState(message: String, onRetry: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SeasonBanner(station: OieStation = OieStation.DEFAULT) {
     val lang = LocalAppLanguage.current
@@ -1141,61 +1144,30 @@ fun SeasonBanner(station: OieStation = OieStation.DEFAULT) {
         shape    = MaterialTheme.shapes.large,
         colors   = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
-        val vPad = if (isLandscape) 10.dp else 16.dp
+        val vPad  = if (isLandscape) 10.dp else 16.dp
+        val hPad  = if (isLandscape) 16.dp else 20.dp
+        val emoji = if (isLandscape) 28.sp else 36.sp
 
-        if (isLandscape) {
+        Column(modifier = Modifier.padding(horizontal = hPad, vertical = vPad)) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = vPad),
                 verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 12.dp else 16.dp)
             ) {
-                Row(
-                    modifier              = Modifier.weight(1f),
-                    verticalAlignment     = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text("🌸", fontSize = 28.sp)
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text       = AppStrings.get("season.title", lang),
-                            style      = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color      = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Text(
-                            text  = "Ohuseire.ee  •  ${station.name(lang)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
-                        )
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OhusereSeverityLegendItem(OieSeverity.LOW,      "${OieSeverity.LOW.label(lang)} (< 10 $unit)")
-                    OhusereSeverityLegendItem(OieSeverity.MODERATE, "${OieSeverity.MODERATE.label(lang)} (10–100 $unit)")
-                    OhusereSeverityLegendItem(OieSeverity.HIGH,     "${OieSeverity.HIGH.label(lang)} (> 100 $unit)")
-                }
-            }
-        } else {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = vPad)) {
-                Row(
-                    verticalAlignment     = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text("🌸", fontSize = 36.sp)
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text       = AppStrings.get("season.title", lang),
-                            style      = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color      = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Text(
-                            text  = "Ohuseire.ee  •  ${station.name(lang)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
-                        )
+                Text("🌸", fontSize = emoji)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text       = AppStrings.get("season.title", lang),
+                        style      = if (isLandscape) MaterialTheme.typography.titleSmall
+                                     else MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color      = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        text  = "Ohuseire.ee  •  ${station.name(lang)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                    )
+                    if (!isLandscape) {
                         Text(
                             text  = AppStrings.get("oie.data_source", lang),
                             style = MaterialTheme.typography.labelSmall,
@@ -1203,15 +1175,16 @@ fun SeasonBanner(station: OieStation = OieStation.DEFAULT) {
                         )
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier              = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OhusereSeverityLegendItem(OieSeverity.LOW,      "${OieSeverity.LOW.label(lang)} (< 10 $unit)")
-                    OhusereSeverityLegendItem(OieSeverity.MODERATE, "${OieSeverity.MODERATE.label(lang)} (10–100 $unit)")
-                    OhusereSeverityLegendItem(OieSeverity.HIGH,     "${OieSeverity.HIGH.label(lang)} (> 100 $unit)")
-                }
+            }
+            Spacer(Modifier.height(if (isLandscape) 6.dp else 10.dp))
+            FlowRow(
+                modifier              = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement   = Arrangement.spacedBy(4.dp)
+            ) {
+                OhusereSeverityLegendItem(OieSeverity.LOW,      "${OieSeverity.LOW.label(lang)} (< 10 $unit)")
+                OhusereSeverityLegendItem(OieSeverity.MODERATE, "${OieSeverity.MODERATE.label(lang)} (10–100 $unit)")
+                OhusereSeverityLegendItem(OieSeverity.HIGH,     "${OieSeverity.HIGH.label(lang)} (> 100 $unit)")
             }
         }
     }
