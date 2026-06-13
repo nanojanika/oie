@@ -138,6 +138,26 @@ fun CalendarSectionContent(
         else                        -> emptySet()
     }
 
+    val childSymptomMarksFull: List<SymptomMark> = syncViewModel?.let { svm ->
+        if (selectedChildUid != null) {
+            val marks by svm.childrenSymptomMarks.collectAsState()
+            marks[selectedChildUid] ?: emptyList()
+        } else emptyList()
+    } ?: emptyList()
+
+    val dependentSymptomMarksFull: List<SymptomMark> = syncViewModel?.let { svm ->
+        if (selectedDependentId != null) {
+            val marks by svm.dependentSymptomMarks.collectAsState()
+            marks[selectedDependentId] ?: emptyList()
+        } else emptyList()
+    } ?: emptyList()
+
+    val activeChildSymptomMarks: List<SymptomMark> = when {
+        selectedChildUid    != null -> childSymptomMarksFull
+        selectedDependentId != null -> dependentSymptomMarksFull
+        else                        -> emptyList()
+    }
+
     val hasLinkedParents: Boolean = syncViewModel?.let { svm ->
         val v by svm.hasLinkedParents.collectAsState()
         v
@@ -279,6 +299,19 @@ fun CalendarSectionContent(
         }
     }
 
+    DisposableEffect(viewModel, syncViewModel) {
+        if (syncViewModel != null) {
+            viewModel.onRemoteSymptomMarkDelete = { markId ->
+                syncViewModel.currentUid.value?.let { uid ->
+                    syncViewModel.syncService.deleteSymptomMarkRemote(uid, markId)
+                }
+            }
+        }
+        onDispose {
+            viewModel.onRemoteSymptomMarkDelete = null
+        }
+    }
+
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -351,12 +384,14 @@ fun CalendarSectionContent(
                             DiaryPersonSelector(syncViewModel = syncViewModel)
                         }
                         SymptomMarkCalendar(
-                            viewModel             = viewModel,
-                            targetUid             = activeTargetUid,
-                            childMarkedDates      = activeMarkedDates,
-                            showOwnData           = showOwnData,
-                            extraOwnMarkedDates   = remoteOwnSymptomDates,
-                            onChildDayTap    = when {
+                            viewModel              = viewModel,
+                            targetUid              = activeTargetUid,
+                            childMarkedDates       = activeMarkedDates,
+                            showOwnData            = showOwnData,
+                            extraOwnMarkedDates    = remoteOwnSymptomDates,
+                            remoteOwnSymptomMarks  = if (useRemoteOwnData) rawRemoteOwnSymptomMarks else emptyList(),
+                            childSymptomMarks      = activeChildSymptomMarks,
+                            onChildDayTap          = when {
                                 selectedChildUid != null -> { dateStr: String ->
                                     syncViewModel!!.toggleChildSymptomMark(selectedChildUid, dateStr)
                                 }
@@ -364,7 +399,49 @@ fun CalendarSectionContent(
                                     syncViewModel!!.toggleDependentSymptomMark(selectedDependentId, dateStr)
                                 }
                                 else -> null
-                            }
+                            },
+                            onRemoteOwnDayTap      = if (useRemoteOwnData && activeTargetUid == null && syncViewModel != null) {
+                                { dateStr: String -> syncViewModel.deleteOwnRemoteSymptomMarkByDate(dateStr) }
+                            } else null,
+                            onChildLongPress       = if (activeTargetUid != null && syncViewModel != null) {
+                                { dateStr: String, note: String ->
+                                    val childUid = selectedChildUid
+                                    val depId    = selectedDependentId
+                                    when {
+                                        childUid != null -> {
+                                            val existing = syncViewModel.childrenSymptomMarks.value[childUid]
+                                                ?.find { it.date == dateStr }
+                                            val markToUpload = existing?.copy(notes = note)
+                                                ?: SymptomMark(
+                                                    id        = System.currentTimeMillis(),
+                                                    date      = dateStr,
+                                                    notes     = note,
+                                                    createdAt = System.currentTimeMillis()
+                                                )
+                                            syncViewModel.updateChildSymptomMark(childUid, markToUpload)
+                                        }
+                                        depId != null -> {
+                                            val existing = syncViewModel.dependentSymptomMarks.value[depId]
+                                                ?.find { it.date == dateStr }
+                                            val markToUpload = existing?.copy(notes = note)
+                                                ?: SymptomMark(
+                                                    id        = System.currentTimeMillis(),
+                                                    date      = dateStr,
+                                                    notes     = note,
+                                                    createdAt = System.currentTimeMillis()
+                                                )
+                                            syncViewModel.uploadDependentSymptomMark(depId, markToUpload)
+                                        }
+                                    }
+                                }
+                            } else null,
+                            onRemoteOwnMarkUpdate  = if (useRemoteOwnData && activeTargetUid == null && syncViewModel != null) {
+                                { updatedMark: SymptomMark ->
+                                    syncViewModel.currentUid.value?.let { uid ->
+                                        syncViewModel.onSymptomMarkToggled(uid, updatedMark, null)
+                                    }
+                                }
+                            } else null
                         )
                     }
                 }

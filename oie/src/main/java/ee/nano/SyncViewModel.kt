@@ -242,6 +242,16 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
         syncService.deleteMedicationTakenLogRemote(uid, logId)
     }
 
+    fun deleteOwnRemoteSymptomMarkByDate(dateStr: String) {
+        val mark = remoteOwnSymptomMarks.value.find { it.date == dateStr } ?: return
+        val uid  = syncService.currentUid.value ?: return
+        syncService.deleteSymptomMarkRemote(uid, mark.id)
+    }
+
+    fun updateChildSymptomMark(childUid: String, mark: SymptomMark) {
+        syncService.uploadSymptomMark(childUid, mark)
+    }
+
     fun toggleChildSymptomMark(childUid: String, dateStr: String) {
         val existingMark = childrenSymptomMarks.value[childUid]
             ?.find { it.date == dateStr }
