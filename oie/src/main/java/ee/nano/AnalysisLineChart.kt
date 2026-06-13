@@ -520,10 +520,9 @@ private fun ChartLegend(
             activeSeries.forEach { s ->
                 LegendItem(color = s.color, label = s.label, lineThicknessDp = 1.5f)
             }
-            LegendItem(color = SeverityLow,      label = "Madal (0-10)")
-            LegendItem(color = SeverityModerate, label = "Mõõdukas (10-30)")
-            LegendItem(color = SeverityHigh,     label = "Kõrge (30-100)")
-            LegendItem(color = SeverityVeryHigh, label = "Väga kõrge (>100)")
+            OhusereLegendItem(OieSeverity.LOW,      "Madal (< 10 tk/m³)")
+            OhusereLegendItem(OieSeverity.MODERATE, "Mõõdukas (10–100)")
+            OhusereLegendItem(OieSeverity.HIGH,     "Kõrge (> 100)")
             if (showSymptoms) {
                 LegendItem(
                     color           = SymptomVerticalColor,
@@ -608,6 +607,22 @@ private fun LegendItem(
             style      = MaterialTheme.typography.labelSmall,
             color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
             fontWeight = if (dashed) FontWeight.Normal else FontWeight.Medium
+        )
+    }
+}
+
+@Composable
+private fun OhusereLegendItem(severity: OieSeverity, label: String) {
+    Row(
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        OhuseireOieLevelBadge(severity = severity, sizeDp = 12)
+        Text(
+            text       = label,
+            style      = MaterialTheme.typography.labelSmall,
+            color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
+            fontWeight = FontWeight.Medium
         )
     }
 }

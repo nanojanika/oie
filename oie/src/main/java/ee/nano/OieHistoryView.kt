@@ -182,12 +182,7 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(6.dp)
-                .clip(RoundedCornerShape(50))
-                .background(severity.color)
-        )
+        OhuseireOieLevelBadge(severity = severity, sizeDp = 14)
         Text(
             text       = "Σ $total",
             style      = MaterialTheme.typography.labelSmall,

@@ -69,6 +69,17 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
     private val _showOwnData = MutableStateFlow(true)
     val showOwnData: StateFlow<Boolean> = _showOwnData
 
+    private val _sharedStartDate = MutableStateFlow<String?>(null)
+    val sharedStartDate: StateFlow<String?> = _sharedStartDate
+
+    private val _sharedEndDate = MutableStateFlow<String?>(null)
+    val sharedEndDate: StateFlow<String?> = _sharedEndDate
+
+    fun setSharedDateRange(start: String, end: String) {
+        _sharedStartDate.value = start
+        _sharedEndDate.value   = end
+    }
+
     fun toggleOwnData() {
         _showOwnData.value = !_showOwnData.value
     }

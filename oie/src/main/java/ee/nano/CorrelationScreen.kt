@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +81,16 @@ fun CorrelationSectionContent(
             dataViewModel?.setExternalMedicationData(extMedEntries, extMedRecords)
         } else {
             dataViewModel?.setExternalMedicationData(emptyList(), emptyList())
+        }
+
+        val sharedStartDate by syncViewModel.sharedStartDate.collectAsState()
+        val sharedEndDate   by syncViewModel.sharedEndDate.collectAsState()
+        LaunchedEffect(sharedStartDate, sharedEndDate) {
+            val start = sharedStartDate
+            val end   = sharedEndDate
+            if (start != null && end != null) {
+                dataViewModel?.setDateRange(start, end)
+            }
         }
     }
 
