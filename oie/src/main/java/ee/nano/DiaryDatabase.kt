@@ -132,8 +132,8 @@ abstract class DiaryDatabase : RoomDatabase() {
                     val safeName = name.replace("'", "''")
                     val safeIcon = icon.replace("'", "''")
                     db.execSQL(
-                        "INSERT INTO medication_records (name, category, icon, is_custom, created_at) " +
-                        "VALUES ('$safeName', '$category', '$safeIcon', 0, $now)"
+                        "INSERT INTO medication_records (name, dosage, category, icon, is_custom, created_at) " +
+                        "VALUES ('$safeName', '', '$category', '$safeIcon', 0, $now)"
                     )
                 }
             }
@@ -223,8 +223,8 @@ abstract class DiaryDatabase : RoomDatabase() {
                     val safeName = name.replace("'", "''")
                     val safeIcon = icon.replace("'", "''")
                     db.execSQL(
-                        "INSERT INTO medication_records (name, category, icon, is_custom, created_at) " +
-                        "VALUES ('$safeName', '$category', '$safeIcon', 0, $now)"
+                        "INSERT INTO medication_records (name, dosage, category, icon, is_custom, created_at) " +
+                        "VALUES ('$safeName', '', '$category', '$safeIcon', 0, $now)"
                     )
                 }
             }

@@ -64,7 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal const val GOOGLE_WEB_CLIENT_ID =
-    "632310307158-upvs4jn959m66i72q13oeun4t85as8r6.apps.googleusercontent.com"
+    "000000000000-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
