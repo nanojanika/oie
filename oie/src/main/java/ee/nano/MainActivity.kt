@@ -50,7 +50,10 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LocalFlorist
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.outlined.AutoGraph
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Info
@@ -465,6 +468,10 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
         "%04d-%02d-%02d".format(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
     }
 
+    LaunchedEffect(effectiveStartIso, effectiveEndIso) {
+        syncViewModel.setSharedDateRange(effectiveStartIso, effectiveEndIso)
+    }
+
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Column(modifier = Modifier
@@ -572,6 +579,71 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment     = Alignment.CenterVertically
                 ) {
+                    DateRangePreset.values().forEach { preset ->
+                        FilterChip(
+                            selected = !useCustomRange && preset == selectedPreset,
+                            onClick  = { viewModel.selectPreset(preset) },
+                            label    = {
+                                Text(
+                                    text       = preset.labelEt,
+                                    style      = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
+                                                 else FontWeight.Normal
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .height(24.dp)
+                            .width(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
+                    InputChip(
+                        selected    = useCustomRange,
+                        onClick     = { showStartDatePicker = true },
+                        label       = {
+                            Text(
+                                text  = isoToShortDisplay(effectiveStartIso),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector        = Icons.Filled.DateRange,
+                                contentDescription = "Alguskuupäev",
+                                modifier           = Modifier.size(14.dp)
+                            )
+                        }
+                    )
+                    InputChip(
+                        selected    = useCustomRange,
+                        onClick     = { showEndDatePicker = true },
+                        label       = {
+                            Text(
+                                text  = isoToShortDisplay(effectiveEndIso),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector        = Icons.Filled.DateRange,
+                                contentDescription = "Lõppkuupäev",
+                                modifier           = Modifier.size(14.dp)
+                            )
+                        }
+                    )
+                    Box(
+                        modifier = Modifier
+                            .height(24.dp)
+                            .width(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
+
                     if (hasUserChips) {
                         val ownLabel   = "${ownProfile.avatar} ${ownProfile.nickname.ifBlank { "Minu" }}"
                         FilterChip(
@@ -1040,26 +1112,51 @@ fun SeasonBanner(station: OieStation = OieStation.DEFAULT) {
         shape    = MaterialTheme.shapes.large,
         colors   = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
-        Row(
-            modifier              = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text("🌸", fontSize = 36.sp)
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text       = "Õietolmu hooaeg",
-                    style      = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color      = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Text(
-                    text  = "Ohuseire.ee  •  ${station.nameEt}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
-                )
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Row(
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text("🌸", fontSize = 36.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text       = "Õietolmu hooaeg",
+                        style      = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color      = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        text  = "Ohuseire.ee  •  ${station.nameEt}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier              = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OhusereSeverityLegendItem(OieSeverity.LOW,      "Madal (< 10 tk/m³)")
+                OhusereSeverityLegendItem(OieSeverity.MODERATE, "Mõõdukas (10–100)")
+                OhusereSeverityLegendItem(OieSeverity.HIGH,     "Kõrge (> 100)")
             }
         }
+    }
+}
+
+@Composable
+private fun OhusereSeverityLegendItem(severity: OieSeverity, label: String) {
+    Row(
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        OhuseireOieLevelBadge(severity = severity, sizeDp = 18)
+        Text(
+            text  = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.80f)
+        )
     }
 }
 
@@ -1214,28 +1311,61 @@ private fun StatLabel(label: String, value: String) {
 }
 
 @Composable
-fun SeverityBadge(severity: OieSeverity) {
-    Surface(
-        shape    = RoundedCornerShape(50),
-        color    = severity.color.copy(alpha = 0.13f),
-        modifier = Modifier.wrapContentSize()
+fun OhuseireOieLevelBadge(
+    severity: OieSeverity,
+    modifier: Modifier = Modifier,
+    sizeDp:   Int      = 22
+) {
+    val (bgColor, icon) = when (severity) {
+        OieSeverity.NONE,
+        OieSeverity.LOW       -> OhuseireGreen  to Icons.Filled.ThumbUp
+        OieSeverity.MODERATE  -> OhuseireYellow to null
+        OieSeverity.HIGH,
+        OieSeverity.VERY_HIGH -> OhuseireRed    to Icons.Filled.ThumbDown
+    }
+    Box(
+        modifier         = modifier
+            .size(sizeDp.dp)
+            .clip(CircleShape)
+            .background(bgColor),
+        contentAlignment = Alignment.Center
     ) {
-        Row(
-            modifier              = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
+        if (icon != null) {
+            Icon(
+                imageVector        = icon,
+                contentDescription = null,
+                tint               = androidx.compose.ui.graphics.Color.White,
+                modifier           = Modifier.size((sizeDp * 0.55f).dp)
+            )
+        } else {
             Box(
                 modifier = Modifier
-                    .size(7.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(severity.color)
+                    .size((sizeDp * 0.35f).dp)
+                    .clip(CircleShape)
+                    .background(androidx.compose.ui.graphics.Color.White)
             )
+        }
+    }
+}
+
+@Composable
+fun SeverityBadge(severity: OieSeverity) {
+    Row(
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        OhuseireOieLevelBadge(severity = severity, sizeDp = 20)
+        Surface(
+            shape    = RoundedCornerShape(50),
+            color    = severity.color.copy(alpha = 0.13f),
+            modifier = Modifier.wrapContentSize()
+        ) {
             Text(
                 text       = severity.labelEt,
                 style      = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                color      = severity.color
+                color      = severity.color,
+                modifier   = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
             )
         }
     }

@@ -361,17 +361,22 @@ fun CalendarSectionContent(
             enter   = expandVertically() + fadeIn(),
             exit    = shrinkVertically() + fadeOut()
         ) {
-            TabRow(
-                selectedTabIndex = DiarySubTab.values().indexOf(activeSubTab),
-                containerColor   = MaterialTheme.colorScheme.surface
-            ) {
-                DiarySubTab.values().forEach { tab ->
-                    Tab(
-                        selected = tab == activeSubTab,
-                        onClick  = { activeSubTab = tab },
-                        modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
-                        text     = { Text(tab.labelEt, style = MaterialTheme.typography.labelLarge) }
-                    )
+            Column {
+                if (syncViewModel != null) {
+                    DiaryPersonSelector(syncViewModel = syncViewModel)
+                }
+                TabRow(
+                    selectedTabIndex = DiarySubTab.values().indexOf(activeSubTab),
+                    containerColor   = MaterialTheme.colorScheme.surface
+                ) {
+                    DiarySubTab.values().forEach { tab ->
+                        Tab(
+                            selected = tab == activeSubTab,
+                            onClick  = { activeSubTab = tab },
+                            modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
+                            text     = { Text(tab.labelEt, style = MaterialTheme.typography.labelLarge) }
+                        )
+                    }
                 }
             }
         }
@@ -380,9 +385,6 @@ fun CalendarSectionContent(
             when (activeSubTab) {
                 DiarySubTab.SYMPTOM -> {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        if (syncViewModel != null) {
-                            DiaryPersonSelector(syncViewModel = syncViewModel)
-                        }
                         SymptomMarkCalendar(
                             viewModel              = viewModel,
                             targetUid              = activeTargetUid,
@@ -462,10 +464,6 @@ fun CalendarSectionContent(
                                 .padding(if (isLandscape) 8.dp else 16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            if (syncViewModel != null) {
-                                DiaryPersonSelector(syncViewModel = syncViewModel)
-                            }
-
                             CalendarGrid(
                                 state            = state,
                                 showOwnData      = showOwnData,
@@ -583,10 +581,6 @@ fun CalendarSectionContent(
 
                     Box(modifier = Modifier.fillMaxSize()) {
                         Column(modifier = Modifier.fillMaxSize()) {
-                            if (syncViewModel != null) {
-                                DiaryPersonSelector(syncViewModel = syncViewModel)
-                            }
-
                             when (val state = calendarState) {
                                 is CalendarUiState.Loading -> Box(
                                     modifier         = Modifier.fillMaxSize(),
@@ -607,7 +601,7 @@ fun CalendarSectionContent(
                                     ) {
                                         MedicationCalendarGrid(
                                             state                = state,
-                                            extraMedicationEntries = extraRemoteEntries,
+                                            extraMedicationEntries = extraRemoteEntries + extraChildEntries,
                                             extraMedicationRecords = mergedRemoteRecordMap,
                                             onPrev          = { viewModel.navigateMonth(-1) },
                                             onNext          = { viewModel.navigateMonth(1) },
@@ -1044,14 +1038,20 @@ fun medicationOtherColor(name: String): Color {
     return palette[idx]
 }
 
-fun medicationCategoryColor(category: MedicationCategory, name: String = ""): Color = when (category) {
-    MedicationCategory.ANTIHISTAMINE  -> MedicationBlue
-    MedicationCategory.NASAL_SPRAY    -> MedicationTeal
-    MedicationCategory.EYE_DROPS      -> MedicationPurple
-    MedicationCategory.CORTICOSTEROID -> MedicationAmber
-    MedicationCategory.DECONGESTANT   -> MedicationGrey
-    MedicationCategory.IMMUNOTHERAPY  -> MedicationGrey
-    MedicationCategory.OTHER          -> medicationOtherColor(name)
+fun medicationCategoryColor(category: MedicationCategory, name: String = ""): Color {
+    if (name.isNotBlank()) {
+        val idx = (name.hashCode().and(0x7FFFFFFF)) % MedicationDistinctColors.size
+        return MedicationDistinctColors[idx]
+    }
+    return when (category) {
+        MedicationCategory.ANTIHISTAMINE  -> MedicationBlue
+        MedicationCategory.NASAL_SPRAY    -> MedicationTeal
+        MedicationCategory.EYE_DROPS      -> MedicationPurple
+        MedicationCategory.CORTICOSTEROID -> MedicationAmber
+        MedicationCategory.DECONGESTANT   -> MedicationGrey
+        MedicationCategory.IMMUNOTHERAPY  -> MedicationGrey
+        MedicationCategory.OTHER          -> medicationOtherColor(name)
+    }
 }
 
 @Composable

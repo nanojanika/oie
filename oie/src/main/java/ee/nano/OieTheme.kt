@@ -37,6 +37,23 @@ val MedicationPurple = Color(0xFF7E57C2)
 val MedicationAmber  = Color(0xFFFFA726)
 val MedicationGrey   = Color(0xFF78909C)
 
+val MedicationDistinctColors = listOf(
+    Color(0xFF42A5F5),
+    Color(0xFF26A69A),
+    Color(0xFF7E57C2),
+    Color(0xFFFFA726),
+    Color(0xFFEF5350),
+    Color(0xFF66BB6A),
+    Color(0xFFEC407A),
+    Color(0xFF5C6BC0),
+    Color(0xFF29B6F6),
+    Color(0xFF8D6E63),
+)
+
+val OhuseireGreen  = Color(0xFF3AB734)
+val OhuseireYellow = Color(0xFFEFEF33)
+val OhuseireRed    = Color(0xFFF13838)
+
 const val MedicationStripAlpha = 0.30f
 const val MedicationBandAlpha  = 0.08f
 const val MedicationRowAlpha   = 0.06f
