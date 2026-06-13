@@ -10,7 +10,9 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.credentials.Credential
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
@@ -82,38 +84,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     .addCredentialOption(googleIdOption)
                     .build()
 
-                val result     = credentialManager.getCredential(context, request)
-                val credential = result.credential
-
-                if (credential is CustomCredential &&
-                    credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-                ) {
-                    val googleIdToken = GoogleIdTokenCredential
-                        .createFrom(credential.data)
-                        .idToken
-
-                    val firebaseCredential = GoogleAuthProvider.getCredential(googleIdToken, null)
-
-                    val firebaseUser = authInstance.signInWithCredential(firebaseCredential).await().user
-
-                    if (firebaseUser != null) {
-                        try { firebaseUser.reload().await() } catch (_: Exception) {}
-                        val freshUser = authInstance.currentUser
-                        val uid = freshUser?.uid ?: firebaseUser.uid
-                        profileStore.setFirebaseUid(uid)
-                        _isGuestSession.value = true
-                        _authState.value = AuthState.SignedIn(
-                            uid         = uid,
-                            displayName = freshUser?.displayName
-                        )
-                    } else {
-                        profileStore.restoreFromBackup()
-                        _authState.value = AuthState.Error("Sisselogimine ebaõnnestus.")
-                    }
-                } else {
-                    profileStore.restoreFromBackup()
-                    _authState.value = AuthState.Error("Tundmatu credential tüüp.")
-                }
+                val result = credentialManager.getCredential(context, request)
+                handleGoogleCredential(authInstance, result.credential)
             } catch (e: GetCredentialCancellationException) {
                 Log.d(TAG, "Google Sign-In cancelled by user")
                 profileStore.restoreFromBackup()
@@ -129,6 +101,81 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 profileStore.restoreFromBackup()
                 _authState.value = AuthState.Error("Viga: ${e.message}")
             }
+        }
+    }
+
+    fun signInWithGoogleAnyAccount(context: Context, webClientId: String) {
+        val authInstance = auth ?: run {
+            _authState.value = AuthState.SignedIn("offline", null)
+            return
+        }
+
+        viewModelScope.launch {
+            _authState.value = AuthState.Loading
+            try {
+                profileStore.backupForGuestSession()
+
+                val credentialManager = CredentialManager.create(context)
+
+                val signInOption = GetSignInWithGoogleOption.Builder(webClientId)
+                    .build()
+
+                val request = GetCredentialRequest.Builder()
+                    .addCredentialOption(signInOption)
+                    .build()
+
+                val result = credentialManager.getCredential(context, request)
+                handleGoogleCredential(authInstance, result.credential)
+            } catch (e: GetCredentialCancellationException) {
+                Log.d(TAG, "Google Sign-In (any account) cancelled by user")
+                profileStore.restoreFromBackup()
+                _authState.value = AuthState.SignedOut
+            } catch (e: GetCredentialException) {
+                Log.w(TAG, "Google Sign-In (any account) failed: ${e.message}")
+                profileStore.restoreFromBackup()
+                _authState.value = AuthState.Error(
+                    "Google sisselogimine ebaõnnestus: ${e.errorMessage ?: e.message}"
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "Sign-in (any account) error: ${e.message}")
+                profileStore.restoreFromBackup()
+                _authState.value = AuthState.Error("Viga: ${e.message}")
+            }
+        }
+    }
+
+    private suspend fun handleGoogleCredential(
+        authInstance: FirebaseAuth,
+        credential:   Credential
+    ) {
+        if (credential is CustomCredential &&
+            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+        ) {
+            val googleIdToken = GoogleIdTokenCredential
+                .createFrom(credential.data)
+                .idToken
+
+            val firebaseCredential = GoogleAuthProvider.getCredential(googleIdToken, null)
+
+            val firebaseUser = authInstance.signInWithCredential(firebaseCredential).await().user
+
+            if (firebaseUser != null) {
+                try { firebaseUser.reload().await() } catch (_: Exception) {}
+                val freshUser = authInstance.currentUser
+                val uid = freshUser?.uid ?: firebaseUser.uid
+                profileStore.setFirebaseUid(uid)
+                _isGuestSession.value = true
+                _authState.value = AuthState.SignedIn(
+                    uid         = uid,
+                    displayName = freshUser?.displayName
+                )
+            } else {
+                profileStore.restoreFromBackup()
+                _authState.value = AuthState.Error("Sisselogimine ebaõnnestus.")
+            }
+        } else {
+            profileStore.restoreFromBackup()
+            _authState.value = AuthState.Error("Tundmatu credential tüüp.")
         }
     }
 
