@@ -243,9 +243,10 @@ fun AppShell(forceOieTab: Boolean = false) {
     if (showEditProfile) {
         BackHandler { showEditProfile = false }
         val currentProfile = profileStore.get()
+        val setupComplete  = currentProfile.nickname.isNotBlank()
         SetupScreen(
-            existingProfile = currentProfile,
-            onCancel        = { showEditProfile = false }
+            existingProfile = if (setupComplete) currentProfile else null,
+            onCancel        = if (setupComplete) { { showEditProfile = false } } else null
         ) { updated ->
             profileStore.save(updated)
             showEditProfile = false
