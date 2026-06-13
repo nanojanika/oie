@@ -45,22 +45,24 @@ import java.util.Locale
 fun DateInputDialog(
     title:      String,
     initialIso: String,
+    lang:       AppLanguage = AppLanguage.ET,
     onConfirm:  (String) -> Unit,
     onDismiss:  () -> Unit
 ) {
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val pickerLocale = if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et", "EE")
     val currentConfig = LocalConfiguration.current
-    val estonianConfig = remember(currentConfig) {
-        Configuration(currentConfig).also { it.setLocale(Locale("et", "EE")) }
+    val localizedConfig = remember(currentConfig, lang) {
+        Configuration(currentConfig).also { it.setLocale(pickerLocale) }
     }
-    val datePickerState = remember {
+    val datePickerState = remember(lang) {
         DatePickerState(
-            locale                    = Locale("et", "EE"),
+            locale                    = pickerLocale,
             initialSelectedDateMillis = isoToUtcMillis(initialIso),
             initialDisplayMode        = if (isLandscape) DisplayMode.Input else DisplayMode.Picker
         )
     }
-    CompositionLocalProvider(LocalConfiguration provides estonianConfig) {
+    CompositionLocalProvider(LocalConfiguration provides localizedConfig) {
         DatePickerDialog(
             onDismissRequest = onDismiss,
             confirmButton    = {
@@ -74,7 +76,7 @@ fun DateInputDialog(
                 ) { Text("OK") }
             },
             dismissButton    = {
-                TextButton(onClick = onDismiss) { Text("Tühista") }
+                TextButton(onClick = onDismiss) { Text(AppStrings.get("datepicker.cancel", lang)) }
             }
         ) {
             DatePicker(
@@ -124,6 +126,11 @@ private val ESTONIAN_MONTHS_SHORT = listOf(
     "juul", "aug", "sept", "okt", "nov", "dets"
 )
 
+private val ENGLISH_MONTHS_SHORT = listOf(
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MonthYearPickerDialog(
@@ -132,6 +139,9 @@ fun MonthYearPickerDialog(
     onConfirm:    (year: Int, month: Int) -> Unit,
     onDismiss:    () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
+    val monthNames = if (lang == AppLanguage.EN) ENGLISH_MONTHS_SHORT else ESTONIAN_MONTHS_SHORT
+
     var selectedYear  by remember { mutableStateOf(initialYear) }
     var selectedMonth by remember { mutableStateOf(initialMonth.coerceIn(1, 12)) }
 
@@ -146,7 +156,7 @@ fun MonthYearPickerDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     IconButton(onClick = { selectedYear-- }) {
-                        Icon(Icons.Default.ChevronLeft, contentDescription = "Eelmine aasta")
+                        Icon(Icons.Default.ChevronLeft, contentDescription = AppStrings.get("calendar.prev_year", lang))
                     }
                     Text(
                         text       = selectedYear.toString(),
@@ -155,11 +165,11 @@ fun MonthYearPickerDialog(
                         textAlign  = TextAlign.Center
                     )
                     IconButton(onClick = { selectedYear++ }) {
-                        Icon(Icons.Default.ChevronRight, contentDescription = "Järgmine aasta")
+                        Icon(Icons.Default.ChevronRight, contentDescription = AppStrings.get("calendar.next_year", lang))
                     }
                 }
 
-                ESTONIAN_MONTHS_SHORT.chunked(4).forEachIndexed { rowIdx, row ->
+                monthNames.chunked(4).forEachIndexed { rowIdx, row ->
                     Row(
                         modifier              = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -193,7 +203,7 @@ fun MonthYearPickerDialog(
             Button(onClick = { onConfirm(selectedYear, selectedMonth) }) { Text("OK") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Tühista") }
+            TextButton(onClick = onDismiss) { Text(AppStrings.get("action.cancel", lang)) }
         }
     )
 }
@@ -226,8 +236,9 @@ fun MonthNavigationHeader(
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        val lang = LocalAppLanguage.current
         IconButton(onClick = onPrev) {
-            Icon(Icons.Default.ChevronLeft, contentDescription = "Eelmine kuu")
+            Icon(Icons.Default.ChevronLeft, contentDescription = AppStrings.get("calendar.prev_month", lang))
         }
         Text(
             text       = monthLabel,
@@ -239,7 +250,7 @@ fun MonthNavigationHeader(
                 .clickable { showPicker = true }
         )
         IconButton(onClick = onNext) {
-            Icon(Icons.Default.ChevronRight, contentDescription = "Järgmine kuu")
+            Icon(Icons.Default.ChevronRight, contentDescription = AppStrings.get("calendar.next_month", lang))
         }
     }
 }

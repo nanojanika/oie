@@ -6,17 +6,21 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-enum class ReminderType(val labelEt: String) {
-    DAYS("Iga N päeva"),
-    WEEKLY("Iga nädal"),
-    MONTHLY("Iga kuu"),
-    WEEKDAYS("Nädalapäevad")
+enum class ReminderType(val labelEt: String, val labelEn: String) {
+    DAYS("Iga N päeva",    "Every N days"),
+    WEEKLY("Iga nädal",    "Weekly"),
+    MONTHLY("Iga kuu",     "Monthly"),
+    WEEKDAYS("Nädalapäevad", "Weekdays");
+
+    fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 }
 
-enum class MedicationStatus(val labelEt: String) {
-    COMPLETED("Lõpetatud"),
-    ACTIVE("Aktiivne"),
-    PLANNED("Planeeritud")
+enum class MedicationStatus(val labelEt: String, val labelEn: String) {
+    COMPLETED("Lõpetatud",   "Completed"),
+    ACTIVE("Aktiivne",       "Active"),
+    PLANNED("Planeeritud",   "Planned");
+
+    fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 }
 
 @Entity(

@@ -62,6 +62,7 @@ fun DiaryEntrySheet(
     initialData: DiaryInitialData,
     onDismiss: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     var timeSlot        by remember { mutableStateOf(initialData.existingEntry?.timeSlot ?: TimeSlot.FULL_DAY) }
     var hour            by remember { mutableStateOf(initialData.existingEntry?.hour) }
     var overallSeverity by remember { mutableStateOf((initialData.existingEntry?.overallSeverity ?: 5).toFloat()) }
@@ -98,11 +99,11 @@ fun DiaryEntrySheet(
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
 
-                TopAppBar(
+                    TopAppBar(
                     title = {
                         Column {
                             Text(
-                                text       = "Päevikusissekanne",
+                                text       = AppStrings.get("entry.title", lang),
                                 style      = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -115,7 +116,7 @@ fun DiaryEntrySheet(
                     },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = "Sulge")
+                            Icon(Icons.Default.Close, contentDescription = AppStrings.get("entry.close", lang))
                         }
                     },
                     colors = TopAppBarDefaults.smallTopAppBarColors(
@@ -136,7 +137,7 @@ fun DiaryEntrySheet(
                         Divider()
                     }
 
-                    SectionLabel("Ajavahemik")
+                    SectionLabel(AppStrings.get("entry.time_period", lang))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -144,7 +145,7 @@ fun DiaryEntrySheet(
                             FilterChip(
                                 selected = slot == timeSlot,
                                 onClick  = { timeSlot = slot; if (slot != TimeSlot.HOURLY) hour = null },
-                                label    = { Text(slot.labelEt, style = MaterialTheme.typography.labelMedium) },
+                                label    = { Text(slot.label(lang), style = MaterialTheme.typography.labelMedium) },
                                 colors   = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                     selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
@@ -176,7 +177,7 @@ fun DiaryEntrySheet(
 
                     Divider()
 
-                    SectionLabel("Üldine tugevus: ${overallSeverity.toInt()}/10")
+                    SectionLabel("${AppStrings.get("entry.overall_severity", lang)}: ${overallSeverity.toInt()}/10")
                     Slider(
                         value         = overallSeverity,
                         onValueChange = { overallSeverity = it },
@@ -229,11 +230,11 @@ fun DiaryEntrySheet(
 
                     Divider()
 
-                    SectionLabel("Märkmed")
+                    SectionLabel(AppStrings.get("entry.notes", lang))
                     OutlinedTextField(
                         value         = notes,
                         onValueChange = { notes = it },
-                        placeholder   = { Text("Vabatekst…") },
+                        placeholder   = { Text(AppStrings.get("entry.notes_placeholder", lang)) },
                         modifier      = Modifier
                             .fillMaxWidth()
                             .height(100.dp),
@@ -267,7 +268,7 @@ fun DiaryEntrySheet(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(4.dp))
-                                Text("Kustuta")
+                                Text(AppStrings.get("entry.delete", lang))
                             }
                         }
                         Spacer(Modifier.weight(1f))
@@ -284,7 +285,7 @@ fun DiaryEntrySheet(
                                     allergens       = allergens
                                 )
                             }
-                        ) { Text("Salvesta") }
+                        ) { Text(AppStrings.get("entry.save", lang)) }
                     }
                 }
             }
@@ -295,12 +296,13 @@ fun DiaryEntrySheet(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MedicationsSection(activeMedications: List<MedicationDayInfo>) {
+    val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel("Ravimid")
+        SectionLabel(AppStrings.get("entry.medications", lang))
 
         if (activeMedications.isEmpty()) {
             Text(
-                text  = "Selle päeva jaoks pole aktiivseid ravimeid.",
+                text  = AppStrings.get("entry.no_active_meds", lang),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
             )
@@ -314,7 +316,7 @@ private fun MedicationsSection(activeMedications: List<MedicationDayInfo>) {
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text  = "${med.category.icon} ${med.name}  •  ${med.status.labelEt}",
+                            text  = "${med.category.icon} ${med.name}  •  ${med.status.label(lang)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = color,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
@@ -334,12 +336,13 @@ private fun QuickMarksSection(
     onDelete:       (QuickMark) -> Unit,
     onAddRequested: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel("Kiirmärgised")
+        SectionLabel(AppStrings.get("entry.quick_marks", lang))
 
         if (marks.isEmpty()) {
             Text(
-                text  = "Selle päeva kiirmärgiseid pole.",
+                text  = AppStrings.get("entry.no_quick_marks", lang),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
             )
@@ -352,14 +355,14 @@ private fun QuickMarksSection(
                         onClick  = {  },
                         label    = {
                             Text(
-                                "${mark.icon} ${mark.timeSlot.labelEt}",
+                                "${mark.icon} ${mark.timeSlot.label(lang)}",
                                 style = MaterialTheme.typography.labelMedium
                             )
                         },
                         trailingIcon = {
                             Icon(
                                 imageVector        = Icons.Default.Close,
-                                contentDescription = "Kustuta",
+                                contentDescription = AppStrings.get("entry.delete", lang),
                                 modifier           = Modifier
                                     .size(16.dp)
                                     .clickable { onDelete(mark) }
@@ -380,7 +383,7 @@ private fun QuickMarksSection(
         ) {
             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Lisa kiirmärgis")
+            Text(AppStrings.get("entry.add_quick_mark", lang))
         }
     }
 }
@@ -388,8 +391,9 @@ private fun QuickMarksSection(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OieDaySummary(oieList: List<OieMeasurement>) {
+    val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SectionLabel("Õietolm sel päeval")
+        SectionLabel(AppStrings.get("entry.oie_today", lang))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -405,7 +409,7 @@ private fun OieDaySummary(oieList: List<OieMeasurement>) {
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text  = "${ind?.icon ?: "🌿"} ${ind?.displayNameEt ?: m.indicator.toString()}: ${m.value}",
+                            text  = "${ind?.icon ?: "🌿"} ${ind?.displayName(lang) ?: m.indicator.toString()}: ${m.value}",
                             style = MaterialTheme.typography.labelSmall,
                             color = sev.color,
                             fontWeight = FontWeight.SemiBold,

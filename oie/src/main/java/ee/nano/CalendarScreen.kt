@@ -79,10 +79,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-enum class DiarySubTab(val labelEt: String) {
-    SYMPTOM("Sümptom"),
-    ALLERGY("Allergia"),
-    MEDICATION("Ravim")
+enum class DiarySubTab(val labelEt: String, val labelEn: String) {
+    SYMPTOM("Sümptom",   "Symptom"),
+    ALLERGY("Allergia",  "Allergy"),
+    MEDICATION("Ravim",  "Medication");
+
+    fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -313,6 +315,7 @@ fun CalendarSectionContent(
     }
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val lang = LocalAppLanguage.current
 
     Column(modifier = Modifier.fillMaxSize()) {
 
@@ -325,11 +328,12 @@ fun CalendarSectionContent(
                 verticalAlignment     = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Päevik", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(AppStrings.get("calendar.title", lang), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 IconButton(onClick = { headerExpanded = !headerExpanded }) {
                     Icon(
                         imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                        contentDescription = if (headerExpanded) "Ahenda päis" else "Laienda päis"
+                        contentDescription = if (headerExpanded) AppStrings.get("calendar.collapse_header", lang)
+                                             else AppStrings.get("calendar.expand_header", lang)
                     )
                 }
             }
@@ -337,7 +341,7 @@ fun CalendarSectionContent(
             TopAppBar(
                 title = {
                     Text(
-                        text       = "Päevik",
+                        text       = AppStrings.get("calendar.title", lang),
                         style      = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -346,7 +350,8 @@ fun CalendarSectionContent(
                     IconButton(onClick = { headerExpanded = !headerExpanded }) {
                         Icon(
                             imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                            contentDescription = if (headerExpanded) "Ahenda päis" else "Laienda päis"
+                            contentDescription = if (headerExpanded) AppStrings.get("calendar.collapse_header", lang)
+                                                 else AppStrings.get("calendar.expand_header", lang)
                         )
                     }
                 },
@@ -374,7 +379,7 @@ fun CalendarSectionContent(
                             selected = tab == activeSubTab,
                             onClick  = { activeSubTab = tab },
                             modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
-                            text     = { Text(tab.labelEt, style = MaterialTheme.typography.labelLarge) }
+                            text     = { Text(tab.label(lang), style = MaterialTheme.typography.labelLarge) }
                         )
                     }
                 }
