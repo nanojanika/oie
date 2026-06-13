@@ -3,7 +3,9 @@ package ee.nano
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -14,13 +16,19 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
     private val _profile = MutableStateFlow(profileStore.get())
     val profile: StateFlow<UserProfile> = _profile
 
-    private val _isGuestSession = MutableStateFlow(profileStore.isGuestSession())
-    val isGuestSession: StateFlow<Boolean> = _isGuestSession
-
     val syncService: SyncService = SyncService(
         context = application,
         scope   = viewModelScope
     )
+
+    val isGuestSession: StateFlow<Boolean> = syncService.isGuestSession
+
+    val remoteProfile: StateFlow<UserProfile?> = syncService.remoteProfile
+
+    val activeProfile: UserProfile get() = remoteProfile.value ?: profileStore.get()
+
+    private val _authSignOutRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val authSignOutRequest: SharedFlow<Unit> = _authSignOutRequest
 
     val isFirebaseAvailable:  StateFlow<Boolean>                        = syncService.isAvailable
     val currentUid:           StateFlow<String?>                        = syncService.currentUid
@@ -169,7 +177,6 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onGuestSignInComplete(uid: String) {
-        _isGuestSession.value = true
         syncService.onGuestSignedIn(uid)
         viewModelScope.launch {
             val firestoreProfile = syncService.loadProfileFromFirestore(uid)
@@ -187,8 +194,12 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
 
     fun signOutAndRestoreSession() {
         syncService.signOutAndRestore()
-        _isGuestSession.value = false
         _profile.value = profileStore.get()
+    }
+
+    fun signOut() {
+        signOutAndRestoreSession()
+        _authSignOutRequest.tryEmit(Unit)
     }
 
     fun selectedChildEntries(): List<DiaryEntry> =

@@ -542,7 +542,7 @@ fun SettingsSectionContent(
                                 )
                             }
                             OutlinedButton(
-                                onClick  = { authViewModel.signOut() },
+                                onClick  = { syncViewModel.signOut() },
                                 colors   = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.error
                                 )

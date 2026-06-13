@@ -148,6 +148,11 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun onSignOutCompleted() {
+        _isGuestSession.value = false
+        _authState.value = AuthState.SignedOut
+    }
+
     companion object {
         private const val TAG = "AuthViewModel"
     }
