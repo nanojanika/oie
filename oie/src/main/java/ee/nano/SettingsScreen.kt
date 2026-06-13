@@ -594,6 +594,16 @@ fun SettingsSectionContent(
                         ) {
                             Text("Logi sisse Google'iga")
                         }
+                        TextButton(
+                            onClick  = { authViewModel.signInWithGoogleAnyAccount(context, GOOGLE_WEB_CLIENT_ID) },
+                            enabled  = isFirebase && authState !is AuthViewModel.AuthState.Loading
+                        ) {
+                            Text(
+                                text  = "Kasuta teist Google kontot",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
+                            )
+                        }
                     }
                 }
             }
