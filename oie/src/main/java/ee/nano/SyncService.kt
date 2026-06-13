@@ -343,6 +343,22 @@ class SyncService(
         }
     }
 
+    fun clearOwnMedicationData(uid: String) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                val marksRef = dbInstance.collection("marks").document(uid)
+                for (coll in listOf("medicationEntries", "medicationRecords", "medicationTakenLogs")) {
+                    val docs = marksRef.collection(coll).get().await()
+                    docs.documents.forEach { it.reference.delete().await() }
+                }
+                Log.i(TAG, "Cleared own medication data from Firestore for $uid")
+            } catch (e: Exception) {
+                Log.w(TAG, "clearOwnMedicationData failed: ${e.message}")
+            }
+        }
+    }
+
     fun uploadDiaryEntry(uid: String, entry: DiaryEntry) {
         val dbInstance = db ?: return
         scope.launch {

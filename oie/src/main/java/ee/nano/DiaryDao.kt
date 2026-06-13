@@ -183,6 +183,9 @@ interface DiaryDao {
     @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' AND target_uid IS NULL ORDER BY start_date ASC")
     suspend fun getActiveMedicationEntriesOwn(): List<MedicationEntry>
 
+    @Query("DELETE FROM medication_entries WHERE target_uid IS NULL")
+    suspend fun deleteOwnMedicationEntries()
+
     @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' AND target_uid = :targetUid ORDER BY start_date ASC")
     suspend fun getActiveMedicationEntriesTarget(targetUid: String): List<MedicationEntry>
 
