@@ -179,18 +179,37 @@ fun AppShell(forceOieTab: Boolean = false) {
     val syncVm:        SyncViewModel           = viewModel()
     val authVm:        AuthViewModel           = viewModel()
 
-    val authState by authVm.authState.collectAsState()
+    val authState      by authVm.authState.collectAsState()
+    val isGuestSession by syncVm.isGuestSession.collectAsState()
 
     LaunchedEffect(authState) {
-        val state = authState
-        if (state is AuthViewModel.AuthState.SignedIn && state.uid != "offline") {
-            syncVm.onGoogleSignInComplete(state.uid)
+        when (val state = authState) {
+            is AuthViewModel.AuthState.SignedIn -> {
+                if (state.uid != "offline") {
+                    if (isGuestSession) {
+                        syncVm.onGuestSignInComplete(state.uid)
+                    } else {
+                        syncVm.onGoogleSignInComplete(state.uid)
+                    }
+                }
+            }
+            is AuthViewModel.AuthState.RestoringSession -> {
+                syncVm.signOutAndRestoreSession()
+                authVm.finalizeSignOut()
+            }
+            else -> {}
         }
+    }
+
+    LaunchedEffect(isGuestSession) {
+        oieVm.setGuestMode(isGuestSession)
+        calendarVm.setGuestMode(isGuestSession)
+        analysisDataVm.setGuestMode(isGuestSession)
     }
 
     val context      = LocalContext.current
     val profileStore = remember { UserProfileStore(context) }
-    val profile      = remember { profileStore.get() }
+    val profile      by syncVm.profile.collectAsState()
 
     val (initialSectionName, initialSubTabName) = remember {
         if (forceOieTab) {
@@ -366,6 +385,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     val allMedicationRecords by viewModel.allMedicationRecords.collectAsState()
     val childrenMedEntries   by syncViewModel.childrenMedicationEntries.collectAsState()
     val childrenMedRecords   by syncViewModel.childrenMedicationRecords.collectAsState()
+    val ownProfile           by syncViewModel.profile.collectAsState()
 
     val isLandscape      = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val selectedChildUid = selectedChildUids.firstOrNull()
@@ -525,7 +545,6 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     verticalAlignment     = Alignment.CenterVertically
                 ) {
                     if (hasUserChips) {
-                        val ownProfile = try { syncViewModel.profile } catch (_: Exception) { UserProfile() }
                         val ownLabel   = "${ownProfile.avatar} ${ownProfile.nickname.ifBlank { "Minu" }}"
                         FilterChip(
                             selected = showOwnData,
@@ -647,7 +666,6 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                             )
                         }
                     )
-                    val ownProfile = try { syncViewModel.profile } catch (_: Exception) { UserProfile() }
                     val ownLabel   = "${ownProfile.avatar} ${ownProfile.nickname.ifBlank { "Minu" }}"
                     FilterChip(
                         selected = showOwnData,

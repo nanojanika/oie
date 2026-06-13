@@ -77,7 +77,8 @@ fun SettingsSectionContent(
 ) {
     val context        = LocalContext.current
     val profileStore   = remember { UserProfileStore(context) }
-    val profile        = syncViewModel.profile
+    val profile        by syncViewModel.profile.collectAsState()
+    val isGuestSession by syncViewModel.isGuestSession.collectAsState()
     val pairingCode    by syncViewModel.pairingCode.collectAsState()
     val linkedChildren by syncViewModel.linkedChildren.collectAsState()
     val dependents     by syncViewModel.dependents.collectAsState()
@@ -303,13 +304,23 @@ fun SettingsSectionContent(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.70f)
                             )
+                            if (isGuestSession) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text  = "Sisse logitud teises seadmes",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.60f)
+                                )
+                            }
                         }
-                        IconButton(onClick = onEditProfile) {
-                            Icon(
-                                Icons.Default.Edit,
-                                contentDescription = "Muuda profiili",
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
+                        if (!isGuestSession) {
+                            IconButton(onClick = onEditProfile) {
+                                Icon(
+                                    Icons.Default.Edit,
+                                    contentDescription = "Muuda profiili",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
                         }
                     }
                 }

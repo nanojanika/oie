@@ -55,6 +55,14 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
         fetchData()
     }
 
+    private var isGuestMode: Boolean = false
+
+    fun setGuestMode(enabled: Boolean) {
+        if (enabled == isGuestMode) return
+        isGuestMode = enabled
+        fetchData()
+    }
+
     private val _uiState = MutableStateFlow(
         AnalysisDataUiState(
             selectedStation = profileStore.getSelectedStation()
@@ -189,7 +197,8 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
                     }
                 }
 
-                val ownMarkedDates: Set<String> = if (showOwnData) try {
+                val effectiveShowOwnLocal = showOwnData && !isGuestMode
+                val ownMarkedDates: Set<String> = if (effectiveShowOwnLocal) try {
                     dao.getMarkedDatesInRange(state.startDate, state.endDate).toSet()
                 } catch (_: Exception) {
                     emptySet()
@@ -204,7 +213,7 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
                     .toSet()
                 val markedDates = ownMarkedDates + childMarkDates + ownRemoteMarkDates
 
-                val ownDiaryEntries: List<DiaryEntry> = if (showOwnData) try {
+                val ownDiaryEntries: List<DiaryEntry> = if (effectiveShowOwnLocal) try {
                     dao.getEntriesInRange(state.startDate, state.endDate)
                 } catch (_: Exception) {
                     emptyList()
@@ -218,12 +227,12 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
 
                 val allSymptomDates = markedDates + severityByDate.keys
 
-                val localMedicationEntries = if (showOwnData) {
+                val localMedicationEntries = if (effectiveShowOwnLocal) {
                     try {
                         dao.getMedicationEntriesInRange(state.startDate, state.endDate)
                     } catch (_: Exception) { emptyList() }
                 } else emptyList()
-                val localMedicationRecords = if (showOwnData) {
+                val localMedicationRecords = if (effectiveShowOwnLocal) {
                     try {
                         dao.getAllMedicationsOnce().associateBy { it.id }
                     } catch (_: Exception) { emptyMap() }

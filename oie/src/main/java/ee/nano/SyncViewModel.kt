@@ -10,7 +10,12 @@ import kotlinx.coroutines.launch
 class SyncViewModel(application: Application) : AndroidViewModel(application) {
 
     private val profileStore = UserProfileStore(application)
-    val profile: UserProfile get() = profileStore.get()
+
+    private val _profile = MutableStateFlow(profileStore.get())
+    val profile: StateFlow<UserProfile> = _profile
+
+    private val _isGuestSession = MutableStateFlow(profileStore.isGuestSession())
+    val isGuestSession: StateFlow<Boolean> = _isGuestSession
 
     val syncService: SyncService = SyncService(
         context = application,
@@ -160,6 +165,30 @@ class SyncViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onGoogleSignInComplete(uid: String) {
         syncService.onGoogleSignInComplete(uid)
+        _profile.value = profileStore.get()
+    }
+
+    fun onGuestSignInComplete(uid: String) {
+        _isGuestSession.value = true
+        syncService.onGuestSignedIn(uid)
+        viewModelScope.launch {
+            val firestoreProfile = syncService.loadProfileFromFirestore(uid)
+            if (firestoreProfile != null) {
+                val current = profileStore.get()
+                profileStore.save(current.copy(
+                    nickname = firestoreProfile.nickname,
+                    avatar   = firestoreProfile.avatar,
+                    role     = firestoreProfile.role
+                ))
+            }
+            _profile.value = profileStore.get()
+        }
+    }
+
+    fun signOutAndRestoreSession() {
+        syncService.signOutAndRestore()
+        _isGuestSession.value = false
+        _profile.value = profileStore.get()
     }
 
     fun selectedChildEntries(): List<DiaryEntry> =

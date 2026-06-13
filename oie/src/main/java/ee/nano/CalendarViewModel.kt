@@ -101,6 +101,14 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private var _isGuestMode: Boolean = false
+
+    fun setGuestMode(enabled: Boolean) {
+        if (_isGuestMode == enabled) return
+        _isGuestMode = enabled
+        loadCalendar()
+    }
+
     private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
     val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates
 
@@ -514,36 +522,52 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             }
             val oieForMonth = oieCache[cacheKey] ?: emptyList()
 
-            val datesWithEntries = dao.getDatesWithEntries(cacheKey).toSet()
+            val datesWithEntries: Set<String>
+            val quickMarksByDate: Map<String, List<String>>
+            val symptomDates:     Set<String>
+            val medicationEntries: List<MedicationEntry>
+            val medicationRecords: Map<Long, MedicationRecord>
 
-            val quickMarksByDate: Map<String, List<String>> = dao
-                .getQuickMarksForMonth(cacheKey)
-                .groupBy { it.date }
-                .mapValues { (_, marks) -> marks.map { it.icon } }
+            if (_isGuestMode) {
+                datesWithEntries  = emptySet()
+                quickMarksByDate  = emptyMap()
+                symptomDates      = emptySet()
+                medicationEntries = emptyList()
+                medicationRecords = emptyMap()
+                _activeMedicationEntries.value = emptyList()
+            } else {
+                datesWithEntries = dao.getDatesWithEntries(cacheKey).toSet()
 
-            val symptomDates = dao.getMarkedDatesForMonth(cacheKey).toSet()
+                quickMarksByDate = dao
+                    .getQuickMarksForMonth(cacheKey)
+                    .groupBy { it.date }
+                    .mapValues { (_, marks) -> marks.map { it.icon } }
+
+                symptomDates = dao.getMarkedDatesForMonth(cacheKey).toSet()
+
+                val monthStart = "$cacheKey-01"
+                val monthEnd   = "$cacheKey-31"
+                medicationEntries = try {
+                    if (_activeTargetUid != null) {
+                        dao.getMedicationEntriesForMonthTarget(monthStart, monthEnd, _activeTargetUid!!)
+                    } else {
+                        dao.getMedicationEntriesForMonthOwn(monthStart, monthEnd)
+                    }
+                } catch (_: Exception) { emptyList() }
+                medicationRecords = try {
+                    dao.getAllMedicationsOnce().associateBy { it.id }
+                } catch (_: Exception) { emptyMap() }
+
+                _activeMedicationEntries.value = try {
+                    if (_activeTargetUid != null) {
+                        dao.getActiveMedicationEntriesTarget(_activeTargetUid!!)
+                    } else {
+                        dao.getActiveMedicationEntriesOwn()
+                    }
+                } catch (_: Exception) { emptyList() }
+            }
+
             _symptomMarkedDates.value = symptomDates
-
-            val monthStart  = "$cacheKey-01"
-            val monthEnd    = "$cacheKey-31"
-            val medicationEntries = try {
-                if (_activeTargetUid != null) {
-                    dao.getMedicationEntriesForMonthTarget(monthStart, monthEnd, _activeTargetUid!!)
-                } else {
-                    dao.getMedicationEntriesForMonthOwn(monthStart, monthEnd)
-                }
-            } catch (_: Exception) { emptyList() }
-            val medicationRecords = try {
-                dao.getAllMedicationsOnce().associateBy { it.id }
-            } catch (_: Exception) { emptyMap() }
-
-            _activeMedicationEntries.value = try {
-                if (_activeTargetUid != null) {
-                    dao.getActiveMedicationEntriesTarget(_activeTargetUid!!)
-                } else {
-                    dao.getActiveMedicationEntriesOwn()
-                }
-            } catch (_: Exception) { emptyList() }
 
             val days = buildCalendarDays(
                 oieForMonth,

@@ -22,8 +22,9 @@ import kotlinx.coroutines.tasks.await
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     sealed class AuthState {
-        object Loading    : AuthState()
-        object SignedOut  : AuthState()
+        object Loading           : AuthState()
+        object SignedOut         : AuthState()
+        object RestoringSession  : AuthState()
         data class SignedIn(val uid: String, val displayName: String?) : AuthState()
         data class Error(val message: String) : AuthState()
     }
@@ -32,6 +33,9 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _authState = MutableStateFlow<AuthState>(AuthState.Loading)
     val authState: StateFlow<AuthState> = _authState
+
+    private val _isGuestSession = MutableStateFlow(profileStore.isGuestSession())
+    val isGuestSession: StateFlow<Boolean> = _isGuestSession
 
     private var auth: FirebaseAuth? = null
 
@@ -44,6 +48,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             auth = FirebaseAuth.getInstance()
             val user = auth?.currentUser
             if (user != null && !user.isAnonymous) {
+                _isGuestSession.value = profileStore.isGuestSession()
                 _authState.value = AuthState.SignedIn(user.uid, user.displayName)
             } else {
                 _authState.value = AuthState.SignedOut
@@ -63,6 +68,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _authState.value = AuthState.Loading
             try {
+                profileStore.backupForGuestSession()
+
                 val credentialManager = CredentialManager.create(context)
 
                 val googleIdOption = GetGoogleIdOption.Builder()
@@ -75,7 +82,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     .addCredentialOption(googleIdOption)
                     .build()
 
-                val result   = credentialManager.getCredential(context, request)
+                val result     = credentialManager.getCredential(context, request)
                 val credential = result.credential
 
                 if (credential is CustomCredential &&
@@ -87,51 +94,58 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
                     val firebaseCredential = GoogleAuthProvider.getCredential(googleIdToken, null)
 
-                    val anonUser = authInstance.currentUser
-                    val firebaseUser = if (anonUser != null && anonUser.isAnonymous) {
-                        try {
-                            anonUser.linkWithCredential(firebaseCredential).await().user
-                        } catch (_: Exception) {
-                            authInstance.signInWithCredential(firebaseCredential).await().user
-                        }
-                    } else {
-                        authInstance.signInWithCredential(firebaseCredential).await().user
-                    }
+                    val firebaseUser = authInstance.signInWithCredential(firebaseCredential).await().user
 
                     if (firebaseUser != null) {
                         try { firebaseUser.reload().await() } catch (_: Exception) {}
                         val freshUser = authInstance.currentUser
-                        profileStore.setFirebaseUid(freshUser?.uid ?: firebaseUser.uid)
+                        val uid = freshUser?.uid ?: firebaseUser.uid
+                        profileStore.setFirebaseUid(uid)
+                        _isGuestSession.value = true
                         _authState.value = AuthState.SignedIn(
-                            uid         = freshUser?.uid ?: firebaseUser.uid,
+                            uid         = uid,
                             displayName = freshUser?.displayName
                         )
                     } else {
+                        profileStore.restoreFromBackup()
                         _authState.value = AuthState.Error("Sisselogimine ebaõnnestus.")
                     }
                 } else {
+                    profileStore.restoreFromBackup()
                     _authState.value = AuthState.Error("Tundmatu credential tüüp.")
                 }
             } catch (e: GetCredentialCancellationException) {
                 Log.d(TAG, "Google Sign-In cancelled by user")
+                profileStore.restoreFromBackup()
                 _authState.value = AuthState.SignedOut
             } catch (e: GetCredentialException) {
                 Log.w(TAG, "Google Sign-In failed: ${e.message}")
+                profileStore.restoreFromBackup()
                 _authState.value = AuthState.Error(
                     "Google sisselogimine ebaõnnestus: ${e.errorMessage ?: e.message}"
                 )
             } catch (e: Exception) {
                 Log.w(TAG, "Sign-in error: ${e.message}")
+                profileStore.restoreFromBackup()
                 _authState.value = AuthState.Error("Viga: ${e.message}")
             }
         }
     }
 
     fun signOut() {
-        try {
-            auth?.signOut()
-        } catch (_: Exception) {}
-        _authState.value = AuthState.SignedOut
+        val wasGuest = _isGuestSession.value
+        try { auth?.signOut() } catch (_: Exception) {}
+        if (wasGuest) {
+            profileStore.restoreFromBackup()
+        }
+        _isGuestSession.value = false
+        _authState.value = if (wasGuest) AuthState.RestoringSession else AuthState.SignedOut
+    }
+
+    fun finalizeSignOut() {
+        if (_authState.value is AuthState.RestoringSession) {
+            _authState.value = AuthState.SignedOut
+        }
     }
 
     companion object {

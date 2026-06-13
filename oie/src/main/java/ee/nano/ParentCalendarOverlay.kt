@@ -48,7 +48,7 @@ fun DiaryPersonSelector(syncViewModel: SyncViewModel) {
 
     val selectedChildUids  by syncViewModel.selectedChildUids.collectAsState()
     val selectedDependents by syncViewModel.selectedDependentIds.collectAsState()
-    val profile = syncViewModel.profile
+    val profile            by syncViewModel.profile.collectAsState()
 
     val selectedId: String? = when {
         selectedChildUids.isNotEmpty()  -> selectedChildUids.first()
