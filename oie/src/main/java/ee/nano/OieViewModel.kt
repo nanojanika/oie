@@ -48,6 +48,19 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
     private val _useCustomRange = MutableStateFlow(false)
     val useCustomRange: StateFlow<Boolean> = _useCustomRange.asStateFlow()
 
+    private val _isGuestMode = MutableStateFlow(false)
+
+    fun setGuestMode(enabled: Boolean) {
+        if (_isGuestMode.value == enabled) return
+        _isGuestMode.value = enabled
+        if (enabled) {
+            _symptomMarkedDates.value = emptySet()
+            _medicationPeriods.value  = emptyList()
+        }
+        if (_showSymptoms.value)    loadSymptomMarks()
+        if (_showMedications.value) loadMedicationPeriods()
+    }
+
     private val _showSymptoms = MutableStateFlow(false)
     val showSymptoms: StateFlow<Boolean> = _showSymptoms
 
@@ -158,6 +171,10 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun loadSymptomMarks() {
+        if (_isGuestMode.value) {
+            _symptomMarkedDates.value = emptySet()
+            return
+        }
         viewModelScope.launch {
             try {
                 val (startIso, endIso) = effectiveDateRange()
@@ -170,6 +187,10 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun loadMedicationPeriods() {
+        if (_isGuestMode.value) {
+            _medicationPeriods.value = emptyList()
+            return
+        }
         viewModelScope.launch {
             try {
                 val (startIso, endIso) = effectiveDateRange()

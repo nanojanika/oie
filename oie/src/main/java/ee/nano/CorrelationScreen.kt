@@ -33,6 +33,7 @@ fun CorrelationSectionContent(
         val selectedDependentIds   by syncViewModel.selectedDependentIds.collectAsState()
         val dependentSymptomMarks  by syncViewModel.dependentSymptomMarks.collectAsState()
         val hasLinkedParents       by syncViewModel.hasLinkedParents.collectAsState()
+        val isGuestSession         by syncViewModel.isGuestSession.collectAsState()
         val remoteOwnSymptomMarks  by syncViewModel.remoteOwnSymptomMarks.collectAsState()
         val remoteOwnMedEntries    by syncViewModel.remoteOwnMedicationEntries.collectAsState()
         val remoteOwnMedRecords    by syncViewModel.remoteOwnMedicationRecords.collectAsState()
@@ -45,12 +46,15 @@ fun CorrelationSectionContent(
         val depMarks         = selectedDependentIds.flatMap { id -> dependentSymptomMarks[id] ?: emptyList() }
         val allExternalMarks = childMarks + depMarks
 
-        val effectiveChildDataEntries = if (hasLinkedParents) childDataEntries + remoteOwnDiaryEntries else childDataEntries
+        val effectiveChildDataEntries = if (hasLinkedParents || isGuestSession)
+            childDataEntries + remoteOwnDiaryEntries
+        else
+            childDataEntries
 
         dataViewModel?.setExternalSymptomData(allExternalMarks, effectiveChildDataEntries)
         dataViewModel?.setShowOwnData(showOwnData)
 
-        if (hasLinkedParents) {
+        if (hasLinkedParents || isGuestSession) {
             dataViewModel?.setOwnRemoteData(remoteOwnSymptomMarks, remoteOwnMedEntries, remoteOwnMedRecords)
         }
 

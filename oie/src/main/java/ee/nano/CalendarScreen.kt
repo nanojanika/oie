@@ -135,46 +135,53 @@ fun CalendarSectionContent(
         v
     } ?: false
 
+    val isGuestSession: Boolean = syncViewModel?.let { svm ->
+        val v by svm.isGuestSession.collectAsState()
+        v
+    } ?: false
+
+    val useRemoteOwnData = (hasLinkedParents || isGuestSession) && activeTargetUid == null
+
     val rawRemoteOwnSymptomMarks: List<SymptomMark> = syncViewModel?.let { svm ->
         val marks by svm.remoteOwnSymptomMarks.collectAsState()
         marks
     } ?: emptyList()
-    val remoteOwnSymptomDates: Set<String> = if (hasLinkedParents && activeTargetUid == null)
+    val remoteOwnSymptomDates: Set<String> = if (useRemoteOwnData)
         rawRemoteOwnSymptomMarks.map { it.date }.toSet() else emptySet()
 
     val rawRemoteOwnDiaryEntries: List<DiaryEntry> = syncViewModel?.let { svm ->
         val entries by svm.remoteOwnDiaryEntries.collectAsState()
         entries
     } ?: emptyList()
-    val remoteOwnDiaryDates: Set<String> = if (hasLinkedParents && activeTargetUid == null)
+    val remoteOwnDiaryDates: Set<String> = if (useRemoteOwnData)
         rawRemoteOwnDiaryEntries.map { it.date }.toSet() else emptySet()
 
     val rawRemoteOwnQuickMarks: List<QuickMark> = syncViewModel?.let { svm ->
         val marks by svm.remoteOwnQuickMarks.collectAsState()
         marks
     } ?: emptyList()
-    val remoteOwnQuickMarksByDate: Map<String, List<String>> = if (hasLinkedParents && activeTargetUid == null)
+    val remoteOwnQuickMarksByDate: Map<String, List<String>> = if (useRemoteOwnData)
         rawRemoteOwnQuickMarks.groupBy { it.date }.mapValues { (_, ms) -> ms.map { it.icon } } else emptyMap()
 
     val rawRemoteOwnMedicationEntries: List<MedicationEntry> = syncViewModel?.let { svm ->
         val entries by svm.remoteOwnMedicationEntries.collectAsState()
         entries
     } ?: emptyList()
-    val remoteOwnMedicationEntries = if (hasLinkedParents && activeTargetUid == null)
+    val remoteOwnMedicationEntries = if (useRemoteOwnData)
         rawRemoteOwnMedicationEntries else emptyList()
 
     val rawRemoteOwnMedicationRecords: List<MedicationRecord> = syncViewModel?.let { svm ->
         val records by svm.remoteOwnMedicationRecords.collectAsState()
         records
     } ?: emptyList()
-    val remoteOwnMedicationRecords = if (hasLinkedParents && activeTargetUid == null)
+    val remoteOwnMedicationRecords = if (useRemoteOwnData)
         rawRemoteOwnMedicationRecords else emptyList()
 
     val rawRemoteOwnMedicationTakenLogs: List<MedicationTakenLog> = syncViewModel?.let { svm ->
         val logs by svm.remoteOwnMedicationTakenLogs.collectAsState()
         logs
     } ?: emptyList()
-    val remoteOwnMedicationTakenLogs = if (hasLinkedParents && activeTargetUid == null)
+    val remoteOwnMedicationTakenLogs = if (useRemoteOwnData)
         rawRemoteOwnMedicationTakenLogs else emptyList()
 
     val childMedicationTakenLogs: List<MedicationTakenLog> = syncViewModel?.let { svm ->
@@ -454,7 +461,7 @@ fun CalendarSectionContent(
                     }
 
                     androidx.compose.runtime.LaunchedEffect(remoteOwnMedicationEntries) {
-                        if (hasLinkedParents && activeTargetUid == null) {
+                        if (useRemoteOwnData && !isGuestSession) {
                             remoteOwnMedicationEntries
                                 .filter { it.reminderEnabled && it.status == MedicationStatus.ACTIVE && it.id !in localEntryIds }
                                 .forEach { viewModel.adoptRemoteMedicationEntry(it) }

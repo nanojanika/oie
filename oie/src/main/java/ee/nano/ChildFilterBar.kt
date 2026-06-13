@@ -40,7 +40,7 @@ fun ChildFilterBar(
     ) {
         if (showOwnChip) {
             val showOwnData by syncViewModel.showOwnData.collectAsState()
-            val profile = syncViewModel.profile
+            val profile     by syncViewModel.profile.collectAsState()
             val ownLabel = "${profile.avatar} ${profile.nickname.ifBlank { "Minu" }}"
             FilterChip(
                 selected = showOwnData,

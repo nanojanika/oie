@@ -112,6 +112,40 @@ class SyncService(
         scope.launch { onSignedIn(uid) }
     }
 
+    fun onGuestSignedIn(uid: String) {
+        scope.launch {
+            _currentUid.value = uid
+            profileStore.setFirebaseUid(uid)
+            listenToLinkedChildren(uid)
+            listenToDependents(uid)
+            listenToLinkedParents(uid)
+            listenToOwnRemoteData(uid)
+        }
+    }
+
+    suspend fun loadProfileFromFirestore(uid: String): UserProfile? {
+        val dbInstance = db ?: return null
+        return try {
+            val doc = dbInstance.collection("users").document(uid)
+                .collection("profile").document("data")
+                .get().await()
+            if (!doc.exists()) return null
+            UserProfile(
+                nickname = doc.getString("nickname") ?: "",
+                avatar   = doc.getString("avatar")   ?: "🦊",
+                role     = doc.getString("role")     ?: UserProfile.ROLE_CHILD
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "loadProfileFromFirestore failed: ${e.message}")
+            null
+        }
+    }
+
+    fun signOutAndRestore() {
+        dispose()
+        scope.launch { signInAnonymously() }
+    }
+
     private suspend fun onSignedIn(uid: String) {
         _currentUid.value = uid
         profileStore.setFirebaseUid(uid)
