@@ -100,6 +100,9 @@ interface DiaryDao {
     @Delete
     suspend fun deleteSymptomMark(mark: SymptomMark)
 
+    @Update
+    suspend fun updateSymptomMark(mark: SymptomMark)
+
     @Query("SELECT * FROM symptom_marks WHERE date = :date LIMIT 1")
     suspend fun getSymptomMarkForDate(date: String): SymptomMark?
 

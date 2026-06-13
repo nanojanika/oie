@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,15 +50,21 @@ private val SymptomMarkColor = Color(0xFFE53935)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SymptomMarkCalendar(
-    viewModel:            CalendarViewModel,
-    targetUid:            String? = null,
-    childMarkedDates:     Set<String> = emptySet(),
-    showOwnData:          Boolean = true,
-    extraOwnMarkedDates:  Set<String> = emptySet(),
-    onChildDayTap:        ((String) -> Unit)? = null
+    viewModel:              CalendarViewModel,
+    targetUid:              String?              = null,
+    childMarkedDates:       Set<String>          = emptySet(),
+    showOwnData:            Boolean              = true,
+    extraOwnMarkedDates:    Set<String>          = emptySet(),
+    remoteOwnSymptomMarks:  List<SymptomMark>   = emptyList(),
+    childSymptomMarks:      List<SymptomMark>   = emptyList(),
+    onChildDayTap:          ((String) -> Unit)?  = null,
+    onRemoteOwnDayTap:      ((String) -> Unit)?  = null,
+    onChildLongPress:       ((String, String) -> Unit)? = null,
+    onRemoteOwnMarkUpdate:  ((SymptomMark) -> Unit)?    = null
 ) {
     val calendarState    by viewModel.calendarState.collectAsState()
     val localMarkedDates by viewModel.symptomMarkedDates.collectAsState()
+    val localMarks       by viewModel.localSymptomMarks.collectAsState()
 
     val markedDates: Set<String> = when {
         targetUid != null -> childMarkedDates
@@ -65,17 +72,29 @@ fun SymptomMarkCalendar(
         else              -> emptySet()
     }
 
-    var noteDialogDate  by remember { mutableStateOf<String?>(null) }
-    var noteDialogText  by remember { mutableStateOf("") }
+    var noteDialogDate              by remember { mutableStateOf<String?>(null) }
+    var noteDialogText              by remember { mutableStateOf("") }
+    var noteDialogExistingLocalMark by remember { mutableStateOf<SymptomMark?>(null) }
+    var noteDialogExistingRemoteMark by remember { mutableStateOf<SymptomMark?>(null) }
+    var noteDialogIsChildContext    by remember { mutableStateOf(false) }
+
+    fun resetNoteDialog() {
+        noteDialogDate               = null
+        noteDialogText               = ""
+        noteDialogExistingLocalMark  = null
+        noteDialogExistingRemoteMark = null
+        noteDialogIsChildContext     = false
+    }
 
     noteDialogDate?.let { date ->
+        val isEditing = noteDialogExistingLocalMark != null || noteDialogExistingRemoteMark != null
         AlertDialog(
-            onDismissRequest = { noteDialogDate = null },
-            title  = { Text("Sümptomi märkus") },
+            onDismissRequest = { resetNoteDialog() },
+            title  = { Text(if (isEditing) "Muuda märkust" else "Sümptomi märkus") },
             text   = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text  = "Lisa lühike selgitus (vabatahtlik):",
+                        text  = if (isEditing) "Muuda selgitust:" else "Lisa lühike selgitus (vabatahtlik):",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                     )
@@ -91,16 +110,50 @@ fun SymptomMarkCalendar(
             },
             confirmButton = {
                 Button(onClick = {
-                    viewModel.toggleSymptomMark(date, noteDialogText.trim(), targetUid)
-                    noteDialogDate = null
-                    noteDialogText = ""
-                }) { Text("Salvesta") }
+                    val note = noteDialogText.trim()
+                    when {
+                        noteDialogIsChildContext -> {
+                            onChildLongPress?.invoke(date, note)
+                        }
+                        noteDialogExistingLocalMark != null -> {
+                            viewModel.updateSymptomMarkNote(date, note)
+                        }
+                        noteDialogExistingRemoteMark != null -> {
+                            val updated = noteDialogExistingRemoteMark!!.copy(notes = note)
+                            onRemoteOwnMarkUpdate?.invoke(updated)
+                        }
+                        else -> {
+                            viewModel.toggleSymptomMark(date, note)
+                        }
+                    }
+                    resetNoteDialog()
+                }) { Text(if (isEditing) "Muuda" else "Salvesta") }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    noteDialogDate = null
-                    noteDialogText = ""
-                }) { Text("Tühista") }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (isEditing) {
+                        TextButton(
+                            onClick = {
+                                when {
+                                    noteDialogIsChildContext -> {
+                                        onChildDayTap?.invoke(date)
+                                    }
+                                    noteDialogExistingLocalMark != null -> {
+                                        viewModel.toggleSymptomMark(date)
+                                    }
+                                    noteDialogExistingRemoteMark != null -> {
+                                        onRemoteOwnDayTap?.invoke(date)
+                                    }
+                                }
+                                resetNoteDialog()
+                            },
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) { Text("Kustuta") }
+                    }
+                    TextButton(onClick = { resetNoteDialog() }) { Text("Tühista") }
+                }
             }
         )
     }
@@ -134,12 +187,33 @@ fun SymptomMarkCalendar(
                         if (targetUid != null && onChildDayTap != null) {
                             onChildDayTap(dateStr)
                         } else {
-                            viewModel.toggleSymptomMark(dateStr, "", targetUid)
+                            val isLocalMark    = dateStr in localMarkedDates
+                            val isRemoteOnly   = !isLocalMark && dateStr in extraOwnMarkedDates
+                            if (isRemoteOnly && onRemoteOwnDayTap != null) {
+                                onRemoteOwnDayTap(dateStr)
+                            } else {
+                                viewModel.toggleSymptomMark(dateStr)
+                            }
                         }
                     },
                     onDayLongPress   = { dateStr ->
-                        noteDialogDate = dateStr
-                        noteDialogText = ""
+                        if (targetUid != null) {
+                            val existingMark = childSymptomMarks.find { it.date == dateStr }
+                            noteDialogDate               = dateStr
+                            noteDialogText               = existingMark?.notes ?: ""
+                            noteDialogExistingLocalMark  = null
+                            noteDialogExistingRemoteMark = existingMark
+                            noteDialogIsChildContext     = true
+                        } else {
+                            val localMark  = localMarks.find { it.date == dateStr }
+                            val remoteMark = if (localMark == null)
+                                remoteOwnSymptomMarks.find { it.date == dateStr } else null
+                            noteDialogDate               = dateStr
+                            noteDialogText               = (localMark ?: remoteMark)?.notes ?: ""
+                            noteDialogExistingLocalMark  = localMark
+                            noteDialogExistingRemoteMark = remoteMark
+                            noteDialogIsChildContext     = false
+                        }
                     },
                     onMonthSelected  = { y, m -> viewModel.navigateToMonth(y, m) }
                 )
