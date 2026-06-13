@@ -1,0 +1,201 @@
+package ee.nano.ui.oie
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ee.nano.domain.enum.*
+import ee.nano.domain.model.*
+import ee.nano.ui.theme.*
+import ee.nano.util.*
+import java.text.SimpleDateFormat
+import java.util.Locale
+
+@Composable
+fun TrendArrow(trend: OieTrend) {
+    val (symbol, color) = when (trend) {
+        OieTrend.UP     -> "↑" to SeverityHigh
+        OieTrend.DOWN   -> "↓" to SeverityLow
+        OieTrend.STABLE -> "→" to SeverityNone
+    }
+    Text(symbol, fontSize = 16.sp, color = color, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+internal fun StatLabel(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+        Text(value, style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f))
+    }
+}
+
+private val inputFmt  = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+private val outputFmt = SimpleDateFormat("d. MMM yyyy, HH:mm", Locale("et", "EE"))
+
+fun formatMeasuredTime(measured: String): String = try {
+    val date = inputFmt.parse(measured)
+    if (date != null) "Mõõdetud: ${outputFmt.format(date)}" else measured
+} catch (_: Exception) { measured }
+
+@Composable
+fun OieCard(
+    measurement:       OieMeasurement,
+    stats:             OieStats? = null,
+    markedDates:       Set<String>  = emptySet(),
+    medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
+) {
+    val lang      = LocalAppLanguage.current
+    val indicator = OieIndicator.fromId(measurement.indicator)
+    val severity  = OieSeverity.fromValue(measurement.value)
+    val timeLabel = formatMeasuredTime(measurement.measured)
+
+    var descriptionExpanded by remember { mutableStateOf(false) }
+
+    Card(
+        modifier  = Modifier.fillMaxWidth(),
+        shape     = MaterialTheme.shapes.large,
+        colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+
+            Row(
+                modifier              = Modifier.fillMaxWidth(),
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment    = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(indicator?.icon ?: "🌿", fontSize = 22.sp)
+                    Text(
+                        text       = indicator?.displayName(lang) ?: "${measurement.indicator}",
+                        style      = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (indicator != null) {
+                        IconButton(
+                            onClick  = { descriptionExpanded = !descriptionExpanded },
+                            modifier = Modifier.size(20.dp)
+                        ) {
+                            Icon(
+                                imageVector        = Icons.Outlined.Info,
+                                contentDescription = if (descriptionExpanded) AppStrings.get("oie.collapse_header", lang)
+                                                     else AppStrings.get("oie.expand_header", lang),
+                                tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                                modifier           = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+                Row(
+                    verticalAlignment    = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (stats != null) TrendArrow(stats.trend)
+                    SeverityBadge(severity)
+                }
+            }
+
+            AnimatedVisibility(
+                visible = descriptionExpanded,
+                enter   = expandVertically() + fadeIn(),
+                exit    = shrinkVertically() + fadeOut()
+            ) {
+                Text(
+                    text     = indicator?.description(lang) ?: "",
+                    style    = MaterialTheme.typography.bodySmall,
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Row(
+                verticalAlignment     = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text       = measurement.value,
+                    style      = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Bold,
+                    color      = severity.color,
+                    lineHeight = 40.sp
+                )
+                Text(
+                    text     = AppStrings.get("season.unit", lang),
+                    style    = MaterialTheme.typography.bodyMedium,
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    modifier = Modifier.padding(bottom = 5.dp)
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+            SeverityBar(severity)
+
+            if (stats != null && stats.totalReadings > 1) {
+                val unit = AppStrings.get("season.unit", lang)
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier              = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    StatLabel(AppStrings.get("stats.avg", lang), "%.1f $unit".format(stats.avgValue))
+                    StatLabel(AppStrings.get("stats.peak", lang), "${stats.maxValue.toInt()} $unit  •  ${stats.peakDate}")
+                }
+            }
+
+            if (stats != null && stats.dataPoints.size >= 2) {
+                Spacer(Modifier.height(12.dp))
+                OieSparkline(
+                    dataPoints           = stats.dataPoints,
+                    lineColor            = severity.color,
+                    markedDates          = markedDates,
+                    medicationPeriods    = medicationPeriods,
+                    useSeverityColoring  = true,
+                    modifier             = Modifier.fillMaxWidth().height(52.dp)
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text  = timeLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+            )
+        }
+    }
+}

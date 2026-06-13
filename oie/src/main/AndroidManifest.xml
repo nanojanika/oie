@@ -11,7 +11,7 @@
     </queries>
 
     <application
-        android:name=".OieApp"
+        android:name="ee.nano.app.OieApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -22,7 +22,7 @@
         android:enableOnBackInvokedCallback="true">
 
         <activity
-            android:name=".MainActivity"
+            android:name="ee.nano.app.MainActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize">
             <intent-filter>
@@ -32,11 +32,11 @@
         </activity>
 
         <receiver
-            android:name=".MedicationReminderReceiver"
+            android:name="ee.nano.notification.MedicationReminderReceiver"
             android:exported="false" />
 
         <receiver
-            android:name=".BootReminderReceiver"
+            android:name="ee.nano.notification.BootReminderReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

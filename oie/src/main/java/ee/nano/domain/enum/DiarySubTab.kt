@@ -1,0 +1,11 @@
+package ee.nano.domain.enum
+
+import ee.nano.util.*
+
+enum class DiarySubTab(val labelEt: String, val labelEn: String) {
+    SYMPTOM("Sümptom",   "Symptom"),
+    ALLERGY("Allergia",  "Allergy"),
+    MEDICATION("Ravim",  "Medication");
+
+    fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
+}

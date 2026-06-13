@@ -1,0 +1,231 @@
+package ee.nano.data.local
+
+import ee.nano.util.*
+import ee.nano.ui.theme.*
+import ee.nano.domain.enum.*
+import ee.nano.domain.model.*
+import ee.nano.domain.analysis.*
+import ee.nano.data.local.*
+import ee.nano.data.remote.*
+import ee.nano.sync.*
+import ee.nano.sync.firestore.*
+import ee.nano.notification.*
+import ee.nano.ui.common.*
+import ee.nano.ui.navigation.*
+import ee.nano.ui.oie.*
+import ee.nano.ui.diary.*
+import ee.nano.ui.analysis.*
+import ee.nano.ui.settings.*
+import ee.nano.ui.auth.*
+import ee.nano.app.*
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface DiaryDao {
+
+    @Insert
+    suspend fun insertEntry(entry: DiaryEntry): Long
+
+    @Update
+    suspend fun updateEntry(entry: DiaryEntry)
+
+    @Delete
+    suspend fun deleteEntry(entry: DiaryEntry)
+
+    @Query("SELECT * FROM diary_entries WHERE date = :date ORDER BY created_at DESC")
+    suspend fun getEntriesForDate(date: String): List<DiaryEntry>
+
+    @Query("SELECT DISTINCT date FROM diary_entries WHERE date LIKE :yearMonth || '%'")
+    suspend fun getDatesWithEntries(yearMonth: String): List<String>
+
+    @Query("SELECT * FROM diary_entries WHERE date BETWEEN :startDate AND :endDate ORDER BY date ASC")
+    suspend fun getEntriesInRange(startDate: String, endDate: String): List<DiaryEntry>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSymptom(symptom: SymptomRecord): Long
+
+    @Query("SELECT * FROM symptom_records ORDER BY is_custom ASC, name_et ASC")
+    fun getAllSymptoms(): Flow<List<SymptomRecord>>
+
+    @Query("SELECT * FROM symptom_records ORDER BY is_custom ASC, name_et ASC")
+    suspend fun getAllSymptomsOnce(): List<SymptomRecord>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDiarySymptom(ds: DiarySymptom)
+
+    @Query("SELECT * FROM diary_symptoms WHERE diary_entry_id = :entryId")
+    suspend fun getDiarySymptomsForEntry(entryId: Long): List<DiarySymptom>
+
+    @Query("DELETE FROM diary_symptoms WHERE diary_entry_id = :entryId")
+    suspend fun deleteDiarySymptomsByEntry(entryId: Long)
+
+    @Query("""
+        SELECT ds.* FROM diary_symptoms ds
+        INNER JOIN diary_entries de ON ds.diary_entry_id = de.id
+        WHERE de.date BETWEEN :start AND :end
+    """)
+    suspend fun getDiarySymptomsInRange(start: String, end: String): List<DiarySymptom>
+
+    @Insert
+    suspend fun insertAllergen(allergen: AllergenEntry): Long
+
+    @Delete
+    suspend fun deleteAllergen(allergen: AllergenEntry)
+
+    @Query("SELECT * FROM allergen_entries WHERE diary_entry_id = :entryId")
+    suspend fun getAllergensForEntryOnce(entryId: Long): List<AllergenEntry>
+
+    @Query("DELETE FROM allergen_entries WHERE diary_entry_id = :entryId")
+    suspend fun deleteAllergensByEntry(entryId: Long)
+
+    @Query("""
+        SELECT ae.* FROM allergen_entries ae
+        INNER JOIN diary_entries de ON ae.diary_entry_id = de.id
+        WHERE de.date BETWEEN :start AND :end
+    """)
+    suspend fun getAllergensInRange(start: String, end: String): List<AllergenEntry>
+
+    @Insert
+    suspend fun insertQuickMark(mark: QuickMark): Long
+
+    @Delete
+    suspend fun deleteQuickMark(mark: QuickMark)
+
+    @Query("SELECT * FROM quick_marks WHERE date = :date ORDER BY created_at ASC")
+    suspend fun getQuickMarksForDate(date: String): List<QuickMark>
+
+    @Query("SELECT * FROM quick_marks WHERE date LIKE :yearMonth || '%' ORDER BY date ASC, created_at ASC")
+    suspend fun getQuickMarksForMonth(yearMonth: String): List<QuickMark>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCustomIcon(icon: CustomIcon): Long
+
+    @Query("SELECT * FROM custom_icons ORDER BY id ASC")
+    fun getAllCustomIcons(): Flow<List<CustomIcon>>
+
+    @Query("SELECT * FROM custom_icons ORDER BY id ASC")
+    suspend fun getAllCustomIconsOnce(): List<CustomIcon>
+
+    @Insert
+    suspend fun insertSymptomMark(mark: SymptomMark): Long
+
+    @Delete
+    suspend fun deleteSymptomMark(mark: SymptomMark)
+
+    @Update
+    suspend fun updateSymptomMark(mark: SymptomMark)
+
+    @Query("SELECT * FROM symptom_marks WHERE date = :date LIMIT 1")
+    suspend fun getSymptomMarkForDate(date: String): SymptomMark?
+
+    @Query("SELECT date FROM symptom_marks WHERE date LIKE :yearMonth || '%'")
+    suspend fun getMarkedDatesForMonth(yearMonth: String): List<String>
+
+    @Query("SELECT * FROM symptom_marks WHERE date BETWEEN :startDate AND :endDate ORDER BY date ASC")
+    suspend fun getSymptomMarksInRange(startDate: String, endDate: String): List<SymptomMark>
+
+    @Query("SELECT date FROM symptom_marks WHERE date BETWEEN :startDate AND :endDate")
+    suspend fun getMarkedDatesInRange(startDate: String, endDate: String): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMedication(medication: MedicationRecord): Long
+
+    @Update
+    suspend fun updateMedication(medication: MedicationRecord)
+
+    @Delete
+    suspend fun deleteMedication(medication: MedicationRecord)
+
+    @Query("SELECT * FROM medication_records ORDER BY is_custom ASC, name ASC")
+    fun getAllMedications(): Flow<List<MedicationRecord>>
+
+    @Query("SELECT * FROM medication_records ORDER BY is_custom ASC, name ASC")
+    suspend fun getAllMedicationsOnce(): List<MedicationRecord>
+
+    @Insert
+    suspend fun insertMedicationEntry(entry: MedicationEntry): Long
+
+    @Update
+    suspend fun updateMedicationEntry(entry: MedicationEntry)
+
+    @Delete
+    suspend fun deleteMedicationEntry(entry: MedicationEntry)
+
+    @Query("""
+        SELECT me.* FROM medication_entries me
+        WHERE me.start_date <= :endDate
+        AND (me.end_date IS NULL OR me.end_date >= :startDate)
+        ORDER BY me.start_date ASC
+    """)
+    suspend fun getMedicationEntriesInRange(startDate: String, endDate: String): List<MedicationEntry>
+
+    @Query("""
+        SELECT me.* FROM medication_entries me
+        WHERE me.start_date <= :date
+        AND (me.end_date IS NULL OR me.end_date >= :date)
+    """)
+    suspend fun getMedicationEntriesForDate(date: String): List<MedicationEntry>
+
+    @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' ORDER BY start_date ASC")
+    suspend fun getActiveMedicationEntries(): List<MedicationEntry>
+
+    @Query("""
+        SELECT me.* FROM medication_entries me
+        WHERE me.start_date <= :endDate
+        AND (me.end_date IS NULL OR me.end_date >= :startDate)
+    """)
+    suspend fun getMedicationEntriesForMonth(startDate: String, endDate: String): List<MedicationEntry>
+
+    @Query("""
+        SELECT me.* FROM medication_entries me
+        WHERE me.start_date <= :endDate
+        AND (me.end_date IS NULL OR me.end_date >= :startDate)
+        AND (me.target_uid IS NULL)
+    """)
+    suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String): List<MedicationEntry>
+
+    @Query("""
+        SELECT me.* FROM medication_entries me
+        WHERE me.start_date <= :endDate
+        AND (me.end_date IS NULL OR me.end_date >= :startDate)
+        AND me.target_uid = :targetUid
+    """)
+    suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String): List<MedicationEntry>
+
+    @Query("DELETE FROM medication_entries WHERE id = :id")
+    suspend fun deleteMedicationEntryById(id: Long)
+
+    @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' AND target_uid IS NULL ORDER BY start_date ASC")
+    suspend fun getActiveMedicationEntriesOwn(): List<MedicationEntry>
+
+    @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' AND target_uid = :targetUid ORDER BY start_date ASC")
+    suspend fun getActiveMedicationEntriesTarget(targetUid: String): List<MedicationEntry>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long
+
+    @Delete
+    suspend fun deleteMedicationTakenLog(log: MedicationTakenLog)
+
+    @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId ORDER BY date ASC")
+    suspend fun getMedicationTakenLogsForEntry(entryId: Long): List<MedicationTakenLog>
+
+    @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId AND date = :date LIMIT 1")
+    suspend fun getMedicationTakenLogForDate(entryId: Long, date: String): MedicationTakenLog?
+
+    @Query("SELECT * FROM medication_taken_log WHERE date = :date")
+    suspend fun getMedicationTakenLogsForDate(date: String): List<MedicationTakenLog>
+
+    @Query("SELECT * FROM medication_taken_log WHERE date BETWEEN :startDate AND :endDate")
+    suspend fun getMedicationTakenLogsInRange(startDate: String, endDate: String): List<MedicationTakenLog>
+
+    @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId AND date BETWEEN :startDate AND :endDate ORDER BY date ASC")
+    suspend fun getMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String): List<MedicationTakenLog>
+}

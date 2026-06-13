@@ -1,0 +1,76 @@
+package ee.nano.ui.common
+
+import android.content.res.Configuration
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import ee.nano.domain.enum.*
+
+@Composable
+fun rememberIsLandscape(): Boolean =
+    LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+@Composable
+fun rememberWindowSizeClass(): WindowSizeClass {
+    val config  = LocalConfiguration.current
+    val widthDp = config.screenWidthDp
+    return when {
+        widthDp >= 840 -> WindowSizeClass.EXPANDED
+        widthDp >= 600 -> WindowSizeClass.MEDIUM
+        else           -> WindowSizeClass.COMPACT
+    }
+}
+
+@Composable
+fun rememberIsActualTablet(): Boolean {
+    val config    = LocalConfiguration.current
+    val shortSide = minOf(config.screenWidthDp, config.screenHeightDp)
+    return shortSide >= 600
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AdaptiveTopBar(
+    title: String,
+    isLandscape: Boolean,
+    actions: @Composable () -> Unit = {},
+    scrollBehavior: TopAppBarScrollBehavior? = null
+) {
+    if (isLandscape) {
+        Row(
+            modifier              = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row { actions() }
+        }
+    } else {
+        TopAppBar(
+            title  = { Text(title, fontWeight = FontWeight.Bold) },
+            actions = { actions() },
+            colors = TopAppBarDefaults.smallTopAppBarColors(
+                containerColor         = MaterialTheme.colorScheme.surface,
+                scrolledContainerColor = MaterialTheme.colorScheme.surfaceVariant
+            ),
+            scrollBehavior = scrollBehavior
+        )
+    }
+}

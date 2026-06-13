@@ -1,0 +1,112 @@
+package ee.nano.ui.oie
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import ee.nano.domain.enum.*
+import ee.nano.ui.theme.*
+import ee.nano.util.*
+
+@Composable
+fun OhuseireOieLevelBadge(
+    severity: OieSeverity,
+    modifier: Modifier = Modifier,
+    sizeDp:   Int      = 22
+) {
+    val (bgColor, icon) = when (severity) {
+        OieSeverity.NONE,
+        OieSeverity.LOW       -> OhuseireGreen  to Icons.Filled.ThumbUp
+        OieSeverity.MODERATE  -> OhuseireYellow to null
+        OieSeverity.HIGH,
+        OieSeverity.VERY_HIGH -> OhuseireRed    to Icons.Filled.ThumbDown
+    }
+    Box(
+        modifier         = modifier
+            .size(sizeDp.dp)
+            .clip(CircleShape)
+            .background(bgColor),
+        contentAlignment = Alignment.Center
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector        = icon,
+                contentDescription = null,
+                tint               = Color.White,
+                modifier           = Modifier.size((sizeDp * 0.55f).dp)
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size((sizeDp * 0.35f).dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+            )
+        }
+    }
+}
+
+@Composable
+fun SeverityBadge(severity: OieSeverity) {
+    val lang = LocalAppLanguage.current
+    Row(
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        OhuseireOieLevelBadge(severity = severity, sizeDp = 20)
+        Surface(
+            shape    = RoundedCornerShape(50),
+            color    = severity.color.copy(alpha = 0.13f),
+            modifier = Modifier.wrapContentSize()
+        ) {
+            Text(
+                text       = severity.label(lang),
+                style      = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color      = severity.color,
+                modifier   = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun SeverityBar(severity: OieSeverity) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(severity.fraction.coerceIn(0.02f, 1f))
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(3.dp))
+                .background(severity.color)
+        )
+    }
+}
