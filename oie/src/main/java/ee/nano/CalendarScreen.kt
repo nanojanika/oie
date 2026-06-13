@@ -382,23 +382,6 @@ fun CalendarSectionContent(
                         viewModel.setActiveTargetUid(activeTargetUid)
                     }
 
-                    val context = androidx.compose.ui.platform.LocalContext.current
-                    androidx.compose.runtime.LaunchedEffect(Unit) {
-                        val prefs = context.getSharedPreferences("oie_cleanup", android.content.Context.MODE_PRIVATE)
-                        if (!prefs.getBoolean("parent_ravim_cleanup_v1", false)) {
-                            val profile = UserProfileStore(context).get()
-                            if (profile.isParent) {
-                                viewModel.clearOwnMedicationData()
-                                syncViewModel?.let { svm ->
-                                    svm.currentUid.value?.let { uid ->
-                                        svm.syncService.clearOwnMedicationData(uid)
-                                    }
-                                }
-                                prefs.edit().putBoolean("parent_ravim_cleanup_v1", true).apply()
-                            }
-                        }
-                    }
-
                     val allMedications          by viewModel.allMedications.collectAsState()
                     val activeMedicationEntries by viewModel.activeMedicationEntries.collectAsState()
                     val takenEntryIdsToday      by viewModel.takenEntryIdsToday.collectAsState()

@@ -75,6 +75,12 @@ class SyncService(
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError
 
+    private val _remoteProfile = MutableStateFlow<UserProfile?>(null)
+    val remoteProfile: StateFlow<UserProfile?> = _remoteProfile
+
+    private val _isGuestSession = MutableStateFlow(profileStore.isGuestSession())
+    val isGuestSession: StateFlow<Boolean> = _isGuestSession
+
     private var auth: FirebaseAuth? = null
     private var db:   FirebaseFirestore? = null
     private val childListeners = mutableMapOf<String, ListenerRegistration>()
@@ -96,8 +102,13 @@ class SyncService(
             val currentUser = auth?.currentUser
             if (currentUser != null) {
                 scope.launch {
-                    try { onSignedIn(currentUser.uid) }
-                    catch (e: Exception) { Log.w(TAG, "onSignedIn failed: ${e.message}") }
+                    try {
+                        if (profileStore.isGuestSession() && currentUser.isAnonymous == false) {
+                            onGuestSignedIn(currentUser.uid)
+                        } else {
+                            onSignedIn(currentUser.uid)
+                        }
+                    } catch (e: Exception) { Log.w(TAG, "onSignedIn failed: ${e.message}") }
                 }
             } else {
                 scope.launch { signInAnonymously() }
@@ -115,11 +126,33 @@ class SyncService(
     fun onGuestSignedIn(uid: String) {
         scope.launch {
             _currentUid.value = uid
+            _isGuestSession.value = true
             profileStore.setFirebaseUid(uid)
+            fetchRemoteProfile(uid)
             listenToLinkedChildren(uid)
             listenToDependents(uid)
             listenToLinkedParents(uid)
             listenToOwnRemoteData(uid)
+        }
+    }
+
+    private fun fetchRemoteProfile(uid: String) {
+        scope.launch {
+            try {
+                val dbInstance = db ?: return@launch
+                val doc = dbInstance.collection("users").document(uid)
+                    .collection("profile").document("data").get().await()
+                if (doc.exists()) {
+                    _remoteProfile.value = UserProfile(
+                        nickname    = doc.getString("nickname") ?: "",
+                        avatar      = doc.getString("avatar")   ?: "🦊",
+                        role        = doc.getString("role")     ?: UserProfile.ROLE_CHILD,
+                        firebaseUid = uid
+                    )
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "fetchRemoteProfile failed: ${e.message}")
+            }
         }
     }
 
@@ -143,6 +176,29 @@ class SyncService(
 
     fun signOutAndRestore() {
         dispose()
+        _linkedChildren.value = emptyList()
+        _childrenQuickMarks.value = emptyMap()
+        _childrenDiaryEntries.value = emptyMap()
+        _childrenSymptomMarks.value = emptyMap()
+        _childrenMedicationEntries.value = emptyMap()
+        _childrenMedicationRecords.value = emptyMap()
+        _childrenMedicationTakenLogs.value = emptyMap()
+        _hasLinkedParents.value = false
+        _remoteOwnSymptomMarks.value = emptyList()
+        _remoteOwnMedicationEntries.value = emptyList()
+        _remoteOwnMedicationRecords.value = emptyList()
+        _remoteOwnMedicationTakenLogs.value = emptyList()
+        _remoteOwnQuickMarks.value = emptyList()
+        _remoteOwnDiaryEntries.value = emptyList()
+        _dependents.value = emptyList()
+        _dependentSymptomMarks.value = emptyMap()
+        _currentUid.value = null
+        _remoteProfile.value = null
+        _isGuestSession.value = false
+        if (profileStore.isGuestSession()) {
+            profileStore.restoreFromBackup()
+        }
+        try { auth?.signOut() } catch (_: Exception) {}
         scope.launch { signInAnonymously() }
     }
 
@@ -373,22 +429,6 @@ class SyncService(
                     .await()
             } catch (e: Exception) {
                 Log.w(TAG, "MedicationTakenLog delete failed: ${e.message}")
-            }
-        }
-    }
-
-    fun clearOwnMedicationData(uid: String) {
-        val dbInstance = db ?: return
-        scope.launch {
-            try {
-                val marksRef = dbInstance.collection("marks").document(uid)
-                for (coll in listOf("medicationEntries", "medicationRecords", "medicationTakenLogs")) {
-                    val docs = marksRef.collection(coll).get().await()
-                    docs.documents.forEach { it.reference.delete().await() }
-                }
-                Log.i(TAG, "Cleared own medication data from Firestore for $uid")
-            } catch (e: Exception) {
-                Log.w(TAG, "clearOwnMedicationData failed: ${e.message}")
             }
         }
     }

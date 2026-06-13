@@ -201,6 +201,12 @@ fun AppShell(forceOieTab: Boolean = false) {
         }
     }
 
+    LaunchedEffect(Unit) {
+        syncVm.authSignOutRequest.collect {
+            authVm.onSignOutCompleted()
+        }
+    }
+
     LaunchedEffect(isGuestSession) {
         oieVm.setGuestMode(isGuestSession)
         calendarVm.setGuestMode(isGuestSession)

@@ -243,22 +243,6 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun clearOwnMedicationData() {
-        viewModelScope.launch {
-            try {
-                val ownEntries = dao.getActiveMedicationEntriesOwn()
-                ownEntries.forEach { entry ->
-                    MedicationReminderScheduler.cancelReminder(getApplication(), entry.id)
-                }
-                dao.deleteOwnMedicationEntries()
-                loadCalendar()
-                refreshActiveMedicationEntries()
-            } catch (e: Exception) {
-                android.util.Log.w("CalendarViewModel", "clearOwnMedicationData failed: ${e.message}")
-            }
-        }
-    }
-
     fun deleteMedicationEntryLocal(id: Long) {
         viewModelScope.launch {
             dao.deleteMedicationEntryById(id)
