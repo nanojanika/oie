@@ -4,14 +4,16 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-enum class MedicationCategory(val labelEt: String, val icon: String) {
-    ANTIHISTAMINE("Antihistamiin", "💊"),
-    NASAL_SPRAY("Ninasprei", "👃"),
-    EYE_DROPS("Silmatilgad", "👁"),
-    CORTICOSTEROID("Kortikosteroid", "💉"),
-    DECONGESTANT("Dekongestant", "🫁"),
-    IMMUNOTHERAPY("Immunoteraapia", "🧬"),
-    OTHER("Muu", "💊")
+enum class MedicationCategory(val labelEt: String, val labelEn: String, val icon: String) {
+    ANTIHISTAMINE("Antihistamiin",  "Antihistamine",  "💊"),
+    NASAL_SPRAY("Ninasprei",        "Nasal spray",    "👃"),
+    EYE_DROPS("Silmatilgad",        "Eye drops",      "👁"),
+    CORTICOSTEROID("Kortikosteroid","Corticosteroid", "💉"),
+    DECONGESTANT("Dekongestant",    "Decongestant",   "🫁"),
+    IMMUNOTHERAPY("Immunoteraapia", "Immunotherapy",  "🧬"),
+    OTHER("Muu",                    "Other",          "💊");
+
+    fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 }
 
 @Entity(tableName = "medication_records")

@@ -16,22 +16,28 @@ enum class OieTrend {
     STABLE
 }
 
-enum class SortMode(val labelEt: String) {
-    BY_VALUE("Väärtus"),
-    BY_NAME("Nimi"),
-    BY_TREND("Trend")
+enum class SortMode(val labelEt: String, val labelEn: String) {
+    BY_VALUE("Väärtus", "Value"),
+    BY_NAME("Nimi",     "Name"),
+    BY_TREND("Trend",   "Trend");
+
+    fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 }
 
-enum class ActiveTab(val labelEt: String) {
-    CURRENT("Trendid"),
-    HISTORY("Väärtused")
+enum class ActiveTab(val labelEt: String, val labelEn: String) {
+    CURRENT("Trendid",   "Trends"),
+    HISTORY("Väärtused", "Values");
+
+    fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 }
 
-enum class NavSection(val labelEt: String) {
-    OIE("Õietolm"),
-    DIARY("Päevik"),
-    ANALYSIS("Analüüs"),
-    SETTINGS("Seaded")
+enum class NavSection(val labelEt: String, val labelEn: String) {
+    OIE("Õietolm",  "Oie"),
+    DIARY("Päevik",    "Diary"),
+    ANALYSIS("Analüüs", "Analysis"),
+    SETTINGS("Seaded", "Settings");
+
+    fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 }
 
 enum class AnalysisViewMode { GRAPH, TABLE }

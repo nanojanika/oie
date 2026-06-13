@@ -14,6 +14,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,6 +80,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -221,6 +223,8 @@ fun AppShell(forceOieTab: Boolean = false) {
     val profileStore = remember { UserProfileStore(context) }
     val profile      by syncVm.profile.collectAsState()
 
+    var currentLanguage by remember { mutableStateOf(profileStore.getLanguage()) }
+
     val (initialSectionName, initialSubTabName) = remember {
         if (forceOieTab) {
             NavSection.OIE.name to DiarySubTab.SYMPTOM.name
@@ -257,33 +261,89 @@ fun AppShell(forceOieTab: Boolean = false) {
         return
     }
 
-    if (isTabletLandscape) {
-        Scaffold { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                NavigationRail {
-                    Spacer(Modifier.weight(1f))
-                    NavSection.values().forEach { section ->
-                        val selected = section == activeSection
-                        val (filled, outlined) = navIcons(section)
-                        NavigationRailItem(
-                            selected = selected,
-                            onClick  = { activeSectionName = section.name },
-                            icon     = {
-                                Icon(
-                                    imageVector        = if (selected) filled else outlined,
-                                    contentDescription = section.labelEt
-                                )
-                            },
-                            label = { Text(section.labelEt, style = MaterialTheme.typography.labelSmall) }
-                        )
+    CompositionLocalProvider(LocalAppLanguage provides currentLanguage) {
+        val lang = LocalAppLanguage.current
+        if (isTabletLandscape) {
+            Scaffold { innerPadding ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    NavigationRail {
+                        Spacer(Modifier.weight(1f))
+                        NavSection.values().forEach { section ->
+                            val selected = section == activeSection
+                            val (filled, outlined) = navIcons(section)
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick  = { activeSectionName = section.name },
+                                icon     = {
+                                    Icon(
+                                        imageVector        = if (selected) filled else outlined,
+                                        contentDescription = section.label(lang)
+                                    )
+                                },
+                                label = { Text(section.label(lang), style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
                     }
-                    Spacer(Modifier.weight(1f))
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        when (activeSection) {
+                            NavSection.OIE   -> OieSectionContent(oieVm, syncVm)
+                            NavSection.DIARY    -> CalendarSectionContent(
+                                viewModel     = calendarVm,
+                                syncViewModel = syncVm,
+                                initialSubTab = diarySubTab
+                            )
+                            NavSection.ANALYSIS -> CorrelationSectionContent(syncVm, analysisDataVm)
+                            NavSection.SETTINGS -> SettingsSectionContent(
+                                syncViewModel       = syncVm,
+                                authViewModel       = authVm,
+                                onEditProfile       = { showEditProfile = true },
+                                onLanguageChanged   = { lang ->
+                                    currentLanguage = lang
+                                    profileStore.setLanguage(lang)
+                                },
+                                onDefaultTabChanged = { newTab ->
+                                    val (_, subTab) = when (newTab) {
+                                        UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY  to DiarySubTab.ALLERGY
+                                        UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE to DiarySubTab.SYMPTOM
+                                        else                            -> NavSection.DIARY  to DiarySubTab.SYMPTOM
+                                    }
+                                    diarySubTabName = subTab.name
+                                }
+                            )
+                        }
+                    }
                 }
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            }
+        } else {
+            Scaffold(
+                bottomBar = {
+                    NavigationBar(modifier = if (isLandscape) Modifier.height(40.dp) else Modifier) {
+                        NavSection.values().forEach { section ->
+                            val selected = section == activeSection
+                            val (filled, outlined) = navIcons(section)
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick  = { activeSectionName = section.name },
+                                icon     = {
+                                    Icon(
+                                        imageVector        = if (selected) filled else outlined,
+                                        contentDescription = section.label(lang)
+                                    )
+                                },
+                                label = if (!isLandscape) { { Text(section.label(lang), style = MaterialTheme.typography.labelSmall) } } else null
+                            )
+                        }
+                    }
+                }
+            ) { innerPadding ->
+                Box(modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)) {
                     when (activeSection) {
                         NavSection.OIE   -> OieSectionContent(oieVm, syncVm)
                         NavSection.DIARY    -> CalendarSectionContent(
@@ -296,6 +356,10 @@ fun AppShell(forceOieTab: Boolean = false) {
                             syncViewModel       = syncVm,
                             authViewModel       = authVm,
                             onEditProfile       = { showEditProfile = true },
+                            onLanguageChanged   = { lang ->
+                                currentLanguage = lang
+                                profileStore.setLanguage(lang)
+                            },
                             onDefaultTabChanged = { newTab ->
                                 val (_, subTab) = when (newTab) {
                                     UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY  to DiarySubTab.ALLERGY
@@ -306,55 +370,6 @@ fun AppShell(forceOieTab: Boolean = false) {
                             }
                         )
                     }
-                }
-            }
-        }
-    } else {
-        Scaffold(
-            bottomBar = {
-                NavigationBar(modifier = if (isLandscape) Modifier.height(40.dp) else Modifier) {
-                    NavSection.values().forEach { section ->
-                        val selected = section == activeSection
-                        val (filled, outlined) = navIcons(section)
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick  = { activeSectionName = section.name },
-                            icon     = {
-                                Icon(
-                                    imageVector        = if (selected) filled else outlined,
-                                    contentDescription = section.labelEt
-                                )
-                            },
-                            label = if (!isLandscape) { { Text(section.labelEt, style = MaterialTheme.typography.labelSmall) } } else null
-                        )
-                    }
-                }
-            }
-        ) { innerPadding ->
-            Box(modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)) {
-                when (activeSection) {
-                    NavSection.OIE   -> OieSectionContent(oieVm, syncVm)
-                    NavSection.DIARY    -> CalendarSectionContent(
-                        viewModel     = calendarVm,
-                        syncViewModel = syncVm,
-                        initialSubTab = diarySubTab
-                    )
-                    NavSection.ANALYSIS -> CorrelationSectionContent(syncVm, analysisDataVm)
-                    NavSection.SETTINGS -> SettingsSectionContent(
-                        syncViewModel       = syncVm,
-                        authViewModel       = authVm,
-                        onEditProfile       = { showEditProfile = true },
-                        onDefaultTabChanged = { newTab ->
-                            val (_, subTab) = when (newTab) {
-                                UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY  to DiarySubTab.ALLERGY
-                                UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE to DiarySubTab.SYMPTOM
-                                else                            -> NavSection.DIARY  to DiarySubTab.SYMPTOM
-                            }
-                            diarySubTabName = subTab.name
-                        }
-                    )
                 }
             }
         }
@@ -371,6 +386,8 @@ private fun navIcons(section: NavSection): Pair<ImageVector, ImageVector> = when
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
+
+    val lang = LocalAppLanguage.current
 
     val uiState              by viewModel.uiState.collectAsState()
     val selectedPreset       by viewModel.selectedPreset.collectAsState()
@@ -487,30 +504,32 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                 verticalAlignment     = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Õietolm", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(AppStrings.get("oie.title", lang), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Row {
                     IconButton(onClick = { viewModel.fetchOieData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Uuenda andmeid")
+                        Icon(Icons.Default.Refresh, contentDescription = AppStrings.get("oie.refresh", lang))
                     }
                     IconButton(onClick = { headerExpanded = !headerExpanded }) {
                         Icon(
                             imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                            contentDescription = if (headerExpanded) "Ahenda päis" else "Laienda päis"
+                            contentDescription = if (headerExpanded) AppStrings.get("oie.collapse_header", lang)
+                                                 else AppStrings.get("oie.expand_header", lang)
                         )
                     }
                 }
             }
         } else {
             TopAppBar(
-                title  = { Text("Õietolm", fontWeight = FontWeight.Bold) },
+                title  = { Text(AppStrings.get("oie.title", lang), fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = { viewModel.fetchOieData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Uuenda andmeid")
+                        Icon(Icons.Default.Refresh, contentDescription = AppStrings.get("oie.refresh", lang))
                     }
                     IconButton(onClick = { headerExpanded = !headerExpanded }) {
                         Icon(
                             imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                            contentDescription = if (headerExpanded) "Ahenda päis" else "Laienda päis"
+                            contentDescription = if (headerExpanded) AppStrings.get("oie.collapse_header", lang)
+                                                 else AppStrings.get("oie.expand_header", lang)
                         )
                     }
                 },
@@ -523,9 +542,9 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
         }
 
         val filterSummary = if (useCustomRange) {
-            "${isoToShortDisplay(effectiveStartIso)} – ${isoToShortDisplay(effectiveEndIso)}  •  ${selectedStation.nameEt}"
+            "${isoToShortDisplay(effectiveStartIso)} – ${isoToShortDisplay(effectiveEndIso)}  •  ${selectedStation.name(lang)}"
         } else {
-            "${selectedPreset.labelEt}  •  ${selectedStation.nameEt}"
+            "${selectedPreset.label(lang)}  •  ${selectedStation.name(lang)}"
         }
         val hasUserChips = linkedChildren.isNotEmpty() || dependents.isNotEmpty()
 
@@ -559,8 +578,8 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                         Icon(
                             imageVector        = if (filtersExpanded) Icons.Filled.ExpandLess
                                                  else Icons.Filled.ExpandMore,
-                            contentDescription = if (filtersExpanded) "Peida filtrid"
-                                                 else "Näita filtreid",
+                            contentDescription = if (filtersExpanded) AppStrings.get("oie.hide_filters", lang)
+                                                 else AppStrings.get("oie.show_filters", lang),
                             modifier           = Modifier.size(14.dp)
                         )
                     }
@@ -585,7 +604,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                             onClick  = { viewModel.selectPreset(preset) },
                             label    = {
                                 Text(
-                                    text       = preset.labelEt,
+                                    text       = preset.label(lang),
                                     style      = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
                                                  else FontWeight.Normal
@@ -615,7 +634,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                         leadingIcon = {
                             Icon(
                                 imageVector        = Icons.Filled.DateRange,
-                                contentDescription = "Alguskuupäev",
+                                contentDescription = AppStrings.get("oie.start_date", lang),
                                 modifier           = Modifier.size(14.dp)
                             )
                         }
@@ -632,7 +651,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                         leadingIcon = {
                             Icon(
                                 imageVector        = Icons.Filled.DateRange,
-                                contentDescription = "Lõppkuupäev",
+                                contentDescription = AppStrings.get("oie.end_date", lang),
                                 modifier           = Modifier.size(14.dp)
                             )
                         }
@@ -645,7 +664,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     )
 
                     if (hasUserChips) {
-                        val ownLabel   = "${ownProfile.avatar} ${ownProfile.nickname.ifBlank { "Minu" }}"
+                        val ownLabel   = "${ownProfile.avatar} ${ownProfile.nickname.ifBlank { AppStrings.get("oie.mine", lang) }}"
                         FilterChip(
                             selected = showOwnData,
                             onClick  = { syncViewModel.toggleOwnData() },
@@ -704,7 +723,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     FilterChip(
                         selected = showSymptoms,
                         onClick  = { viewModel.toggleShowSymptoms() },
-                        label    = { Text("Sümptomid", style = MaterialTheme.typography.labelMedium) },
+                        label    = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
                         colors   = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                             selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
@@ -713,7 +732,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     FilterChip(
                         selected = showMedications,
                         onClick  = { viewModel.toggleShowMedications() },
-                        label    = { Text("💊 Ravimid", style = MaterialTheme.typography.labelMedium) },
+                        label    = { Text(AppStrings.get("oie.medications", lang), style = MaterialTheme.typography.labelMedium) },
                         colors   = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
                             selectedLabelColor     = MedicationBlue
@@ -723,7 +742,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                         FilterChip(
                             selected = station == selectedStation,
                             onClick  = { viewModel.setStation(station) },
-                            label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
+                            label    = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
                             colors   = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                 selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
@@ -757,16 +776,16 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                             Icon(Icons.Filled.Tune, null, Modifier.size(14.dp))
                         },
                         trailingIcon = {
-                            Icon(
-                                imageVector        = if (filtersExpanded) Icons.Filled.ExpandLess
-                                                     else Icons.Filled.ExpandMore,
-                                contentDescription = if (filtersExpanded) "Peida filtrid"
-                                                     else "Näita filtreid",
-                                modifier           = Modifier.size(14.dp)
-                            )
-                        }
-                    )
-                    val ownLabel   = "${ownProfile.avatar} ${ownProfile.nickname.ifBlank { "Minu" }}"
+                             Icon(
+                                 imageVector        = if (filtersExpanded) Icons.Filled.ExpandLess
+                                                      else Icons.Filled.ExpandMore,
+                                 contentDescription = if (filtersExpanded) AppStrings.get("oie.hide_filters", lang)
+                                                      else AppStrings.get("oie.show_filters", lang),
+                                 modifier           = Modifier.size(14.dp)
+                             )
+                         }
+                     )
+                     val ownLabel   = "${ownProfile.avatar} ${ownProfile.nickname.ifBlank { AppStrings.get("oie.mine", lang) }}"
                     FilterChip(
                         selected = showOwnData,
                         onClick  = { syncViewModel.toggleOwnData() },
@@ -837,17 +856,17 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                             Icon(Icons.Filled.Tune, null, Modifier.size(14.dp))
                         },
                         trailingIcon = {
-                            Icon(
-                                imageVector        = if (filtersExpanded) Icons.Filled.ExpandLess
-                                                     else Icons.Filled.ExpandMore,
-                                contentDescription = if (filtersExpanded) "Peida filtrid"
-                                                     else "Näita filtreid",
-                                modifier           = Modifier.size(14.dp)
-                            )
-                        }
-                    )
-                }
-            }
+                             Icon(
+                                 imageVector        = if (filtersExpanded) Icons.Filled.ExpandLess
+                                                      else Icons.Filled.ExpandMore,
+                                 contentDescription = if (filtersExpanded) AppStrings.get("oie.hide_filters", lang)
+                                                      else AppStrings.get("oie.show_filters", lang),
+                                 modifier           = Modifier.size(14.dp)
+                             )
+                         }
+                     )
+                 }
+             }
             AnimatedVisibility(
                 visible = filtersExpanded,
                 enter   = expandVertically() + fadeIn(),
@@ -867,7 +886,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                             onClick  = { viewModel.selectPreset(preset) },
                             label    = {
                                 Text(
-                                    text       = preset.labelEt,
+                                    text       = preset.label(lang),
                                     style      = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
                                                  else FontWeight.Normal
@@ -897,7 +916,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                         leadingIcon = {
                             Icon(
                                 imageVector        = Icons.Filled.DateRange,
-                                contentDescription = "Alguskuupäev",
+                                contentDescription = AppStrings.get("oie.start_date", lang),
                                 modifier           = Modifier.size(14.dp)
                             )
                         }
@@ -914,7 +933,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                         leadingIcon = {
                             Icon(
                                 imageVector        = Icons.Filled.DateRange,
-                                contentDescription = "Lõppkuupäev",
+                                contentDescription = AppStrings.get("oie.end_date", lang),
                                 modifier           = Modifier.size(14.dp)
                             )
                         }
@@ -928,7 +947,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     FilterChip(
                         selected = showSymptoms,
                         onClick  = { viewModel.toggleShowSymptoms() },
-                        label    = { Text("Sümptomid", style = MaterialTheme.typography.labelMedium) },
+                        label    = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
                         colors   = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                             selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
@@ -937,7 +956,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     FilterChip(
                         selected = showMedications,
                         onClick  = { viewModel.toggleShowMedications() },
-                        label    = { Text("💊 Ravimid", style = MaterialTheme.typography.labelMedium) },
+                        label    = { Text(AppStrings.get("oie.medications", lang), style = MaterialTheme.typography.labelMedium) },
                         colors   = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
                             selectedLabelColor     = MedicationBlue
@@ -947,7 +966,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                         FilterChip(
                             selected = station == selectedStation,
                             onClick  = { viewModel.setStation(station) },
-                            label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
+                            label    = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
                             colors   = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                 selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
@@ -960,8 +979,9 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
 
         if (showStartDatePicker) {
             DateInputDialog(
-                title      = "Alguskuupäev",
+                title      = AppStrings.get("oie.start_date", lang),
                 initialIso = effectiveStartIso,
+                lang       = lang,
                 onConfirm  = { newStart ->
                     viewModel.setCustomDateRange(newStart, effectiveEndIso)
                 },
@@ -970,8 +990,9 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
         }
         if (showEndDatePicker) {
             DateInputDialog(
-                title      = "Lõppkuupäev",
+                title      = AppStrings.get("oie.end_date", lang),
                 initialIso = effectiveEndIso,
+                lang       = lang,
                 onConfirm  = { newEnd ->
                     viewModel.setCustomDateRange(effectiveStartIso, newEnd)
                 },
@@ -989,7 +1010,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     selected = tab == activeTab,
                     onClick  = { viewModel.setTab(tab) },
                     modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
-                    text     = { Text(tab.labelEt, style = MaterialTheme.typography.labelLarge) }
+                    text     = { Text(tab.label(lang), style = MaterialTheme.typography.labelLarge) }
                 )
             }
         }
@@ -1053,6 +1074,7 @@ fun CurrentTab(
 
 @Composable
 fun LoadingState() {
+    val lang = LocalAppLanguage.current
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1064,7 +1086,7 @@ fun LoadingState() {
                 strokeWidth = 4.dp
             )
             Text(
-                text  = "Laen andmeid…",
+                text  = AppStrings.get("loading", lang),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
@@ -1074,6 +1096,7 @@ fun LoadingState() {
 
 @Composable
 fun ErrorState(message: String, onRetry: () -> Unit) {
+    val lang = LocalAppLanguage.current
     Box(
         modifier         = Modifier.fillMaxSize().padding(32.dp),
         contentAlignment = Alignment.Center
@@ -1084,7 +1107,7 @@ fun ErrorState(message: String, onRetry: () -> Unit) {
         ) {
             Text("⚠️", fontSize = 48.sp)
             Text(
-                text       = "Andmete laadimine ebaõnnestus",
+                text       = AppStrings.get("error.title", lang),
                 style      = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 textAlign  = TextAlign.Center
@@ -1099,7 +1122,7 @@ fun ErrorState(message: String, onRetry: () -> Unit) {
             Button(onClick = onRetry) {
                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Proovi uuesti")
+                Text(AppStrings.get("error.retry", lang))
             }
         }
     }
@@ -1107,8 +1130,13 @@ fun ErrorState(message: String, onRetry: () -> Unit) {
 
 @Composable
 fun SeasonBanner(station: OieStation = OieStation.DEFAULT) {
+    val lang = LocalAppLanguage.current
+    val unit = AppStrings.get("season.unit", lang)
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { uriHandler.openUri("https://ohuseire.ee") },
         shape    = MaterialTheme.shapes.large,
         colors   = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
@@ -1120,15 +1148,20 @@ fun SeasonBanner(station: OieStation = OieStation.DEFAULT) {
                 Text("🌸", fontSize = 36.sp)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text       = "Õietolmu hooaeg",
+                        text       = AppStrings.get("season.title", lang),
                         style      = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color      = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Text(
-                        text  = "Ohuseire.ee  •  ${station.nameEt}",
+                        text  = "Ohuseire.ee  •  ${station.name(lang)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                    )
+                    Text(
+                        text  = AppStrings.get("oie.data_source", lang),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.55f)
                     )
                 }
             }
@@ -1137,9 +1170,9 @@ fun SeasonBanner(station: OieStation = OieStation.DEFAULT) {
                 modifier              = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OhusereSeverityLegendItem(OieSeverity.LOW,      "Madal (< 10 tk/m³)")
-                OhusereSeverityLegendItem(OieSeverity.MODERATE, "Mõõdukas (10–100)")
-                OhusereSeverityLegendItem(OieSeverity.HIGH,     "Kõrge (> 100)")
+                OhusereSeverityLegendItem(OieSeverity.LOW,      "${OieSeverity.LOW.label(lang)} (< 10 $unit)")
+                OhusereSeverityLegendItem(OieSeverity.MODERATE, "${OieSeverity.MODERATE.label(lang)} (10–100)")
+                OhusereSeverityLegendItem(OieSeverity.HIGH,     "${OieSeverity.HIGH.label(lang)} (> 100)")
             }
         }
     }
@@ -1167,6 +1200,7 @@ fun OieCard(
     markedDates:       Set<String>  = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
 ) {
+    val lang      = LocalAppLanguage.current
     val indicator = OieIndicator.fromId(measurement.indicator)
     val severity  = OieSeverity.fromValue(measurement.value)
     val timeLabel = formatMeasuredTime(measurement.measured)
@@ -1192,7 +1226,7 @@ fun OieCard(
                 ) {
                     Text(indicator?.icon ?: "🌿", fontSize = 22.sp)
                     Text(
-                        text       = indicator?.displayNameEt ?: "Tundmatu (${measurement.indicator})",
+                        text       = indicator?.displayName(lang) ?: "${measurement.indicator}",
                         style      = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -1203,7 +1237,8 @@ fun OieCard(
                         ) {
                             Icon(
                                 imageVector        = Icons.Outlined.Info,
-                                contentDescription = if (descriptionExpanded) "Peida kirjeldus" else "Näita kirjeldust",
+                                contentDescription = if (descriptionExpanded) AppStrings.get("oie.collapse_header", lang)
+                                                     else AppStrings.get("oie.expand_header", lang),
                                 tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                                 modifier           = Modifier.size(16.dp)
                             )
@@ -1225,7 +1260,7 @@ fun OieCard(
                 exit    = shrinkVertically() + fadeOut()
             ) {
                 Text(
-                    text     = indicator?.descriptionEt ?: "",
+                    text     = indicator?.description(lang) ?: "",
                     style    = MaterialTheme.typography.bodySmall,
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
                     modifier = Modifier.padding(top = 8.dp)
@@ -1246,7 +1281,7 @@ fun OieCard(
                     lineHeight = 40.sp
                 )
                 Text(
-                    text     = "tk/m³",
+                    text     = AppStrings.get("season.unit", lang),
                     style    = MaterialTheme.typography.bodyMedium,
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                     modifier = Modifier.padding(bottom = 5.dp)
@@ -1257,13 +1292,14 @@ fun OieCard(
             SeverityBar(severity)
 
             if (stats != null && stats.totalReadings > 1) {
+                val unit = AppStrings.get("season.unit", lang)
                 Spacer(Modifier.height(10.dp))
                 Row(
                     modifier              = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    StatLabel("Keskmine", "%.1f tk/m³".format(stats.avgValue))
-                    StatLabel("Tipp", "${stats.maxValue.toInt()} tk/m³  •  ${stats.peakDate}")
+                    StatLabel(AppStrings.get("stats.avg", lang), "%.1f $unit".format(stats.avgValue))
+                    StatLabel(AppStrings.get("stats.peak", lang), "${stats.maxValue.toInt()} $unit  •  ${stats.peakDate}")
                 }
             }
 
@@ -1350,6 +1386,7 @@ fun OhuseireOieLevelBadge(
 
 @Composable
 fun SeverityBadge(severity: OieSeverity) {
+    val lang = LocalAppLanguage.current
     Row(
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -1361,7 +1398,7 @@ fun SeverityBadge(severity: OieSeverity) {
             modifier = Modifier.wrapContentSize()
         ) {
             Text(
-                text       = severity.labelEt,
+                text       = severity.label(lang),
                 style      = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color      = severity.color,

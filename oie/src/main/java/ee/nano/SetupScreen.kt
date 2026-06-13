@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +55,7 @@ fun SetupScreen(
     onComplete: (UserProfile) -> Unit
 ) {
     val isEditMode = existingProfile != null
+    val lang = LocalAppLanguage.current
 
     var nickname  by remember { mutableStateOf(existingProfile?.nickname ?: "") }
     var avatar    by remember { mutableStateOf(existingProfile?.avatar ?: AVATAR_OPTIONS.first()) }
@@ -77,11 +79,11 @@ fun SetupScreen(
                     IconButton(onClick = onCancel) {
                         Icon(
                             imageVector        = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Tagasi"
+                            contentDescription = AppStrings.get("setup.back", lang)
                         )
                     }
                     Text(
-                        text       = "Muuda profiili",
+                        text       = AppStrings.get("setup.edit_profile", lang),
                         style      = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -106,7 +108,8 @@ fun SetupScreen(
 
                 if (!(isEditMode && onCancel != null)) {
                     Text(
-                        text       = if (isEditMode) "Muuda profiili" else "Tere tulemast!",
+                        text       = if (isEditMode) AppStrings.get("setup.edit_profile", lang)
+                                     else AppStrings.get("setup.welcome", lang),
                         style      = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         textAlign  = TextAlign.Center
@@ -114,8 +117,8 @@ fun SetupScreen(
                 }
 
                 Text(
-                    text      = if (isEditMode) "Muuda oma nime ja avatari."
-                                else "Räägi meile natuke enda kohta.",
+                    text      = if (isEditMode) AppStrings.get("setup.edit_subtitle", lang)
+                                else AppStrings.get("setup.subtitle", lang),
                     style     = MaterialTheme.typography.bodyLarge,
                     color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                     textAlign = TextAlign.Center
@@ -126,14 +129,14 @@ fun SetupScreen(
                 OutlinedTextField(
                     value         = nickname,
                     onValueChange = { nickname = it.take(30) },
-                    label         = { Text("Sinu nimi") },
-                    placeholder   = { Text("nt. Mari") },
+                    label         = { Text(AppStrings.get("setup.your_name", lang)) },
+                    placeholder   = { Text(AppStrings.get("setup.name_placeholder", lang)) },
                     singleLine    = true,
                     modifier      = Modifier.fillMaxWidth()
                 )
 
                 Text(
-                    text       = "Vali avatar",
+                    text       = AppStrings.get("setup.choose_avatar", lang),
                     style      = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
@@ -154,7 +157,7 @@ fun SetupScreen(
 
                 if (!isEditMode) {
                     Text(
-                        text       = "Kes sa oled?",
+                        text       = AppStrings.get("setup.role_question", lang),
                         style      = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
@@ -164,7 +167,10 @@ fun SetupScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier              = Modifier.fillMaxWidth()
                     ) {
-                        listOf(UserProfile.ROLE_CHILD to "Laps", UserProfile.ROLE_PARENT to "Vanem").forEach { (r, label) ->
+                        listOf(
+                            UserProfile.ROLE_CHILD  to AppStrings.get("setup.role.child", lang),
+                            UserProfile.ROLE_PARENT to AppStrings.get("setup.role.parent", lang)
+                        ).forEach { (r, label) ->
                             FilterChip(
                                 selected = role == r,
                                 onClick  = { role = r },
@@ -195,7 +201,8 @@ fun SetupScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text  = if (isEditMode) "Salvesta" else "Alusta",
+                        text  = if (isEditMode) AppStrings.get("setup.save_btn", lang)
+                                else AppStrings.get("setup.start_btn", lang),
                         style = MaterialTheme.typography.titleMedium
                     )
                 }
@@ -206,7 +213,7 @@ fun SetupScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text  = "Tühista",
+                            text  = AppStrings.get("setup.cancel_btn", lang),
                             style = MaterialTheme.typography.titleMedium
                         )
                     }

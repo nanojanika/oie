@@ -96,6 +96,7 @@ fun CorrelationSectionContent(
 
     val isLandscape    = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isActualTablet = rememberIsActualTablet()
+    val lang = LocalAppLanguage.current
 
     var headerExpanded by rememberSaveable { mutableStateOf(true) }
 
@@ -110,7 +111,7 @@ fun CorrelationSectionContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text      = "Analüüs",
+                    text      = AppStrings.get("analysis.title", lang),
                     style     = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier  = Modifier.weight(1f)
@@ -118,7 +119,8 @@ fun CorrelationSectionContent(
                 IconButton(onClick = { headerExpanded = !headerExpanded }) {
                     Icon(
                         imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                        contentDescription = if (headerExpanded) "Ahenda päis" else "Laienda päis"
+                        contentDescription = if (headerExpanded) AppStrings.get("analysis.collapse_header", lang)
+                                             else AppStrings.get("analysis.expand_header", lang)
                     )
                 }
             }
@@ -126,7 +128,7 @@ fun CorrelationSectionContent(
             TopAppBar(
                 title = {
                     Text(
-                        text       = "Analüüs",
+                        text       = AppStrings.get("analysis.title", lang),
                         style      = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -135,7 +137,8 @@ fun CorrelationSectionContent(
                     IconButton(onClick = { headerExpanded = !headerExpanded }) {
                         Icon(
                             imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                            contentDescription = if (headerExpanded) "Ahenda päis" else "Laienda päis"
+                            contentDescription = if (headerExpanded) AppStrings.get("analysis.collapse_header", lang)
+                                                 else AppStrings.get("analysis.expand_header", lang)
                         )
                     }
                 },
@@ -164,7 +167,7 @@ fun CorrelationSectionContent(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text  = "Andmete vaade pole saadaval",
+                        text  = AppStrings.get("analysis.data_not_available", lang),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                     )

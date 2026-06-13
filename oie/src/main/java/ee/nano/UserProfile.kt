@@ -52,6 +52,13 @@ class UserProfileStore(context: Context) {
         selectedStation  = prefs.getInt(KEY_SELECTED_STATION, OieStation.DEFAULT.id)
     )
 
+    fun getLanguage(): AppLanguage =
+        if (prefs.getString(KEY_LANGUAGE, "et") == "en") AppLanguage.EN else AppLanguage.ET
+
+    fun setLanguage(lang: AppLanguage) {
+        prefs.edit().putString(KEY_LANGUAGE, if (lang == AppLanguage.EN) "en" else "et").apply()
+    }
+
     fun save(profile: UserProfile) {
         val ed = prefs.edit()
         ed.putString(KEY_NICKNAME, profile.nickname)
@@ -160,6 +167,7 @@ class UserProfileStore(context: Context) {
         const val KEY_LINKED_CHILDREN         = "linked_children"
         const val KEY_DEFAULT_TAB             = "default_tab"
         const val KEY_SELECTED_STATION        = "selected_station"
+        const val KEY_LANGUAGE                = "language"
         const val KEY_IS_GUEST_SESSION        = "is_guest_session"
         const val KEY_BACKUP_NICKNAME         = "backup_nickname"
         const val KEY_BACKUP_AVATAR           = "backup_avatar"

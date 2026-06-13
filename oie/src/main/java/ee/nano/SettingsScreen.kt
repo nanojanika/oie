@@ -56,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -73,10 +74,13 @@ fun SettingsSectionContent(
     syncViewModel:       SyncViewModel,
     authViewModel:       AuthViewModel? = null,
     onEditProfile:       () -> Unit,
+    onLanguageChanged:   ((AppLanguage) -> Unit)? = null,
     onDefaultTabChanged: ((String) -> Unit)? = null
 ) {
     val context        = LocalContext.current
     val profileStore   = remember { UserProfileStore(context) }
+    val lang           = LocalAppLanguage.current
+    val uriHandler     = LocalUriHandler.current
     val profile        by syncViewModel.profile.collectAsState()
     val isGuestSession by syncViewModel.isGuestSession.collectAsState()
     val pairingCode    by syncViewModel.pairingCode.collectAsState()
@@ -99,11 +103,11 @@ fun SettingsSectionContent(
     if (showLinkDialog) {
         AlertDialog(
             onDismissRequest = { showLinkDialog = false },
-            title  = { Text("Lisa laps") },
+            title  = { Text(AppStrings.get("settings.link_child_title", lang)) },
             text   = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Sisesta lapse jagamiskood:",
+                        AppStrings.get("settings.link_child_prompt", lang),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                     )
@@ -135,12 +139,12 @@ fun SettingsSectionContent(
                     enabled = linkCodeInput.length == 8 && !linkingInProgress
                 ) {
                     if (linkingInProgress) CircularProgressIndicator(modifier = Modifier.size(18.dp))
-                    else Text("Seo")
+                    else Text(AppStrings.get("settings.link_btn", lang))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showLinkDialog = false; syncViewModel.clearLastError() }) {
-                    Text("Tühista")
+                    Text(AppStrings.get("action.cancel", lang))
                 }
             }
         )
@@ -153,19 +157,19 @@ fun SettingsSectionContent(
                 depNicknameInput = ""
                 depAvatarInput   = AVATAR_OPTIONS.first()
             },
-            title = { Text("Lisa hallatav isik") },
+            title = { Text(AppStrings.get("settings.add_managed_title", lang)) },
             text  = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value         = depNicknameInput,
                         onValueChange = { depNicknameInput = it.take(30) },
-                        label         = { Text("Nimi") },
-                        placeholder   = { Text("nt. Isa") },
+                        label         = { Text(AppStrings.get("settings.name_label", lang)) },
+                        placeholder   = { Text(AppStrings.get("settings.name_placeholder", lang)) },
                         singleLine    = true,
                         modifier      = Modifier.fillMaxWidth()
                     )
                     Text(
-                        text  = "Vali avatar",
+                        text  = AppStrings.get("settings.choose_avatar", lang),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                     )
@@ -210,14 +214,14 @@ fun SettingsSectionContent(
                         depAvatarInput   = AVATAR_OPTIONS.first()
                     },
                     enabled  = depNicknameInput.isNotBlank()
-                ) { Text("Lisa") }
+                ) { Text(AppStrings.get("action.add", lang)) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showAddDependentDialog = false
                     depNicknameInput = ""
                     depAvatarInput   = AVATAR_OPTIONS.first()
-                }) { Text("Tühista") }
+                }) { Text(AppStrings.get("action.cancel", lang)) }
             }
         )
     }
@@ -227,7 +231,7 @@ fun SettingsSectionContent(
         TopAppBar(
             title = {
                 Text(
-                    text       = "Seaded",
+                    text       = AppStrings.get("settings.title", lang),
                     style      = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -260,13 +264,13 @@ fun SettingsSectionContent(
                         verticalArrangement   = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text       = "Seadista profiil",
+                            text       = AppStrings.get("settings.setup_profile", lang),
                             style      = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color      = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
-                            text  = "Lisa nimi ja avatar, et jälgida sümptomeid ning sünkroonida andmeid.",
+                            text  = AppStrings.get("settings.setup_profile_desc", lang),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f)
                         )
@@ -274,7 +278,7 @@ fun SettingsSectionContent(
                             onClick  = onEditProfile,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Seadista")
+                            Text(AppStrings.get("settings.setup_btn", lang))
                         }
                     }
                 }
@@ -300,14 +304,15 @@ fun SettingsSectionContent(
                                 color      = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text  = if (profile.isParent) "Vanem" else "Laps",
+                                text  = if (profile.isParent) AppStrings.get("settings.role.parent", lang)
+                                        else AppStrings.get("settings.role.child", lang),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.70f)
                             )
                             if (isGuestSession) {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text  = "Sisse logitud teises seadmes",
+                                    text  = AppStrings.get("settings.guest_session", lang),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.60f)
                                 )
@@ -317,7 +322,7 @@ fun SettingsSectionContent(
                             IconButton(onClick = onEditProfile) {
                                 Icon(
                                     Icons.Default.Edit,
-                                    contentDescription = "Muuda profiili",
+                                    contentDescription = AppStrings.get("settings.edit_profile_cd", lang),
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
@@ -334,8 +339,7 @@ fun SettingsSectionContent(
                     )
                 ) {
                     Text(
-                        text    = "Firebase pole saadaval. Asenda google-services.json " +
-                                  "oma Firebase projekti seadistusega, et sünkroonimine lubada.",
+                        text    = AppStrings.get("settings.firebase_warning", lang),
                         style   = MaterialTheme.typography.bodySmall,
                         color   = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.padding(12.dp)
@@ -344,9 +348,35 @@ fun SettingsSectionContent(
             }
 
             Divider()
+            SectionLabel(AppStrings.get("settings.language", lang))
+            Row(
+                modifier              = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(AppLanguage.ET, AppLanguage.EN).forEach { langOption ->
+                    val label = AppStrings.get(
+                        if (langOption == AppLanguage.ET) "settings.lang.et" else "settings.lang.en",
+                        lang
+                    )
+                    androidx.compose.material3.FilterChip(
+                        selected = lang == langOption,
+                        onClick  = {
+                            profileStore.setLanguage(langOption)
+                            onLanguageChanged?.invoke(langOption)
+                        },
+                        label = { Text(label) },
+                        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                }
+            }
+
+            Divider()
 
             if (profile.isChild) {
-                SectionLabel("Jaga vanemaga")
+                SectionLabel(AppStrings.get("settings.share_with_parent", lang))
 
                 var showCode by remember { mutableStateOf(false) }
 
@@ -366,7 +396,7 @@ fun SettingsSectionContent(
                         ) {
                             Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Genereeri jagamiskood")
+                            Text(AppStrings.get("settings.generate_code", lang))
                         }
                     }
                 } else {
@@ -393,7 +423,7 @@ fun SettingsSectionContent(
                             Text("🤝", fontSize = 24.sp)
                             Spacer(Modifier.width(12.dp))
                             Text(
-                                text       = "Jaga koodi vanemaga",
+                                text       = AppStrings.get("settings.share_code_btn", lang),
                                 style      = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color      = MaterialTheme.colorScheme.onPrimaryContainer
@@ -405,12 +435,12 @@ fun SettingsSectionContent(
 
             if (profile.isChild) {
                 Divider()
-                SectionLabel("Vaikimisi vaade")
+                SectionLabel(AppStrings.get("settings.default_view", lang))
 
                 val tabOptions = listOf(
-                    UserProfile.DEFAULT_TAB_SYMPTOM to "Sümptom",
-                    UserProfile.DEFAULT_TAB_ALLERGY to "Allergia",
-                    UserProfile.DEFAULT_TAB_OIE  to "Õietolm"
+                    UserProfile.DEFAULT_TAB_SYMPTOM to AppStrings.get("settings.default_symptom", lang),
+                    UserProfile.DEFAULT_TAB_ALLERGY to AppStrings.get("settings.default_allergy", lang),
+                    UserProfile.DEFAULT_TAB_OIE  to AppStrings.get("settings.default_oie", lang)
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     tabOptions.forEach { (tabKey, tabLabel) ->
@@ -449,7 +479,7 @@ fun SettingsSectionContent(
             }
 
             if (profile.isParent) {
-                SectionLabel("Minu lapsed")
+                SectionLabel(AppStrings.get("settings.my_children", lang))
 
                 OutlinedButton(
                     onClick  = { showLinkDialog = true },
@@ -458,12 +488,12 @@ fun SettingsSectionContent(
                 ) {
                     Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Lisa laps")
+                    Text(AppStrings.get("settings.add_child", lang))
                 }
 
                 if (linkedChildren.isEmpty()) {
                     Text(
-                        text  = "Ühtegi last pole veel seotud.",
+                        text  = AppStrings.get("settings.no_children", lang),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f),
                         modifier = Modifier.padding(vertical = 4.dp)
@@ -480,11 +510,10 @@ fun SettingsSectionContent(
 
             if (profile.isParent) {
                 Divider()
-                SectionLabel("Hallatavad isikud")
+                SectionLabel(AppStrings.get("settings.managed_persons", lang))
 
                 Text(
-                    text  = "Lisa isikuid, kelle sümptomeid haldad ise (nt. vanem pereliige " +
-                            "ilma nutitelefonita). Neil ei pea olema rakendust.",
+                    text  = AppStrings.get("settings.managed_persons_desc", lang),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
                     modifier = Modifier.padding(bottom = 4.dp)
@@ -497,12 +526,12 @@ fun SettingsSectionContent(
                 ) {
                     Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Lisa isik")
+                    Text(AppStrings.get("settings.add_person", lang))
                 }
 
                 if (dependents.isEmpty()) {
                     Text(
-                        text  = "Ühtegi hallatavat isikut pole lisatud.",
+                        text  = AppStrings.get("settings.no_managed", lang),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f),
                         modifier = Modifier.padding(vertical = 4.dp)
@@ -519,7 +548,7 @@ fun SettingsSectionContent(
 
             if (authViewModel != null) {
                 Divider()
-                SectionLabel("Google konto")
+                SectionLabel(AppStrings.get("settings.google_account", lang))
 
                 when {
                     authState is AuthViewModel.AuthState.SignedIn &&
@@ -531,12 +560,12 @@ fun SettingsSectionContent(
                         ) {
                             Column {
                                 Text(
-                                    text  = authState.displayName ?: "Google konto",
+                                    text  = authState.displayName ?: AppStrings.get("settings.google_account", lang),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    text  = "Google'iga sisse logitud",
+                                    text  = AppStrings.get("settings.signed_in_google", lang),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                                 )
@@ -546,7 +575,7 @@ fun SettingsSectionContent(
                                 colors   = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.error
                                 )
-                            ) { Text("Logi välja") }
+                            ) { Text(AppStrings.get("settings.sign_out", lang)) }
                         }
                     }
                     authState is AuthViewModel.AuthState.Loading -> {
@@ -561,7 +590,7 @@ fun SettingsSectionContent(
                                 color       = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("Sisselogimine…")
+                            Text(AppStrings.get("settings.signing_in", lang))
                         }
                     }
                     else -> {
@@ -582,7 +611,7 @@ fun SettingsSectionContent(
                             Spacer(Modifier.height(8.dp))
                         }
                         Text(
-                            text  = "Logi Google kontoga sisse, et kasutada rakendust mitmel seadmel.",
+                            text  = AppStrings.get("settings.google_prompt", lang),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                         )
@@ -592,14 +621,14 @@ fun SettingsSectionContent(
                             modifier = Modifier.fillMaxWidth(),
                             enabled  = isFirebase && authState !is AuthViewModel.AuthState.Loading
                         ) {
-                            Text("Logi sisse Google'iga")
+                            Text(AppStrings.get("settings.sign_in_google", lang))
                         }
                         TextButton(
                             onClick  = { authViewModel.signInWithGoogleAnyAccount(context, GOOGLE_WEB_CLIENT_ID) },
                             enabled  = isFirebase && authState !is AuthViewModel.AuthState.Loading
                         ) {
                             Text(
-                                text  = "Kasuta teist Google kontot",
+                                text  = AppStrings.get("settings.other_google", lang),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
                             )
@@ -627,10 +656,26 @@ fun SettingsSectionContent(
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = { syncViewModel.clearLastError() }) {
-                            Text("OK")
+                            Text(AppStrings.get("action.ok", lang))
                         }
                     }
                 }
+            }
+
+            Divider()
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { uriHandler.openUri("https://ohuseire.ee/oie") }
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text  = AppStrings.get("settings.attribution", lang),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center
+                )
             }
 
             Spacer(Modifier.height(8.dp))
@@ -645,6 +690,7 @@ private fun PairingCodeCard(
     onCopy:    () -> Unit,
     onRefresh: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape    = MaterialTheme.shapes.medium,
@@ -658,7 +704,7 @@ private fun PairingCodeCard(
             verticalArrangement   = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text       = "Jagamiskood",
+                text       = AppStrings.get("settings.sharing_code_label", lang),
                 style      = MaterialTheme.typography.labelMedium,
                 color      = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.65f)
             )
@@ -670,7 +716,7 @@ private fun PairingCodeCard(
                 letterSpacing = 4.sp
             )
             Text(
-                text  = "Anna see kood vanemale. Kood on ühe kasutuse jaoks.",
+                text  = AppStrings.get("settings.sharing_code_desc", lang),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.65f),
                 textAlign = TextAlign.Center
@@ -679,9 +725,9 @@ private fun PairingCodeCard(
                 OutlinedButton(onClick = onCopy) {
                     Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Kopeeri")
+                    Text(AppStrings.get("settings.copy_code", lang))
                 }
-                TextButton(onClick = onRefresh) { Text("Uuenda") }
+                TextButton(onClick = onRefresh) { Text(AppStrings.get("settings.refresh_code", lang)) }
             }
         }
     }
@@ -709,10 +755,11 @@ private fun LinkedChildRow(
                 style = MaterialTheme.typography.bodyLarge
             )
         }
+        val lang = LocalAppLanguage.current
         IconButton(onClick = onUnlink) {
             Icon(
                 Icons.Default.Delete,
-                contentDescription = "Eemalda",
+                contentDescription = AppStrings.get("settings.remove", lang),
                 tint = MaterialTheme.colorScheme.error
             )
         }
@@ -724,6 +771,7 @@ private fun DependentPersonRow(
     dependent: DependentPerson,
     onDelete:  () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     Row(
         modifier              = Modifier
             .fillMaxWidth()
@@ -742,7 +790,7 @@ private fun DependentPersonRow(
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text  = "Hallatav isik",
+                    text  = AppStrings.get("settings.managed_person_label", lang),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f)
                 )
@@ -751,7 +799,7 @@ private fun DependentPersonRow(
         IconButton(onClick = onDelete) {
             Icon(
                 Icons.Default.Delete,
-                contentDescription = "Eemalda",
+                contentDescription = AppStrings.get("settings.remove", lang),
                 tint = MaterialTheme.colorScheme.error
             )
         }

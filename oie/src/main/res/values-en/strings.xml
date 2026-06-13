@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Õie</string>
+    <string name="loading">Loading data…</string>
+    <string name="error_title">Failed to load data</string>
+    <string name="retry">Try again</string>
+    <string name="refresh">Refresh data</string>
+    <string name="season_title">Oie season</string>
+    <string name="season_subtitle">Ohuseire.ee • station 23</string>
+    <string name="measured_prefix">Measured: </string>
+    <string name="unit">grains/m³</string>
+</resources>
