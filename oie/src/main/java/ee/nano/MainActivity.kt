@@ -447,7 +447,8 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showEndDatePicker   by remember { mutableStateOf(false) }
 
-    var filtersExpanded by rememberSaveable { mutableStateOf(true) }
+    var filtersExpanded  by rememberSaveable { mutableStateOf(true) }
+    var headerExpanded   by rememberSaveable { mutableStateOf(true) }
 
     val effectiveStartIso: String = if (useCustomRange && customStartDate != null) {
         customStartDate!!
@@ -479,8 +480,16 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text("Õietolm", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                IconButton(onClick = { viewModel.fetchOieData() }) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Uuenda andmeid")
+                Row {
+                    IconButton(onClick = { viewModel.fetchOieData() }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Uuenda andmeid")
+                    }
+                    IconButton(onClick = { headerExpanded = !headerExpanded }) {
+                        Icon(
+                            imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                            contentDescription = if (headerExpanded) "Ahenda päis" else "Laienda päis"
+                        )
+                    }
                 }
             }
         } else {
@@ -489,6 +498,12 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                 actions = {
                     IconButton(onClick = { viewModel.fetchOieData() }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Uuenda andmeid")
+                    }
+                    IconButton(onClick = { headerExpanded = !headerExpanded }) {
+                        Icon(
+                            imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                            contentDescription = if (headerExpanded) "Ahenda päis" else "Laienda päis"
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.smallTopAppBarColors(
@@ -506,6 +521,11 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
         }
         val hasUserChips = linkedChildren.isNotEmpty() || dependents.isNotEmpty()
 
+        AnimatedVisibility(
+            visible = headerExpanded,
+            enter   = expandVertically() + fadeIn(),
+            exit    = shrinkVertically() + fadeOut()
+        ) { Column {
         if (isLandscape) {
             Row(
                 modifier          = Modifier
@@ -900,6 +920,8 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                 )
             }
         }
+
+        } }
 
         Box(modifier = Modifier.weight(1f)) {
             when (val state = uiState) {
