@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.AutoGraph
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocalFlorist
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
@@ -1050,6 +1051,8 @@ fun OieCard(
     val severity  = OieSeverity.fromValue(measurement.value)
     val timeLabel = formatMeasuredTime(measurement.measured)
 
+    var descriptionExpanded by remember { mutableStateOf(false) }
+
     Card(
         modifier  = Modifier.fillMaxWidth(),
         shape     = MaterialTheme.shapes.large,
@@ -1073,6 +1076,19 @@ fun OieCard(
                         style      = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
+                    if (indicator != null) {
+                        IconButton(
+                            onClick  = { descriptionExpanded = !descriptionExpanded },
+                            modifier = Modifier.size(20.dp)
+                        ) {
+                            Icon(
+                                imageVector        = Icons.Outlined.Info,
+                                contentDescription = if (descriptionExpanded) "Peida kirjeldus" else "Näita kirjeldust",
+                                tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                                modifier           = Modifier.size(16.dp)
+                            )
+                        }
+                    }
                 }
                 Row(
                     verticalAlignment    = Alignment.CenterVertically,
@@ -1081,6 +1097,19 @@ fun OieCard(
                     if (stats != null) TrendArrow(stats.trend)
                     SeverityBadge(severity)
                 }
+            }
+
+            AnimatedVisibility(
+                visible = descriptionExpanded,
+                enter   = expandVertically() + fadeIn(),
+                exit    = shrinkVertically() + fadeOut()
+            ) {
+                Text(
+                    text     = indicator?.descriptionEt ?: "",
+                    style    = MaterialTheme.typography.bodySmall,
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
+                    modifier = Modifier.padding(top = 8.dp)
+                )
             }
 
             Spacer(Modifier.height(14.dp))
