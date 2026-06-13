@@ -813,13 +813,13 @@ private fun DayCell(
     extraQuickIcons: List<String> = emptyList(),
     onClick:         () -> Unit
 ) {
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val isTablet    = rememberWindowSizeClass() >= WindowSizeClass.MEDIUM
-    val cellRatio   = when {
-        isTablet && isLandscape -> 1.4f
-        isTablet                -> 1.0f
-        isLandscape             -> 1.8f
-        else                    -> 0.85f
+    val isLandscape    = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isActualTablet = rememberIsActualTablet()
+    val cellRatio      = when {
+        isActualTablet && isLandscape -> 1.4f
+        isActualTablet                -> 1.0f
+        isLandscape                   -> 1.8f
+        else                          -> 0.85f
     }
     Box(
         modifier = modifier
@@ -1041,13 +1041,13 @@ private fun MedicationDayCell(
     modifier: Modifier = Modifier,
     onClick:  () -> Unit
 ) {
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val isTablet    = rememberWindowSizeClass() >= WindowSizeClass.MEDIUM
-    val cellRatio   = when {
-        isTablet && isLandscape -> 1.4f
-        isTablet                -> 1.0f
-        isLandscape             -> 1.8f
-        else                    -> 0.85f
+    val isLandscape    = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isActualTablet = rememberIsActualTablet()
+    val cellRatio      = when {
+        isActualTablet && isLandscape -> 1.4f
+        isActualTablet                -> 1.0f
+        isLandscape                   -> 1.8f
+        else                          -> 0.85f
     }
     Box(
         modifier = modifier

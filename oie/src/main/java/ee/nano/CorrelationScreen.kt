@@ -63,12 +63,12 @@ fun CorrelationSectionContent(
         }
     }
 
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val isTablet    = rememberWindowSizeClass() >= WindowSizeClass.MEDIUM
+    val isLandscape    = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isActualTablet = rememberIsActualTablet()
 
     Column(modifier = Modifier.fillMaxSize()) {
 
-        if (!isLandscape || isTablet) {
+        if (!isLandscape || isActualTablet) {
             TopAppBar(
                 title = {
                     Text(

@@ -108,12 +108,12 @@ fun AnalysisLineChart(
         s.points.toMap()
     }
 
-    val density    = LocalDensity.current
-    val isTablet   = rememberWindowSizeClass() >= WindowSizeClass.MEDIUM
-    val yAxisWidth = if (isTablet) 52.dp else 44.dp
-    val vPadding   = 0.08f
+    val density        = LocalDensity.current
+    val isActualTablet = rememberIsActualTablet()
+    val yAxisWidth     = if (isActualTablet) 52.dp else 44.dp
+    val vPadding       = 0.08f
 
-    var localZoom by remember { mutableFloatStateOf(if (isTablet) zoomLevel.coerceAtLeast(1.5f) else zoomLevel) }
+    var localZoom by remember { mutableFloatStateOf(if (isActualTablet) zoomLevel.coerceAtLeast(1.5f) else zoomLevel) }
     LaunchedEffect(zoomLevel) {
         if (localZoom != zoomLevel) localZoom = zoomLevel
     }
@@ -127,7 +127,7 @@ fun AnalysisLineChart(
                 YAxisLabels(
                     maxValue = maxValue,
                     height   = chartHeight,
-                    isTablet = isTablet,
+                    isTablet = isActualTablet,
                     modifier = Modifier.width(yAxisWidth)
                 )
 
@@ -436,7 +436,7 @@ fun AnalysisLineChart(
                         val labelCount  = minOf(count, if (zoomLevel >= 2f) count else 7)
                         val step        = (count.toFloat() / labelCount).coerceAtLeast(1f)
                         val labelColor  = android.graphics.Color.argb(153, 100, 100, 100)
-                        val xLabelSp    = if (isTablet) 12.sp else 10.sp
+                        val xLabelSp    = if (isActualTablet) 12.sp else 10.sp
                         val labelPaint  = android.graphics.Paint().apply {
                             color     = labelColor
                             textSize  = with(density) { xLabelSp.toPx() }

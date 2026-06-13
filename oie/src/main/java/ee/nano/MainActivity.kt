@@ -130,6 +130,13 @@ fun rememberWindowSizeClass(): WindowSizeClass {
 }
 
 @Composable
+fun rememberIsActualTablet(): Boolean {
+    val config    = LocalConfiguration.current
+    val shortSide = minOf(config.screenWidthDp, config.screenHeightDp)
+    return shortSide >= 600
+}
+
+@Composable
 fun AppRoot() {
     val context      = LocalContext.current
     val profileStore = remember { UserProfileStore(context) }
@@ -179,8 +186,8 @@ fun AppShell(forceOieTab: Boolean = false) {
     val activeSection = NavSection.valueOf(activeSectionName)
     val diarySubTab   = DiarySubTab.valueOf(diarySubTabName)
     val isLandscape      = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val windowSize        = rememberWindowSizeClass()
-    val isTabletLandscape = isLandscape && windowSize >= WindowSizeClass.MEDIUM
+    val isActualTablet    = rememberIsActualTablet()
+    val isTabletLandscape = isLandscape && isActualTablet
 
     if (showEditProfile) {
         BackHandler { showEditProfile = false }
