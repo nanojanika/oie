@@ -26,9 +26,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
@@ -88,7 +95,8 @@ fun CalendarSectionContent(
     val calendarState by viewModel.calendarState.collectAsState()
     val selectedDay   by viewModel.selectedDay.collectAsState()
 
-    var activeSubTab by rememberSaveable { mutableStateOf(initialSubTab) }
+    var activeSubTab   by rememberSaveable { mutableStateOf(initialSubTab) }
+    var headerExpanded by rememberSaveable { mutableStateOf(true) }
 
     val selectedChildUid = syncViewModel?.let { svm ->
         val selectedUids by svm.selectedChildUids.collectAsState()
@@ -277,13 +285,20 @@ fun CalendarSectionContent(
 
         if (isLandscape) {
             Row(
-                modifier          = Modifier
+                modifier              = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 16.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text("Päevik", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                IconButton(onClick = { headerExpanded = !headerExpanded }) {
+                    Icon(
+                        imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = if (headerExpanded) "Ahenda päis" else "Laienda päis"
+                    )
+                }
             }
         } else {
             TopAppBar(
@@ -294,23 +309,37 @@ fun CalendarSectionContent(
                         fontWeight = FontWeight.Bold
                     )
                 },
+                actions = {
+                    IconButton(onClick = { headerExpanded = !headerExpanded }) {
+                        Icon(
+                            imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                            contentDescription = if (headerExpanded) "Ahenda päis" else "Laienda päis"
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.smallTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             )
         }
 
-        TabRow(
-            selectedTabIndex = DiarySubTab.values().indexOf(activeSubTab),
-            containerColor   = MaterialTheme.colorScheme.surface
+        AnimatedVisibility(
+            visible = headerExpanded,
+            enter   = expandVertically() + fadeIn(),
+            exit    = shrinkVertically() + fadeOut()
         ) {
-            DiarySubTab.values().forEach { tab ->
-                Tab(
-                    selected = tab == activeSubTab,
-                    onClick  = { activeSubTab = tab },
-                    modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
-                    text     = { Text(tab.labelEt, style = MaterialTheme.typography.labelLarge) }
-                )
+            TabRow(
+                selectedTabIndex = DiarySubTab.values().indexOf(activeSubTab),
+                containerColor   = MaterialTheme.colorScheme.surface
+            ) {
+                DiarySubTab.values().forEach { tab ->
+                    Tab(
+                        selected = tab == activeSubTab,
+                        onClick  = { activeSubTab = tab },
+                        modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
+                        text     = { Text(tab.labelEt, style = MaterialTheme.typography.labelLarge) }
+                    )
+                }
             }
         }
 

@@ -1,11 +1,24 @@
 package ee.nano
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -13,6 +26,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -70,9 +86,32 @@ fun CorrelationSectionContent(
     val isLandscape    = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isActualTablet = rememberIsActualTablet()
 
+    var headerExpanded by rememberSaveable { mutableStateOf(true) }
+
     Column(modifier = Modifier.fillMaxSize()) {
 
-        if (!isLandscape || isActualTablet) {
+        if (isLandscape && !isActualTablet) {
+            Row(
+                modifier          = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text      = "Analüüs",
+                    style     = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier  = Modifier.weight(1f)
+                )
+                IconButton(onClick = { headerExpanded = !headerExpanded }) {
+                    Icon(
+                        imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = if (headerExpanded) "Ahenda päis" else "Laienda päis"
+                    )
+                }
+            }
+        } else {
             TopAppBar(
                 title = {
                     Text(
@@ -81,19 +120,33 @@ fun CorrelationSectionContent(
                         fontWeight = FontWeight.Bold
                     )
                 },
+                actions = {
+                    IconButton(onClick = { headerExpanded = !headerExpanded }) {
+                        Icon(
+                            imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                            contentDescription = if (headerExpanded) "Ahenda päis" else "Laienda päis"
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.smallTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             )
         }
 
-        if (syncViewModel != null) {
-            ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
+        AnimatedVisibility(
+            visible = headerExpanded,
+            enter   = expandVertically() + fadeIn(),
+            exit    = shrinkVertically() + fadeOut()
+        ) {
+            if (syncViewModel != null) {
+                ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
+            }
         }
 
         Box(modifier = Modifier.weight(1f)) {
             if (dataViewModel != null) {
-                AnalysisDataContent(viewModel = dataViewModel)
+                AnalysisDataContent(viewModel = dataViewModel, headerExpanded = headerExpanded)
             } else {
                 Box(
                     modifier         = Modifier.fillMaxSize().padding(32.dp),

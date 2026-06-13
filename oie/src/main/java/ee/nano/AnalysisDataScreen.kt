@@ -85,7 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
+fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolean = true) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -117,6 +117,11 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
 
     Column(modifier = Modifier.fillMaxSize()) {
 
+        AnimatedVisibility(
+            visible = headerExpanded,
+            enter   = expandVertically() + fadeIn(),
+            exit    = shrinkVertically() + fadeOut()
+        ) {
         Column(
             modifier            = Modifier
                 .fillMaxWidth()
@@ -163,10 +168,6 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                         icon     = {}
                     ) {
                         Icon(Icons.Filled.ShowChart, "Graafik", Modifier.size(16.dp))
-                        if (isTablet && !isLandscape) {
-                            Spacer(Modifier.width(4.dp))
-                            Text("Graafik", style = MaterialTheme.typography.labelSmall)
-                        }
                     }
                     SegmentedButton(
                         selected = uiState.viewMode == AnalysisViewMode.TABLE,
@@ -175,10 +176,6 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                         icon     = {}
                     ) {
                         Icon(Icons.Filled.BarChart, "Tabel", Modifier.size(16.dp))
-                        if (isTablet && !isLandscape) {
-                            Spacer(Modifier.width(4.dp))
-                            Text("Tabel", style = MaterialTheme.typography.labelSmall)
-                        }
                     }
                 }
 
@@ -289,6 +286,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
 
                 }
             }
+        }
         }
 
         Box(
