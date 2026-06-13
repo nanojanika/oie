@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -87,8 +88,9 @@ import androidx.compose.ui.text.style.TextOverflow
 fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    var filtersExpanded by rememberSaveable { mutableStateOf(false) }
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isTablet = rememberWindowSizeClass() >= WindowSizeClass.MEDIUM
+    var filtersExpanded by rememberSaveable { mutableStateOf(isTablet) }
 
     LaunchedEffect(Unit) {
         viewModel.csvExportEvent.collect { csv ->
@@ -161,6 +163,10 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                         icon     = {}
                     ) {
                         Icon(Icons.Filled.ShowChart, "Graafik", Modifier.size(16.dp))
+                        if (isTablet) {
+                            Spacer(Modifier.width(4.dp))
+                            Text("Graafik", style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                     SegmentedButton(
                         selected = uiState.viewMode == AnalysisViewMode.TABLE,
@@ -169,6 +175,10 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                         icon     = {}
                     ) {
                         Icon(Icons.Filled.BarChart, "Tabel", Modifier.size(16.dp))
+                        if (isTablet) {
+                            Spacer(Modifier.width(4.dp))
+                            Text("Tabel", style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
 
@@ -289,7 +299,8 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
             DataContentArea(
                 uiState      = uiState,
                 onRetry      = { viewModel.fetchData() },
-                onZoomChange = { viewModel.setZoom(it) }
+                onZoomChange = { viewModel.setZoom(it) },
+                isTablet     = isTablet
             )
         }
 
@@ -595,8 +606,15 @@ private fun ViewModeRow(
 private fun DataContentArea(
     uiState:      AnalysisDataUiState,
     onRetry:      () -> Unit,
-    onZoomChange: (Float) -> Unit = {}
+    onZoomChange: (Float) -> Unit = {},
+    isTablet:     Boolean         = false
 ) {
+    val isLandscapeLocal = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val chartHeight = when {
+        isTablet && isLandscapeLocal -> 400.dp
+        isTablet                     -> 320.dp
+        else                         -> 220.dp
+    }
     Card(
         modifier  = Modifier.fillMaxSize(),
         shape     = MaterialTheme.shapes.medium,
@@ -668,12 +686,13 @@ private fun DataContentArea(
                             zoomLevel             = uiState.zoomLevel,
                             showSymptoms          = uiState.showSymptoms,
                             medicationPeriods     = if (uiState.showMedications) uiState.medicationPeriods else emptyList(),
+                            chartHeight           = chartHeight,
                             onZoomChange          = onZoomChange
                         )
                     }
                 }
 
-                else -> AnalysisDataTable(uiState = uiState)
+                else -> AnalysisDataTable(uiState = uiState, isTablet = isTablet)
             }
         }
     }
@@ -727,7 +746,7 @@ private fun buildChartSeries(uiState: AnalysisDataUiState): List<ChartSeries> {
 }
 
 @Composable
-private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
+private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = false) {
     val selectedIndicators = OieIndicator.values()
         .filter { it.id in uiState.selectedIndicatorIds }
         .sortedBy { it.id }
@@ -741,8 +760,9 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
 
     val cellFontSize  = (12 * uiState.zoomLevel).coerceIn(10f, 20f).sp
     val cellPadding   = (4  * uiState.zoomLevel).coerceIn(3f, 10f).dp
-    val dateColWidth  = 72.dp
-    val dataCellWidth = 80.dp
+    val dateColWidth  = if (isTablet) 96.dp  else 72.dp
+    val dataCellWidth = if (isTablet) 100.dp else 80.dp
+    val rowMinHeight  = if (isTablet) 48.dp  else 0.dp
 
     val sumByDate: Map<String, Float> = sortedDates.associateWith { date ->
         selectedIndicators.sumOf { ind ->
@@ -805,6 +825,9 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
                 }
             }
         }
+        if (isTablet) {
+            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        }
 
         Column(
             modifier = Modifier
@@ -833,6 +856,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState) {
             Row(
                 modifier          = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = rowMinHeight)
                     .background(rowBg),
                 verticalAlignment = Alignment.CenterVertically
             ) {

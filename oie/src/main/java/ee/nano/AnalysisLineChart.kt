@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -107,10 +109,11 @@ fun AnalysisLineChart(
     }
 
     val density    = LocalDensity.current
-    val yAxisWidth = 44.dp
+    val isTablet   = rememberWindowSizeClass() >= WindowSizeClass.MEDIUM
+    val yAxisWidth = if (isTablet) 52.dp else 44.dp
     val vPadding   = 0.08f
 
-    var localZoom by remember { mutableFloatStateOf(zoomLevel) }
+    var localZoom by remember { mutableFloatStateOf(if (isTablet) zoomLevel.coerceAtLeast(1.5f) else zoomLevel) }
     LaunchedEffect(zoomLevel) {
         if (localZoom != zoomLevel) localZoom = zoomLevel
     }
@@ -124,6 +127,7 @@ fun AnalysisLineChart(
                 YAxisLabels(
                     maxValue = maxValue,
                     height   = chartHeight,
+                    isTablet = isTablet,
                     modifier = Modifier.width(yAxisWidth)
                 )
 
@@ -432,9 +436,10 @@ fun AnalysisLineChart(
                         val labelCount  = minOf(count, if (zoomLevel >= 2f) count else 7)
                         val step        = (count.toFloat() / labelCount).coerceAtLeast(1f)
                         val labelColor  = android.graphics.Color.argb(153, 100, 100, 100)
+                        val xLabelSp    = if (isTablet) 12.sp else 10.sp
                         val labelPaint  = android.graphics.Paint().apply {
                             color     = labelColor
-                            textSize  = with(density) { 10.sp.toPx() }
+                            textSize  = with(density) { xLabelSp.toPx() }
                             textAlign = android.graphics.Paint.Align.CENTER
                             isAntiAlias = true
                         }
@@ -465,17 +470,19 @@ fun AnalysisLineChart(
 private fun YAxisLabels(
     maxValue: Float,
     height:   Dp,
+    isTablet: Boolean  = false,
     modifier: Modifier = Modifier
 ) {
     val density    = LocalDensity.current
     val vPadding   = 0.08f
     val ticks      = listOf(maxValue, maxValue * 0.75f, maxValue * 0.5f, maxValue * 0.25f, 0f)
+    val yLabelSp   = if (isTablet) 11.sp else 9.sp
 
     Canvas(modifier = modifier.height(height)) {
         val canvasH = size.height
         val paint   = android.graphics.Paint().apply {
             color       = android.graphics.Color.argb(153, 100, 100, 100)
-            textSize    = with(density) { 9.sp.toPx() }
+            textSize    = with(density) { yLabelSp.toPx() }
             textAlign   = android.graphics.Paint.Align.RIGHT
             isAntiAlias = true
         }

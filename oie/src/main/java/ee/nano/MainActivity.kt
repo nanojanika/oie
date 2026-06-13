@@ -60,6 +60,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -114,6 +116,19 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+enum class WindowSizeClass { COMPACT, MEDIUM, EXPANDED }
+
+@Composable
+fun rememberWindowSizeClass(): WindowSizeClass {
+    val config  = LocalConfiguration.current
+    val widthDp = config.screenWidthDp
+    return when {
+        widthDp >= 840 -> WindowSizeClass.EXPANDED
+        widthDp >= 600 -> WindowSizeClass.MEDIUM
+        else           -> WindowSizeClass.COMPACT
+    }
+}
+
 @Composable
 fun AppRoot() {
     val context      = LocalContext.current
@@ -163,7 +178,9 @@ fun AppShell(forceOieTab: Boolean = false) {
 
     val activeSection = NavSection.valueOf(activeSectionName)
     val diarySubTab   = DiarySubTab.valueOf(diarySubTabName)
-    val isLandscape   = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isLandscape      = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val windowSize        = rememberWindowSizeClass()
+    val isTabletLandscape = isLandscape && windowSize >= WindowSizeClass.MEDIUM
 
     if (showEditProfile) {
         BackHandler { showEditProfile = false }
@@ -178,51 +195,105 @@ fun AppShell(forceOieTab: Boolean = false) {
         return
     }
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar(modifier = if (isLandscape) Modifier.height(40.dp) else Modifier) {
-                NavSection.values().forEach { section ->
-                    val selected = section == activeSection
-                    val (filled, outlined) = navIcons(section)
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick  = { activeSectionName = section.name },
-                        icon     = {
-                            Icon(
-                                imageVector        = if (selected) filled else outlined,
-                                contentDescription = section.labelEt
-                            )
-                        },
-                        label = if (!isLandscape) { { Text(section.labelEt, style = MaterialTheme.typography.labelSmall) } } else null
-                    )
+    if (isTabletLandscape) {
+        Scaffold { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                NavigationRail {
+                    Spacer(Modifier.weight(1f))
+                    NavSection.values().forEach { section ->
+                        val selected = section == activeSection
+                        val (filled, outlined) = navIcons(section)
+                        NavigationRailItem(
+                            selected = selected,
+                            onClick  = { activeSectionName = section.name },
+                            icon     = {
+                                Icon(
+                                    imageVector        = if (selected) filled else outlined,
+                                    contentDescription = section.labelEt
+                                )
+                            },
+                            label = { Text(section.labelEt, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    when (activeSection) {
+                        NavSection.OIE   -> OieSectionContent(oieVm, syncVm)
+                        NavSection.DIARY    -> CalendarSectionContent(
+                            viewModel     = calendarVm,
+                            syncViewModel = syncVm,
+                            initialSubTab = diarySubTab
+                        )
+                        NavSection.ANALYSIS -> CorrelationSectionContent(syncVm, analysisDataVm)
+                        NavSection.SETTINGS -> SettingsSectionContent(
+                            syncViewModel       = syncVm,
+                            authViewModel       = authVm,
+                            onEditProfile       = { showEditProfile = true },
+                            onDefaultTabChanged = { newTab ->
+                                val (_, subTab) = when (newTab) {
+                                    UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY  to DiarySubTab.ALLERGY
+                                    UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE to DiarySubTab.SYMPTOM
+                                    else                            -> NavSection.DIARY  to DiarySubTab.SYMPTOM
+                                }
+                                diarySubTabName = subTab.name
+                            }
+                        )
+                    }
                 }
             }
         }
-    ) { innerPadding ->
-        Box(modifier = Modifier
-            .fillMaxSize()
-            .padding(innerPadding)) {
-            when (activeSection) {
-                NavSection.OIE   -> OieSectionContent(oieVm, syncVm)
-                NavSection.DIARY    -> CalendarSectionContent(
-                    viewModel     = calendarVm,
-                    syncViewModel = syncVm,
-                    initialSubTab = diarySubTab
-                )
-                NavSection.ANALYSIS -> CorrelationSectionContent(syncVm, analysisDataVm)
-                NavSection.SETTINGS -> SettingsSectionContent(
-                    syncViewModel       = syncVm,
-                    authViewModel       = authVm,
-                    onEditProfile       = { showEditProfile = true },
-                    onDefaultTabChanged = { newTab ->
-                        val (_, subTab) = when (newTab) {
-                            UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY  to DiarySubTab.ALLERGY
-                            UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE to DiarySubTab.SYMPTOM
-                            else                            -> NavSection.DIARY  to DiarySubTab.SYMPTOM
-                        }
-                        diarySubTabName = subTab.name
+    } else {
+        Scaffold(
+            bottomBar = {
+                NavigationBar(modifier = if (isLandscape) Modifier.height(40.dp) else Modifier) {
+                    NavSection.values().forEach { section ->
+                        val selected = section == activeSection
+                        val (filled, outlined) = navIcons(section)
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick  = { activeSectionName = section.name },
+                            icon     = {
+                                Icon(
+                                    imageVector        = if (selected) filled else outlined,
+                                    contentDescription = section.labelEt
+                                )
+                            },
+                            label = if (!isLandscape) { { Text(section.labelEt, style = MaterialTheme.typography.labelSmall) } } else null
+                        )
                     }
-                )
+                }
+            }
+        ) { innerPadding ->
+            Box(modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)) {
+                when (activeSection) {
+                    NavSection.OIE   -> OieSectionContent(oieVm, syncVm)
+                    NavSection.DIARY    -> CalendarSectionContent(
+                        viewModel     = calendarVm,
+                        syncViewModel = syncVm,
+                        initialSubTab = diarySubTab
+                    )
+                    NavSection.ANALYSIS -> CorrelationSectionContent(syncVm, analysisDataVm)
+                    NavSection.SETTINGS -> SettingsSectionContent(
+                        syncViewModel       = syncVm,
+                        authViewModel       = authVm,
+                        onEditProfile       = { showEditProfile = true },
+                        onDefaultTabChanged = { newTab ->
+                            val (_, subTab) = when (newTab) {
+                                UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY  to DiarySubTab.ALLERGY
+                                UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE to DiarySubTab.SYMPTOM
+                                else                            -> NavSection.DIARY  to DiarySubTab.SYMPTOM
+                            }
+                            diarySubTabName = subTab.name
+                        }
+                    )
+                }
             }
         }
     }
