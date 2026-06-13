@@ -45,6 +45,8 @@ fun OieHistoryView(
         .entries
         .sortedByDescending { it.key }
 
+    val isTablet = rememberWindowSizeClass() >= WindowSizeClass.MEDIUM
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -60,13 +62,35 @@ fun OieHistoryView(
             )
         }
 
-        items(byDate, key = { it.key }) { (dateIso, readings) ->
-            DayCard(
-                dateIso           = dateIso,
-                readings          = readings,
-                isMarked          = dateIso in markedDates,
-                medicationPeriods = medicationPeriods
-            )
+        if (isTablet) {
+            val pairs = byDate.chunked(2)
+            items(pairs, key = { it.first().key }) { pair ->
+                Row(
+                    modifier              = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    pair.forEach { (dateIso, readings) ->
+                        Box(modifier = Modifier.weight(1f)) {
+                            DayCard(
+                                dateIso           = dateIso,
+                                readings          = readings,
+                                isMarked          = dateIso in markedDates,
+                                medicationPeriods = medicationPeriods
+                            )
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        } else {
+            items(byDate, key = { it.key }) { (dateIso, readings) ->
+                DayCard(
+                    dateIso           = dateIso,
+                    readings          = readings,
+                    isMarked          = dateIso in markedDates,
+                    medicationPeriods = medicationPeriods
+                )
+            }
         }
 
         item { Spacer(modifier = Modifier.height(8.dp)) }

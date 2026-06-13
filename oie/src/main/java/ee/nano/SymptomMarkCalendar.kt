@@ -212,6 +212,13 @@ private fun SymptomDayCell(
     onLongPress:  () -> Unit
 ) {
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isTablet    = rememberWindowSizeClass() >= WindowSizeClass.MEDIUM
+    val cellRatio   = when {
+        isTablet && isLandscape -> 1.4f
+        isTablet                -> 1.0f
+        isLandscape             -> 1.8f
+        else                    -> 0.85f
+    }
     val bgColor = when {
         isMarked  -> SymptomMarkColor.copy(alpha = 0.15f)
         else      -> Color.Transparent
@@ -219,7 +226,7 @@ private fun SymptomDayCell(
 
     Box(
         modifier = modifier
-            .aspectRatio(if (isLandscape) 1.8f else 0.85f)
+            .aspectRatio(cellRatio)
             .padding(if (isLandscape) 1.dp else 2.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(bgColor)
