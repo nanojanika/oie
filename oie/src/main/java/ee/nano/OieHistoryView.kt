@@ -45,7 +45,7 @@ fun OieHistoryView(
         .entries
         .sortedByDescending { it.key }
 
-    val isTablet = rememberWindowSizeClass() >= WindowSizeClass.MEDIUM
+    val isTablet = rememberIsActualTablet()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

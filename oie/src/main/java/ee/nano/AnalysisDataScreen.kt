@@ -89,8 +89,8 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val isTablet = rememberWindowSizeClass() >= WindowSizeClass.MEDIUM
-    var filtersExpanded by rememberSaveable { mutableStateOf(isTablet) }
+    val isTablet = rememberIsActualTablet()
+    var filtersExpanded by rememberSaveable { mutableStateOf(isTablet && !isLandscape) }
 
     LaunchedEffect(Unit) {
         viewModel.csvExportEvent.collect { csv ->
@@ -163,7 +163,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                         icon     = {}
                     ) {
                         Icon(Icons.Filled.ShowChart, "Graafik", Modifier.size(16.dp))
-                        if (isTablet) {
+                        if (isTablet && !isLandscape) {
                             Spacer(Modifier.width(4.dp))
                             Text("Graafik", style = MaterialTheme.typography.labelSmall)
                         }
@@ -175,7 +175,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel) {
                         icon     = {}
                     ) {
                         Icon(Icons.Filled.BarChart, "Tabel", Modifier.size(16.dp))
-                        if (isTablet) {
+                        if (isTablet && !isLandscape) {
                             Spacer(Modifier.width(4.dp))
                             Text("Tabel", style = MaterialTheme.typography.labelSmall)
                         }
@@ -613,6 +613,7 @@ private fun DataContentArea(
     val chartHeight = when {
         isTablet && isLandscapeLocal -> 400.dp
         isTablet                     -> 320.dp
+        isLandscapeLocal             -> 260.dp
         else                         -> 220.dp
     }
     Card(
