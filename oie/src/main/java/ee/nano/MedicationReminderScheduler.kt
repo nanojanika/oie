@@ -136,6 +136,13 @@ object MedicationReminderScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (!alarmManager.canScheduleExactAlarms()) {
+                Log.w(TAG, "Exact alarms not permitted, using inexact for entry ${entry.id}")
+                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+                return
+            }
+        }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 alarmManager.setExactAndAllowWhileIdle(
