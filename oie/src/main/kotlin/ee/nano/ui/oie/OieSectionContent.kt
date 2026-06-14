@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -51,7 +50,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.util.Calendar
 import ee.nano.domain.enum.ActiveTab
@@ -154,7 +152,6 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     var showStartDatePicker by rememberSaveable { mutableStateOf(false) }
     var showEndDatePicker   by rememberSaveable { mutableStateOf(false) }
 
-    var filtersExpanded  by rememberSaveable { mutableStateOf(true) }
     var headerExpanded   by rememberSaveable { mutableStateOf(true) }
 
     val effectiveStartIso: String = if (useCustomRange && customStartDate != null) {
@@ -199,11 +196,6 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
             scrollBehavior = scrollBehavior
         )
 
-        val filterSummary = if (useCustomRange) {
-            "${DateUtils.isoToShortDisplay(effectiveStartIso)} – ${DateUtils.isoToShortDisplay(effectiveEndIso)}  •  ${selectedStation.name(lang)}"
-        } else {
-            "${selectedPreset.label(lang)}  •  ${selectedStation.name(lang)}"
-        }
         val hasUserChips = linkedChildren.isNotEmpty() || dependents.isNotEmpty()
 
         AnimatedVisibility(
@@ -220,27 +212,6 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment     = Alignment.CenterVertically
                 ) {
-                    InputChip(
-                        selected    = filtersExpanded,
-                        onClick     = { filtersExpanded = !filtersExpanded },
-                        label       = {
-                            Text(
-                                text     = filterSummary,
-                                style    = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon  = { Icon(Icons.Filled.Tune, null, Modifier.size(14.dp)) },
-                        trailingIcon = {
-                            Icon(
-                                imageVector        = if (filtersExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                contentDescription = if (filtersExpanded) AppStrings.get("oie.hide_filters", lang)
-                                                     else AppStrings.get("oie.show_filters", lang),
-                                modifier           = Modifier.size(14.dp)
-                            )
-                        }
-                    )
                     val ownLabel = "${ownProfile.avatar} ${ownProfile.nickname.ifBlank { AppStrings.get("oie.mine", lang) }}"
                     FilterChip(
                         selected = showOwnData,
@@ -280,125 +251,90 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                         )
                     }
                 }
-            } else {
-                Row(
-                    modifier          = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = if (isLandscape) 8.dp else 16.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    InputChip(
-                        selected    = filtersExpanded,
-                        onClick     = { filtersExpanded = !filtersExpanded },
-                        label       = {
-                            Text(
-                                text     = filterSummary,
-                                style    = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon  = { Icon(Icons.Filled.Tune, null, Modifier.size(14.dp)) },
-                        trailingIcon = {
-                            Icon(
-                                imageVector        = if (filtersExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                contentDescription = if (filtersExpanded) AppStrings.get("oie.hide_filters", lang)
-                                                     else AppStrings.get("oie.show_filters", lang),
-                                modifier           = Modifier.size(14.dp)
-                            )
-                        }
-                    )
-                }
             }
 
-            AnimatedVisibility(
-                visible = filtersExpanded,
-                enter   = expandVertically() + fadeIn(),
-                exit    = shrinkVertically() + fadeOut()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = if (isLandscape) 8.dp else 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment     = Alignment.CenterVertically
             ) {
-                Row(
+                DateRangePreset.values().forEach { preset ->
+                    FilterChip(
+                        selected = !useCustomRange && preset == selectedPreset,
+                        onClick  = { viewModel.selectPreset(preset) },
+                        label    = {
+                            Text(
+                                text       = preset.label(lang),
+                                style      = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
+                                             else FontWeight.Normal
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                }
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = if (isLandscape) 8.dp else 16.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment     = Alignment.CenterVertically
-                ) {
-                    DateRangePreset.values().forEach { preset ->
-                        FilterChip(
-                            selected = !useCustomRange && preset == selectedPreset,
-                            onClick  = { viewModel.selectPreset(preset) },
-                            label    = {
-                                Text(
-                                    text       = preset.label(lang),
-                                    style      = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
-                                                 else FontWeight.Normal
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        )
+                        .height(24.dp)
+                        .width(1.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                )
+                InputChip(
+                    selected    = useCustomRange,
+                    onClick     = { showStartDatePicker = true },
+                    label       = { Text(DateUtils.isoToShortDisplay(effectiveStartIso), style = MaterialTheme.typography.labelMedium) },
+                    leadingIcon = {
+                        Icon(Icons.Filled.DateRange, contentDescription = AppStrings.get("oie.start_date", lang), modifier = Modifier.size(14.dp))
                     }
-                    Box(
-                        modifier = Modifier
-                            .height(24.dp)
-                            .width(1.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant)
-                    )
-                    InputChip(
-                        selected    = useCustomRange,
-                        onClick     = { showStartDatePicker = true },
-                        label       = { Text(DateUtils.isoToShortDisplay(effectiveStartIso), style = MaterialTheme.typography.labelMedium) },
-                        leadingIcon = {
-                            Icon(Icons.Filled.DateRange, contentDescription = AppStrings.get("oie.start_date", lang), modifier = Modifier.size(14.dp))
-                        }
-                    )
-                    InputChip(
-                        selected    = useCustomRange,
-                        onClick     = { showEndDatePicker = true },
-                        label       = { Text(DateUtils.isoToShortDisplay(effectiveEndIso), style = MaterialTheme.typography.labelMedium) },
-                        leadingIcon = {
-                            Icon(Icons.Filled.DateRange, contentDescription = AppStrings.get("oie.end_date", lang), modifier = Modifier.size(14.dp))
-                        }
-                    )
-                    Box(
-                        modifier = Modifier
-                            .height(24.dp)
-                            .width(1.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant)
-                    )
-                    FilterChip(
-                        selected = showSymptoms,
-                        onClick  = { viewModel.toggleShowSymptoms() },
-                        label    = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
-                        colors   = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    )
-                    FilterChip(
-                        selected = showMedications,
-                        onClick  = { viewModel.toggleShowMedications() },
-                        label    = { Text(AppStrings.get("oie.medications", lang), style = MaterialTheme.typography.labelMedium) },
-                        colors   = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
-                            selectedLabelColor     = MedicationBlue
-                        )
-                    )
-                    OieStation.entries.forEach { station ->
-                        FilterChip(
-                            selected = station == selectedStation,
-                            onClick  = { viewModel.setStation(station) },
-                            label    = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
-                            colors   = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        )
+                )
+                InputChip(
+                    selected    = useCustomRange,
+                    onClick     = { showEndDatePicker = true },
+                    label       = { Text(DateUtils.isoToShortDisplay(effectiveEndIso), style = MaterialTheme.typography.labelMedium) },
+                    leadingIcon = {
+                        Icon(Icons.Filled.DateRange, contentDescription = AppStrings.get("oie.end_date", lang), modifier = Modifier.size(14.dp))
                     }
+                )
+                Box(
+                    modifier = Modifier
+                        .height(24.dp)
+                        .width(1.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                )
+                FilterChip(
+                    selected = showSymptoms,
+                    onClick  = { viewModel.toggleShowSymptoms() },
+                    label    = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
+                    colors   = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                )
+                FilterChip(
+                    selected = showMedications,
+                    onClick  = { viewModel.toggleShowMedications() },
+                    label    = { Text(AppStrings.get("oie.medications", lang), style = MaterialTheme.typography.labelMedium) },
+                    colors   = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
+                        selectedLabelColor     = MedicationBlue
+                    )
+                )
+                OieStation.entries.forEach { station ->
+                    FilterChip(
+                        selected = station == selectedStation,
+                        onClick  = { viewModel.setStation(station) },
+                        label    = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
+                        colors   = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
                 }
             }
 
