@@ -12,7 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import ee.nano.util.*
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
 
 @Composable
 fun LoadingState() {

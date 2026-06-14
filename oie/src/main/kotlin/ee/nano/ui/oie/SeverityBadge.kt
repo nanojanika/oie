@@ -26,9 +26,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ee.nano.domain.enum.*
-import ee.nano.ui.theme.*
-import ee.nano.util.*
+import ee.nano.domain.enum.OieSeverity
+import ee.nano.ui.theme.OhuseireGreen
+import ee.nano.ui.theme.OhuseireRed
+import ee.nano.ui.theme.OhuseireYellow
+import ee.nano.util.LocalAppLanguage
 
 @Composable
 fun OhuseireOieLevelBadge(

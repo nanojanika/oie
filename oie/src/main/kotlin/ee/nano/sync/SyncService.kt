@@ -1,23 +1,14 @@
 package ee.nano.sync
 
-import ee.nano.util.*
-import ee.nano.ui.theme.*
 import ee.nano.domain.enum.*
 import ee.nano.domain.model.*
-import ee.nano.domain.analysis.*
-import ee.nano.data.local.*
-import ee.nano.data.remote.*
-import ee.nano.sync.*
-import ee.nano.sync.firestore.*
-import ee.nano.notification.*
-import ee.nano.ui.common.*
-import ee.nano.ui.navigation.*
-import ee.nano.ui.oie.*
-import ee.nano.ui.diary.*
-import ee.nano.ui.analysis.*
-import ee.nano.ui.settings.*
-import ee.nano.ui.auth.*
-import ee.nano.app.*
+import ee.nano.data.local.UserProfileStore
+import ee.nano.data.remote.toSymptomMark
+import ee.nano.data.remote.toMedicationEntry
+import ee.nano.data.remote.toMedicationRecord
+import ee.nano.data.remote.toMedicationTakenLog
+import ee.nano.data.remote.toQuickMark
+import ee.nano.data.remote.toDiaryEntry
 
 import android.content.Context
 import android.util.Log
@@ -645,18 +636,7 @@ class SyncService(
             .collection("quickMarks")
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "childMarks $childUid: $err"); return@addSnapshotListener }
-                val marks = snap?.documents?.mapNotNull { doc ->
-                    try {
-                        QuickMark(
-                            id        = doc.id.toLongOrNull() ?: 0L,
-                            date      = doc.getString("date") ?: return@mapNotNull null,
-                            timeSlot  = TimeSlot.valueOf(doc.getString("timeSlot") ?: "FULL_DAY"),
-                            hour      = doc.getLong("hour")?.toInt(),
-                            icon      = doc.getString("icon") ?: "⭐",
-                            createdAt = doc.getLong("createdAt") ?: 0L
-                        )
-                    } catch (_: Exception) { null }
-                } ?: emptyList()
+                val marks = snap?.documents?.mapNotNull { it.toQuickMark() } ?: emptyList()
                 _childrenQuickMarks.value = _childrenQuickMarks.value + (childUid to marks)
             }
 
@@ -664,16 +644,7 @@ class SyncService(
             .collection("symptomMarks")
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "childSymptomMarks $childUid: $err"); return@addSnapshotListener }
-                val marks = snap?.documents?.mapNotNull { doc ->
-                    try {
-                        SymptomMark(
-                            id        = doc.id.toLongOrNull() ?: 0L,
-                            date      = doc.getString("date") ?: return@mapNotNull null,
-                            notes     = doc.getString("notes") ?: "",
-                            createdAt = doc.getLong("createdAt") ?: 0L
-                        )
-                    } catch (_: Exception) { null }
-                } ?: emptyList()
+                val marks = snap?.documents?.mapNotNull { it.toSymptomMark() } ?: emptyList()
                 _childrenSymptomMarks.value = _childrenSymptomMarks.value + (childUid to marks)
             }
 
@@ -681,23 +652,7 @@ class SyncService(
             .collection("medicationEntries")
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "childMedicationEntries $childUid: $err"); return@addSnapshotListener }
-                val entries = snap?.documents?.mapNotNull { doc ->
-                    try {
-                        MedicationEntry(
-                            id                   = doc.id.toLongOrNull() ?: 0L,
-                            medicationId         = doc.getLong("medicationId") ?: return@mapNotNull null,
-                            startDate            = doc.getString("startDate") ?: return@mapNotNull null,
-                            endDate              = doc.getString("endDate"),
-                            status               = MedicationStatus.valueOf(doc.getString("status") ?: "ACTIVE"),
-                            notes                = doc.getString("notes") ?: "",
-                            createdAt            = doc.getLong("createdAt") ?: 0L,
-                            reminderEnabled      = doc.getBoolean("reminderEnabled") ?: false,
-                            reminderIntervalDays = doc.getLong("reminderIntervalDays")?.toInt() ?: 1,
-                            reminderTime         = doc.getString("reminderTime") ?: "08:00",
-                            targetUid            = doc.getString("targetUid")
-                        )
-                    } catch (_: Exception) { null }
-                } ?: emptyList()
+                val entries = snap?.documents?.mapNotNull { it.toMedicationEntry() } ?: emptyList()
                 _childrenMedicationEntries.value = _childrenMedicationEntries.value + (childUid to entries)
             }
 
@@ -705,19 +660,7 @@ class SyncService(
             .collection("medicationRecords")
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "childMedicationRecords $childUid: $err"); return@addSnapshotListener }
-                val records = snap?.documents?.mapNotNull { doc ->
-                    try {
-                        MedicationRecord(
-                            id        = doc.id.toLongOrNull() ?: 0L,
-                            name      = doc.getString("name") ?: return@mapNotNull null,
-                            dosage    = doc.getString("dosage") ?: "",
-                            category  = MedicationCategory.valueOf(doc.getString("category") ?: "OTHER"),
-                            icon      = doc.getString("icon") ?: "💊",
-                            isCustom  = doc.getBoolean("isCustom") ?: false,
-                            createdAt = doc.getLong("createdAt") ?: 0L
-                        )
-                    } catch (_: Exception) { null }
-                } ?: emptyList()
+                val records = snap?.documents?.mapNotNull { it.toMedicationRecord() } ?: emptyList()
                 _childrenMedicationRecords.value = _childrenMedicationRecords.value + (childUid to records)
             }
 
@@ -725,17 +668,7 @@ class SyncService(
             .collection("medicationTakenLogs")
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "childMedicationTakenLogs $childUid: $err"); return@addSnapshotListener }
-                val logs = snap?.documents?.mapNotNull { doc ->
-                    try {
-                        MedicationTakenLog(
-                            id                = doc.id.toLongOrNull() ?: 0L,
-                            medicationEntryId = doc.getLong("medicationEntryId") ?: return@mapNotNull null,
-                            date              = doc.getString("date") ?: return@mapNotNull null,
-                            takenAt           = doc.getLong("takenAt") ?: 0L,
-                            takenByUid        = doc.getString("takenByUid")
-                        )
-                    } catch (_: Exception) { null }
-                } ?: emptyList()
+                val logs = snap?.documents?.mapNotNull { it.toMedicationTakenLog() } ?: emptyList()
                 _childrenMedicationTakenLogs.value = _childrenMedicationTakenLogs.value + (childUid to logs)
             }
 
@@ -770,118 +703,42 @@ class SyncService(
             .collection("symptomMarks")
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "ownRemoteSymptomMarks: $err"); return@addSnapshotListener }
-                val marks = snap?.documents?.mapNotNull { doc ->
-                    try {
-                        SymptomMark(
-                            id        = doc.id.toLongOrNull() ?: 0L,
-                            date      = doc.getString("date") ?: return@mapNotNull null,
-                            notes     = doc.getString("notes") ?: "",
-                            createdAt = doc.getLong("createdAt") ?: 0L
-                        )
-                    } catch (_: Exception) { null }
-                } ?: emptyList()
-                _remoteOwnSymptomMarks.value = marks
+                _remoteOwnSymptomMarks.value = snap?.documents?.mapNotNull { it.toSymptomMark() } ?: emptyList()
             }
 
         val meListener = dbInstance.collection("marks").document(ownUid)
             .collection("medicationEntries")
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "ownRemoteMedicationEntries: $err"); return@addSnapshotListener }
-                val entries = snap?.documents?.mapNotNull { doc ->
-                    try {
-                        MedicationEntry(
-                            id                   = doc.id.toLongOrNull() ?: 0L,
-                            medicationId         = doc.getLong("medicationId") ?: return@mapNotNull null,
-                            startDate            = doc.getString("startDate") ?: return@mapNotNull null,
-                            endDate              = doc.getString("endDate"),
-                            status               = MedicationStatus.valueOf(doc.getString("status") ?: "ACTIVE"),
-                            notes                = doc.getString("notes") ?: "",
-                            createdAt            = doc.getLong("createdAt") ?: 0L,
-                            reminderEnabled      = doc.getBoolean("reminderEnabled") ?: false,
-                            reminderIntervalDays = doc.getLong("reminderIntervalDays")?.toInt() ?: 1,
-                            reminderTime         = doc.getString("reminderTime") ?: "08:00",
-                            targetUid            = doc.getString("targetUid")
-                        )
-                    } catch (_: Exception) { null }
-                } ?: emptyList()
-                _remoteOwnMedicationEntries.value = entries
+                _remoteOwnMedicationEntries.value = snap?.documents?.mapNotNull { it.toMedicationEntry() } ?: emptyList()
             }
 
         val mrListener = dbInstance.collection("marks").document(ownUid)
             .collection("medicationRecords")
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "ownRemoteMedicationRecords: $err"); return@addSnapshotListener }
-                val records = snap?.documents?.mapNotNull { doc ->
-                    try {
-                        MedicationRecord(
-                            id        = doc.id.toLongOrNull() ?: 0L,
-                            name      = doc.getString("name") ?: return@mapNotNull null,
-                            dosage    = doc.getString("dosage") ?: "",
-                            category  = MedicationCategory.valueOf(doc.getString("category") ?: "OTHER"),
-                            icon      = doc.getString("icon") ?: "💊",
-                            isCustom  = doc.getBoolean("isCustom") ?: false,
-                            createdAt = doc.getLong("createdAt") ?: 0L
-                        )
-                    } catch (_: Exception) { null }
-                } ?: emptyList()
-                _remoteOwnMedicationRecords.value = records
+                _remoteOwnMedicationRecords.value = snap?.documents?.mapNotNull { it.toMedicationRecord() } ?: emptyList()
             }
 
         val tlListener = dbInstance.collection("marks").document(ownUid)
             .collection("medicationTakenLogs")
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "ownRemoteMedicationTakenLogs: $err"); return@addSnapshotListener }
-                val logs = snap?.documents?.mapNotNull { doc ->
-                    try {
-                        MedicationTakenLog(
-                            id                = doc.id.toLongOrNull() ?: 0L,
-                            medicationEntryId = doc.getLong("medicationEntryId") ?: return@mapNotNull null,
-                            date              = doc.getString("date") ?: return@mapNotNull null,
-                            takenAt           = doc.getLong("takenAt") ?: 0L,
-                            takenByUid        = doc.getString("takenByUid")
-                        )
-                    } catch (_: Exception) { null }
-                } ?: emptyList()
-                _remoteOwnMedicationTakenLogs.value = logs
+                _remoteOwnMedicationTakenLogs.value = snap?.documents?.mapNotNull { it.toMedicationTakenLog() } ?: emptyList()
             }
 
         val qmListener = dbInstance.collection("marks").document(ownUid)
             .collection("quickMarks")
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "ownRemoteQuickMarks: $err"); return@addSnapshotListener }
-                val marks = snap?.documents?.mapNotNull { doc ->
-                    try {
-                        QuickMark(
-                            id        = doc.id.toLongOrNull() ?: 0L,
-                            date      = doc.getString("date") ?: return@mapNotNull null,
-                            timeSlot  = TimeSlot.valueOf(doc.getString("timeSlot") ?: "FULL_DAY"),
-                            hour      = doc.getLong("hour")?.toInt(),
-                            icon      = doc.getString("icon") ?: "⭐",
-                            createdAt = doc.getLong("createdAt") ?: 0L
-                        )
-                    } catch (_: Exception) { null }
-                } ?: emptyList()
-                _remoteOwnQuickMarks.value = marks
+                _remoteOwnQuickMarks.value = snap?.documents?.mapNotNull { it.toQuickMark() } ?: emptyList()
             }
 
         val deListener = dbInstance.collection("marks").document(ownUid)
             .collection("diaryEntries")
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "ownRemoteDiaryEntries: $err"); return@addSnapshotListener }
-                val entries = snap?.documents?.mapNotNull { doc ->
-                    try {
-                        DiaryEntry(
-                            id              = doc.id.toLongOrNull() ?: 0L,
-                            date            = doc.getString("date") ?: return@mapNotNull null,
-                            timeSlot        = TimeSlot.valueOf(doc.getString("timeSlot") ?: "FULL_DAY"),
-                            hour            = doc.getLong("hour")?.toInt(),
-                            overallSeverity = doc.getLong("overallSeverity")?.toInt() ?: 0,
-                            notes           = doc.getString("notes") ?: "",
-                            createdAt       = doc.getLong("createdAt") ?: 0L
-                        )
-                    } catch (_: Exception) { null }
-                } ?: emptyList()
-                _remoteOwnDiaryEntries.value = entries
+                _remoteOwnDiaryEntries.value = snap?.documents?.mapNotNull { it.toDiaryEntry() } ?: emptyList()
             }
 
         ownRemoteListeners["$ownUid:sm"] = smListener

@@ -3,7 +3,7 @@ package ee.nano.domain.model
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import ee.nano.domain.enum.*
+import ee.nano.domain.enum.MedicationCategory
 
 @Entity(tableName = "medication_records")
 data class MedicationRecord(

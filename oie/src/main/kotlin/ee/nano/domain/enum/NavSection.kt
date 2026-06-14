@@ -10,7 +10,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.LocalFlorist
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
-import ee.nano.util.*
+import ee.nano.util.AppLanguage
 
 enum class NavSection(
     val labelEt: String,

@@ -1,23 +1,15 @@
 package ee.nano.domain.analysis
 
-import ee.nano.util.*
-import ee.nano.ui.theme.*
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
-import ee.nano.domain.analysis.*
-import ee.nano.data.local.*
-import ee.nano.data.remote.*
-import ee.nano.sync.*
-import ee.nano.sync.firestore.*
-import ee.nano.notification.*
-import ee.nano.ui.common.*
-import ee.nano.ui.navigation.*
-import ee.nano.ui.oie.*
-import ee.nano.ui.diary.*
-import ee.nano.ui.analysis.*
-import ee.nano.ui.settings.*
-import ee.nano.ui.auth.*
-import ee.nano.app.*
+import ee.nano.util.DateUtils
+import ee.nano.domain.enum.AllergenCategory
+import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.TimeSlot
+import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.SymptomRecord
 
 enum class CorrelationStrength(val labelEt: String) {
     NONE("Puudub"),
@@ -48,24 +40,7 @@ data class CorrelationResult(
     val totalMedicationDays:   Int = 0
 )
 
-private fun generateDateSequence(start: String, end: String): Sequence<String> = sequence {
-    if (start.isEmpty() || end.isEmpty() || start > end) return@sequence
-    val cal = java.util.Calendar.getInstance()
-    val parts = start.split("-")
-    if (parts.size != 3) return@sequence
-    cal.set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt(), 0, 0, 0)
-    cal.set(java.util.Calendar.MILLISECOND, 0)
-    while (true) {
-        val iso = "%04d-%02d-%02d".format(
-            cal.get(java.util.Calendar.YEAR),
-            cal.get(java.util.Calendar.MONTH) + 1,
-            cal.get(java.util.Calendar.DAY_OF_MONTH)
-        )
-        if (iso > end) break
-        yield(iso)
-        cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
-    }
-}
+
 
 object CorrelationAnalyzer {
 
@@ -151,7 +126,7 @@ object CorrelationAnalyzer {
         val totalMedicationDays: Int = if (medicationPeriods.isEmpty() || startIso.isEmpty() || endIso.isEmpty()) {
             0
         } else {
-            generateDateSequence(startIso, endIso).count { date ->
+            DateUtils.generateDateSequence(startIso, endIso).count { date ->
                 medicationPeriods.any { it.coversDate(date) }
             }
         }

@@ -54,12 +54,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.util.Calendar
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
-import ee.nano.sync.*
-import ee.nano.ui.common.*
-import ee.nano.ui.theme.*
-import ee.nano.util.*
+import ee.nano.domain.enum.ActiveTab
+import ee.nano.domain.enum.DateRangePreset
+import ee.nano.domain.enum.OieStation
+import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.sync.SyncViewModel
+import ee.nano.ui.common.AdaptiveTopBar
+import ee.nano.ui.common.DateInputDialog
+import ee.nano.ui.common.ErrorState
+import ee.nano.ui.common.LoadingState
+import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.theme.MedicationBlue
+import ee.nano.util.AppStrings
+import ee.nano.util.DateUtils
+import ee.nano.util.LocalAppLanguage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

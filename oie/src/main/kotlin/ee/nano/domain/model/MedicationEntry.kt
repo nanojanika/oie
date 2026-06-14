@@ -5,7 +5,8 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import ee.nano.domain.enum.*
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.ReminderType
 
 @Entity(
     tableName = "medication_entries",

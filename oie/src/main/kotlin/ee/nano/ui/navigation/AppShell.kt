@@ -28,27 +28,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
-import ee.nano.data.local.*
-import ee.nano.sync.*
-import ee.nano.ui.analysis.*
-import ee.nano.ui.auth.*
-import ee.nano.ui.common.*
-import ee.nano.ui.diary.*
-import ee.nano.ui.oie.*
-import ee.nano.ui.settings.*
-import ee.nano.util.*
+import org.koin.androidx.compose.koinViewModel
+import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.enum.NavSection
+import ee.nano.domain.model.UserProfile
+import ee.nano.data.local.UserProfileStore
+import ee.nano.sync.AuthViewModel
+import ee.nano.sync.SyncViewModel
+import ee.nano.ui.analysis.AnalysisDataViewModel
+import ee.nano.ui.analysis.CorrelationSectionContent
+import ee.nano.ui.common.rememberIsActualTablet
+import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.diary.CalendarSectionContent
+import ee.nano.ui.diary.CalendarViewModel
+import ee.nano.ui.oie.OieSectionContent
+import ee.nano.ui.oie.OieViewModel
+import ee.nano.ui.settings.SettingsSectionContent
+import ee.nano.ui.settings.SetupScreen
+import ee.nano.util.AppLanguage
+import ee.nano.util.LocalAppLanguage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppShell(forceOieTab: Boolean = false) {
-    val oieVm:      OieViewModel         = viewModel()
-    val calendarVm:    CalendarViewModel       = viewModel()
-    val analysisDataVm: AnalysisDataViewModel  = viewModel()
-    val syncVm:        SyncViewModel           = viewModel()
-    val authVm:        AuthViewModel           = viewModel()
+    val oieVm:       OieViewModel         = koinViewModel()
+    val calendarVm:     CalendarViewModel       = koinViewModel()
+    val analysisDataVm: AnalysisDataViewModel   = koinViewModel()
+    val syncVm:         SyncViewModel           = koinViewModel()
+    val authVm:         AuthViewModel           = koinViewModel()
 
     val authState      by authVm.authState.collectAsState()
     val isGuestSession by syncVm.isGuestSession.collectAsState()

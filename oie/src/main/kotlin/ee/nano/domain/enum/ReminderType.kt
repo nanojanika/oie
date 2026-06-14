@@ -1,6 +1,6 @@
 package ee.nano.domain.enum
 
-import ee.nano.util.*
+import ee.nano.util.AppLanguage
 
 enum class ReminderType(val labelEt: String, val labelEn: String) {
     DAYS("Iga N päeva",    "Every N days"),

@@ -2,16 +2,17 @@ package ee.nano.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
-import ee.nano.util.*
+import ee.nano.domain.enum.OieStation
+import ee.nano.domain.model.UserProfile
+import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.util.AppLanguage
 
-class UserProfileStore(context: Context) {
+class UserProfileStore(context: Context) : IUserProfileRepository {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun get(): UserProfile = UserProfile(
+    override fun get(): UserProfile = UserProfile(
         nickname         = prefs.getString(KEY_NICKNAME, "") ?: "",
         avatar           = prefs.getString(KEY_AVATAR, "🦊") ?: "🦊",
         role             = prefs.getString(KEY_ROLE, UserProfile.ROLE_CHILD) ?: UserProfile.ROLE_CHILD,
@@ -21,14 +22,14 @@ class UserProfileStore(context: Context) {
         selectedStation  = prefs.getInt(KEY_SELECTED_STATION, OieStation.DEFAULT.id)
     )
 
-    fun getLanguage(): AppLanguage =
+    override fun getLanguage(): AppLanguage =
         if (prefs.getString(KEY_LANGUAGE, "et") == "en") AppLanguage.EN else AppLanguage.ET
 
-    fun setLanguage(lang: AppLanguage) {
+    override fun setLanguage(lang: AppLanguage) {
         prefs.edit().putString(KEY_LANGUAGE, if (lang == AppLanguage.EN) "en" else "et").apply()
     }
 
-    fun save(profile: UserProfile) {
+    override fun save(profile: UserProfile) {
         val ed = prefs.edit()
         ed.putString(KEY_NICKNAME, profile.nickname)
         ed.putString(KEY_AVATAR, profile.avatar)
@@ -42,10 +43,10 @@ class UserProfileStore(context: Context) {
         ed.apply()
     }
 
-    fun isSetupComplete(): Boolean =
+    override fun isSetupComplete(): Boolean =
         prefs.getString(KEY_NICKNAME, null)?.isNotBlank() == true
 
-    fun setFirebaseUid(uid: String) {
+    override fun setFirebaseUid(uid: String) {
         prefs.edit().putString(KEY_FIREBASE_UID, uid).apply()
     }
 
@@ -58,11 +59,11 @@ class UserProfileStore(context: Context) {
         prefs.edit().putString(KEY_DEFAULT_TAB, tab).apply()
     }
 
-    fun setSelectedStation(stationId: Int) {
+    override fun setSelectedStation(stationId: Int) {
         prefs.edit().putInt(KEY_SELECTED_STATION, stationId).apply()
     }
 
-    fun getSelectedStation(): OieStation =
+    override fun getSelectedStation(): OieStation =
         OieStation.fromIdOrDefault(prefs.getInt(KEY_SELECTED_STATION, OieStation.DEFAULT.id))
 
     fun saveLinkedChildUids(uids: List<String>) {
@@ -74,7 +75,7 @@ class UserProfileStore(context: Context) {
     fun getLinkedChildUids(): Set<String> =
         prefs.getStringSet(KEY_LINKED_CHILDREN, emptySet()) ?: emptySet()
 
-    fun backupForGuestSession() {
+    override fun backupForGuestSession() {
         val profile = get()
         prefs.edit().also { ed ->
             ed.putString(KEY_BACKUP_NICKNAME,          profile.nickname)
@@ -94,7 +95,7 @@ class UserProfileStore(context: Context) {
         }.apply()
     }
 
-    fun restoreFromBackup() {
+    override fun restoreFromBackup() {
         prefs.edit().also { ed ->
             ed.putString(KEY_NICKNAME,    prefs.getString(KEY_BACKUP_NICKNAME, "") ?: "")
             ed.putString(KEY_AVATAR,      prefs.getString(KEY_BACKUP_AVATAR, "🦊") ?: "🦊")
@@ -110,7 +111,7 @@ class UserProfileStore(context: Context) {
         }.apply()
     }
 
-    fun isGuestSession(): Boolean = prefs.getBoolean(KEY_IS_GUEST_SESSION, false)
+    override fun isGuestSession(): Boolean = prefs.getBoolean(KEY_IS_GUEST_SESSION, false)
 
     fun clearBackup() {
         prefs.edit().also { clearBackupKeys(it) }.apply()

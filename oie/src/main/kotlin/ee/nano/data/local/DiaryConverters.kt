@@ -1,7 +1,11 @@
 package ee.nano.data.local
 
 import androidx.room.TypeConverter
-import ee.nano.domain.enum.*
+import ee.nano.domain.enum.AllergenCategory
+import ee.nano.domain.enum.MedicationCategory
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.ReminderType
+import ee.nano.domain.enum.TimeSlot
 
 class DiaryConverters {
     @TypeConverter fun timeSlotToString(v: TimeSlot): String = v.name

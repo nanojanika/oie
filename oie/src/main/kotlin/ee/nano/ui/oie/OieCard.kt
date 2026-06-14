@@ -32,10 +32,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
-import ee.nano.ui.theme.*
-import ee.nano.util.*
+import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.enum.OieTrend
+import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.OieStats
+import ee.nano.ui.theme.SeverityHigh
+import ee.nano.ui.theme.SeverityLow
+import ee.nano.ui.theme.SeverityNone
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
 import java.text.SimpleDateFormat
 import java.util.Locale
 

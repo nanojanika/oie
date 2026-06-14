@@ -1,29 +1,22 @@
 package ee.nano.data.local
 
-import ee.nano.util.*
-import ee.nano.ui.theme.*
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
-import ee.nano.domain.analysis.*
-import ee.nano.data.local.*
-import ee.nano.data.remote.*
-import ee.nano.sync.*
-import ee.nano.sync.firestore.*
-import ee.nano.notification.*
-import ee.nano.ui.common.*
-import ee.nano.ui.navigation.*
-import ee.nano.ui.oie.*
-import ee.nano.ui.diary.*
-import ee.nano.ui.analysis.*
-import ee.nano.ui.settings.*
-import ee.nano.ui.auth.*
-import ee.nano.app.*
+import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.CustomIcon
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.SymptomRecord
 
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -66,6 +59,7 @@ interface DiaryDao {
     @Query("DELETE FROM diary_symptoms WHERE diary_entry_id = :entryId")
     suspend fun deleteDiarySymptomsByEntry(entryId: Long)
 
+    @Transaction
     @Query("""
         SELECT ds.* FROM diary_symptoms ds
         INNER JOIN diary_entries de ON ds.diary_entry_id = de.id
@@ -85,6 +79,7 @@ interface DiaryDao {
     @Query("DELETE FROM allergen_entries WHERE diary_entry_id = :entryId")
     suspend fun deleteAllergensByEntry(entryId: Long)
 
+    @Transaction
     @Query("""
         SELECT ae.* FROM allergen_entries ae
         INNER JOIN diary_entries de ON ae.diary_entry_id = de.id

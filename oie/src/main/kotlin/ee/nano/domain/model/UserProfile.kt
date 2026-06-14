@@ -1,6 +1,7 @@
 package ee.nano.domain.model
 
-import ee.nano.domain.enum.*
+import ee.nano.domain.enum.OieStation
+import ee.nano.domain.enum.UserRole
 
 data class UserProfile(
     val nickname: String = "",
@@ -13,6 +14,8 @@ data class UserProfile(
 ) {
     val isParent: Boolean get() = role == ROLE_PARENT
     val isChild:  Boolean get() = role == ROLE_CHILD
+
+    val userRole: UserRole get() = UserRole.fromKey(role)
 
     val resolvedDefaultTab: String get() = when {
         defaultTab.isNotBlank() -> defaultTab

@@ -1,26 +1,19 @@
 package ee.nano.ui.analysis
 
-import ee.nano.util.*
-import ee.nano.ui.theme.*
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
-import ee.nano.domain.analysis.*
-import ee.nano.data.local.*
-import ee.nano.data.remote.*
-import ee.nano.sync.*
-import ee.nano.sync.firestore.*
-import ee.nano.notification.*
-import ee.nano.ui.common.*
-import ee.nano.ui.navigation.*
-import ee.nano.ui.oie.*
-import ee.nano.ui.diary.*
-import ee.nano.ui.analysis.*
-import ee.nano.ui.settings.*
-import ee.nano.ui.auth.*
-import ee.nano.app.*
+import ee.nano.util.DateUtils
+import ee.nano.data.local.DiaryDao
+import ee.nano.data.local.UserProfileStore
+import ee.nano.data.remote.OieRepository
+import ee.nano.domain.analysis.CorrelationAnalyzer
+import ee.nano.domain.analysis.CorrelationResult
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.enum.DateRangePreset
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,12 +27,11 @@ sealed class CorrelationUiState {
     data class Error(val message: String) : CorrelationUiState()
 }
 
-class CorrelationViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val db           = DiaryDatabase.getInstance(application)
-    private val dao          = db.diaryDao()
-    private val repo         = OieRepository()
-    private val profileStore = UserProfileStore(application)
+class CorrelationViewModel(
+    private val dao:          DiaryDao,
+    private val repo:         OieRepository,
+    private val profileStore: UserProfileStore
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow<CorrelationUiState>(CorrelationUiState.Loading)
     val uiState: StateFlow<CorrelationUiState> = _uiState
@@ -205,12 +197,7 @@ class CorrelationViewModel(application: Application) : AndroidViewModel(applicat
 
     private fun rangeToIso(range: String): Pair<String, String> {
         val parts = range.split(",")
-        return if (parts.size == 2) ddMmYyyyToIso(parts[0]) to ddMmYyyyToIso(parts[1])
+        return if (parts.size == 2) DateUtils.apiToIso(parts[0]) to DateUtils.apiToIso(parts[1])
                else "" to ""
-    }
-
-    private fun ddMmYyyyToIso(d: String): String {
-        val p = d.split(".")
-        return if (p.size == 3) "${p[2]}-${p[1]}-${p[0]}" else d
     }
 }

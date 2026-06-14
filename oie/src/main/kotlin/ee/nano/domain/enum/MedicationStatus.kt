@@ -1,6 +1,6 @@
 package ee.nano.domain.enum
 
-import ee.nano.util.*
+import ee.nano.util.AppLanguage
 
 enum class MedicationStatus(val labelEt: String, val labelEn: String) {
     COMPLETED("Lõpetatud",   "Completed"),

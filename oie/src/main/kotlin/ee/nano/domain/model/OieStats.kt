@@ -1,6 +1,6 @@
 package ee.nano.domain.model
 
-import ee.nano.domain.enum.*
+import ee.nano.domain.enum.OieTrend
 
 data class OieStats(
     val indicatorId: Int,

@@ -1,25 +1,7 @@
 package ee.nano.sync
 
-import ee.nano.util.*
-import ee.nano.ui.theme.*
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
-import ee.nano.domain.analysis.*
-import ee.nano.data.local.*
-import ee.nano.data.remote.*
-import ee.nano.sync.*
-import ee.nano.sync.firestore.*
-import ee.nano.notification.*
-import ee.nano.ui.common.*
-import ee.nano.ui.navigation.*
-import ee.nano.ui.oie.*
-import ee.nano.ui.diary.*
-import ee.nano.ui.analysis.*
-import ee.nano.ui.settings.*
-import ee.nano.ui.auth.*
-import ee.nano.app.*
+import ee.nano.data.local.UserProfileStore
 
-import android.app.Application
 import android.content.Context
 import android.util.Log
 import androidx.credentials.CredentialManager
@@ -27,7 +9,7 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.credentials.Credential
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
@@ -40,7 +22,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
-class AuthViewModel(application: Application) : AndroidViewModel(application) {
+class AuthViewModel(
+    private val profileStore: UserProfileStore
+) : ViewModel() {
 
     sealed class AuthState {
         object Loading           : AuthState()
@@ -49,8 +33,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         data class SignedIn(val uid: String, val displayName: String?) : AuthState()
         data class Error(val message: String) : AuthState()
     }
-
-    private val profileStore = UserProfileStore(application)
 
     private val _authState = MutableStateFlow<AuthState>(AuthState.Loading)
     val authState: StateFlow<AuthState> = _authState
@@ -179,7 +161,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             val firebaseUser = authInstance.signInWithCredential(firebaseCredential).await().user
 
             if (firebaseUser != null) {
-                try { firebaseUser.reload().await() } catch (_: Exception) {}
+                try { firebaseUser.reload().await() } catch (e: Exception) { Log.d(TAG, "User reload failed (non-critical): ${e.message}") }
                 val freshUser = authInstance.currentUser
                 val uid = freshUser?.uid ?: firebaseUser.uid
                 profileStore.setFirebaseUid(uid)
@@ -200,7 +182,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     fun signOut() {
         val wasGuest = _isGuestSession.value
-        try { auth?.signOut() } catch (_: Exception) {}
+        try { auth?.signOut() } catch (e: Exception) { Log.d(TAG, "Sign-out failed (non-critical): ${e.message}") }
         if (wasGuest) {
             profileStore.restoreFromBackup()
         }

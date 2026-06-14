@@ -1,26 +1,27 @@
 package ee.nano.ui.diary
 
-import ee.nano.util.*
-import ee.nano.ui.theme.*
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
-import ee.nano.domain.analysis.*
-import ee.nano.data.local.*
-import ee.nano.data.remote.*
-import ee.nano.sync.*
-import ee.nano.sync.firestore.*
-import ee.nano.notification.*
-import ee.nano.ui.common.*
-import ee.nano.ui.navigation.*
-import ee.nano.ui.oie.*
-import ee.nano.ui.diary.*
-import ee.nano.ui.analysis.*
-import ee.nano.ui.settings.*
-import ee.nano.ui.auth.*
-import ee.nano.app.*
+import ee.nano.util.DateUtils
+import ee.nano.data.local.DiaryDao
+import ee.nano.data.remote.OieRepository
+import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.CustomIcon
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.enum.MedicationCategory
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.enum.TimeSlot
+import ee.nano.notification.MedicationReminderScheduler
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,15 +29,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Calendar
-
-private fun todayDateStr(): String {
-    val c = Calendar.getInstance()
-    return "%04d-%02d-%02d".format(
-        c.get(Calendar.YEAR),
-        c.get(Calendar.MONTH) + 1,
-        c.get(Calendar.DAY_OF_MONTH)
-    )
-}
 
 data class MedicationDayInfo(
     val entryId:  Long,
@@ -77,11 +69,11 @@ data class DiaryInitialData(
     val activeMedications: List<MedicationDayInfo> = emptyList()
 )
 
-class CalendarViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val db         = DiaryDatabase.getInstance(application)
-    private val dao        = db.diaryDao()
-    private val oieRepo = OieRepository()
+class CalendarViewModel(
+    private val dao:        DiaryDao,
+    private val oieRepo: OieRepository,
+    private val application: Application
+) : ViewModel() {
 
     private val _calendarState = MutableStateFlow<CalendarUiState>(CalendarUiState.Loading)
     val calendarState: StateFlow<CalendarUiState> = _calendarState
@@ -202,7 +194,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
             _selectedDay.value = DiaryInitialData(
                 dateStr                = dateStr,
-                displayDate            = formatDisplayDate(dateStr),
+                displayDate            = DateUtils.formatDisplayDate(dateStr),
                 existingEntry          = existingEntry,
                 initialSelectedSymptoms = selectedSymptoms,
                 initialAllergens       = allergens,
@@ -235,7 +227,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             val entryWithId = entry.copy(id = insertedId)
             if (entry.reminderEnabled) {
                 val name = dao.getAllMedicationsOnce().find { it.id == entry.medicationId }?.name ?: ""
-                MedicationReminderScheduler.scheduleReminder(getApplication(), entryWithId, name)
+                MedicationReminderScheduler.scheduleReminder(application, entryWithId, name)
             }
             onMedicationEntryInserted?.invoke(entryWithId)
             loadCalendar()
@@ -246,10 +238,10 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     fun updateMedicationEntry(entry: MedicationEntry) {
         viewModelScope.launch {
             dao.updateMedicationEntry(entry)
-            MedicationReminderScheduler.cancelReminder(getApplication(), entry.id)
+            MedicationReminderScheduler.cancelReminder(application, entry.id)
             if (entry.reminderEnabled) {
                 val name = dao.getAllMedicationsOnce().find { it.id == entry.medicationId }?.name ?: ""
-                MedicationReminderScheduler.scheduleReminder(getApplication(), entry, name)
+                MedicationReminderScheduler.scheduleReminder(application, entry, name)
             }
             onMedicationEntryUpdated?.invoke(entry)
             loadCalendar()
@@ -260,7 +252,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     fun deleteMedicationEntry(entry: MedicationEntry) {
         viewModelScope.launch {
             dao.deleteMedicationEntry(entry)
-            MedicationReminderScheduler.cancelReminder(getApplication(), entry.id)
+            MedicationReminderScheduler.cancelReminder(application, entry.id)
             onMedicationEntryDeleted?.invoke(entry.id, entry.targetUid)
             loadCalendar()
             refreshActiveMedicationEntries()
@@ -270,7 +262,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     fun deleteMedicationEntryLocal(id: Long) {
         viewModelScope.launch {
             dao.deleteMedicationEntryById(id)
-            MedicationReminderScheduler.cancelReminder(getApplication(), id)
+            MedicationReminderScheduler.cancelReminder(application, id)
             loadCalendar()
             refreshActiveMedicationEntries()
         }
@@ -285,7 +277,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
     fun markMedicationTakenToday(entryId: Long) {
         viewModelScope.launch {
-            val today    = todayDateStr()
+            val today    = DateUtils.today()
             val existing = dao.getMedicationTakenLogForDate(entryId, today)
             if (existing == null) {
                 val log = MedicationTakenLog(medicationEntryId = entryId, date = today)
@@ -299,7 +291,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
     fun unmarkMedicationTakenToday(entryId: Long) {
         viewModelScope.launch {
-            val today    = todayDateStr()
+            val today    = DateUtils.today()
             val existing = dao.getMedicationTakenLogForDate(entryId, today)
             if (existing != null) {
                 dao.deleteMedicationTakenLog(existing)
@@ -318,7 +310,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
                 val inserted = log.copy(id = id)
                 onMedicationTakenToggled?.invoke(inserted, null)
             }
-            if (date == todayDateStr()) refreshTakenToday()
+            if (date == DateUtils.today()) refreshTakenToday()
         }
     }
 
@@ -329,7 +321,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
                 dao.deleteMedicationTakenLog(existing)
                 onMedicationTakenToggled?.invoke(null, existing.id)
             }
-            if (date == todayDateStr()) refreshTakenToday()
+            if (date == DateUtils.today()) refreshTakenToday()
         }
     }
 
@@ -366,7 +358,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
                 if (localEntry.reminderEnabled && localEntry.status == MedicationStatus.ACTIVE) {
                     val name = dao.getAllMedicationsOnce().find { it.id == localEntry.medicationId }?.name ?: ""
                     if (name.isNotEmpty()) {
-                        MedicationReminderScheduler.scheduleReminder(getApplication(), localEntry, name)
+                        MedicationReminderScheduler.scheduleReminder(application, localEntry, name)
                     }
                 }
                 loadCalendar()
@@ -381,7 +373,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         val log = MedicationTakenLog(
             id                = System.currentTimeMillis(),
             medicationEntryId = remoteEntryId,
-            date              = todayDateStr(),
+            date              = DateUtils.today(),
             takenByUid        = takenByUid
         )
         onMedicationTakenToggled?.invoke(log, null)
@@ -394,7 +386,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     }
 
     private suspend fun refreshTakenToday() {
-        val logs = dao.getMedicationTakenLogsForDate(todayDateStr())
+        val logs = dao.getMedicationTakenLogsForDate(DateUtils.today())
         _takenEntryIdsToday.value = logs.map { it.medicationEntryId }.toSet()
     }
 
@@ -607,7 +599,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             _calendarState.value = CalendarUiState.Ready(
                 year       = currentYear,
                 month      = currentMonth,
-                monthLabel = formatMonthLabel(currentYear, currentMonth),
+                monthLabel = DateUtils.formatMonthLabel(currentYear, currentMonth),
                 days       = days
             )
         }
@@ -681,19 +673,4 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         return cells
     }
 
-    private val estonianMonths = listOf(
-        "jaanuar", "veebruar", "märts", "aprill", "mai", "juuni",
-        "juuli", "august", "september", "oktoober", "november", "detsember"
-    )
-
-    private fun formatMonthLabel(year: Int, month: Int): String =
-        "${estonianMonths.getOrElse(month - 1) { month.toString() }} $year"
-
-    private fun formatDisplayDate(iso: String): String {
-        if (iso.length < 10) return iso
-        val p = iso.split("-")
-        if (p.size < 3) return iso
-        val monthName = estonianMonths.getOrElse(p[1].toIntOrNull()?.minus(1) ?: -1) { p[1] }
-        return "${p[2].trimStart('0')}. $monthName ${p[0]}"
-    }
 }

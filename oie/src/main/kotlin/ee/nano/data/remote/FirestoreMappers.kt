@@ -1,11 +1,21 @@
 package ee.nano.data.remote
 
 import com.google.firebase.firestore.DocumentSnapshot
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
+import ee.nano.domain.enum.MedicationCategory
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.ReminderType
+import ee.nano.domain.enum.TimeSlot
+import ee.nano.domain.model.DependentPerson
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
 
 fun DocumentSnapshot.toSymptomMark(): SymptomMark? {
-    val id        = getLong("id") ?: return null
+    val id        = id.toLongOrNull() ?: getLong("id") ?: return null
     val date      = getString("date") ?: return null
     val notes     = getString("notes") ?: ""
     val createdAt = getLong("createdAt") ?: System.currentTimeMillis()
@@ -13,7 +23,7 @@ fun DocumentSnapshot.toSymptomMark(): SymptomMark? {
 }
 
 fun DocumentSnapshot.toMedicationEntry(): MedicationEntry? {
-    val id                  = getLong("id") ?: return null
+    val id                  = id.toLongOrNull() ?: getLong("id") ?: return null
     val medicationId        = getLong("medicationId") ?: return null
     val startDate           = getString("startDate") ?: return null
     val endDate             = getString("endDate")
@@ -46,7 +56,7 @@ fun DocumentSnapshot.toMedicationEntry(): MedicationEntry? {
 }
 
 fun DocumentSnapshot.toMedicationRecord(): MedicationRecord? {
-    val id          = getLong("id") ?: return null
+    val id          = id.toLongOrNull() ?: getLong("id") ?: return null
     val name        = getString("name") ?: return null
     val dosage      = getString("dosage") ?: ""
     val categoryStr = getString("category") ?: MedicationCategory.ANTIHISTAMINE.name
@@ -66,7 +76,7 @@ fun DocumentSnapshot.toMedicationRecord(): MedicationRecord? {
 }
 
 fun DocumentSnapshot.toMedicationTakenLog(): MedicationTakenLog? {
-    val id                = getLong("id") ?: return null
+    val id                = id.toLongOrNull() ?: getLong("id") ?: return null
     val medicationEntryId = getLong("medicationEntryId") ?: return null
     val date              = getString("date") ?: return null
     val takenAt           = getLong("takenAt") ?: System.currentTimeMillis()
@@ -81,7 +91,7 @@ fun DocumentSnapshot.toMedicationTakenLog(): MedicationTakenLog? {
 }
 
 fun DocumentSnapshot.toQuickMark(): QuickMark? {
-    val id        = getLong("id") ?: return null
+    val id        = id.toLongOrNull() ?: getLong("id") ?: return null
     val date      = getString("date") ?: return null
     val timeSlotStr = getString("timeSlot") ?: TimeSlot.FULL_DAY.name
     val timeSlot  = runCatching { TimeSlot.valueOf(timeSlotStr) }.getOrDefault(TimeSlot.FULL_DAY)
@@ -92,7 +102,7 @@ fun DocumentSnapshot.toQuickMark(): QuickMark? {
 }
 
 fun DocumentSnapshot.toDiaryEntry(): DiaryEntry? {
-    val id            = getLong("id") ?: return null
+    val id            = id.toLongOrNull() ?: getLong("id") ?: return null
     val date          = getString("date") ?: return null
     val timeSlotStr   = getString("timeSlot") ?: TimeSlot.FULL_DAY.name
     val timeSlot      = runCatching { TimeSlot.valueOf(timeSlotStr) }.getOrDefault(TimeSlot.FULL_DAY)

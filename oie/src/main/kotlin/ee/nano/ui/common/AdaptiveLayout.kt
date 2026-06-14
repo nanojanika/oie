@@ -18,7 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ee.nano.domain.enum.*
+import ee.nano.domain.enum.WindowSizeClass
 
 @Composable
 fun rememberIsLandscape(): Boolean =
