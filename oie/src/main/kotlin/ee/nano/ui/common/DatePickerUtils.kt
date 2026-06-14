@@ -48,6 +48,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalConfiguration
@@ -82,7 +84,19 @@ fun DateInputDialog(
         }
         context.createConfigurationContext(config)
     }
-    val datePickerState = remember(lang) {
+    val datePickerState = rememberSaveable(
+        lang,
+        saver = Saver(
+            save    = { state -> state.selectedDateMillis ?: Long.MIN_VALUE },
+            restore = { millis: Long ->
+                DatePickerState(
+                    locale                    = pickerLocale,
+                    initialSelectedDateMillis = millis.takeIf { it != Long.MIN_VALUE },
+                    initialDisplayMode        = if (isLandscape) DisplayMode.Input else DisplayMode.Picker
+                )
+            }
+        )
+    ) {
         DatePickerState(
             locale                    = pickerLocale,
             initialSelectedDateMillis = isoToUtcMillis(initialIso),
@@ -172,8 +186,8 @@ fun MonthYearPickerDialog(
     val lang = LocalAppLanguage.current
     val monthNames = if (lang == AppLanguage.EN) ENGLISH_MONTHS_SHORT else ESTONIAN_MONTHS_SHORT
 
-    var selectedYear  by remember { mutableStateOf(initialYear) }
-    var selectedMonth by remember { mutableStateOf(initialMonth.coerceIn(1, 12)) }
+    var selectedYear  by rememberSaveable { mutableStateOf(initialYear) }
+    var selectedMonth by rememberSaveable { mutableStateOf(initialMonth.coerceIn(1, 12)) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -247,7 +261,7 @@ fun MonthNavigationHeader(
     onNext:           () -> Unit,
     onMonthSelected:  (year: Int, month: Int) -> Unit
 ) {
-    var showPicker by remember { mutableStateOf(false) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
 
     if (showPicker) {
         MonthYearPickerDialog(

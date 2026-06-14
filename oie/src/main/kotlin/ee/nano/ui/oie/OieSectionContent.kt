@@ -143,8 +143,8 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
         else                     -> symptomMarked + remoteOwnDates
     }
 
-    var showStartDatePicker by remember { mutableStateOf(false) }
-    var showEndDatePicker   by remember { mutableStateOf(false) }
+    var showStartDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showEndDatePicker   by rememberSaveable { mutableStateOf(false) }
 
     var filtersExpanded  by rememberSaveable { mutableStateOf(true) }
     var headerExpanded   by rememberSaveable { mutableStateOf(true) }
