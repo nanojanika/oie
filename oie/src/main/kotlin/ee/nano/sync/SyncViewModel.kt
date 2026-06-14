@@ -1,26 +1,18 @@
 package ee.nano.sync
 
-import ee.nano.util.*
-import ee.nano.ui.theme.*
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
-import ee.nano.domain.analysis.*
-import ee.nano.data.local.*
-import ee.nano.data.remote.*
-import ee.nano.sync.*
-import ee.nano.sync.firestore.*
-import ee.nano.notification.*
-import ee.nano.ui.common.*
-import ee.nano.ui.navigation.*
-import ee.nano.ui.oie.*
-import ee.nano.ui.diary.*
-import ee.nano.ui.analysis.*
-import ee.nano.ui.settings.*
-import ee.nano.ui.auth.*
-import ee.nano.app.*
+import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.model.DependentPerson
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.UserProfile
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,9 +20,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-class SyncViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val profileStore = UserProfileStore(application)
+class SyncViewModel(
+    private val profileStore: UserProfileStore,
+    private val application:  Application
+) : ViewModel() {
 
     private val _profile = MutableStateFlow(profileStore.get())
     val profile: StateFlow<UserProfile> = _profile

@@ -1,23 +1,18 @@
 package ee.nano.ui.diary
 
-import ee.nano.util.*
-import ee.nano.ui.theme.*
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
-import ee.nano.domain.analysis.*
-import ee.nano.data.local.*
-import ee.nano.data.remote.*
-import ee.nano.sync.*
-import ee.nano.sync.firestore.*
-import ee.nano.notification.*
-import ee.nano.ui.common.*
-import ee.nano.ui.navigation.*
-import ee.nano.ui.oie.*
-import ee.nano.ui.diary.*
-import ee.nano.ui.analysis.*
-import ee.nano.ui.settings.*
-import ee.nano.ui.auth.*
-import ee.nano.app.*
+import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.enum.TimeSlot
+import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.QuickMark
+import ee.nano.ui.theme.SeverityHigh
+import ee.nano.ui.theme.SeverityLow
+import ee.nano.ui.theme.SeverityModerate
+import ee.nano.ui.theme.SeverityNone
+import ee.nano.ui.theme.SeverityVeryHigh
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement

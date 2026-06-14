@@ -19,9 +19,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import ee.nano.data.local.*
-import ee.nano.ui.navigation.*
-import ee.nano.ui.theme.*
+import ee.nano.data.local.DiaryDatabase
+import ee.nano.data.local.UserProfileStore
+import ee.nano.ui.navigation.AppShell
+import ee.nano.ui.theme.OieTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

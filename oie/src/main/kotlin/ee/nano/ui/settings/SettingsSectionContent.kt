@@ -1,23 +1,16 @@
 package ee.nano.ui.settings
 
-import ee.nano.util.*
-import ee.nano.ui.theme.*
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
-import ee.nano.domain.analysis.*
-import ee.nano.data.local.*
-import ee.nano.data.remote.*
-import ee.nano.sync.*
-import ee.nano.sync.firestore.*
-import ee.nano.notification.*
-import ee.nano.ui.common.*
-import ee.nano.ui.navigation.*
-import ee.nano.ui.oie.*
-import ee.nano.ui.diary.*
-import ee.nano.ui.analysis.*
-import ee.nano.ui.settings.*
-import ee.nano.ui.auth.*
-import ee.nano.app.*
+import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.model.AVATAR_OPTIONS
+import ee.nano.domain.model.DependentPerson
+import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.UserProfile
+import ee.nano.sync.AuthViewModel
+import ee.nano.sync.SyncViewModel
+import ee.nano.ui.diary.SectionLabel
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
 
 import android.content.ClipData
 import android.content.ClipboardManager

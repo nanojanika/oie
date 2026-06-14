@@ -1,6 +1,6 @@
 package ee.nano.domain.enum
 
-import ee.nano.util.*
+import ee.nano.util.AppLanguage
 
 enum class MedicationCategory(val labelEt: String, val labelEn: String, val icon: String) {
     ANTIHISTAMINE("Antihistamiin",  "Antihistamine",  "💊"),

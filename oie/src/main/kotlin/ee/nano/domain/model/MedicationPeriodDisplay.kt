@@ -1,6 +1,7 @@
 package ee.nano.domain.model
 
-import ee.nano.domain.enum.*
+import ee.nano.domain.enum.MedicationCategory
+import ee.nano.domain.enum.MedicationStatus
 
 data class MedicationPeriodDisplay(
     val medicationName: String,

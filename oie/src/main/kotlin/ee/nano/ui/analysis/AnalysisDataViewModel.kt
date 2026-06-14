@@ -1,26 +1,20 @@
 package ee.nano.ui.analysis
 
-import ee.nano.util.*
-import ee.nano.ui.theme.*
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
-import ee.nano.domain.analysis.*
-import ee.nano.data.local.*
-import ee.nano.data.remote.*
-import ee.nano.sync.*
-import ee.nano.sync.firestore.*
-import ee.nano.notification.*
-import ee.nano.ui.common.*
-import ee.nano.ui.navigation.*
-import ee.nano.ui.oie.*
-import ee.nano.ui.diary.*
-import ee.nano.ui.analysis.*
-import ee.nano.ui.settings.*
-import ee.nano.ui.auth.*
-import ee.nano.app.*
+import ee.nano.util.DateUtils
+import ee.nano.data.local.DiaryDao
+import ee.nano.data.local.UserProfileStore
+import ee.nano.data.remote.OieRepository
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.enum.AnalysisViewMode
+import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieStation
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +23,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.util.Calendar
 
 data class AnalysisDataUiState(
     val isLoading: Boolean = false,
@@ -37,8 +30,8 @@ data class AnalysisDataUiState(
     val measurements: List<OieMeasurement> = emptyList(),
     val selectedStation: OieStation = OieStation.DEFAULT,
     val selectedIndicatorIds: Set<Int> = OieIndicator.values().map { it.id }.toSet(),
-    val startDate: String = defaultStartIso(),
-    val endDate: String = defaultEndIso(),
+    val startDate: String = DateUtils.daysAgo(13),
+    val endDate: String = DateUtils.today(),
     val viewMode: AnalysisViewMode = AnalysisViewMode.GRAPH,
     val showSymptoms: Boolean = true,
     val symptomMarkedDates: Set<String> = emptySet(),
@@ -49,12 +42,11 @@ data class AnalysisDataUiState(
     val showSumSeries: Boolean = true
 )
 
-class AnalysisDataViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val db           = DiaryDatabase.getInstance(application)
-    private val dao          = db.diaryDao()
-    private val repo         = OieRepository()
-    private val profileStore = UserProfileStore(application)
+class AnalysisDataViewModel(
+    private val dao:          DiaryDao,
+    private val repo:         OieRepository,
+    private val profileStore: UserProfileStore
+) : ViewModel() {
 
     private var externalSymptomMarks: List<SymptomMark> = emptyList()
     private var externalDiaryEntries: List<DiaryEntry>  = emptyList()
@@ -346,21 +338,4 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
 
 }
 
-private fun defaultEndIso(): String {
-    val cal = Calendar.getInstance()
-    return "%04d-%02d-%02d".format(
-        cal.get(Calendar.YEAR),
-        cal.get(Calendar.MONTH) + 1,
-        cal.get(Calendar.DAY_OF_MONTH)
-    )
-}
 
-private fun defaultStartIso(): String {
-    val cal = Calendar.getInstance()
-    cal.add(Calendar.DAY_OF_MONTH, -13)
-    return "%04d-%02d-%02d".format(
-        cal.get(Calendar.YEAR),
-        cal.get(Calendar.MONTH) + 1,
-        cal.get(Calendar.DAY_OF_MONTH)
-    )
-}

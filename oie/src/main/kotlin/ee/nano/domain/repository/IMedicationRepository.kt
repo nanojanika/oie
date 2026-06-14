@@ -1,0 +1,35 @@
+package ee.nano.domain.repository
+
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenLog
+import kotlinx.coroutines.flow.Flow
+
+interface IMedicationRepository {
+
+    suspend fun insertMedication(medication: MedicationRecord): Long
+    suspend fun updateMedication(medication: MedicationRecord)
+    suspend fun deleteMedication(medication: MedicationRecord)
+    fun getAllMedications(): Flow<List<MedicationRecord>>
+    suspend fun getAllMedicationsOnce(): List<MedicationRecord>
+
+    suspend fun insertMedicationEntry(entry: MedicationEntry): Long
+    suspend fun updateMedicationEntry(entry: MedicationEntry)
+    suspend fun deleteMedicationEntry(entry: MedicationEntry)
+    suspend fun deleteMedicationEntryById(id: Long)
+    suspend fun getMedicationEntriesInRange(startDate: String, endDate: String): List<MedicationEntry>
+    suspend fun getMedicationEntriesForDate(date: String): List<MedicationEntry>
+    suspend fun getActiveMedicationEntries(): List<MedicationEntry>
+    suspend fun getActiveMedicationEntriesOwn(): List<MedicationEntry>
+    suspend fun getActiveMedicationEntriesTarget(targetUid: String): List<MedicationEntry>
+    suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String): List<MedicationEntry>
+    suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String): List<MedicationEntry>
+
+    suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long
+    suspend fun deleteMedicationTakenLog(log: MedicationTakenLog)
+    suspend fun getMedicationTakenLogsForEntry(entryId: Long): List<MedicationTakenLog>
+    suspend fun getMedicationTakenLogForDate(entryId: Long, date: String): MedicationTakenLog?
+    suspend fun getMedicationTakenLogsForDate(date: String): List<MedicationTakenLog>
+    suspend fun getMedicationTakenLogsInRange(startDate: String, endDate: String): List<MedicationTakenLog>
+    suspend fun getMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String): List<MedicationTakenLog>
+}

@@ -1,26 +1,21 @@
 package ee.nano.ui.oie
 
-import ee.nano.util.*
-import ee.nano.ui.theme.*
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
-import ee.nano.domain.analysis.*
-import ee.nano.data.local.*
-import ee.nano.data.remote.*
-import ee.nano.sync.*
-import ee.nano.sync.firestore.*
-import ee.nano.notification.*
-import ee.nano.ui.common.*
-import ee.nano.ui.navigation.*
-import ee.nano.ui.oie.*
-import ee.nano.ui.diary.*
-import ee.nano.ui.analysis.*
-import ee.nano.ui.settings.*
-import ee.nano.ui.auth.*
-import ee.nano.app.*
+import ee.nano.util.DateUtils
+import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.OieStats
+import ee.nano.domain.enum.ActiveTab
+import ee.nano.domain.enum.DateRangePreset
+import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieStation
+import ee.nano.domain.enum.OieTrend
+import ee.nano.domain.enum.SortMode
+import ee.nano.data.local.DiaryDao
+import ee.nano.data.local.UserProfileStore
+import ee.nano.data.remote.OieRepository
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,11 +32,11 @@ sealed class OieUiState {
     data class Error(val message: String) : OieUiState()
 }
 
-class OieViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val repository   = OieRepository()
-    private val dao          = DiaryDatabase.getInstance(application).diaryDao()
-    private val profileStore = UserProfileStore(application)
+class OieViewModel(
+    private val repository:   OieRepository,
+    private val dao:          DiaryDao,
+    private val profileStore: UserProfileStore
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow<OieUiState>(OieUiState.Loading)
     val uiState: StateFlow<OieUiState> = _uiState
@@ -237,27 +232,8 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
         return if (_useCustomRange.value && start != null && end != null) {
             start to end
         } else {
-            isoDateDaysAgo(_selectedPreset.value.days) to isoDateToday()
+            DateUtils.daysAgo(_selectedPreset.value.days) to DateUtils.today()
         }
-    }
-
-    private fun isoDateToday(): String {
-        val c = java.util.Calendar.getInstance()
-        return "%04d-%02d-%02d".format(
-            c.get(java.util.Calendar.YEAR),
-            c.get(java.util.Calendar.MONTH) + 1,
-            c.get(java.util.Calendar.DAY_OF_MONTH)
-        )
-    }
-
-    private fun isoDateDaysAgo(days: Int): String {
-        val c = java.util.Calendar.getInstance()
-        c.add(java.util.Calendar.DAY_OF_YEAR, -days)
-        return "%04d-%02d-%02d".format(
-            c.get(java.util.Calendar.YEAR),
-            c.get(java.util.Calendar.MONTH) + 1,
-            c.get(java.util.Calendar.DAY_OF_MONTH)
-        )
     }
 
     private fun computeStats(measurements: List<OieMeasurement>): Map<Int, OieStats> {

@@ -28,10 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
-import ee.nano.domain.enum.*
-import ee.nano.ui.common.*
-import ee.nano.ui.theme.*
-import ee.nano.util.*
+import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.enum.OieStation
+import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

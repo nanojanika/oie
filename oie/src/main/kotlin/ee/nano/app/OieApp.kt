@@ -1,29 +1,17 @@
 package ee.nano.app
 
-import ee.nano.util.*
-import ee.nano.ui.theme.*
-import ee.nano.domain.enum.*
-import ee.nano.domain.model.*
-import ee.nano.domain.analysis.*
-import ee.nano.data.local.*
-import ee.nano.data.remote.*
-import ee.nano.sync.*
-import ee.nano.sync.firestore.*
-import ee.nano.notification.*
-import ee.nano.ui.common.*
-import ee.nano.ui.navigation.*
-import ee.nano.ui.oie.*
-import ee.nano.ui.diary.*
-import ee.nano.ui.analysis.*
-import ee.nano.ui.settings.*
-import ee.nano.ui.auth.*
-import ee.nano.app.*
+import ee.nano.di.dataModule
+import ee.nano.di.repositoryModule
+import ee.nano.di.viewModelModule
+import ee.nano.notification.MedicationReminderReceiver
 
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
 import android.util.Log
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.context.startKoin
 
 class OieApp : Application() {
 
@@ -32,6 +20,10 @@ class OieApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        startKoin {
+            androidContext(this@OieApp)
+            modules(dataModule, repositoryModule, viewModelModule)
+        }
         firebaseAvailable = checkFirebase()
         createNotificationChannels()
     }
