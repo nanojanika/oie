@@ -455,6 +455,7 @@ private fun IndicatorSelector(
             selected     = selCount > 0,
             onClick      = { expanded = true },
             label        = { Text(label, style = MaterialTheme.typography.labelSmall) },
+            modifier     = Modifier.height(40.dp),
             trailingIcon = {
                 Text(
                     "▼",
