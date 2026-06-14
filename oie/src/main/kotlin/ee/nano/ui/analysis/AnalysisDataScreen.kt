@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -449,7 +450,7 @@ private fun IndicatorSelector(
     val label    = if (selCount == allIndicators.size) "Kõik indikaatorid"
                    else "$selCount/${allIndicators.size} indikaatorit"
 
-    Box {
+    Box(modifier = Modifier.wrapContentSize(Alignment.TopStart)) {
         FilterChip(
             selected     = selCount > 0,
             onClick      = { expanded = true },
@@ -463,8 +464,9 @@ private fun IndicatorSelector(
             }
         )
 
+        if (expanded) {
         DropdownMenu(
-            expanded         = expanded,
+            expanded         = true,
             onDismissRequest = { expanded = false }
         ) {
             Column(
@@ -527,6 +529,7 @@ private fun IndicatorSelector(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 )
             }
+        }
         }
     }
 }
