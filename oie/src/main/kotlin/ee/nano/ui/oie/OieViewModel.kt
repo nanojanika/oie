@@ -171,8 +171,8 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
                 val range = if (_useCustomRange.value &&
                                _customStartDate.value != null &&
                                _customEndDate.value != null) {
-                    "${isoToApiFormat(_customStartDate.value!!)}," +
-                    isoToApiFormat(_customEndDate.value!!)
+                    "${DateUtils.isoToApiFormat(_customStartDate.value!!)}," +
+                    DateUtils.isoToApiFormat(_customEndDate.value!!)
                 } else {
                     _selectedPreset.value.toRange()
                 }
@@ -275,7 +275,7 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
                              else floatValues.average().toFloat()
 
                 val peakPair = dataPoints.maxByOrNull { it.second }
-                val peakDate = formatIsoDate(peakPair?.first ?: "")
+                val peakDate = DateUtils.isoToDisplay(peakPair?.first ?: "")
 
                 val mid = floatValues.size / 2
                 val firstAvg  = if (mid > 0) floatValues.take(mid).average() else 0.0
@@ -315,14 +315,4 @@ class OieViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
-    private fun isoToApiFormat(iso: String): String {
-        val parts = iso.split("-")
-        return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
-    }
-
-    private fun formatIsoDate(iso: String): String {
-        if (iso.length < 10) return iso
-        val p = iso.split("-")
-        return if (p.size == 3) "${p[2]}.${p[1]}.${p[0]}" else iso
-    }
 }

@@ -28,6 +28,23 @@ object DateUtils {
         return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
     }
 
+    fun isoToDisplay(iso: String): String {
+        val parts = iso.split("-")
+        return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
+    }
+
+    fun displayToIso(display: String): String? {
+        val parts = display.split(".")
+        if (parts.size != 3) return null
+        val day   = parts[0].toIntOrNull() ?: return null
+        val month = parts[1].toIntOrNull() ?: return null
+        val year  = parts[2].toIntOrNull() ?: return null
+        if (day   < 1 || day   > 31)   return null
+        if (month < 1 || month > 12)   return null
+        if (year  < 2000 || year > 2100) return null
+        return "%04d-%02d-%02d".format(year, month, day)
+    }
+
     fun apiToIso(ddMmYyyy: String): String {
         val parts = ddMmYyyy.split(".")
         return if (parts.size == 3) "${parts[2]}-${parts[1]}-${parts[0]}" else ddMmYyyy

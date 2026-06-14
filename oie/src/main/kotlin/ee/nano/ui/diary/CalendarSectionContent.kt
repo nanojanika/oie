@@ -1225,11 +1225,6 @@ private fun MedicationDayCell(
     }
 }
 
-private fun isoToEstonianDate(iso: String): String {
-    val parts = iso.split("-")
-    return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
-}
-
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun MedicationListSection(
@@ -1257,8 +1252,8 @@ fun MedicationListSection(
     confirmDeleteEntry?.let { entryToDelete ->
         val deleteRecord    = medMap[entryToDelete.medicationId]
         val deleteDateRange = buildString {
-            append(isoToEstonianDate(entryToDelete.startDate))
-            if (entryToDelete.endDate != null) append(" – ${isoToEstonianDate(entryToDelete.endDate)}")
+            append(DateUtils.isoToDisplay(entryToDelete.startDate))
+            if (entryToDelete.endDate != null) append(" – ${DateUtils.isoToDisplay(entryToDelete.endDate)}")
         }
         AlertDialog(
             onDismissRequest = { confirmDeleteEntry = null },
@@ -1343,8 +1338,8 @@ fun MedicationListSection(
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)
                             )
                             val dateRange = buildString {
-                                append(isoToEstonianDate(entry.startDate))
-                                if (entry.endDate != null) append(" – ${isoToEstonianDate(entry.endDate)}")
+                                append(DateUtils.isoToDisplay(entry.startDate))
+                                if (entry.endDate != null) append(" – ${DateUtils.isoToDisplay(entry.endDate)}")
                                 else if (entry.status == MedicationStatus.ACTIVE) append(" –")
                             }
                             Text(
@@ -1580,8 +1575,8 @@ private fun MedicationDayDialog(
             text             = {
                 Text(
                     "${record?.name ?: "Tundmatu ravim"}\n" + buildString {
-                        append(isoToEstonianDate(entryToDelete.startDate))
-                        if (entryToDelete.endDate != null) append(" – ${isoToEstonianDate(entryToDelete.endDate)}")
+                        append(DateUtils.isoToDisplay(entryToDelete.startDate))
+                        if (entryToDelete.endDate != null) append(" – ${DateUtils.isoToDisplay(entryToDelete.endDate)}")
                     }
                 )
             },
@@ -1604,7 +1599,7 @@ private fun MedicationDayDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title            = { Text(isoToEstonianDate(dateStr)) },
+        title            = { Text(DateUtils.isoToDisplay(dateStr)) },
         text             = {
             Column(
                 modifier            = Modifier.verticalScroll(rememberScrollState()),
@@ -1634,8 +1629,8 @@ private fun MedicationDayDialog(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 val dateRange = buildString {
-                                    append(isoToEstonianDate(entry.startDate))
-                                    if (entry.endDate != null) append(" – ${isoToEstonianDate(entry.endDate)}")
+                                    append(DateUtils.isoToDisplay(entry.startDate))
+                                    if (entry.endDate != null) append(" – ${DateUtils.isoToDisplay(entry.endDate)}")
                                     else if (entry.status == MedicationStatus.ACTIVE) append(" –")
                                 }
                                 Text(
