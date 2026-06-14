@@ -128,13 +128,34 @@ fun AppShell(forceOieTab: Boolean = false) {
 
     CompositionLocalProvider(LocalAppLanguage provides currentLanguage) {
         val lang = LocalAppLanguage.current
-        if (isTabletLandscape) {
-            Scaffold { innerPadding ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
+        Scaffold(
+            bottomBar = {
+                if (!isTabletLandscape) {
+                    NavigationBar(modifier = if (isLandscape) Modifier.height(40.dp) else Modifier) {
+                        NavSection.values().forEach { section ->
+                            val selected = section == activeSection
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick  = { activeSectionName = section.name },
+                                icon     = {
+                                    Icon(
+                                        imageVector        = if (selected) section.filledIcon else section.outlinedIcon,
+                                        contentDescription = section.label(lang)
+                                    )
+                                },
+                                label = if (!isLandscape) { { Text(section.label(lang), style = androidx.compose.material3.MaterialTheme.typography.labelSmall) } } else null
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (isTabletLandscape) {
                     NavigationRail {
                         Spacer(Modifier.weight(1f))
                         NavSection.values().forEach { section ->
@@ -153,57 +174,8 @@ fun AppShell(forceOieTab: Boolean = false) {
                         }
                         Spacer(Modifier.weight(1f))
                     }
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        SectionContent(
-                            activeSection       = activeSection,
-                            diarySubTab         = diarySubTab,
-                            oieVm            = oieVm,
-                            calendarVm          = calendarVm,
-                            analysisDataVm      = analysisDataVm,
-                            syncVm              = syncVm,
-                            authVm              = authVm,
-                            onEditProfile       = { showEditProfile = true },
-                            currentLanguage     = currentLanguage,
-                            onLanguageChanged   = { newLang ->
-                                currentLanguage = newLang
-                                profileStore.setLanguage(newLang)
-                            },
-                            onDefaultTabChanged = { newTab ->
-                                val (_, subTab) = when (newTab) {
-                                    UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY  to DiarySubTab.ALLERGY
-                                    UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE to DiarySubTab.SYMPTOM
-                                    else                            -> NavSection.DIARY  to DiarySubTab.SYMPTOM
-                                }
-                                diarySubTabName = subTab.name
-                            }
-                        )
-                    }
                 }
-            }
-        } else {
-            Scaffold(
-                bottomBar = {
-                    NavigationBar(modifier = if (isLandscape) Modifier.height(40.dp) else Modifier) {
-                        NavSection.values().forEach { section ->
-                            val selected = section == activeSection
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick  = { activeSectionName = section.name },
-                                icon     = {
-                                    Icon(
-                                        imageVector        = if (selected) section.filledIcon else section.outlinedIcon,
-                                        contentDescription = section.label(lang)
-                                    )
-                                },
-                                label = if (!isLandscape) { { Text(section.label(lang), style = androidx.compose.material3.MaterialTheme.typography.labelSmall) } } else null
-                            )
-                        }
-                    }
-                }
-            ) { innerPadding ->
-                Box(modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)) {
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     SectionContent(
                         activeSection       = activeSection,
                         diarySubTab         = diarySubTab,
