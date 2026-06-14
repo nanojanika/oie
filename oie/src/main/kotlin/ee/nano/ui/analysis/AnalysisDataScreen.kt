@@ -55,7 +55,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -451,31 +450,65 @@ private fun IndicatorSelector(
                    else "$selCount/${allIndicators.size} indikaatorit"
 
     Box {
-        OutlinedButton(
-            onClick = { expanded = true }
-        ) {
-            Text(label, style = MaterialTheme.typography.labelMedium)
-            Spacer(Modifier.width(4.dp))
-            Text("▼", style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
-        }
+        FilterChip(
+            selected     = selCount > 0,
+            onClick      = { expanded = true },
+            label        = { Text(label, style = MaterialTheme.typography.labelSmall) },
+            trailingIcon = {
+                Text(
+                    "▼",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                )
+            }
+        )
 
         DropdownMenu(
             expanded         = expanded,
             onDismissRequest = { expanded = false }
         ) {
-            DropdownMenuItem(
-                text    = { Text("Vali kõik", style = MaterialTheme.typography.bodySmall) },
-                onClick = { onSelectAll(); expanded = false }
-            )
-            DropdownMenuItem(
-                text    = { Text("Eemalda kõik", style = MaterialTheme.typography.bodySmall) },
-                onClick = { onDeselectAll(); expanded = false }
-            )
-            HorizontalDivider()
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 320.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                DropdownMenuItem(
+                    text           = { Text("Vali kõik", style = MaterialTheme.typography.labelSmall) },
+                    onClick        = { onSelectAll(); expanded = false },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                )
+                DropdownMenuItem(
+                    text           = { Text("Eemalda kõik", style = MaterialTheme.typography.labelSmall) },
+                    onClick        = { onDeselectAll(); expanded = false },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                )
+                HorizontalDivider()
 
-            allIndicators.forEach { ind ->
-                val isSelected = ind.id in selectedIds
+                allIndicators.forEach { ind ->
+                    val isSelected = ind.id in selectedIds
+                    DropdownMenuItem(
+                        text = {
+                            Row(
+                                verticalAlignment     = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Checkbox(
+                                    checked         = isSelected,
+                                    onCheckedChange = null,
+                                    modifier        = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    "${ind.icon} ${ind.displayNameEt}",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        },
+                        onClick        = { onToggle(ind.id) },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                    )
+                }
+
+                HorizontalDivider()
                 DropdownMenuItem(
                     text = {
                         Row(
@@ -483,37 +516,17 @@ private fun IndicatorSelector(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Checkbox(
-                                checked         = isSelected,
+                                checked         = showSum,
                                 onCheckedChange = null,
-                                modifier        = Modifier.size(20.dp)
+                                modifier        = Modifier.size(18.dp)
                             )
-                            Text(
-                                "${ind.icon} ${ind.displayNameEt}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                            Text("∑ Kokku", style = MaterialTheme.typography.labelSmall)
                         }
                     },
-                    onClick = { onToggle(ind.id) }
+                    onClick        = { onToggleSum() },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 )
             }
-
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = {
-                    Row(
-                        verticalAlignment     = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Checkbox(
-                            checked         = showSum,
-                            onCheckedChange = null,
-                            modifier        = Modifier.size(20.dp)
-                        )
-                        Text("∑ Kokku", style = MaterialTheme.typography.bodySmall)
-                    }
-                },
-                onClick = { onToggleSum() }
-            )
         }
     }
 }
