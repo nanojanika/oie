@@ -248,23 +248,6 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                         verticalAlignment     = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        FilterChip(
-                            selected = true,
-                            onClick  = {},
-                            label    = {
-                                Text(
-                                    text     = uiState.selectedStation.nameEt,
-                                    style    = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            colors   = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
-                            ),
-                            modifier = Modifier.weight(0.75f)
-                        )
                         InputChip(
                             selected    = true,
                             onClick     = { showStartDialog = true },
@@ -367,7 +350,8 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                         modifier              = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment     = Alignment.CenterVertically
                     ) {
                         OieStation.entries.forEach { station ->
                             FilterChip(
@@ -382,14 +366,12 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                                 )
                             )
                         }
-                    }
-
-                    Row(
-                        modifier              = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                        Box(
+                            modifier = Modifier
+                                .height(24.dp)
+                                .width(1.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant)
+                        )
                         DateRangePreset.values().forEach { preset ->
                             val (ps, pe) = presetToIsoRange(preset)
                             FilterChip(

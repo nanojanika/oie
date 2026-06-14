@@ -583,7 +583,13 @@ fun SettingsSectionContent(
                                 )
                             }
                             OutlinedButton(
-                                onClick  = { syncViewModel.signOut() },
+                                onClick  = {
+                                    if (isGuestSession) {
+                                        syncViewModel.signOut()
+                                    } else {
+                                        authViewModel.unlinkGoogleAccount()
+                                    }
+                                },
                                 colors   = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.error
                                 )
@@ -629,7 +635,7 @@ fun SettingsSectionContent(
                         )
                         Spacer(Modifier.height(4.dp))
                         Button(
-                            onClick  = { authViewModel.signInWithGoogle(context, GOOGLE_WEB_CLIENT_ID) },
+                            onClick  = { authViewModel.linkGoogleAccount(context, GOOGLE_WEB_CLIENT_ID) },
                             modifier = Modifier.fillMaxWidth(),
                             enabled  = isFirebase && authState !is AuthViewModel.AuthState.Loading
                         ) {
