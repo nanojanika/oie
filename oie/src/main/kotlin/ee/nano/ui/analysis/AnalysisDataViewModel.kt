@@ -203,7 +203,7 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
             val state = _uiState.value
             _uiState.value = state.copy(isLoading = true, errorMessage = null)
             try {
-                val range        = "${isoToApiDate(state.startDate)},${isoToApiDate(state.endDate)}"
+                val range        = "${DateUtils.isoToApiFormat(state.startDate)},${DateUtils.isoToApiFormat(state.endDate)}"
                 val indicatorStr = state.selectedIndicatorIds.sorted().joinToString(",")
 
                 val measurements = if (state.selectedIndicatorIds.isEmpty()) {
@@ -323,7 +323,7 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
 
         val allDates = byDate.keys.sorted()
         allDates.forEach { date ->
-            sb.append(isoToDisplayDate(date))
+            sb.append(DateUtils.isoToDisplay(date))
             selectedIndicators.forEach { ind ->
                 val v = byDate[date]?.get(ind.id) ?: 0f
                 sb.append(",").append(if (v == 0f) "" else "%.0f".format(v))
@@ -344,12 +344,6 @@ class AnalysisDataViewModel(application: Application) : AndroidViewModel(applica
         return sb.toString()
     }
 
-    private fun isoToApiDate(iso: String): String {
-        val parts = iso.split("-")
-        return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
-    }
-
-    private fun isoToDisplayDate(iso: String): String = isoToApiDate(iso)
 }
 
 private fun defaultEndIso(): String {

@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
@@ -74,7 +73,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -91,15 +89,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -109,7 +103,14 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
     val context = LocalContext.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isTablet = rememberIsActualTablet()
-    var filtersExpanded by rememberSaveable { mutableStateOf(isTablet && !isLandscape) }
+
+    var showStartDialog by remember { mutableStateOf(false) }
+    var showEndDialog   by remember { mutableStateOf(false) }
+
+    val activePreset: DateRangePreset? = DateRangePreset.values().firstOrNull { preset ->
+        val (ps, pe) = presetToIsoRange(preset)
+        ps == uiState.startDate && pe == uiState.endDate
+    }
 
     LaunchedEffect(Unit) {
         viewModel.csvExportEvent.collect { csv ->
@@ -141,118 +142,235 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
             enter   = expandVertically() + fadeIn(),
             exit    = shrinkVertically() + fadeOut()
         ) {
-        Column(
-            modifier            = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = if (isLandscape) 8.dp else 16.dp, vertical = if (isLandscape) 2.dp else 4.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
-        ) {
-            Row(
-                modifier          = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            Column(
+                modifier            = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = if (isLandscape) 8.dp else 16.dp,
+                        vertical   = if (isLandscape) 2.dp else 4.dp
+                    ),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                InputChip(
-                    selected    = filtersExpanded,
-                    onClick     = { filtersExpanded = !filtersExpanded },
-                    label       = {
-                        Text(
-                            text     = "${uiState.selectedStation.nameEt}  •  " +
-                                       "${isoToShortDisplay(uiState.startDate)} – ${isoToShortDisplay(uiState.endDate)}",
-                            style    = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    leadingIcon  = {
-                        Icon(Icons.Filled.Tune, null, Modifier.size(14.dp))
-                    },
-                    trailingIcon = {
-                        Icon(
-                            imageVector        = if (filtersExpanded) Icons.Filled.ExpandLess
-                                                 else Icons.Filled.ExpandMore,
-                            contentDescription = if (filtersExpanded) "Peida filtrid"
-                                                 else "Näita filtreid",
-                            modifier           = Modifier.size(14.dp)
-                        )
-                    },
-                    modifier    = Modifier.weight(1f)
-                )
-
-                SingleChoiceSegmentedButtonRow {
-                    SegmentedButton(
-                        selected = uiState.viewMode == AnalysisViewMode.GRAPH,
-                        onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
-                        shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                        icon     = {}
-                    ) {
-                        Icon(Icons.Filled.ShowChart, "Graafik", Modifier.size(16.dp))
-                    }
-                    SegmentedButton(
-                        selected = uiState.viewMode == AnalysisViewMode.TABLE,
-                        onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
-                        shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                        icon     = {}
-                    ) {
-                        Icon(Icons.Filled.BarChart, "Tabel", Modifier.size(16.dp))
-                    }
-                }
-
-                Row(
-                    verticalAlignment     = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Icon(
-                        imageVector        = Icons.Filled.Favorite,
-                        contentDescription = "Sümptomid",
-                        modifier           = Modifier.size(14.dp),
-                        tint               = if (uiState.showSymptoms)
-                                                 MaterialTheme.colorScheme.primary
-                                             else
-                                                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                    )
-                    Switch(
-                        checked         = uiState.showSymptoms,
-                        onCheckedChange = { viewModel.toggleShowSymptoms() }
-                    )
-                }
-
-                Row(
-                    verticalAlignment     = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text     = "💊",
-                        fontSize = 12.sp,
-                        color    = if (uiState.showMedications) Color.Unspecified
-                                   else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                    )
-                    Switch(
-                        checked         = uiState.showMedications,
-                        onCheckedChange = { viewModel.toggleShowMedications() }
-                    )
-                }
-
-                if (isLandscape) {
-                    IconButton(onClick = { viewModel.exportCsv() }) {
-                        Icon(
-                            imageVector        = Icons.Filled.Download,
-                            contentDescription = "Ekspordi CSV",
-                            modifier           = Modifier.size(20.dp),
-                            tint               = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
-
-            if (!isLandscape || filtersExpanded) {
-                Row(
-                    modifier          = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                if (isLandscape && !isTablet) {
                     Row(
                         modifier              = Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        verticalAlignment     = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text      = uiState.selectedStation.nameEt,
+                            style     = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                        )
+                        InputChip(
+                            selected    = true,
+                            onClick     = { showStartDialog = true },
+                            label       = {
+                                Text(
+                                    DateUtils.isoToDisplay(uiState.startDate),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            },
+                            leadingIcon = { Icon(Icons.Filled.DateRange, null, Modifier.size(12.dp)) }
+                        )
+                        Text(
+                            "–",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        )
+                        InputChip(
+                            selected    = true,
+                            onClick     = { showEndDialog = true },
+                            label       = {
+                                Text(
+                                    DateUtils.isoToDisplay(uiState.endDate),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            },
+                            leadingIcon = { Icon(Icons.Filled.DateRange, null, Modifier.size(12.dp)) }
+                        )
+                        SingleChoiceSegmentedButtonRow {
+                            SegmentedButton(
+                                selected = uiState.viewMode == AnalysisViewMode.GRAPH,
+                                onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
+                                shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                                icon     = {}
+                            ) { Icon(Icons.Filled.ShowChart, "Graafik", Modifier.size(16.dp)) }
+                            SegmentedButton(
+                                selected = uiState.viewMode == AnalysisViewMode.TABLE,
+                                onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
+                                shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                                icon     = {}
+                            ) { Icon(Icons.Filled.BarChart, "Tabel", Modifier.size(16.dp)) }
+                        }
+                        Icon(
+                            imageVector        = Icons.Filled.Favorite,
+                            contentDescription = "Sümptomid",
+                            modifier           = Modifier.size(14.dp),
+                            tint               = if (uiState.showSymptoms)
+                                                     MaterialTheme.colorScheme.primary
+                                                 else
+                                                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                        )
+                        Switch(
+                            checked         = uiState.showSymptoms,
+                            onCheckedChange = { viewModel.toggleShowSymptoms() }
+                        )
+                        Text(
+                            text  = "💊",
+                            fontSize = 12.sp,
+                            color = if (uiState.showMedications) Color.Unspecified
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                        )
+                        Switch(
+                            checked         = uiState.showMedications,
+                            onCheckedChange = { viewModel.toggleShowMedications() }
+                        )
+                        IndicatorSelector(
+                            selectedIds   = uiState.selectedIndicatorIds,
+                            onToggle      = { viewModel.toggleIndicator(it) },
+                            onSelectAll   = { viewModel.selectAllIndicators() },
+                            onDeselectAll = { viewModel.deselectAllIndicators() },
+                            showSum       = uiState.showSumSeries,
+                            onToggleSum   = { viewModel.toggleShowSum() }
+                        )
+                        IconButton(onClick = { viewModel.exportCsv() }) {
+                            Icon(
+                                imageVector        = Icons.Filled.Download,
+                                contentDescription = "Ekspordi CSV",
+                                modifier           = Modifier.size(20.dp),
+                                tint               = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                } else {
+
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        verticalAlignment     = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FilterChip(
+                            selected = true,
+                            onClick  = {},
+                            label    = {
+                                Text(
+                                    text     = uiState.selectedStation.nameEt,
+                                    style    = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            colors   = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
+                            ),
+                            modifier = Modifier.weight(0.75f)
+                        )
+                        InputChip(
+                            selected    = true,
+                            onClick     = { showStartDialog = true },
+                            label       = {
+                                Text(
+                                    DateUtils.isoToDisplay(uiState.startDate),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Filled.DateRange, "Alguskuupäev", Modifier.size(14.dp))
+                            },
+                            modifier    = Modifier.weight(1f)
+                        )
+                        Text(
+                            text  = "–",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        )
+                        InputChip(
+                            selected    = true,
+                            onClick     = { showEndDialog = true },
+                            label       = {
+                                Text(
+                                    DateUtils.isoToDisplay(uiState.endDate),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Filled.DateRange, "Lõppkuupäev", Modifier.size(14.dp))
+                            },
+                            modifier    = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        verticalAlignment     = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        SingleChoiceSegmentedButtonRow {
+                            SegmentedButton(
+                                selected = uiState.viewMode == AnalysisViewMode.GRAPH,
+                                onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
+                                shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                                icon     = {}
+                            ) { Icon(Icons.Filled.ShowChart, "Graafik", Modifier.size(16.dp)) }
+                            SegmentedButton(
+                                selected = uiState.viewMode == AnalysisViewMode.TABLE,
+                                onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
+                                shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                                icon     = {}
+                            ) { Icon(Icons.Filled.BarChart, "Tabel", Modifier.size(16.dp)) }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Row(
+                            verticalAlignment     = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector        = Icons.Filled.Favorite,
+                                contentDescription = "Sümptomid",
+                                modifier           = Modifier.size(14.dp),
+                                tint               = if (uiState.showSymptoms)
+                                                         MaterialTheme.colorScheme.primary
+                                                     else
+                                                         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                            )
+                            Switch(
+                                checked         = uiState.showSymptoms,
+                                onCheckedChange = { viewModel.toggleShowSymptoms() }
+                            )
+                        }
+                        Row(
+                            verticalAlignment     = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text     = "💊",
+                                fontSize = 12.sp,
+                                color    = if (uiState.showMedications) Color.Unspecified
+                                           else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                            )
+                            Switch(
+                                checked         = uiState.showMedications,
+                                onCheckedChange = { viewModel.toggleShowMedications() }
+                            )
+                        }
+                        IndicatorSelector(
+                            selectedIds   = uiState.selectedIndicatorIds,
+                            onToggle      = { viewModel.toggleIndicator(it) },
+                            onSelectAll   = { viewModel.selectAllIndicators() },
+                            onDeselectAll = { viewModel.deselectAllIndicators() },
+                            showSum       = uiState.showSumSeries,
+                            onToggleSum   = { viewModel.toggleShowSum() }
+                        )
+                    }
+
+                    Row(
+                        modifier              = Modifier
+                            .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -261,10 +379,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                                 selected = station == uiState.selectedStation,
                                 onClick  = { viewModel.setStation(station) },
                                 label    = {
-                                    Text(
-                                        station.nameEt,
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
+                                    Text(station.nameEt, style = MaterialTheme.typography.labelSmall)
                                 },
                                 colors   = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -273,39 +388,30 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                             )
                         }
                     }
-                    Spacer(Modifier.width(6.dp))
-                    IndicatorSelector(
-                        selectedIds   = uiState.selectedIndicatorIds,
-                        onToggle      = { viewModel.toggleIndicator(it) },
-                        onSelectAll   = { viewModel.selectAllIndicators() },
-                        onDeselectAll = { viewModel.deselectAllIndicators() },
-                        showSum       = uiState.showSumSeries,
-                        onToggleSum   = { viewModel.toggleShowSum() }
-                    )
+
+                    Row(
+                        modifier              = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        DateRangePreset.values().forEach { preset ->
+                            val (ps, pe) = presetToIsoRange(preset)
+                            FilterChip(
+                                selected = preset == activePreset,
+                                onClick  = { viewModel.setDateRange(ps, pe) },
+                                label    = {
+                                    Text(preset.labelEt, style = MaterialTheme.typography.labelSmall)
+                                },
+                                colors   = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            )
+                        }
+                    }
                 }
             }
-
-            AnimatedVisibility(
-                visible = filtersExpanded,
-                enter   = expandVertically() + fadeIn(),
-                exit    = shrinkVertically() + fadeOut()
-            ) {
-                Column(
-                    modifier            = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    DatePresetAndRangeRow(
-                        startDate       = uiState.startDate,
-                        endDate         = uiState.endDate,
-                        onRangeSelected = { s, e -> viewModel.setDateRange(s, e) }
-                    )
-
-
-                }
-            }
-        }
         }
 
         Box(
@@ -332,140 +438,24 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
             )
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun StationSelector(
-    selected: OieStation,
-    onSelect: (OieStation) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        OieStation.entries.forEach { station ->
-            FilterChip(
-                selected = station == selected,
-                onClick  = { onSelect(station) },
-                label    = { Text(station.nameEt, style = MaterialTheme.typography.labelMedium) },
-                colors   = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DatePresetAndRangeRow(
-    startDate:       String,
-    endDate:         String,
-    onRangeSelected: (String, String) -> Unit
-) {
-    var showStartDialog by remember { mutableStateOf(false) }
-    var showEndDialog   by remember { mutableStateOf(false) }
-
-    val activePreset: DateRangePreset? = DateRangePreset.values().firstOrNull { preset ->
-        val (ps, pe) = presetToIsoRange(preset)
-        ps == startDate && pe == endDate
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier              = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            DateRangePreset.values().forEach { preset ->
-                FilterChip(
-                    selected = preset == activePreset,
-                    onClick  = {
-                        val (ps, pe) = presetToIsoRange(preset)
-                        onRangeSelected(ps, pe)
-                    },
-                    label    = { Text(preset.labelEt, style = MaterialTheme.typography.labelSmall) },
-                    colors   = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                )
-            }
-        }
-
-        Row(
-            modifier              = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment     = Alignment.CenterVertically
-        ) {
-            InputChip(
-                selected    = true,
-                onClick     = { showStartDialog = true },
-                label       = {
-                    Text(
-                        text  = isoToDisplay(startDate),
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector        = Icons.Filled.DateRange,
-                        contentDescription = "Alguskuupäev",
-                        modifier           = Modifier.size(14.dp)
-                    )
-                },
-                modifier    = Modifier.weight(1f)
-            )
-            Text(
-                text  = "–",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-            )
-            InputChip(
-                selected    = true,
-                onClick     = { showEndDialog = true },
-                label       = {
-                    Text(
-                        text  = isoToDisplay(endDate),
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector        = Icons.Filled.DateRange,
-                        contentDescription = "Lõppkuupäev",
-                        modifier           = Modifier.size(14.dp)
-                    )
-                },
-                modifier    = Modifier.weight(1f)
-            )
-        }
-    }
 
     if (showStartDialog) {
         DateInputDialog(
             title      = "Alguskuupäev",
-            initialIso = startDate,
-            onConfirm  = { newStart -> onRangeSelected(newStart, endDate) },
+            initialIso = uiState.startDate,
+            onConfirm  = { newStart -> viewModel.setDateRange(newStart, uiState.endDate) },
             onDismiss  = { showStartDialog = false }
         )
     }
     if (showEndDialog) {
         DateInputDialog(
             title      = "Lõppkuupäev",
-            initialIso = endDate,
-            onConfirm  = { newEnd -> onRangeSelected(startDate, newEnd) },
+            initialIso = uiState.endDate,
+            onConfirm  = { newEnd -> viewModel.setDateRange(uiState.startDate, newEnd) },
             onDismiss  = { showEndDialog = false }
         )
     }
 }
-
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -546,74 +536,6 @@ private fun IndicatorSelector(
                     }
                 },
                 onClick = { onToggleSum() }
-            )
-        }
-    }
-}
-
-@Composable
-private fun ViewModeRow(
-    viewMode:        AnalysisViewMode,
-    showSymptoms:    Boolean,
-    onModeChange:    (AnalysisViewMode) -> Unit,
-    onSymptomToggle: () -> Unit
-) {
-    Row(
-        modifier              = Modifier.fillMaxWidth(),
-        verticalAlignment     = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            IconButton(
-                onClick  = { onModeChange(AnalysisViewMode.GRAPH) },
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(
-                        if (viewMode == AnalysisViewMode.GRAPH)
-                            MaterialTheme.colorScheme.primaryContainer
-                        else Color.Transparent
-                    )
-            ) {
-                Icon(
-                    imageVector        = Icons.Filled.ShowChart,
-                    contentDescription = "Graafik",
-                    tint = if (viewMode == AnalysisViewMode.GRAPH)
-                               MaterialTheme.colorScheme.onPrimaryContainer
-                           else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                )
-            }
-            IconButton(
-                onClick  = { onModeChange(AnalysisViewMode.TABLE) },
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(
-                        if (viewMode == AnalysisViewMode.TABLE)
-                            MaterialTheme.colorScheme.primaryContainer
-                        else Color.Transparent
-                    )
-            ) {
-                Icon(
-                    imageVector        = Icons.Filled.BarChart,
-                    contentDescription = "Tabel",
-                    tint = if (viewMode == AnalysisViewMode.TABLE)
-                               MaterialTheme.colorScheme.onPrimaryContainer
-                           else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                )
-            }
-        }
-
-        Row(
-            verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text  = "Sümptomid",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-            )
-            Switch(
-                checked         = showSymptoms,
-                onCheckedChange = { onSymptomToggle() }
             )
         }
     }
@@ -879,7 +801,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 StickyCell(
-                    text     = isoToDisplay(date),
+                    text     = DateUtils.isoToDisplay(date),
                     width    = dateColWidth,
                     fontSize = cellFontSize,
                     padding  = cellPadding
@@ -1038,23 +960,6 @@ private fun ActionBar(
             Text("CSV", style = MaterialTheme.typography.labelMedium)
         }
     }
-}
-
-private fun isoToDisplay(iso: String): String {
-    val parts = iso.split("-")
-    return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
-}
-
-private fun displayToIso(display: String): String? {
-    val parts = display.split(".")
-    if (parts.size != 3) return null
-    val day   = parts[0].toIntOrNull() ?: return null
-    val month = parts[1].toIntOrNull() ?: return null
-    val year  = parts[2].toIntOrNull() ?: return null
-    if (day < 1 || day > 31) return null
-    if (month < 1 || month > 12) return null
-    if (year < 2000 || year > 2100) return null
-    return "%04d-%02d-%02d".format(year, month, day)
 }
 
 private fun presetToIsoRange(preset: DateRangePreset): Pair<String, String> {

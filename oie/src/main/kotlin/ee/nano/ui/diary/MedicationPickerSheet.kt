@@ -104,23 +104,6 @@ private fun isoToLocalDisplay(iso: String): String {
     return "${parts[2].trimStart('0')}. $month ${parts[0]}"
 }
 
-private fun isoToEstonianDate(iso: String): String {
-    val parts = iso.split("-")
-    return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
-}
-
-private fun estonianDateToIso(display: String): String? {
-    val parts = display.split(".")
-    if (parts.size != 3) return null
-    val day   = parts[0].toIntOrNull() ?: return null
-    val month = parts[1].toIntOrNull() ?: return null
-    val year  = parts[2].toIntOrNull() ?: return null
-    if (day < 1 || day > 31) return null
-    if (month < 1 || month > 12) return null
-    if (year < 2000 || year > 2100) return null
-    return "%04d-%02d-%02d".format(year, month, day)
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MedicationPickerSheet(
@@ -136,9 +119,9 @@ fun MedicationPickerSheet(
         mutableStateOf(initialEntry?.medicationId ?: medications.firstOrNull()?.id ?: 0L)
     }
     var startDate by rememberSaveable {
-        mutableStateOf(isoToEstonianDate(initialEntry?.startDate ?: initialDate ?: todayIso()))
+        mutableStateOf(DateUtils.isoToDisplay(initialEntry?.startDate ?: initialDate ?: todayIso()))
     }
-    var endDate by rememberSaveable { mutableStateOf(initialEntry?.endDate?.let { isoToEstonianDate(it) }) }
+    var endDate by rememberSaveable { mutableStateOf(initialEntry?.endDate?.let { DateUtils.isoToDisplay(it) }) }
     var status  by rememberSaveable(
         saver = Saver(
             save    = { state: MutableState<MedicationStatus> -> state.value.name },
@@ -201,10 +184,10 @@ fun MedicationPickerSheet(
     if (showStartDatePicker) {
         DateInputDialog(
             title      = "Alguskuupäev",
-            initialIso = estonianDateToIso(startDate) ?: todayIso(),
+            initialIso = DateUtils.displayToIso(startDate) ?: todayIso(),
             onConfirm  = { iso ->
-                startDate = isoToEstonianDate(iso)
-                if (isSingleDay) endDate = isoToEstonianDate(iso)
+                startDate = DateUtils.isoToDisplay(iso)
+                if (isSingleDay) endDate = DateUtils.isoToDisplay(iso)
             },
             onDismiss  = { showStartDatePicker = false }
         )
@@ -212,8 +195,8 @@ fun MedicationPickerSheet(
     if (showEndDatePicker) {
         DateInputDialog(
             title      = "Lõppkuupäev",
-            initialIso = endDate?.let { estonianDateToIso(it) } ?: todayIso(),
-            onConfirm  = { iso -> endDate = isoToEstonianDate(iso) },
+            initialIso = endDate?.let { DateUtils.displayToIso(it) } ?: todayIso(),
+            onConfirm  = { iso -> endDate = DateUtils.isoToDisplay(iso) },
             onDismiss  = { showEndDatePicker = false }
         )
     }
@@ -221,8 +204,8 @@ fun MedicationPickerSheet(
     if (showConfirmDelete && initialEntry != null && onDelete != null) {
         val deleteRecord    = medications.firstOrNull { it.id == initialEntry.medicationId }
         val deleteDateRange = buildString {
-            append(isoToEstonianDate(initialEntry.startDate))
-            if (initialEntry.endDate != null) append(" – ${isoToEstonianDate(initialEntry.endDate)}")
+            append(DateUtils.isoToDisplay(initialEntry.startDate))
+            if (initialEntry.endDate != null) append(" – ${DateUtils.isoToDisplay(initialEntry.endDate)}")
         }
         AlertDialog(
             onDismissRequest = { showConfirmDelete = false },
@@ -358,7 +341,7 @@ fun MedicationPickerSheet(
                                 isSingleDay = on
                                 if (on) {
                                     endDate = startDate
-                                    val isoStart = estonianDateToIso(startDate) ?: ""
+                                    val isoStart = DateUtils.displayToIso(startDate) ?: ""
                                     status = when {
                                         isoStart < todayIso() -> MedicationStatus.COMPLETED
                                         isoStart > todayIso() -> MedicationStatus.PLANNED
@@ -388,12 +371,12 @@ fun MedicationPickerSheet(
                             }
                         },
                         supportingText = if (startDate.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}"))) {
-                            { Text(
-                                estonianDateToIso(startDate)?.let { isoToLocalDisplay(it) } ?: startDate,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                            ) }
-                        } else null
+                             { Text(
+                                 DateUtils.displayToIso(startDate)?.let { isoToLocalDisplay(it) } ?: startDate,
+                                 style = MaterialTheme.typography.labelSmall,
+                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                             ) }
+                         } else null
                     )
 
                     if (!isSingleDay) {
@@ -411,12 +394,12 @@ fun MedicationPickerSheet(
                                 }
                             },
                             supportingText = if (endDate?.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}")) == true) {
-                                { Text(
-                                    endDate?.let { estonianDateToIso(it)?.let { iso -> isoToLocalDisplay(iso) } } ?: "",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                                ) }
-                            } else null
+                                 { Text(
+                                     endDate?.let { DateUtils.displayToIso(it)?.let { iso -> isoToLocalDisplay(iso) } } ?: "",
+                                     style = MaterialTheme.typography.labelSmall,
+                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                                 ) }
+                             } else null
                         )
                     }
 
@@ -581,10 +564,10 @@ fun MedicationPickerSheet(
                         Spacer(Modifier.weight(1f))
                         Button(
                             onClick = {
-                                val isoStart = estonianDateToIso(startDate)
+                                val isoStart = DateUtils.displayToIso(startDate)
                                 if (selectedMedicationId != 0L && isoStart != null) {
                                     val isoEnd = if (isSingleDay) isoStart
-                                                 else endDate?.let { estonianDateToIso(it) }
+                                                 else endDate?.let { DateUtils.displayToIso(it) }
                                     val entry = MedicationEntry(
                                         id                   = initialEntry?.id ?: 0L,
                                         medicationId         = selectedMedicationId,

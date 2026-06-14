@@ -51,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -74,6 +75,13 @@ fun DateInputDialog(
     val localizedConfig = remember(currentConfig, lang) {
         Configuration(currentConfig).also { it.setLocale(pickerLocale) }
     }
+    val context = LocalContext.current
+    val localizedContext = remember(context, pickerLocale) {
+        val config = android.content.res.Configuration(context.resources.configuration).also {
+            it.setLocale(pickerLocale)
+        }
+        context.createConfigurationContext(config)
+    }
     val datePickerState = remember(lang) {
         DatePickerState(
             locale                    = pickerLocale,
@@ -81,7 +89,10 @@ fun DateInputDialog(
             initialDisplayMode        = if (isLandscape) DisplayMode.Input else DisplayMode.Picker
         )
     }
-    CompositionLocalProvider(LocalConfiguration provides localizedConfig) {
+    CompositionLocalProvider(
+        LocalConfiguration provides localizedConfig,
+        LocalContext provides localizedContext
+    ) {
         DatePickerDialog(
             onDismissRequest = onDismiss,
             confirmButton    = {
