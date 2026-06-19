@@ -218,6 +218,12 @@ interface DiaryDao {
     @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' AND target_uid = :targetUid ORDER BY start_date ASC")
     suspend fun getActiveMedicationEntriesTarget(targetUid: String): List<MedicationEntry>
 
+    @Query("SELECT * FROM medication_entries WHERE target_uid IS NULL ORDER BY start_date ASC")
+    suspend fun getAllMedicationEntriesOwn(): List<MedicationEntry>
+
+    @Query("SELECT * FROM medication_entries WHERE target_uid = :targetUid ORDER BY start_date ASC")
+    suspend fun getAllMedicationEntriesTarget(targetUid: String): List<MedicationEntry>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long
 
