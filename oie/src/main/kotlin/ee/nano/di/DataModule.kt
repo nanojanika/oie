@@ -2,7 +2,6 @@ package ee.nano.di
 
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import ee.nano.data.local.DiaryDatabase
-import ee.nano.data.remote.OhuseireDns
 import ee.nano.data.remote.OieApiService
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -25,7 +24,6 @@ val dataModule = module {
 
     single {
         OkHttpClient.Builder()
-            .dns(OhuseireDns())
             .addInterceptor(get<HttpLoggingInterceptor>())
             .build()
     }
