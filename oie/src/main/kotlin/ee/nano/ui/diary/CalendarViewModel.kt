@@ -93,6 +93,9 @@ class CalendarViewModel(
     private val _activeMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
     val activeMedicationEntries: StateFlow<List<MedicationEntry>> = _activeMedicationEntries
 
+    private val _allMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
+    val allMedicationEntries: StateFlow<List<MedicationEntry>> = _allMedicationEntries
+
     private val _takenEntryIdsToday = MutableStateFlow<Set<Long>>(emptySet())
     val takenEntryIdsToday: StateFlow<Set<Long>> = _takenEntryIdsToday
 
@@ -234,6 +237,7 @@ class CalendarViewModel(
             onMedicationEntryInserted?.invoke(entryWithId)
             loadCalendar()
             refreshActiveMedicationEntries()
+            refreshAllMedicationEntries()
         }
     }
 
@@ -248,6 +252,7 @@ class CalendarViewModel(
             onMedicationEntryUpdated?.invoke(entry)
             loadCalendar()
             refreshActiveMedicationEntries()
+            refreshAllMedicationEntries()
         }
     }
 
@@ -258,6 +263,7 @@ class CalendarViewModel(
             onMedicationEntryDeleted?.invoke(entry.id, entry.targetUid)
             loadCalendar()
             refreshActiveMedicationEntries()
+            refreshAllMedicationEntries()
         }
     }
 
@@ -267,6 +273,7 @@ class CalendarViewModel(
             MedicationReminderScheduler.cancelReminder(application, id)
             loadCalendar()
             refreshActiveMedicationEntries()
+            refreshAllMedicationEntries()
         }
     }
 
@@ -294,6 +301,7 @@ class CalendarViewModel(
             onMedicationRecordDeleted?.invoke(record.id)
             loadCalendar()
             refreshActiveMedicationEntries()
+            refreshAllMedicationEntries()
         }
     }
 
@@ -397,6 +405,7 @@ class CalendarViewModel(
                 }
                 loadCalendar()
                 refreshActiveMedicationEntries()
+                refreshAllMedicationEntries()
             } catch (e: Exception) {
                 android.util.Log.w("CalendarViewModel", "adoptRemoteMedicationEntry failed: ${e.message}")
             }
@@ -433,6 +442,16 @@ class CalendarViewModel(
             }
         } catch (_: Exception) { emptyList() }
         refreshTakenToday()
+    }
+
+    private suspend fun refreshAllMedicationEntries() {
+        _allMedicationEntries.value = try {
+            if (_activeTargetUid != null) {
+                dao.getAllMedicationEntriesTarget(_activeTargetUid!!)
+            } else {
+                dao.getAllMedicationEntriesOwn()
+            }
+        } catch (_: Exception) { emptyList() }
     }
 
     fun insertQuickMark(date: String, timeSlot: TimeSlot, hour: Int?, icon: String) {
@@ -584,6 +603,7 @@ class CalendarViewModel(
                 medicationEntries = emptyList()
                 medicationRecords = emptyMap()
                 _activeMedicationEntries.value = emptyList()
+                _allMedicationEntries.value    = emptyList()
             } else {
                 datesWithEntries = dao.getDatesWithEntries(cacheKey).toSet()
 
@@ -616,6 +636,14 @@ class CalendarViewModel(
                         dao.getActiveMedicationEntriesTarget(_activeTargetUid!!)
                     } else {
                         dao.getActiveMedicationEntriesOwn()
+                    }
+                } catch (_: Exception) { emptyList() }
+
+                _allMedicationEntries.value = try {
+                    if (_activeTargetUid != null) {
+                        dao.getAllMedicationEntriesTarget(_activeTargetUid!!)
+                    } else {
+                        dao.getAllMedicationEntriesOwn()
                     }
                 } catch (_: Exception) { emptyList() }
             }

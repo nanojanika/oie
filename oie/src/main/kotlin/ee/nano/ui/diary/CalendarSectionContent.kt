@@ -529,7 +529,7 @@ fun CalendarSectionContent(
                     }
 
                     val allMedications          by viewModel.allMedications.collectAsState()
-                    val activeMedicationEntries by viewModel.activeMedicationEntries.collectAsState()
+                    val allMedicationEntries    by viewModel.allMedicationEntries.collectAsState()
                     val takenEntryIdsToday      by viewModel.takenEntryIdsToday.collectAsState()
                     var showMedicationPicker    by rememberSaveable { mutableStateOf(false) }
                     var editingEntryId          by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -547,10 +547,10 @@ fun CalendarSectionContent(
                         )
                     }
 
-                    val localEntryIds    = activeMedicationEntries.map { it.id }.toSet()
+                    val localEntryIds    = allMedicationEntries.map { it.id }.toSet()
                     val localRecordIds   = allMedications.map { it.id }.toSet()
                     val localRecordNames = allMedications.map { it.name }.toSet()
-                    val effectiveLocalEntryIds    = if (showOwnData) localEntryIds else emptySet()
+                    val effectiveLocalEntryIds    = if (showOwnData || activeTargetUid != null) localEntryIds else emptySet()
                     val effectiveLocalRecordIds   = if (showOwnData) localRecordIds else emptySet()
                     val effectiveLocalRecordNames = if (showOwnData) localRecordNames else emptySet()
                     val extraRemoteEntries = remoteOwnMedicationEntries.filter { it.id !in effectiveLocalEntryIds }
@@ -564,10 +564,12 @@ fun CalendarSectionContent(
                     val extraChildRecords = childMedicationRecords.filter {
                         it.id !in allKnownRecordIds && it.name !in allKnownRecordNames
                     }
-                    val mergedEntries: List<MedicationEntry> = if (showOwnData) {
-                        activeMedicationEntries + extraRemoteEntries + extraChildEntries
-                    } else {
-                        extraRemoteEntries + extraChildEntries
+                    val mergedEntries: List<MedicationEntry> = when {
+                        activeTargetUid != null -> {
+                            allMedicationEntries + extraRemoteEntries + extraChildEntries
+                        }
+                        showOwnData -> allMedicationEntries + extraRemoteEntries + extraChildEntries
+                        else -> extraRemoteEntries + extraChildEntries
                     }
                     val mergedMedications: List<MedicationRecord> =
                         allMedications + extraRemoteRecords + extraChildRecords
