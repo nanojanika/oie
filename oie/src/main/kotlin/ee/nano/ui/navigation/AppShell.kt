@@ -58,7 +58,7 @@ fun AppShell(forceOieTab: Boolean = false) {
     val authVm:         AuthViewModel           = koinViewModel()
 
     val authState      by authVm.authState.collectAsState()
-    val isGuestSession by syncVm.isGuestSession.collectAsState()
+    val isGuestSession by authVm.isGuestSession.collectAsState()
 
     LaunchedEffect(authState) {
         when (val state = authState) {

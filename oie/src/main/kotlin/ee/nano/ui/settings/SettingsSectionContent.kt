@@ -584,6 +584,7 @@ fun SettingsSectionContent(
                             }
                             OutlinedButton(
                                 onClick  = {
+                                    authViewModel.clearGoogleCredentials(context)
                                     if (isGuestSession) {
                                         syncViewModel.signOut()
                                     } else {

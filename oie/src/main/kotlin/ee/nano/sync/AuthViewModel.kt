@@ -4,6 +4,7 @@ import ee.nano.data.local.UserProfileStore
 
 import android.content.Context
 import android.util.Log
+import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -281,6 +282,17 @@ class AuthViewModel(
                 _authState.value = AuthState.Error(
                     "Google konto lahutamine ebaõnnestus: ${e.message}"
                 )
+            }
+        }
+    }
+
+    fun clearGoogleCredentials(context: Context) {
+        viewModelScope.launch {
+            try {
+                val credentialManager = CredentialManager.create(context)
+                credentialManager.clearCredentialState(ClearCredentialStateRequest())
+            } catch (e: Exception) {
+                Log.d(TAG, "clearCredentialState failed (non-critical): ${e.message}")
             }
         }
     }
