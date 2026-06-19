@@ -518,6 +518,7 @@ fun CalendarSectionContent(
 
                             Spacer(Modifier.height(8.dp))
                             CalendarLegend()
+                            SymptomCatalogSection(viewModel = viewModel)
                         }
                     }
                 }
@@ -754,6 +755,7 @@ fun CalendarSectionContent(
                                                   )
                                              }
                                          }
+                                         MedicationCatalogSection(viewModel = viewModel)
                                          Spacer(Modifier.height(8.dp))
                                      }
                                  }
@@ -892,9 +894,6 @@ fun CalendarSectionContent(
                     }
                 }
 
-                DiarySubTab.CATALOG -> {
-                    CatalogTabContent(viewModel = viewModel)
-                }
             }
         }
     }
