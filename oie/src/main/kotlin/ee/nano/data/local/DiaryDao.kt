@@ -44,6 +44,21 @@ interface DiaryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSymptom(symptom: SymptomRecord): Long
 
+    @Update
+    suspend fun updateSymptom(record: SymptomRecord)
+
+    @Delete
+    suspend fun deleteSymptom(record: SymptomRecord)
+
+    @Transaction
+    suspend fun deleteSymptomWithJunctions(record: SymptomRecord) {
+        deleteDiarySymptomsBySymptomId(record.id)
+        deleteSymptom(record)
+    }
+
+    @Query("DELETE FROM diary_symptoms WHERE symptom_id = :symptomId")
+    suspend fun deleteDiarySymptomsBySymptomId(symptomId: Long)
+
     @Query("SELECT * FROM symptom_records ORDER BY is_custom ASC, name_et ASC")
     fun getAllSymptoms(): Flow<List<SymptomRecord>>
 

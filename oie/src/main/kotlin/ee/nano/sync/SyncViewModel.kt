@@ -255,6 +255,11 @@ class SyncViewModel(
         syncService.uploadMedicationRecord(uid, record)
     }
 
+    fun deleteMedicationRecordRemote(recordId: Long, targetUid: String? = null) {
+        val uid = targetUid ?: syncService.currentUid.value ?: return
+        syncService.deleteMedicationRecordRemote(uid, recordId)
+    }
+
     fun uploadMedicationTakenLog(log: MedicationTakenLog, targetUid: String? = null) {
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.uploadMedicationTakenLog(uid, log)
