@@ -13,15 +13,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -33,6 +28,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,28 +52,19 @@ import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun CatalogTabContent(
-    viewModel: CalendarViewModel
-) {
+internal fun MedicationCatalogSection(viewModel: CalendarViewModel) {
     val lang        = LocalAppLanguage.current
     val medications by viewModel.allMedications.collectAsState()
-    val symptoms    by viewModel.allSymptoms.collectAsState()
 
-    var showAddMedDialog       by rememberSaveable { mutableStateOf(false) }
-    var editingMedRecord       by remember { mutableStateOf<MedicationRecord?>(null) }
-    var deletingMedRecord      by remember { mutableStateOf<MedicationRecord?>(null) }
-
-    var showAddSymDialog       by rememberSaveable { mutableStateOf(false) }
-    var editingSymRecord       by remember { mutableStateOf<SymptomRecord?>(null) }
-    var deletingSymRecord      by remember { mutableStateOf<SymptomRecord?>(null) }
+    var showAddMedDialog  by rememberSaveable { mutableStateOf(false) }
+    var editingMedRecord  by remember { mutableStateOf<MedicationRecord?>(null) }
+    var deletingMedRecord by remember { mutableStateOf<MedicationRecord?>(null) }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier            = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        HorizontalDivider()
 
         Text(
             text       = AppStrings.get("catalog.medications_section", lang),
@@ -96,9 +83,9 @@ fun CatalogTabContent(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 medications.forEach { med ->
                     MedicationCatalogItem(
-                        record    = med,
-                        onEdit    = { editingMedRecord = med },
-                        onDelete  = { deletingMedRecord = med }
+                        record   = med,
+                        onEdit   = { editingMedRecord = med },
+                        onDelete = { deletingMedRecord = med }
                     )
                 }
             }
@@ -110,42 +97,6 @@ fun CatalogTabContent(
         ) {
             Text(AppStrings.get("catalog.add_medication", lang))
         }
-
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            text       = AppStrings.get("catalog.symptoms_section", lang),
-            style      = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
-        )
-
-        if (symptoms.isEmpty()) {
-            Text(
-                text  = AppStrings.get("catalog.no_symptoms", lang),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-            )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                symptoms.forEach { sym ->
-                    SymptomCatalogItem(
-                        record   = sym,
-                        onEdit   = { editingSymRecord = sym },
-                        onDelete = { deletingSymRecord = sym }
-                    )
-                }
-            }
-        }
-
-        OutlinedButton(
-            onClick  = { showAddSymDialog = true },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(AppStrings.get("catalog.add_symptom", lang))
-        }
-
-        Spacer(Modifier.height(16.dp))
     }
 
     if (showAddMedDialog) {
@@ -192,6 +143,56 @@ fun CatalogTabContent(
                 }
             }
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SymptomCatalogSection(viewModel: CalendarViewModel) {
+    val lang     = LocalAppLanguage.current
+    val symptoms by viewModel.allSymptoms.collectAsState()
+
+    var showAddSymDialog  by rememberSaveable { mutableStateOf(false) }
+    var editingSymRecord  by remember { mutableStateOf<SymptomRecord?>(null) }
+    var deletingSymRecord by remember { mutableStateOf<SymptomRecord?>(null) }
+
+    Column(
+        modifier            = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        HorizontalDivider()
+
+        Text(
+            text       = AppStrings.get("catalog.symptoms_section", lang),
+            style      = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
+        )
+
+        if (symptoms.isEmpty()) {
+            Text(
+                text  = AppStrings.get("catalog.no_symptoms", lang),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                symptoms.forEach { sym ->
+                    SymptomCatalogItem(
+                        record   = sym,
+                        onEdit   = { editingSymRecord = sym },
+                        onDelete = { deletingSymRecord = sym }
+                    )
+                }
+            }
+        }
+
+        OutlinedButton(
+            onClick  = { showAddSymDialog = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(AppStrings.get("catalog.add_symptom", lang))
+        }
     }
 
     if (showAddSymDialog) {
@@ -242,7 +243,7 @@ fun CatalogTabContent(
 }
 
 @Composable
-private fun MedicationCatalogItem(
+internal fun MedicationCatalogItem(
     record:   MedicationRecord,
     onEdit:   () -> Unit,
     onDelete: () -> Unit
@@ -325,7 +326,7 @@ private fun MedicationCatalogItem(
 }
 
 @Composable
-private fun SymptomCatalogItem(
+internal fun SymptomCatalogItem(
     record:   SymptomRecord,
     onEdit:   () -> Unit,
     onDelete: () -> Unit
@@ -392,7 +393,7 @@ private fun SymptomCatalogItem(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun MedicationCatalogEditDialog(
+internal fun MedicationCatalogEditDialog(
     initial:   MedicationRecord?,
     onSave:    (MedicationRecord) -> Unit,
     onDismiss: () -> Unit
@@ -487,7 +488,7 @@ private fun MedicationCatalogEditDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SymptomCatalogEditDialog(
+internal fun SymptomCatalogEditDialog(
     initial:   SymptomRecord?,
     onSave:    (nameEt: String, icon: String) -> Unit,
     onDismiss: () -> Unit
