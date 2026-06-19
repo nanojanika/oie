@@ -7,6 +7,8 @@ import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationStripAlpha
 import ee.nano.ui.theme.SeverityHigh
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
 
 import android.content.res.Configuration
 import androidx.compose.foundation.background
@@ -70,6 +72,7 @@ fun SymptomMarkCalendar(
     onChildLongPress:       ((String, String) -> Unit)? = null,
     onRemoteOwnMarkUpdate:  ((SymptomMark) -> Unit)?    = null
 ) {
+    val lang             = LocalAppLanguage.current
     val calendarState    by viewModel.calendarState.collectAsState()
     val localMarkedDates by viewModel.symptomMarkedDates.collectAsState()
     val localMarks       by viewModel.localSymptomMarks.collectAsState()
@@ -98,18 +101,18 @@ fun SymptomMarkCalendar(
         val isEditing = noteDialogExistingLocalMark != null || noteDialogExistingRemoteMark != null
         AlertDialog(
             onDismissRequest = { resetNoteDialog() },
-            title  = { Text(if (isEditing) "Muuda märkust" else "Sümptomi märkus") },
+            title  = { Text(if (isEditing) AppStrings.get("symmark.edit", lang) else AppStrings.get("calendar.symptom_day", lang)) },
             text   = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text  = if (isEditing) "Muuda selgitust:" else "Lisa lühike selgitus (vabatahtlik):",
+                        text  = if (isEditing) "${AppStrings.get("symmark.edit", lang)}:" else "${AppStrings.get("entry.notes_placeholder", lang)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                     )
                     OutlinedTextField(
                         value         = noteDialogText,
                         onValueChange = { noteDialogText = it.take(120) },
-                        placeholder   = { Text("nt. ninakinnisus, silmade sügelus…") },
+                        placeholder   = { Text(AppStrings.get("entry.notes_placeholder", lang)) },
                         singleLine    = false,
                         maxLines      = 3,
                         modifier      = Modifier.fillMaxWidth()
@@ -135,7 +138,7 @@ fun SymptomMarkCalendar(
                         }
                     }
                     resetNoteDialog()
-                }) { Text(if (isEditing) "Muuda" else "Salvesta") }
+                }) { Text(if (isEditing) AppStrings.get("symmark.edit", lang) else AppStrings.get("symmark.save", lang)) }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -158,9 +161,9 @@ fun SymptomMarkCalendar(
                             colors = ButtonDefaults.textButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             )
-                        ) { Text("Kustuta") }
+                        ) { Text(AppStrings.get("symmark.delete", lang)) }
                     }
-                    TextButton(onClick = { resetNoteDialog() }) { Text("Tühista") }
+                    TextButton(onClick = { resetNoteDialog() }) { Text(AppStrings.get("symmark.cancel", lang)) }
                 }
             }
         )
@@ -243,6 +246,7 @@ private fun SymptomCalendarGrid(
     onDayLongPress:  (String) -> Unit,
     onMonthSelected: ((year: Int, month: Int) -> Unit)? = null
 ) {
+    val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
 
         MonthNavigationHeader(
@@ -254,7 +258,7 @@ private fun SymptomCalendarGrid(
             onMonthSelected = onMonthSelected ?: { _, _ -> }
         )
 
-        val weekdays = listOf("E", "T", "K", "N", "R", "L", "P")
+        val weekdays = AppStrings.weekdays(lang)
         Row(modifier = Modifier.fillMaxWidth()) {
             weekdays.forEach { day ->
                 Text(
@@ -362,6 +366,7 @@ private fun SymptomDayCell(
 
 @Composable
 private fun SymptomCalendarLegend() {
+    val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             modifier              = Modifier.fillMaxWidth(),
@@ -388,7 +393,7 @@ private fun SymptomCalendarLegend() {
                     )
                 }
                 Text(
-                    text  = "Sümptomipäev",
+                    text  = AppStrings.get("calendar.symptom_day_legend", lang),
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
@@ -405,7 +410,7 @@ private fun SymptomCalendarLegend() {
                         .background(SeverityHigh)
                 )
                 Text(
-                    text     = "Õietolm",
+                    text     = AppStrings.get("calendar.legend.oie", lang),
                     style    = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
@@ -426,7 +431,7 @@ private fun SymptomCalendarLegend() {
                         .background(MedicationBlue.copy(alpha = MedicationStripAlpha))
                 )
                 Text(
-                    text     = "Ravim (aktiivne)",
+                    text     = AppStrings.get("calendar.med_active_legend", lang),
                     style    = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)

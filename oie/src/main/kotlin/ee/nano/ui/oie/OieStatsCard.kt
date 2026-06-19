@@ -4,6 +4,8 @@ import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.OieStats
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,7 @@ fun PeriodStatsCard(
     stats: Map<Int, OieStats>,
     preset: DateRangePreset
 ) {
+    val lang = LocalAppLanguage.current
     val dominant  = stats.maxByOrNull { it.value.maxValue }
     val dominantInfo = dominant?.key?.let { OieIndicator.fromId(it) }
     val dominantStat = dominant?.value
@@ -45,7 +48,7 @@ fun PeriodStatsCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text  = "Perioodi kokkuvõte  •  ${preset.labelEt}",
+                text  = "${AppStrings.get("stats.period_summary", lang)}  •  ${preset.label(lang)}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.65f),
                 fontWeight = FontWeight.SemiBold
@@ -57,16 +60,16 @@ fun PeriodStatsCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 StatCell(
-                    value = dominantInfo?.let { "${it.icon} ${it.displayNameEt}" } ?: "—",
-                    label = "Domineeriv"
+                    value = dominantInfo?.let { "${it.icon} ${it.displayName(lang)}" } ?: "—",
+                    label = AppStrings.get("stats.dominant", lang)
                 )
                 StatCell(
-                    value = "${dominantStat?.maxValue?.toInt() ?: 0} tk/m³",
-                    label = "Tippväärtus"
+                    value = "${dominantStat?.maxValue?.toInt() ?: 0} ${AppStrings.get("season.unit", lang)}",
+                    label = AppStrings.get("stats.peak_value", lang)
                 )
                 StatCell(
                     value = "$activeCount / ${stats.size}",
-                    label = "Aktiivsed"
+                    label = AppStrings.get("stats.active_count", lang)
                 )
             }
 
@@ -76,14 +79,14 @@ fun PeriodStatsCard(
             ) {
                 if (!dominantStat?.peakDate.isNullOrEmpty()) {
                     LabelledValue(
-                        label = "Tipp kuupäev",
+                        label = AppStrings.get("stats.peak_date", lang),
                         value = dominantStat!!.peakDate
                     )
                 }
                 if (risingCount > 0) {
                     LabelledValue(
-                        label = "Tõusutrendis",
-                        value = "$risingCount liik"
+                        label = AppStrings.get("stats.rising", lang),
+                        value = "$risingCount ${AppStrings.get("stats.species", lang)}"
                     )
                 }
             }

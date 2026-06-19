@@ -733,9 +733,9 @@ fun CalendarSectionContent(
                                                  )
                                                  Spacer(Modifier.width(6.dp))
                                                  Text(
-                                                     "Halda võtmisi ja kuure",
-                                                     style = MaterialTheme.typography.labelMedium
-                                                 )
+                                                      AppStrings.get("med.manage_courses", lang),
+                                                      style = MaterialTheme.typography.labelMedium
+                                                  )
                                              }
                                          }
                                          Spacer(Modifier.height(8.dp))
@@ -892,13 +892,14 @@ fun CalendarSectionContent(
 fun CalendarGrid(
     state:            CalendarUiState.Ready,
     showOwnData:      Boolean                    = true,
-    extraDiaryDates:  Set<String>               = emptySet(),
+    extraDiaryDates:  Set<String>               = emptyMap<String, Any>().keys,
     extraQuickMarks:  Map<String, List<String>>  = emptyMap(),
     onPrev:           () -> Unit,
     onNext:           () -> Unit,
     onDayTap:         (dateStr: String) -> Unit,
     onMonthSelected:  ((year: Int, month: Int) -> Unit)? = null
 ) {
+    val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
 
         MonthNavigationHeader(
@@ -910,7 +911,7 @@ fun CalendarGrid(
             onMonthSelected  = onMonthSelected ?: { _, _ -> }
         )
 
-        val weekdays = listOf("E", "T", "K", "N", "R", "L", "P")
+        val weekdays = AppStrings.weekdays(lang)
         Row(modifier = Modifier.fillMaxWidth()) {
             weekdays.forEach { day ->
                 Text(
@@ -1123,6 +1124,7 @@ private fun MedicationCalendarGrid(
     onDayTap:        (String) -> Unit,
     onMonthSelected: ((year: Int, month: Int) -> Unit)? = null
 ) {
+    val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         MonthNavigationHeader(
             year            = state.year,
@@ -1132,7 +1134,7 @@ private fun MedicationCalendarGrid(
             onNext          = onNext,
             onMonthSelected = onMonthSelected ?: { _, _ -> }
         )
-        val weekdays = listOf("E", "T", "K", "N", "R", "L", "P")
+        val weekdays = AppStrings.weekdays(lang)
         Row(modifier = Modifier.fillMaxWidth()) {
             weekdays.forEach { d ->
                 Text(
@@ -1245,6 +1247,7 @@ fun MedicationListSection(
     onMarkTaken:     ((Long) -> Unit)?       = null,
     onUnmarkTaken:   ((Long) -> Unit)?       = null
 ) {
+    val lang = LocalAppLanguage.current
     val medMap = medications.associateBy { it.id }
 
     val sorted = entries.sortedWith(
@@ -1265,9 +1268,9 @@ fun MedicationListSection(
         }
         AlertDialog(
             onDismissRequest = { confirmDeleteEntry = null },
-            title            = { Text("Kustuta ravimikuur?") },
+            title            = { Text(AppStrings.get("med.delete_course_title", lang)) },
             text             = {
-                Text("${deleteRecord?.name ?: "Tundmatu ravim"}\n$deleteDateRange")
+                Text("${deleteRecord?.name ?: AppStrings.get("med.unknown", lang)}\n$deleteDateRange")
             },
             confirmButton = {
                 Button(
@@ -1279,12 +1282,12 @@ fun MedicationListSection(
                         containerColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("Kustuta")
+                    Text(AppStrings.get("action.delete", lang))
                 }
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = { confirmDeleteEntry = null }) {
-                    Text("Tühista")
+                    Text(AppStrings.get("action.cancel", lang))
                 }
             }
         )
@@ -1297,19 +1300,19 @@ fun MedicationListSection(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text       = "Ravimid",
+                text       = AppStrings.get("med.title", lang),
                 style      = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
             )
             androidx.compose.material3.TextButton(onClick = onAdd) {
-                Text("+ Lisa ravimikuur", style = MaterialTheme.typography.labelMedium)
+                Text(AppStrings.get("med.add_course", lang), style = MaterialTheme.typography.labelMedium)
             }
         }
 
         if (sorted.isEmpty()) {
             Text(
-                text  = "Ravimeid pole lisatud.",
+                text  = AppStrings.get("med.no_medications", lang),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
             )
@@ -1340,7 +1343,7 @@ fun MedicationListSection(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text  = record?.name ?: "Tundmatu ravim",
+                                text  = record?.name ?: AppStrings.get("med.unknown", lang),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)
@@ -1359,7 +1362,7 @@ fun MedicationListSection(
                         if (entry.reminderEnabled) {
                             Icon(
                                 imageVector        = Icons.Default.Notifications,
-                                contentDescription = "Meeldetuletus aktiivne",
+                                contentDescription = AppStrings.get("med.reminder_active", lang),
                                 modifier           = Modifier.size(14.dp),
                                 tint               = color.copy(alpha = 0.70f)
                             )
@@ -1371,7 +1374,7 @@ fun MedicationListSection(
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text  = entry.status.labelEt,
+                                text  = entry.status.label(lang),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = color,
                                 fontSize = 9.sp
@@ -1383,7 +1386,7 @@ fun MedicationListSection(
                         ) {
                             Icon(
                                 imageVector        = Icons.Default.Delete,
-                                contentDescription = "Kustuta",
+                                contentDescription = AppStrings.get("action.delete", lang),
                                 modifier           = Modifier.size(16.dp),
                                 tint               = MaterialTheme.colorScheme.error.copy(alpha = 0.70f)
                             )
@@ -1394,7 +1397,7 @@ fun MedicationListSection(
                         ) {
                             Icon(
                                 imageVector        = Icons.Default.ChevronRight,
-                                contentDescription = "Muuda",
+                                contentDescription = AppStrings.get("action.edit", lang),
                                 modifier           = Modifier.size(16.dp),
                                 tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                             )
@@ -1412,7 +1415,7 @@ fun MedicationListSection(
                         ) {
                             if (isTaken) {
                                 Text(
-                                    text  = "✓ Võetud täna",
+                                    text  = AppStrings.get("med.taken_today", lang),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = color.copy(alpha = 0.70f)
                                 )
@@ -1424,7 +1427,7 @@ fun MedicationListSection(
                                         )
                                     ) {
                                         Text(
-                                            text  = "Tühista",
+                                            text  = AppStrings.get("med.undo_taken", lang),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                                         )
@@ -1443,7 +1446,7 @@ fun MedicationListSection(
                                     )
                                 ) {
                                     Text(
-                                        text  = "Märgi võetuks",
+                                        text  = AppStrings.get("med.mark_taken", lang),
                                         style = MaterialTheme.typography.labelSmall
                                     )
                                 }
@@ -1458,6 +1461,7 @@ fun MedicationListSection(
 
 @Composable
 private fun MedicationCalendarLegend() {
+    val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             modifier              = Modifier.fillMaxWidth(),
@@ -1473,7 +1477,7 @@ private fun MedicationCalendarLegend() {
                         .background(MedicationBlue.copy(alpha = MedicationStripAlpha))
                 )
                 Text(
-                    text     = "Ravim (aktiivne)",
+                    text     = AppStrings.get("calendar.med_active_legend", lang),
                     style    = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
@@ -1493,7 +1497,7 @@ private fun MedicationCalendarLegend() {
                     )
                 }
                 Text(
-                    text     = "Ravim (planeeritud)",
+                    text     = AppStrings.get("calendar.med_planned_legend", lang),
                     style    = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
@@ -1505,14 +1509,15 @@ private fun MedicationCalendarLegend() {
 
 @Composable
 private fun CalendarLegend() {
+    val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             modifier              = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            LegendItem(color = MaterialTheme.colorScheme.primary, label = "Päevikusissekanne")
-            LegendItem(color = SeverityLow,      label = "Madal õietolm")
-            LegendItem(color = SeverityHigh,     label = "Kõrge õietolm")
+            LegendItem(color = MaterialTheme.colorScheme.primary, label = AppStrings.get("calendar.legend.diary_entry", lang))
+            LegendItem(color = SeverityLow,      label = AppStrings.get("calendar.legend.oie_low", lang))
+            LegendItem(color = SeverityHigh,     label = AppStrings.get("calendar.legend.oie_high", lang))
         }
         Row(
             modifier              = Modifier.fillMaxWidth(),
@@ -1528,7 +1533,7 @@ private fun CalendarLegend() {
                         .background(MedicationBlue.copy(alpha = MedicationStripAlpha))
                 )
                 Text(
-                    text     = "Ravim",
+                    text     = AppStrings.get("calendar.legend.medication", lang),
                     style    = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
@@ -1573,16 +1578,17 @@ private fun MedicationDayDialog(
     onAddNew:      () -> Unit,
     onDismiss:     () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     var confirmDeleteEntry by remember { mutableStateOf<MedicationEntry?>(null) }
 
     confirmDeleteEntry?.let { entryToDelete ->
         val record = medications[entryToDelete.medicationId]
         AlertDialog(
             onDismissRequest = { confirmDeleteEntry = null },
-            title            = { Text("Kustuta ravimikuur?") },
+            title            = { Text(AppStrings.get("med.delete_course_title", lang)) },
             text             = {
                 Text(
-                    "${record?.name ?: "Tundmatu ravim"}\n" + buildString {
+                    "${record?.name ?: AppStrings.get("med.unknown", lang)}\n" + buildString {
                         append(DateUtils.isoToDisplay(entryToDelete.startDate))
                         if (entryToDelete.endDate != null) append(" – ${DateUtils.isoToDisplay(entryToDelete.endDate)}")
                     }
@@ -1595,11 +1601,11 @@ private fun MedicationDayDialog(
                         confirmDeleteEntry = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("Kustuta") }
+                ) { Text(AppStrings.get("action.delete", lang)) }
             },
             dismissButton    = {
                 androidx.compose.material3.TextButton(onClick = { confirmDeleteEntry = null }) {
-                    Text("Tühista")
+                    Text(AppStrings.get("action.cancel", lang))
                 }
             }
         )
@@ -1631,11 +1637,11 @@ private fun MedicationDayDialog(
                         ) {
                             Text(text = record?.icon?.ifEmpty { "💊" } ?: "💊", fontSize = 18.sp)
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text       = record?.name ?: "Tundmatu ravim",
-                                    style      = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                            Text(
+                                text       = record?.name ?: AppStrings.get("med.unknown", lang),
+                                style      = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
                                 val dateRange = buildString {
                                     append(DateUtils.isoToDisplay(entry.startDate))
                                     if (entry.endDate != null) append(" – ${DateUtils.isoToDisplay(entry.endDate)}")
@@ -1654,7 +1660,7 @@ private fun MedicationDayDialog(
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text  = entry.status.labelEt,
+                                    text  = entry.status.label(lang),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = color,
                                     fontSize = 9.sp
@@ -1666,7 +1672,7 @@ private fun MedicationDayDialog(
                             ) {
                                 Icon(
                                     imageVector        = Icons.Default.Delete,
-                                    contentDescription = "Kustuta",
+                                    contentDescription = AppStrings.get("action.delete", lang),
                                     modifier           = Modifier.size(16.dp),
                                     tint               = MaterialTheme.colorScheme.error.copy(alpha = 0.70f)
                                 )
@@ -1677,7 +1683,7 @@ private fun MedicationDayDialog(
                             ) {
                                 Icon(
                                     imageVector        = Icons.Default.ChevronRight,
-                                    contentDescription = "Muuda",
+                                    contentDescription = AppStrings.get("action.edit", lang),
                                     modifier           = Modifier.size(16.dp),
                                     tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                                 )
@@ -1694,7 +1700,7 @@ private fun MedicationDayDialog(
                             ) {
                                 if (isTaken) {
                                     Text(
-                                        text  = "✓ Võetud",
+                                        text  = AppStrings.get("med.taken", lang),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = color.copy(alpha = 0.70f)
                                     )
@@ -1706,7 +1712,7 @@ private fun MedicationDayDialog(
                                             )
                                         ) {
                                             Text(
-                                                text  = "Tühista",
+                                                text  = AppStrings.get("med.undo_taken", lang),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                                             )
@@ -1725,7 +1731,7 @@ private fun MedicationDayDialog(
                                         )
                                     ) {
                                         Text(
-                                            text  = "Märgi võetuks",
+                                            text  = AppStrings.get("med.mark_taken", lang),
                                             style = MaterialTheme.typography.labelSmall
                                         )
                                     }
@@ -1739,14 +1745,14 @@ private fun MedicationDayDialog(
                     onClick  = onAddNew,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) {
-                    Text("+ Lisa ravimikuur")
+                    Text(AppStrings.get("med.add_new_course", lang))
                 }
             }
         },
         confirmButton    = {},
         dismissButton    = {
             androidx.compose.material3.TextButton(onClick = onDismiss) {
-                Text("Sulge")
+                Text(AppStrings.get("action.close", lang))
             }
         }
     )
@@ -1762,6 +1768,7 @@ private fun MedicationTakenLogManagementOverlay(
     viewModel:     CalendarViewModel,
     onDismiss:     () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val medMap = medications.associateBy { it.id }
 
     val manageableEntries = entries.filter { it.id in localEntryIds }
@@ -1784,11 +1791,7 @@ private fun MedicationTakenLogManagementOverlay(
     val monthStart = "$overlayYear-$overlayMonthStr-01"
     val monthEnd   = "$overlayYear-$overlayMonthStr-${lastDayOfMonth.toString().padStart(2, '0')}"
 
-    val estonianMonths = listOf(
-        "jaanuar", "veebruar", "märts", "aprill", "mai", "juuni",
-        "juuli", "august", "september", "oktoober", "november", "detsember"
-    )
-    val monthLabel = "${estonianMonths.getOrElse(overlayMonth - 1) { overlayMonth.toString() }} $overlayYear"
+    val monthLabel = DateUtils.formatMonthLabel(overlayYear, overlayMonth, lang)
 
     val todayStr = java.util.Calendar.getInstance().let { c ->
         "${c.get(java.util.Calendar.YEAR)}-" +
@@ -1842,8 +1845,8 @@ private fun MedicationTakenLogManagementOverlay(
         val entryName = entry?.let { medMap[it.medicationId]?.name } ?: "?"
         AlertDialog(
             onDismissRequest = { showDeleteEntryDialog = false },
-            title            = { Text("Kustuta ravimikuur") },
-            text             = { Text("Kas kustutada ravimikuur \"$entryName\" koos kõigi võtmistega?") },
+            title            = { Text(AppStrings.get("med.delete_course_confirm", lang)) },
+            text             = { Text("${AppStrings.get("med.delete_course_confirm", lang)} \"$entryName\"?") },
             confirmButton    = {
                 Button(
                     onClick = {
@@ -1854,12 +1857,12 @@ private fun MedicationTakenLogManagementOverlay(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error
                     )
-                ) { Text("Kustuta") }
+                ) { Text(AppStrings.get("action.delete", lang)) }
             },
             dismissButton    = {
                 androidx.compose.material3.TextButton(
                     onClick = { showDeleteEntryDialog = false }
-                ) { Text("Tühista") }
+                ) { Text(AppStrings.get("action.cancel", lang)) }
             }
         )
     }
@@ -1867,8 +1870,8 @@ private fun MedicationTakenLogManagementOverlay(
     if (showDeleteAllLogsDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteAllLogsDialog = false },
-            title            = { Text("Kustuta kõik kuu võtmised") },
-            text             = { Text("Kas eemaldada kõik \"$monthLabel\" võtmised valitud ravimikuurist?") },
+            title            = { Text(AppStrings.get("med.delete_all_month_doses", lang)) },
+            text             = { Text("${AppStrings.get("med.delete_all_month_doses", lang)}: \"$monthLabel\"?") },
             confirmButton    = {
                 Button(
                     onClick = {
@@ -1880,12 +1883,12 @@ private fun MedicationTakenLogManagementOverlay(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error
                     )
-                ) { Text("Kustuta") }
+                ) { Text(AppStrings.get("action.delete", lang)) }
             },
             dismissButton    = {
                 androidx.compose.material3.TextButton(
                     onClick = { showDeleteAllLogsDialog = false }
-                ) { Text("Tühista") }
+                ) { Text(AppStrings.get("action.cancel", lang)) }
             }
         )
     }
@@ -1903,10 +1906,10 @@ private fun MedicationTakenLogManagementOverlay(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Sulge")
+                    Icon(Icons.Default.Close, contentDescription = AppStrings.get("action.close", lang))
                 }
                 Text(
-                    text       = "Halda võtmisi",
+                    text       = AppStrings.get("med.manage_doses", lang),
                     style      = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     modifier   = Modifier.weight(1f)
@@ -1915,7 +1918,7 @@ private fun MedicationTakenLogManagementOverlay(
 
             if (manageableEntries.isEmpty()) {
                 Text(
-                    text     = "Kohalikke ravimikuure pole.",
+                    text     = AppStrings.get("med.no_local_courses", lang),
                     style    = MaterialTheme.typography.bodySmall,
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -1929,7 +1932,7 @@ private fun MedicationTakenLogManagementOverlay(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     manageableEntries.forEach { entry ->
-                        val label = medMap[entry.medicationId]?.name ?: "Tundmatu"
+                        val label = medMap[entry.medicationId]?.name ?: AppStrings.get("med.unknown_short", lang)
                         val color = medMap[entry.medicationId]?.let {
                             medicationCategoryColor(it.category, it.name)
                         } ?: MedicationGrey
@@ -1964,7 +1967,7 @@ private fun MedicationTakenLogManagementOverlay(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(4.dp))
-                            Text("Kustuta ravimikuur", style = MaterialTheme.typography.labelMedium)
+                            Text(AppStrings.get("med.delete_course_btn", lang), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -1980,7 +1983,7 @@ private fun MedicationTakenLogManagementOverlay(
                         overlayMonth--
                         if (overlayMonth < 1) { overlayMonth = 12; overlayYear-- }
                     }) {
-                        Icon(Icons.Default.ChevronLeft, contentDescription = "Eelmine kuu")
+                        Icon(Icons.Default.ChevronLeft, contentDescription = AppStrings.get("calendar.prev_month", lang))
                     }
                     Text(
                         text       = monthLabel,
@@ -1991,7 +1994,7 @@ private fun MedicationTakenLogManagementOverlay(
                         overlayMonth++
                         if (overlayMonth > 12) { overlayMonth = 1; overlayYear++ }
                     }) {
-                        Icon(Icons.Default.ChevronRight, contentDescription = "Järgmine kuu")
+                        Icon(Icons.Default.ChevronRight, contentDescription = AppStrings.get("calendar.next_month", lang))
                     }
                 }
 
@@ -2012,7 +2015,7 @@ private fun MedicationTakenLogManagementOverlay(
                             }
                             reloadTrigger++
                         }
-                    ) { Text("Vali kõik", style = MaterialTheme.typography.labelMedium) }
+                    ) { Text(AppStrings.get("analysis.select_all", lang), style = MaterialTheme.typography.labelMedium) }
                     androidx.compose.material3.TextButton(
                         onClick = {
                             val entryId = selectedEntryId ?: return@TextButton
@@ -2021,16 +2024,16 @@ private fun MedicationTakenLogManagementOverlay(
                             }
                             reloadTrigger++
                         }
-                    ) { Text("Eemalda kõik", style = MaterialTheme.typography.labelMedium) }
+                    ) { Text(AppStrings.get("analysis.deselect_all", lang), style = MaterialTheme.typography.labelMedium) }
                     androidx.compose.material3.TextButton(
                         onClick = { showDeleteAllLogsDialog = true },
                         colors  = ButtonDefaults.textButtonColors(
                             contentColor = MaterialTheme.colorScheme.error
                         )
-                    ) { Text("Kustuta kõik", style = MaterialTheme.typography.labelMedium) }
+                    ) { Text(AppStrings.get("med.delete_all", lang), style = MaterialTheme.typography.labelMedium) }
                 }
 
-                val weekdayLabels = listOf("E", "T", "K", "N", "R", "L", "P")
+                val weekdayLabels = AppStrings.weekdays(lang)
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     weekdayLabels.forEach { label ->
                         Text(

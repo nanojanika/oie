@@ -2,6 +2,8 @@ package ee.nano.notification
 
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -26,15 +28,16 @@ class MedicationReminderReceiver : BroadcastReceiver() {
     }
 
     private fun handleAlarm(context: Context, intent: Intent) {
+        val lang        = if (context.resources.configuration.locales[0].language == "en") AppLanguage.EN else AppLanguage.ET
         val entryId     = intent.getLongExtra(EXTRA_ENTRY_ID, -1L)
-        val medName     = intent.getStringExtra(EXTRA_MED_NAME) ?: "Ravim"
+        val medName     = intent.getStringExtra(EXTRA_MED_NAME) ?: AppStrings.get("notif.med_default_name", lang)
         val notes       = intent.getStringExtra(EXTRA_NOTES) ?: ""
         val triggerMs   = intent.getLongExtra(EXTRA_TRIGGER_MS, System.currentTimeMillis())
 
         if (entryId < 0) return
 
         val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        ensureChannel(notifManager)
+        ensureChannel(notifManager, lang)
 
         val takenIntent = Intent(context, MedicationReminderReceiver::class.java).apply {
             action = ACTION_TAKEN
@@ -56,7 +59,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 )
             }
 
-        val bodyText = notes.ifBlank { "Aeg ravimit võtta" }
+        val bodyText = notes.ifBlank { AppStrings.get("notif.med_body_default", lang) }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
@@ -67,7 +70,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             .apply { if (appLaunchPending != null) setContentIntent(appLaunchPending) }
             .addAction(
                 android.R.drawable.checkbox_on_background,
-                "Võetud",
+                AppStrings.get("notif.med_taken_btn", lang),
                 takenPending
             )
             .build()
@@ -123,16 +126,16 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun ensureChannel(manager: NotificationManager) {
+    private fun ensureChannel(manager: NotificationManager, lang: AppLanguage = AppLanguage.ET) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (manager.getNotificationChannel(CHANNEL_ID) == null) {
                 manager.createNotificationChannel(
                     NotificationChannel(
                         CHANNEL_ID,
-                        "Ravimi meeldetuletused",
+                        AppStrings.get("notif.med_channel_name", lang),
                         NotificationManager.IMPORTANCE_DEFAULT
                     ).apply {
-                        description = "Meeldetuletused planeeritud ravimite võtmiseks"
+                        description = AppStrings.get("notif.med_channel_desc", lang)
                     }
                 )
             }

@@ -11,6 +11,8 @@ import ee.nano.ui.theme.SeverityHigh
 import ee.nano.ui.theme.SeverityLow
 import ee.nano.ui.theme.SeverityModerate
 import ee.nano.ui.theme.SeverityVeryHigh
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -515,6 +517,7 @@ private fun ChartLegend(
     showSymptoms:      Boolean,
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
 ) {
+    val lang = LocalAppLanguage.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape    = MaterialTheme.shapes.small,
@@ -532,24 +535,24 @@ private fun ChartLegend(
             activeSeries.forEach { s ->
                 LegendItem(color = s.color, label = s.label, lineThicknessDp = 1.5f)
             }
-            OhusereLegendItem(OieSeverity.LOW,      "Madal (< 10 tk/m³)")
-            OhusereLegendItem(OieSeverity.MODERATE, "Mõõdukas (10–100)")
-            OhusereLegendItem(OieSeverity.HIGH,     "Kõrge (> 100)")
+            OhusereLegendItem(OieSeverity.LOW,      AppStrings.get("severity.low", lang) + " (< 10 tk/m³)")
+            OhusereLegendItem(OieSeverity.MODERATE, AppStrings.get("severity.moderate", lang) + " (10–100)")
+            OhusereLegendItem(OieSeverity.HIGH,     AppStrings.get("severity.high", lang) + " (> 100)")
             if (showSymptoms) {
                 LegendItem(
                     color           = SymptomVerticalColor,
-                    label           = "Sümptomipäev (kerge)",
+                    label           = AppStrings.get("chart.symptom_day_mild", lang),
                     lineThicknessDp = 1f
                 )
                 LegendItem(
                     color           = SymptomVerticalColor,
-                    label           = "Sümptomipäev (tugev)",
+                    label           = AppStrings.get("chart.symptom_day_severe", lang),
                     lineThicknessDp = 2.5f
                 )
-                LegendItem(color = Color(0xFF66BB6A), label = "Kerge (0–3)")
-                LegendItem(color = Color(0xFFFFA726), label = "Mõõdukas (4–6)")
-                LegendItem(color = Color(0xFFE53935), label = "Tugev (7–10)")
-                LegendItem(color = SymptomLineColor,  label = "Kiirmärge", isX = true)
+                LegendItem(color = Color(0xFF66BB6A), label = AppStrings.get("chart.severity_mild", lang))
+                LegendItem(color = Color(0xFFFFA726), label = AppStrings.get("chart.severity_moderate", lang))
+                LegendItem(color = Color(0xFFE53935), label = AppStrings.get("chart.severity_severe", lang))
+                LegendItem(color = SymptomLineColor,  label = AppStrings.get("chart.quick_mark", lang), isX = true)
             }
             if (medicationPeriods.isNotEmpty()) {
                 medicationPeriods.distinctBy { it.medicationName }.forEach { med ->

@@ -3,6 +3,8 @@ package ee.nano.domain.usecase
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 
 class ExportCsvUseCase {
@@ -15,7 +17,7 @@ class ExportCsvUseCase {
         val medicationPeriods:     List<MedicationPeriodDisplay>
     )
 
-    operator fun invoke(input: Input): String {
+    operator fun invoke(input: Input, lang: AppLanguage = AppLanguage.ET): String {
         val selectedIndicators = OieIndicator.values()
             .filter { it.id in input.selectedIndicatorIds }
             .sortedBy { it.id }
@@ -26,10 +28,13 @@ class ExportCsvUseCase {
             byDate.getOrPut(date) { mutableMapOf() }[m.indicator] = m.value.toFloatOrNull() ?: 0f
         }
 
+        val yes = AppStrings.get("csv.yes", lang)
+        val no  = AppStrings.get("csv.no", lang)
+
         val sb = StringBuilder()
-        sb.append("Kuupäev")
-        selectedIndicators.forEach { ind -> sb.append(",").append(ind.displayNameEt) }
-        sb.append(",Sümptom,Ravim\n")
+        sb.append(AppStrings.get("csv.date_header", lang))
+        selectedIndicators.forEach { ind -> sb.append(",").append(ind.displayName(lang)) }
+        sb.append(",${AppStrings.get("csv.symptom_header", lang)},${AppStrings.get("csv.medication_header", lang)}\n")
 
         val allDates = byDate.keys.sorted()
         allDates.forEach { date ->
@@ -39,10 +44,10 @@ class ExportCsvUseCase {
                 sb.append(",").append(if (v == 0f) "" else "%.0f".format(v))
             }
             val symCell = when {
-                date !in input.symptomMarkedDates                         -> "Ei"
+                date !in input.symptomMarkedDates                         -> no
                 input.symptomSeverityByDate.containsKey(date)            ->
-                    "Jah (${input.symptomSeverityByDate[date]}/10)"
-                else                                                      -> "Jah"
+                    "$yes (${input.symptomSeverityByDate[date]}/10)"
+                else                                                      -> yes
             }
             sb.append(",").append(symCell)
             val medNames = input.medicationPeriods
