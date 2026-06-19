@@ -3,6 +3,8 @@ package ee.nano.ui.diary
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.sync.SyncViewModel
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +52,7 @@ fun DiaryPersonSelector(syncViewModel: SyncViewModel) {
 
     if (linkedChildren.isEmpty() && dependents.isEmpty()) return
 
+    val lang               = LocalAppLanguage.current
     val selectedChildUids  by syncViewModel.selectedChildUids.collectAsState()
     val selectedDependents by syncViewModel.selectedDependentIds.collectAsState()
     val profile            by syncViewModel.profile.collectAsState()
@@ -74,12 +77,12 @@ fun DiaryPersonSelector(syncViewModel: SyncViewModel) {
             verticalAlignment     = Alignment.CenterVertically
         ) {
             Text(
-                text  = "Sisestus:",
+                text  = AppStrings.get("diary.entry_for", lang),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
             )
 
-            val ownLabel = "${profile.avatar} ${profile.nickname.ifBlank { "Minu andmed" }}"
+            val ownLabel = "${profile.avatar} ${profile.nickname.ifBlank { AppStrings.get("child_filter.own", lang) }}"
             FilterChip(
                 selected    = selectedId == null,
                 onClick     = { syncViewModel.selectExclusivePerson(null) },
@@ -143,7 +146,7 @@ fun DiaryPersonSelector(syncViewModel: SyncViewModel) {
         }
 
         Text(
-            text  = "Andmed sisestatakse valitud isiku jaoks",
+            text  = AppStrings.get("diary.data_for_person", lang),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f)
         )

@@ -41,6 +41,7 @@ import ee.nano.domain.model.OieStats
 import ee.nano.ui.theme.SeverityHigh
 import ee.nano.ui.theme.SeverityLow
 import ee.nano.ui.theme.SeverityNone
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import java.text.SimpleDateFormat
@@ -67,12 +68,14 @@ internal fun StatLabel(label: String, value: String) {
     }
 }
 
-private val inputFmt  = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
-private val outputFmt = SimpleDateFormat("d. MMM yyyy, HH:mm", Locale("et", "EE"))
+private val inputFmt    = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+private val outputFmtEt = SimpleDateFormat("d. MMM yyyy, HH:mm", Locale("et", "EE"))
+private val outputFmtEn = SimpleDateFormat("d. MMM yyyy, HH:mm", Locale.ENGLISH)
 
-fun formatMeasuredTime(measured: String): String = try {
+fun formatMeasuredTime(measured: String, lang: AppLanguage): String = try {
     val date = inputFmt.parse(measured)
-    if (date != null) "Mõõdetud: ${outputFmt.format(date)}" else measured
+    val fmt  = if (lang == AppLanguage.EN) outputFmtEn else outputFmtEt
+    if (date != null) "${AppStrings.get("season.measured", lang)}${fmt.format(date)}" else measured
 } catch (_: Exception) { measured }
 
 @Composable
@@ -85,7 +88,7 @@ fun OieCard(
     val lang      = LocalAppLanguage.current
     val indicator = OieIndicator.fromId(measurement.indicator)
     val severity  = OieSeverity.fromValue(measurement.value)
-    val timeLabel = formatMeasuredTime(measurement.measured)
+    val timeLabel = formatMeasuredTime(measurement.measured, lang)
 
     var descriptionExpanded by remember { mutableStateOf(false) }
 

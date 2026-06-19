@@ -8,6 +8,7 @@ import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationStripAlpha
 import ee.nano.ui.theme.SeverityHigh
 import ee.nano.util.AppStrings
+import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 
 import android.content.res.Configuration
@@ -252,7 +253,7 @@ private fun SymptomCalendarGrid(
         MonthNavigationHeader(
             year            = state.year,
             month           = state.month,
-            monthLabel      = state.monthLabel,
+            monthLabel      = DateUtils.formatMonthLabel(state.year, state.month, lang),
             onPrev          = onPrev,
             onNext          = onNext,
             onMonthSelected = onMonthSelected ?: { _, _ -> }

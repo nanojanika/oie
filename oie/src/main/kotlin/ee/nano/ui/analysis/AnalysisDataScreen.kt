@@ -423,6 +423,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
         DateInputDialog(
             title      = AppStrings.get("analysis.start_date", lang),
             initialIso = uiState.startDate,
+            lang       = lang,
             onConfirm  = { newStart -> viewModel.setDateRange(newStart, uiState.endDate) },
             onDismiss  = { showStartDialog = false }
         )
@@ -431,6 +432,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
         DateInputDialog(
             title      = AppStrings.get("analysis.end_date", lang),
             initialIso = uiState.endDate,
+            lang       = lang,
             onConfirm  = { newEnd -> viewModel.setDateRange(uiState.startDate, newEnd) },
             onDismiss  = { showEndDialog = false }
         )
