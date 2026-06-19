@@ -232,6 +232,13 @@ fun SymptomMarkCalendar(
 
                 Spacer(Modifier.height(8.dp))
                 SymptomCalendarLegend()
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text  = AppStrings.get("symmark.wellbeing_hint", lang),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f),
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
             }
         }
     }

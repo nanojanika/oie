@@ -308,6 +308,22 @@ fun CalendarSectionContent(
     DisposableEffect(viewModel, syncViewModel, selectedChildUid, selectedDependentId) {
         if (syncViewModel != null) {
             val target = activeTargetUid
+            viewModel.onMedicationRecordUpdated = { record ->
+                syncViewModel.uploadMedicationRecord(record, target)
+            }
+            viewModel.onMedicationRecordDeleted = { id ->
+                syncViewModel.deleteMedicationRecordRemote(id, target)
+            }
+        }
+        onDispose {
+            viewModel.onMedicationRecordUpdated = null
+            viewModel.onMedicationRecordDeleted = null
+        }
+    }
+
+    DisposableEffect(viewModel, syncViewModel, selectedChildUid, selectedDependentId) {
+        if (syncViewModel != null) {
+            val target = activeTargetUid
             viewModel.onMedicationTakenToggled = { insertedLog, deletedLogId ->
                 if (insertedLog != null) {
                     syncViewModel.uploadMedicationTakenLog(insertedLog, target)
@@ -870,10 +886,14 @@ fun CalendarSectionContent(
                                     editingEntryId = null
                                     showMedicationPicker = true
                                 },
-                                onDismiss     = { showDayMedicationsDialog = false }
+                                 onDismiss     = { showDayMedicationsDialog = false }
                             )
                         }
                     }
+                }
+
+                DiarySubTab.CATALOG -> {
+                    CatalogTabContent(viewModel = viewModel)
                 }
             }
         }

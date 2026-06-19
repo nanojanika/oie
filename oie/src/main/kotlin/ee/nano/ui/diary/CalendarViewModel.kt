@@ -102,6 +102,8 @@ class CalendarViewModel(
     var onMedicationEntryUpdated: ((MedicationEntry) -> Unit)? = null
     var onMedicationEntryDeleted: ((Long, String?) -> Unit)? = null
     var onMedicationRecordInserted: ((MedicationRecord) -> Unit)? = null
+    var onMedicationRecordUpdated: ((MedicationRecord) -> Unit)? = null
+    var onMedicationRecordDeleted: ((Long) -> Unit)? = null
 
     private var _activeTargetUid: String? = null
 
@@ -272,6 +274,38 @@ class CalendarViewModel(
         viewModelScope.launch {
             val insertedId = dao.insertMedication(medication)
             onMedicationRecordInserted?.invoke(medication.copy(id = insertedId))
+        }
+    }
+
+    fun updateMedicationRecord(record: MedicationRecord) {
+        viewModelScope.launch {
+            dao.updateMedication(record)
+            onMedicationRecordUpdated?.invoke(record)
+        }
+    }
+
+    fun deleteMedicationRecord(record: MedicationRecord) {
+        viewModelScope.launch {
+            val entries = try { dao.getActiveMedicationEntries() } catch (_: Exception) { emptyList() }
+            entries.filter { it.medicationId == record.id }.forEach { entry ->
+                MedicationReminderScheduler.cancelReminder(application, entry.id)
+            }
+            dao.deleteMedication(record)
+            onMedicationRecordDeleted?.invoke(record.id)
+            loadCalendar()
+            refreshActiveMedicationEntries()
+        }
+    }
+
+    fun updateSymptomRecord(record: SymptomRecord) {
+        viewModelScope.launch {
+            dao.updateSymptom(record)
+        }
+    }
+
+    fun deleteSymptomRecord(record: SymptomRecord) {
+        viewModelScope.launch {
+            dao.deleteSymptomWithJunctions(record)
         }
     }
 

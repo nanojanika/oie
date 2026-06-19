@@ -236,7 +236,7 @@ object AppStrings {
         "calendar.next_month"          to mapOf(AppLanguage.ET to "Järgmine kuu",         AppLanguage.EN to "Next month"),
         "calendar.prev_year"           to mapOf(AppLanguage.ET to "Eelmine aasta",        AppLanguage.EN to "Previous year"),
         "calendar.next_year"           to mapOf(AppLanguage.ET to "Järgmine aasta",       AppLanguage.EN to "Next year"),
-        "calendar.symptom_day"         to mapOf(AppLanguage.ET to "Sümptomipäev",         AppLanguage.EN to "Symptom day"),
+        "calendar.symptom_day"         to mapOf(AppLanguage.ET to "Enesetunne märkus",      AppLanguage.EN to "Well-being note"),
         "calendar.no_entry"            to mapOf(AppLanguage.ET to "Selle päeva kohta pole päevikukannet.", AppLanguage.EN to "No diary entry for this day."),
         "calendar.delete_confirm"      to mapOf(AppLanguage.ET to "Kustuta päevikukanne", AppLanguage.EN to "Delete diary entry"),
         "calendar.delete_confirm_body" to mapOf(
@@ -361,7 +361,7 @@ object AppStrings {
         "calendar.legend.diary_entry" to mapOf(AppLanguage.ET to "Päevikusissekanne",  AppLanguage.EN to "Diary entry"),
         "calendar.legend.oie_low"  to mapOf(AppLanguage.ET to "Madal õietolm",      AppLanguage.EN to "Low oie"),
         "calendar.legend.oie"      to mapOf(AppLanguage.ET to "Õietolm",            AppLanguage.EN to "Oie"),
-        "calendar.symptom_day_legend" to mapOf(AppLanguage.ET to "Sümptomipäev",       AppLanguage.EN to "Symptom day"),
+        "calendar.symptom_day_legend" to mapOf(AppLanguage.ET to "Enesetunne märge",    AppLanguage.EN to "Well-being mark"),
         "calendar.med_active_legend"  to mapOf(AppLanguage.ET to "Ravim (aktiivne)",   AppLanguage.EN to "Medication (active)"),
         "calendar.med_planned_legend" to mapOf(AppLanguage.ET to "Ravim (planeeritud)", AppLanguage.EN to "Medication (planned)"),
 
@@ -475,6 +475,31 @@ object AppStrings {
         "history.daily_readings" to mapOf(AppLanguage.ET to "Päevased mõõtmised", AppLanguage.EN to "Daily measurements"),
 
         "datepicker.cancel" to mapOf(AppLanguage.ET to "Tühista",                  AppLanguage.EN to "Cancel"),
+
+        "symmark.wellbeing_hint" to mapOf(
+            AppLanguage.ET to "Märgi päev, kui tunned end halvasti — see aitab leida seoseid õietolmuga",
+            AppLanguage.EN to "Mark a day when you feel unwell — this helps find correlations with oie"
+        ),
+
+        "catalog.medications_section" to mapOf(AppLanguage.ET to "Ravimid",                    AppLanguage.EN to "Medications"),
+        "catalog.symptoms_section"    to mapOf(AppLanguage.ET to "Allergia sümptomid",          AppLanguage.EN to "Allergy symptoms"),
+        "catalog.add_medication"      to mapOf(AppLanguage.ET to "+ Lisa ravim",                AppLanguage.EN to "+ Add medication"),
+        "catalog.add_symptom"         to mapOf(AppLanguage.ET to "+ Lisa sümptom",              AppLanguage.EN to "+ Add symptom"),
+        "catalog.edit_medication"     to mapOf(AppLanguage.ET to "Muuda ravimit",               AppLanguage.EN to "Edit medication"),
+        "catalog.edit_symptom"        to mapOf(AppLanguage.ET to "Muuda sümptomi",              AppLanguage.EN to "Edit symptom"),
+        "catalog.delete_med_title"    to mapOf(AppLanguage.ET to "Kustuta ravim?",              AppLanguage.EN to "Delete medication?"),
+        "catalog.delete_med_body"     to mapOf(
+            AppLanguage.ET to "Kustutamine eemaldab ka kõik selle ravimiga seotud ravimikuurid ja meeldetuletused.",
+            AppLanguage.EN to "Deleting will also remove all medication courses and reminders linked to this medicine."
+        ),
+        "catalog.delete_sym_title"    to mapOf(AppLanguage.ET to "Kustuta sümptom?",            AppLanguage.EN to "Delete symptom?"),
+        "catalog.delete_sym_body"     to mapOf(
+            AppLanguage.ET to "Kustutamine eemaldab selle sümptomi ka kõigist päevikusissekannetest.",
+            AppLanguage.EN to "Deleting will also remove this symptom from all diary entries."
+        ),
+        "catalog.predefined"          to mapOf(AppLanguage.ET to "Vaikimisi",                   AppLanguage.EN to "Predefined"),
+        "catalog.no_medications"      to mapOf(AppLanguage.ET to "Ravimeid pole lisatud.",       AppLanguage.EN to "No medications added."),
+        "catalog.no_symptoms"         to mapOf(AppLanguage.ET to "Sümptomeid pole lisatud.",     AppLanguage.EN to "No symptoms added."),
     )
 
     fun weekdays(lang: AppLanguage): List<String> =
