@@ -905,7 +905,7 @@ fun CalendarGrid(
         MonthNavigationHeader(
             year             = state.year,
             month            = state.month,
-            monthLabel       = state.monthLabel,
+            monthLabel       = DateUtils.formatMonthLabel(state.year, state.month, lang),
             onPrev           = onPrev,
             onNext           = onNext,
             onMonthSelected  = onMonthSelected ?: { _, _ -> }
@@ -1129,7 +1129,7 @@ private fun MedicationCalendarGrid(
         MonthNavigationHeader(
             year            = state.year,
             month           = state.month,
-            monthLabel      = state.monthLabel,
+            monthLabel      = DateUtils.formatMonthLabel(state.year, state.month, lang),
             onPrev          = onPrev,
             onNext          = onNext,
             onMonthSelected = onMonthSelected ?: { _, _ -> }

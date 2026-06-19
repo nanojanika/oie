@@ -469,6 +469,11 @@ object AppStrings {
         "action.search"       to mapOf(AppLanguage.ET to "Otsi",                   AppLanguage.EN to "Search"),
         "action.remove"       to mapOf(AppLanguage.ET to "Eemalda",                AppLanguage.EN to "Remove"),
 
+        "diary.entry_for"       to mapOf(AppLanguage.ET to "Sisestus:",                               AppLanguage.EN to "Entry:"),
+        "diary.data_for_person" to mapOf(AppLanguage.ET to "Andmed sisestatakse valitud isiku jaoks", AppLanguage.EN to "Data will be entered for the selected person"),
+
+        "history.daily_readings" to mapOf(AppLanguage.ET to "Päevased mõõtmised", AppLanguage.EN to "Daily measurements"),
+
         "datepicker.cancel" to mapOf(AppLanguage.ET to "Tühista",                  AppLanguage.EN to "Cancel"),
     )
 

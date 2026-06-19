@@ -7,6 +7,7 @@ import ee.nano.domain.model.OieMeasurement
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationGrey
+import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 
@@ -50,6 +51,7 @@ fun OieHistoryView(
     markedDates:       Set<String> = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
 ) {
+    val lang = LocalAppLanguage.current
     val byDate = measurements
         .groupBy { it.measured.take(10) }
         .entries
@@ -64,7 +66,7 @@ fun OieHistoryView(
     ) {
         item {
             Text(
-                text  = "Päevased mõõtmised",
+                text  = AppStrings.get("history.daily_readings", lang),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 fontWeight = FontWeight.SemiBold,
@@ -173,7 +175,7 @@ private fun DayCard(
 
                 if (readings.all { (it.value.toFloatOrNull() ?: 0f) == 0f }) {
                     Text(
-                        text  = "Ei tuvastatud",
+                        text  = AppStrings.get("severity.none", lang),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f)
                     )
@@ -374,7 +376,7 @@ private fun WeekDayRow(
                 }
             } else {
                 Text(
-                    text     = "Ei tuvastatud",
+                    text     = AppStrings.get("severity.none", lang),
                     style    = MaterialTheme.typography.labelSmall,
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f),
                     modifier = Modifier.padding(top = 2.dp)
