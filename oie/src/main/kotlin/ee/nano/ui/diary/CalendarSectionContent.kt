@@ -764,12 +764,25 @@ fun CalendarSectionContent(
 
                          if (showManageTakenLogs) {
                              MedicationTakenLogManagementOverlay(
-                                 entries        = mergedEntries,
-                                 medications    = mergedMedications,
-                                 calendarState  = calendarState,
-                                 localEntryIds  = localEntryIds,
-                                 viewModel      = viewModel,
-                                 onDismiss      = { showManageTakenLogs = false }
+                                 entries                      = mergedEntries,
+                                 medications                  = mergedMedications,
+                                 calendarState                = calendarState,
+                                 localEntryIds                = localEntryIds,
+                                 viewModel                    = viewModel,
+                                 syncViewModel                = syncViewModel,
+                                 activeTargetUid              = activeTargetUid,
+                                 selectedChildUid             = selectedChildUid,
+                                 childMedicationTakenLogs     = childMedicationTakenLogs,
+                                 remoteOwnMedicationTakenLogs = remoteOwnMedicationTakenLogs,
+                                 onEntryDelete                = { entry ->
+                                     if (entry.id in localEntryIds) {
+                                         viewModel.deleteMedicationEntry(entry)
+                                     } else {
+                                         syncViewModel?.deleteMedicationEntryRemote(entry.id, entry.targetUid ?: activeTargetUid)
+                                         viewModel.deleteMedicationEntryLocal(entry.id)
+                                     }
+                                 },
+                                 onDismiss                    = { showManageTakenLogs = false }
                              )
                          }
 
@@ -1780,17 +1793,23 @@ private fun MedicationDayDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MedicationTakenLogManagementOverlay(
-    entries:       List<MedicationEntry>,
-    medications:   List<MedicationRecord>,
-    calendarState: CalendarUiState,
-    localEntryIds: Set<Long>,
-    viewModel:     CalendarViewModel,
-    onDismiss:     () -> Unit
+    entries:                        List<MedicationEntry>,
+    medications:                    List<MedicationRecord>,
+    calendarState:                  CalendarUiState,
+    localEntryIds:                  Set<Long>,
+    viewModel:                      CalendarViewModel,
+    syncViewModel:                  SyncViewModel?,
+    activeTargetUid:                String?,
+    selectedChildUid:               String?,
+    childMedicationTakenLogs:       List<MedicationTakenLog>,
+    remoteOwnMedicationTakenLogs:   List<MedicationTakenLog>,
+    onEntryDelete:                  (MedicationEntry) -> Unit,
+    onDismiss:                      () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val medMap = medications.associateBy { it.id }
 
-    val manageableEntries = entries.filter { it.id in localEntryIds }
+    val manageableEntries = entries
 
     var selectedEntryId by rememberSaveable {
         mutableStateOf(manageableEntries.firstOrNull()?.id)
@@ -1840,17 +1859,21 @@ private fun MedicationTakenLogManagementOverlay(
 
     var reloadTrigger by remember { mutableStateOf(0) }
 
-    val takenLogs by produceState(
-        initialValue = emptyList<MedicationTakenLog>(),
-        key1 = selectedEntryId,
-        key2 = monthStart,
-        key3 = reloadTrigger
+    var takenLogs by remember { mutableStateOf(emptyList<MedicationTakenLog>()) }
+    androidx.compose.runtime.LaunchedEffect(
+        selectedEntryId, monthStart, reloadTrigger,
+        childMedicationTakenLogs, remoteOwnMedicationTakenLogs
     ) {
         val entryId = selectedEntryId
         if (entryId != null) {
-            value = viewModel.loadTakenLogsForEntryInRange(entryId, monthStart, monthEnd)
+            takenLogs = if (entryId in localEntryIds) {
+                viewModel.loadTakenLogsForEntryInRange(entryId, monthStart, monthEnd)
+            } else {
+                (childMedicationTakenLogs + remoteOwnMedicationTakenLogs)
+                    .filter { it.medicationEntryId == entryId && it.date >= monthStart && it.date <= monthEnd }
+            }
         } else {
-            value = emptyList()
+            takenLogs = emptyList()
         }
     }
 
@@ -1870,7 +1893,7 @@ private fun MedicationTakenLogManagementOverlay(
                 Button(
                     onClick = {
                         showDeleteEntryDialog = false
-                        if (entry != null) viewModel.deleteMedicationEntry(entry)
+                        if (entry != null) onEntryDelete(entry)
                         onDismiss()
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -1896,7 +1919,14 @@ private fun MedicationTakenLogManagementOverlay(
                     onClick = {
                         showDeleteAllLogsDialog = false
                         val entryId = selectedEntryId ?: return@Button
-                        viewModel.deleteAllTakenLogsInRange(entryId, monthStart, monthEnd)
+                        if (entryId in localEntryIds) {
+                            viewModel.deleteAllTakenLogsInRange(entryId, monthStart, monthEnd)
+                        } else if (syncViewModel != null) {
+                            val target = selectedChildUid ?: activeTargetUid
+                            (childMedicationTakenLogs + remoteOwnMedicationTakenLogs)
+                                .filter { it.medicationEntryId == entryId && it.date >= monthStart && it.date <= monthEnd }
+                                .forEach { log -> syncViewModel.deleteMedicationTakenLogRemote(log.id, target) }
+                        }
                         reloadTrigger++
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -2027,9 +2057,24 @@ private fun MedicationTakenLogManagementOverlay(
                     androidx.compose.material3.TextButton(
                         onClick = {
                             val entryId = selectedEntryId ?: return@TextButton
-                            overlayDays.filter { !it.isPadding }.forEach { day ->
-                                if (day.dateStr !in takenDates) {
-                                    viewModel.markMedicationTakenForDate(entryId, day.dateStr)
+                            if (entryId in localEntryIds) {
+                                overlayDays.filter { !it.isPadding }.forEach { day ->
+                                    if (day.dateStr !in takenDates) {
+                                        viewModel.markMedicationTakenForDate(entryId, day.dateStr)
+                                    }
+                                }
+                            } else if (syncViewModel != null) {
+                                val target = selectedChildUid ?: activeTargetUid
+                                overlayDays.filter { !it.isPadding }.forEachIndexed { index, day ->
+                                    if (day.dateStr !in takenDates) {
+                                        val log = MedicationTakenLog(
+                                            id                = System.currentTimeMillis() + index,
+                                            medicationEntryId = entryId,
+                                            date              = day.dateStr,
+                                            takenByUid        = syncViewModel.currentUid.value
+                                        )
+                                        syncViewModel.uploadMedicationTakenLog(log, target)
+                                    }
                                 }
                             }
                             reloadTrigger++
@@ -2038,8 +2083,17 @@ private fun MedicationTakenLogManagementOverlay(
                     androidx.compose.material3.TextButton(
                         onClick = {
                             val entryId = selectedEntryId ?: return@TextButton
-                            overlayDays.filter { !it.isPadding && it.dateStr in takenDates }.forEach { day ->
-                                viewModel.unmarkMedicationTakenForDate(entryId, day.dateStr)
+                            if (entryId in localEntryIds) {
+                                overlayDays.filter { !it.isPadding && it.dateStr in takenDates }.forEach { day ->
+                                    viewModel.unmarkMedicationTakenForDate(entryId, day.dateStr)
+                                }
+                            } else if (syncViewModel != null) {
+                                val target = selectedChildUid ?: activeTargetUid
+                                overlayDays.filter { !it.isPadding && it.dateStr in takenDates }.forEach { day ->
+                                    val log = (childMedicationTakenLogs + remoteOwnMedicationTakenLogs)
+                                        .find { it.medicationEntryId == entryId && it.date == day.dateStr }
+                                    if (log != null) syncViewModel.deleteMedicationTakenLogRemote(log.id, target)
+                                }
                             }
                             reloadTrigger++
                         }
@@ -2102,10 +2156,24 @@ private fun MedicationTakenLogManagementOverlay(
                                             )
                                             .clickable {
                                                 val entryId = selectedEntryId ?: return@clickable
-                                                if (isTaken) {
-                                                    viewModel.unmarkMedicationTakenForDate(entryId, day.dateStr)
-                                                } else {
-                                                    viewModel.markMedicationTakenForDate(entryId, day.dateStr)
+                                                if (entryId in localEntryIds) {
+                                                    if (isTaken) viewModel.unmarkMedicationTakenForDate(entryId, day.dateStr)
+                                                    else         viewModel.markMedicationTakenForDate(entryId, day.dateStr)
+                                                } else if (syncViewModel != null) {
+                                                    val target = selectedChildUid ?: activeTargetUid
+                                                    if (isTaken) {
+                                                        val log = (childMedicationTakenLogs + remoteOwnMedicationTakenLogs)
+                                                            .find { it.medicationEntryId == entryId && it.date == day.dateStr }
+                                                        if (log != null) syncViewModel.deleteMedicationTakenLogRemote(log.id, target)
+                                                    } else {
+                                                        val log = MedicationTakenLog(
+                                                            id                = System.currentTimeMillis(),
+                                                            medicationEntryId = entryId,
+                                                            date              = day.dateStr,
+                                                            takenByUid        = syncViewModel.currentUid.value
+                                                        )
+                                                        syncViewModel.uploadMedicationTakenLog(log, target)
+                                                    }
                                                 }
                                                 reloadTrigger++
                                             },
