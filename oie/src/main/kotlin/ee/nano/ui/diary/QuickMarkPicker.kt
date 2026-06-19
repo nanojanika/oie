@@ -2,6 +2,8 @@ package ee.nano.ui.diary
 
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.PREDEFINED_QUICK_MARK_ICONS
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,6 +52,7 @@ fun QuickMarkPicker(
     onPick:    (icon: String, timeSlot: TimeSlot, hour: Int?) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     val customIcons by viewModel.allCustomIcons.collectAsState()
 
     var selectedIcon  by remember { mutableStateOf<String?>(null) }
@@ -72,7 +75,7 @@ fun QuickMarkPicker(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title  = { Text("Lisa kiirmärgis", fontWeight = FontWeight.Bold) },
+        title  = { Text(AppStrings.get("quickmark.add_title", lang), fontWeight = FontWeight.Bold) },
         text   = {
             Column(
                 modifier = Modifier
@@ -81,7 +84,7 @@ fun QuickMarkPicker(
             ) {
 
                 Text(
-                    text      = "Ajavahemik",
+                    text      = AppStrings.get("quickmark.time_period", lang),
                     style     = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
@@ -98,7 +101,7 @@ fun QuickMarkPicker(
                             },
                             label    = {
                                 Text(
-                                    slot.labelEt,
+                                    slot.label(lang),
                                     style = MaterialTheme.typography.labelSmall
                                 )
                             },
@@ -111,7 +114,7 @@ fun QuickMarkPicker(
                 }
 
                 Text(
-                    text       = "Vali märgis",
+                    text       = AppStrings.get("quickmark.choose_mark", lang),
                     style      = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
@@ -136,7 +139,7 @@ fun QuickMarkPicker(
                     ) {
                         Text("+", fontSize = 16.sp)
                         Spacer(Modifier.width(4.dp))
-                        Text("Lisa oma", style = MaterialTheme.typography.labelSmall)
+                        Text(AppStrings.get("quickmark.add_custom", lang), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -151,11 +154,11 @@ fun QuickMarkPicker(
                 },
                 enabled = selectedIcon != null
             ) {
-                Text("Lisa")
+                Text(AppStrings.get("action.add", lang))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Tühista") }
+            TextButton(onClick = onDismiss) { Text(AppStrings.get("action.cancel", lang)) }
         }
     )
 }
@@ -188,15 +191,16 @@ private fun CustomIconDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     var text by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Lisa oma märgis") },
+        title = { Text(AppStrings.get("quickmark.custom_title", lang)) },
         text  = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Sisesta emoji (kopeerige kleepimine on OK):",
+                    AppStrings.get("quickmark.custom_hint", lang),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
                 )
@@ -213,10 +217,10 @@ private fun CustomIconDialog(
             Button(
                 onClick = { onConfirm(text) },
                 enabled = text.isNotBlank()
-            ) { Text("Lisa") }
+            ) { Text(AppStrings.get("action.add", lang)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Tühista") }
+            TextButton(onClick = onDismiss) { Text(AppStrings.get("action.cancel", lang)) }
         }
     )
 }

@@ -2,6 +2,7 @@ package ee.nano.ui.oie
 
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.SortMode
+import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ fun OieFilterBar(
     onSortSelect   : (SortMode) -> Unit,
     modifier       : Modifier = Modifier
 ) {
+    val lang = LocalAppLanguage.current
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -49,7 +51,7 @@ fun OieFilterBar(
                     onClick  = { onPresetSelect(preset) },
                     label    = {
                         Text(
-                            text  = preset.labelEt,
+                            text  = preset.label(lang),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (preset == selectedPreset) FontWeight.Bold
                                          else FontWeight.Normal
@@ -82,7 +84,7 @@ fun OieFilterBar(
                     onClick  = { onSortSelect(mode) },
                     label    = {
                         Text(
-                            text  = mode.labelEt,
+                            text  = mode.label(lang),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (mode == selectedSort) FontWeight.Bold
                                          else FontWeight.Normal

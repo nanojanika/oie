@@ -1,5 +1,7 @@
 package ee.nano.ui.analysis
 
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
@@ -151,10 +153,10 @@ class AnalysisDataViewModel(
         _uiState.value = _uiState.value.copy(zoomLevel = zoom.coerceIn(1f, 4f))
     }
 
-    fun exportCsv() {
+    fun exportCsv(lang: AppLanguage = AppLanguage.ET) {
         val state = _uiState.value
         viewModelScope.launch {
-            val csv = buildCsv(state)
+            val csv = buildCsv(state, lang)
             _csvExportEvent.emit(csv)
         }
     }
@@ -297,7 +299,7 @@ class AnalysisDataViewModel(
         }
     }
 
-    private fun buildCsv(state: AnalysisDataUiState): String {
+    private fun buildCsv(state: AnalysisDataUiState, lang: AppLanguage = AppLanguage.ET): String {
         val selectedIndicators = OieIndicator.values()
             .filter { it.id in state.selectedIndicatorIds }
             .sortedBy { it.id }
@@ -308,10 +310,13 @@ class AnalysisDataViewModel(
             byDate.getOrPut(date) { mutableMapOf() }[m.indicator] = m.value.toFloatOrNull() ?: 0f
         }
 
+        val yes = AppStrings.get("csv.yes", lang)
+        val no  = AppStrings.get("csv.no", lang)
+
         val sb = StringBuilder()
-        sb.append("Kuupäev")
-        selectedIndicators.forEach { ind -> sb.append(",").append(ind.displayNameEt) }
-        sb.append(",Sümptom,Ravim\n")
+        sb.append(AppStrings.get("csv.date_header", lang))
+        selectedIndicators.forEach { ind -> sb.append(",").append(ind.displayName(lang)) }
+        sb.append(",${AppStrings.get("csv.symptom_header", lang)},${AppStrings.get("csv.medication_header", lang)}\n")
 
         val allDates = byDate.keys.sorted()
         allDates.forEach { date ->
@@ -321,10 +326,10 @@ class AnalysisDataViewModel(
                 sb.append(",").append(if (v == 0f) "" else "%.0f".format(v))
             }
             val symCell = when {
-                date !in state.symptomMarkedDates                  -> "Ei"
+                date !in state.symptomMarkedDates                  -> no
                 state.symptomSeverityByDate.containsKey(date)      ->
-                    "Jah (${state.symptomSeverityByDate[date]}/10)"
-                else                                               -> "Jah"
+                    "$yes (${state.symptomSeverityByDate[date]}/10)"
+                else                                               -> yes
             }
             sb.append(",").append(symCell)
             val medNames = state.medicationPeriods

@@ -12,7 +12,9 @@ import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBandAlpha
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationRowAlpha
+import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
+import ee.nano.util.LocalAppLanguage
 
 import android.content.Intent
 import android.content.res.Configuration
@@ -96,6 +98,7 @@ import androidx.compose.ui.text.style.TextOverflow
 fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolean = true) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val lang = LocalAppLanguage.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isTablet = rememberIsActualTablet()
 
@@ -120,12 +123,12 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                 val intent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/csv"
                     putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_SUBJECT, "Õietolmu andmed")
+                    putExtra(Intent.EXTRA_SUBJECT, AppStrings.get("analysis.csv_subject", lang))
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                context.startActivity(Intent.createChooser(intent, "Ekspordi CSV"))
+                context.startActivity(Intent.createChooser(intent, AppStrings.get("analysis.csv_chooser", lang)))
             } catch (e: Exception) {
-                Toast.makeText(context, "CSV eksport ebaõnnestus", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, AppStrings.get("analysis.csv_failed", lang), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -155,7 +158,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text      = uiState.selectedStation.nameEt,
+                            text      = uiState.selectedStation.name(lang),
                             style     = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium,
                             color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
@@ -193,17 +196,17 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                                 onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
                                 shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                                 icon     = {}
-                            ) { Icon(Icons.Filled.ShowChart, "Graafik", Modifier.size(16.dp)) }
-                            SegmentedButton(
-                                selected = uiState.viewMode == AnalysisViewMode.TABLE,
-                                onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
-                                shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                                icon     = {}
-                            ) { Icon(Icons.Filled.BarChart, "Tabel", Modifier.size(16.dp)) }
-                        }
-                        Icon(
-                            imageVector        = Icons.Filled.Favorite,
-                            contentDescription = "Sümptomid",
+                            ) { Icon(Icons.Filled.ShowChart, AppStrings.get("analysis.graph", lang), Modifier.size(16.dp)) }
+                             SegmentedButton(
+                                 selected = uiState.viewMode == AnalysisViewMode.TABLE,
+                                 onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
+                                 shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                                 icon     = {}
+                             ) { Icon(Icons.Filled.BarChart, AppStrings.get("analysis.table", lang), Modifier.size(16.dp)) }
+                         }
+                         Icon(
+                             imageVector        = Icons.Filled.Favorite,
+                             contentDescription = AppStrings.get("oie.symptoms", lang),
                             modifier           = Modifier.size(14.dp),
                             tint               = if (uiState.showSymptoms)
                                                      MaterialTheme.colorScheme.primary
@@ -232,10 +235,10 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                             showSum       = uiState.showSumSeries,
                             onToggleSum   = { viewModel.toggleShowSum() }
                         )
-                        IconButton(onClick = { viewModel.exportCsv() }) {
+                        IconButton(onClick = { viewModel.exportCsv(lang) }) {
                             Icon(
                                 imageVector        = Icons.Filled.Download,
-                                contentDescription = "Ekspordi CSV",
+                                contentDescription = AppStrings.get("analysis.csv_export", lang),
                                 modifier           = Modifier.size(20.dp),
                                 tint               = MaterialTheme.colorScheme.primary
                             )
@@ -258,7 +261,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                                 )
                             },
                             leadingIcon = {
-                                Icon(Icons.Filled.DateRange, "Alguskuupäev", Modifier.size(14.dp))
+                                Icon(Icons.Filled.DateRange, AppStrings.get("analysis.start_date", lang), Modifier.size(14.dp))
                             },
                             modifier    = Modifier.weight(1f)
                         )
@@ -277,7 +280,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                                 )
                             },
                             leadingIcon = {
-                                Icon(Icons.Filled.DateRange, "Lõppkuupäev", Modifier.size(14.dp))
+                                Icon(Icons.Filled.DateRange, AppStrings.get("analysis.end_date", lang), Modifier.size(14.dp))
                             },
                             modifier    = Modifier.weight(1f)
                         )
@@ -294,13 +297,13 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                                 onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
                                 shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                                 icon     = {}
-                            ) { Icon(Icons.Filled.ShowChart, "Graafik", Modifier.size(16.dp)) }
+                            ) { Icon(Icons.Filled.ShowChart, AppStrings.get("analysis.graph", lang), Modifier.size(16.dp)) }
                             SegmentedButton(
                                 selected = uiState.viewMode == AnalysisViewMode.TABLE,
                                 onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
                                 shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                                 icon     = {}
-                            ) { Icon(Icons.Filled.BarChart, "Tabel", Modifier.size(16.dp)) }
+                            ) { Icon(Icons.Filled.BarChart, AppStrings.get("analysis.table", lang), Modifier.size(16.dp)) }
                         }
                         Spacer(Modifier.weight(1f))
                         Row(
@@ -309,7 +312,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                         ) {
                             Icon(
                                 imageVector        = Icons.Filled.Favorite,
-                                contentDescription = "Sümptomid",
+                                contentDescription = AppStrings.get("oie.symptoms", lang),
                                 modifier           = Modifier.size(14.dp),
                                 tint               = if (uiState.showSymptoms)
                                                          MaterialTheme.colorScheme.primary
@@ -358,7 +361,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                                 selected = station == uiState.selectedStation,
                                 onClick  = { viewModel.setStation(station) },
                                 label    = {
-                                    Text(station.nameEt, style = MaterialTheme.typography.labelSmall)
+                                    Text(station.name(lang), style = MaterialTheme.typography.labelSmall)
                                 },
                                 colors   = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -378,7 +381,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                                 selected = preset == activePreset,
                                 onClick  = { viewModel.setDateRange(ps, pe) },
                                 label    = {
-                                    Text(preset.labelEt, style = MaterialTheme.typography.labelSmall)
+                                    Text(preset.label(lang), style = MaterialTheme.typography.labelSmall)
                                 },
                                 colors   = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -418,7 +421,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
 
     if (showStartDialog) {
         DateInputDialog(
-            title      = "Alguskuupäev",
+            title      = AppStrings.get("analysis.start_date", lang),
             initialIso = uiState.startDate,
             onConfirm  = { newStart -> viewModel.setDateRange(newStart, uiState.endDate) },
             onDismiss  = { showStartDialog = false }
@@ -426,7 +429,7 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
     }
     if (showEndDialog) {
         DateInputDialog(
-            title      = "Lõppkuupäev",
+            title      = AppStrings.get("analysis.end_date", lang),
             initialIso = uiState.endDate,
             onConfirm  = { newEnd -> viewModel.setDateRange(uiState.startDate, newEnd) },
             onDismiss  = { showEndDialog = false }
@@ -444,11 +447,12 @@ private fun IndicatorSelector(
     showSum:       Boolean      = true,
     onToggleSum:   () -> Unit   = {}
 ) {
+    val lang = LocalAppLanguage.current
     var expanded by remember { mutableStateOf(false) }
     val allIndicators = OieIndicator.values()
     val selCount = allIndicators.count { it.id in selectedIds }
-    val label    = if (selCount == allIndicators.size) "Kõik indikaatorid"
-                   else "$selCount/${allIndicators.size} indikaatorit"
+    val label    = if (selCount == allIndicators.size) AppStrings.get("analysis.all_indicators", lang)
+                   else "$selCount/${allIndicators.size} ${if (lang == ee.nano.util.AppLanguage.EN) "indicators" else "indikaatorit"}"
 
     Box(modifier = Modifier.wrapContentSize(Alignment.TopStart)) {
         FilterChip(
@@ -476,12 +480,12 @@ private fun IndicatorSelector(
                     .verticalScroll(rememberScrollState())
             ) {
                 DropdownMenuItem(
-                    text           = { Text("Vali kõik", style = MaterialTheme.typography.labelSmall) },
+                    text           = { Text(AppStrings.get("analysis.select_all", lang), style = MaterialTheme.typography.labelSmall) },
                     onClick        = { onSelectAll(); expanded = false },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 )
                 DropdownMenuItem(
-                    text           = { Text("Eemalda kõik", style = MaterialTheme.typography.labelSmall) },
+                    text           = { Text(AppStrings.get("analysis.deselect_all", lang), style = MaterialTheme.typography.labelSmall) },
                     onClick        = { onDeselectAll(); expanded = false },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 )
@@ -501,7 +505,7 @@ private fun IndicatorSelector(
                                     modifier        = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    "${ind.icon} ${ind.displayNameEt}",
+                                    "${ind.icon} ${ind.displayName(lang)}",
                                     style = MaterialTheme.typography.labelSmall
                                 )
                             }
@@ -523,7 +527,7 @@ private fun IndicatorSelector(
                                 onCheckedChange = null,
                                 modifier        = Modifier.size(18.dp)
                             )
-                            Text("∑ Kokku", style = MaterialTheme.typography.labelSmall)
+                            Text(AppStrings.get("analysis.sum_total", lang), style = MaterialTheme.typography.labelSmall)
                         }
                     },
                     onClick        = { onToggleSum() },
@@ -542,6 +546,7 @@ private fun DataContentArea(
     onZoomChange: (Float) -> Unit = {},
     isTablet:     Boolean         = false
 ) {
+    val lang = LocalAppLanguage.current
     val isLandscapeLocal = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val chartHeight = when {
         isTablet && isLandscapeLocal -> 400.dp
@@ -581,12 +586,12 @@ private fun DataContentArea(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text  = "Andmete laadimine ebaõnnestus",
+                            text  = AppStrings.get("error.title", lang),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center
                         )
-                        TextButton(onClick = onRetry) { Text("Proovi uuesti") }
+                        TextButton(onClick = onRetry) { Text(AppStrings.get("error.retry", lang)) }
                     }
                 }
 
@@ -602,7 +607,7 @@ private fun DataContentArea(
                     ) {
                         Text("📊", fontSize = 36.sp)
                         Text(
-                            text  = "Valitud perioodil pole andmeid",
+                            text  = AppStrings.get("analysis.no_data_period", lang),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                             textAlign = TextAlign.Center
@@ -611,7 +616,7 @@ private fun DataContentArea(
                 }
 
                 uiState.viewMode == AnalysisViewMode.GRAPH -> {
-                    val series = buildChartSeries(uiState)
+                    val series = buildChartSeries(uiState, lang)
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         AnalysisLineChart(
                             series                = series,
@@ -632,7 +637,7 @@ private fun DataContentArea(
     }
 }
 
-private fun buildChartSeries(uiState: AnalysisDataUiState): List<ChartSeries> {
+private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.AppLanguage = ee.nano.util.AppLanguage.ET): List<ChartSeries> {
     val selectedIndicators = OieIndicator.values()
         .filter { it.id in uiState.selectedIndicatorIds }
         .sortedBy { it.id }
@@ -647,7 +652,7 @@ private fun buildChartSeries(uiState: AnalysisDataUiState): List<ChartSeries> {
 
         ChartSeries(
             indicator = indicator,
-            label     = "${indicator.icon} ${indicator.displayNameEt}",
+            label     = "${indicator.icon} ${indicator.displayName(lang)}",
             points    = points,
             color     = IndicatorSeriesColors[idx % IndicatorSeriesColors.size]
         )
@@ -670,7 +675,7 @@ private fun buildChartSeries(uiState: AnalysisDataUiState): List<ChartSeries> {
     return if (sumPoints.size >= 2) {
         indicatorSeries + ChartSeries(
             indicator = null,
-            label     = "∑ Kokku",
+            label     = AppStrings.get("analysis.sum_total", lang),
             points    = sumPoints,
             color     = Color(0xFF424242)
         )
@@ -681,6 +686,7 @@ private fun buildChartSeries(uiState: AnalysisDataUiState): List<ChartSeries> {
 
 @Composable
 private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = false) {
+    val lang = LocalAppLanguage.current
     val selectedIndicators = OieIndicator.values()
         .filter { it.id in uiState.selectedIndicatorIds }
         .sortedBy { it.id }
@@ -718,7 +724,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
             verticalAlignment = Alignment.CenterVertically
         ) {
             StickyCell(
-                text     = "Kuupäev",
+                text     = AppStrings.get("csv.date_header", lang),
                 width    = dateColWidth,
                 isHeader = true,
                 fontSize = cellFontSize,
@@ -731,7 +737,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
             ) {
                 selectedIndicators.forEach { ind ->
                     StickyCell(
-                        text     = "${ind.icon} ${ind.displayNameEt}",
+                        text     = "${ind.icon} ${ind.displayName(lang)}",
                         width    = dataCellWidth,
                         isHeader = true,
                         fontSize = cellFontSize,
@@ -740,7 +746,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
                 }
                 if (uiState.showSumSeries) {
                     StickyCell(
-                        text     = "∑ Kokku",
+                        text     = AppStrings.get("analysis.sum_total", lang),
                         width    = dataCellWidth,
                         isHeader = true,
                         isBold   = true,
@@ -750,7 +756,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
                 }
                 if (uiState.showMedications) {
                     StickyCell(
-                        text     = "💊 Ravim",
+                        text     = "💊 ${AppStrings.get("csv.medication_header", lang)}",
                         width    = dataCellWidth * 1.5f,
                         isHeader = true,
                         fontSize = cellFontSize,
@@ -907,6 +913,7 @@ private fun ActionBar(
     onExport:    () -> Unit,
     modifier:    Modifier = Modifier
 ) {
+    val lang = LocalAppLanguage.current
     Row(
         modifier              = modifier.fillMaxWidth(),
         verticalAlignment     = Alignment.CenterVertically,
@@ -919,7 +926,7 @@ private fun ActionBar(
             IconButton(onClick = onZoomOut, enabled = zoomLevel > 1f) {
                 Icon(
                     Icons.Filled.ZoomOut,
-                    contentDescription = "Vähenda",
+                    contentDescription = AppStrings.get("analysis.zoom_out", lang),
                     tint = if (zoomLevel > 1f) MaterialTheme.colorScheme.primary
                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
                 )
@@ -934,7 +941,7 @@ private fun ActionBar(
             IconButton(onClick = onZoomIn, enabled = zoomLevel < 4f) {
                 Icon(
                     Icons.Filled.ZoomIn,
-                    contentDescription = "Suurenda",
+                    contentDescription = AppStrings.get("analysis.zoom_in", lang),
                     tint = if (zoomLevel < 4f) MaterialTheme.colorScheme.primary
                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
                 )

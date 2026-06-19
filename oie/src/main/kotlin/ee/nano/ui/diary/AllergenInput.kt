@@ -2,6 +2,8 @@ package ee.nano.ui.diary
 
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.model.AllergenEntry
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -87,6 +89,7 @@ private fun AllergenRow(
     onUpdate: (AllergenEntry) -> Unit,
     onDelete: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     var expanded by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -98,7 +101,7 @@ private fun AllergenRow(
             OutlinedTextField(
                 value         = allergen.name,
                 onValueChange = { onUpdate(allergen.copy(name = it)) },
-                label         = { Text("Allergeen") },
+                label         = { Text(AppStrings.get("allergen.name_label", lang)) },
                 singleLine    = true,
                 modifier      = Modifier.weight(1f)
             )
@@ -109,10 +112,10 @@ private fun AllergenRow(
                 modifier         = Modifier.weight(1f)
             ) {
                 OutlinedTextField(
-                    value         = allergen.category.labelEt,
+                    value         = allergen.category.label(lang),
                     onValueChange = {},
                     readOnly      = true,
-                    label         = { Text("Kategooria") },
+                    label         = { Text(AppStrings.get("allergen.category_label", lang)) },
                     trailingIcon  = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
                     modifier      = Modifier.menuAnchor()
                 )
@@ -122,7 +125,7 @@ private fun AllergenRow(
                 ) {
                     AllergenCategory.values().forEach { cat ->
                         DropdownMenuItem(
-                            text    = { Text(cat.labelEt) },
+                            text    = { Text(cat.label(lang)) },
                             onClick = {
                                 onUpdate(allergen.copy(category = cat))
                                 expanded = false
@@ -135,7 +138,7 @@ private fun AllergenRow(
             IconButton(onClick = onDelete) {
                 Icon(
                     imageVector    = Icons.Default.Close,
-                    contentDescription = "Kustuta",
+                    contentDescription = AppStrings.get("action.delete", lang),
                     tint           = MaterialTheme.colorScheme.error
                 )
             }

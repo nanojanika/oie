@@ -175,7 +175,7 @@ fun DiaryEntrySheet(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
-                                text  = "Tund:  ${hour ?: 0}:00",
+                                text  = "${AppStrings.get("entry.hour_label", lang)}  ${hour ?: 0}:00",
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.width(80.dp)
                             )

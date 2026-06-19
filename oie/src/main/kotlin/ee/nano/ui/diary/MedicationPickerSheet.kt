@@ -6,7 +6,9 @@ import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.ui.common.DateInputDialog
+import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
+import ee.nano.util.LocalAppLanguage
 
 import android.content.res.Configuration
 import androidx.compose.foundation.background
@@ -81,18 +83,6 @@ private fun todayIso(): String {
     )
 }
 
-private val ESTONIAN_MONTHS = listOf(
-    "jaanuar", "veebruar", "märts", "aprill", "mai", "juuni",
-    "juuli", "august", "september", "oktoober", "november", "detsember"
-)
-
-private fun isoToLocalDisplay(iso: String): String {
-    val parts = iso.split("-")
-    if (parts.size != 3) return iso
-    val month = ESTONIAN_MONTHS.getOrElse(parts[1].toIntOrNull()?.minus(1) ?: -1) { parts[1] }
-    return "${parts[2].trimStart('0')}. $month ${parts[0]}"
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MedicationPickerSheet(
@@ -104,6 +94,8 @@ fun MedicationPickerSheet(
     onAddCustomMedication: (MedicationRecord) -> Unit,
     onDismiss:            () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
+
     var selectedMedicationId by rememberSaveable {
         mutableStateOf(initialEntry?.medicationId ?: medications.firstOrNull()?.id ?: 0L)
     }
@@ -172,7 +164,7 @@ fun MedicationPickerSheet(
 
     if (showStartDatePicker) {
         DateInputDialog(
-            title      = "Alguskuupäev",
+            title      = AppStrings.get("analysis.start_date", lang),
             initialIso = DateUtils.displayToIso(startDate) ?: todayIso(),
             onConfirm  = { iso ->
                 startDate = DateUtils.isoToDisplay(iso)
@@ -183,7 +175,7 @@ fun MedicationPickerSheet(
     }
     if (showEndDatePicker) {
         DateInputDialog(
-            title      = "Lõppkuupäev",
+            title      = AppStrings.get("analysis.end_date", lang),
             initialIso = endDate?.let { DateUtils.displayToIso(it) } ?: todayIso(),
             onConfirm  = { iso -> endDate = DateUtils.isoToDisplay(iso) },
             onDismiss  = { showEndDatePicker = false }
@@ -198,9 +190,9 @@ fun MedicationPickerSheet(
         }
         AlertDialog(
             onDismissRequest = { showConfirmDelete = false },
-            title            = { Text("Kustuta ravimikuur?") },
+            title            = { Text(AppStrings.get("med.delete_course_title", lang)) },
             text             = {
-                Text("${deleteRecord?.name ?: "Tundmatu ravim"}\n$deleteDateRange")
+                Text("${deleteRecord?.name ?: AppStrings.get("med.unknown", lang)}\n$deleteDateRange")
             },
             confirmButton = {
                 Button(
@@ -212,12 +204,12 @@ fun MedicationPickerSheet(
                         containerColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("Kustuta")
+                    Text(AppStrings.get("action.delete", lang))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmDelete = false }) {
-                    Text("Tühista")
+                    Text(AppStrings.get("action.cancel", lang))
                 }
             }
         )
@@ -241,10 +233,10 @@ fun MedicationPickerSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = "Sulge")
+                            Icon(Icons.Default.Close, contentDescription = AppStrings.get("action.close", lang))
                         }
                         Text(
-                        text       = if (initialEntry != null) "Muuda ravimikuuri" else "Lisa ravimikuur",
+                        text       = if (initialEntry != null) AppStrings.get("med.picker.edit_title", lang) else AppStrings.get("med.picker.add_title", lang),
                         style      = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                         )
@@ -253,14 +245,14 @@ fun MedicationPickerSheet(
                     TopAppBar(
                         title = {
                             Text(
-                                text       = if (initialEntry != null) "Muuda ravimikuuri" else "Lisa ravimikuur",
+                                text       = if (initialEntry != null) AppStrings.get("med.picker.edit_title", lang) else AppStrings.get("med.picker.add_title", lang),
                                 style      = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         },
                         navigationIcon = {
                             IconButton(onClick = onDismiss) {
-                                Icon(Icons.Default.Close, contentDescription = "Sulge")
+                                Icon(Icons.Default.Close, contentDescription = AppStrings.get("action.close", lang))
                             }
                         },
                         colors = TopAppBarDefaults.smallTopAppBarColors(
@@ -280,7 +272,7 @@ fun MedicationPickerSheet(
                     verticalArrangement = Arrangement.spacedBy(if (isLandscape) 8.dp else 16.dp)
                 ) {
 
-                    SectionLabel("Ravim")
+                    SectionLabel(AppStrings.get("med.picker.medication", lang))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         medications.forEach { med ->
                             FilterChip(
@@ -308,11 +300,11 @@ fun MedicationPickerSheet(
                         ) {
                             Icon(Icons.Default.Add, null, Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Lisa uus", style = MaterialTheme.typography.labelSmall)
+                             Text(AppStrings.get("med.picker.add_new", lang), style = MaterialTheme.typography.labelSmall)
                         }
                     }
 
-                    SectionLabel("Periood")
+                    SectionLabel(AppStrings.get("med.picker.period", lang))
 
                     Row(
                         modifier          = Modifier.fillMaxWidth(),
@@ -320,7 +312,7 @@ fun MedicationPickerSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text  = "Ühekordne ravim",
+                            text  = AppStrings.get("med.picker.single_day", lang),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
                         )
@@ -349,19 +341,19 @@ fun MedicationPickerSheet(
                             startDate = v
                             if (isSingleDay) endDate = v
                         },
-                        label         = { Text("Algus (pp.kk.aaaa)") },
+                        label         = { Text(AppStrings.get("med.picker.start_label", lang)) },
                         modifier      = Modifier.fillMaxWidth(),
                         singleLine    = true,
                         textStyle     = MaterialTheme.typography.bodySmall,
                         isError       = startDate.isNotBlank() && !startDate.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}")),
                         trailingIcon  = {
                             IconButton(onClick = { showStartDatePicker = true }) {
-                                Icon(Icons.Default.DateRange, contentDescription = "Vali kuupäev")
+                                Icon(Icons.Default.DateRange, contentDescription = AppStrings.get("med.picker.pick_date", lang))
                             }
                         },
                         supportingText = if (startDate.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}"))) {
                              { Text(
-                                 DateUtils.displayToIso(startDate)?.let { isoToLocalDisplay(it) } ?: startDate,
+                                 DateUtils.displayToIso(startDate)?.let { DateUtils.formatDisplayDate(it, lang) } ?: startDate,
                                  style = MaterialTheme.typography.labelSmall,
                                  color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                              ) }
@@ -372,19 +364,19 @@ fun MedicationPickerSheet(
                         OutlinedTextField(
                             value         = endDate ?: "",
                             onValueChange = { endDate = it.ifBlank { null } },
-                            label         = { Text("Lõpp (vabatahtlik, pp.kk.aaaa)") },
+                            label         = { Text(AppStrings.get("med.picker.end_label", lang)) },
                             modifier      = Modifier.fillMaxWidth(),
                             singleLine    = true,
                             textStyle     = MaterialTheme.typography.bodySmall,
                             isError       = !endDate.isNullOrBlank() && endDate?.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}")) == false,
                             trailingIcon  = {
                                 IconButton(onClick = { showEndDatePicker = true }) {
-                                    Icon(Icons.Default.DateRange, contentDescription = "Vali kuupäev")
+                                    Icon(Icons.Default.DateRange, contentDescription = AppStrings.get("med.picker.pick_date", lang))
                                 }
                             },
                             supportingText = if (endDate?.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}")) == true) {
                                  { Text(
-                                     endDate?.let { DateUtils.displayToIso(it)?.let { iso -> isoToLocalDisplay(iso) } } ?: "",
+                                     endDate?.let { DateUtils.displayToIso(it)?.let { iso -> DateUtils.formatDisplayDate(iso, lang) } } ?: "",
                                      style = MaterialTheme.typography.labelSmall,
                                      color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                                  ) }
@@ -392,7 +384,7 @@ fun MedicationPickerSheet(
                         )
                     }
 
-                    SectionLabel("Olek")
+                    SectionLabel(AppStrings.get("med.picker.status", lang))
                     val statuses = MedicationStatus.values()
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         statuses.forEachIndexed { idx, s ->
@@ -402,19 +394,19 @@ fun MedicationPickerSheet(
                                 shape    = SegmentedButtonDefaults.itemShape(idx, statuses.size),
                                 icon     = {}
                             ) {
-                                Text(s.labelEt, style = MaterialTheme.typography.labelSmall)
+                                Text(s.label(lang), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
 
-                    SectionLabel("Meeldetuletus")
+                    SectionLabel(AppStrings.get("med.picker.reminder", lang))
                     Row(
                         modifier          = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text  = "Luba meeldetuletus",
+                            text  = AppStrings.get("med.picker.enable_reminder", lang),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
                         )
@@ -427,7 +419,7 @@ fun MedicationPickerSheet(
                         OutlinedTextField(
                             value         = reminderTime,
                             onValueChange = { reminderTime = it },
-                            label         = { Text("Kellaaeg (HH:mm)") },
+                            label         = { Text(AppStrings.get("med.picker.time_label", lang)) },
                             modifier      = Modifier.fillMaxWidth(),
                             singleLine    = true,
                             textStyle     = MaterialTheme.typography.bodySmall,
@@ -443,7 +435,7 @@ fun MedicationPickerSheet(
                                     shape    = SegmentedButtonDefaults.itemShape(idx, reminderTypes.size),
                                     icon     = {}
                                 ) {
-                                    Text(type.labelEt, style = MaterialTheme.typography.labelSmall)
+                                    Text(type.label(lang), style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -452,7 +444,7 @@ fun MedicationPickerSheet(
                             OutlinedTextField(
                                 value         = reminderIntervalDays,
                                 onValueChange = { v -> if (v.all { it.isDigit() } && v.length <= 3) reminderIntervalDays = v },
-                                label         = { Text("Iga N päev") },
+                                label         = { Text(AppStrings.get("med.picker.interval_label", lang)) },
                                 modifier      = Modifier.fillMaxWidth(),
                                 singleLine    = true,
                                 textStyle     = MaterialTheme.typography.bodySmall,
@@ -461,7 +453,7 @@ fun MedicationPickerSheet(
                         }
 
                         if (reminderType == ReminderType.WEEKDAYS) {
-                            val weekdayLabels = listOf("E", "T", "K", "N", "R", "L", "P")
+                            val weekdayLabels = AppStrings.weekdays(lang)
                             Row(
                                 modifier              = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -486,21 +478,22 @@ fun MedicationPickerSheet(
                             }
                         }
 
+                        val atTime = AppStrings.get("med.picker.at_time", lang)
                         val summaryText = when (reminderType) {
                             ReminderType.DAYS -> {
                                 val n = reminderIntervalDays.toIntOrNull() ?: 1
-                                if (n == 1) "Iga päev kell $reminderTime"
-                                else "Iga $n päev kell $reminderTime"
+                                if (n == 1) "${if (lang == ee.nano.util.AppLanguage.EN) "Every day" else "Iga päev"} $atTime $reminderTime"
+                                else "${if (lang == ee.nano.util.AppLanguage.EN) "Every $n days" else "Iga $n päev"} $atTime $reminderTime"
                             }
-                            ReminderType.WEEKLY   -> "Iga nädal kell $reminderTime"
-                            ReminderType.MONTHLY  -> "Iga kuu kell $reminderTime"
+                            ReminderType.WEEKLY   -> "${if (lang == ee.nano.util.AppLanguage.EN) "Weekly" else "Iga nädal"} $atTime $reminderTime"
+                            ReminderType.MONTHLY  -> "${if (lang == ee.nano.util.AppLanguage.EN) "Monthly" else "Iga kuu"} $atTime $reminderTime"
                             ReminderType.WEEKDAYS -> {
-                                val labels = listOf("E", "T", "K", "N", "R", "L", "P")
+                                val labels = AppStrings.weekdays(lang)
                                 val sel = reminderWeekdays.sorted()
                                     .mapNotNull { labels.getOrNull(it - 1) }
                                     .joinToString(", ")
-                                if (sel.isEmpty()) "Vali nädalapäev(ad)"
-                                else "$sel kell $reminderTime"
+                                if (sel.isEmpty()) AppStrings.get("med.picker.select_weekdays", lang)
+                                else "$sel $atTime $reminderTime"
                             }
                         }
                         Text(
@@ -510,11 +503,11 @@ fun MedicationPickerSheet(
                         )
                     }
 
-                    SectionLabel("Märkmed (valikuline)")
+                    SectionLabel(AppStrings.get("med.picker.notes", lang))
                     OutlinedTextField(
                         value         = dosage,
                         onValueChange = { dosage = it },
-                        placeholder   = { Text("nt. 10mg, 1 tablett…") },
+                        placeholder   = { Text(AppStrings.get("med.picker.notes_placeholder", lang)) },
                         modifier      = Modifier
                             .fillMaxWidth()
                             .height(if (isLandscape) 56.dp else 80.dp),
@@ -547,7 +540,7 @@ fun MedicationPickerSheet(
                             ) {
                                 Icon(Icons.Default.Delete, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Kustuta")
+                                Text(AppStrings.get("action.delete", lang))
                             }
                         }
                         Spacer(Modifier.weight(1f))
@@ -575,7 +568,7 @@ fun MedicationPickerSheet(
                                     onSave(entry)
                                 }
                             }
-                        ) { Text("Salvesta") }
+                        ) { Text(AppStrings.get("action.save", lang)) }
                     }
                 }
             }
@@ -588,31 +581,32 @@ fun AddCustomMedicationDialog(
     onSave:    (MedicationRecord) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     var name     by remember { mutableStateOf("") }
     var dosage   by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(MedicationCategory.ANTIHISTAMINE) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title            = { Text("Lisa uus ravim") },
+        title            = { Text(AppStrings.get("med.custom.title", lang)) },
         text             = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value         = name,
                     onValueChange = { name = it },
-                    label         = { Text("Ravimi nimi") },
+                    label         = { Text(AppStrings.get("med.custom.name_label", lang)) },
                     singleLine    = true,
                     modifier      = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value         = dosage,
                     onValueChange = { dosage = it },
-                    label         = { Text("Annus (vabatahtlik)") },
+                    label         = { Text(AppStrings.get("med.custom.dosage_label", lang)) },
                     singleLine    = true,
                     modifier      = Modifier.fillMaxWidth()
                 )
                 Text(
-                    text  = "Kategooria",
+                    text  = AppStrings.get("med.custom.category", lang),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                 )
@@ -623,7 +617,7 @@ fun AddCustomMedicationDialog(
                             onClick  = { category = cat },
                             label    = {
                                 Text(
-                                    "${cat.icon} ${cat.labelEt}",
+                                    "${cat.icon} ${cat.label(lang)}",
                                     style    = MaterialTheme.typography.labelSmall,
                                     fontSize = 11.sp
                                 )
@@ -653,10 +647,10 @@ fun AddCustomMedicationDialog(
                     }
                 },
                 enabled = name.isNotBlank()
-            ) { Text("Lisa") }
+            ) { Text(AppStrings.get("action.add", lang)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Tühista") }
+            TextButton(onClick = onDismiss) { Text(AppStrings.get("action.cancel", lang)) }
         }
     )
 }

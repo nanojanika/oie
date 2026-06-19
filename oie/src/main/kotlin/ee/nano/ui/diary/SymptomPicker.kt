@@ -1,6 +1,8 @@
 package ee.nano.ui.diary
 
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,11 +45,12 @@ fun SymptomPicker(
     onToggle:         (symptomId: Long, severity: Int?) -> Unit,
     onAddCustom:      (nameEt: String, icon: String) -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     var showAddDialog by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text       = "Sümptomid",
+            text       = AppStrings.get("symptom.title", lang),
             style      = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
@@ -65,7 +68,7 @@ fun SymptomPicker(
                         else            onToggle(symptom.id, 3)
                     },
                     label = {
-                        Text("${symptom.icon} ${symptom.nameEt}",
+                        Text("${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
                             style = MaterialTheme.typography.labelMedium)
                     },
                     colors = FilterChipDefaults.filterChipColors(
@@ -78,7 +81,7 @@ fun SymptomPicker(
             FilterChip(
                 selected = false,
                 onClick  = { showAddDialog = true },
-                label    = { Text("+ Lisa sümptom", style = MaterialTheme.typography.labelMedium) },
+                label    = { Text(AppStrings.get("symptom.add_new", lang), style = MaterialTheme.typography.labelMedium) },
                 leadingIcon = {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
                 }
@@ -93,7 +96,7 @@ fun SymptomPicker(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text     = "${symptom.icon} ${symptom.nameEt}",
+                    text     = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
                     style    = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(0.35f),
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
@@ -124,20 +127,20 @@ fun SymptomPicker(
 
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Lisa uus sümptom") },
+            title = { Text(AppStrings.get("symptom.dialog_title", lang)) },
             text  = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value         = newName,
                         onValueChange = { newName = it },
-                        label         = { Text("Nimi (eesti keeles)") },
+                        label         = { Text(AppStrings.get("symptom.name_input", lang)) },
                         singleLine    = true,
                         modifier      = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value         = newIcon,
                         onValueChange = { newIcon = it },
-                        label         = { Text("Ikoon (emoji)") },
+                        label         = { Text(AppStrings.get("symptom.icon_input", lang)) },
                         singleLine    = true,
                         modifier      = Modifier.fillMaxWidth()
                     )
@@ -152,10 +155,10 @@ fun SymptomPicker(
                             showAddDialog = false
                         }
                     }
-                ) { Text("Lisa") }
+                ) { Text(AppStrings.get("symptom.save", lang)) }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("Tühista") }
+                TextButton(onClick = { showAddDialog = false }) { Text(AppStrings.get("symptom.cancel", lang)) }
             }
         )
     }

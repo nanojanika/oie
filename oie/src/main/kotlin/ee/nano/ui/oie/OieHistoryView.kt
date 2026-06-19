@@ -7,6 +7,8 @@ import ee.nano.domain.model.OieMeasurement
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationGrey
+import ee.nano.util.DateUtils
+import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -113,7 +115,8 @@ private fun DayCard(
     isMarked:          Boolean = false,
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
 ) {
-    val displayDate   = formatHistoryDate(dateIso)
+    val lang = LocalAppLanguage.current
+    val displayDate   = DateUtils.formatDisplayDate(dateIso, lang)
     val totalIndex    = readings.sumOf { it.value.toFloatOrNull()?.toDouble() ?: 0.0 }
     val totalSeverity = OieSeverity.fromValue(totalIndex.toFloat().toString())
 
@@ -203,6 +206,7 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
 
 @Composable
 private fun IndicatorChip(measurement: OieMeasurement) {
+    val lang = LocalAppLanguage.current
     val indicator = OieIndicator.fromId(measurement.indicator)
     val severity  = OieSeverity.fromValue(measurement.value)
 
@@ -219,7 +223,7 @@ private fun IndicatorChip(measurement: OieMeasurement) {
             fontSize = 13.sp
         )
         Text(
-            text  = indicator?.displayNameEt ?: "${measurement.indicator}",
+            text  = indicator?.displayName(lang) ?: "${measurement.indicator}",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -332,7 +336,8 @@ private fun WeekDayRow(
     isMarked:          Boolean = false,
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
 ) {
-    val displayDate   = formatHistoryDate(dateIso)
+    val lang = LocalAppLanguage.current
+    val displayDate   = DateUtils.formatDisplayDate(dateIso, lang)
     val totalIndex    = readings.sumOf { it.value.toFloatOrNull()?.toDouble() ?: 0.0 }
     val totalSeverity = OieSeverity.fromValue(totalIndex.toFloat().toString())
     val activeMeds    = medicationPeriods.filter { it.coversDate(dateIso) }
@@ -406,19 +411,4 @@ private fun CompactOiePill(measurement: OieMeasurement) {
             fontSize   = 10.sp
         )
     }
-}
-
-private val estonianMonths = listOf(
-    "jaanuar", "veebruar", "märts", "aprill", "mai", "juuni",
-    "juuli", "august", "september", "oktoober", "november", "detsember"
-)
-
-private fun formatHistoryDate(iso: String): String {
-    if (iso.length < 10) return iso
-    val parts = iso.split("-")
-    if (parts.size < 3) return iso
-    val day   = parts[2].trimStart('0').ifEmpty { "0" }
-    val month = parts[1].toIntOrNull()?.let { estonianMonths.getOrNull(it - 1) } ?: parts[1]
-    val year  = parts[0]
-    return "$day. $month $year"
 }
