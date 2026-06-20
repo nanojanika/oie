@@ -10,6 +10,7 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.credentials.Credential
@@ -91,6 +92,12 @@ class AuthViewModel(
                 Log.d(TAG, "Google Sign-In cancelled by user")
                 profileStore.restoreFromBackup()
                 _authState.value = AuthState.SignedOut
+            } catch (e: NoCredentialException) {
+                Log.w(TAG, "Google Sign-In: no credentials available: ${e.message}")
+                profileStore.restoreFromBackup()
+                _authState.value = AuthState.Error(
+                    "Google kontot ei leitud. Veendu, et su seadmes on Google konto ja Google Play teenused on ajakohased."
+                )
             } catch (e: GetCredentialException) {
                 Log.w(TAG, "Google Sign-In failed: ${e.message}")
                 profileStore.restoreFromBackup()
@@ -165,6 +172,11 @@ class AuthViewModel(
             } catch (e: GetCredentialCancellationException) {
                 Log.d(TAG, "Google Link cancelled by user")
                 _authState.value = AuthState.SignedOut
+            } catch (e: NoCredentialException) {
+                Log.w(TAG, "Google Link: no credentials available: ${e.message}")
+                _authState.value = AuthState.Error(
+                    "Google kontot ei leitud. Veendu, et su seadmes on Google konto ja Google Play teenused on ajakohased."
+                )
             } catch (e: GetCredentialException) {
                 Log.w(TAG, "Google Link credential failed: ${e.message}")
                 _authState.value = AuthState.Error(

@@ -205,7 +205,19 @@ object AppStrings {
             AppLanguage.EN to "Sign in with Google to use the app on multiple devices."
         ),
         "settings.sign_in_google"    to mapOf(AppLanguage.ET to "Logi sisse Google'iga", AppLanguage.EN to "Sign in with Google"),
-        "settings.sign_in_guest"     to mapOf(AppLanguage.ET to "Logi sisse külalisena", AppLanguage.EN to "Sign in as guest"),
+        "settings.sign_in_guest"     to mapOf(AppLanguage.ET to "Vaata teise konto andmeid", AppLanguage.EN to "Browse another account's data"),
+        "settings.sign_in_google_desc" to mapOf(
+            AppLanguage.ET to "Seob Google konto selle seadme andmetega. Saad kasutada rakendust mitmel seadmel.",
+            AppLanguage.EN to "Links Google account to this device's data. Use the app on multiple devices."
+        ),
+        "settings.sign_in_guest_desc" to mapOf(
+            AppLanguage.ET to "Vaata ajutiselt teise Google konto andmeid. Sinu praegused andmed taastatakse pärast väljalogimist.",
+            AppLanguage.EN to "Temporarily view data from another Google account. Your current data will be restored after sign-out."
+        ),
+        "settings.no_google_account_error" to mapOf(
+            AppLanguage.ET to "Google kontot ei leitud. Veendu, et su seadmes on Google konto ja Google Play teenused on ajakohased.",
+            AppLanguage.EN to "No Google account found. Make sure your device has a Google account and Google Play Services is up to date."
+        ),
         "settings.other_google"      to mapOf(AppLanguage.ET to "Kasuta teist Google kontot", AppLanguage.EN to "Use another Google account"),
         "settings.linked_parents"    to mapOf(AppLanguage.ET to "Vanemad, kes näevad mu andmeid", AppLanguage.EN to "Parents who see my data"),
         "settings.no_linked_parents" to mapOf(AppLanguage.ET to "Ühtegi vanemat pole veel seotud.", AppLanguage.EN to "No parents linked yet."),
