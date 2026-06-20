@@ -13,7 +13,6 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.credentials.Credential
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
@@ -77,14 +76,11 @@ class AuthViewModel(
 
                 val credentialManager = CredentialManager.create(context)
 
-                val googleIdOption = GetGoogleIdOption.Builder()
-                    .setFilterByAuthorizedAccounts(false)
-                    .setServerClientId(webClientId)
-                    .setAutoSelectEnabled(false)
+                val signInOption = GetSignInWithGoogleOption.Builder(webClientId)
                     .build()
 
                 val request = GetCredentialRequest.Builder()
-                    .addCredentialOption(googleIdOption)
+                    .addCredentialOption(signInOption)
                     .build()
 
                 val result = credentialManager.getCredential(context, request)
@@ -101,46 +97,6 @@ class AuthViewModel(
                 )
             } catch (e: Exception) {
                 Log.w(TAG, "Sign-in error: ${e.message}")
-                profileStore.restoreFromBackup()
-                _authState.value = AuthState.Error("Viga: ${e.message}")
-            }
-        }
-    }
-
-    fun signInWithGoogleAnyAccount(context: Context, webClientId: String) {
-        val authInstance = auth ?: run {
-            _authState.value = AuthState.SignedIn("offline", null)
-            return
-        }
-
-        viewModelScope.launch {
-            _authState.value = AuthState.Loading
-            try {
-                profileStore.backupForGuestSession()
-
-                val credentialManager = CredentialManager.create(context)
-
-                val signInOption = GetSignInWithGoogleOption.Builder(webClientId)
-                    .build()
-
-                val request = GetCredentialRequest.Builder()
-                    .addCredentialOption(signInOption)
-                    .build()
-
-                val result = credentialManager.getCredential(context, request)
-                handleGoogleCredential(authInstance, result.credential)
-            } catch (e: GetCredentialCancellationException) {
-                Log.d(TAG, "Google Sign-In (any account) cancelled by user")
-                profileStore.restoreFromBackup()
-                _authState.value = AuthState.SignedOut
-            } catch (e: GetCredentialException) {
-                Log.w(TAG, "Google Sign-In (any account) failed: ${e.message}")
-                profileStore.restoreFromBackup()
-                _authState.value = AuthState.Error(
-                    "Google sisselogimine ebaõnnestus: ${e.errorMessage ?: e.message}"
-                )
-            } catch (e: Exception) {
-                Log.w(TAG, "Sign-in (any account) error: ${e.message}")
                 profileStore.restoreFromBackup()
                 _authState.value = AuthState.Error("Viga: ${e.message}")
             }
@@ -193,14 +149,11 @@ class AuthViewModel(
             try {
                 val credentialManager = CredentialManager.create(context)
 
-                val googleIdOption = GetGoogleIdOption.Builder()
-                    .setFilterByAuthorizedAccounts(false)
-                    .setServerClientId(webClientId)
-                    .setAutoSelectEnabled(false)
+                val signInOption = GetSignInWithGoogleOption.Builder(webClientId)
                     .build()
 
                 val request = GetCredentialRequest.Builder()
-                    .addCredentialOption(googleIdOption)
+                    .addCredentialOption(signInOption)
                     .build()
 
                 val result = credentialManager.getCredential(context, request)

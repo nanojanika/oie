@@ -58,6 +58,9 @@ class SyncService(
     private val _hasLinkedParents = MutableStateFlow(false)
     val hasLinkedParents: StateFlow<Boolean> = _hasLinkedParents
 
+    private val _linkedParentsList = MutableStateFlow<List<LinkedParent>>(emptyList())
+    val linkedParentsList: StateFlow<List<LinkedParent>> = _linkedParentsList
+
     private val _remoteOwnSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
     val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = _remoteOwnSymptomMarks
 
@@ -194,6 +197,7 @@ class SyncService(
         _childrenMedicationRecords.value = emptyMap()
         _childrenMedicationTakenLogs.value = emptyMap()
         _hasLinkedParents.value = false
+        _linkedParentsList.value = emptyList()
         _remoteOwnSymptomMarks.value = emptyList()
         _remoteOwnMedicationEntries.value = emptyList()
         _remoteOwnMedicationRecords.value = emptyList()
@@ -550,9 +554,13 @@ class SyncService(
                 .collection("linkedChildren").document(childUid)
                 .set(mapOf("nickname" to nickname, "avatar" to avatar))
                 .await()
+            val parentProfile = profileStore.get()
             dbInstance.collection("users").document(childUid)
                 .collection("linkedParents").document(parentUid)
-                .set(mapOf("linked" to true))
+                .set(mapOf(
+                    "nickname" to parentProfile.nickname,
+                    "avatar"   to parentProfile.avatar
+                ))
                 .await()
 
             try {
@@ -689,6 +697,13 @@ class SyncService(
                 if (snap == null) return@addSnapshotListener
                 val hasParents = snap.documents.isNotEmpty()
                 _hasLinkedParents.value = hasParents
+                _linkedParentsList.value = snap.documents.map { doc ->
+                    LinkedParent(
+                        uid      = doc.id,
+                        nickname = doc.getString("nickname") ?: "Vanem",
+                        avatar   = doc.getString("avatar")   ?: "👤"
+                    )
+                }
                 if (hasParents) {
                     listenToOwnRemoteData(ownUid)
                 }

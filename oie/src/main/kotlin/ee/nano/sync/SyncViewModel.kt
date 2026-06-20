@@ -4,6 +4,7 @@ import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -53,6 +54,8 @@ class SyncViewModel(
     val lastError:            StateFlow<String?>                        = syncService.lastError
 
     val hasLinkedParents: StateFlow<Boolean> = syncService.hasLinkedParents
+
+    val linkedParentsList: StateFlow<List<LinkedParent>> = syncService.linkedParentsList
 
     val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = syncService.remoteOwnSymptomMarks
 

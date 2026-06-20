@@ -4,6 +4,7 @@ import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.AVATAR_OPTIONS
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.AuthViewModel
 import ee.nano.sync.SyncViewModel
@@ -96,8 +97,9 @@ fun SettingsSectionContent(
     val profile        by syncViewModel.profile.collectAsState()
     val isGuestSession by syncViewModel.isGuestSession.collectAsState()
     val pairingCode    by syncViewModel.pairingCode.collectAsState()
-    val linkedChildren by syncViewModel.linkedChildren.collectAsState()
-    val dependents     by syncViewModel.dependents.collectAsState()
+    val linkedChildren    by syncViewModel.linkedChildren.collectAsState()
+    val linkedParentsList by syncViewModel.linkedParentsList.collectAsState()
+    val dependents        by syncViewModel.dependents.collectAsState()
     val isFirebase     by syncViewModel.isFirebaseAvailable.collectAsState()
     val lastError      by syncViewModel.lastError.collectAsState()
     val authState = authViewModel?.authState?.collectAsState()?.value
@@ -447,6 +449,24 @@ fun SettingsSectionContent(
 
             if (profile.isChild) {
                 Divider()
+                SectionLabel(AppStrings.get("settings.linked_parents", lang))
+
+                if (linkedParentsList.isEmpty()) {
+                    Text(
+                        text     = AppStrings.get("settings.no_linked_parents", lang),
+                        style    = MaterialTheme.typography.bodySmall,
+                        color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f),
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
+                } else {
+                    linkedParentsList.forEach { parent ->
+                        LinkedParentRow(parent = parent)
+                    }
+                }
+            }
+
+            if (profile.isChild) {
+                Divider()
                 SectionLabel(AppStrings.get("settings.default_view", lang))
 
                 val tabOptions = listOf(
@@ -642,16 +662,6 @@ fun SettingsSectionContent(
                         ) {
                             Text(AppStrings.get("settings.sign_in_google", lang))
                         }
-                        TextButton(
-                            onClick  = { authViewModel.signInWithGoogleAnyAccount(context, GOOGLE_WEB_CLIENT_ID) },
-                            enabled  = isFirebase && authState !is AuthViewModel.AuthState.Loading
-                        ) {
-                            Text(
-                                text  = AppStrings.get("settings.other_google", lang),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-                            )
-                        }
                     }
                 }
             }
@@ -748,6 +758,31 @@ private fun PairingCodeCard(
                 }
                 TextButton(onClick = onRefresh) { Text(AppStrings.get("settings.refresh_code", lang)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun LinkedParentRow(parent: LinkedParent) {
+    val lang = LocalAppLanguage.current
+    Row(
+        modifier              = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(parent.avatar, fontSize = 28.sp)
+        Column {
+            Text(
+                text  = parent.nickname,
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Text(
+                text  = AppStrings.get("settings.linked_parent_label", lang),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f)
+            )
         }
     }
 }
