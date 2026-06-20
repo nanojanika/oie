@@ -121,17 +121,6 @@ fun AuthScreen(
                 }
             }
 
-            TextButton(
-                onClick  = { viewModel.signInWithGoogleAnyAccount(context, webClientId) },
-                enabled  = authState !is AuthViewModel.AuthState.Loading
-            ) {
-                Text(
-                    text  = "Kasuta teist Google kontot",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-                )
-            }
-
             Spacer(Modifier.height(8.dp))
 
             TextButton(
