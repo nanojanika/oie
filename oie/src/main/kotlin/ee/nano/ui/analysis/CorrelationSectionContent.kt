@@ -167,7 +167,11 @@ fun CorrelationSectionContent(
 
         Box(modifier = Modifier.weight(1f)) {
             if (dataViewModel != null) {
-                AnalysisDataContent(viewModel = dataViewModel, headerExpanded = headerExpanded)
+                AnalysisDataContent(
+                    viewModel     = dataViewModel,
+                    syncViewModel = syncViewModel,
+                    headerExpanded = headerExpanded
+                )
             } else {
                 Box(
                     modifier         = Modifier.fillMaxSize().padding(32.dp),

@@ -82,6 +82,23 @@ interface DiaryDao {
     """)
     suspend fun getDiarySymptomsInRange(start: String, end: String): List<DiarySymptom>
 
+    @Query("""
+        SELECT DISTINCT de.date FROM diary_entries de
+        INNER JOIN diary_symptoms ds ON ds.diary_entry_id = de.id
+        WHERE ds.symptom_id = :symptomId
+        AND de.date BETWEEN :startDate AND :endDate
+    """)
+    suspend fun getDatesWithSymptomInRange(symptomId: Long, startDate: String, endDate: String): List<String>
+
+    @Query("""
+        SELECT DISTINCT de.* FROM diary_entries de
+        INNER JOIN diary_symptoms ds ON ds.diary_entry_id = de.id
+        WHERE ds.symptom_id = :symptomId
+        AND de.date BETWEEN :startDate AND :endDate
+        ORDER BY de.date ASC
+    """)
+    suspend fun getEntriesWithSymptomInRange(symptomId: Long, startDate: String, endDate: String): List<DiaryEntry>
+
     @Insert
     suspend fun insertAllergen(allergen: AllergenEntry): Long
 

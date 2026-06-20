@@ -86,7 +86,10 @@ class AnalysisDataViewModel(
     private val _csvExportEvent = MutableSharedFlow<String>(replay = 0)
     val csvExportEvent: SharedFlow<String> = _csvExportEvent.asSharedFlow()
 
-    init { fetchData() }
+    init {
+        fetchData()
+        loadAllSymptoms()
+    }
 
     fun setStation(station: OieStation) {
         _uiState.value = _uiState.value.copy(selectedStation = station)
@@ -161,6 +164,24 @@ class AnalysisDataViewModel(
         }
     }
 
+    private val _monitoredSymptomId = MutableStateFlow<Long?>(null)
+    val monitoredSymptomId: StateFlow<Long?> = _monitoredSymptomId.asStateFlow()
+
+    fun setMonitoredSymptom(id: Long?) {
+        if (_monitoredSymptomId.value == id) return
+        _monitoredSymptomId.value = id
+        fetchData()
+    }
+
+    private val _allSymptoms = MutableStateFlow<List<ee.nano.domain.model.SymptomRecord>>(emptyList())
+    val allSymptoms: StateFlow<List<ee.nano.domain.model.SymptomRecord>> = _allSymptoms.asStateFlow()
+
+    private fun loadAllSymptoms() {
+        viewModelScope.launch {
+            try { _allSymptoms.value = dao.getAllSymptomsOnce() } catch (_: Exception) {}
+        }
+    }
+
     fun setExternalSymptomData(marks: List<SymptomMark>, diaryEntries: List<DiaryEntry>) {
         if (marks == externalSymptomMarks && diaryEntries == externalDiaryEntries) return
         externalSymptomMarks = marks
@@ -211,8 +232,13 @@ class AnalysisDataViewModel(
                 }
 
                 val effectiveShowOwnLocal = showOwnData && !isGuestMode
+                val symId = _monitoredSymptomId.value
                 val ownMarkedDates: Set<String> = if (effectiveShowOwnLocal) try {
-                    dao.getMarkedDatesInRange(state.startDate, state.endDate).toSet()
+                    if (symId != null) {
+                        dao.getDatesWithSymptomInRange(symId, state.startDate, state.endDate).toSet()
+                    } else {
+                        dao.getMarkedDatesInRange(state.startDate, state.endDate).toSet()
+                    }
                 } catch (_: Exception) {
                     emptySet()
                 } else emptySet()
@@ -227,7 +253,11 @@ class AnalysisDataViewModel(
                 val markedDates = ownMarkedDates + childMarkDates + ownRemoteMarkDates
 
                 val ownDiaryEntries: List<DiaryEntry> = if (effectiveShowOwnLocal) try {
-                    dao.getEntriesInRange(state.startDate, state.endDate)
+                    if (symId != null) {
+                        dao.getEntriesWithSymptomInRange(symId, state.startDate, state.endDate)
+                    } else {
+                        dao.getEntriesInRange(state.startDate, state.endDate)
+                    }
                 } catch (_: Exception) {
                     emptyList()
                 } else emptyList()
@@ -299,7 +329,7 @@ class AnalysisDataViewModel(
         }
     }
 
-    private fun buildCsv(state: AnalysisDataUiState, lang: AppLanguage = AppLanguage.ET): String {
+    private suspend fun buildCsv(state: AnalysisDataUiState, lang: AppLanguage = AppLanguage.ET): String {
         val selectedIndicators = OieIndicator.values()
             .filter { it.id in state.selectedIndicatorIds }
             .sortedBy { it.id }
@@ -313,10 +343,26 @@ class AnalysisDataViewModel(
         val yes = AppStrings.get("csv.yes", lang)
         val no  = AppStrings.get("csv.no", lang)
 
+        val enesetunneMarks: Set<String> = try {
+            dao.getMarkedDatesInRange(state.startDate, state.endDate).toSet()
+        } catch (_: Exception) { emptySet() }
+
+        val allergensByDate: Map<String, List<String>> = try {
+            val entriesInRange  = dao.getEntriesInRange(state.startDate, state.endDate)
+            val entryIdToDate   = entriesInRange.associate { it.id to it.date }
+            val allergensInRange = dao.getAllergensInRange(state.startDate, state.endDate)
+            allergensInRange
+                .mapNotNull { ae -> entryIdToDate[ae.diaryEntryId]?.let { date -> date to ae.name } }
+                .groupBy({ it.first }, { it.second })
+        } catch (_: Exception) { emptyMap() }
+
         val sb = StringBuilder()
         sb.append(AppStrings.get("csv.date_header", lang))
         selectedIndicators.forEach { ind -> sb.append(",").append(ind.displayName(lang)) }
-        sb.append(",${AppStrings.get("csv.symptom_header", lang)},${AppStrings.get("csv.medication_header", lang)}\n")
+        sb.append(",${AppStrings.get("csv.symptom_header", lang)}")
+        sb.append(",${AppStrings.get("csv.enesetunne_header", lang)}")
+        sb.append(",${AppStrings.get("csv.allergens_header", lang)}")
+        sb.append(",${AppStrings.get("csv.medication_header", lang)}\n")
 
         val allDates = byDate.keys.sorted()
         allDates.forEach { date ->
@@ -332,6 +378,10 @@ class AnalysisDataViewModel(
                 else                                               -> yes
             }
             sb.append(",").append(symCell)
+            val enesetunneCell = if (date in enesetunneMarks) yes else no
+            sb.append(",").append(enesetunneCell)
+            val allergenCell = allergensByDate[date]?.distinct()?.joinToString("; ") ?: ""
+            sb.append(",").append(allergenCell)
             val medNames = state.medicationPeriods
                 .filter { it.coversDate(date) }
                 .joinToString("; ") { it.medicationName }

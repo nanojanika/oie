@@ -4,6 +4,7 @@ import ee.nano.util.DateUtils
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.OieStats
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.DateRangePreset
@@ -90,9 +91,28 @@ class OieViewModel(
     private val _allMedicationRecords = MutableStateFlow<List<MedicationRecord>>(emptyList())
     val allMedicationRecords: StateFlow<List<MedicationRecord>> = _allMedicationRecords.asStateFlow()
 
+    private val _monitoredSymptomId = MutableStateFlow<Long?>(null)
+    val monitoredSymptomId: StateFlow<Long?> = _monitoredSymptomId.asStateFlow()
+
+    fun setMonitoredSymptom(id: Long?) {
+        if (_monitoredSymptomId.value == id) return
+        _monitoredSymptomId.value = id
+        if (_showSymptoms.value) loadSymptomMarks()
+    }
+
+    private val _allSymptoms = MutableStateFlow<List<SymptomRecord>>(emptyList())
+    val allSymptoms: StateFlow<List<SymptomRecord>> = _allSymptoms.asStateFlow()
+
+    private fun loadAllSymptoms() {
+        viewModelScope.launch {
+            try { _allSymptoms.value = dao.getAllSymptomsOnce() } catch (_: Exception) {}
+        }
+    }
+
     init {
         fetchOieData()
         loadAllMedicationRecords()
+        loadAllSymptoms()
     }
 
     private fun loadAllMedicationRecords() {
@@ -192,7 +212,12 @@ class OieViewModel(
         viewModelScope.launch {
             try {
                 val (startIso, endIso) = effectiveDateRange()
-                val dates = dao.getMarkedDatesInRange(startIso, endIso).toSet()
+                val symId = _monitoredSymptomId.value
+                val dates = if (symId != null) {
+                    dao.getDatesWithSymptomInRange(symId, startIso, endIso).toSet()
+                } else {
+                    dao.getMarkedDatesInRange(startIso, endIso).toSet()
+                }
                 _symptomMarkedDates.value = dates
             } catch (_: Exception) {
                 _symptomMarkedDates.value = emptySet()

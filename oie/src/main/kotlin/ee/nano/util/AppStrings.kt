@@ -437,11 +437,16 @@ object AppStrings {
         "notif.med_body_default" to mapOf(AppLanguage.ET to "Aeg ravimit võtta",  AppLanguage.EN to "Time to take medication"),
         "notif.med_taken_btn"    to mapOf(AppLanguage.ET to "Võetud",             AppLanguage.EN to "Taken"),
 
-        "csv.date_header"       to mapOf(AppLanguage.ET to "Kuupäev",  AppLanguage.EN to "Date"),
-        "csv.symptom_header"    to mapOf(AppLanguage.ET to "Sümptom",  AppLanguage.EN to "Symptom"),
-        "csv.medication_header" to mapOf(AppLanguage.ET to "Ravim",    AppLanguage.EN to "Medication"),
-        "csv.yes"               to mapOf(AppLanguage.ET to "Jah",      AppLanguage.EN to "Yes"),
-        "csv.no"                to mapOf(AppLanguage.ET to "Ei",       AppLanguage.EN to "No"),
+        "csv.date_header"        to mapOf(AppLanguage.ET to "Kuupäev",    AppLanguage.EN to "Date"),
+        "csv.symptom_header"     to mapOf(AppLanguage.ET to "Sümptom",    AppLanguage.EN to "Symptom"),
+        "csv.medication_header"  to mapOf(AppLanguage.ET to "Ravim",      AppLanguage.EN to "Medication"),
+        "csv.enesetunne_header"  to mapOf(AppLanguage.ET to "Enesetunne", AppLanguage.EN to "Well-being"),
+        "csv.allergens_header"   to mapOf(AppLanguage.ET to "Allergeenid", AppLanguage.EN to "Allergens"),
+        "csv.yes"                to mapOf(AppLanguage.ET to "Jah",        AppLanguage.EN to "Yes"),
+        "csv.no"                 to mapOf(AppLanguage.ET to "Ei",         AppLanguage.EN to "No"),
+
+        "oie.all_symptoms"       to mapOf(AppLanguage.ET to "Kõik",              AppLanguage.EN to "All"),
+        "oie.monitored_symptom"  to mapOf(AppLanguage.ET to "Jälgitav sümptom",  AppLanguage.EN to "Monitored symptom"),
 
         "month.full.1"  to mapOf(AppLanguage.ET to "jaanuar",   AppLanguage.EN to "January"),
         "month.full.2"  to mapOf(AppLanguage.ET to "veebruar",  AppLanguage.EN to "February"),

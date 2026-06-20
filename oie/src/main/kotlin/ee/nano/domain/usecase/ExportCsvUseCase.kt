@@ -14,7 +14,9 @@ class ExportCsvUseCase {
         val selectedIndicatorIds:  Set<Int>,
         val symptomMarkedDates:    Set<String>,
         val symptomSeverityByDate: Map<String, Int>,
-        val medicationPeriods:     List<MedicationPeriodDisplay>
+        val medicationPeriods:     List<MedicationPeriodDisplay>,
+        val enesetunneMarkedDates: Set<String>               = emptySet(),
+        val allergensByDate:       Map<String, List<String>> = emptyMap()
     )
 
     operator fun invoke(input: Input, lang: AppLanguage = AppLanguage.ET): String {
@@ -34,7 +36,10 @@ class ExportCsvUseCase {
         val sb = StringBuilder()
         sb.append(AppStrings.get("csv.date_header", lang))
         selectedIndicators.forEach { ind -> sb.append(",").append(ind.displayName(lang)) }
-        sb.append(",${AppStrings.get("csv.symptom_header", lang)},${AppStrings.get("csv.medication_header", lang)}\n")
+        sb.append(",${AppStrings.get("csv.symptom_header", lang)}")
+        sb.append(",${AppStrings.get("csv.enesetunne_header", lang)}")
+        sb.append(",${AppStrings.get("csv.allergens_header", lang)}")
+        sb.append(",${AppStrings.get("csv.medication_header", lang)}\n")
 
         val allDates = byDate.keys.sorted()
         allDates.forEach { date ->
@@ -50,6 +55,10 @@ class ExportCsvUseCase {
                 else                                                      -> yes
             }
             sb.append(",").append(symCell)
+            val enesetunneCell = if (date in input.enesetunneMarkedDates) yes else no
+            sb.append(",").append(enesetunneCell)
+            val allergenCell = input.allergensByDate[date]?.distinct()?.joinToString("; ") ?: ""
+            sb.append(",").append(allergenCell)
             val medNames = input.medicationPeriods
                 .filter { it.coversDate(date) }
                 .joinToString("; ") { it.medicationName }

@@ -66,6 +66,16 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
     override fun getSelectedStation(): OieStation =
         OieStation.fromIdOrDefault(prefs.getInt(KEY_SELECTED_STATION, OieStation.DEFAULT.id))
 
+    fun getMonitoredSymptomId(): Long? =
+        prefs.getLong(KEY_MONITORED_SYMPTOM_ID, -1L).takeIf { it != -1L }
+
+    fun setMonitoredSymptomId(id: Long?) {
+        prefs.edit().apply {
+            if (id != null) putLong(KEY_MONITORED_SYMPTOM_ID, id)
+            else remove(KEY_MONITORED_SYMPTOM_ID)
+        }.apply()
+    }
+
     fun saveLinkedChildUids(uids: List<String>) {
         prefs.edit()
             .putStringSet(KEY_LINKED_CHILDREN, uids.toSet())
@@ -138,6 +148,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         const val KEY_DEFAULT_TAB             = "default_tab"
         const val KEY_SELECTED_STATION        = "selected_station"
         const val KEY_LANGUAGE                = "language"
+        const val KEY_MONITORED_SYMPTOM_ID    = "monitored_symptom_id"
         const val KEY_IS_GUEST_SESSION        = "is_guest_session"
         const val KEY_BACKUP_NICKNAME         = "backup_nickname"
         const val KEY_BACKUP_AVATAR           = "backup_avatar"
