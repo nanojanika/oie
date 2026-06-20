@@ -205,6 +205,7 @@ object AppStrings {
             AppLanguage.EN to "Sign in with Google to use the app on multiple devices."
         ),
         "settings.sign_in_google"    to mapOf(AppLanguage.ET to "Logi sisse Google'iga", AppLanguage.EN to "Sign in with Google"),
+        "settings.sign_in_guest"     to mapOf(AppLanguage.ET to "Logi sisse külalisena", AppLanguage.EN to "Sign in as guest"),
         "settings.other_google"      to mapOf(AppLanguage.ET to "Kasuta teist Google kontot", AppLanguage.EN to "Use another Google account"),
         "settings.linked_parents"    to mapOf(AppLanguage.ET to "Vanemad, kes näevad mu andmeid", AppLanguage.EN to "Parents who see my data"),
         "settings.no_linked_parents" to mapOf(AppLanguage.ET to "Ühtegi vanemat pole veel seotud.", AppLanguage.EN to "No parents linked yet."),

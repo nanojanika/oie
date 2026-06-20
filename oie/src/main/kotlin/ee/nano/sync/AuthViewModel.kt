@@ -13,7 +13,7 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.credentials.Credential
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
@@ -76,7 +76,9 @@ class AuthViewModel(
 
                 val credentialManager = CredentialManager.create(context)
 
-                val signInOption = GetSignInWithGoogleOption.Builder(webClientId)
+                val signInOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setServerClientId(webClientId)
                     .build()
 
                 val request = GetCredentialRequest.Builder()
@@ -149,7 +151,9 @@ class AuthViewModel(
             try {
                 val credentialManager = CredentialManager.create(context)
 
-                val signInOption = GetSignInWithGoogleOption.Builder(webClientId)
+                val signInOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setServerClientId(webClientId)
                     .build()
 
                 val request = GetCredentialRequest.Builder()
@@ -209,10 +213,31 @@ class AuthViewModel(
                     _authState.value = AuthState.Error("Sisselogimine ebaõnnestus.")
                 }
             } catch (e: FirebaseAuthUserCollisionException) {
-                Log.w(TAG, "Google account collision: ${e.message}")
-                _authState.value = AuthState.Error(
-                    "See Google konto on juba seotud teise Oiei kontoga."
-                )
+                Log.w(TAG, "Google account collision — falling back to guest sign-in: ${e.message}")
+                profileStore.backupForGuestSession()
+                try {
+                    val firebaseUser = authInstance.signInWithCredential(firebaseCredential).await().user
+                    if (firebaseUser != null) {
+                        try { firebaseUser.reload().await() } catch (re: Exception) {
+                            Log.d(TAG, "User reload failed (non-critical): ${re.message}")
+                        }
+                        val freshUser = authInstance.currentUser
+                        val uid = freshUser?.uid ?: firebaseUser.uid
+                        profileStore.setFirebaseUid(uid)
+                        _isGuestSession.value = true
+                        _authState.value = AuthState.SignedIn(
+                            uid         = uid,
+                            displayName = freshUser?.displayName
+                        )
+                    } else {
+                        profileStore.restoreFromBackup()
+                        _authState.value = AuthState.Error("Sisselogimine ebaõnnestus.")
+                    }
+                } catch (e2: Exception) {
+                    Log.w(TAG, "Guest sign-in fallback failed: ${e2.message}")
+                    profileStore.restoreFromBackup()
+                    _authState.value = AuthState.Error("Sisselogimine ebaõnnestus: ${e2.message}")
+                }
             }
         } else {
             _authState.value = AuthState.Error("Tundmatu credential tüüp.")
