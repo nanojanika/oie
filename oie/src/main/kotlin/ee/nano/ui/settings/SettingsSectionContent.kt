@@ -662,6 +662,14 @@ fun SettingsSectionContent(
                         ) {
                             Text(AppStrings.get("settings.sign_in_google", lang))
                         }
+                        Spacer(Modifier.height(4.dp))
+                        OutlinedButton(
+                            onClick  = { authViewModel.signInWithGoogle(context, GOOGLE_WEB_CLIENT_ID) },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled  = isFirebase && authState !is AuthViewModel.AuthState.Loading
+                        ) {
+                            Text(AppStrings.get("settings.sign_in_guest", lang))
+                        }
                     }
                 }
             }
