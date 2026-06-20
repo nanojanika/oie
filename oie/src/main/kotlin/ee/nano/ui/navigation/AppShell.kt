@@ -91,6 +91,13 @@ fun AppShell(forceOieTab: Boolean = false) {
         analysisDataVm.setGuestMode(isGuestSession)
     }
 
+    LaunchedEffect(Unit) {
+        syncVm.monitoredSymptomId.collect { id ->
+            oieVm.setMonitoredSymptom(id)
+            analysisDataVm.setMonitoredSymptom(id)
+        }
+    }
+
     val context      = LocalContext.current
     val profileStore = remember { UserProfileStore(context) }
     val profile      by syncVm.profile.collectAsState()

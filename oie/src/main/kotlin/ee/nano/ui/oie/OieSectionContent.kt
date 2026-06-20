@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -98,11 +100,14 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     val childrenMedEntries   by syncViewModel.childrenMedicationEntries.collectAsState()
     val childrenMedRecords   by syncViewModel.childrenMedicationRecords.collectAsState()
     val ownProfile           by syncViewModel.profile.collectAsState()
+    val isGuestSession       by syncViewModel.isGuestSession.collectAsState()
+    val monitoredSymptomId   by viewModel.monitoredSymptomId.collectAsState()
+    val allSymptoms          by viewModel.allSymptoms.collectAsState()
 
     val isLandscape      = rememberIsLandscape()
     val selectedChildUid = selectedChildUids.firstOrNull()
 
-    val remoteOwnDates: Set<String> = if (hasLinkedParents && selectedChildUid == null && showOwnData) {
+    val remoteOwnDates: Set<String> = if ((hasLinkedParents || isGuestSession) && selectedChildUid == null && showOwnData) {
         remoteOwnSymptomMarks.map { it.date }.toSet()
     } else emptySet()
 
@@ -122,7 +127,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
             }
         }
         !showOwnData -> emptyList()
-        hasLinkedParents -> {
+        hasLinkedParents || isGuestSession -> {
             val localKeys   = medicationPeriods.map { it.startDate to it.medicationName }.toSet()
             val recordsById = (allMedicationRecords + remoteOwnMedRecords).associateBy { it.id }
             val extraPeriods = remoteOwnMedEntries.mapNotNull { entry ->
@@ -316,6 +321,48 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                         selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 )
+                if (showSymptoms && allSymptoms.isNotEmpty()) {
+                    var symptomMenuExpanded by remember { mutableStateOf(false) }
+                    val selectedSymptom = allSymptoms.firstOrNull { it.id == monitoredSymptomId }
+                    Box {
+                        FilterChip(
+                            selected = monitoredSymptomId != null,
+                            onClick  = { symptomMenuExpanded = true },
+                            label    = {
+                                Text(
+                                    text  = selectedSymptom?.let { "${it.icon} ${it.nameEt}" }
+                                                ?: AppStrings.get("oie.all_symptoms", lang),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                selectedLabelColor     = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        )
+                        DropdownMenu(
+                            expanded         = symptomMenuExpanded,
+                            onDismissRequest = { symptomMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text    = { Text(AppStrings.get("oie.all_symptoms", lang), style = MaterialTheme.typography.labelSmall) },
+                                onClick = {
+                                    syncViewModel.setMonitoredSymptom(null)
+                                    symptomMenuExpanded = false
+                                }
+                            )
+                            allSymptoms.forEach { symptom ->
+                                DropdownMenuItem(
+                                    text    = { Text("${symptom.icon} ${symptom.nameEt}", style = MaterialTheme.typography.labelSmall) },
+                                    onClick = {
+                                        syncViewModel.setMonitoredSymptom(symptom.id)
+                                        symptomMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
                 FilterChip(
                     selected = showMedications,
                     onClick  = { viewModel.toggleShowMedications() },

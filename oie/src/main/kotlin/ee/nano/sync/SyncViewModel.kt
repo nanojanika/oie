@@ -95,6 +95,14 @@ class SyncViewModel(
         _sharedEndDate.value   = end
     }
 
+    private val _monitoredSymptomId = MutableStateFlow<Long?>(profileStore.getMonitoredSymptomId())
+    val monitoredSymptomId: StateFlow<Long?> = _monitoredSymptomId
+
+    fun setMonitoredSymptom(id: Long?) {
+        _monitoredSymptomId.value = id
+        profileStore.setMonitoredSymptomId(id)
+    }
+
     fun toggleOwnData() {
         _showOwnData.value = !_showOwnData.value
     }

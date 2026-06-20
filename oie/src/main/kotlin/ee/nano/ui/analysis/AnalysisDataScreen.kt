@@ -6,6 +6,7 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.diary.medicationCategoryColor
@@ -87,6 +88,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -95,12 +98,18 @@ import androidx.compose.ui.text.style.TextOverflow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolean = true) {
+fun AnalysisDataContent(
+    viewModel:    AnalysisDataViewModel,
+    syncViewModel: SyncViewModel? = null,
+    headerExpanded: Boolean = true
+) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val lang = LocalAppLanguage.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isTablet = rememberIsActualTablet()
+    val monitoredSymptomId by viewModel.monitoredSymptomId.collectAsState()
+    val allSymptoms        by viewModel.allSymptoms.collectAsState()
 
     var showStartDialog by remember { mutableStateOf(false) }
     var showEndDialog   by remember { mutableStateOf(false) }
@@ -205,46 +214,82 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                              ) { Icon(Icons.Filled.BarChart, AppStrings.get("analysis.table", lang), Modifier.size(16.dp)) }
                          }
                          Icon(
-                             imageVector        = Icons.Filled.Favorite,
-                             contentDescription = AppStrings.get("oie.symptoms", lang),
-                            modifier           = Modifier.size(14.dp),
-                            tint               = if (uiState.showSymptoms)
-                                                     MaterialTheme.colorScheme.primary
-                                                 else
-                                                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                        )
-                        Switch(
-                            checked         = uiState.showSymptoms,
-                            onCheckedChange = { viewModel.toggleShowSymptoms() }
-                        )
-                        Text(
-                            text  = "💊",
-                            fontSize = 12.sp,
-                            color = if (uiState.showMedications) Color.Unspecified
-                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                        )
-                        Switch(
-                            checked         = uiState.showMedications,
-                            onCheckedChange = { viewModel.toggleShowMedications() }
-                        )
-                        IndicatorSelector(
-                            selectedIds   = uiState.selectedIndicatorIds,
-                            onToggle      = { viewModel.toggleIndicator(it) },
-                            onSelectAll   = { viewModel.selectAllIndicators() },
-                            onDeselectAll = { viewModel.deselectAllIndicators() },
-                            showSum       = uiState.showSumSeries,
-                            onToggleSum   = { viewModel.toggleShowSum() }
-                        )
-                        IconButton(onClick = { viewModel.exportCsv(lang) }) {
-                            Icon(
-                                imageVector        = Icons.Filled.Download,
-                                contentDescription = AppStrings.get("analysis.csv_export", lang),
-                                modifier           = Modifier.size(20.dp),
-                                tint               = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                } else {
+                              imageVector        = Icons.Filled.Favorite,
+                              contentDescription = AppStrings.get("oie.symptoms", lang),
+                             modifier           = Modifier.size(14.dp),
+                             tint               = if (uiState.showSymptoms)
+                                                      MaterialTheme.colorScheme.primary
+                                                  else
+                                                      MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                         )
+                         Switch(
+                             checked         = uiState.showSymptoms,
+                             onCheckedChange = { viewModel.toggleShowSymptoms() }
+                         )
+                         if (uiState.showSymptoms && allSymptoms.isNotEmpty()) {
+                             var symMenuExpanded by remember { mutableStateOf(false) }
+                             val selectedSym = allSymptoms.firstOrNull { it.id == monitoredSymptomId }
+                             Box {
+                                 FilterChip(
+                                     selected = monitoredSymptomId != null,
+                                     onClick  = { symMenuExpanded = true },
+                                     label    = {
+                                         Text(
+                                             text  = selectedSym?.let { "${it.icon} ${it.nameEt}" }
+                                                         ?: AppStrings.get("oie.all_symptoms", lang),
+                                             style = MaterialTheme.typography.labelSmall
+                                         )
+                                     },
+                                     colors = FilterChipDefaults.filterChipColors(
+                                         selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                         selectedLabelColor     = MaterialTheme.colorScheme.onTertiaryContainer
+                                     )
+                                 )
+                                 DropdownMenu(
+                                     expanded         = symMenuExpanded,
+                                     onDismissRequest = { symMenuExpanded = false }
+                                 ) {
+                                     DropdownMenuItem(
+                                         text    = { Text(AppStrings.get("oie.all_symptoms", lang), style = MaterialTheme.typography.labelSmall) },
+                                         onClick = { syncViewModel?.setMonitoredSymptom(null); symMenuExpanded = false }
+                                     )
+                                     allSymptoms.forEach { symptom ->
+                                         DropdownMenuItem(
+                                             text    = { Text("${symptom.icon} ${symptom.nameEt}", style = MaterialTheme.typography.labelSmall) },
+                                             onClick = { syncViewModel?.setMonitoredSymptom(symptom.id); symMenuExpanded = false }
+                                         )
+                                     }
+                                 }
+                             }
+                         }
+                         Text(
+                             text  = "💊",
+                             fontSize = 12.sp,
+                             color = if (uiState.showMedications) Color.Unspecified
+                                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                         )
+                         Switch(
+                             checked         = uiState.showMedications,
+                             onCheckedChange = { viewModel.toggleShowMedications() }
+                         )
+                         IndicatorSelector(
+                             selectedIds   = uiState.selectedIndicatorIds,
+                             onToggle      = { viewModel.toggleIndicator(it) },
+                             onSelectAll   = { viewModel.selectAllIndicators() },
+                             onDeselectAll = { viewModel.deselectAllIndicators() },
+                             showSum       = uiState.showSumSeries,
+                             onToggleSum   = { viewModel.toggleShowSum() }
+                         )
+                         IconButton(onClick = { viewModel.exportCsv(lang) }) {
+                             Icon(
+                                 imageVector        = Icons.Filled.Download,
+                                 contentDescription = AppStrings.get("analysis.csv_export", lang),
+                                 modifier           = Modifier.size(20.dp),
+                                 tint               = MaterialTheme.colorScheme.primary
+                             )
+                         }
+                     }
+                 } else {
 
                     Row(
                         modifier              = Modifier.fillMaxWidth(),
@@ -323,6 +368,42 @@ fun AnalysisDataContent(viewModel: AnalysisDataViewModel, headerExpanded: Boolea
                                 checked         = uiState.showSymptoms,
                                 onCheckedChange = { viewModel.toggleShowSymptoms() }
                             )
+                        }
+                        if (uiState.showSymptoms && allSymptoms.isNotEmpty()) {
+                            var symMenuExpanded by remember { mutableStateOf(false) }
+                            val selectedSym = allSymptoms.firstOrNull { it.id == monitoredSymptomId }
+                            Box {
+                                FilterChip(
+                                    selected = monitoredSymptomId != null,
+                                    onClick  = { symMenuExpanded = true },
+                                    label    = {
+                                        Text(
+                                            text  = selectedSym?.let { "${it.icon} ${it.nameEt}" }
+                                                        ?: AppStrings.get("oie.all_symptoms", lang),
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                        selectedLabelColor     = MaterialTheme.colorScheme.onTertiaryContainer
+                                    )
+                                )
+                                DropdownMenu(
+                                    expanded         = symMenuExpanded,
+                                    onDismissRequest = { symMenuExpanded = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text    = { Text(AppStrings.get("oie.all_symptoms", lang), style = MaterialTheme.typography.labelSmall) },
+                                        onClick = { syncViewModel?.setMonitoredSymptom(null); symMenuExpanded = false }
+                                    )
+                                    allSymptoms.forEach { symptom ->
+                                        DropdownMenuItem(
+                                            text    = { Text("${symptom.icon} ${symptom.nameEt}", style = MaterialTheme.typography.labelSmall) },
+                                            onClick = { syncViewModel?.setMonitoredSymptom(symptom.id); symMenuExpanded = false }
+                                        )
+                                    }
+                                }
+                            }
                         }
                         Row(
                             verticalAlignment     = Alignment.CenterVertically,
