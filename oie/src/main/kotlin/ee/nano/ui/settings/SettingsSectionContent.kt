@@ -650,7 +650,7 @@ fun SettingsSectionContent(
                             Spacer(Modifier.height(8.dp))
                         }
                         Text(
-                            text  = AppStrings.get("settings.google_prompt", lang),
+                            text  = AppStrings.get("settings.sign_in_google_desc", lang),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                         )
@@ -662,6 +662,12 @@ fun SettingsSectionContent(
                         ) {
                             Text(AppStrings.get("settings.sign_in_google", lang))
                         }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text  = AppStrings.get("settings.sign_in_guest_desc", lang),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                        )
                         Spacer(Modifier.height(4.dp))
                         OutlinedButton(
                             onClick  = { authViewModel.signInWithGoogle(context, GOOGLE_WEB_CLIENT_ID) },
