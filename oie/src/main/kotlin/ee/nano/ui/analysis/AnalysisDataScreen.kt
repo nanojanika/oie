@@ -880,13 +880,25 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
                     )
                 }
                 if (uiState.showSymptoms) {
-                    StickyCell(
-                        text     = AppStrings.get("analysis.quick_mark_header", lang),
-                        width    = dataCellWidth,
-                        isHeader = true,
-                        fontSize = cellFontSize,
-                        padding  = cellPadding
-                    )
+                    Row(
+                        modifier          = Modifier
+                            .padding(horizontal = cellPadding, vertical = cellPadding / 2)
+                            .width(dataCellWidth),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        SymptomMarkX(fontSize = cellFontSize)
+                        Spacer(Modifier.width(2.dp))
+                        Text(
+                            text       = AppStrings.get("analysis.quick_mark_header", lang).removePrefix("✕ "),
+                            style      = MaterialTheme.typography.bodySmall,
+                            fontSize   = cellFontSize,
+                            fontWeight = FontWeight.SemiBold,
+                            color      = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines   = 2,
+                            textAlign  = TextAlign.Center
+                        )
+                    }
                 }
             }
         }
