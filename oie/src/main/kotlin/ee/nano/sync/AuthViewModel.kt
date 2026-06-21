@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.credentials.Credential
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
@@ -75,19 +76,8 @@ class AuthViewModel(
             try {
                 profileStore.backupForGuestSession()
 
-                val credentialManager = CredentialManager.create(context)
-
-                val signInOption = GetGoogleIdOption.Builder()
-                    .setFilterByAuthorizedAccounts(false)
-                    .setServerClientId(webClientId)
-                    .build()
-
-                val request = GetCredentialRequest.Builder()
-                    .addCredentialOption(signInOption)
-                    .build()
-
-                val result = credentialManager.getCredential(context, request)
-                handleGoogleCredential(authInstance, result.credential)
+                val credential = getGoogleCredential(context, webClientId)
+                handleGoogleCredential(authInstance, credential)
             } catch (e: GetCredentialCancellationException) {
                 Log.d(TAG, "Google Sign-In cancelled by user")
                 profileStore.restoreFromBackup()
@@ -109,6 +99,33 @@ class AuthViewModel(
                 profileStore.restoreFromBackup()
                 _authState.value = AuthState.Error("Viga: ${e.message}")
             }
+        }
+    }
+
+    private suspend fun getGoogleCredential(
+        context: Context,
+        webClientId: String
+    ): Credential {
+        val credentialManager = CredentialManager.create(context)
+
+        val googleIdOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(webClientId)
+            .build()
+
+        return try {
+            val request = GetCredentialRequest.Builder()
+                .addCredentialOption(googleIdOption)
+                .build()
+            credentialManager.getCredential(context, request).credential
+        } catch (e: NoCredentialException) {
+            Log.d(TAG, "No device accounts — falling back to GetSignInWithGoogleOption")
+            val signInOption = GetSignInWithGoogleOption.Builder(webClientId)
+                .build()
+            val fallbackRequest = GetCredentialRequest.Builder()
+                .addCredentialOption(signInOption)
+                .build()
+            credentialManager.getCredential(context, fallbackRequest).credential
         }
     }
 
@@ -156,19 +173,8 @@ class AuthViewModel(
         viewModelScope.launch {
             _authState.value = AuthState.Loading
             try {
-                val credentialManager = CredentialManager.create(context)
-
-                val signInOption = GetGoogleIdOption.Builder()
-                    .setFilterByAuthorizedAccounts(false)
-                    .setServerClientId(webClientId)
-                    .build()
-
-                val request = GetCredentialRequest.Builder()
-                    .addCredentialOption(signInOption)
-                    .build()
-
-                val result = credentialManager.getCredential(context, request)
-                handleLinkGoogleCredential(authInstance, result.credential)
+                val credential = getGoogleCredential(context, webClientId)
+                handleLinkGoogleCredential(authInstance, credential)
             } catch (e: GetCredentialCancellationException) {
                 Log.d(TAG, "Google Link cancelled by user")
                 _authState.value = AuthState.SignedOut
