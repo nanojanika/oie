@@ -27,7 +27,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.koin.androidx.compose.koinViewModel
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
@@ -41,6 +44,8 @@ import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.diary.CalendarSectionContent
 import ee.nano.ui.diary.CalendarViewModel
+import ee.nano.ui.forecast.OieForecastSectionContent
+import ee.nano.ui.forecast.OieForecastViewModel
 import ee.nano.ui.oie.OieSectionContent
 import ee.nano.ui.oie.OieViewModel
 import ee.nano.ui.settings.SettingsSectionContent
@@ -52,6 +57,7 @@ import ee.nano.util.LocalAppLanguage
 @Composable
 fun AppShell(forceOieTab: Boolean = false) {
     val oieVm:       OieViewModel         = koinViewModel()
+    val forecastVm:     OieForecastViewModel = koinViewModel()
     val calendarVm:     CalendarViewModel       = koinViewModel()
     val analysisDataVm: AnalysisDataViewModel   = koinViewModel()
     val syncVm:         SyncViewModel           = koinViewModel()
@@ -146,7 +152,7 @@ fun AppShell(forceOieTab: Boolean = false) {
         Scaffold(
             bottomBar = {
                 if (!isTabletLandscape) {
-                    NavigationBar(modifier = if (isLandscape) Modifier.height(40.dp) else Modifier) {
+                    NavigationBar(modifier = if (isLandscape) Modifier.height(40.dp) else Modifier.height(88.dp)) {
                         NavSection.values().forEach { section ->
                             val selected = section == activeSection
                             NavigationBarItem(
@@ -158,7 +164,17 @@ fun AppShell(forceOieTab: Boolean = false) {
                                         contentDescription = section.label(lang)
                                     )
                                 },
-                                label = if (!isLandscape) { { Text(section.label(lang), style = androidx.compose.material3.MaterialTheme.typography.labelSmall) } } else null
+                                label = if (!isLandscape) {
+                                    {
+                                        Text(
+                                            text = section.bottomNavLabel(lang),
+                                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
+                                            textAlign = TextAlign.Center,
+                                            maxLines = if (section == NavSection.OIE_FORECAST && lang == AppLanguage.ET) 2 else 1,
+                                            overflow = TextOverflow.Clip
+                                        )
+                                    }
+                                } else null
                             )
                         }
                     }
@@ -184,7 +200,15 @@ fun AppShell(forceOieTab: Boolean = false) {
                                         contentDescription = section.label(lang)
                                     )
                                 },
-                                label = { Text(section.label(lang), style = androidx.compose.material3.MaterialTheme.typography.labelSmall) }
+                                label = {
+                                    Text(
+                                        text = section.label(lang),
+                                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = if (section == NavSection.OIE_FORECAST) 2 else 1,
+                                        overflow = TextOverflow.Clip
+                                    )
+                                }
                             )
                         }
                         Spacer(Modifier.weight(1f))
@@ -195,11 +219,13 @@ fun AppShell(forceOieTab: Boolean = false) {
                         activeSection       = activeSection,
                         diarySubTab         = diarySubTab,
                         oieVm            = oieVm,
+                        forecastVm          = forecastVm,
                         calendarVm          = calendarVm,
                         analysisDataVm      = analysisDataVm,
                         syncVm              = syncVm,
                         authVm              = authVm,
                         onEditProfile       = { showEditProfile = true },
+                        onOpenOieSection = { activeSectionName = NavSection.OIE.name },
                         currentLanguage     = currentLanguage,
                         onLanguageChanged   = { newLang ->
                             currentLanguage = newLang
@@ -225,24 +251,30 @@ private fun SectionContent(
     activeSection:       NavSection,
     diarySubTab:         DiarySubTab,
     oieVm:            OieViewModel,
+    forecastVm:          OieForecastViewModel,
     calendarVm:          CalendarViewModel,
     analysisDataVm:      AnalysisDataViewModel,
     syncVm:              SyncViewModel,
     authVm:              AuthViewModel,
     onEditProfile:       () -> Unit,
+    onOpenOieSection: () -> Unit,
     currentLanguage:     AppLanguage,
     onLanguageChanged:   (AppLanguage) -> Unit,
     onDefaultTabChanged: (String) -> Unit
 ) {
     when (activeSection) {
-        NavSection.OIE   -> OieSectionContent(oieVm, syncVm)
-        NavSection.DIARY    -> CalendarSectionContent(
+        NavSection.OIE          -> OieSectionContent(oieVm, syncVm)
+        NavSection.OIE_FORECAST -> OieForecastSectionContent(
+            viewModel = forecastVm,
+            onOpenMeasuredOie = onOpenOieSection
+        )
+        NavSection.DIARY           -> CalendarSectionContent(
             viewModel     = calendarVm,
             syncViewModel = syncVm,
             initialSubTab = diarySubTab
         )
-        NavSection.ANALYSIS -> CorrelationSectionContent(syncVm, analysisDataVm)
-        NavSection.SETTINGS -> {
+        NavSection.ANALYSIS        -> CorrelationSectionContent(syncVm, analysisDataVm)
+        NavSection.SETTINGS        -> {
             val allSymptoms by calendarVm.allSymptoms.collectAsState()
             SettingsSectionContent(
                 syncViewModel       = syncVm,
@@ -255,3 +287,10 @@ private fun SectionContent(
         }
     }
 }
+
+private fun NavSection.bottomNavLabel(lang: AppLanguage): String =
+    if (this == NavSection.OIE_FORECAST && lang == AppLanguage.ET) {
+        label(lang).replace(" ", "\n")
+    } else {
+        label(lang)
+    }
