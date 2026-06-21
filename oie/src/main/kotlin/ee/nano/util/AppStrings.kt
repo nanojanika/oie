@@ -366,7 +366,7 @@ object AppStrings {
         "quickmark.cancel"    to mapOf(AppLanguage.ET to "Tühista",                AppLanguage.EN to "Cancel"),
 
         "analysis.all_indicators"       to mapOf(AppLanguage.ET to "Kõik indikaatorid",  AppLanguage.EN to "All indicators"),
-        "analysis.quick_mark_header"    to mapOf(AppLanguage.ET to "✕ Kiirmärge",          AppLanguage.EN to "✕ Quick mark"),
+        "analysis.quick_mark_header"    to mapOf(AppLanguage.ET to "✕ Enesetunne",          AppLanguage.EN to "✕ Well-being"),
         "analysis.select_all"     to mapOf(AppLanguage.ET to "Vali kõik",           AppLanguage.EN to "Select all"),
         "analysis.deselect_all"   to mapOf(AppLanguage.ET to "Eemalda kõik",        AppLanguage.EN to "Deselect all"),
         "analysis.sum_total"      to mapOf(AppLanguage.ET to "∑ Kokku",             AppLanguage.EN to "∑ Total"),
@@ -383,7 +383,7 @@ object AppStrings {
         "chart.severity_mild"      to mapOf(AppLanguage.ET to "Kerge (0–3)",          AppLanguage.EN to "Mild (0–3)"),
         "chart.severity_moderate"  to mapOf(AppLanguage.ET to "Mõõdukas (4–6)",       AppLanguage.EN to "Moderate (4–6)"),
         "chart.severity_severe"    to mapOf(AppLanguage.ET to "Tugev (7–10)",         AppLanguage.EN to "Severe (7–10)"),
-        "chart.quick_mark"         to mapOf(AppLanguage.ET to "Kiirmärge",            AppLanguage.EN to "Quick mark"),
+        "chart.quick_mark"         to mapOf(AppLanguage.ET to "Enesetunne",            AppLanguage.EN to "Well-being"),
 
         "calendar.legend.diary_entry" to mapOf(AppLanguage.ET to "Päevikusissekanne",  AppLanguage.EN to "Diary entry"),
         "calendar.legend.oie_low"  to mapOf(AppLanguage.ET to "Madal õietolm",      AppLanguage.EN to "Low oie"),
