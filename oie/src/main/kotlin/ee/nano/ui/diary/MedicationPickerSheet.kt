@@ -166,6 +166,7 @@ fun MedicationPickerSheet(
         DateInputDialog(
             title      = AppStrings.get("analysis.start_date", lang),
             initialIso = DateUtils.displayToIso(startDate) ?: todayIso(),
+            lang       = lang,
             onConfirm  = { iso ->
                 startDate = DateUtils.isoToDisplay(iso)
                 if (isSingleDay) endDate = DateUtils.isoToDisplay(iso)
@@ -177,6 +178,7 @@ fun MedicationPickerSheet(
         DateInputDialog(
             title      = AppStrings.get("analysis.end_date", lang),
             initialIso = endDate?.let { DateUtils.displayToIso(it) } ?: todayIso(),
+            lang       = lang,
             onConfirm  = { iso -> endDate = DateUtils.isoToDisplay(iso) },
             onDismiss  = { showEndDatePicker = false }
         )
