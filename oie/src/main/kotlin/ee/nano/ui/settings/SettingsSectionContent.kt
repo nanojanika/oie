@@ -522,6 +522,36 @@ fun SettingsSectionContent(
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
                         )
                         Spacer(Modifier.height(4.dp))
+                        val isWellbeingSelected = monitoredSymptomId == null
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { syncViewModel.setMonitoredSymptom(null) }
+                                .padding(vertical = 6.dp, horizontal = 4.dp),
+                            verticalAlignment     = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector        = if (isWellbeingSelected)
+                                    Icons.Default.RadioButtonChecked
+                                else
+                                    Icons.Default.RadioButtonUnchecked,
+                                contentDescription = null,
+                                tint               = if (isWellbeingSelected)
+                                    MaterialTheme.colorScheme.primary
+                                else
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f),
+                                modifier           = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text  = AppStrings.get("oie.wellbeing_default", lang),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isWellbeingSelected)
+                                    MaterialTheme.colorScheme.onSurface
+                                else
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                            )
+                        }
                         allSymptoms.forEach { symptom ->
                             val isSelected = symptom.id == monitoredSymptomId
                             Row(
@@ -545,7 +575,7 @@ fun SettingsSectionContent(
                                     modifier           = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text  = "${symptom.icon} ${symptom.nameEt}",
+                                    text  = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (isSelected)
                                         MaterialTheme.colorScheme.onSurface
