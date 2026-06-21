@@ -1,7 +1,9 @@
 package ee.nano.di
 
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import com.google.firebase.firestore.FirebaseFirestore
 import ee.nano.data.local.DiaryDatabase
+import ee.nano.data.remote.OieForecastFirestoreDataSource
 import ee.nano.data.remote.OieApiService
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -37,4 +39,7 @@ val dataModule = module {
             .build()
             .create(OieApiService::class.java)
     }
+
+    single { FirebaseFirestore.getInstance() }
+    single { OieForecastFirestoreDataSource(get()) }
 }

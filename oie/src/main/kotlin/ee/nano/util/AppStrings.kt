@@ -18,9 +18,56 @@ object AppStrings {
     private val strings: Map<String, Map<AppLanguage, String>> = mapOf(
 
         "nav.oie"   to mapOf(AppLanguage.ET to "Õietolm",   AppLanguage.EN to "Oie"),
+        "nav.forecast" to mapOf(AppLanguage.ET to "Õietolmu prognoos", AppLanguage.EN to "Forecast"),
         "nav.diary"    to mapOf(AppLanguage.ET to "Päevik",    AppLanguage.EN to "Diary"),
         "nav.analysis" to mapOf(AppLanguage.ET to "Analüüs",   AppLanguage.EN to "Analysis"),
         "nav.settings" to mapOf(AppLanguage.ET to "Seaded",    AppLanguage.EN to "Settings"),
+
+        "forecast.title" to mapOf(AppLanguage.ET to "Õietolmu prognoos", AppLanguage.EN to "Oie forecast"),
+        "forecast.loading" to mapOf(AppLanguage.ET to "Laen prognoosi…", AppLanguage.EN to "Loading forecast…"),
+        "forecast.empty.title" to mapOf(AppLanguage.ET to "Prognoos pole veel saadaval", AppLanguage.EN to "Forecast is not available yet"),
+        "forecast.empty.body" to mapOf(
+            AppLanguage.ET to "SILAM prognoosi allikas vajab enne kuvamist kinnitamist. Mõõdetud õietolmuandmed on endiselt vaates Õietolm.",
+            AppLanguage.EN to "The SILAM forecast source needs approval before display. Measured oie data remains available in Oie."
+        ),
+        "forecast.source.pending" to mapOf(AppLanguage.ET to "Prognoositud: SILAM", AppLanguage.EN to "Forecast: SILAM model"),
+        "forecast.retry" to mapOf(AppLanguage.ET to "Proovi prognoosi uuesti", AppLanguage.EN to "Retry forecast"),
+        "forecast.open_measured" to mapOf(AppLanguage.ET to "Ava mõõdetud õietolm", AppLanguage.EN to "Open measured oie"),
+        "forecast.location" to mapOf(AppLanguage.ET to "Asukoht", AppLanguage.EN to "Location"),
+        "forecast.selected_day" to mapOf(AppLanguage.ET to "Päev", AppLanguage.EN to "Day"),
+        "forecast.validity" to mapOf(AppLanguage.ET to "Kehtivus", AppLanguage.EN to "Validity"),
+        "forecast.generated" to mapOf(AppLanguage.ET to "Uuendatud", AppLanguage.EN to "Generated"),
+        "forecast.source" to mapOf(AppLanguage.ET to "Allikas", AppLanguage.EN to "Source"),
+        "forecast.fresh" to mapOf(AppLanguage.ET to "Värske prognoos", AppLanguage.EN to "Fresh forecast"),
+        "forecast.stale.title" to mapOf(AppLanguage.ET to "Aegunud prognoos", AppLanguage.EN to "Stale forecast"),
+        "forecast.stale.body" to mapOf(
+            AppLanguage.ET to "Prognoos on märgitud aegunuks, kuid jääb veel kuvatavasse ajavahemikku.",
+            AppLanguage.EN to "This forecast is marked stale but still falls within the display window."
+        ),
+        "forecast.unavailable.no_data" to mapOf(AppLanguage.ET to "Kehtivat prognoosi ei leitud.", AppLanguage.EN to "No valid forecast was found."),
+        "forecast.unavailable.no_day" to mapOf(AppLanguage.ET to "Valitud päeva prognoos puudub.", AppLanguage.EN to "Forecast for the selected day is missing."),
+        "forecast.unavailable.stale_expired" to mapOf(AppLanguage.ET to "Prognoos on kuvamiseks liiga vana.", AppLanguage.EN to "The forecast is too old to display."),
+        "forecast.error.generic" to mapOf(AppLanguage.ET to "Prognoosi laadimine ebaõnnestus.", AppLanguage.EN to "Failed to load forecast data."),
+        "forecast.disclaimer" to mapOf(
+            AppLanguage.ET to "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
+            AppLanguage.EN to "Forecasts are model-based and do not replace measured oie data or medical advice."
+        ),
+        "forecast.disclaimer.et" to mapOf(
+            AppLanguage.ET to "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
+            AppLanguage.EN to "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu."
+        ),
+        "forecast.disclaimer.en" to mapOf(
+            AppLanguage.ET to "Forecasts are model-based and do not replace measured oie data or medical advice.",
+            AppLanguage.EN to "Forecasts are model-based and do not replace measured oie data or medical advice."
+        ),
+        "forecast.risk.none" to mapOf(AppLanguage.ET to "Puudub", AppLanguage.EN to "None"),
+        "forecast.risk.low" to mapOf(AppLanguage.ET to "Madal", AppLanguage.EN to "Low"),
+        "forecast.risk.moderate" to mapOf(AppLanguage.ET to "Mõõdukas", AppLanguage.EN to "Moderate"),
+        "forecast.risk.high" to mapOf(AppLanguage.ET to "Kõrge", AppLanguage.EN to "High"),
+        "forecast.risk.very_high" to mapOf(AppLanguage.ET to "Väga kõrge", AppLanguage.EN to "Very high"),
+        "forecast.risk.unknown" to mapOf(AppLanguage.ET to "Teadmata", AppLanguage.EN to "Unknown"),
+        "forecast.concentration" to mapOf(AppLanguage.ET to "Kontsentratsioon", AppLanguage.EN to "Concentration"),
+        "forecast.predicted" to mapOf(AppLanguage.ET to "prognoositud", AppLanguage.EN to "forecast"),
 
         "tab.trends"   to mapOf(AppLanguage.ET to "Trendid",   AppLanguage.EN to "Trends"),
         "tab.values"   to mapOf(AppLanguage.ET to "Väärtused", AppLanguage.EN to "Values"),
