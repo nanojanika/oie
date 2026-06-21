@@ -9,6 +9,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.AuthViewModel
 import ee.nano.sync.SyncViewModel
+import ee.nano.ui.common.SymptomMarkX
 import ee.nano.ui.diary.SectionLabel
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -612,6 +613,7 @@ fun SettingsSectionContent(
                                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f),
                                 modifier           = Modifier.size(18.dp)
                             )
+                            SymptomMarkX()
                             Text(
                                 text  = AppStrings.get("oie.wellbeing_default", lang),
                                 style = MaterialTheme.typography.bodyMedium,

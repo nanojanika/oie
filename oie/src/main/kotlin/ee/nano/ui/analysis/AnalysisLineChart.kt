@@ -11,6 +11,7 @@ import ee.nano.ui.theme.SeverityHigh
 import ee.nano.ui.theme.SeverityLow
 import ee.nano.ui.theme.SeverityModerate
 import ee.nano.ui.theme.SeverityVeryHigh
+import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -75,8 +76,6 @@ val IndicatorSeriesColors: List<Color> = listOf(
     Color(0xFF5C6BC0),
     Color(0xFF29B6F6),
 )
-
-private val SymptomLineColor = Color(0xFFE53935)
 
 private val SymptomVerticalColor = Color.Black
 
@@ -255,7 +254,7 @@ fun AnalysisLineChart(
                                         val halfStep     = stepX / 2f
                                         val stripH       = 8.dp.toPx()
                                         drawRect(
-                                            color    = SymptomLineColor.copy(alpha = stripOpacity),
+                                            color    = SymptomMarkColor.copy(alpha = stripOpacity),
                                             topLeft  = Offset((x - halfStep).coerceAtLeast(0f), h - stripH),
                                             size     = Size(halfStep * 2, stripH)
                                         )
@@ -390,13 +389,13 @@ fun AnalysisLineChart(
                                         val sz  = 3.dp.toPx()
                                         val top = 2.dp.toPx()
                                         drawLine(
-                                            color       = SymptomLineColor.copy(alpha = 0.80f),
+                                            color       = SymptomMarkColor.copy(alpha = 0.80f),
                                             start       = Offset(x - sz, top),
                                             end         = Offset(x + sz, top + sz * 2),
                                             strokeWidth = 1.5.dp.toPx()
                                         )
                                         drawLine(
-                                            color       = SymptomLineColor.copy(alpha = 0.80f),
+                                            color       = SymptomMarkColor.copy(alpha = 0.80f),
                                             start       = Offset(x + sz, top),
                                             end         = Offset(x - sz, top + sz * 2),
                                             strokeWidth = 1.5.dp.toPx()
@@ -421,7 +420,7 @@ fun AnalysisLineChart(
                                             val fraction = if (daysSpan > 0) daysLeft.toFloat() / daysSpan else 0.5f
                                             val x = xOf(leftIdx) + (xOf(rightIdx) - xOf(leftIdx)) * fraction
                                             drawLine(
-                                                color       = SymptomLineColor.copy(alpha = 0.60f),
+                                                color       = SymptomMarkColor.copy(alpha = 0.60f),
                                                 start       = Offset(x, 0f),
                                                 end         = Offset(x, h),
                                                 strokeWidth = 1.dp.toPx(),
@@ -430,13 +429,13 @@ fun AnalysisLineChart(
                                             val sz  = 3.dp.toPx()
                                             val top = 2.dp.toPx()
                                             drawLine(
-                                                color       = SymptomLineColor.copy(alpha = 0.80f),
+                                                color       = SymptomMarkColor.copy(alpha = 0.80f),
                                                 start       = Offset(x - sz, top),
                                                 end         = Offset(x + sz, top + sz * 2),
                                                 strokeWidth = 1.5.dp.toPx()
                                             )
                                             drawLine(
-                                                color       = SymptomLineColor.copy(alpha = 0.80f),
+                                                color       = SymptomMarkColor.copy(alpha = 0.80f),
                                                 start       = Offset(x + sz, top),
                                                 end         = Offset(x - sz, top + sz * 2),
                                                 strokeWidth = 1.5.dp.toPx()
@@ -552,7 +551,7 @@ private fun ChartLegend(
                 LegendItem(color = Color(0xFF66BB6A), label = AppStrings.get("chart.severity_mild", lang))
                 LegendItem(color = Color(0xFFFFA726), label = AppStrings.get("chart.severity_moderate", lang))
                 LegendItem(color = Color(0xFFE53935), label = AppStrings.get("chart.severity_severe", lang))
-                LegendItem(color = SymptomLineColor,  label = AppStrings.get("chart.quick_mark", lang), isX = true)
+                LegendItem(color = SymptomMarkColor,  label = AppStrings.get("chart.quick_mark", lang), isX = true)
             }
             if (medicationPeriods.isNotEmpty()) {
                 medicationPeriods.distinctBy { it.medicationName }.forEach { med ->

@@ -471,7 +471,7 @@ object AppStrings {
 
         "oie.all_symptoms"        to mapOf(AppLanguage.ET to "Kõik",              AppLanguage.EN to "All"),
         "oie.monitored_symptom"   to mapOf(AppLanguage.ET to "Jälgitav sümptom",  AppLanguage.EN to "Monitored symptom"),
-        "oie.wellbeing_default"   to mapOf(AppLanguage.ET to "✕ Enesetunne",      AppLanguage.EN to "✕ Well-being"),
+        "oie.wellbeing_default"   to mapOf(AppLanguage.ET to "Enesetunne",        AppLanguage.EN to "Well-being"),
 
         "month.full.1"  to mapOf(AppLanguage.ET to "jaanuar",   AppLanguage.EN to "January"),
         "month.full.2"  to mapOf(AppLanguage.ET to "veebruar",  AppLanguage.EN to "February"),
