@@ -96,7 +96,7 @@ fun SettingsSectionContent(
     val profileStore   = remember { UserProfileStore(context) }
     val lang           = LocalAppLanguage.current
     val uriHandler     = LocalUriHandler.current
-    val profile        by syncViewModel.profile.collectAsState()
+    val profile        by syncViewModel.activeProfile.collectAsState()
     val isGuestSession by syncViewModel.isGuestSession.collectAsState()
     val pairingCode    by syncViewModel.pairingCode.collectAsState()
     val linkedChildren    by syncViewModel.linkedChildren.collectAsState()
@@ -112,6 +112,7 @@ fun SettingsSectionContent(
     var showLinkDialog    by remember { mutableStateOf(false) }
     var linkCodeInput     by remember { mutableStateOf("") }
     var linkingInProgress by remember { mutableStateOf(false) }
+    var showGuestSignOutDialog by remember { mutableStateOf(false) }
 
     var showAddDependentDialog by remember { mutableStateOf(false) }
     var depNicknameInput       by remember { mutableStateOf("") }
@@ -243,6 +244,33 @@ fun SettingsSectionContent(
         )
     }
 
+    if (showGuestSignOutDialog && authViewModel != null) {
+        AlertDialog(
+            onDismissRequest = { showGuestSignOutDialog = false },
+            title = { Text(AppStrings.get("settings.guest_logout_title", lang)) },
+            text  = { Text(AppStrings.get("settings.guest_logout_body", lang)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showGuestSignOutDialog = false
+                        authViewModel.clearGoogleCredentials(context)
+                        syncViewModel.signOut()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text(AppStrings.get("settings.guest_logout_confirm", lang))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGuestSignOutDialog = false }) {
+                    Text(AppStrings.get("action.cancel", lang))
+                }
+            }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
 
         TopAppBar(
@@ -343,6 +371,47 @@ fun SettingsSectionContent(
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
+                        }
+                    }
+                }
+            }
+
+            if (isGuestSession) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape    = MaterialTheme.shapes.medium,
+                    colors   = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment     = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(profile.avatar, fontSize = 28.sp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text       = profile.nickname.ifBlank { AppStrings.get("settings.google_account", lang) },
+                                style      = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color      = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                            Text(
+                                text  = AppStrings.get("settings.guest_active_desc", lang),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.75f)
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { showGuestSignOutDialog = true },
+                            colors  = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Text(AppStrings.get("settings.sign_out", lang))
                         }
                     }
                 }
@@ -691,10 +760,10 @@ fun SettingsSectionContent(
                             }
                             OutlinedButton(
                                 onClick  = {
-                                    authViewModel.clearGoogleCredentials(context)
                                     if (isGuestSession) {
-                                        syncViewModel.signOut()
+                                        showGuestSignOutDialog = true
                                     } else {
+                                        authViewModel.clearGoogleCredentials(context)
                                         authViewModel.unlinkGoogleAccount()
                                     }
                                 },

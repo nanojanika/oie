@@ -99,7 +99,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     val allMedicationRecords by viewModel.allMedicationRecords.collectAsState()
     val childrenMedEntries   by syncViewModel.childrenMedicationEntries.collectAsState()
     val childrenMedRecords   by syncViewModel.childrenMedicationRecords.collectAsState()
-    val ownProfile           by syncViewModel.profile.collectAsState()
+    val ownProfile           by syncViewModel.activeProfile.collectAsState()
     val isGuestSession       by syncViewModel.isGuestSession.collectAsState()
     val monitoredSymptomId   by viewModel.monitoredSymptomId.collectAsState()
     val allSymptoms          by viewModel.allSymptoms.collectAsState()

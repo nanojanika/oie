@@ -1,8 +1,11 @@
 package ee.nano.sync
 
 import ee.nano.data.local.UserProfileStore
+import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.MedicationEntry
@@ -18,7 +21,10 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class SyncViewModel(
@@ -38,7 +44,13 @@ class SyncViewModel(
 
     val remoteProfile: StateFlow<UserProfile?> = syncService.remoteProfile
 
-    val activeProfile: UserProfile get() = remoteProfile.value ?: profileStore.get()
+    val activeProfile: StateFlow<UserProfile> = combine(
+        _profile,
+        remoteProfile,
+        isGuestSession
+    ) { localProfile, guestProfile, guest ->
+        if (guest && guestProfile != null) guestProfile else localProfile
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, profileStore.get())
 
     private val _authSignOutRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val authSignOutRequest: SharedFlow<Unit> = _authSignOutRequest
@@ -48,6 +60,7 @@ class SyncViewModel(
     val linkedChildren:       StateFlow<List<LinkedChild>>              = syncService.linkedChildren
     val childrenQuickMarks:   StateFlow<Map<String, List<QuickMark>>>   = syncService.childrenQuickMarks
     val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>>  = syncService.childrenDiaryEntries
+    val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = syncService.childrenDiaryDetails
     val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = syncService.childrenSymptomMarks
     val dependents:           StateFlow<List<DependentPerson>>          = syncService.dependents
     val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = syncService.dependentSymptomMarks
@@ -68,6 +81,8 @@ class SyncViewModel(
     val remoteOwnQuickMarks: StateFlow<List<QuickMark>> = syncService.remoteOwnQuickMarks
 
     val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = syncService.remoteOwnDiaryEntries
+
+    val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>> = syncService.remoteOwnDiaryDetails
 
     val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = syncService.childrenMedicationEntries
 
@@ -212,18 +227,7 @@ class SyncViewModel(
 
     fun onGuestSignInComplete(uid: String) {
         syncService.onGuestSignedIn(uid)
-        viewModelScope.launch {
-            val firestoreProfile = syncService.loadProfileFromFirestore(uid)
-            if (firestoreProfile != null) {
-                val current = profileStore.get()
-                profileStore.save(current.copy(
-                    nickname = firestoreProfile.nickname,
-                    avatar   = firestoreProfile.avatar,
-                    role     = firestoreProfile.role
-                ))
-            }
-            _profile.value = profileStore.get()
-        }
+        _profile.value = profileStore.get()
     }
 
     fun signOutAndRestoreSession() {
@@ -249,6 +253,31 @@ class SyncViewModel(
         } else if (deletedMarkId != null) {
             syncService.deleteSymptomMarkRemote(targetUid, deletedMarkId)
         }
+    }
+
+    fun uploadQuickMark(mark: QuickMark, targetUid: String? = null) {
+        val uid = targetUid ?: syncService.currentUid.value ?: return
+        syncService.uploadQuickMark(uid, mark)
+    }
+
+    fun deleteQuickMarkRemote(markId: Long, targetUid: String? = null) {
+        val uid = targetUid ?: syncService.currentUid.value ?: return
+        syncService.deleteQuickMarkRemote(uid, markId)
+    }
+
+    fun uploadDiaryEntryFull(
+        entry: DiaryEntry,
+        symptoms: List<DiarySymptom>,
+        allergens: List<AllergenEntry>,
+        targetUid: String? = null
+    ) {
+        val uid = targetUid ?: syncService.currentUid.value ?: return
+        syncService.uploadDiaryEntryFull(uid, entry, symptoms, allergens)
+    }
+
+    fun deleteDiaryEntryRemote(entryId: Long, targetUid: String? = null) {
+        val uid = targetUid ?: syncService.currentUid.value ?: return
+        syncService.deleteDiaryEntryRemote(uid, entryId)
     }
 
     fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String? = null, record: MedicationRecord? = null) {
