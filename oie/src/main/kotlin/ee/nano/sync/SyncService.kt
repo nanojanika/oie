@@ -3,12 +3,14 @@ package ee.nano.sync
 import ee.nano.domain.enum.*
 import ee.nano.domain.model.*
 import ee.nano.data.local.UserProfileStore
+import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.data.remote.diaryEntryToFirestore
 import ee.nano.data.remote.toSymptomMark
 import ee.nano.data.remote.toMedicationEntry
 import ee.nano.data.remote.toMedicationRecord
 import ee.nano.data.remote.toMedicationTakenLog
 import ee.nano.data.remote.toQuickMark
-import ee.nano.data.remote.toDiaryEntry
+import ee.nano.data.remote.toDiaryEntryWithDetails
 
 import android.content.Context
 import android.util.Log
@@ -42,6 +44,9 @@ class SyncService(
 
     private val _childrenDiaryEntries = MutableStateFlow<Map<String, List<DiaryEntry>>>(emptyMap())
     val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = _childrenDiaryEntries
+
+    private val _childrenDiaryDetails = MutableStateFlow<Map<String, List<DiaryEntryWithDetails>>>(emptyMap())
+    val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = _childrenDiaryDetails
 
     private val _childrenSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
     val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _childrenSymptomMarks
@@ -78,6 +83,9 @@ class SyncService(
 
     private val _remoteOwnDiaryEntries = MutableStateFlow<List<DiaryEntry>>(emptyList())
     val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = _remoteOwnDiaryEntries
+
+    private val _remoteOwnDiaryDetails = MutableStateFlow<List<DiaryEntryWithDetails>>(emptyList())
+    val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>> = _remoteOwnDiaryDetails
 
     private val _dependents = MutableStateFlow<List<DependentPerson>>(emptyList())
     val dependents: StateFlow<List<DependentPerson>> = _dependents
@@ -138,6 +146,8 @@ class SyncService(
 
     fun onGuestSignedIn(uid: String) {
         scope.launch {
+            dispose()
+            clearRemoteDataFlows()
             _currentUid.value = uid
             _isGuestSession.value = true
             profileStore.setFirebaseUid(uid)
@@ -189,9 +199,35 @@ class SyncService(
 
     fun signOutAndRestore() {
         dispose()
+        clearRemoteDataFlows()
+        _currentUid.value = null
+        _remoteProfile.value = null
+        _isGuestSession.value = false
+        if (profileStore.isGuestSession()) {
+            profileStore.restoreFromBackup()
+        }
+        try { auth?.signOut() } catch (_: Exception) {}
+        scope.launch { signInAnonymously() }
+    }
+
+    private suspend fun onSignedIn(uid: String) {
+        dispose()
+        clearRemoteDataFlows()
+        _currentUid.value = uid
+        _remoteProfile.value = null
+        _isGuestSession.value = false
+        profileStore.setFirebaseUid(uid)
+        uploadProfile(uid)
+        listenToLinkedChildren(uid)
+        listenToDependents(uid)
+        listenToLinkedParents(uid)
+    }
+
+    private fun clearRemoteDataFlows() {
         _linkedChildren.value = emptyList()
         _childrenQuickMarks.value = emptyMap()
         _childrenDiaryEntries.value = emptyMap()
+        _childrenDiaryDetails.value = emptyMap()
         _childrenSymptomMarks.value = emptyMap()
         _childrenMedicationEntries.value = emptyMap()
         _childrenMedicationRecords.value = emptyMap()
@@ -204,25 +240,9 @@ class SyncService(
         _remoteOwnMedicationTakenLogs.value = emptyList()
         _remoteOwnQuickMarks.value = emptyList()
         _remoteOwnDiaryEntries.value = emptyList()
+        _remoteOwnDiaryDetails.value = emptyList()
         _dependents.value = emptyList()
         _dependentSymptomMarks.value = emptyMap()
-        _currentUid.value = null
-        _remoteProfile.value = null
-        _isGuestSession.value = false
-        if (profileStore.isGuestSession()) {
-            profileStore.restoreFromBackup()
-        }
-        try { auth?.signOut() } catch (_: Exception) {}
-        scope.launch { signInAnonymously() }
-    }
-
-    private suspend fun onSignedIn(uid: String) {
-        _currentUid.value = uid
-        profileStore.setFirebaseUid(uid)
-        uploadProfile(uid)
-        listenToLinkedChildren(uid)
-        listenToDependents(uid)
-        listenToLinkedParents(uid)
     }
 
     private suspend fun signInAnonymously() {
@@ -448,22 +468,38 @@ class SyncService(
     }
 
     fun uploadDiaryEntry(uid: String, entry: DiaryEntry) {
+        uploadDiaryEntryFull(uid, entry, emptyList(), emptyList())
+    }
+
+    fun uploadDiaryEntryFull(
+        uid: String,
+        entry: DiaryEntry,
+        symptoms: List<DiarySymptom>,
+        allergens: List<AllergenEntry>
+    ) {
         val dbInstance = db ?: return
         scope.launch {
             try {
                 dbInstance.collection("marks").document(uid)
                     .collection("diaryEntries").document(entry.id.toString())
-                    .set(mapOf(
-                        "date"            to entry.date,
-                        "timeSlot"        to entry.timeSlot.name,
-                        "hour"            to entry.hour,
-                        "overallSeverity" to entry.overallSeverity,
-                        "notes"           to entry.notes,
-                        "createdAt"       to entry.createdAt
-                    ))
+                    .set(diaryEntryToFirestore(entry, symptoms, allergens))
                     .await()
             } catch (e: Exception) {
                 Log.w(TAG, "DiaryEntry upload failed: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteDiaryEntryRemote(uid: String, entryId: Long) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("marks").document(uid)
+                    .collection("diaryEntries").document(entryId.toString())
+                    .delete()
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "DiaryEntry delete failed: ${e.message}")
             }
         }
     }
@@ -606,9 +642,12 @@ class SyncService(
         childListeners.remove("$childUid:mr")
         childListeners["$childUid:tl"]?.remove()
         childListeners.remove("$childUid:tl")
+        childListeners["$childUid:de"]?.remove()
+        childListeners.remove("$childUid:de")
         _linkedChildren.value              = _linkedChildren.value.filter { it.uid != childUid }
         _childrenQuickMarks.value          = _childrenQuickMarks.value - childUid
         _childrenDiaryEntries.value        = _childrenDiaryEntries.value - childUid
+        _childrenDiaryDetails.value        = _childrenDiaryDetails.value - childUid
         _childrenSymptomMarks.value        = _childrenSymptomMarks.value - childUid
         _childrenMedicationEntries.value   = _childrenMedicationEntries.value - childUid
         _childrenMedicationRecords.value   = _childrenMedicationRecords.value - childUid
@@ -680,11 +719,21 @@ class SyncService(
                 _childrenMedicationTakenLogs.value = _childrenMedicationTakenLogs.value + (childUid to logs)
             }
 
+        val deListener = dbInstance.collection("marks").document(childUid)
+            .collection("diaryEntries")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "childDiaryEntries $childUid: $err"); return@addSnapshotListener }
+                val details = snap?.documents?.mapNotNull { it.toDiaryEntryWithDetails() } ?: emptyList()
+                _childrenDiaryDetails.value = _childrenDiaryDetails.value + (childUid to details)
+                _childrenDiaryEntries.value = _childrenDiaryEntries.value + (childUid to details.map { it.entry })
+            }
+
         childListeners[childUid] = qmListener
         childListeners["$childUid:sm"] = smListener
         childListeners["$childUid:me"] = meListener
         childListeners["$childUid:mr"] = mrListener
         childListeners["$childUid:tl"] = tlListener
+        childListeners["$childUid:de"] = deListener
     }
 
     private fun listenToLinkedParents(ownUid: String) {
@@ -753,7 +802,9 @@ class SyncService(
             .collection("diaryEntries")
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "ownRemoteDiaryEntries: $err"); return@addSnapshotListener }
-                _remoteOwnDiaryEntries.value = snap?.documents?.mapNotNull { it.toDiaryEntry() } ?: emptyList()
+                val details = snap?.documents?.mapNotNull { it.toDiaryEntryWithDetails() } ?: emptyList()
+                _remoteOwnDiaryDetails.value = details
+                _remoteOwnDiaryEntries.value = details.map { it.entry }
             }
 
         ownRemoteListeners["$ownUid:sm"] = smListener

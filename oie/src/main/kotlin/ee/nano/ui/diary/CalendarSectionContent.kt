@@ -4,7 +4,7 @@ import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.OieSeverity
-import ee.nano.domain.model.DiaryEntry
+import ee.nano.data.remote.DiaryEntryWithDetails
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -208,19 +208,14 @@ fun CalendarSectionContent(
     val remoteOwnSymptomDates: Set<String> = if (useRemoteOwnData)
         rawRemoteOwnSymptomMarks.map { it.date }.toSet() else emptySet()
 
-    val rawRemoteOwnDiaryEntries: List<DiaryEntry> = syncViewModel?.let { svm ->
-        val entries by svm.remoteOwnDiaryEntries.collectAsState()
+    val rawRemoteOwnDiaryDetails: List<DiaryEntryWithDetails> = syncViewModel?.let { svm ->
+        val entries by svm.remoteOwnDiaryDetails.collectAsState()
         entries
     } ?: emptyList()
-    val remoteOwnDiaryDates: Set<String> = if (useRemoteOwnData)
-        rawRemoteOwnDiaryEntries.map { it.date }.toSet() else emptySet()
-
     val rawRemoteOwnQuickMarks: List<QuickMark> = syncViewModel?.let { svm ->
         val marks by svm.remoteOwnQuickMarks.collectAsState()
         marks
     } ?: emptyList()
-    val remoteOwnQuickMarksByDate: Map<String, List<String>> = if (useRemoteOwnData)
-        rawRemoteOwnQuickMarks.groupBy { it.date }.mapValues { (_, ms) -> ms.map { it.icon } } else emptyMap()
 
     val rawRemoteOwnMedicationEntries: List<MedicationEntry> = syncViewModel?.let { svm ->
         val entries by svm.remoteOwnMedicationEntries.collectAsState()
@@ -263,6 +258,53 @@ fun CalendarSectionContent(
             entriesMap[selectedChildUid] ?: emptyList()
         } else emptyList()
     } ?: emptyList()
+
+    val childDiaryDetails: List<DiaryEntryWithDetails> = syncViewModel?.let { svm ->
+        if (selectedChildUid != null) {
+            val entriesMap by svm.childrenDiaryDetails.collectAsState()
+            entriesMap[selectedChildUid] ?: emptyList()
+        } else emptyList()
+    } ?: emptyList()
+
+    val childQuickMarks: List<QuickMark> = syncViewModel?.let { svm ->
+        if (selectedChildUid != null) {
+            val marksMap by svm.childrenQuickMarks.collectAsState()
+            marksMap[selectedChildUid] ?: emptyList()
+        } else emptyList()
+    } ?: emptyList()
+
+    val activeRemoteDiaryDetails: List<DiaryEntryWithDetails> = when {
+        selectedChildUid != null -> childDiaryDetails
+        useRemoteOwnData         -> rawRemoteOwnDiaryDetails
+        else                     -> emptyList()
+    }
+    val activeRemoteDiaryDates: Set<String> = activeRemoteDiaryDetails
+        .map { it.entry.date }
+        .toSet()
+
+    val activeRemoteQuickMarks: List<QuickMark> = when {
+        selectedChildUid != null -> childQuickMarks
+        useRemoteOwnData         -> rawRemoteOwnQuickMarks
+        else                     -> emptyList()
+    }
+    val activeRemoteQuickMarksByDate: Map<String, List<String>> = activeRemoteQuickMarks
+        .groupBy { it.date }
+        .mapValues { (_, marks) -> marks.map { it.icon } }
+
+    val activeRemoteMedicationEntries: List<MedicationEntry> = when {
+        selectedChildUid != null -> childMedicationEntries
+        useRemoteOwnData         -> remoteOwnMedicationEntries
+        else                     -> emptyList()
+    }
+    val activeRemoteMedicationRecords: List<MedicationRecord> = when {
+        selectedChildUid != null -> childMedicationRecords
+        useRemoteOwnData         -> remoteOwnMedicationRecords
+        else                     -> emptyList()
+    }
+
+    androidx.compose.runtime.LaunchedEffect(activeTargetUid) {
+        viewModel.setActiveTargetUid(activeTargetUid)
+    }
 
     DisposableEffect(viewModel, syncViewModel, selectedChildUid, selectedDependentId) {
         if (syncViewModel != null) {
@@ -311,6 +353,38 @@ fun CalendarSectionContent(
             viewModel.onMedicationEntryUpdated  = null
             viewModel.onMedicationEntryDeleted  = null
             viewModel.onMedicationRecordInserted = null
+        }
+    }
+
+    DisposableEffect(viewModel, syncViewModel, selectedChildUid, selectedDependentId) {
+        if (syncViewModel != null) {
+            val target = if (selectedDependentId == null) selectedChildUid else null
+            viewModel.onDiaryEntrySaved = { entry, symptoms, allergens ->
+                if (selectedDependentId == null) {
+                    syncViewModel.uploadDiaryEntryFull(entry, symptoms, allergens, target)
+                }
+            }
+            viewModel.onDiaryEntryDeleted = { entryId ->
+                if (selectedDependentId == null) {
+                    syncViewModel.deleteDiaryEntryRemote(entryId, target)
+                }
+            }
+            viewModel.onQuickMarkInserted = { mark ->
+                if (selectedDependentId == null) {
+                    syncViewModel.uploadQuickMark(mark, target)
+                }
+            }
+            viewModel.onQuickMarkDeleted = { markId ->
+                if (selectedDependentId == null) {
+                    syncViewModel.deleteQuickMarkRemote(markId, target)
+                }
+            }
+        }
+        onDispose {
+            viewModel.onDiaryEntrySaved = null
+            viewModel.onDiaryEntryDeleted = null
+            viewModel.onQuickMarkInserted = null
+            viewModel.onQuickMarkDeleted = null
         }
     }
 
@@ -528,16 +602,24 @@ fun CalendarSectionContent(
                                 .padding(if (isLandscape) 8.dp else 16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            CalendarGrid(
-                                state            = state,
-                                showOwnData      = showOwnData,
-                                extraDiaryDates  = remoteOwnDiaryDates,
-                                extraQuickMarks  = remoteOwnQuickMarksByDate,
-                                onPrev           = { viewModel.navigateMonth(-1) },
-                                onNext           = { viewModel.navigateMonth(1) },
-                                onDayTap         = { viewModel.selectDay(it) },
-                                onMonthSelected  = { y, m -> viewModel.navigateToMonth(y, m) }
-                            )
+	                            CalendarGrid(
+	                                state            = state,
+	                                showOwnData      = showOwnData,
+	                                extraDiaryDates  = activeRemoteDiaryDates,
+	                                extraQuickMarks  = activeRemoteQuickMarksByDate,
+	                                onPrev           = { viewModel.navigateMonth(-1) },
+	                                onNext           = { viewModel.navigateMonth(1) },
+	                                onDayTap         = { dateStr ->
+	                                    viewModel.selectDay(
+	                                        dateStr                 = dateStr,
+	                                        remoteDiaryDetails     = activeRemoteDiaryDetails,
+	                                        remoteQuickMarks       = activeRemoteQuickMarks,
+	                                        remoteMedicationEntries = activeRemoteMedicationEntries,
+	                                        remoteMedicationRecords = activeRemoteMedicationRecords
+	                                    )
+	                                },
+	                                onMonthSelected  = { y, m -> viewModel.navigateToMonth(y, m) }
+	                            )
 
                             Spacer(Modifier.height(8.dp))
                             CalendarLegend()

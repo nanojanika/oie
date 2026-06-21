@@ -2,6 +2,7 @@ package ee.nano.ui.diary
 
 import ee.nano.util.DateUtils
 import ee.nano.data.local.DiaryDao
+import ee.nano.data.remote.DiaryEntryWithDetails
 import ee.nano.data.remote.OieRepository
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.CustomIcon
@@ -107,6 +108,10 @@ class CalendarViewModel(
     var onMedicationRecordInserted: ((MedicationRecord) -> Unit)? = null
     var onMedicationRecordUpdated: ((MedicationRecord) -> Unit)? = null
     var onMedicationRecordDeleted: ((Long) -> Unit)? = null
+    var onDiaryEntrySaved: ((DiaryEntry, List<DiarySymptom>, List<AllergenEntry>) -> Unit)? = null
+    var onDiaryEntryDeleted: ((Long) -> Unit)? = null
+    var onQuickMarkInserted: ((QuickMark) -> Unit)? = null
+    var onQuickMarkDeleted: ((Long) -> Unit)? = null
 
     private var _activeTargetUid: String? = null
 
@@ -172,30 +177,56 @@ class CalendarViewModel(
         loadCalendar()
     }
 
-    fun selectDay(dateStr: String) {
+    fun selectDay(
+        dateStr: String,
+        remoteDiaryDetails: List<DiaryEntryWithDetails> = emptyList(),
+        remoteQuickMarks: List<QuickMark> = emptyList(),
+        remoteMedicationEntries: List<MedicationEntry> = emptyList(),
+        remoteMedicationRecords: List<MedicationRecord> = emptyList()
+    ) {
         viewModelScope.launch {
-            val existingEntry = dao.getEntriesForDate(dateStr).firstOrNull()
+            val remoteDetail = remoteDiaryDetails.firstOrNull { it.entry.date == dateStr }
+            val localEntry = if (isRemoteOnlyMode()) null else dao.getEntriesForDate(dateStr).firstOrNull()
+            val existingEntry = localEntry ?: remoteDetail?.entry
 
-            val selectedSymptoms: Map<Long, Int> = if (existingEntry != null)
-                dao.getDiarySymptomsForEntry(existingEntry.id).associate { it.symptomId to it.severity }
-            else emptyMap()
+            val selectedSymptoms: Map<Long, Int> = when {
+                remoteDetail != null && (isRemoteOnlyMode() || localEntry == null || localEntry.id == remoteDetail.entry.id) ->
+                    remoteDetail.symptoms.associate { it.symptomId to it.severity }
+                localEntry != null ->
+                    dao.getDiarySymptomsForEntry(localEntry.id).associate { it.symptomId to it.severity }
+                else -> emptyMap()
+            }
 
-            val allergens = if (existingEntry != null)
-                dao.getAllergensForEntryOnce(existingEntry.id)
-            else emptyList()
+            val allergens = when {
+                remoteDetail != null && (isRemoteOnlyMode() || localEntry == null || localEntry.id == remoteDetail.entry.id) ->
+                    remoteDetail.allergens
+                localEntry != null ->
+                    dao.getAllergensForEntryOnce(localEntry.id)
+                else -> emptyList()
+            }
 
             val cacheKey = dateStr.take(7)
             val oieForDay = (oieCache[cacheKey] ?: emptyList())
                 .filter { it.measured.startsWith(dateStr) }
 
-            val quickMarks = dao.getQuickMarksForDate(dateStr)
+            val localQuickMarks = if (isRemoteOnlyMode()) emptyList() else dao.getQuickMarksForDate(dateStr)
+            val quickMarks = (localQuickMarks + remoteQuickMarks.filter { it.date == dateStr })
+                .distinctBy { it.id }
 
-            val medicationEntries = try {
-                dao.getMedicationEntriesForDate(dateStr)
-            } catch (_: Exception) { emptyList() }
-            val medicationRecords = try {
-                dao.getAllMedicationsOnce().associateBy { it.id }
-            } catch (_: Exception) { emptyMap() }
+            val localMedicationEntries = if (isRemoteOnlyMode()) {
+                emptyList()
+            } else {
+                try { dao.getMedicationEntriesForDate(dateStr) } catch (_: Exception) { emptyList() }
+            }
+            val medicationEntries = (localMedicationEntries + remoteMedicationEntries.filter { entry ->
+                dateStr >= entry.startDate && (entry.endDate == null || dateStr <= entry.endDate)
+            }).distinctBy { it.id }
+            val medicationRecords = if (isRemoteOnlyMode()) {
+                remoteMedicationRecords.associateBy { it.id }
+            } else {
+                (try { dao.getAllMedicationsOnce().associateBy { it.id } } catch (_: Exception) { emptyMap() }) +
+                    remoteMedicationRecords.associateBy { it.id }
+            }
             val activeMedications = medicationEntries.mapNotNull { entry ->
                 val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
                 MedicationDayInfo(
@@ -237,6 +268,12 @@ class CalendarViewModel(
 
     fun insertMedicationEntry(entry: MedicationEntry) {
         viewModelScope.launch {
+            if (isRemoteOnlyMode()) {
+                val remoteEntry = if (entry.id == 0L) entry.copy(id = newRemoteId()) else entry
+                onMedicationEntryInserted?.invoke(remoteEntry)
+                loadCalendar()
+                return@launch
+            }
             val insertedId = dao.insertMedicationEntry(entry)
             val entryWithId = entry.copy(id = insertedId)
             if (entry.reminderEnabled) {
@@ -252,6 +289,11 @@ class CalendarViewModel(
 
     fun updateMedicationEntry(entry: MedicationEntry) {
         viewModelScope.launch {
+            if (isRemoteOnlyMode()) {
+                onMedicationEntryUpdated?.invoke(entry)
+                loadCalendar()
+                return@launch
+            }
             dao.updateMedicationEntry(entry)
             MedicationReminderScheduler.cancelReminder(application, entry.id)
             if (entry.reminderEnabled) {
@@ -267,6 +309,13 @@ class CalendarViewModel(
 
     fun deleteMedicationEntry(entry: MedicationEntry) {
         viewModelScope.launch {
+            if (isRemoteOnlyMode()) {
+                onMedicationEntryDeleted?.invoke(entry.id, entry.targetUid)
+                loadCalendar()
+                refreshActiveMedicationEntries()
+                refreshAllMedicationEntries()
+                return@launch
+            }
             dao.deleteMedicationEntry(entry)
             MedicationReminderScheduler.cancelReminder(application, entry.id)
             onMedicationEntryDeleted?.invoke(entry.id, entry.targetUid)
@@ -288,6 +337,11 @@ class CalendarViewModel(
 
     fun insertMedicationRecord(medication: MedicationRecord) {
         viewModelScope.launch {
+            if (isRemoteOnlyMode()) {
+                val remoteRecord = if (medication.id == 0L) medication.copy(id = newRemoteId()) else medication
+                onMedicationRecordInserted?.invoke(remoteRecord)
+                return@launch
+            }
             val insertedId = dao.insertMedication(medication)
             onMedicationRecordInserted?.invoke(medication.copy(id = insertedId))
         }
@@ -295,6 +349,10 @@ class CalendarViewModel(
 
     fun updateMedicationRecord(record: MedicationRecord) {
         viewModelScope.launch {
+            if (isRemoteOnlyMode()) {
+                onMedicationRecordUpdated?.invoke(record)
+                return@launch
+            }
             dao.updateMedication(record)
             onMedicationRecordUpdated?.invoke(record)
         }
@@ -302,6 +360,13 @@ class CalendarViewModel(
 
     fun deleteMedicationRecord(record: MedicationRecord) {
         viewModelScope.launch {
+            if (isRemoteOnlyMode()) {
+                onMedicationRecordDeleted?.invoke(record.id)
+                loadCalendar()
+                refreshActiveMedicationEntries()
+                refreshAllMedicationEntries()
+                return@launch
+            }
             val entries = try { dao.getActiveMedicationEntries() } catch (_: Exception) { emptyList() }
             entries.filter { it.medicationId == record.id }.forEach { entry ->
                 MedicationReminderScheduler.cancelReminder(application, entry.id)
@@ -443,6 +508,11 @@ class CalendarViewModel(
     }
 
     private suspend fun refreshActiveMedicationEntries() {
+        if (isRemoteOnlyMode()) {
+            _activeMedicationEntries.value = emptyList()
+            _takenEntryIdsToday.value = emptySet()
+            return
+        }
         _activeMedicationEntries.value = try {
             if (_activeTargetUid != null) {
                 dao.getActiveMedicationEntriesTarget(_activeTargetUid!!)
@@ -454,6 +524,10 @@ class CalendarViewModel(
     }
 
     private suspend fun refreshAllMedicationEntries() {
+        if (isRemoteOnlyMode()) {
+            _allMedicationEntries.value = emptyList()
+            return
+        }
         _allMedicationEntries.value = try {
             if (_activeTargetUid != null) {
                 dao.getAllMedicationEntriesTarget(_activeTargetUid!!)
@@ -465,6 +539,13 @@ class CalendarViewModel(
 
     fun insertQuickMark(date: String, timeSlot: TimeSlot, hour: Int?, icon: String) {
         viewModelScope.launch {
+            if (isRemoteOnlyMode()) {
+                val mark = QuickMark(id = newRemoteId(), date = date, timeSlot = timeSlot, hour = hour, icon = icon)
+                onQuickMarkInserted?.invoke(mark)
+                addSelectedDayQuickMark(mark)
+                loadCalendar()
+                return@launch
+            }
             dao.insertQuickMark(
                 QuickMark(date = date, timeSlot = timeSlot, hour = hour, icon = icon)
             )
@@ -475,6 +556,12 @@ class CalendarViewModel(
 
     fun deleteQuickMark(mark: QuickMark) {
         viewModelScope.launch {
+            if (isRemoteOnlyMode()) {
+                onQuickMarkDeleted?.invoke(mark.id)
+                removeSelectedDayQuickMark(mark)
+                loadCalendar()
+                return@launch
+            }
             dao.deleteQuickMark(mark)
             loadCalendar()
             refreshSelectedDayQuickMarks(mark.date)
@@ -483,6 +570,16 @@ class CalendarViewModel(
 
     fun toggleSymptomMark(dateStr: String, note: String = "", targetUid: String? = null) {
         viewModelScope.launch {
+            if (isRemoteOnlyMode()) {
+                val newMark = SymptomMark(
+                    id        = newRemoteId(),
+                    date      = dateStr,
+                    notes     = note,
+                    createdAt = System.currentTimeMillis()
+                )
+                onSymptomMarkToggled?.invoke(newMark, null)
+                return@launch
+            }
             val existing = dao.getSymptomMarkForDate(dateStr)
             if (existing != null) {
                 dao.deleteSymptomMark(existing)
@@ -527,7 +624,28 @@ class CalendarViewModel(
         allergens:        List<AllergenEntry>
     ) {
         viewModelScope.launch {
+            if (isRemoteOnlyMode()) {
+                val entryId = existingEntry?.id ?: newRemoteId()
+                val entry = (existingEntry ?: DiaryEntry(id = entryId, date = dateStr)).copy(
+                    timeSlot        = timeSlot,
+                    hour            = hour,
+                    overallSeverity = overallSeverity,
+                    notes           = notes
+                )
+                val symptomRows = selectedSymptoms.map { (sid, sev) ->
+                    DiarySymptom(entryId, sid, sev)
+                }
+                val allergenRows = allergens.map { allergen ->
+                    allergen.copy(diaryEntryId = entryId, id = 0)
+                }
+                onDiaryEntrySaved?.invoke(entry, symptomRows, allergenRows)
+                _selectedDay.value = null
+                loadCalendar()
+                return@launch
+            }
+
             val entryId: Long
+            val entryToSync: DiaryEntry
             if (existingEntry != null) {
                 val updated = existingEntry.copy(
                     timeSlot        = timeSlot,
@@ -537,25 +655,33 @@ class CalendarViewModel(
                 )
                 dao.updateEntry(updated)
                 entryId = existingEntry.id
+                entryToSync = updated
                 dao.deleteDiarySymptomsByEntry(entryId)
                 dao.deleteAllergensByEntry(entryId)
             } else {
-                entryId = dao.insertEntry(
-                    DiaryEntry(
-                        date            = dateStr,
-                        timeSlot        = timeSlot,
-                        hour            = hour,
-                        overallSeverity = overallSeverity,
-                        notes           = notes
-                    )
+                val newEntry = DiaryEntry(
+                    date            = dateStr,
+                    timeSlot        = timeSlot,
+                    hour            = hour,
+                    overallSeverity = overallSeverity,
+                    notes           = notes
                 )
+                entryId = dao.insertEntry(newEntry)
+                entryToSync = newEntry.copy(id = entryId)
             }
-            selectedSymptoms.forEach { (sid, sev) ->
-                dao.insertDiarySymptom(DiarySymptom(entryId, sid, sev))
+            val symptomRows = selectedSymptoms.map { (sid, sev) ->
+                DiarySymptom(entryId, sid, sev)
             }
-            allergens.forEach { a ->
-                dao.insertAllergen(a.copy(diaryEntryId = entryId, id = 0))
+            val allergenRows = allergens.map { allergen ->
+                allergen.copy(diaryEntryId = entryId, id = 0)
             }
+            symptomRows.forEach { symptom ->
+                dao.insertDiarySymptom(symptom)
+            }
+            allergenRows.forEach { allergen ->
+                dao.insertAllergen(allergen)
+            }
+            onDiaryEntrySaved?.invoke(entryToSync, symptomRows, allergenRows)
             _selectedDay.value = null
             loadCalendar()
         }
@@ -563,7 +689,14 @@ class CalendarViewModel(
 
     fun deleteEntry(entry: DiaryEntry) {
         viewModelScope.launch {
+            if (isRemoteOnlyMode()) {
+                onDiaryEntryDeleted?.invoke(entry.id)
+                _selectedDay.value = null
+                loadCalendar()
+                return@launch
+            }
             dao.deleteEntry(entry)
+            onDiaryEntryDeleted?.invoke(entry.id)
             _selectedDay.value = null
             loadCalendar()
         }
@@ -576,12 +709,31 @@ class CalendarViewModel(
         _selectedDay.value = current.copy(quickMarks = updatedMarks)
     }
 
+    private fun addSelectedDayQuickMark(mark: QuickMark) {
+        val current = _selectedDay.value ?: return
+        if (current.dateStr != mark.date) return
+        _selectedDay.value = current.copy(
+            quickMarks = (current.quickMarks + mark).distinctBy { it.id }
+        )
+    }
+
+    private fun removeSelectedDayQuickMark(mark: QuickMark) {
+        val current = _selectedDay.value ?: return
+        if (current.dateStr != mark.date) return
+        _selectedDay.value = current.copy(
+            quickMarks = current.quickMarks.filterNot { it.id == mark.id }
+        )
+    }
+
     private suspend fun refreshSymptomMarks() {
         val cacheKey   = "$currentYear-${currentMonth.toString().padStart(2, '0')}"
         val monthStart = "$cacheKey-01"
         val monthEnd   = "$cacheKey-31"
         val symptomId = _monitoredSymptomId.value
-        if (symptomId != null) {
+        if (isRemoteOnlyMode()) {
+            _symptomMarkedDates.value = emptySet()
+            _localSymptomMarks.value  = emptyList()
+        } else if (symptomId != null) {
             val dates = try {
                 dao.getDatesWithSymptomInRange(symptomId, monthStart, monthEnd).toSet()
             } catch (_: Exception) { emptySet() }
@@ -693,6 +845,10 @@ class CalendarViewModel(
             )
         }
     }
+
+    private fun isRemoteOnlyMode(): Boolean = _isGuestMode
+
+    private fun newRemoteId(): Long = System.currentTimeMillis()
 
     private fun buildCalendarDays(
         oieData:         List<OieMeasurement>,

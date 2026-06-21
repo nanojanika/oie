@@ -55,7 +55,7 @@ fun DiaryPersonSelector(syncViewModel: SyncViewModel) {
     val lang               = LocalAppLanguage.current
     val selectedChildUids  by syncViewModel.selectedChildUids.collectAsState()
     val selectedDependents by syncViewModel.selectedDependentIds.collectAsState()
-    val profile            by syncViewModel.profile.collectAsState()
+    val profile            by syncViewModel.activeProfile.collectAsState()
 
     val selectedId: String? = when {
         selectedChildUids.isNotEmpty()  -> selectedChildUids.first()
