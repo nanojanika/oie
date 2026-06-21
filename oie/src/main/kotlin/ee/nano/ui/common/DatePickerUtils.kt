@@ -92,11 +92,6 @@ fun DateInputDialog(
         LocalConfiguration provides localizedConfig,
         LocalContext provides localizedContext
     ) {
-        val displayedCal = remember { Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")) }
-        displayedCal.timeInMillis = datePickerState.displayedMonthMillis
-        val displayedMonthNum  = displayedCal.get(Calendar.MONTH) + 1
-        val displayedYear      = displayedCal.get(Calendar.YEAR)
-        val displayedMonthName = AppStrings.get("month.full.$displayedMonthNum", lang)
         DatePickerDialog(
             onDismissRequest = onDismiss,
             confirmButton    = {
@@ -116,20 +111,11 @@ fun DateInputDialog(
             DatePicker(
                 state          = datePickerState,
                 title          = {
-                    androidx.compose.foundation.layout.Column(
-                        modifier = Modifier.padding(start = 24.dp, top = 16.dp)
-                    ) {
-                        Text(
-                            text  = title,
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        Text(
-                            text       = "$displayedMonthName $displayedYear",
-                            style      = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium,
-                            color      = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        text     = title,
+                        modifier = Modifier.padding(start = 24.dp, top = 16.dp),
+                        style    = MaterialTheme.typography.labelLarge
+                    )
                 },
                 showModeToggle = true
             )
