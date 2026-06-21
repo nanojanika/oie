@@ -16,7 +16,9 @@ class ExportCsvUseCase {
         val symptomSeverityByDate: Map<String, Int>,
         val medicationPeriods:     List<MedicationPeriodDisplay>,
         val enesetunneMarkedDates: Set<String>               = emptySet(),
-        val allergensByDate:       Map<String, List<String>> = emptyMap()
+        val allergensByDate:       Map<String, List<String>> = emptyMap(),
+        val symptomsByDate:        Map<String, List<String>> = emptyMap(),
+        val enesetunneHeaderOverride: String?                = null
     )
 
     operator fun invoke(input: Input, lang: AppLanguage = AppLanguage.ET): String {
@@ -37,7 +39,10 @@ class ExportCsvUseCase {
         sb.append(AppStrings.get("csv.date_header", lang))
         selectedIndicators.forEach { ind -> sb.append(",").append(ind.displayName(lang)) }
         sb.append(",${AppStrings.get("csv.symptom_header", lang)}")
-        sb.append(",${AppStrings.get("csv.enesetunne_header", lang)}")
+        val enesetunneHeader = input.enesetunneHeaderOverride
+            ?: AppStrings.get("csv.enesetunne_header", lang)
+        sb.append(",$enesetunneHeader")
+        sb.append(",${AppStrings.get("csv.symptoms_detail_header", lang)}")
         sb.append(",${AppStrings.get("csv.allergens_header", lang)}")
         sb.append(",${AppStrings.get("csv.medication_header", lang)}\n")
 
@@ -57,6 +62,9 @@ class ExportCsvUseCase {
             sb.append(",").append(symCell)
             val enesetunneCell = if (date in input.enesetunneMarkedDates) yes else no
             sb.append(",").append(enesetunneCell)
+            val symptomsCell = input.symptomsByDate[date]?.distinct()?.joinToString("; ")
+                ?.let { csvEscape(it) } ?: ""
+            sb.append(",").append(symptomsCell)
             val allergenCell = input.allergensByDate[date]?.distinct()?.joinToString("; ") ?: ""
             sb.append(",").append(allergenCell)
             val medNames = input.medicationPeriods
@@ -67,4 +75,9 @@ class ExportCsvUseCase {
         }
         return sb.toString()
     }
+
+    private fun csvEscape(value: String): String =
+        if (value.contains(',') || value.contains(';') || value.contains('"')) {
+            "\"${value.replace("\"", "\"\"")}\""
+        } else value
 }

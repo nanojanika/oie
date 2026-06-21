@@ -5,6 +5,7 @@ import ee.nano.domain.model.AVATAR_OPTIONS
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.LinkedParent
+import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.AuthViewModel
 import ee.nano.sync.SyncViewModel
@@ -88,7 +89,8 @@ fun SettingsSectionContent(
     authViewModel:       AuthViewModel? = null,
     onEditProfile:       () -> Unit,
     onLanguageChanged:   ((AppLanguage) -> Unit)? = null,
-    onDefaultTabChanged: ((String) -> Unit)? = null
+    onDefaultTabChanged: ((String) -> Unit)? = null,
+    allSymptoms:         List<SymptomRecord> = emptyList()
 ) {
     val context        = LocalContext.current
     val profileStore   = remember { UserProfileStore(context) }
@@ -105,6 +107,7 @@ fun SettingsSectionContent(
     val authState = authViewModel?.authState?.collectAsState()?.value
 
     var currentDefaultTab by remember { mutableStateOf(profile.resolvedDefaultTab) }
+    val monitoredSymptomId by syncViewModel.monitoredSymptomId.collectAsState()
 
     var showLinkDialog    by remember { mutableStateOf(false) }
     var linkCodeInput     by remember { mutableStateOf("") }
@@ -483,6 +486,9 @@ fun SettingsSectionContent(
                                     currentDefaultTab = tabKey
                                     profileStore.setDefaultTab(tabKey)
                                     onDefaultTabChanged?.invoke(tabKey)
+                                    if (tabKey != UserProfile.DEFAULT_TAB_ALLERGY) {
+                                        syncViewModel.setMonitoredSymptom(null)
+                                    }
                                 }
                                 .padding(vertical = 8.dp),
                             verticalAlignment     = Alignment.CenterVertically,
@@ -504,6 +510,57 @@ fun SettingsSectionContent(
                                 text  = tabLabel,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    if (currentDefaultTab == UserProfile.DEFAULT_TAB_ALLERGY && allSymptoms.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text  = AppStrings.get("settings.allergy_symptom_prompt", lang),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        allSymptoms.forEach { symptom ->
+                            val isSelected = symptom.id == monitoredSymptomId
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { syncViewModel.setMonitoredSymptom(symptom.id) }
+                                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                                verticalAlignment     = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector        = if (isSelected)
+                                        Icons.Default.RadioButtonChecked
+                                    else
+                                        Icons.Default.RadioButtonUnchecked,
+                                    contentDescription = null,
+                                    tint               = if (isSelected)
+                                        MaterialTheme.colorScheme.primary
+                                    else
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f),
+                                    modifier           = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text  = "${symptom.icon} ${symptom.nameEt}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (isSelected)
+                                        MaterialTheme.colorScheme.onSurface
+                                    else
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                                )
+                            }
+                        }
+                        if (monitoredSymptomId != null) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text     = AppStrings.get("settings.allergy_symptom_info", lang),
+                                style    = MaterialTheme.typography.bodySmall,
+                                color    = MaterialTheme.colorScheme.primary.copy(alpha = 0.80f),
+                                modifier = Modifier.padding(horizontal = 4.dp)
                             )
                         }
                     }

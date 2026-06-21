@@ -131,6 +131,15 @@ class CalendarViewModel(
     private val _localSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
     val localSymptomMarks: StateFlow<List<SymptomMark>> = _localSymptomMarks
 
+    private val _monitoredSymptomId = MutableStateFlow<Long?>(null)
+    val monitoredSymptomId: StateFlow<Long?> = _monitoredSymptomId
+
+    fun setMonitoredSymptom(id: Long?) {
+        if (_monitoredSymptomId.value == id) return
+        _monitoredSymptomId.value = id
+        loadCalendar()
+    }
+
     var onSymptomMarkToggled: ((SymptomMark?, Long?) -> Unit)? = null
 
     var onRemoteSymptomMarkDelete: ((Long) -> Unit)? = null
@@ -571,9 +580,18 @@ class CalendarViewModel(
         val cacheKey   = "$currentYear-${currentMonth.toString().padStart(2, '0')}"
         val monthStart = "$cacheKey-01"
         val monthEnd   = "$cacheKey-31"
-        val marks = try { dao.getSymptomMarksInRange(monthStart, monthEnd) } catch (_: Exception) { emptyList() }
-        _symptomMarkedDates.value = marks.map { it.date }.toSet()
-        _localSymptomMarks.value  = marks
+        val symptomId = _monitoredSymptomId.value
+        if (symptomId != null) {
+            val dates = try {
+                dao.getDatesWithSymptomInRange(symptomId, monthStart, monthEnd).toSet()
+            } catch (_: Exception) { emptySet() }
+            _symptomMarkedDates.value = dates
+            _localSymptomMarks.value  = emptyList()
+        } else {
+            val marks = try { dao.getSymptomMarksInRange(monthStart, monthEnd) } catch (_: Exception) { emptyList() }
+            _symptomMarkedDates.value = marks.map { it.date }.toSet()
+            _localSymptomMarks.value  = marks
+        }
     }
 
     private fun loadCalendar() {
@@ -612,11 +630,20 @@ class CalendarViewModel(
                     .groupBy { it.date }
                     .mapValues { (_, marks) -> marks.map { it.icon } }
 
-                val rawSymptomMarks = try {
-                    dao.getSymptomMarksInRange("$cacheKey-01", "$cacheKey-31")
-                } catch (_: Exception) { emptyList() }
-                symptomDates     = rawSymptomMarks.map { it.date }.toSet()
-                symptomMarksList = rawSymptomMarks
+                val monitoredId = _monitoredSymptomId.value
+                if (monitoredId != null) {
+                    val dates = try {
+                        dao.getDatesWithSymptomInRange(monitoredId, "$cacheKey-01", "$cacheKey-31").toSet()
+                    } catch (_: Exception) { emptySet() }
+                    symptomDates     = dates
+                    symptomMarksList = emptyList()
+                } else {
+                    val rawSymptomMarks = try {
+                        dao.getSymptomMarksInRange("$cacheKey-01", "$cacheKey-31")
+                    } catch (_: Exception) { emptyList() }
+                    symptomDates     = rawSymptomMarks.map { it.date }.toSet()
+                    symptomMarksList = rawSymptomMarks
+                }
 
                 val monthStart = "$cacheKey-01"
                 val monthEnd   = "$cacheKey-31"
