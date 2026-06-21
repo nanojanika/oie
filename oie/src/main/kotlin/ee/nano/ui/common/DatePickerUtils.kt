@@ -102,7 +102,7 @@ fun DateInputDialog(
                         }
                         onDismiss()
                     }
-                ) { Text("OK") }
+                ) { Text(AppStrings.get("datepicker.ok", lang)) }
             },
             dismissButton    = {
                 TextButton(onClick = onDismiss) { Text(AppStrings.get("datepicker.cancel", lang)) }

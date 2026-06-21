@@ -509,6 +509,7 @@ object AppStrings {
         "history.daily_readings" to mapOf(AppLanguage.ET to "Päevased mõõtmised", AppLanguage.EN to "Daily measurements"),
 
         "datepicker.cancel" to mapOf(AppLanguage.ET to "Tühista",                  AppLanguage.EN to "Cancel"),
+        "datepicker.ok"     to mapOf(AppLanguage.ET to "OK",                       AppLanguage.EN to "OK"),
 
         "settings.allergy_symptom_prompt" to mapOf(
             AppLanguage.ET to "Vali allergiasümptom, mida jälgida",
