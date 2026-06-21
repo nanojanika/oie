@@ -7,6 +7,7 @@ import ee.nano.domain.model.OieMeasurement
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationGrey
+import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
@@ -42,8 +43,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-private val SymptomMarkColor = Color(0xFFE53935)
 
 @Composable
 fun OieHistoryView(

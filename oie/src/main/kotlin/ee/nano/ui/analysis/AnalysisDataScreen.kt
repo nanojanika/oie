@@ -9,6 +9,7 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.rememberIsActualTablet
+import ee.nano.ui.common.SymptomMarkX
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBandAlpha
 import ee.nano.ui.theme.MedicationBlue
@@ -233,33 +234,41 @@ fun AnalysisDataContent(
                                  FilterChip(
                                      selected = true,
                                      onClick  = { symMenuExpanded = true },
-                                     label    = {
-                                         Text(
-                                             text  = selectedSym
-                                                         ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
-                                                         ?: AppStrings.get("oie.wellbeing_default", lang),
-                                             style = MaterialTheme.typography.labelSmall
-                                         )
-                                     },
-                                     colors = FilterChipDefaults.filterChipColors(
-                                         selectedContainerColor = if (monitoredSymptomId != null)
-                                             MaterialTheme.colorScheme.tertiaryContainer
-                                         else
-                                             MaterialTheme.colorScheme.secondaryContainer,
-                                         selectedLabelColor     = if (monitoredSymptomId != null)
-                                             MaterialTheme.colorScheme.onTertiaryContainer
-                                         else
-                                             MaterialTheme.colorScheme.onSecondaryContainer
-                                     )
-                                 )
-                                 DropdownMenu(
-                                     expanded         = symMenuExpanded,
-                                     onDismissRequest = { symMenuExpanded = false }
-                                 ) {
-                                     DropdownMenuItem(
-                                         text    = { Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall) },
-                                         onClick = { syncViewModel?.setMonitoredSymptom(null); symMenuExpanded = false }
-                                     )
+                                      label    = {
+                                          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                              if (selectedSym == null) SymptomMarkX()
+                                              Text(
+                                                  text  = selectedSym
+                                                              ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
+                                                              ?: AppStrings.get("oie.wellbeing_default", lang),
+                                                  style = MaterialTheme.typography.labelSmall
+                                              )
+                                          }
+                                      },
+                                      colors = FilterChipDefaults.filterChipColors(
+                                          selectedContainerColor = if (monitoredSymptomId != null)
+                                              MaterialTheme.colorScheme.tertiaryContainer
+                                          else
+                                              MaterialTheme.colorScheme.secondaryContainer,
+                                          selectedLabelColor     = if (monitoredSymptomId != null)
+                                              MaterialTheme.colorScheme.onTertiaryContainer
+                                          else
+                                              MaterialTheme.colorScheme.onSecondaryContainer
+                                      )
+                                  )
+                                  DropdownMenu(
+                                      expanded         = symMenuExpanded,
+                                      onDismissRequest = { symMenuExpanded = false }
+                                  ) {
+                                      DropdownMenuItem(
+                                          text    = {
+                                              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                  SymptomMarkX()
+                                                  Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall)
+                                              }
+                                          },
+                                          onClick = { syncViewModel?.setMonitoredSymptom(null); symMenuExpanded = false }
+                                      )
                                      HorizontalDivider()
                                      allSymptoms.forEach { symptom ->
                                          DropdownMenuItem(
@@ -385,12 +394,15 @@ fun AnalysisDataContent(
                                     selected = true,
                                     onClick  = { symMenuExpanded = true },
                                     label    = {
-                                        Text(
-                                            text  = selectedSym
-                                                        ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
-                                                        ?: AppStrings.get("oie.wellbeing_default", lang),
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            if (selectedSym == null) SymptomMarkX()
+                                            Text(
+                                                text  = selectedSym
+                                                            ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
+                                                            ?: AppStrings.get("oie.wellbeing_default", lang),
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        }
                                     },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = if (monitoredSymptomId != null)
@@ -408,7 +420,12 @@ fun AnalysisDataContent(
                                     onDismissRequest = { symMenuExpanded = false }
                                 ) {
                                     DropdownMenuItem(
-                                        text    = { Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall) },
+                                        text    = {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                SymptomMarkX()
+                                                Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        },
                                         onClick = { syncViewModel?.setMonitoredSymptom(null); symMenuExpanded = false }
                                     )
                                     HorizontalDivider()

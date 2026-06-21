@@ -66,6 +66,8 @@ val SeverityModerate = Color(0xFFF9A825)
 val SeverityHigh     = Color(0xFFE65100)
 val SeverityVeryHigh = Color(0xFFC62828)
 
+val SymptomMarkColor = Color(0xFFE53935)
+
 private val LightColors = lightColorScheme(
     primary             = Green40,
     onPrimary           = Color.White,

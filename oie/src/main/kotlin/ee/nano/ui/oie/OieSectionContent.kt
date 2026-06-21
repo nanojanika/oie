@@ -64,6 +64,7 @@ import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.ErrorState
 import ee.nano.ui.common.LoadingState
 import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.SymptomMarkX
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -329,12 +330,15 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                             selected = true,
                             onClick  = { symptomMenuExpanded = true },
                             label    = {
-                                Text(
-                                    text  = selectedSymptom
-                                                ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
-                                                ?: AppStrings.get("oie.wellbeing_default", lang),
-                                    style = MaterialTheme.typography.labelMedium
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    if (selectedSymptom == null) SymptomMarkX()
+                                    Text(
+                                        text  = selectedSymptom
+                                                    ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
+                                                    ?: AppStrings.get("oie.wellbeing_default", lang),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = if (monitoredSymptomId != null)
@@ -352,7 +356,12 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                             onDismissRequest = { symptomMenuExpanded = false }
                         ) {
                             DropdownMenuItem(
-                                text    = { Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall) },
+                                text    = {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        SymptomMarkX()
+                                        Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                },
                                 onClick = {
                                     syncViewModel.setMonitoredSymptom(null)
                                     symptomMenuExpanded = false
