@@ -365,7 +365,7 @@ class AnalysisDataViewModel(
                 .mapNotNull { ds ->
                     val date   = entryIdToDate[ds.diaryEntryId] ?: return@mapNotNull null
                     val record = symptomRecords[ds.symptomId]   ?: return@mapNotNull null
-                    date to "${record.icon} ${record.nameEt}"
+                    date to "${record.icon} ${AppStrings.translateSymptomName(record.nameEt, lang)}"
                 }
                 .groupBy({ it.first }, { it.second })
         } catch (_: Exception) { emptyMap() }
@@ -374,7 +374,7 @@ class AnalysisDataViewModel(
         val enesetunneHeaderOverride: String? = if (monitoredSymId != null) {
             try {
                 dao.getAllSymptomsOnce().find { it.id == monitoredSymId }
-                    ?.let { "${it.icon} ${it.nameEt}" }
+                    ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
             } catch (_: Exception) { null }
         } else null
 

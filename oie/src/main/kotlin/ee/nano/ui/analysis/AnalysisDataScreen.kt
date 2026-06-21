@@ -231,18 +231,25 @@ fun AnalysisDataContent(
                              val selectedSym = allSymptoms.firstOrNull { it.id == monitoredSymptomId }
                              Box {
                                  FilterChip(
-                                     selected = monitoredSymptomId != null,
+                                     selected = true,
                                      onClick  = { symMenuExpanded = true },
                                      label    = {
                                          Text(
-                                             text  = selectedSym?.let { "${it.icon} ${it.nameEt}" }
-                                                         ?: AppStrings.get("oie.all_symptoms", lang),
+                                             text  = selectedSym
+                                                         ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
+                                                         ?: AppStrings.get("oie.wellbeing_default", lang),
                                              style = MaterialTheme.typography.labelSmall
                                          )
                                      },
                                      colors = FilterChipDefaults.filterChipColors(
-                                         selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                         selectedLabelColor     = MaterialTheme.colorScheme.onTertiaryContainer
+                                         selectedContainerColor = if (monitoredSymptomId != null)
+                                             MaterialTheme.colorScheme.tertiaryContainer
+                                         else
+                                             MaterialTheme.colorScheme.secondaryContainer,
+                                         selectedLabelColor     = if (monitoredSymptomId != null)
+                                             MaterialTheme.colorScheme.onTertiaryContainer
+                                         else
+                                             MaterialTheme.colorScheme.onSecondaryContainer
                                      )
                                  )
                                  DropdownMenu(
@@ -250,12 +257,13 @@ fun AnalysisDataContent(
                                      onDismissRequest = { symMenuExpanded = false }
                                  ) {
                                      DropdownMenuItem(
-                                         text    = { Text(AppStrings.get("oie.all_symptoms", lang), style = MaterialTheme.typography.labelSmall) },
+                                         text    = { Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall) },
                                          onClick = { syncViewModel?.setMonitoredSymptom(null); symMenuExpanded = false }
                                      )
+                                     HorizontalDivider()
                                      allSymptoms.forEach { symptom ->
                                          DropdownMenuItem(
-                                             text    = { Text("${symptom.icon} ${symptom.nameEt}", style = MaterialTheme.typography.labelSmall) },
+                                             text    = { Text("${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}", style = MaterialTheme.typography.labelSmall) },
                                              onClick = { syncViewModel?.setMonitoredSymptom(symptom.id); symMenuExpanded = false }
                                          )
                                      }
@@ -374,18 +382,25 @@ fun AnalysisDataContent(
                             val selectedSym = allSymptoms.firstOrNull { it.id == monitoredSymptomId }
                             Box {
                                 FilterChip(
-                                    selected = monitoredSymptomId != null,
+                                    selected = true,
                                     onClick  = { symMenuExpanded = true },
                                     label    = {
                                         Text(
-                                            text  = selectedSym?.let { "${it.icon} ${it.nameEt}" }
-                                                        ?: AppStrings.get("oie.all_symptoms", lang),
+                                            text  = selectedSym
+                                                        ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
+                                                        ?: AppStrings.get("oie.wellbeing_default", lang),
                                             style = MaterialTheme.typography.labelSmall
                                         )
                                     },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                        selectedLabelColor     = MaterialTheme.colorScheme.onTertiaryContainer
+                                        selectedContainerColor = if (monitoredSymptomId != null)
+                                            MaterialTheme.colorScheme.tertiaryContainer
+                                        else
+                                            MaterialTheme.colorScheme.secondaryContainer,
+                                        selectedLabelColor     = if (monitoredSymptomId != null)
+                                            MaterialTheme.colorScheme.onTertiaryContainer
+                                        else
+                                            MaterialTheme.colorScheme.onSecondaryContainer
                                     )
                                 )
                                 DropdownMenu(
@@ -393,12 +408,13 @@ fun AnalysisDataContent(
                                     onDismissRequest = { symMenuExpanded = false }
                                 ) {
                                     DropdownMenuItem(
-                                        text    = { Text(AppStrings.get("oie.all_symptoms", lang), style = MaterialTheme.typography.labelSmall) },
+                                        text    = { Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall) },
                                         onClick = { syncViewModel?.setMonitoredSymptom(null); symMenuExpanded = false }
                                     )
+                                    HorizontalDivider()
                                     allSymptoms.forEach { symptom ->
                                         DropdownMenuItem(
-                                            text    = { Text("${symptom.icon} ${symptom.nameEt}", style = MaterialTheme.typography.labelSmall) },
+                                            text    = { Text("${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}", style = MaterialTheme.typography.labelSmall) },
                                             onClick = { syncViewModel?.setMonitoredSymptom(symptom.id); symMenuExpanded = false }
                                         )
                                     }
@@ -846,6 +862,15 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
                         padding  = cellPadding
                     )
                 }
+                if (uiState.showSymptoms) {
+                    StickyCell(
+                        text     = AppStrings.get("analysis.quick_mark_header", lang),
+                        width    = dataCellWidth,
+                        isHeader = true,
+                        fontSize = cellFontSize,
+                        padding  = cellPadding
+                    )
+                }
             }
         }
         if (isTablet) {
@@ -951,6 +976,22 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
                                 }
                             }
                         }
+                    }
+                    if (uiState.showSymptoms) {
+                        val isMarked = date in uiState.symptomMarkedDates
+                        val sev = uiState.symptomSeverityByDate[date]
+                        val quickMarkText = when {
+                            !isMarked   -> "–"
+                            sev != null -> "✕ ($sev/10)"
+                            else        -> "✕"
+                        }
+                        StickyCell(
+                            text     = quickMarkText,
+                            width    = dataCellWidth,
+                            color    = if (isMarked) Color(0xFFE53935) else null,
+                            fontSize = cellFontSize,
+                            padding  = cellPadding
+                        )
                     }
                 }
             }

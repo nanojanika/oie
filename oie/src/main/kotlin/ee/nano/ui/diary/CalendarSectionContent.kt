@@ -420,8 +420,9 @@ fun CalendarSectionContent(
                     containerColor   = MaterialTheme.colorScheme.surface
                 ) {
                     DiarySubTab.values().forEach { tab ->
-                        val tabLabel = if (tab == DiarySubTab.SYMPTOM && monitoredSymptomLabel != null)
-                            monitoredSymptomLabel else tab.label(lang)
+                        val tabLabel = if (tab == DiarySubTab.SYMPTOM && monitoredSymptom != null)
+                            "${monitoredSymptom.icon} ${AppStrings.translateSymptomName(monitoredSymptom.nameEt, lang)}"
+                        else tab.label(lang)
                         Tab(
                             selected = tab == activeSubTab,
                             onClick  = { activeSubTab = tab },
@@ -504,7 +505,9 @@ fun CalendarSectionContent(
                                 }
                             } else null,
                             isReadOnly            = isSymptomTabReadOnly,
-                            monitoredSymptomLabel = monitoredSymptomLabel
+                            monitoredSymptomLabel = monitoredSymptom?.let {
+                                "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}"
+                            }
                         )
                     }
                 }

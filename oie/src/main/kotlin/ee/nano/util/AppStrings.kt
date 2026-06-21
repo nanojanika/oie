@@ -355,7 +355,8 @@ object AppStrings {
         "quickmark.time"      to mapOf(AppLanguage.ET to "Aeg",                    AppLanguage.EN to "Time"),
         "quickmark.cancel"    to mapOf(AppLanguage.ET to "Tühista",                AppLanguage.EN to "Cancel"),
 
-        "analysis.all_indicators" to mapOf(AppLanguage.ET to "Kõik indikaatorid",  AppLanguage.EN to "All indicators"),
+        "analysis.all_indicators"       to mapOf(AppLanguage.ET to "Kõik indikaatorid",  AppLanguage.EN to "All indicators"),
+        "analysis.quick_mark_header"    to mapOf(AppLanguage.ET to "✕ Kiirmärge",          AppLanguage.EN to "✕ Quick mark"),
         "analysis.select_all"     to mapOf(AppLanguage.ET to "Vali kõik",           AppLanguage.EN to "Select all"),
         "analysis.deselect_all"   to mapOf(AppLanguage.ET to "Eemalda kõik",        AppLanguage.EN to "Deselect all"),
         "analysis.sum_total"      to mapOf(AppLanguage.ET to "∑ Kokku",             AppLanguage.EN to "∑ Total"),
@@ -458,8 +459,9 @@ object AppStrings {
         "csv.yes"                to mapOf(AppLanguage.ET to "Jah",        AppLanguage.EN to "Yes"),
         "csv.no"                 to mapOf(AppLanguage.ET to "Ei",         AppLanguage.EN to "No"),
 
-        "oie.all_symptoms"       to mapOf(AppLanguage.ET to "Kõik",              AppLanguage.EN to "All"),
-        "oie.monitored_symptom"  to mapOf(AppLanguage.ET to "Jälgitav sümptom",  AppLanguage.EN to "Monitored symptom"),
+        "oie.all_symptoms"        to mapOf(AppLanguage.ET to "Kõik",              AppLanguage.EN to "All"),
+        "oie.monitored_symptom"   to mapOf(AppLanguage.ET to "Jälgitav sümptom",  AppLanguage.EN to "Monitored symptom"),
+        "oie.wellbeing_default"   to mapOf(AppLanguage.ET to "❤️ Enesetunne",     AppLanguage.EN to "❤️ Wellbeing"),
 
         "month.full.1"  to mapOf(AppLanguage.ET to "jaanuar",   AppLanguage.EN to "January"),
         "month.full.2"  to mapOf(AppLanguage.ET to "veebruar",  AppLanguage.EN to "February"),

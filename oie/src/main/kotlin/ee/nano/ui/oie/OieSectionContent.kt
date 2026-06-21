@@ -326,18 +326,25 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     val selectedSymptom = allSymptoms.firstOrNull { it.id == monitoredSymptomId }
                     Box {
                         FilterChip(
-                            selected = monitoredSymptomId != null,
+                            selected = true,
                             onClick  = { symptomMenuExpanded = true },
                             label    = {
                                 Text(
-                                    text  = selectedSymptom?.let { "${it.icon} ${it.nameEt}" }
-                                                ?: AppStrings.get("oie.all_symptoms", lang),
+                                    text  = selectedSymptom
+                                                ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
+                                                ?: AppStrings.get("oie.wellbeing_default", lang),
                                     style = MaterialTheme.typography.labelMedium
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                selectedLabelColor     = MaterialTheme.colorScheme.onTertiaryContainer
+                                selectedContainerColor = if (monitoredSymptomId != null)
+                                    MaterialTheme.colorScheme.tertiaryContainer
+                                else
+                                    MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor     = if (monitoredSymptomId != null)
+                                    MaterialTheme.colorScheme.onTertiaryContainer
+                                else
+                                    MaterialTheme.colorScheme.onSecondaryContainer
                             )
                         )
                         DropdownMenu(
@@ -345,15 +352,16 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                             onDismissRequest = { symptomMenuExpanded = false }
                         ) {
                             DropdownMenuItem(
-                                text    = { Text(AppStrings.get("oie.all_symptoms", lang), style = MaterialTheme.typography.labelSmall) },
+                                text    = { Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall) },
                                 onClick = {
                                     syncViewModel.setMonitoredSymptom(null)
                                     symptomMenuExpanded = false
                                 }
                             )
+                            androidx.compose.material3.HorizontalDivider()
                             allSymptoms.forEach { symptom ->
                                 DropdownMenuItem(
-                                    text    = { Text("${symptom.icon} ${symptom.nameEt}", style = MaterialTheme.typography.labelSmall) },
+                                    text    = { Text("${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}", style = MaterialTheme.typography.labelSmall) },
                                     onClick = {
                                         syncViewModel.setMonitoredSymptom(symptom.id)
                                         symptomMenuExpanded = false
