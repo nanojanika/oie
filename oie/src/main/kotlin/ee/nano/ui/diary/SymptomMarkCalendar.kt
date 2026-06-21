@@ -71,7 +71,9 @@ fun SymptomMarkCalendar(
     onChildDayTap:          ((String) -> Unit)?  = null,
     onRemoteOwnDayTap:      ((String) -> Unit)?  = null,
     onChildLongPress:       ((String, String) -> Unit)? = null,
-    onRemoteOwnMarkUpdate:  ((SymptomMark) -> Unit)?    = null
+    onRemoteOwnMarkUpdate:  ((SymptomMark) -> Unit)?    = null,
+    isReadOnly:             Boolean              = false,
+    monitoredSymptomLabel:  String?              = null
 ) {
     val lang             = LocalAppLanguage.current
     val calendarState    by viewModel.calendarState.collectAsState()
@@ -196,6 +198,7 @@ fun SymptomMarkCalendar(
                     onPrev           = { viewModel.navigateMonth(-1) },
                     onNext           = { viewModel.navigateMonth(1) },
                     onDayTap         = { dateStr ->
+                        if (isReadOnly) return@SymptomCalendarGrid
                         if (targetUid != null && onChildDayTap != null) {
                             onChildDayTap(dateStr)
                         } else {
@@ -209,6 +212,7 @@ fun SymptomMarkCalendar(
                         }
                     },
                     onDayLongPress   = { dateStr ->
+                        if (isReadOnly) return@SymptomCalendarGrid
                         if (targetUid != null) {
                             val existingMark = childSymptomMarks.find { it.date == dateStr }
                             noteDialogDate               = dateStr
@@ -231,14 +235,23 @@ fun SymptomMarkCalendar(
                 )
 
                 Spacer(Modifier.height(8.dp))
-                SymptomCalendarLegend()
+                SymptomCalendarLegend(monitoredSymptomLabel = monitoredSymptomLabel)
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    text  = AppStrings.get("symmark.wellbeing_hint", lang),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f),
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
+                if (isReadOnly) {
+                    Text(
+                        text  = AppStrings.get("calendar.monitored_symptom_info", lang),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                } else {
+                    Text(
+                        text  = AppStrings.get("symmark.wellbeing_hint", lang),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f),
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
             }
         }
     }
@@ -373,7 +386,7 @@ private fun SymptomDayCell(
 }
 
 @Composable
-private fun SymptomCalendarLegend() {
+private fun SymptomCalendarLegend(monitoredSymptomLabel: String? = null) {
     val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
@@ -401,10 +414,13 @@ private fun SymptomCalendarLegend() {
                     )
                 }
                 Text(
-                    text  = AppStrings.get("calendar.symptom_day_legend", lang),
+                    text  = if (monitoredSymptomLabel != null) monitoredSymptomLabel
+                            else AppStrings.get("calendar.symptom_day_legend", lang),
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
             Row(

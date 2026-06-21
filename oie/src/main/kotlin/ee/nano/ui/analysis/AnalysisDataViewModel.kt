@@ -356,11 +356,35 @@ class AnalysisDataViewModel(
                 .groupBy({ it.first }, { it.second })
         } catch (_: Exception) { emptyMap() }
 
+        val symptomsByDate: Map<String, List<String>> = try {
+            val symptomRecords  = dao.getAllSymptomsOnce().associateBy { it.id }
+            val diarySymptomsInRange = dao.getDiarySymptomsInRange(state.startDate, state.endDate)
+            val entriesInRange  = dao.getEntriesInRange(state.startDate, state.endDate)
+            val entryIdToDate   = entriesInRange.associate { it.id to it.date }
+            diarySymptomsInRange
+                .mapNotNull { ds ->
+                    val date   = entryIdToDate[ds.diaryEntryId] ?: return@mapNotNull null
+                    val record = symptomRecords[ds.symptomId]   ?: return@mapNotNull null
+                    date to "${record.icon} ${record.nameEt}"
+                }
+                .groupBy({ it.first }, { it.second })
+        } catch (_: Exception) { emptyMap() }
+
+        val monitoredSymId = _monitoredSymptomId.value
+        val enesetunneHeaderOverride: String? = if (monitoredSymId != null) {
+            try {
+                dao.getAllSymptomsOnce().find { it.id == monitoredSymId }
+                    ?.let { "${it.icon} ${it.nameEt}" }
+            } catch (_: Exception) { null }
+        } else null
+
         val sb = StringBuilder()
         sb.append(AppStrings.get("csv.date_header", lang))
         selectedIndicators.forEach { ind -> sb.append(",").append(ind.displayName(lang)) }
         sb.append(",${AppStrings.get("csv.symptom_header", lang)}")
-        sb.append(",${AppStrings.get("csv.enesetunne_header", lang)}")
+        val enesetunneHeader = enesetunneHeaderOverride ?: AppStrings.get("csv.enesetunne_header", lang)
+        sb.append(",$enesetunneHeader")
+        sb.append(",${AppStrings.get("csv.symptoms_detail_header", lang)}")
         sb.append(",${AppStrings.get("csv.allergens_header", lang)}")
         sb.append(",${AppStrings.get("csv.medication_header", lang)}\n")
 
@@ -380,6 +404,8 @@ class AnalysisDataViewModel(
             sb.append(",").append(symCell)
             val enesetunneCell = if (date in enesetunneMarks) yes else no
             sb.append(",").append(enesetunneCell)
+            val symptomsCell = symptomsByDate[date]?.distinct()?.joinToString("; ") ?: ""
+            sb.append(",").append(symptomsCell)
             val allergenCell = allergensByDate[date]?.distinct()?.joinToString("; ") ?: ""
             sb.append(",").append(allergenCell)
             val medNames = state.medicationPeriods

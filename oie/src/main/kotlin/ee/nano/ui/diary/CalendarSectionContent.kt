@@ -120,6 +120,15 @@ fun CalendarSectionContent(
     var activeSubTab   by rememberSaveable { mutableStateOf(initialSubTab) }
     var headerExpanded by rememberSaveable { mutableStateOf(true) }
 
+    val monitoredSymptomId   by viewModel.monitoredSymptomId.collectAsState()
+    val allSymptoms          by viewModel.allSymptoms.collectAsState()
+    val monitoredSymptom     = if (monitoredSymptomId != null)
+        allSymptoms.find { it.id == monitoredSymptomId } else null
+    val monitoredSymptomLabel: String? = monitoredSymptom?.let { s ->
+        "${s.icon} ${s.nameEt}"
+    }
+    val isSymptomTabReadOnly = monitoredSymptomId != null
+
     val selectedChildUid = syncViewModel?.let { svm ->
         val selectedUids by svm.selectedChildUids.collectAsState()
         selectedUids.firstOrNull()
@@ -411,11 +420,20 @@ fun CalendarSectionContent(
                     containerColor   = MaterialTheme.colorScheme.surface
                 ) {
                     DiarySubTab.values().forEach { tab ->
+                        val tabLabel = if (tab == DiarySubTab.SYMPTOM && monitoredSymptomLabel != null)
+                            monitoredSymptomLabel else tab.label(lang)
                         Tab(
                             selected = tab == activeSubTab,
                             onClick  = { activeSubTab = tab },
                             modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
-                            text     = { Text(tab.label(lang), style = MaterialTheme.typography.labelLarge) }
+                            text     = {
+                                Text(
+                                    text     = tabLabel,
+                                    style    = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                            }
                         )
                     }
                 }
@@ -484,7 +502,9 @@ fun CalendarSectionContent(
                                         syncViewModel.onSymptomMarkToggled(uid, updatedMark, null)
                                     }
                                 }
-                            } else null
+                            } else null,
+                            isReadOnly            = isSymptomTabReadOnly,
+                            monitoredSymptomLabel = monitoredSymptomLabel
                         )
                     }
                 }

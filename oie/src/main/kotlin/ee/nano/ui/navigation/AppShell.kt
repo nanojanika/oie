@@ -95,6 +95,7 @@ fun AppShell(forceOieTab: Boolean = false) {
         syncVm.monitoredSymptomId.collect { id ->
             oieVm.setMonitoredSymptom(id)
             analysisDataVm.setMonitoredSymptom(id)
+            calendarVm.setMonitoredSymptom(id)
         }
     }
 
@@ -241,12 +242,16 @@ private fun SectionContent(
             initialSubTab = diarySubTab
         )
         NavSection.ANALYSIS -> CorrelationSectionContent(syncVm, analysisDataVm)
-        NavSection.SETTINGS -> SettingsSectionContent(
-            syncViewModel       = syncVm,
-            authViewModel       = authVm,
-            onEditProfile       = onEditProfile,
-            onLanguageChanged   = onLanguageChanged,
-            onDefaultTabChanged = onDefaultTabChanged
-        )
+        NavSection.SETTINGS -> {
+            val allSymptoms by calendarVm.allSymptoms.collectAsState()
+            SettingsSectionContent(
+                syncViewModel       = syncVm,
+                authViewModel       = authVm,
+                onEditProfile       = onEditProfile,
+                onLanguageChanged   = onLanguageChanged,
+                onDefaultTabChanged = onDefaultTabChanged,
+                allSymptoms         = allSymptoms
+            )
+        }
     }
 }

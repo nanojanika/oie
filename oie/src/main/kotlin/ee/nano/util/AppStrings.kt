@@ -454,6 +454,7 @@ object AppStrings {
         "csv.medication_header"  to mapOf(AppLanguage.ET to "Ravim",      AppLanguage.EN to "Medication"),
         "csv.enesetunne_header"  to mapOf(AppLanguage.ET to "Enesetunne", AppLanguage.EN to "Well-being"),
         "csv.allergens_header"   to mapOf(AppLanguage.ET to "Allergeenid", AppLanguage.EN to "Allergens"),
+        "csv.symptoms_detail_header" to mapOf(AppLanguage.ET to "Sümptomid", AppLanguage.EN to "Symptoms"),
         "csv.yes"                to mapOf(AppLanguage.ET to "Jah",        AppLanguage.EN to "Yes"),
         "csv.no"                 to mapOf(AppLanguage.ET to "Ei",         AppLanguage.EN to "No"),
 
@@ -496,6 +497,24 @@ object AppStrings {
         "history.daily_readings" to mapOf(AppLanguage.ET to "Päevased mõõtmised", AppLanguage.EN to "Daily measurements"),
 
         "datepicker.cancel" to mapOf(AppLanguage.ET to "Tühista",                  AppLanguage.EN to "Cancel"),
+
+        "settings.allergy_symptom_prompt" to mapOf(
+            AppLanguage.ET to "Vali allergiasümptom, mida jälgida",
+            AppLanguage.EN to "Choose an allergy symptom to monitor"
+        ),
+        "settings.allergy_symptom_info" to mapOf(
+            AppLanguage.ET to "Valitud sümptom asendab Enesetunnet kõigis vaadetes",
+            AppLanguage.EN to "Selected symptom replaces Well-being across all views"
+        ),
+
+        "calendar.monitored_symptom_info" to mapOf(
+            AppLanguage.ET to "Märgid pärinevad Allergia päevikust",
+            AppLanguage.EN to "Marks come from the Allergy diary"
+        ),
+        "calendar.monitored_showing" to mapOf(
+            AppLanguage.ET to "Näitab:",
+            AppLanguage.EN to "Showing:"
+        ),
 
         "symmark.wellbeing_hint" to mapOf(
             AppLanguage.ET to "Märgi päev, kui tunned end halvasti — see aitab leida seoseid õietolmuga",
