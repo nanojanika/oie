@@ -18,7 +18,7 @@ object AppStrings {
     private val strings: Map<String, Map<AppLanguage, String>> = mapOf(
 
         "nav.oie"   to mapOf(AppLanguage.ET to "Õietolm",   AppLanguage.EN to "Oie"),
-        "nav.forecast" to mapOf(AppLanguage.ET to "Õietolmu prognoos", AppLanguage.EN to "Forecast"),
+        "nav.forecast" to mapOf(AppLanguage.ET to "Prognoos", AppLanguage.EN to "Forecast"),
         "nav.diary"    to mapOf(AppLanguage.ET to "Päevik",    AppLanguage.EN to "Diary"),
         "nav.analysis" to mapOf(AppLanguage.ET to "Analüüs",   AppLanguage.EN to "Analysis"),
         "nav.settings" to mapOf(AppLanguage.ET to "Seaded",    AppLanguage.EN to "Settings"),
