@@ -20,7 +20,7 @@ class OieForecastFirestoreMappersTest {
         snapshot!!
         assertEquals("tallinn", snapshot.locationId)
         assertEquals("Tallinn", snapshot.locationName)
-        assertEquals("SILAM", snapshot.source)
+        assertEquals("Open-Meteo/CAMS", snapshot.source)
         assertEquals(listOf("2026-06-21", "2026-06-22"), snapshot.days.map { it.date })
         assertEquals(OieForecastRiskLevel.HIGH, snapshot.days.first().species.first().riskLevel)
     }
@@ -48,9 +48,72 @@ class OieForecastFirestoreMappersTest {
         assertEquals(OieForecastRiskLevel.UNKNOWN, snapshot!!.days.first().species.first().riskLevel)
     }
 
+    @Test
+    fun `unsupported hazel remains visible but unavailable`() {
+        val snapshot = forecastMap(
+            days = listOf(
+                forecastDay(
+                    date = "2026-06-21",
+                    species = listOf(
+                        mapOf(
+                            "speciesKey" to "HAZEL",
+                            "labelEt" to "Sarapuu",
+                            "labelEn" to "Hazel",
+                            "value" to null,
+                            "severity" to "UNKNOWN",
+                            "quality" to "UNKNOWN",
+                            "isAvailable" to false,
+                            "visibility" to "visible",
+                            "sourceVariable" to null,
+                            "unavailableReason" to "source_variable_not_supported"
+                        )
+                    )
+                )
+            )
+        ).toOieForecastSnapshot("tallinn")
+
+        val hazel = snapshot!!.days.first().species.first()
+        assertEquals("HAZEL", hazel.speciesKey)
+        assertEquals(false, hazel.isAvailable)
+        assertEquals("visible", hazel.visibility)
+        assertEquals("source_variable_not_supported", hazel.unavailableReason)
+    }
+
+    @Test
+    fun `hidden species remain hidden in read model`() {
+        val snapshot = forecastMap(
+            days = listOf(
+                forecastDay(
+                    date = "2026-06-21",
+                    species = listOf(
+                        mapOf(
+                            "speciesKey" to "RAGWEED",
+                            "labelEt" to "Ambroosia",
+                            "labelEn" to "Ragweed",
+                            "value" to 12.0,
+                            "severity" to "MODERATE",
+                            "isAvailable" to true,
+                            "visibility" to "hidden",
+                            "sourceVariable" to "ragweed_oie"
+                        )
+                    )
+                )
+            )
+        ).toOieForecastSnapshot("tallinn")
+
+        val ragweed = snapshot!!.days.first().species.first()
+        assertEquals("hidden", ragweed.visibility)
+        assertEquals("ragweed_oie", ragweed.sourceVariable)
+    }
+
     private fun forecastMap(days: List<Map<String, Any?>>): Map<String, Any?> = mapOf(
-        "source" to "SILAM",
+        "source" to "Open-Meteo/CAMS",
+        "sourceId" to "open_meteo_cams_oie",
         "generatedAt" to "2026-06-21T08:00:00Z",
+        "updatedAt" to "2026-06-21T08:00:00Z",
+        "expectedNextUpdateAt" to "2026-06-22T08:00:00Z",
+        "staleAfter" to "2026-06-22T14:00:00Z",
+        "hardExpiresAt" to "2026-06-23T08:00:00Z",
         "validFrom" to "2026-06-21T00:00:00Z",
         "validTo" to "2026-06-23T00:00:00Z",
         "isStale" to false,

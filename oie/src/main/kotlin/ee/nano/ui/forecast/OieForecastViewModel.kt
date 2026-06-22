@@ -55,6 +55,9 @@ class OieForecastViewModel(
         val selectedDay = snapshot.days.firstOrNull()
             ?: return OieForecastUiState.Unavailable("forecast.unavailable.no_day")
         val now = nowIsoUtc()
+        if (snapshot.hardExpiresAt != null && snapshot.hardExpiresAt <= now) {
+            return OieForecastUiState.Unavailable("forecast.unavailable.stale_expired")
+        }
         val displayWindowEnd = selectedDay.validTo ?: snapshot.validTo
         if (snapshot.isStale && displayWindowEnd != null && displayWindowEnd <= now) {
             return OieForecastUiState.Unavailable("forecast.unavailable.stale_expired")

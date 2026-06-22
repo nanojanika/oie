@@ -27,10 +27,10 @@ object AppStrings {
         "forecast.loading" to mapOf(AppLanguage.ET to "Laen prognoosi…", AppLanguage.EN to "Loading forecast…"),
         "forecast.empty.title" to mapOf(AppLanguage.ET to "Prognoos pole veel saadaval", AppLanguage.EN to "Forecast is not available yet"),
         "forecast.empty.body" to mapOf(
-            AppLanguage.ET to "SILAM prognoosi allikas vajab enne kuvamist kinnitamist. Mõõdetud õietolmuandmed on endiselt vaates Õietolm.",
-            AppLanguage.EN to "The SILAM forecast source needs approval before display. Measured oie data remains available in Oie."
+            AppLanguage.ET to "Open-Meteo/CAMS prognoos ei ole selle asukoha või päeva jaoks saadaval. Mõõdetud õietolmuandmed on endiselt vaates Õietolm.",
+            AppLanguage.EN to "The Open-Meteo/CAMS forecast is not available for this location or day. Measured oie data remains available in Oie."
         ),
-        "forecast.source.pending" to mapOf(AppLanguage.ET to "Prognoositud: SILAM", AppLanguage.EN to "Forecast: SILAM model"),
+        "forecast.source.pending" to mapOf(AppLanguage.ET to "Prognoositud: Open-Meteo/CAMS", AppLanguage.EN to "Forecast: Open-Meteo/CAMS"),
         "forecast.retry" to mapOf(AppLanguage.ET to "Proovi prognoosi uuesti", AppLanguage.EN to "Retry forecast"),
         "forecast.open_measured" to mapOf(AppLanguage.ET to "Ava mõõdetud õietolm", AppLanguage.EN to "Open measured oie"),
         "forecast.location" to mapOf(AppLanguage.ET to "Asukoht", AppLanguage.EN to "Location"),
@@ -47,18 +47,22 @@ object AppStrings {
         "forecast.unavailable.no_data" to mapOf(AppLanguage.ET to "Kehtivat prognoosi ei leitud.", AppLanguage.EN to "No valid forecast was found."),
         "forecast.unavailable.no_day" to mapOf(AppLanguage.ET to "Valitud päeva prognoos puudub.", AppLanguage.EN to "Forecast for the selected day is missing."),
         "forecast.unavailable.stale_expired" to mapOf(AppLanguage.ET to "Prognoos on kuvamiseks liiga vana.", AppLanguage.EN to "The forecast is too old to display."),
+        "forecast.unavailable.source_species" to mapOf(
+            AppLanguage.ET to "Praegune prognoosiallikas seda liiki ei paku.",
+            AppLanguage.EN to "Forecast not available from current source."
+        ),
         "forecast.error.generic" to mapOf(AppLanguage.ET to "Prognoosi laadimine ebaõnnestus.", AppLanguage.EN to "Failed to load forecast data."),
         "forecast.disclaimer" to mapOf(
-            AppLanguage.ET to "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
-            AppLanguage.EN to "Forecasts are model-based and do not replace measured oie data or medical advice."
+            AppLanguage.ET to "Prognoosi õietolmuväärtused on Open-Meteo/CAMS mudelipõhised hinnangud ja võivad erineda mõõdetud kohalikest õietolmuandmetest. Kasuta neid juhisena, mitte meditsiinilise nõuna.",
+            AppLanguage.EN to "Forecast oie values are model-based estimates from Open-Meteo/CAMS and may differ from measured local oie counts. Use them as guidance, not medical advice."
         ),
         "forecast.disclaimer.et" to mapOf(
-            AppLanguage.ET to "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
-            AppLanguage.EN to "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu."
+            AppLanguage.ET to "Prognoosi õietolmuväärtused on Open-Meteo/CAMS mudelipõhised hinnangud ja võivad erineda mõõdetud kohalikest õietolmuandmetest. Kasuta neid juhisena, mitte meditsiinilise nõuna.",
+            AppLanguage.EN to "Prognoosi õietolmuväärtused on Open-Meteo/CAMS mudelipõhised hinnangud ja võivad erineda mõõdetud kohalikest õietolmuandmetest. Kasuta neid juhisena, mitte meditsiinilise nõuna."
         ),
         "forecast.disclaimer.en" to mapOf(
-            AppLanguage.ET to "Forecasts are model-based and do not replace measured oie data or medical advice.",
-            AppLanguage.EN to "Forecasts are model-based and do not replace measured oie data or medical advice."
+            AppLanguage.ET to "Forecast oie values are model-based estimates from Open-Meteo/CAMS and may differ from measured local oie counts. Use them as guidance, not medical advice.",
+            AppLanguage.EN to "Forecast oie values are model-based estimates from Open-Meteo/CAMS and may differ from measured local oie counts. Use them as guidance, not medical advice."
         ),
         "forecast.risk.none" to mapOf(AppLanguage.ET to "Puudub", AppLanguage.EN to "None"),
         "forecast.risk.low" to mapOf(AppLanguage.ET to "Madal", AppLanguage.EN to "Low"),

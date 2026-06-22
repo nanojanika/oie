@@ -328,16 +328,24 @@ private fun ForecastSpeciesRow(species: OieForecastSpecies) {
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = AppStrings.get("forecast.predicted", lang),
+                    text = species.forecastLabel ?: AppStrings.get("forecast.predicted", lang),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                species.value?.let { value ->
+                if (!species.isAvailable) {
                     Text(
-                        text = "${AppStrings.get("forecast.concentration", lang)}: ${String.format(Locale.US, "%.1f", value)} ${species.unit.orEmpty()}",
+                        text = AppStrings.get("forecast.unavailable.source_species", lang),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                } else {
+                    species.value?.let { value ->
+                        Text(
+                            text = "${AppStrings.get("forecast.concentration", lang)}: ${String.format(Locale.US, "%.1f", value)} ${species.unit.orEmpty()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
             RiskBadge(species.riskLevel)

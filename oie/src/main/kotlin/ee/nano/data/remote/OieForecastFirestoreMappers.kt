@@ -33,9 +33,13 @@ fun Map<String, Any?>.toOieForecastSnapshot(locationIdFallback: String): OieFore
     return OieForecastSnapshot(
         locationId = locationId,
         locationName = locationName,
-        source = this["source"].asString() ?: "SILAM",
+        source = this["source"].asString() ?: "Open-Meteo/CAMS",
         modelRunAt = this["modelRunAt"].asInstantString(),
         generatedAt = this["generatedAt"].asInstantString(),
+        updatedAt = this["updatedAt"].asInstantString(),
+        expectedNextUpdateAt = this["expectedNextUpdateAt"].asInstantString(),
+        staleAfter = this["staleAfter"].asInstantString(),
+        hardExpiresAt = this["hardExpiresAt"].asInstantString(),
         validFrom = this["validFrom"].asInstantString(),
         validTo = this["validTo"].asInstantString(),
         isStale = this["isStale"] as? Boolean ?: false,
@@ -80,9 +84,11 @@ private fun Map<String, Any?>.toForecastSpecies(): OieForecastSpecies? {
         riskLevel = riskLevel,
         trend = this["trend"].asString(),
         quality = this["quality"].asString(),
-        isAvailable = this["isAvailable"] as? Boolean ?: value != null,
+        isAvailable = (this["isAvailable"] as? Boolean) ?: (value != null),
         visibility = this["visibility"].asString() ?: "visible",
-        forecastLabel = this["forecastLabel"].asString()
+        forecastLabel = this["forecastLabel"].asString(),
+        sourceVariable = this["sourceVariable"].asString(),
+        unavailableReason = this["unavailableReason"].asString()
     )
 }
 

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -153,7 +154,7 @@ fun AppShell(forceOieTab: Boolean = false) {
         Scaffold(
             bottomBar = {
                 if (!isTabletLandscape) {
-                    NavigationBar(modifier = Modifier.heightIn(min = if (isLandscape) 64.dp else 104.dp)) {
+                    NavigationBar(modifier = Modifier.heightIn(min = if (isLandscape) 40.dp else 88.dp)) {
                         NavSection.values().forEach { section ->
                             val selected = section == activeSection
                             NavigationBarItem(

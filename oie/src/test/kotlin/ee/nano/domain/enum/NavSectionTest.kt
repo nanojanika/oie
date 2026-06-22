@@ -17,8 +17,8 @@ class NavSectionTest {
         val sections = NavSection.values().toList()
 
         assertEquals(NavSection.OIE, sections[0])
-        assertEquals(NavSection.SETTINGS, sections[3])
-        assertEquals(NavSection.OIE_FORECAST, sections[4])
+        assertEquals(NavSection.SETTINGS, sections[4])
+        assertEquals(NavSection.OIE_FORECAST, sections[3])
     }
 
     @Test
