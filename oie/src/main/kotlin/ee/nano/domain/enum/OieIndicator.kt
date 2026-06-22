@@ -46,7 +46,7 @@ enum class OieIndicator(
         "Hazel is a bushy, multi-stemmed deciduous shrub that is common throughout Estonia. It blooms in March–April before leafing out. Cross-reactions may occur with other early bloomers (birch, alder). People highly sensitive to birch oie are often allergic to hazel oie as well."
     ),
     GOOSEFOOT(
-        62, "Malts", "Goosefoot", "🌾",
+        62, "Malts", "Goosefoot", "🌿",
         "Maltsalised on rohttaimede sugukond, mis on Eestis väga sage. Õitseb juulist septembrini. Malts on nõrk allergeen.",
         "Goosefoot is a family of herbaceous plants that is very common in Estonia. It blooms from July to September. Goosefoot is a weak allergen."
     );
