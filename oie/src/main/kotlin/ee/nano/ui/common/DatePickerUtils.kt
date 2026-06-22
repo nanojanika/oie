@@ -19,6 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerFormatter
 import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -47,6 +48,16 @@ import androidx.compose.ui.unit.sp
 import java.util.Calendar
 import java.util.Locale
 
+private val ESTONIAN_MONTHS_FULL = listOf(
+    "jaanuar", "veebruar", "märts", "aprill", "mai", "juuni",
+    "juuli", "august", "september", "oktoober", "november", "detsember"
+)
+
+private val ENGLISH_MONTHS_FULL = listOf(
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateInputDialog(
@@ -57,6 +68,40 @@ fun DateInputDialog(
     onDismiss:  () -> Unit
 ) {
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    val formatter = remember(lang) {
+        if (lang == AppLanguage.EN) {
+            object : DatePickerFormatter {
+                override fun formatMonthYear(monthMillis: Long?, locale: Locale): String? {
+                    if (monthMillis == null) return null
+                    val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).also { it.timeInMillis = monthMillis }
+                    val mn = ENGLISH_MONTHS_FULL[cal.get(Calendar.MONTH)]
+                    return "$mn ${cal.get(Calendar.YEAR)}"
+                }
+                override fun formatDate(dateMillis: Long?, locale: Locale, forContentDescription: Boolean): String? {
+                    if (dateMillis == null) return null
+                    val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).also { it.timeInMillis = dateMillis }
+                    val mn = ENGLISH_MONTHS_FULL[cal.get(Calendar.MONTH)]
+                    return "${mn} ${cal.get(Calendar.DATE)}, ${cal.get(Calendar.YEAR)}"
+                }
+            }
+        } else {
+            object : DatePickerFormatter {
+                override fun formatMonthYear(monthMillis: Long?, locale: Locale): String? {
+                    if (monthMillis == null) return null
+                    val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).also { it.timeInMillis = monthMillis }
+                    val mn = ESTONIAN_MONTHS_FULL[cal.get(Calendar.MONTH)]
+                    return "$mn ${cal.get(Calendar.YEAR)}"
+                }
+                override fun formatDate(dateMillis: Long?, locale: Locale, forContentDescription: Boolean): String? {
+                    if (dateMillis == null) return null
+                    val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).also { it.timeInMillis = dateMillis }
+                    val mn = ESTONIAN_MONTHS_FULL[cal.get(Calendar.MONTH)]
+                    return "${cal.get(Calendar.DATE)}. $mn ${cal.get(Calendar.YEAR)}"
+                }
+            }
+        }
+    }
     val pickerLocale = if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et", "EE")
     val currentConfig = LocalConfiguration.current
     val localizedConfig = remember(currentConfig, lang) {
@@ -117,7 +162,8 @@ fun DateInputDialog(
                         style    = MaterialTheme.typography.labelLarge
                     )
                 },
-                showModeToggle = true
+                showModeToggle   = true,
+                dateFormatter    = formatter
             )
         }
     }
