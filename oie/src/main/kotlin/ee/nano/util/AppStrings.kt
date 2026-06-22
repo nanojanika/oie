@@ -286,6 +286,12 @@ object AppStrings {
         "settings.link_child_title"  to mapOf(AppLanguage.ET to "Lisa laps",             AppLanguage.EN to "Add child"),
         "settings.link_child_prompt" to mapOf(AppLanguage.ET to "Sisesta lapse jagamiskood:", AppLanguage.EN to "Enter child's sharing code:"),
         "settings.link_btn"          to mapOf(AppLanguage.ET to "Seo",                   AppLanguage.EN to "Link"),
+        "settings.update_child_link_title" to mapOf(AppLanguage.ET to "Uuenda seost?",   AppLanguage.EN to "Update relation?"),
+        "settings.update_child_link_body" to mapOf(
+            AppLanguage.ET to "{child} on juba seotud. Kas soovid seose andmeid uuendada?",
+            AppLanguage.EN to "{child} is already linked. Do you want to update the relation details?"
+        ),
+        "settings.update_child_link_confirm" to mapOf(AppLanguage.ET to "Uuenda",        AppLanguage.EN to "Update"),
         "settings.add_managed_title" to mapOf(AppLanguage.ET to "Lisa hallatav isik",    AppLanguage.EN to "Add managed person"),
         "settings.name_label"        to mapOf(AppLanguage.ET to "Nimi",                  AppLanguage.EN to "Name"),
         "settings.name_placeholder"  to mapOf(AppLanguage.ET to "nt. Isa",               AppLanguage.EN to "e.g. Dad"),

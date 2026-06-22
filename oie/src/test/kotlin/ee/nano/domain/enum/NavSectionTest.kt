@@ -13,11 +13,12 @@ class NavSectionTest {
     }
 
     @Test
-    fun `forecast section appears after oie`() {
+    fun `forecast section appears last`() {
         val sections = NavSection.values().toList()
 
         assertEquals(NavSection.OIE, sections[0])
-        assertEquals(NavSection.OIE_FORECAST, sections[1])
+        assertEquals(NavSection.SETTINGS, sections[3])
+        assertEquals(NavSection.OIE_FORECAST, sections[4])
     }
 
     @Test

@@ -21,10 +21,10 @@ enum class NavSection(
     val outlinedIcon: ImageVector
 ) {
     OIE("nav.oie", Icons.Filled.LocalFlorist, Icons.Outlined.LocalFlorist),
-    OIE_FORECAST("nav.forecast", Icons.Filled.Air, Icons.Outlined.Air),
     DIARY("nav.diary", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
     ANALYSIS("nav.analysis", Icons.Filled.AutoGraph, Icons.Outlined.AutoGraph),
-    SETTINGS("nav.settings", Icons.Filled.Settings, Icons.Outlined.Settings);
+    SETTINGS("nav.settings", Icons.Filled.Settings, Icons.Outlined.Settings),
+    OIE_FORECAST("nav.forecast", Icons.Filled.Air, Icons.Outlined.Air);
 
     fun label(lang: AppLanguage): String = AppStrings.get(labelKey, lang)
 }
