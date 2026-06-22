@@ -8,6 +8,10 @@ data class OieForecastSnapshot(
     val source: String,
     val modelRunAt: String?,
     val generatedAt: String?,
+    val updatedAt: String?,
+    val expectedNextUpdateAt: String?,
+    val staleAfter: String?,
+    val hardExpiresAt: String?,
     val validFrom: String?,
     val validTo: String?,
     val isStale: Boolean,
@@ -37,5 +41,7 @@ data class OieForecastSpecies(
     val quality: String?,
     val isAvailable: Boolean,
     val visibility: String,
-    val forecastLabel: String?
+    val forecastLabel: String?,
+    val sourceVariable: String? = null,
+    val unavailableReason: String? = null
 )

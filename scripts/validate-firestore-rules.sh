@@ -1,0 +1,38 @@
+#!/usr/bin/env sh
+set -eu
+
+rules_file="${1:-firestore.rules}"
+
+if [ ! -f "$rules_file" ]; then
+  echo "Missing Firestore rules file: $rules_file" >&2
+  exit 1
+fi
+
+require_text() {
+  pattern="$1"
+  description="$2"
+
+  if ! grep -Fq "$pattern" "$rules_file"; then
+    echo "Missing: $description" >&2
+    exit 1
+  fi
+}
+
+require_text 'match /oieForecasts/{locationId}' 'forecast snapshot rule block'
+require_text 'match /oieForecastCatalog/{document=**}' 'forecast catalog rule block'
+require_text 'allow read: if true;' 'public forecast read rule'
+require_text 'allow write: if false;' 'denied forecast write rule'
+
+require_text 'match /pairingCodes/{code}' 'pairing code rules'
+require_text 'match /users/{uid}/{document=**}' 'owner user data rules'
+require_text 'match /users/{childUid}/profile/{doc}' 'linked parent profile read rules'
+require_text 'match /users/{childUid}/linkedParents/{parentUid}' 'linked parent relationship rules'
+require_text 'match /marks/{uid}/{document=**}' 'owner and linked parent marks rules'
+require_text 'match /marks/{childUid}/symptomMarks/{markId}' 'linked parent symptom mark write rules'
+require_text 'match /marks/{childUid}/diaryEntries/{entryId}' 'linked parent diary entry write rules'
+require_text 'match /marks/{childUid}/medicationEntries/{entryId}' 'linked parent medication entry write rules'
+require_text 'match /marks/{childUid}/medicationRecords/{recordId}' 'linked parent medication record write rules'
+require_text 'match /marks/{childUid}/medicationTakenLogs/{logId}' 'linked parent medication taken log write rules'
+require_text 'match /{document=**}' 'final deny-all rule'
+
+echo "Firestore rules static validation passed."

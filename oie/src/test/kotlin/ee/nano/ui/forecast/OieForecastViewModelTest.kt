@@ -58,6 +58,25 @@ class OieForecastViewModelTest {
     }
 
     @Test
+    fun `hard expired forecast emits unavailable even when forecast window remains`() = runBlocking {
+        val viewModel = OieForecastViewModel(
+            repository = FakeForecastRepository(
+                snapshot = forecastSnapshot(
+                    hardExpiresAt = "2026-06-23T09:00:00Z",
+                    dayValidTo = "2026-06-25T00:00:00Z"
+                )
+            ),
+            nowIsoUtc = { "2026-06-23T10:00:00Z" }
+        )
+
+        viewModel.loadLatestForecast()
+
+        val state = viewModel.uiState.value
+        assertTrue(state is OieForecastUiState.Unavailable)
+        assertEquals("forecast.unavailable.stale_expired", (state as OieForecastUiState.Unavailable).reasonKey)
+    }
+
+    @Test
     fun `repository failure emits forecast error`() = runBlocking {
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(error = IllegalStateException("boom")),
@@ -99,13 +118,18 @@ class OieForecastViewModelTest {
 
     private fun forecastSnapshot(
         isStale: Boolean = false,
-        dayValidTo: String = "2026-06-22T00:00:00Z"
+        dayValidTo: String = "2026-06-22T00:00:00Z",
+        hardExpiresAt: String = "2026-06-23T08:00:00Z"
     ): OieForecastSnapshot = OieForecastSnapshot(
         locationId = "tallinn",
         locationName = "Tallinn",
-        source = "SILAM",
-        modelRunAt = "2026-06-21T06:00:00Z",
+        source = "Open-Meteo/CAMS",
+        modelRunAt = "2026-06-21T08:00:00Z",
         generatedAt = "2026-06-21T08:00:00Z",
+        updatedAt = "2026-06-21T08:00:00Z",
+        expectedNextUpdateAt = "2026-06-22T08:00:00Z",
+        staleAfter = "2026-06-22T14:00:00Z",
+        hardExpiresAt = hardExpiresAt,
         validFrom = "2026-06-21T00:00:00Z",
         validTo = "2026-06-23T00:00:00Z",
         isStale = isStale,
@@ -131,7 +155,9 @@ class OieForecastViewModelTest {
                         quality = "MODEL_FORECAST",
                         isAvailable = true,
                         visibility = "visible",
-                        forecastLabel = "prognoositud"
+                        forecastLabel = "prognoositud",
+                        sourceVariable = "birch_oie",
+                        unavailableReason = null
                     )
                 )
             )
