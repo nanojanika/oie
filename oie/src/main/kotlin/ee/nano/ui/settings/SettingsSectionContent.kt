@@ -8,6 +8,7 @@ import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.AuthViewModel
+import ee.nano.sync.ChildLinkPreview
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.SymptomMarkX
 import ee.nano.ui.diary.SectionLabel
@@ -70,6 +71,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
@@ -79,6 +81,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
 internal const val GOOGLE_WEB_CLIENT_ID =
     "000000000000-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com"
@@ -106,6 +109,7 @@ fun SettingsSectionContent(
     val isFirebase     by syncViewModel.isFirebaseAvailable.collectAsState()
     val lastError      by syncViewModel.lastError.collectAsState()
     val authState = authViewModel?.authState?.collectAsState()?.value
+    val coroutineScope = rememberCoroutineScope()
 
     var currentDefaultTab by remember { mutableStateOf(profile.resolvedDefaultTab) }
     val monitoredSymptomId by syncViewModel.monitoredSymptomId.collectAsState()
@@ -113,6 +117,7 @@ fun SettingsSectionContent(
     var showLinkDialog    by remember { mutableStateOf(false) }
     var linkCodeInput     by remember { mutableStateOf("") }
     var linkingInProgress by remember { mutableStateOf(false) }
+    var pendingExistingChildLink by remember { mutableStateOf<ChildLinkPreview?>(null) }
     var showGuestSignOutDialog by remember { mutableStateOf(false) }
 
     var showAddDependentDialog by remember { mutableStateOf(false) }
@@ -150,10 +155,24 @@ fun SettingsSectionContent(
                 Button(
                     onClick = {
                         linkingInProgress = true
-                        syncViewModel.linkChildByCode(linkCodeInput)
-                        showLinkDialog = false
-                        linkCodeInput  = ""
-                        linkingInProgress = false
+                        val requestedCode = linkCodeInput
+                        coroutineScope.launch {
+                            val preview = syncViewModel.previewChildLinkByCode(requestedCode)
+                            if (preview != null) {
+                                if (preview.isAlreadyLinked) {
+                                    pendingExistingChildLink = preview
+                                    showLinkDialog = false
+                                } else {
+                                    syncViewModel.linkChildByCodeAndWait(
+                                        requestedCode,
+                                        allowExistingUpdate = true
+                                    )
+                                    showLinkDialog = false
+                                    linkCodeInput = ""
+                                }
+                            }
+                            linkingInProgress = false
+                        }
                     },
                     enabled = linkCodeInput.length == 8 && !linkingInProgress
                 ) {
@@ -163,6 +182,43 @@ fun SettingsSectionContent(
             },
             dismissButton = {
                 TextButton(onClick = { showLinkDialog = false; syncViewModel.clearLastError() }) {
+                    Text(AppStrings.get("action.cancel", lang))
+                }
+            }
+        )
+    }
+
+    pendingExistingChildLink?.let { pendingLink ->
+        AlertDialog(
+            onDismissRequest = { pendingExistingChildLink = null },
+            title = { Text(AppStrings.get("settings.update_child_link_title", lang)) },
+            text = {
+                Text(
+                    AppStrings.get("settings.update_child_link_body", lang)
+                        .replace("{child}", "${pendingLink.avatar} ${pendingLink.nickname}")
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        linkingInProgress = true
+                        coroutineScope.launch {
+                            syncViewModel.linkChildByCodeAndWait(
+                                pendingLink.code,
+                                allowExistingUpdate = true
+                            )
+                            pendingExistingChildLink = null
+                            linkCodeInput = ""
+                            linkingInProgress = false
+                        }
+                    },
+                    enabled = !linkingInProgress
+                ) {
+                    Text(AppStrings.get("settings.update_child_link_confirm", lang))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingExistingChildLink = null }) {
                     Text(AppStrings.get("action.cancel", lang))
                 }
             }
@@ -533,7 +589,10 @@ fun SettingsSectionContent(
                     )
                 } else {
                     linkedParentsList.forEach { parent ->
-                        LinkedParentRow(parent = parent)
+                        LinkedParentRow(
+                            parent = parent,
+                            onUnlink = { syncViewModel.unlinkParent(parent.uid) }
+                        )
                     }
                 }
             }
@@ -935,25 +994,40 @@ private fun PairingCodeCard(
 }
 
 @Composable
-private fun LinkedParentRow(parent: LinkedParent) {
+private fun LinkedParentRow(
+    parent: LinkedParent,
+    onUnlink: () -> Unit
+) {
     val lang = LocalAppLanguage.current
     Row(
         modifier              = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         verticalAlignment     = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(parent.avatar, fontSize = 28.sp)
-        Column {
-            Text(
-                text  = parent.nickname,
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Text(
-                text  = AppStrings.get("settings.linked_parent_label", lang),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f)
+        Row(
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(parent.avatar, fontSize = 28.sp)
+            Column {
+                Text(
+                    text  = parent.nickname,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Text(
+                    text  = AppStrings.get("settings.linked_parent_label", lang),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f)
+                )
+            }
+        }
+        IconButton(onClick = onUnlink) {
+            Icon(
+                Icons.Default.Delete,
+                contentDescription = AppStrings.get("settings.remove", lang),
+                tint = MaterialTheme.colorScheme.error
             )
         }
     }

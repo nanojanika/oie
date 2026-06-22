@@ -24,6 +24,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.util.Locale
 
+data class ChildLinkPreview(
+    val code: String,
+    val childUid: String,
+    val nickname: String,
+    val avatar: String,
+    val isAlreadyLinked: Boolean
+)
+
 class SyncService(
     private val context: Context,
     private val scope:   CoroutineScope
@@ -234,6 +242,12 @@ class SyncService(
         _childrenMedicationTakenLogs.value = emptyMap()
         _hasLinkedParents.value = false
         _linkedParentsList.value = emptyList()
+        clearOwnRemoteDataFlows()
+        _dependents.value = emptyList()
+        _dependentSymptomMarks.value = emptyMap()
+    }
+
+    private fun clearOwnRemoteDataFlows() {
         _remoteOwnSymptomMarks.value = emptyList()
         _remoteOwnMedicationEntries.value = emptyList()
         _remoteOwnMedicationRecords.value = emptyList()
@@ -241,8 +255,11 @@ class SyncService(
         _remoteOwnQuickMarks.value = emptyList()
         _remoteOwnDiaryEntries.value = emptyList()
         _remoteOwnDiaryDetails.value = emptyList()
-        _dependents.value = emptyList()
-        _dependentSymptomMarks.value = emptyMap()
+    }
+
+    private fun removeOwnRemoteDataListeners() {
+        ownRemoteListeners.values.forEach { it.remove() }
+        ownRemoteListeners.clear()
     }
 
     private suspend fun signInAnonymously() {
@@ -272,6 +289,11 @@ class SyncService(
         } catch (e: Exception) {
             Log.w(TAG, "Profile upload failed: ${e.message}")
         }
+    }
+
+    fun uploadCurrentProfile() {
+        val uid = _currentUid.value ?: return
+        scope.launch { uploadProfile(uid) }
     }
 
     fun uploadQuickMark(uid: String, mark: QuickMark) {
@@ -559,10 +581,16 @@ class SyncService(
         }
     }
 
-    suspend fun linkChildByCode(code: String): LinkedChild? {
-        val dbInstance = db ?: return null
-        val parentUid  = _currentUid.value ?: return null
-        val upperCode  = code.uppercase(Locale.ROOT)
+    suspend fun previewChildByCode(code: String): ChildLinkPreview? {
+        val dbInstance = db ?: run {
+            _lastError.value = "Firebase pole saadaval."
+            return null
+        }
+        val parentUid = _currentUid.value ?: run {
+            _lastError.value = "Ühenduse loomine. Proovi mõne hetke pärast uuesti."
+            return null
+        }
+        val upperCode = code.uppercase(Locale.ROOT)
         return try {
             val codeDoc = dbInstance.collection("pairingCodes").document(upperCode)
                 .get()
@@ -583,15 +611,42 @@ class SyncService(
                 return null
             }
 
-            val nickname = codeDoc.getString("nickname") ?: "Laps"
-            val avatar   = codeDoc.getString("avatar")   ?: "🦊"
-
-            dbInstance.collection("users").document(parentUid)
+            val linkedDocExists = dbInstance.collection("users").document(parentUid)
                 .collection("linkedChildren").document(childUid)
-                .set(mapOf("nickname" to nickname, "avatar" to avatar))
+                .get()
+                .await()
+                .exists()
+            val alreadyLinked = linkedDocExists || _linkedChildren.value.any { it.uid == childUid }
+
+            _lastError.value = null
+            ChildLinkPreview(
+                code = upperCode,
+                childUid = childUid,
+                nickname = codeDoc.getString("nickname") ?: "Laps",
+                avatar = codeDoc.getString("avatar") ?: "🦊",
+                isAlreadyLinked = alreadyLinked
+            )
+        } catch (e: Exception) {
+            _lastError.value = "Koodi kontrollimine ebaõnnestus: ${e.message}"
+            null
+        }
+    }
+
+    suspend fun linkChildByCode(code: String, allowExistingUpdate: Boolean = false): LinkedChild? {
+        val dbInstance = db ?: return null
+        val parentUid  = _currentUid.value ?: return null
+        val preview = previewChildByCode(code) ?: return null
+        if (preview.isAlreadyLinked && !allowExistingUpdate) {
+            _lastError.value = "See laps on juba seotud. Kinnita seose uuendamine."
+            return null
+        }
+        return try {
+            dbInstance.collection("users").document(parentUid)
+                .collection("linkedChildren").document(preview.childUid)
+                .set(mapOf("nickname" to preview.nickname, "avatar" to preview.avatar))
                 .await()
             val parentProfile = profileStore.get()
-            dbInstance.collection("users").document(childUid)
+            dbInstance.collection("users").document(preview.childUid)
                 .collection("linkedParents").document(parentUid)
                 .set(mapOf(
                     "nickname" to parentProfile.nickname,
@@ -600,23 +655,41 @@ class SyncService(
                 .await()
 
             try {
-                dbInstance.collection("pairingCodes").document(upperCode).delete().await()
+                dbInstance.collection("pairingCodes").document(preview.code).delete().await()
             } catch (_: Exception) {  }
             try {
-                dbInstance.collection("users").document(childUid)
+                dbInstance.collection("users").document(preview.childUid)
                     .collection("profile").document("data")
                     .update("pairingCode", null)
                     .await()
             } catch (_: Exception) {  }
 
-            val colorIndex = _linkedChildren.value.size % CHILD_PALETTE.size
-            val child      = LinkedChild(childUid, nickname, avatar, colorIndex)
+            val child = upsertLinkedChild(preview)
+            listenToChildMarks(preview.childUid)
             profileStore.setPairingCode(null)
+            _lastError.value = null
             child
         } catch (e: Exception) {
             _lastError.value = "Sidumine ebaõnnestus: ${e.message}"
             null
         }
+    }
+
+    private fun upsertLinkedChild(preview: ChildLinkPreview): LinkedChild {
+        val current = _linkedChildren.value
+        val existingIndex = current.indexOfFirst { it.uid == preview.childUid }
+        val colorIndex = if (existingIndex >= 0) {
+            current[existingIndex].colorIndex
+        } else {
+            current.size % CHILD_PALETTE.size
+        }
+        val child = LinkedChild(preview.childUid, preview.nickname, preview.avatar, colorIndex)
+        _linkedChildren.value = if (existingIndex >= 0) {
+            current.toMutableList().also { it[existingIndex] = child }
+        } else {
+            current + child
+        }
+        return child
     }
 
     fun unlinkChild(childUid: String) {
@@ -652,6 +725,29 @@ class SyncService(
         _childrenMedicationEntries.value   = _childrenMedicationEntries.value - childUid
         _childrenMedicationRecords.value   = _childrenMedicationRecords.value - childUid
         _childrenMedicationTakenLogs.value = _childrenMedicationTakenLogs.value - childUid
+    }
+
+    fun unlinkParent(parentUid: String) {
+        val dbInstance = db ?: return
+        val ownUid = _currentUid.value ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("users").document(ownUid)
+                    .collection("linkedParents").document(parentUid)
+                    .delete()
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Unlink parent failed: ${e.message}")
+                _lastError.value = "Vanema eemaldamine ebaõnnestus: ${e.message}"
+            }
+        }
+        _linkedParentsList.value = _linkedParentsList.value.filter { it.uid != parentUid }
+        val hasParents = _linkedParentsList.value.isNotEmpty()
+        _hasLinkedParents.value = hasParents
+        if (!hasParents && !_isGuestSession.value) {
+            removeOwnRemoteDataListeners()
+            clearOwnRemoteDataFlows()
+        }
     }
 
     private fun listenToLinkedChildren(parentUid: String) {
@@ -755,6 +851,9 @@ class SyncService(
                 }
                 if (hasParents) {
                     listenToOwnRemoteData(ownUid)
+                } else if (!_isGuestSession.value) {
+                    removeOwnRemoteDataListeners()
+                    clearOwnRemoteDataFlows()
                 }
             }
     }
@@ -948,8 +1047,7 @@ class SyncService(
         dependentListeners.clear()
         linkedParentsListener?.remove()
         linkedParentsListener = null
-        ownRemoteListeners.values.forEach { it.remove() }
-        ownRemoteListeners.clear()
+        removeOwnRemoteDataListeners()
     }
 
     fun clearLastError() { _lastError.value = null }

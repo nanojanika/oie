@@ -26,7 +26,7 @@ enum class OieIndicator(
         "Birch is a deciduous tree genus that is common in Estonia. Birch is a widespread and aggressive allergen, blooming from April to June; cross-reactions occur especially with apples and other tree fruits and vegetables."
     ),
     GRASS(
-        49, "Kõrrelised", "Grasses", "🌿",
+        49, "Kõrrelised", "Grasses", "🌾",
         "Kõrrelised on suur rohttaimede sugukond. Erinevad liigid õitsevad maist kuni septembrini. Kõrrelised on tugevad allergeenid.",
         "Grasses are a large family of herbaceous plants. Different species bloom from May through September. Grasses are strong allergens."
     ),

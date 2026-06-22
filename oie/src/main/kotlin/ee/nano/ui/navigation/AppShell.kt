@@ -6,8 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -141,7 +142,7 @@ fun AppShell(forceOieTab: Boolean = false) {
             existingProfile = if (setupComplete) currentProfile else null,
             onCancel        = if (setupComplete) { { showEditProfile = false } } else null
         ) { updated ->
-            profileStore.save(updated)
+            syncVm.saveProfile(updated)
             showEditProfile = false
         }
         return
@@ -152,7 +153,7 @@ fun AppShell(forceOieTab: Boolean = false) {
         Scaffold(
             bottomBar = {
                 if (!isTabletLandscape) {
-                    NavigationBar(modifier = if (isLandscape) Modifier.height(40.dp) else Modifier.height(88.dp)) {
+                    NavigationBar(modifier = Modifier.heightIn(min = if (isLandscape) 64.dp else 104.dp)) {
                         NavSection.values().forEach { section ->
                             val selected = section == activeSection
                             NavigationBarItem(
@@ -168,7 +169,10 @@ fun AppShell(forceOieTab: Boolean = false) {
                                     {
                                         Text(
                                             text = section.bottomNavLabel(lang),
-                                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(lineHeight = 12.sp),
+                                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.sp,
+                                                lineHeight = 13.sp
+                                            ),
                                             textAlign = TextAlign.Center,
                                             maxLines = if (section == NavSection.OIE_FORECAST && lang == AppLanguage.ET) 2 else 1,
                                             overflow = TextOverflow.Clip
@@ -187,11 +191,12 @@ fun AppShell(forceOieTab: Boolean = false) {
                     .padding(innerPadding)
             ) {
                 if (isTabletLandscape) {
-                    NavigationRail {
+                    NavigationRail(modifier = Modifier.width(104.dp)) {
                         Spacer(Modifier.weight(1f))
                         NavSection.values().forEach { section ->
                             val selected = section == activeSection
                             NavigationRailItem(
+                                modifier = Modifier.heightIn(min = if (section == NavSection.OIE_FORECAST) 72.dp else 64.dp),
                                 selected = selected,
                                 onClick  = { activeSectionName = section.name },
                                 icon     = {
@@ -202,8 +207,11 @@ fun AppShell(forceOieTab: Boolean = false) {
                                 },
                                 label = {
                                     Text(
-                                        text = section.label(lang),
-                                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                        text = section.bottomNavLabel(lang),
+                                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            lineHeight = 13.sp
+                                        ),
                                         textAlign = TextAlign.Center,
                                         maxLines = if (section == NavSection.OIE_FORECAST) 2 else 1,
                                         overflow = TextOverflow.Clip

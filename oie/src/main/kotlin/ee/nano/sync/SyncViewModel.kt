@@ -208,9 +208,15 @@ class SyncViewModel(
         }
     }
 
-    fun linkChildByCode(code: String) {
+    suspend fun previewChildLinkByCode(code: String): ChildLinkPreview? =
+        syncService.previewChildByCode(code.uppercase())
+
+    suspend fun linkChildByCodeAndWait(code: String, allowExistingUpdate: Boolean = false): LinkedChild? =
+        syncService.linkChildByCode(code.uppercase(), allowExistingUpdate)
+
+    fun linkChildByCode(code: String, allowExistingUpdate: Boolean = false) {
         viewModelScope.launch {
-            syncService.linkChildByCode(code.uppercase())
+            syncService.linkChildByCode(code.uppercase(), allowExistingUpdate)
         }
     }
 
@@ -218,11 +224,21 @@ class SyncViewModel(
         syncService.unlinkChild(uid)
     }
 
+    fun unlinkParent(uid: String) {
+        syncService.unlinkParent(uid)
+    }
+
     fun clearLastError() = syncService.clearLastError()
 
     fun onGoogleSignInComplete(uid: String) {
         syncService.onGoogleSignInComplete(uid)
         _profile.value = profileStore.get()
+    }
+
+    fun saveProfile(profile: UserProfile) {
+        profileStore.save(profile)
+        _profile.value = profileStore.get()
+        syncService.uploadCurrentProfile()
     }
 
     fun onGuestSignInComplete(uid: String) {
