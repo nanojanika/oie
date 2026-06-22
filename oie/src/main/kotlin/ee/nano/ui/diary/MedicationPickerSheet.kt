@@ -257,7 +257,7 @@ fun MedicationPickerSheet(
                                 Icon(Icons.Default.Close, contentDescription = AppStrings.get("action.close", lang))
                             }
                         },
-                        colors = TopAppBarDefaults.smallTopAppBarColors(
+                        colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = MaterialTheme.colorScheme.surface
                         )
                     )

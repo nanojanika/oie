@@ -133,7 +133,7 @@ fun DiaryEntrySheet(
                             Icon(Icons.Default.Close, contentDescription = AppStrings.get("entry.close", lang))
                         }
                     },
-                    colors = TopAppBarDefaults.smallTopAppBarColors(
+                    colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface
                     )
                 )

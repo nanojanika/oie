@@ -282,7 +282,7 @@ fun SettingsSectionContent(
                     fontWeight = FontWeight.Bold
                 )
             },
-            colors = TopAppBarDefaults.smallTopAppBarColors(
+            colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = MaterialTheme.colorScheme.surface
             )
         )
