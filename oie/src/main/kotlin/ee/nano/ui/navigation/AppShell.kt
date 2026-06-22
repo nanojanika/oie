@@ -154,7 +154,7 @@ fun AppShell(forceOieTab: Boolean = false) {
         Scaffold(
             bottomBar = {
                 if (!isTabletLandscape) {
-                    NavigationBar(modifier = if (isLandscape) Modifier.height(40.dp) else Modifier.height(88.dp)) {
+                    NavigationBar(modifier = if (isLandscape) Modifier.height(40.dp) else Modifier.height(80.dp)) {
                         NavSection.values().forEach { section ->
                             val selected = section == activeSection
                             NavigationBarItem(
