@@ -23,8 +23,8 @@ enum class NavSection(
     OIE("nav.oie", Icons.Filled.LocalFlorist, Icons.Outlined.LocalFlorist),
     DIARY("nav.diary", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
     ANALYSIS("nav.analysis", Icons.Filled.AutoGraph, Icons.Outlined.AutoGraph),
-    SETTINGS("nav.settings", Icons.Filled.Settings, Icons.Outlined.Settings),
-    OIE_FORECAST("nav.forecast", Icons.Filled.Air, Icons.Outlined.Air);
+    OIE_FORECAST("nav.forecast", Icons.Filled.Air, Icons.Outlined.Air),
+    SETTINGS("nav.settings", Icons.Filled.Settings, Icons.Outlined.Settings);
 
     fun label(lang: AppLanguage): String = AppStrings.get(labelKey, lang)
 }
