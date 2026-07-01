@@ -14,7 +14,7 @@ import org.koin.dsl.module
 
 val viewModelModule = module {
     viewModel { OieViewModel(get(), get(), get()) }
-    viewModel { OieForecastViewModel(get()) }
+    viewModel { OieForecastViewModel(get(), get()) }
     viewModel { CalendarViewModel(get(), get(), androidContext() as Application) }
     viewModel { AnalysisDataViewModel(get(), get(), get()) }
     viewModel { CorrelationViewModel(get(), get(), get()) }

@@ -1,8 +1,12 @@
 package ee.nano.ui.forecast
 
-import androidx.compose.foundation.layout.Box
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,26 +19,36 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieForecastRiskLevel
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
@@ -42,7 +56,11 @@ import ee.nano.domain.model.OieForecastSpecies
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 @Composable
 fun OieForecastSectionContent(
@@ -50,35 +68,39 @@ fun OieForecastSectionContent(
     onOpenMeasuredOie: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
-    val lang = LocalAppLanguage.current
 
     LaunchedEffect(viewModel) {
         viewModel.loadLatestForecast()
     }
 
     when (val currentState = state) {
-        OieForecastUiState.Loading -> ForecastLoadingContent(AppStrings.get("forecast.loading", lang))
+        is OieForecastUiState.Loading -> ForecastLoadingContent(
+            selectedLocation = currentState.selectedLocation,
+            locations = currentState.locations,
+            onLocationSelected = viewModel::selectLocation
+        )
         is OieForecastUiState.Content -> ForecastContent(
             state = currentState,
+            onLocationSelected = viewModel::selectLocation,
+            onDaySelected = viewModel::selectDay,
+            onOpenSpeciesDetail = viewModel::openSpeciesDetail,
+            onCloseSpeciesDetail = viewModel::closeSpeciesDetail,
             onOpenMeasuredOie = onOpenMeasuredOie
         )
         is OieForecastUiState.Unavailable -> ForecastUnavailableContent(
-            title = AppStrings.get("forecast.title", lang),
-            source = AppStrings.get("forecast.source.pending", lang),
-            emptyTitle = AppStrings.get("forecast.empty.title", lang),
-            emptyBody = AppStrings.get(currentState.reasonKey, lang),
-            retryText = AppStrings.get("forecast.retry", lang),
-            measuredText = AppStrings.get("forecast.open_measured", lang),
+            selectedLocation = currentState.selectedLocation,
+            locations = currentState.locations,
+            reasonKey = currentState.reasonKey,
+            onLocationSelected = viewModel::selectLocation,
             onRetry = viewModel::retryForecastRead,
             onOpenMeasuredOie = onOpenMeasuredOie
         )
         is OieForecastUiState.Error -> ForecastUnavailableContent(
-            title = AppStrings.get("forecast.title", lang),
-            source = AppStrings.get("forecast.source.pending", lang),
-            emptyTitle = AppStrings.get("error.title", lang),
-            emptyBody = AppStrings.get(currentState.messageKey, lang),
-            retryText = AppStrings.get("forecast.retry", lang),
-            measuredText = AppStrings.get("forecast.open_measured", lang),
+            selectedLocation = currentState.selectedLocation,
+            locations = currentState.locations,
+            reasonKey = currentState.messageKey,
+            isError = true,
+            onLocationSelected = viewModel::selectLocation,
             onRetry = viewModel::retryForecastRead,
             onOpenMeasuredOie = onOpenMeasuredOie
         )
@@ -86,53 +108,54 @@ fun OieForecastSectionContent(
 }
 
 @Composable
-private fun ForecastLoadingContent(message: String) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(52.dp),
-                color = MaterialTheme.colorScheme.primary,
-                strokeWidth = 4.dp
-            )
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                textAlign = TextAlign.Center
-            )
+private fun ForecastLoadingContent(
+    selectedLocation: OieForecastLocation,
+    locations: List<OieForecastLocation>,
+    onLocationSelected: (OieForecastLocation) -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    ForecastScreenFrame(
+        selectedLocation = selectedLocation,
+        locations = locations,
+        onLocationSelected = onLocationSelected
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(52.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    strokeWidth = 4.dp
+                )
+                Text(
+                    text = AppStrings.get("forecast.loading", lang),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun ForecastUnavailableContent(
-    title: String,
-    source: String,
-    emptyTitle: String,
-    emptyBody: String,
-    retryText: String,
-    measuredText: String,
+    selectedLocation: OieForecastLocation,
+    locations: List<OieForecastLocation>,
+    reasonKey: String,
+    isError: Boolean = false,
+    onLocationSelected: (OieForecastLocation) -> Unit,
     onRetry: () -> Unit,
     onOpenMeasuredOie: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    val lang = LocalAppLanguage.current
+    ForecastScreenFrame(
+        selectedLocation = selectedLocation,
+        locations = locations,
+        onLocationSelected = onLocationSelected
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold
-        )
-        AssistChip(
-            onClick = {},
-            label = { Text(source) }
-        )
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
@@ -144,12 +167,15 @@ private fun ForecastUnavailableContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = emptyTitle,
+                    text = AppStrings.get(
+                        if (isError) "error.title" else "forecast.empty.title",
+                        lang
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = emptyBody,
+                    text = AppStrings.get(reasonKey, lang),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Start
@@ -162,13 +188,13 @@ private fun ForecastUnavailableContent(
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(retryText)
+                        Text(AppStrings.get("forecast.retry", lang))
                     }
                     OutlinedButton(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = onOpenMeasuredOie
                     ) {
-                        Text(measuredText)
+                        Text(AppStrings.get("forecast.open_measured", lang))
                     }
                 }
             }
@@ -176,20 +202,71 @@ private fun ForecastUnavailableContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ForecastContent(
     state: OieForecastUiState.Content,
+    onLocationSelected: (OieForecastLocation) -> Unit,
+    onDaySelected: (String) -> Unit,
+    onOpenSpeciesDetail: (String) -> Unit,
+    onCloseSpeciesDetail: () -> Unit,
     onOpenMeasuredOie: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val snapshot = state.snapshot
     val day = state.selectedDay
-    val disclaimer = if (lang == AppLanguage.EN) {
-        snapshot.disclaimerEn ?: AppStrings.get("forecast.disclaimer", lang)
-    } else {
-        snapshot.disclaimerEt ?: AppStrings.get("forecast.disclaimer", lang)
+    val disclaimer = AppStrings.get("forecast.disclaimer", lang)
+
+    ForecastScreenFrame(
+        selectedLocation = state.selectedLocation,
+        locations = state.locations,
+        onLocationSelected = onLocationSelected
+    ) {
+        if (snapshot.isStale) {
+            StaleBanner()
+        }
+        ForecastDaySelector(
+            days = state.selectableDays,
+            selectedDate = day.date,
+            snapshot = snapshot,
+            onDaySelected = onDaySelected
+        )
+        ForecastSummaryCard(
+            snapshot = snapshot,
+            day = day,
+            onOpenSpeciesDetail = onOpenSpeciesDetail
+        )
+        if (state.partialSpeciesKeys.isNotEmpty()) {
+            PartialDataNote(state.partialSpeciesKeys)
+        }
+        Text(
+            text = disclaimer,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedButton(onClick = onOpenMeasuredOie) {
+            Text(AppStrings.get("forecast.open_measured", lang))
+        }
     }
 
+    state.selectedSpeciesDetail?.let { species ->
+        ForecastSpeciesDetailSheet(
+            species = species,
+            snapshot = snapshot,
+            day = day,
+            onDismiss = onCloseSpeciesDetail
+        )
+    }
+}
+
+@Composable
+private fun ForecastScreenFrame(
+    selectedLocation: OieForecastLocation,
+    locations: List<OieForecastLocation>,
+    onLocationSelected: (OieForecastLocation) -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val lang = LocalAppLanguage.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -202,17 +279,72 @@ private fun ForecastContent(
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold
         )
-        if (snapshot.isStale) {
-            StaleBanner()
-        }
-        ForecastSummaryCard(snapshot, day)
+        ForecastLocationSelector(
+            selectedLocation = selectedLocation,
+            locations = locations,
+            onLocationSelected = onLocationSelected
+        )
+        content()
+    }
+}
+
+@Composable
+private fun ForecastLocationSelector(
+    selectedLocation: OieForecastLocation,
+    locations: List<OieForecastLocation>,
+    onLocationSelected: (OieForecastLocation) -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = disclaimer,
-            style = MaterialTheme.typography.bodySmall,
+            text = AppStrings.get("forecast.location.selector", lang),
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        OutlinedButton(onClick = onOpenMeasuredOie) {
-            Text(AppStrings.get("forecast.open_measured", lang))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            locations.forEach { location ->
+                FilterChip(
+                    selected = location == selectedLocation,
+                    onClick = { onLocationSelected(location) },
+                    label = { Text(location.label(lang)) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ForecastDaySelector(
+    days: List<OieForecastDay>,
+    selectedDate: String,
+    snapshot: OieForecastSnapshot,
+    onDaySelected: (String) -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = AppStrings.get("forecast.day.selector", lang),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            days.forEach { day ->
+                FilterChip(
+                    selected = day.date == selectedDate,
+                    onClick = { onDaySelected(day.date) },
+                    label = { Text(dayLabel(day.date, snapshot, lang)) }
+                )
+            }
         }
     }
 }
@@ -247,7 +379,8 @@ private fun StaleBanner() {
 @Composable
 private fun ForecastSummaryCard(
     snapshot: OieForecastSnapshot,
-    day: OieForecastDay
+    day: OieForecastDay,
+    onOpenSpeciesDetail: (String) -> Unit
 ) {
     val lang = LocalAppLanguage.current
     Card(
@@ -259,12 +392,14 @@ private fun ForecastSummaryCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             MetadataRow(AppStrings.get("forecast.location", lang), snapshot.locationName)
-            MetadataRow(AppStrings.get("forecast.selected_day", lang), day.date)
+            MetadataRow(AppStrings.get("forecast.selected_day", lang), dayLabel(day.date, snapshot, lang))
             MetadataRow(
                 AppStrings.get("forecast.validity", lang),
-                listOfNotNull(day.validFrom, day.validTo).joinToString(" - ").ifBlank { "-" }
+                listOfNotNull(day.validFrom, day.validTo).joinToString(" - ").ifBlank {
+                    AppStrings.get("forecast.value.unavailable", lang)
+                }
             )
-            MetadataRow(AppStrings.get("forecast.generated", lang), snapshot.generatedAt ?: "-")
+            MetadataRow(AppStrings.get("forecast.freshness.updated", lang), snapshot.updatedAt ?: AppStrings.get("forecast.value.unavailable", lang))
             MetadataRow(AppStrings.get("forecast.source", lang), snapshot.source)
             AssistChip(
                 onClick = {},
@@ -279,7 +414,10 @@ private fun ForecastSummaryCard(
                 }
             )
             day.species.filter { it.visibility != "hidden" }.forEach { species ->
-                ForecastSpeciesRow(species)
+                ForecastSpeciesRow(
+                    species = species,
+                    onOpenDetail = { onOpenSpeciesDetail(species.speciesKey) }
+                )
             }
         }
     }
@@ -306,10 +444,19 @@ private fun MetadataRow(label: String, value: String) {
 }
 
 @Composable
-private fun ForecastSpeciesRow(species: OieForecastSpecies) {
+private fun ForecastSpeciesRow(
+    species: OieForecastSpecies,
+    onOpenDetail: () -> Unit
+) {
     val lang = LocalAppLanguage.current
+    val label = species.localizedLabel(lang)
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                contentDescription = AppStrings.get("forecast.accessibility.openDetail", lang)
+            }
+            .clickable(onClick = onOpenDetail),
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceVariant
     ) {
@@ -323,12 +470,12 @@ private fun ForecastSpeciesRow(species: OieForecastSpecies) {
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
-                    text = if (lang == AppLanguage.EN) species.labelEn else species.labelEt,
+                    text = label,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = species.forecastLabel ?: AppStrings.get("forecast.predicted", lang),
+                    text = AppStrings.get("forecast.label.forecasted", lang),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -341,7 +488,7 @@ private fun ForecastSpeciesRow(species: OieForecastSpecies) {
                 } else {
                     species.value?.let { value ->
                         Text(
-                            text = "${AppStrings.get("forecast.concentration", lang)}: ${String.format(Locale.US, "%.1f", value)} ${species.unit.orEmpty()}",
+                            text = concentrationText(value, species.unit, lang),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -350,6 +497,144 @@ private fun ForecastSpeciesRow(species: OieForecastSpecies) {
             }
             RiskBadge(species.riskLevel)
         }
+    }
+}
+
+@Composable
+private fun PartialDataNote(speciesKeys: List<String>) {
+    val lang = LocalAppLanguage.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = AppStrings.get("forecast.partial.title", lang),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Text(
+                text = AppStrings.get("forecast.partial.body", lang),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Text(
+                text = speciesKeys.joinToString(", ") { speciesNameForKey(it, lang) },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ForecastSpeciesDetailSheet(
+    species: OieForecastSpecies,
+    snapshot: OieForecastSnapshot,
+    day: OieForecastDay,
+    onDismiss: () -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    fun closeSheet() {
+        scope.launch {
+            sheetState.hide()
+            onDismiss()
+        }
+    }
+
+    BackHandler(onBack = { closeSheet() })
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = AppStrings.get("forecast.species.detailTitle", lang),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = species.localizedLabel(lang),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                IconButton(
+                    modifier = Modifier.size(48.dp),
+                    onClick = { closeSheet() }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = AppStrings.get("forecast.species.closeDetail", lang)
+                    )
+                }
+            }
+            RiskBadge(species.riskLevel)
+            DetailRow(AppStrings.get("forecast.concentration", lang), species.concentrationDetail(lang))
+            species.trend?.let {
+                DetailRow(AppStrings.get("forecast.trend", lang), it)
+            }
+            DetailRow(
+                AppStrings.get("forecast.validity", lang),
+                listOfNotNull(day.validFrom, day.validTo).joinToString(" - ").ifBlank {
+                    AppStrings.get("forecast.value.unavailable", lang)
+                }
+            )
+            DetailRow(
+                AppStrings.get("forecast.freshness.state", lang),
+                if (snapshot.isStale) AppStrings.get("forecast.stale.title", lang) else AppStrings.get("forecast.fresh", lang)
+            )
+            DetailRow(AppStrings.get("forecast.source", lang), snapshot.source)
+            Text(
+                text = AppStrings.get("forecast.source.modelForecast", lang),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = AppStrings.get("forecast.disclaimer", lang),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge
+        )
     }
 }
 
@@ -376,4 +661,42 @@ private fun RiskBadge(riskLevel: OieForecastRiskLevel) {
             fontWeight = FontWeight.SemiBold
         )
     }
+}
+
+private fun concentrationText(value: Double, unit: String?, lang: AppLanguage): String =
+    "${AppStrings.get("forecast.concentration", lang)}: ${String.format(Locale.US, "%.1f", value)} ${unit.orEmpty()}".trim()
+
+private fun OieForecastSpecies.concentrationDetail(lang: AppLanguage): String =
+    if (isAvailable && value != null) {
+        "${String.format(Locale.US, "%.1f", value)} ${unit.orEmpty()}".trim()
+    } else {
+        AppStrings.get("forecast.species.concentrationUnavailable", lang)
+    }
+
+private fun OieForecastSpecies.localizedLabel(lang: AppLanguage): String =
+    if (lang == AppLanguage.EN) labelEn else labelEt
+
+private fun speciesNameForKey(speciesKey: String, lang: AppLanguage): String =
+    AppStrings.get("forecast.species.${speciesKey.lowercase(Locale.US)}", lang)
+
+private fun dayLabel(date: String, snapshot: OieForecastSnapshot, lang: AppLanguage): String {
+    val today = snapshot.generatedAt?.take(10) ?: snapshot.validFrom?.take(10) ?: snapshot.days.firstOrNull()?.date
+    val tomorrow = today?.let(::nextDateString)
+    return when (date) {
+        today -> AppStrings.get("forecast.day.today", lang)
+        tomorrow -> AppStrings.get("forecast.day.tomorrow", lang)
+        else -> date
+    }
+}
+
+private fun nextDateString(date: String): String {
+    val format = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+    val parsed = format.parse(date) ?: return date
+    val calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.US).apply {
+        time = parsed
+        add(Calendar.DAY_OF_YEAR, 1)
+    }
+    return format.format(calendar.time)
 }

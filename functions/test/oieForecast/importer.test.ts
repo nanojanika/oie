@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ForecastImportWriter, OieForecastSnapshotDocument } from "../../src/oieForecast/forecastTypes.ts";
-import { runOieForecastImport } from "../../src/oieForecast/importer.ts";
+import type {
+  ForecastImportWriter,
+  OieForecastSnapshotDocument
+} from "../../src/oieForecast/forecastTypes.ts";
+import { buildSnapshotForLocation } from "../../src/oieForecast/forecastMapper.ts";
+import { runOieForecastImport, type ForecastImportLogger } from "../../src/oieForecast/importer.ts";
+import { MVP_FORECAST_LOCATIONS } from "../../src/oieForecast/sourceConfig.ts";
+
+const nowIso = "2026-06-22T09:00:00.000Z";
 
 test("runOieForecastImport fetches Open-Meteo and writes latest Firestore cache documents", async () => {
-  const calls: Array<{ locationId: string; snapshot: OieForecastSnapshotDocument }> = [];
-  const writer: ForecastImportWriter = {
-    async writeLatestSnapshot(locationId, snapshot) {
-      calls.push({ locationId, snapshot });
-    }
-  };
+  const writer = new MemoryForecastWriter();
+  const logger = new MemoryLogger();
 
   const fetchImpl = async (url: string | URL | Request) => {
     const requestUrl = new URL(String(url));
@@ -32,75 +35,171 @@ test("runOieForecastImport fetches Open-Meteo and writes latest Firestore cache 
     } as Response;
   };
 
-  const count = await runOieForecastImport({
+  const result = await runOieForecastImport({
     fetchImpl,
     writer,
-    now: () => new Date("2026-06-22T09:00:00.000Z")
+    logger,
+    now: () => new Date(nowIso)
   });
 
-  assert.equal(count, 5);
-  assert.deepEqual(calls.map((call) => call.locationId), ["tallinn", "tartu", "parnu", "johvi", "kuressaare"]);
-  assert.equal(calls[0].snapshot.sourceId, "open_meteo_cams_oie");
-  assert.equal(calls[0].snapshot.location.coordinatePrecision, "city_centroid");
-  assert.equal(calls[0].snapshot.days[0].species.find((species) => species.speciesKey === "BIRCH")?.value, 2);
+  assert.equal(result.status, "success");
+  assert.equal(result.writeCount, 5);
+  assert.deepEqual(writer.writeOrder, ["tallinn", "tartu", "parnu", "johvi", "kuressaare"]);
+  const tallinn = writer.documents.get("tallinn");
+  assert(tallinn);
+  assert.equal(tallinn.sourceId, "open_meteo_cams_oie");
+  assert.equal(tallinn.runId, "forecast-20260622T090000");
+  assert.equal(tallinn.location.coordinatePrecision, "city_centroid");
+  assert.equal(tallinn.expectedNextUpdateAt, "2026-06-23T09:00:00.000Z");
+  assert.equal(tallinn.days[0].species.find((species) => species.speciesKey === "BIRCH")?.value, 2);
+  assert.equal(logger.entries.at(-1)?.fields?.status, "success");
 });
 
-test("runOieForecastImport fails on non-2xx response without writing cache", async () => {
-  const writer: ForecastImportWriter = {
-    async writeLatestSnapshot() {
-      throw new Error("writer should not be called");
-    }
-  };
+test("full source failure preserves last valid snapshots and marks them unavailable", async () => {
+  const existing = buildSnapshotForLocation(MVP_FORECAST_LOCATIONS[0], responseFor(1), "2026-06-21T09:00:00.000Z");
+  const writer = new MemoryForecastWriter([["tallinn", existing]]);
+  const logger = new MemoryLogger();
 
-  const fetchImpl = async () => ({ ok: false, status: 503 } as Response);
+  const result = await runOieForecastImport({
+    fetchImpl: async () => ({ ok: false, status: 503 } as Response),
+    writer,
+    logger,
+    now: () => new Date(nowIso)
+  });
 
-  await assert.rejects(
-    () => runOieForecastImport({ fetchImpl, writer }),
-    /open_meteo_non_2xx_response_503/
+  assert.equal(result.status, "unavailable");
+  assert.equal(result.stalePreservedCount, 1);
+  const preserved = writer.documents.get("tallinn");
+  assert(preserved);
+  assert.equal(preserved.isStale, true);
+  assert.equal(preserved.staleReason, "SOURCE_HTTP_503");
+  assert.equal(preserved.coverageStatus, "unavailable");
+  assert.equal(preserved.days.length, existing.days.length);
+});
+
+test("malformed JSON without existing snapshots is reported without cache writes", async () => {
+  const writer = new MemoryForecastWriter();
+
+  const result = await runOieForecastImport({
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      async json() {
+        throw new Error("bad json");
+      }
+    } as Response),
+    writer,
+    logger: new MemoryLogger(),
+    now: () => new Date(nowIso)
+  });
+
+  assert.equal(result.status, "failed");
+  assert.equal(result.writeCount, 0);
+  assert.equal(writer.writeOrder.length, 0);
+});
+
+test("partial location failure writes successful snapshots and preserves failed locations", async () => {
+  const existingTartu = buildSnapshotForLocation(
+    MVP_FORECAST_LOCATIONS[1],
+    responseFor(7),
+    "2026-06-21T09:00:00.000Z"
   );
+  const writer = new MemoryForecastWriter([["tartu", existingTartu]]);
+
+  const result = await runOieForecastImport({
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      async json() {
+        return [
+          responseFor(1),
+          { hourly: { birch_oie: [1, 2] } },
+          responseFor(3)
+        ];
+      }
+    } as Response),
+    writer,
+    logger: new MemoryLogger(),
+    now: () => new Date(nowIso)
+  });
+
+  assert.equal(result.status, "partial");
+  assert.deepEqual(result.failedLocations, ["tartu", "johvi", "kuressaare"]);
+  assert.equal(writer.documents.get("tallinn")?.failedLocations.includes("tartu"), true);
+  assert.equal(writer.documents.get("parnu")?.location.locationId, "parnu");
+  assert.equal(writer.documents.get("tartu")?.isStale, true);
+  assert.equal(writer.documents.get("tartu")?.coverageStatus, "unavailable");
 });
 
-test("runOieForecastImport fails on malformed JSON without writing cache", async () => {
-  const writer: ForecastImportWriter = {
-    async writeLatestSnapshot() {
-      throw new Error("writer should not be called");
-    }
-  };
+test("structured logs include observability fields and omit raw source details", async () => {
+  const writer = new MemoryForecastWriter();
+  const logger = new MemoryLogger();
 
-  const fetchImpl = async () => ({
-    ok: true,
-    status: 200,
-    async json() {
-      throw new Error("bad json");
-    }
-  } as Response);
+  await runOieForecastImport({
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      async json() {
+        return [
+          responseFor(1),
+          responseFor(2),
+          responseFor(3),
+          responseFor(4),
+          responseFor(5)
+        ];
+      }
+    } as Response),
+    writer,
+    logger,
+    now: () => new Date(nowIso)
+  });
 
-  await assert.rejects(
-    () => runOieForecastImport({ fetchImpl, writer }),
-    /open_meteo_malformed_json/
-  );
+  const encodedLog = JSON.stringify(logger.entries);
+  assert(encodedLog.includes("runId"));
+  assert(encodedLog.includes("sourceTimestamp"));
+  assert(encodedLog.includes("successfulLocationCount"));
+  assert(encodedLog.includes("visibleSpeciesCount"));
+  assert(!encodedLog.includes("https://"));
+  assert(!encodedLog.includes("air-quality-api"));
+  assert(!encodedLog.includes("alder_oie"));
+  assert(!encodedLog.includes("cams_europe"));
 });
 
-test("runOieForecastImport fails on partial location response without writing cache", async () => {
-  const writer: ForecastImportWriter = {
-    async writeLatestSnapshot() {
-      throw new Error("writer should not be called");
-    }
-  };
+class MemoryForecastWriter implements ForecastImportWriter {
+  readonly documents = new Map<string, OieForecastSnapshotDocument>();
+  readonly writeOrder: string[] = [];
 
-  const fetchImpl = async () => ({
-    ok: true,
-    status: 200,
-    async json() {
-      return [responseFor(1), responseFor(2), responseFor(3)];
+  constructor(entries: Array<[string, OieForecastSnapshotDocument]> = []) {
+    for (const [locationId, snapshot] of entries) {
+      this.documents.set(locationId, snapshot);
     }
-  } as Response);
+  }
 
-  await assert.rejects(
-    () => runOieForecastImport({ fetchImpl, writer }),
-    /partial_location_failure/
-  );
-});
+  async readLatestSnapshot(locationId: string): Promise<OieForecastSnapshotDocument | null> {
+    return this.documents.get(locationId) ?? null;
+  }
+
+  async writeLatestSnapshot(locationId: string, snapshot: OieForecastSnapshotDocument): Promise<void> {
+    this.writeOrder.push(locationId);
+    this.documents.set(locationId, snapshot);
+  }
+}
+
+class MemoryLogger implements ForecastImportLogger {
+  readonly entries: Array<{ level: string; message: string; fields?: Record<string, unknown> }> = [];
+
+  info(message: string, fields?: Record<string, unknown>): void {
+    this.entries.push({ level: "info", message, fields });
+  }
+
+  warn(message: string, fields?: Record<string, unknown>): void {
+    this.entries.push({ level: "warn", message, fields });
+  }
+
+  error(message: string, fields?: Record<string, unknown>): void {
+    this.entries.push({ level: "error", message, fields });
+  }
+}
 
 function responseFor(seed: number) {
   const values = [seed, seed + 1];

@@ -1,6 +1,8 @@
 import type { ForecastLocationConfig } from "./sourceConfig.ts";
 
 export type ForecastSeverity = "UNKNOWN" | "NONE" | "LOW" | "MODERATE" | "HIGH" | "VERY_HIGH";
+export type ForecastSpeciesDisposition = "available" | "unavailable" | "unknown" | "hidden";
+export type ForecastCoverageStatus = "complete" | "partial" | "unavailable";
 
 export interface OpenMeteoLocationResponse {
   latitude?: number;
@@ -22,6 +24,7 @@ export interface OieForecastSnapshotDocument {
   schemaVersion: 1;
   source: string;
   sourceId: string;
+  runId: string;
   modelRunAt: string;
   generatedAt: string;
   updatedAt: string;
@@ -34,22 +37,17 @@ export interface OieForecastSnapshotDocument {
   staleReason: string | null;
   location: ForecastLocationDocument;
   days: OieForecastDayDocument[];
+  coverageStatus: ForecastCoverageStatus;
+  partial: boolean;
+  speciesDispositions: Record<string, ForecastSpeciesDisposition>;
+  missingSpecies: string[];
+  failedSpecies: string[];
+  failedLocations: string[];
   aggregationMethod: "daily_max";
   thresholdVersion: string;
   disclaimer: {
     et: string;
     en: string;
-  };
-  sourceMetadata: {
-    provider: string;
-    upstreamProvider: string;
-    modelFamily: string;
-    domain: string;
-    temporalResolution: "hourly";
-    timezone: string;
-    forecastDays: number;
-    attribution: string;
-    silamImageImportStatus: "blocked";
   };
 }
 
@@ -83,9 +81,9 @@ export interface OieForecastSpeciesDocument {
   trend: null;
   quality: "MODEL_FORECAST" | "UNKNOWN";
   isAvailable: boolean;
+  disposition: ForecastSpeciesDisposition;
   visibility: "visible" | "hidden";
   forecastLabel: "prognoositud";
-  sourceVariable: string | null;
   unavailableReason?: string;
 }
 
@@ -94,6 +92,10 @@ export interface ForecastSnapshotBuildInput {
   response: OpenMeteoLocationResponse;
 }
 
-export interface ForecastImportWriter {
+export interface ForecastSnapshotWriter {
   writeLatestSnapshot(locationId: string, snapshot: OieForecastSnapshotDocument): Promise<void>;
+}
+
+export interface ForecastImportWriter extends ForecastSnapshotWriter {
+  readLatestSnapshot(locationId: string): Promise<OieForecastSnapshotDocument | null>;
 }
