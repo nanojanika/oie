@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { OpenMeteoLocationResponse } from "../../src/oieForecast/forecastTypes.ts";
-import { buildSnapshotForLocation, normalizeOpenMeteoForecasts } from "../../src/oieForecast/forecastMapper.ts";
-import { MVP_FORECAST_LOCATIONS } from "../../src/oieForecast/sourceConfig.ts";
+import {
+  buildSnapshotForLocation,
+  normalizeOpenMeteoForecastRun,
+  normalizeOpenMeteoForecasts
+} from "../../src/oieForecast/forecastMapper.ts";
+import { FORECAST_SPECIES, MVP_FORECAST_LOCATIONS } from "../../src/oieForecast/sourceConfig.ts";
 
 const nowIso = "2026-06-22T09:00:00.000Z";
 
@@ -21,6 +25,25 @@ test("normalizeOpenMeteoForecasts parses multi-location response", () => {
   assert.equal(snapshots[1].location.locationId, "tartu");
 });
 
+test("MVP forecast location catalog exposes all canonical location IDs", () => {
+  assert.deepEqual(
+    MVP_FORECAST_LOCATIONS.map((location) => location.locationId),
+    ["tallinn", "tartu", "parnu", "johvi", "kuressaare"]
+  );
+});
+
+test("forecast species catalog represents visible MVP species and hidden non-MVP species", () => {
+  const dispositions = new Map(FORECAST_SPECIES.map((species) => [species.speciesKey, species]));
+
+  assert.deepEqual(
+    FORECAST_SPECIES.filter((species) => species.visibility === "visible").map((species) => species.speciesKey),
+    ["ALDER", "HAZEL", "BIRCH", "GRASS", "MUGWORT"]
+  );
+  assert.equal(dispositions.get("HAZEL")?.isSupported, false);
+  assert.equal(dispositions.get("RAGWEED")?.visibility, "hidden");
+  assert.equal(dispositions.get("OLIVE")?.visibility, "hidden");
+});
+
 test("buildSnapshotForLocation aggregates hourly values to daily maximum by Tallinn local date", () => {
   const snapshot = buildSnapshotForLocation(
     MVP_FORECAST_LOCATIONS[0],
@@ -37,6 +60,7 @@ test("buildSnapshotForLocation aggregates hourly values to daily maximum by Tall
 
   assert.equal(snapshot.location.locationId, "tallinn");
   assert.equal(snapshot.source, "Open-Meteo/CAMS");
+  assert.equal(snapshot.runId, "forecast-20260622T090000");
   assert.deepEqual(snapshot.days.map((day) => day.date), ["2026-06-22", "2026-06-23"]);
 
   const firstDay = snapshot.days[0];
@@ -46,6 +70,11 @@ test("buildSnapshotForLocation aggregates hourly values to daily maximum by Tall
   assert.equal(firstDay.species.find((species) => species.speciesKey === "BIRCH")?.severity, "HIGH");
   assert.equal(firstDay.species.find((species) => species.speciesKey === "GRASS")?.severity, "LOW");
   assert.equal(firstDay.species.find((species) => species.speciesKey === "MUGWORT")?.value, 5);
+  assert.equal(firstDay.species.find((species) => species.speciesKey === "BIRCH")?.disposition, "available");
+  assert.equal(snapshot.speciesDispositions.BIRCH, "available");
+  assert.equal(snapshot.speciesDispositions.HAZEL, "unavailable");
+  assert.deepEqual(snapshot.missingSpecies, ["HAZEL"]);
+  assert.equal(snapshot.coverageStatus, "partial");
 });
 
 test("missing source variable maps species to UNKNOWN unavailable", () => {
@@ -58,6 +87,7 @@ test("missing source variable maps species to UNKNOWN unavailable", () => {
   const alder = snapshot.days[0].species.find((species) => species.speciesKey === "ALDER");
   assert.equal(alder?.isAvailable, false);
   assert.equal(alder?.severity, "UNKNOWN");
+  assert.equal(alder?.disposition, "unknown");
   assert.equal(alder?.unavailableReason, "missing_source_variable");
 });
 
@@ -78,11 +108,12 @@ test("null-only day maps to UNKNOWN unavailable while mixed null values keep num
   assert.equal(alder?.isAvailable, false);
   assert.equal(alder?.unavailableReason, "null_only_day");
   assert.equal(alder?.severity, "UNKNOWN");
+  assert.equal(alder?.disposition, "unknown");
   assert.equal(birch?.isAvailable, true);
   assert.equal(birch?.value, 8);
 });
 
-test("hidden species are normalized but marked hidden by default", () => {
+test("hidden species are kept out of default available forecast rows", () => {
   const snapshot = buildSnapshotForLocation(
     MVP_FORECAST_LOCATIONS[0],
     responseFor({
@@ -94,6 +125,8 @@ test("hidden species are normalized but marked hidden by default", () => {
 
   assert.equal(snapshot.days[0].species.find((species) => species.speciesKey === "OLIVE")?.visibility, "hidden");
   assert.equal(snapshot.days[0].species.find((species) => species.speciesKey === "RAGWEED")?.visibility, "hidden");
+  assert.equal(snapshot.days[0].species.find((species) => species.speciesKey === "OLIVE")?.disposition, "hidden");
+  assert.equal(snapshot.days[0].species.find((species) => species.speciesKey === "RAGWEED")?.isAvailable, false);
 });
 
 test("hazel is visible but unsupported because Open-Meteo has no hazel_oie variable", () => {
@@ -102,7 +135,7 @@ test("hazel is visible but unsupported because Open-Meteo has no hazel_oie varia
 
   assert.equal(hazel?.visibility, "visible");
   assert.equal(hazel?.isAvailable, false);
-  assert.equal(hazel?.sourceVariable, null);
+  assert.equal(hazel?.disposition, "unavailable");
   assert.equal(hazel?.unavailableReason, "source_variable_not_supported");
 });
 
@@ -114,6 +147,48 @@ test("stale metadata follows 24h expected update, 30h stale, and 48h hard expiry
   assert.equal(snapshot.hardExpiresAt, "2026-06-24T09:00:00.000Z");
   assert.equal(snapshot.isStale, false);
   assert.equal(snapshot.staleReason, null);
+});
+
+test("missing species does not fail the whole location snapshot", () => {
+  const snapshot = buildSnapshotForLocation(
+    MVP_FORECAST_LOCATIONS[0],
+    responseFor({ birch_oie: [1, 2] }, ["grass_oie"]),
+    nowIso
+  );
+
+  assert.equal(snapshot.location.locationId, "tallinn");
+  assert.equal(snapshot.days.length, 2);
+  assert.equal(snapshot.speciesDispositions.GRASS, "unknown");
+  assert(snapshot.failedSpecies.includes("GRASS"));
+  assert.equal(snapshot.coverageStatus, "partial");
+});
+
+test("one failed city does not prevent successful city snapshots", () => {
+  const result = normalizeOpenMeteoForecastRun(
+    [
+      responseFor({ birch_oie: [1, 2] }),
+      { hourly: { birch_oie: [1, 2] } },
+      responseFor({ birch_oie: [5, 6] })
+    ],
+    nowIso,
+    MVP_FORECAST_LOCATIONS.slice(0, 3)
+  );
+
+  assert.deepEqual(result.snapshots.map((snapshot) => snapshot.location.locationId), ["tallinn", "parnu"]);
+  assert.deepEqual(result.failedLocations, ["tartu"]);
+  assert.deepEqual(result.snapshots[0].failedLocations, ["tartu"]);
+});
+
+test("public snapshot omits raw source and backend-only fields", () => {
+  const snapshot = buildSnapshotForLocation(MVP_FORECAST_LOCATIONS[0], responseFor({}), nowIso);
+  const encoded = JSON.stringify(snapshot);
+
+  assert(!encoded.includes("https://"));
+  assert(!encoded.includes("air-quality-api"));
+  assert(!encoded.includes("sourceVariable"));
+  assert(!encoded.includes("alder_oie"));
+  assert(!encoded.includes("cams_europe"));
+  assert(!encoded.includes("sourceMetadata"));
 });
 
 function responseFor(

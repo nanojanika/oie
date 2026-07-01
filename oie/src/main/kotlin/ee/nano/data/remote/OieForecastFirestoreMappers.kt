@@ -34,6 +34,7 @@ fun Map<String, Any?>.toOieForecastSnapshot(locationIdFallback: String): OieFore
         locationId = locationId,
         locationName = locationName,
         source = this["source"].asString() ?: "Open-Meteo/CAMS",
+        runId = this["runId"].asString(),
         modelRunAt = this["modelRunAt"].asInstantString(),
         generatedAt = this["generatedAt"].asInstantString(),
         updatedAt = this["updatedAt"].asInstantString(),
@@ -48,6 +49,12 @@ fun Map<String, Any?>.toOieForecastSnapshot(locationIdFallback: String): OieFore
         thresholdVersion = this["thresholdVersion"].asString(),
         disclaimerEt = this["disclaimer"].asMap()?.get("et").asString(),
         disclaimerEn = this["disclaimer"].asMap()?.get("en").asString(),
+        coverageStatus = this["coverageStatus"].asString(),
+        partial = this["partial"] as? Boolean ?: false,
+        speciesDispositions = this["speciesDispositions"].asStringMap(),
+        missingSpecies = this["missingSpecies"].asStringList(),
+        failedSpecies = this["failedSpecies"].asStringList(),
+        failedLocations = this["failedLocations"].asStringList(),
         days = days
     )
 }
@@ -85,9 +92,9 @@ private fun Map<String, Any?>.toForecastSpecies(): OieForecastSpecies? {
         trend = this["trend"].asString(),
         quality = this["quality"].asString(),
         isAvailable = (this["isAvailable"] as? Boolean) ?: (value != null),
+        disposition = this["disposition"].asString(),
         visibility = this["visibility"].asString() ?: "visible",
         forecastLabel = this["forecastLabel"].asString(),
-        sourceVariable = this["sourceVariable"].asString(),
         unavailableReason = this["unavailableReason"].asString()
     )
 }
@@ -98,6 +105,15 @@ private fun Any?.asMap(): Map<String, Any?>? = this as? Map<String, Any?>
 private fun Any?.asList(): List<Any?> = this as? List<Any?> ?: emptyList()
 
 private fun Any?.asString(): String? = this as? String
+
+private fun Any?.asStringList(): List<String> =
+    asList().mapNotNull { it.asString() }
+
+private fun Any?.asStringMap(): Map<String, String> =
+    asMap()?.mapNotNull { (key, value) ->
+        val stringValue = value.asString() ?: return@mapNotNull null
+        key to stringValue
+    }?.toMap().orEmpty()
 
 private fun Any?.asDoubleOrNull(): Double? = when (this) {
     is Number -> toDouble()

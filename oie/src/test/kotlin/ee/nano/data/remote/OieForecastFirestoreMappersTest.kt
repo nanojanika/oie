@@ -21,8 +21,11 @@ class OieForecastFirestoreMappersTest {
         assertEquals("tallinn", snapshot.locationId)
         assertEquals("Tallinn", snapshot.locationName)
         assertEquals("Open-Meteo/CAMS", snapshot.source)
+        assertEquals("forecast-20260621T0800", snapshot.runId)
         assertEquals(listOf("2026-06-21", "2026-06-22"), snapshot.days.map { it.date })
         assertEquals(OieForecastRiskLevel.HIGH, snapshot.days.first().species.first().riskLevel)
+        assertEquals("partial", snapshot.coverageStatus)
+        assertEquals(listOf("HAZEL"), snapshot.missingSpecies)
     }
 
     @Test
@@ -63,8 +66,8 @@ class OieForecastFirestoreMappersTest {
                             "severity" to "UNKNOWN",
                             "quality" to "UNKNOWN",
                             "isAvailable" to false,
+                            "disposition" to "unavailable",
                             "visibility" to "visible",
-                            "sourceVariable" to null,
                             "unavailableReason" to "source_variable_not_supported"
                         )
                     )
@@ -75,6 +78,7 @@ class OieForecastFirestoreMappersTest {
         val hazel = snapshot!!.days.first().species.first()
         assertEquals("HAZEL", hazel.speciesKey)
         assertEquals(false, hazel.isAvailable)
+        assertEquals("unavailable", hazel.disposition)
         assertEquals("visible", hazel.visibility)
         assertEquals("source_variable_not_supported", hazel.unavailableReason)
     }
@@ -93,8 +97,8 @@ class OieForecastFirestoreMappersTest {
                             "value" to 12.0,
                             "severity" to "MODERATE",
                             "isAvailable" to true,
+                            "disposition" to "hidden",
                             "visibility" to "hidden",
-                            "sourceVariable" to "ragweed_oie"
                         )
                     )
                 )
@@ -103,12 +107,13 @@ class OieForecastFirestoreMappersTest {
 
         val ragweed = snapshot!!.days.first().species.first()
         assertEquals("hidden", ragweed.visibility)
-        assertEquals("ragweed_oie", ragweed.sourceVariable)
+        assertEquals("hidden", ragweed.disposition)
     }
 
     private fun forecastMap(days: List<Map<String, Any?>>): Map<String, Any?> = mapOf(
         "source" to "Open-Meteo/CAMS",
         "sourceId" to "open_meteo_cams_oie",
+        "runId" to "forecast-20260621T0800",
         "generatedAt" to "2026-06-21T08:00:00Z",
         "updatedAt" to "2026-06-21T08:00:00Z",
         "expectedNextUpdateAt" to "2026-06-22T08:00:00Z",
@@ -122,6 +127,12 @@ class OieForecastFirestoreMappersTest {
             "displayName" to "Tallinn"
         ),
         "days" to days,
+        "coverageStatus" to "partial",
+        "partial" to true,
+        "speciesDispositions" to mapOf("BIRCH" to "available", "HAZEL" to "unavailable"),
+        "missingSpecies" to listOf("HAZEL"),
+        "failedSpecies" to emptyList<String>(),
+        "failedLocations" to emptyList<String>(),
         "aggregationMethod" to "daily_max",
         "thresholdVersion" to "oie-oie-severity-2026-06"
     )
@@ -137,6 +148,7 @@ class OieForecastFirestoreMappersTest {
                 "unit" to "grains/m3",
                 "severity" to "HIGH",
                 "isAvailable" to true,
+                "disposition" to "available",
                 "visibility" to "visible"
             )
         )

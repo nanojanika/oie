@@ -18,51 +18,85 @@ object AppStrings {
     private val strings: Map<String, Map<AppLanguage, String>> = mapOf(
 
         "nav.oie"   to mapOf(AppLanguage.ET to "Õietolm",   AppLanguage.EN to "Oie"),
-        "nav.forecast" to mapOf(AppLanguage.ET to "Prognoos", AppLanguage.EN to "Forecast"),
+        "nav.forecast" to mapOf(AppLanguage.ET to "Õietolmu prognoos", AppLanguage.EN to "Forecast"),
         "nav.diary"    to mapOf(AppLanguage.ET to "Päevik",    AppLanguage.EN to "Diary"),
         "nav.analysis" to mapOf(AppLanguage.ET to "Analüüs",   AppLanguage.EN to "Analysis"),
         "nav.settings" to mapOf(AppLanguage.ET to "Seaded",    AppLanguage.EN to "Settings"),
 
+        "forecast.nav" to mapOf(AppLanguage.ET to "Õietolmu prognoos", AppLanguage.EN to "Forecast"),
         "forecast.title" to mapOf(AppLanguage.ET to "Õietolmu prognoos", AppLanguage.EN to "Oie forecast"),
         "forecast.loading" to mapOf(AppLanguage.ET to "Laen prognoosi…", AppLanguage.EN to "Loading forecast…"),
+        "forecast.state.loading" to mapOf(AppLanguage.ET to "Laen prognoosi…", AppLanguage.EN to "Loading forecast…"),
+        "forecast.state.empty" to mapOf(AppLanguage.ET to "Prognoos pole veel saadaval", AppLanguage.EN to "Forecast is not available yet"),
+        "forecast.state.unavailable" to mapOf(AppLanguage.ET to "Prognoos pole saadaval", AppLanguage.EN to "Forecast unavailable"),
+        "forecast.state.partial" to mapOf(AppLanguage.ET to "Osaline prognoos", AppLanguage.EN to "Partial forecast"),
+        "forecast.state.retry" to mapOf(AppLanguage.ET to "Proovi prognoosi uuesti", AppLanguage.EN to "Retry forecast"),
         "forecast.empty.title" to mapOf(AppLanguage.ET to "Prognoos pole veel saadaval", AppLanguage.EN to "Forecast is not available yet"),
         "forecast.empty.body" to mapOf(
             AppLanguage.ET to "Open-Meteo/CAMS prognoos ei ole selle asukoha või päeva jaoks saadaval. Mõõdetud õietolmuandmed on endiselt vaates Õietolm.",
             AppLanguage.EN to "The Open-Meteo/CAMS forecast is not available for this location or day. Measured oie data remains available in Oie."
         ),
         "forecast.source.pending" to mapOf(AppLanguage.ET to "Prognoositud: Open-Meteo/CAMS", AppLanguage.EN to "Forecast: Open-Meteo/CAMS"),
+        "forecast.source.silam" to mapOf(AppLanguage.ET to "SILAM mudelprognoos", AppLanguage.EN to "SILAM model forecast"),
+        "forecast.source.modelForecast" to mapOf(
+            AppLanguage.ET to "Mudelandmetel põhinev prognoos, mitte mõõdetud õietolmuandmed.",
+            AppLanguage.EN to "Model-based forecast data, not measured oie data."
+        ),
+        "forecast.label.forecasted" to mapOf(AppLanguage.ET to "prognoositud", AppLanguage.EN to "forecast"),
         "forecast.retry" to mapOf(AppLanguage.ET to "Proovi prognoosi uuesti", AppLanguage.EN to "Retry forecast"),
         "forecast.open_measured" to mapOf(AppLanguage.ET to "Ava mõõdetud õietolm", AppLanguage.EN to "Open measured oie"),
         "forecast.location" to mapOf(AppLanguage.ET to "Asukoht", AppLanguage.EN to "Location"),
+        "forecast.location.selector" to mapOf(AppLanguage.ET to "Vali prognoosi linn", AppLanguage.EN to "Choose forecast city"),
+        "forecast.location.tallinn" to mapOf(AppLanguage.ET to "Tallinn", AppLanguage.EN to "Tallinn"),
+        "forecast.location.tartu" to mapOf(AppLanguage.ET to "Tartu", AppLanguage.EN to "Tartu"),
+        "forecast.location.parnu" to mapOf(AppLanguage.ET to "Pärnu", AppLanguage.EN to "Parnu"),
+        "forecast.location.johvi" to mapOf(AppLanguage.ET to "Jõhvi", AppLanguage.EN to "Johvi"),
+        "forecast.location.kuressaare" to mapOf(AppLanguage.ET to "Kuressaare", AppLanguage.EN to "Kuressaare"),
         "forecast.selected_day" to mapOf(AppLanguage.ET to "Päev", AppLanguage.EN to "Day"),
+        "forecast.day.selector" to mapOf(AppLanguage.ET to "Vali prognoosi päev", AppLanguage.EN to "Choose forecast day"),
+        "forecast.day.today" to mapOf(AppLanguage.ET to "Täna", AppLanguage.EN to "Today"),
+        "forecast.day.tomorrow" to mapOf(AppLanguage.ET to "Homme", AppLanguage.EN to "Tomorrow"),
         "forecast.validity" to mapOf(AppLanguage.ET to "Kehtivus", AppLanguage.EN to "Validity"),
         "forecast.generated" to mapOf(AppLanguage.ET to "Uuendatud", AppLanguage.EN to "Generated"),
         "forecast.source" to mapOf(AppLanguage.ET to "Allikas", AppLanguage.EN to "Source"),
+        "forecast.freshness.fresh" to mapOf(AppLanguage.ET to "Värske prognoos", AppLanguage.EN to "Fresh forecast"),
+        "forecast.freshness.stale" to mapOf(AppLanguage.ET to "Aegunud prognoos", AppLanguage.EN to "Stale forecast"),
+        "forecast.freshness.updated" to mapOf(AppLanguage.ET to "Uuendatud", AppLanguage.EN to "Updated"),
+        "forecast.freshness.validFrom" to mapOf(AppLanguage.ET to "Kehtib alates", AppLanguage.EN to "Valid from"),
+        "forecast.freshness.validTo" to mapOf(AppLanguage.ET to "Kehtib kuni", AppLanguage.EN to "Valid to"),
+        "forecast.freshness.expectedNextUpdate" to mapOf(AppLanguage.ET to "Järgmine uuendus", AppLanguage.EN to "Expected next update"),
+        "forecast.freshness.state" to mapOf(AppLanguage.ET to "Värskus", AppLanguage.EN to "Freshness"),
         "forecast.fresh" to mapOf(AppLanguage.ET to "Värske prognoos", AppLanguage.EN to "Fresh forecast"),
         "forecast.stale.title" to mapOf(AppLanguage.ET to "Aegunud prognoos", AppLanguage.EN to "Stale forecast"),
         "forecast.stale.body" to mapOf(
             AppLanguage.ET to "Prognoos on märgitud aegunuks, kuid jääb veel kuvatavasse ajavahemikku.",
             AppLanguage.EN to "This forecast is marked stale but still falls within the display window."
         ),
+        "forecast.partial.title" to mapOf(AppLanguage.ET to "Osalised andmed", AppLanguage.EN to "Partial data"),
+        "forecast.partial.body" to mapOf(
+            AppLanguage.ET to "Mõne oodatud liigi prognoos puudub, kuid ülejäänud read on kuvatavad.",
+            AppLanguage.EN to "Some expected species are missing, but the available rows remain usable."
+        ),
         "forecast.unavailable.no_data" to mapOf(AppLanguage.ET to "Kehtivat prognoosi ei leitud.", AppLanguage.EN to "No valid forecast was found."),
         "forecast.unavailable.no_day" to mapOf(AppLanguage.ET to "Valitud päeva prognoos puudub.", AppLanguage.EN to "Forecast for the selected day is missing."),
         "forecast.unavailable.stale_expired" to mapOf(AppLanguage.ET to "Prognoos on kuvamiseks liiga vana.", AppLanguage.EN to "The forecast is too old to display."),
+        "forecast.unavailable.no_coverage" to mapOf(AppLanguage.ET to "Selle päeva kohta pole kasutatavat katvust.", AppLanguage.EN to "No usable coverage for this day."),
         "forecast.unavailable.source_species" to mapOf(
             AppLanguage.ET to "Praegune prognoosiallikas seda liiki ei paku.",
             AppLanguage.EN to "Forecast not available from current source."
         ),
         "forecast.error.generic" to mapOf(AppLanguage.ET to "Prognoosi laadimine ebaõnnestus.", AppLanguage.EN to "Failed to load forecast data."),
         "forecast.disclaimer" to mapOf(
-            AppLanguage.ET to "Prognoosi õietolmuväärtused on Open-Meteo/CAMS mudelipõhised hinnangud ja võivad erineda mõõdetud kohalikest õietolmuandmetest. Kasuta neid juhisena, mitte meditsiinilise nõuna.",
-            AppLanguage.EN to "Forecast oie values are model-based estimates from Open-Meteo/CAMS and may differ from measured local oie counts. Use them as guidance, not medical advice."
+            AppLanguage.ET to "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
+            AppLanguage.EN to "Forecasts are model-based and do not replace measured oie data or medical advice."
         ),
         "forecast.disclaimer.et" to mapOf(
-            AppLanguage.ET to "Prognoosi õietolmuväärtused on Open-Meteo/CAMS mudelipõhised hinnangud ja võivad erineda mõõdetud kohalikest õietolmuandmetest. Kasuta neid juhisena, mitte meditsiinilise nõuna.",
-            AppLanguage.EN to "Prognoosi õietolmuväärtused on Open-Meteo/CAMS mudelipõhised hinnangud ja võivad erineda mõõdetud kohalikest õietolmuandmetest. Kasuta neid juhisena, mitte meditsiinilise nõuna."
+            AppLanguage.ET to "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
+            AppLanguage.EN to "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu."
         ),
         "forecast.disclaimer.en" to mapOf(
-            AppLanguage.ET to "Forecast oie values are model-based estimates from Open-Meteo/CAMS and may differ from measured local oie counts. Use them as guidance, not medical advice.",
-            AppLanguage.EN to "Forecast oie values are model-based estimates from Open-Meteo/CAMS and may differ from measured local oie counts. Use them as guidance, not medical advice."
+            AppLanguage.ET to "Forecasts are model-based and do not replace measured oie data or medical advice.",
+            AppLanguage.EN to "Forecasts are model-based and do not replace measured oie data or medical advice."
         ),
         "forecast.risk.none" to mapOf(AppLanguage.ET to "Puudub", AppLanguage.EN to "None"),
         "forecast.risk.low" to mapOf(AppLanguage.ET to "Madal", AppLanguage.EN to "Low"),
@@ -71,7 +105,30 @@ object AppStrings {
         "forecast.risk.very_high" to mapOf(AppLanguage.ET to "Väga kõrge", AppLanguage.EN to "Very high"),
         "forecast.risk.unknown" to mapOf(AppLanguage.ET to "Teadmata", AppLanguage.EN to "Unknown"),
         "forecast.concentration" to mapOf(AppLanguage.ET to "Kontsentratsioon", AppLanguage.EN to "Concentration"),
+        "forecast.trend" to mapOf(AppLanguage.ET to "Trend", AppLanguage.EN to "Trend"),
+        "forecast.value.unavailable" to mapOf(AppLanguage.ET to "Pole saadaval", AppLanguage.EN to "Unavailable"),
         "forecast.predicted" to mapOf(AppLanguage.ET to "prognoositud", AppLanguage.EN to "forecast"),
+        "forecast.species.alder" to mapOf(AppLanguage.ET to "Lepp", AppLanguage.EN to "Alder"),
+        "forecast.species.hazel" to mapOf(AppLanguage.ET to "Sarapuu", AppLanguage.EN to "Hazel"),
+        "forecast.species.birch" to mapOf(AppLanguage.ET to "Kask", AppLanguage.EN to "Birch"),
+        "forecast.species.grass" to mapOf(AppLanguage.ET to "Kõrrelised", AppLanguage.EN to "Grass"),
+        "forecast.species.mugwort" to mapOf(AppLanguage.ET to "Puju", AppLanguage.EN to "Mugwort"),
+        "forecast.species.detailTitle" to mapOf(AppLanguage.ET to "Liigi prognoosi detailid", AppLanguage.EN to "Species forecast details"),
+        "forecast.species.closeDetail" to mapOf(AppLanguage.ET to "Sulge prognoosi detailid", AppLanguage.EN to "Close forecast details"),
+        "forecast.species.unknownRisk" to mapOf(AppLanguage.ET to "Risk teadmata", AppLanguage.EN to "Risk unknown"),
+        "forecast.species.concentrationUnavailable" to mapOf(AppLanguage.ET to "Kontsentratsioon pole saadaval", AppLanguage.EN to "Concentration unavailable"),
+        "forecast.species.trendUnavailable" to mapOf(AppLanguage.ET to "Trend pole saadaval", AppLanguage.EN to "Trend unavailable"),
+        "forecast.accessibility.source" to mapOf(AppLanguage.ET to "Prognoosi allikas", AppLanguage.EN to "Forecast source"),
+        "forecast.accessibility.freshness" to mapOf(AppLanguage.ET to "Prognoosi värskus", AppLanguage.EN to "Forecast freshness"),
+        "forecast.accessibility.severity" to mapOf(AppLanguage.ET to "Prognoositud riskitase", AppLanguage.EN to "Forecast risk level"),
+        "forecast.accessibility.openDetail" to mapOf(AppLanguage.ET to "Ava liigi prognoosi detailid", AppLanguage.EN to "Open species forecast details"),
+        "forecast.accessibility.closeDetail" to mapOf(AppLanguage.ET to "Sulge liigi prognoosi detailid", AppLanguage.EN to "Close species forecast details"),
+        "forecast.accessibility.stale" to mapOf(AppLanguage.ET to "Aegunud prognoos", AppLanguage.EN to "Stale forecast"),
+        "forecast.accessibility.partial" to mapOf(AppLanguage.ET to "Osaline prognoos", AppLanguage.EN to "Partial forecast"),
+        "forecast.accessibility.unavailable" to mapOf(AppLanguage.ET to "Prognoos pole saadaval", AppLanguage.EN to "Forecast unavailable"),
+        "forecast.accessibility.locationSelector" to mapOf(AppLanguage.ET to "Prognoosi linna valik", AppLanguage.EN to "Forecast city selector"),
+        "forecast.accessibility.daySelector" to mapOf(AppLanguage.ET to "Prognoosi päeva valik", AppLanguage.EN to "Forecast day selector"),
+        "forecast.accessibility.modelNote" to mapOf(AppLanguage.ET to "Mudelandmetel põhinev prognoos", AppLanguage.EN to "Model-based forecast"),
 
         "tab.trends"   to mapOf(AppLanguage.ET to "Trendid",   AppLanguage.EN to "Trends"),
         "tab.values"   to mapOf(AppLanguage.ET to "Väärtused", AppLanguage.EN to "Values"),

@@ -1,9 +1,11 @@
 import type {
-  ForecastImportWriter,
+  ForecastCoverageStatus,
+  ForecastSnapshotWriter,
   OpenMeteoAirQualityResponse,
   OpenMeteoLocationResponse,
   OieForecastDayDocument,
   OieForecastSnapshotDocument,
+  OieForecastSpeciesDisposition,
   OieForecastSpeciesDocument
 } from "./forecastTypes.ts";
 import {
@@ -16,39 +18,64 @@ import {
 import { addHoursIso, dateAfterLocalDate, tallinnLocalTimestampToUtcIso } from "./time.ts";
 
 const DISCLAIMER_ET =
-  "Prognoosi õietolmuväärtused on Open-Meteo/CAMS mudelipõhised hinnangud ja võivad erineda mõõdetud kohalikest õietolmuandmetest. Kasuta neid juhisena, mitte meditsiinilise nõuna.";
+  "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.";
 
 const DISCLAIMER_EN =
-  "Forecast oie values are model-based estimates from Open-Meteo/CAMS and may differ from measured local oie counts. Use them as guidance, not medical advice.";
+  "Forecasts are model-based and do not replace measured oie data or medical advice.";
 
-const CAMS_ATTRIBUTION =
-  "Contains modified Open-Meteo air-quality forecast data based on CAMS European air-quality forecasts.";
+export interface ForecastNormalizationResult {
+  snapshots: OieForecastSnapshotDocument[];
+  failedLocations: string[];
+  failedSpecies: string[];
+}
 
 export function normalizeOpenMeteoForecasts(
   response: OpenMeteoAirQualityResponse,
   nowIso: string,
-  locations: ForecastLocationConfig[] = MVP_FORECAST_LOCATIONS
+  locations: ForecastLocationConfig[] = MVP_FORECAST_LOCATIONS,
+  runId: string = buildRunId(nowIso)
 ): OieForecastSnapshotDocument[] {
+  return normalizeOpenMeteoForecastRun(response, nowIso, locations, runId).snapshots;
+}
+
+export function normalizeOpenMeteoForecastRun(
+  response: OpenMeteoAirQualityResponse,
+  nowIso: string,
+  locations: ForecastLocationConfig[] = MVP_FORECAST_LOCATIONS,
+  runId: string = buildRunId(nowIso)
+): ForecastNormalizationResult {
   const locationResponses = Array.isArray(response) ? response : [response];
+  const snapshots: OieForecastSnapshotDocument[] = [];
+  const failedLocations: string[] = [];
 
-  if (locationResponses.length !== locations.length) {
-    throw new Error("partial_location_failure");
-  }
-
-  return locations.flatMap((location, index) => {
+  for (const [index, location] of locations.entries()) {
     const locationResponse = locationResponses[index];
     if (!locationResponse) {
-      return [];
+      failedLocations.push(location.locationId);
+      continue;
     }
 
-    return [buildSnapshotForLocation(location, locationResponse, nowIso)];
-  });
+    try {
+      snapshots.push(buildSnapshotForLocation(location, locationResponse, nowIso, runId));
+    } catch {
+      failedLocations.push(location.locationId);
+    }
+  }
+
+  const decoratedSnapshots = snapshots.map((snapshot) => withFailedLocations(snapshot, failedLocations));
+
+  return {
+    snapshots: decoratedSnapshots,
+    failedLocations,
+    failedSpecies: Array.from(new Set(decoratedSnapshots.flatMap((snapshot) => snapshot.failedSpecies))).sort()
+  };
 }
 
 export function buildSnapshotForLocation(
   location: ForecastLocationConfig,
   response: OpenMeteoLocationResponse,
-  nowIso: string
+  nowIso: string,
+  runId: string = buildRunId(nowIso)
 ): OieForecastSnapshotDocument {
   const time = readHourlyTime(response);
   const dates = Array.from(new Set(time.map((timestamp) => timestamp.slice(0, 10)))).sort();
@@ -56,11 +83,13 @@ export function buildSnapshotForLocation(
   const fallbackNow = nowIso;
   const validFrom = days[0]?.validFrom ?? fallbackNow;
   const validTo = days[days.length - 1]?.validTo ?? fallbackNow;
+  const coverage = buildCoverage(days, []);
 
   return {
     schemaVersion: 1,
     source: OPEN_METEO_SOURCE_CONFIG.sourceLabel,
     sourceId: OPEN_METEO_SOURCE_CONFIG.sourceId,
+    runId,
     modelRunAt: nowIso,
     generatedAt: nowIso,
     updatedAt: nowIso,
@@ -83,29 +112,24 @@ export function buildSnapshotForLocation(
       mappedStationId: location.mappedStationId
     },
     days,
+    coverageStatus: coverage.coverageStatus,
+    partial: coverage.partial,
+    speciesDispositions: coverage.speciesDispositions,
+    missingSpecies: coverage.missingSpecies,
+    failedSpecies: coverage.failedSpecies,
+    failedLocations: coverage.failedLocations,
     aggregationMethod: OPEN_METEO_SOURCE_CONFIG.aggregationMethod,
     thresholdVersion: OPEN_METEO_SOURCE_CONFIG.thresholdVersion,
     disclaimer: {
       et: DISCLAIMER_ET,
       en: DISCLAIMER_EN
-    },
-    sourceMetadata: {
-      provider: OPEN_METEO_SOURCE_CONFIG.provider,
-      upstreamProvider: OPEN_METEO_SOURCE_CONFIG.upstreamProvider,
-      modelFamily: OPEN_METEO_SOURCE_CONFIG.modelFamily,
-      domain: OPEN_METEO_SOURCE_CONFIG.domain,
-      temporalResolution: "hourly",
-      timezone: OPEN_METEO_SOURCE_CONFIG.timezone,
-      forecastDays: OPEN_METEO_SOURCE_CONFIG.forecastDays,
-      attribution: CAMS_ATTRIBUTION,
-      silamImageImportStatus: "blocked"
     }
   };
 }
 
 export async function writeForecastSnapshots(
   snapshots: OieForecastSnapshotDocument[],
-  writer: ForecastImportWriter
+  writer: ForecastSnapshotWriter
 ): Promise<void> {
   await Promise.all(
     snapshots.map((snapshot) => writer.writeLatestSnapshot(snapshot.location.locationId, snapshot))
@@ -138,17 +162,21 @@ function buildSpecies(
   indices: number[],
   expectedLength: number
 ): OieForecastSpeciesDocument {
+  if (species.visibility === "hidden") {
+    return unavailableSpecies(species, "hidden_by_default", "hidden");
+  }
+
   if (!species.isSupported || species.sourceVariable == null) {
-    return unavailableSpecies(species, null, species.unavailableReason ?? "source_variable_not_supported");
+    return unavailableSpecies(species, species.unavailableReason ?? "source_variable_not_supported", "unavailable");
   }
 
   const rawValues = response.hourly?.[species.sourceVariable];
   if (!Array.isArray(rawValues)) {
-    return unavailableSpecies(species, species.sourceVariable, "missing_source_variable");
+    return unavailableSpecies(species, "missing_source_variable", "unknown");
   }
 
   if (rawValues.length !== expectedLength) {
-    return unavailableSpecies(species, species.sourceVariable, "species_array_length_mismatch");
+    return unavailableSpecies(species, "species_array_length_mismatch", "unknown");
   }
 
   const numericValues = indices
@@ -156,7 +184,7 @@ function buildSpecies(
     .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
 
   if (numericValues.length === 0) {
-    return unavailableSpecies(species, species.sourceVariable, "null_only_day");
+    return unavailableSpecies(species, "null_only_day", "unknown");
   }
 
   const dailyMax = Math.max(...numericValues);
@@ -172,16 +200,16 @@ function buildSpecies(
     trend: null,
     quality: "MODEL_FORECAST",
     isAvailable: true,
+    disposition: "available",
     visibility: species.visibility,
-    forecastLabel: "prognoositud",
-    sourceVariable: species.sourceVariable
+    forecastLabel: "prognoositud"
   };
 }
 
 function unavailableSpecies(
   species: ForecastSpeciesConfig,
-  sourceVariable: string | null,
-  unavailableReason: string
+  unavailableReason: string,
+  disposition: OieForecastSpeciesDisposition
 ): OieForecastSpeciesDocument {
   return {
     speciesKey: species.speciesKey,
@@ -194,9 +222,9 @@ function unavailableSpecies(
     trend: null,
     quality: "UNKNOWN",
     isAvailable: false,
+    disposition,
     visibility: species.visibility,
     forecastLabel: "prognoositud",
-    sourceVariable,
     unavailableReason
   };
 }
@@ -224,4 +252,75 @@ function readHourlyTime(response: OpenMeteoLocationResponse): string[] {
 
 function speciesSortOrder(speciesKey: string): number {
   return FORECAST_SPECIES.find((species) => species.speciesKey === speciesKey)?.sortOrder ?? 999;
+}
+
+function buildCoverage(days: OieForecastDayDocument[], failedLocations: string[]) {
+  const speciesDispositions: Record<string, OieForecastSpeciesDisposition> = {};
+
+  for (const species of FORECAST_SPECIES) {
+    const dispositions = days.flatMap((day) =>
+      day.species
+        .filter((entry) => entry.speciesKey === species.speciesKey)
+        .map((entry) => entry.disposition)
+    );
+    speciesDispositions[species.speciesKey] = mostSevereDisposition(species.visibility, dispositions);
+  }
+
+  const visibleSpecies = FORECAST_SPECIES.filter((species) => species.visibility === "visible");
+  const missingSpecies = visibleSpecies
+    .filter((species) => speciesDispositions[species.speciesKey] !== "available")
+    .map((species) => species.speciesKey);
+  const failedSpecies = visibleSpecies
+    .filter((species) => speciesDispositions[species.speciesKey] === "unknown")
+    .map((species) => species.speciesKey);
+  const hasAvailableVisibleSpecies = visibleSpecies.some(
+    (species) => speciesDispositions[species.speciesKey] === "available"
+  );
+  const partial = missingSpecies.length > 0 || failedSpecies.length > 0 || failedLocations.length > 0;
+  const coverageStatus: ForecastCoverageStatus = hasAvailableVisibleSpecies
+    ? partial
+      ? "partial"
+      : "complete"
+    : "unavailable";
+
+  return {
+    coverageStatus,
+    partial: partial || coverageStatus !== "complete",
+    speciesDispositions,
+    missingSpecies,
+    failedSpecies,
+    failedLocations
+  };
+}
+
+function mostSevereDisposition(
+  visibility: ForecastSpeciesConfig["visibility"],
+  dispositions: OieForecastSpeciesDisposition[]
+): OieForecastSpeciesDisposition {
+  if (visibility === "hidden") return "hidden";
+  if (dispositions.includes("available")) return "available";
+  if (dispositions.includes("unknown")) return "unknown";
+  if (dispositions.includes("unavailable")) return "unavailable";
+  return "unknown";
+}
+
+function withFailedLocations(
+  snapshot: OieForecastSnapshotDocument,
+  failedLocations: string[]
+): OieForecastSnapshotDocument {
+  if (failedLocations.length === 0) return snapshot;
+  const coverage = buildCoverage(snapshot.days, failedLocations);
+  return {
+    ...snapshot,
+    coverageStatus: coverage.coverageStatus,
+    partial: coverage.partial,
+    speciesDispositions: coverage.speciesDispositions,
+    missingSpecies: coverage.missingSpecies,
+    failedSpecies: coverage.failedSpecies,
+    failedLocations: coverage.failedLocations
+  };
+}
+
+export function buildRunId(nowIso: string): string {
+  return `forecast-${nowIso.replace(/[^0-9A-Za-z]/g, "").slice(0, 15)}`;
 }

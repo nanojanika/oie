@@ -6,6 +6,7 @@ data class OieForecastSnapshot(
     val locationId: String,
     val locationName: String,
     val source: String,
+    val runId: String?,
     val modelRunAt: String?,
     val generatedAt: String?,
     val updatedAt: String?,
@@ -20,6 +21,12 @@ data class OieForecastSnapshot(
     val thresholdVersion: String?,
     val disclaimerEt: String?,
     val disclaimerEn: String?,
+    val coverageStatus: String?,
+    val partial: Boolean,
+    val speciesDispositions: Map<String, String>,
+    val missingSpecies: List<String>,
+    val failedSpecies: List<String>,
+    val failedLocations: List<String>,
     val days: List<OieForecastDay>
 )
 
@@ -40,8 +47,8 @@ data class OieForecastSpecies(
     val trend: String?,
     val quality: String?,
     val isAvailable: Boolean,
+    val disposition: String?,
     val visibility: String,
     val forecastLabel: String?,
-    val sourceVariable: String? = null,
     val unavailableReason: String? = null
 )

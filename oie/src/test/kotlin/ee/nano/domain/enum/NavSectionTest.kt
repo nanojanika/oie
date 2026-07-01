@@ -8,7 +8,7 @@ class NavSectionTest {
 
     @Test
     fun `forecast nav label is localized`() {
-        assertEquals("Prognoos", NavSection.OIE_FORECAST.label(AppLanguage.ET))
+        assertEquals("Õietolmu prognoos", NavSection.OIE_FORECAST.label(AppLanguage.ET))
         assertEquals("Forecast", NavSection.OIE_FORECAST.label(AppLanguage.EN))
     }
 
