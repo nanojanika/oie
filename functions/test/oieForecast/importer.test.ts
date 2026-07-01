@@ -131,6 +131,71 @@ test("partial location failure writes successful snapshots and preserves failed 
   assert.equal(writer.documents.get("tartu")?.coverageStatus, "unavailable");
 });
 
+test("missing species writes partial snapshots without deleting useful species values", async () => {
+  const writer = new MemoryForecastWriter();
+
+  const result = await runOieForecastImport({
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      async json() {
+        return [
+          responseFor(1, ["grass_oie"]),
+          responseFor(2, ["grass_oie"]),
+          responseFor(3, ["grass_oie"]),
+          responseFor(4, ["grass_oie"]),
+          responseFor(5, ["grass_oie"])
+        ];
+      }
+    } as Response),
+    writer,
+    logger: new MemoryLogger(),
+    now: () => new Date(nowIso)
+  });
+
+  const tallinn = writer.documents.get("tallinn");
+  assert(tallinn);
+  const birch = tallinn.days[0].species.find((species) => species.speciesKey === "BIRCH");
+  const grass = tallinn.days[0].species.find((species) => species.speciesKey === "GRASS");
+
+  assert.equal(result.status, "partial");
+  assert.deepEqual(result.failedSpecies, ["GRASS"]);
+  assert.equal(result.writeCount, 5);
+  assert.equal(tallinn.coverageStatus, "partial");
+  assert.equal(birch?.value, 2);
+  assert.equal(grass?.severity, "UNKNOWN");
+  assert.equal(grass?.disposition, "unknown");
+});
+
+test("unparsable species values are preserved as UNKNOWN without deleting snapshot", async () => {
+  const writer = new MemoryForecastWriter();
+
+  const result = await runOieForecastImport({
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      async json() {
+        const response = responseFor(1);
+        response.hourly.birch_oie = ["bad", null] as unknown as number[];
+        return [response, responseFor(2), responseFor(3), responseFor(4), responseFor(5)];
+      }
+    } as Response),
+    writer,
+    logger: new MemoryLogger(),
+    now: () => new Date(nowIso)
+  });
+
+  const tallinn = writer.documents.get("tallinn");
+  assert(tallinn);
+  const birch = tallinn.days[0].species.find((species) => species.speciesKey === "BIRCH");
+
+  assert.equal(result.status, "partial");
+  assert(tallinn.failedSpecies.includes("BIRCH"));
+  assert.equal(birch?.severity, "UNKNOWN");
+  assert.equal(birch?.isAvailable, false);
+  assert.equal(writer.documents.get("tartu")?.location.locationId, "tartu");
+});
+
 test("structured logs include observability fields and omit raw source details", async () => {
   const writer = new MemoryForecastWriter();
   const logger = new MemoryLogger();
@@ -201,17 +266,25 @@ class MemoryLogger implements ForecastImportLogger {
   }
 }
 
-function responseFor(seed: number) {
+function responseFor(seed: number, omitVariables: string[] = []) {
   const values = [seed, seed + 1];
+  const hourly: Record<string, unknown> = {
+    time: ["2026-06-22T00:00", "2026-06-22T01:00"],
+    alder_oie: values,
+    birch_oie: values,
+    grass_oie: values,
+    mugwort_oie: values,
+    olive_oie: values,
+    ragweed_oie: values
+  };
+
+  for (const variable of omitVariables) {
+    delete hourly[variable];
+  }
+
   return {
     hourly: {
-      time: ["2026-06-22T00:00", "2026-06-22T01:00"],
-      alder_oie: values,
-      birch_oie: values,
-      grass_oie: values,
-      mugwort_oie: values,
-      olive_oie: values,
-      ragweed_oie: values
+      ...hourly
     },
     hourly_units: {
       alder_oie: "Grains/m³",

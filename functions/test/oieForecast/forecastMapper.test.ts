@@ -77,6 +77,34 @@ test("buildSnapshotForLocation aggregates hourly values to daily maximum by Tall
   assert.equal(snapshot.coverageStatus, "partial");
 });
 
+test("forecast threshold bands preserve the approved MVP severity table", () => {
+  const cases: Array<[number, string]> = [
+    [0, "NONE"],
+    [0.1, "LOW"],
+    [10, "LOW"],
+    [10.1, "MODERATE"],
+    [30, "MODERATE"],
+    [30.1, "HIGH"],
+    [100, "HIGH"],
+    [100.1, "VERY_HIGH"]
+  ];
+
+  for (const [value, expectedSeverity] of cases) {
+    const snapshot = buildSnapshotForLocation(
+      MVP_FORECAST_LOCATIONS[0],
+      responseFor({ birch_oie: [value, value, value, value] }),
+      nowIso
+    );
+
+    assert.equal(snapshot.thresholdVersion, "oie-oie-severity-2026-06");
+    assert.equal(snapshot.aggregationMethod, "daily_max");
+    assert.equal(
+      snapshot.days[0].species.find((species) => species.speciesKey === "BIRCH")?.severity,
+      expectedSeverity
+    );
+  }
+});
+
 test("missing source variable maps species to UNKNOWN unavailable", () => {
   const snapshot = buildSnapshotForLocation(
     MVP_FORECAST_LOCATIONS[0],
@@ -111,6 +139,19 @@ test("null-only day maps to UNKNOWN unavailable while mixed null values keep num
   assert.equal(alder?.disposition, "unknown");
   assert.equal(birch?.isAvailable, true);
   assert.equal(birch?.value, 8);
+});
+
+test("unparsable source values map to UNKNOWN and never measured NONE", () => {
+  const response = responseFor({}) as unknown as OpenMeteoLocationResponse;
+  response.hourly.birch_oie = ["not-a-number", null, Number.NaN, undefined];
+
+  const snapshot = buildSnapshotForLocation(MVP_FORECAST_LOCATIONS[0], response, nowIso);
+  const birch = snapshot.days[0].species.find((species) => species.speciesKey === "BIRCH");
+
+  assert.equal(birch?.isAvailable, false);
+  assert.equal(birch?.severity, "UNKNOWN");
+  assert.equal(birch?.disposition, "unknown");
+  assert.notEqual(birch?.severity, "NONE");
 });
 
 test("hidden species are kept out of default available forecast rows", () => {

@@ -52,6 +52,37 @@ class OieForecastFirestoreMappersTest {
     }
 
     @Test
+    fun `numeric forecast concentration maps to MVP threshold bands`() {
+        val values = listOf(
+            0.0 to OieForecastRiskLevel.NONE,
+            0.1 to OieForecastRiskLevel.LOW,
+            10.0 to OieForecastRiskLevel.LOW,
+            10.1 to OieForecastRiskLevel.MODERATE,
+            30.0 to OieForecastRiskLevel.MODERATE,
+            30.1 to OieForecastRiskLevel.HIGH,
+            100.0 to OieForecastRiskLevel.HIGH,
+            100.1 to OieForecastRiskLevel.VERY_HIGH
+        )
+
+        values.forEach { (value, expected) ->
+            assertEquals(expected, OieForecastRiskLevel.fromConcentration(value))
+        }
+    }
+
+    @Test
+    fun `forecast snapshot preserves daily max threshold metadata and disclaimer`() {
+        val snapshot = forecastMap(days = listOf(forecastDay("2026-06-21")))
+            .toOieForecastSnapshot("tallinn")
+
+        assertEquals("daily_max", snapshot!!.aggregationMethod)
+        assertEquals("oie-oie-severity-2026-06", snapshot.thresholdVersion)
+        assertEquals(
+            "Forecasts are model-based and do not replace measured oie data or medical advice.",
+            snapshot.disclaimerEn
+        )
+    }
+
+    @Test
     fun `unsupported hazel remains visible but unavailable`() {
         val snapshot = forecastMap(
             days = listOf(
@@ -134,7 +165,11 @@ class OieForecastFirestoreMappersTest {
         "failedSpecies" to emptyList<String>(),
         "failedLocations" to emptyList<String>(),
         "aggregationMethod" to "daily_max",
-        "thresholdVersion" to "oie-oie-severity-2026-06"
+        "thresholdVersion" to "oie-oie-severity-2026-06",
+        "disclaimer" to mapOf(
+            "et" to "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
+            "en" to "Forecasts are model-based and do not replace measured oie data or medical advice."
+        )
     )
 
     private fun forecastDay(

@@ -104,16 +104,66 @@ class OieForecastViewModelTest {
     @Test
     fun `forecast load calls forecast repository only`() = runBlocking {
         val repository = FakeForecastRepository(snapshot = forecastSnapshot())
+        val profileRepository = FakeProfileRepository()
         val viewModel = OieForecastViewModel(
             repository = repository,
-            profileRepository = FakeProfileRepository(),
+            profileRepository = profileRepository,
             nowIsoUtc = { "2026-06-21T09:00:00Z" }
         )
 
         viewModel.loadLatestForecast()
 
         assertEquals(1, repository.calls)
+        assertEquals(0, profileRepository.stationWrites)
         assertTrue(viewModel.uiState.value is OieForecastUiState.Content)
+    }
+
+    @Test
+    fun `forecast location and day changes do not write measured station preferences`() = runBlocking {
+        val profileRepository = FakeProfileRepository(OieStation.TALLINN)
+        val repository = FakeForecastRepository(
+            snapshotsByLocation = mapOf(
+                "tallinn" to forecastSnapshot(locationId = "tallinn", locationName = "Tallinn"),
+                "tartu" to forecastSnapshot(
+                    locationId = "tartu",
+                    locationName = "Tartu",
+                    days = listOf(forecastDay("2026-06-21"), forecastDay("2026-06-22"))
+                )
+            )
+        )
+        val viewModel = OieForecastViewModel(
+            repository = repository,
+            profileRepository = profileRepository,
+            nowIsoUtc = { "2026-06-21T09:00:00Z" }
+        )
+
+        viewModel.loadLatestForecast()
+        viewModel.loadLatestForecast(OieForecastLocation.TARTU.locationId)
+        viewModel.selectDay("2026-06-22")
+
+        assertEquals(listOf("tallinn", "tartu"), repository.requestedLocationIds)
+        assertEquals(0, profileRepository.stationWrites)
+        assertEquals(OieStation.TALLINN, profileRepository.getSelectedStation())
+    }
+
+    @Test
+    fun `stale forecast inside display window remains content with stale metadata`() = runBlocking {
+        val viewModel = OieForecastViewModel(
+            repository = FakeForecastRepository(
+                snapshot = forecastSnapshot(
+                    isStale = true,
+                    dayValidTo = "2026-06-22T00:00:00Z"
+                )
+            ),
+            profileRepository = FakeProfileRepository(),
+            nowIsoUtc = { "2026-06-21T09:00:00Z" }
+        )
+
+        viewModel.loadLatestForecast()
+
+        val state = viewModel.uiState.value
+        assertTrue(state is OieForecastUiState.Content)
+        assertEquals(true, (state as OieForecastUiState.Content).snapshot.isStale)
     }
 
     @Test
@@ -232,12 +282,17 @@ class OieForecastViewModelTest {
     private class FakeProfileRepository(
         private val station: OieStation = OieStation.TALLINN
     ) : IUserProfileRepository {
+        var stationWrites: Int = 0
+            private set
+
         override fun get(): UserProfile = UserProfile(selectedStation = station.id)
         override fun save(profile: UserProfile) = Unit
         override fun getLanguage(): AppLanguage = AppLanguage.ET
         override fun setLanguage(lang: AppLanguage) = Unit
         override fun getSelectedStation(): OieStation = station
-        override fun setSelectedStation(stationId: Int) = Unit
+        override fun setSelectedStation(stationId: Int) {
+            stationWrites += 1
+        }
         override fun isSetupComplete(): Boolean = true
         override fun isGuestSession(): Boolean = false
         override fun setFirebaseUid(uid: String) = Unit
