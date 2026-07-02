@@ -59,13 +59,9 @@ service cloud.firestore {
       allow write: if isSignedIn() && isLinkedParent(childUid);
     }
 
-    match /oieForecasts {
+    match /oieForecasts/{locationId} {
       allow read: if true;
       allow write: if false;
-      match /{allPaths=**} {
-        allow read: if true;
-        allow write: if false;
-      }
     }
 
     match /oieForecastCatalog/{document=**} {
