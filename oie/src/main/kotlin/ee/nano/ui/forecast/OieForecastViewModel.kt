@@ -107,7 +107,7 @@ class OieForecastViewModel(
             val snapshot = repository.getLatestForecast(selectedLocation.locationId)
             _uiState.value = snapshot.toUiState(selectedLocation)
         } catch (e: Exception) {
-            android.util.Log.e("OieForecast", "Load failed for ${selectedLocation.locationId}", e)
+            logForecastLoadFailure(selectedLocation.locationId, e)
             _uiState.value = OieForecastUiState.Error(selectedLocation, locations)
         }
     }
@@ -176,3 +176,10 @@ private fun currentIsoUtc(): String =
     SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
         timeZone = TimeZone.getTimeZone("UTC")
     }.format(Date())
+
+private fun logForecastLoadFailure(locationId: String, error: Exception) {
+    try {
+        android.util.Log.e("OieForecast", "Load failed for $locationId", error)
+    } catch (_: RuntimeException) {
+    }
+}
