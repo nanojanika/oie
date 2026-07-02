@@ -106,7 +106,8 @@ class OieForecastViewModel(
         try {
             val snapshot = repository.getLatestForecast(selectedLocation.locationId)
             _uiState.value = snapshot.toUiState(selectedLocation)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.e("OieForecast", "Load failed for ${selectedLocation.locationId}", e)
             _uiState.value = OieForecastUiState.Error(selectedLocation, locations)
         }
     }
