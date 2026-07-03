@@ -7,7 +7,6 @@ import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.UserProfile
-import ee.nano.sync.AuthViewModel
 import ee.nano.sync.ChildLinkPreview
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.SymptomMarkX
@@ -50,7 +49,6 @@ import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -83,14 +81,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-internal const val GOOGLE_WEB_CLIENT_ID =
-    "000000000000-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com"
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsSectionContent(
     syncViewModel:       SyncViewModel,
-    authViewModel:       AuthViewModel? = null,
     onEditProfile:       () -> Unit,
     onLanguageChanged:   ((AppLanguage) -> Unit)? = null,
     onDefaultTabChanged: ((String) -> Unit)? = null,
@@ -101,14 +95,12 @@ fun SettingsSectionContent(
     val lang           = LocalAppLanguage.current
     val uriHandler     = LocalUriHandler.current
     val profile        by syncViewModel.activeProfile.collectAsState()
-    val isGuestSession by syncViewModel.isGuestSession.collectAsState()
     val pairingCode    by syncViewModel.pairingCode.collectAsState()
     val linkedChildren    by syncViewModel.linkedChildren.collectAsState()
     val linkedParentsList by syncViewModel.linkedParentsList.collectAsState()
     val dependents        by syncViewModel.dependents.collectAsState()
     val isFirebase     by syncViewModel.isFirebaseAvailable.collectAsState()
     val lastError      by syncViewModel.lastError.collectAsState()
-    val authState = authViewModel?.authState?.collectAsState()?.value
     val coroutineScope = rememberCoroutineScope()
 
     var currentDefaultTab by remember { mutableStateOf(profile.resolvedDefaultTab) }
@@ -118,7 +110,6 @@ fun SettingsSectionContent(
     var linkCodeInput     by remember { mutableStateOf("") }
     var linkingInProgress by remember { mutableStateOf(false) }
     var pendingExistingChildLink by remember { mutableStateOf<ChildLinkPreview?>(null) }
-    var showGuestSignOutDialog by remember { mutableStateOf(false) }
 
     var showAddDependentDialog by remember { mutableStateOf(false) }
     var depNicknameInput       by remember { mutableStateOf("") }
@@ -301,33 +292,6 @@ fun SettingsSectionContent(
         )
     }
 
-    if (showGuestSignOutDialog && authViewModel != null) {
-        AlertDialog(
-            onDismissRequest = { showGuestSignOutDialog = false },
-            title = { Text(AppStrings.get("settings.guest_logout_title", lang)) },
-            text  = { Text(AppStrings.get("settings.guest_logout_body", lang)) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showGuestSignOutDialog = false
-                        authViewModel.clearGoogleCredentials(context)
-                        syncViewModel.signOut()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Text(AppStrings.get("settings.guest_logout_confirm", lang))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showGuestSignOutDialog = false }) {
-                    Text(AppStrings.get("action.cancel", lang))
-                }
-            }
-        )
-    }
-
     Column(modifier = Modifier.fillMaxSize()) {
 
         TopAppBar(
@@ -411,64 +375,13 @@ fun SettingsSectionContent(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.70f)
                             )
-                            if (isGuestSession) {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text  = AppStrings.get("settings.guest_session", lang),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.60f)
-                                )
-                            }
                         }
-                        if (!isGuestSession) {
-                            IconButton(onClick = onEditProfile) {
-                                Icon(
-                                    Icons.Default.Edit,
-                                    contentDescription = AppStrings.get("settings.edit_profile_cd", lang),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (isGuestSession) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape    = MaterialTheme.shapes.medium,
-                    colors   = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment     = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(profile.avatar, fontSize = 28.sp)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text       = profile.nickname.ifBlank { AppStrings.get("settings.google_account", lang) },
-                                style      = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color      = MaterialTheme.colorScheme.onTertiaryContainer
+                        IconButton(onClick = onEditProfile) {
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = AppStrings.get("settings.edit_profile_cd", lang),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
                             )
-                            Text(
-                                text  = AppStrings.get("settings.guest_active_desc", lang),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.75f)
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { showGuestSignOutDialog = true },
-                            colors  = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            )
-                        ) {
-                            Text(AppStrings.get("settings.sign_out", lang))
                         }
                     }
                 }
@@ -791,108 +704,6 @@ fun SettingsSectionContent(
                             dependent = dep,
                             onDelete  = { syncViewModel.deleteDependent(dep.id) }
                         )
-                    }
-                }
-            }
-
-            if (authViewModel != null) {
-                Divider()
-                SectionLabel(AppStrings.get("settings.google_account", lang))
-
-                when {
-                    authState is AuthViewModel.AuthState.SignedIn &&
-                    authState.uid != "offline" -> {
-                        Row(
-                            modifier              = Modifier.fillMaxWidth(),
-                            verticalAlignment     = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column {
-                                Text(
-                                    text  = authState.displayName ?: AppStrings.get("settings.google_account", lang),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    text  = AppStrings.get("settings.signed_in_google", lang),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                                )
-                            }
-                            OutlinedButton(
-                                onClick  = {
-                                    if (isGuestSession) {
-                                        showGuestSignOutDialog = true
-                                    } else {
-                                        authViewModel.clearGoogleCredentials(context)
-                                        authViewModel.unlinkGoogleAccount()
-                                    }
-                                },
-                                colors   = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.error
-                                )
-                            ) { Text(AppStrings.get("settings.sign_out", lang)) }
-                        }
-                    }
-                    authState is AuthViewModel.AuthState.Loading -> {
-                        Button(
-                            onClick  = {},
-                            enabled  = false,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            CircularProgressIndicator(
-                                modifier    = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color       = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(AppStrings.get("settings.signing_in", lang))
-                        }
-                    }
-                    else -> {
-                        if (authState is AuthViewModel.AuthState.Error) {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors   = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.errorContainer
-                                )
-                            ) {
-                                Text(
-                                    text     = (authState as AuthViewModel.AuthState.Error).message,
-                                    style    = MaterialTheme.typography.bodySmall,
-                                    color    = MaterialTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.padding(12.dp)
-                                )
-                            }
-                            Spacer(Modifier.height(8.dp))
-                        }
-                        Text(
-                            text  = AppStrings.get("settings.sign_in_google_desc", lang),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Button(
-                            onClick  = { authViewModel.linkGoogleAccount(context, GOOGLE_WEB_CLIENT_ID) },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled  = isFirebase && authState !is AuthViewModel.AuthState.Loading
-                        ) {
-                            Text(AppStrings.get("settings.sign_in_google", lang))
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text  = AppStrings.get("settings.sign_in_guest_desc", lang),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        OutlinedButton(
-                            onClick  = { authViewModel.signInWithGoogle(context, GOOGLE_WEB_CLIENT_ID) },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled  = isFirebase && authState !is AuthViewModel.AuthState.Loading
-                        ) {
-                            Text(AppStrings.get("settings.sign_in_guest", lang))
-                        }
                     }
                 }
             }

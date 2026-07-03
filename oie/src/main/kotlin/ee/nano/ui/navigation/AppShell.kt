@@ -38,7 +38,6 @@ import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
 import ee.nano.domain.model.UserProfile
 import ee.nano.data.local.UserProfileStore
-import ee.nano.sync.AuthViewModel
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.analysis.CorrelationSectionContent
@@ -63,41 +62,6 @@ fun AppShell(forceOieTab: Boolean = false) {
     val calendarVm:     CalendarViewModel       = koinViewModel()
     val analysisDataVm: AnalysisDataViewModel   = koinViewModel()
     val syncVm:         SyncViewModel           = koinViewModel()
-    val authVm:         AuthViewModel           = koinViewModel()
-
-    val authState      by authVm.authState.collectAsState()
-    val isGuestSession by authVm.isGuestSession.collectAsState()
-
-    LaunchedEffect(authState) {
-        when (val state = authState) {
-            is AuthViewModel.AuthState.SignedIn -> {
-                if (state.uid != "offline") {
-                    if (isGuestSession) {
-                        syncVm.onGuestSignInComplete(state.uid)
-                    } else {
-                        syncVm.onGoogleSignInComplete(state.uid)
-                    }
-                }
-            }
-            is AuthViewModel.AuthState.RestoringSession -> {
-                syncVm.signOutAndRestoreSession()
-                authVm.finalizeSignOut()
-            }
-            else -> {}
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        syncVm.authSignOutRequest.collect {
-            authVm.onSignOutCompleted()
-        }
-    }
-
-    LaunchedEffect(isGuestSession) {
-        oieVm.setGuestMode(isGuestSession)
-        calendarVm.setGuestMode(isGuestSession)
-        analysisDataVm.setGuestMode(isGuestSession)
-    }
 
     LaunchedEffect(Unit) {
         syncVm.monitoredSymptomId.collect { id ->
@@ -232,7 +196,6 @@ fun AppShell(forceOieTab: Boolean = false) {
                         calendarVm          = calendarVm,
                         analysisDataVm      = analysisDataVm,
                         syncVm              = syncVm,
-                        authVm              = authVm,
                         onEditProfile       = { showEditProfile = true },
                         onOpenOieSection = { activeSectionName = NavSection.OIE.name },
                         currentLanguage     = currentLanguage,
@@ -264,7 +227,6 @@ private fun SectionContent(
     calendarVm:          CalendarViewModel,
     analysisDataVm:      AnalysisDataViewModel,
     syncVm:              SyncViewModel,
-    authVm:              AuthViewModel,
     onEditProfile:       () -> Unit,
     onOpenOieSection: () -> Unit,
     currentLanguage:     AppLanguage,
@@ -287,7 +249,6 @@ private fun SectionContent(
             val allSymptoms by calendarVm.allSymptoms.collectAsState()
             SettingsSectionContent(
                 syncViewModel       = syncVm,
-                authViewModel       = authVm,
                 onEditProfile       = onEditProfile,
                 onLanguageChanged   = onLanguageChanged,
                 onDefaultTabChanged = onDefaultTabChanged,
