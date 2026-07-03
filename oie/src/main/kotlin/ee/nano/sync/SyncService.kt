@@ -107,7 +107,7 @@ class SyncService(
     private val _remoteProfile = MutableStateFlow<UserProfile?>(null)
     val remoteProfile: StateFlow<UserProfile?> = _remoteProfile
 
-    private val _isGuestSession = MutableStateFlow(profileStore.isGuestSession())
+    private val _isGuestSession = MutableStateFlow(false)
     val isGuestSession: StateFlow<Boolean> = _isGuestSession
 
     private var auth: FirebaseAuth? = null
@@ -125,6 +125,7 @@ class SyncService(
 
     private fun tryInit() {
         try {
+            val hadLegacyGuestSession = profileStore.neutralizeLegacyGuestSession()
             auth = FirebaseAuth.getInstance()
             db   = FirebaseFirestore.getInstance()
             _isAvailable.value = true
@@ -132,8 +133,9 @@ class SyncService(
             if (currentUser != null) {
                 scope.launch {
                     try {
-                        if (profileStore.isGuestSession() && currentUser.isAnonymous == false) {
-                            onGuestSignedIn(currentUser.uid)
+                        if (hadLegacyGuestSession && currentUser.isAnonymous == false) {
+                            auth?.signOut()
+                            signInAnonymously()
                         } else {
                             onSignedIn(currentUser.uid)
                         }

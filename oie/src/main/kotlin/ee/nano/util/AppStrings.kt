@@ -298,8 +298,8 @@ object AppStrings {
         "settings.no_children"       to mapOf(AppLanguage.ET to "Ühtegi last pole veel seotud.", AppLanguage.EN to "No children linked yet."),
         "settings.managed_persons"   to mapOf(AppLanguage.ET to "Hallatavad isikud",     AppLanguage.EN to "Managed persons"),
         "settings.managed_persons_desc" to mapOf(
-            AppLanguage.ET to "Lisa isikuid, kelle sümptomeid haldad ise (nt. vanem pereliige ilma nutitelefonita). Neil ei pea olema rakendust.",
-            AppLanguage.EN to "Add persons whose symptoms you manage (e.g. an older family member without a smartphone). They don't need the app."
+            AppLanguage.ET to "Lisa isikuid, kelle sümptomite andmeid hallatakse kohalikult selles seadmes (nt. vanem pereliige ilma nutitelefonita). Neil ei pea olema rakendust.",
+            AppLanguage.EN to "Add persons whose symptom data is managed locally on this device (e.g. an older family member without a smartphone). They don't need the app."
         ),
         "settings.add_person"        to mapOf(AppLanguage.ET to "Lisa isik",             AppLanguage.EN to "Add person"),
         "settings.no_managed"        to mapOf(AppLanguage.ET to "Ühtegi hallatavat isikut pole lisatud.", AppLanguage.EN to "No managed persons added."),
