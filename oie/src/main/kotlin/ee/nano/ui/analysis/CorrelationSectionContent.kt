@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis
 
 import ee.nano.sync.SyncViewModel
+import ee.nano.domain.model.AllergenEvent
 import ee.nano.ui.common.SharedContextSummary
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
@@ -65,9 +66,19 @@ fun CorrelationSectionContent(
         val childrenMedEntries     by syncViewModel.childrenMedicationEntries.collectAsState()
         val childrenMedRecords     by syncViewModel.childrenMedicationRecords.collectAsState()
         val remoteOwnDiaryEntries  by syncViewModel.remoteOwnDiaryEntries.collectAsState()
+        val remoteOwnDiaryDetails  by syncViewModel.remoteOwnDiaryDetails.collectAsState()
+        val childrenDiaryDetails   by syncViewModel.childrenDiaryDetails.collectAsState()
 
         val childMarks       = selectedChildUids.flatMap { uid -> childrenSymptomMarks[uid] ?: emptyList() }
         val childDataEntries = selectedChildUids.flatMap { uid -> childrenDiaryEntries[uid] ?: emptyList() }
+        val childAllergensByDate = selectedChildUids
+            .flatMap { uid -> childrenDiaryDetails[uid] ?: emptyList() }
+            .flatMap { detail ->
+                detail.allergens.map { allergen ->
+                    detail.entry.date to AllergenEvent(allergen.name, allergen.severity)
+                }
+            }
+            .groupBy({ it.first }, { it.second })
         val depMarks         = selectedDependentIds.flatMap { id -> dependentSymptomMarks[id] ?: emptyList() }
         val allExternalMarks = childMarks + depMarks
 
@@ -75,12 +86,28 @@ fun CorrelationSectionContent(
             childDataEntries + remoteOwnDiaryEntries
         else
             childDataEntries
+        val ownRemoteAllergensByDate = if (hasLinkedParents || isGuestSession) {
+            remoteOwnDiaryDetails
+                .flatMap { detail ->
+                    detail.allergens.map { allergen ->
+                        detail.entry.date to AllergenEvent(allergen.name, allergen.severity)
+                    }
+                }
+                .groupBy({ it.first }, { it.second })
+        } else {
+            emptyMap()
+        }
 
-        dataViewModel?.setExternalSymptomData(allExternalMarks, effectiveChildDataEntries)
+        dataViewModel?.setExternalSymptomData(allExternalMarks, effectiveChildDataEntries, childAllergensByDate)
         dataViewModel?.setShowOwnData(showOwnData)
 
         if (hasLinkedParents || isGuestSession) {
-            dataViewModel?.setOwnRemoteData(remoteOwnSymptomMarks, remoteOwnMedEntries, remoteOwnMedRecords)
+            dataViewModel?.setOwnRemoteData(
+                remoteOwnSymptomMarks,
+                remoteOwnMedEntries,
+                remoteOwnMedRecords,
+                ownRemoteAllergensByDate
+            )
         }
 
         if (selectedChildUids.isNotEmpty()) {

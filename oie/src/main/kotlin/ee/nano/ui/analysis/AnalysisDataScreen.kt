@@ -764,8 +764,9 @@ private fun DataContentArea(
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         AnalysisLineChart(
                             series                = series,
-                            markedDates           = if (uiState.showSymptoms) uiState.symptomMarkedDates else emptySet(),
+                            markedDates           = if (uiState.showSymptoms) uiState.healthEventsByDate.keys else emptySet(),
                             symptomSeverityByDate = if (uiState.showSymptoms) uiState.symptomSeverityByDate else emptyMap(),
+                            healthEventsByDate    = if (uiState.showSymptoms) uiState.healthEventsByDate else emptyMap(),
                             zoomLevel             = uiState.zoomLevel,
                             showSymptoms          = uiState.showSymptoms,
                             medicationPeriods     = if (uiState.showMedications) uiState.medicationPeriods else emptyList(),
@@ -840,7 +841,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
         val date = m.measured.take(10)
         byDate.getOrPut(date) { mutableMapOf() }[m.indicator] = m.value.toFloatOrNull() ?: 0f
     }
-    val sortedDates = byDate.keys.sorted()
+    val sortedDates = (byDate.keys + uiState.healthEventsByDate.keys).sorted()
 
     val cellFontSize  = (12 * uiState.zoomLevel).coerceIn(10f, 20f).sp
     val cellPadding   = (4  * uiState.zoomLevel).coerceIn(3f, 10f).dp
@@ -927,6 +928,15 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
                             textAlign  = TextAlign.Center
                         )
                     }
+                }
+                if (uiState.showSymptoms) {
+                    StickyCell(
+                        text     = AppStrings.get("csv.allergens_header", lang),
+                        width    = dataCellWidth * 1.5f,
+                        isHeader = true,
+                        fontSize = cellFontSize,
+                        padding  = cellPadding
+                    )
                 }
             }
         }
@@ -1048,6 +1058,21 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
                             color    = if (isMarked) Color(0xFFE53935) else null,
                             fontSize = cellFontSize,
                             padding  = cellPadding
+                        )
+                    }
+                    if (uiState.showSymptoms) {
+                        val allergens = uiState.healthEventsByDate[date]?.allergens.orEmpty()
+                        StickyCell(
+                            text = if (allergens.isEmpty()) {
+                                "–"
+                            } else {
+                                allergens.distinctBy { it.name to it.severity }
+                                    .joinToString("; ") { "${it.name} (${it.severity}/5)" }
+                            },
+                            width = dataCellWidth * 1.5f,
+                            color = if (allergens.isNotEmpty()) MaterialTheme.colorScheme.tertiary else null,
+                            fontSize = cellFontSize,
+                            padding = cellPadding
                         )
                     }
                 }
