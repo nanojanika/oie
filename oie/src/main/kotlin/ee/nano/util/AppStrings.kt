@@ -281,11 +281,10 @@ object AppStrings {
         "settings.setup_btn"         to mapOf(AppLanguage.ET to "Seadista",              AppLanguage.EN to "Set up"),
         "settings.role.parent"       to mapOf(AppLanguage.ET to "Vanem",                 AppLanguage.EN to "Parent"),
         "settings.role.child"        to mapOf(AppLanguage.ET to "Laps",                  AppLanguage.EN to "Child"),
-        "settings.guest_session"     to mapOf(AppLanguage.ET to "Ajutine seanss", AppLanguage.EN to "Temporary session"),
         "settings.edit_profile_cd"   to mapOf(AppLanguage.ET to "Muuda profiili",        AppLanguage.EN to "Edit profile"),
         "settings.firebase_warning"  to mapOf(
-            AppLanguage.ET to "Firebase pole saadaval. Asenda google-services.json oma Firebase projekti seadistusega, et sünkroonimine lubada.",
-            AppLanguage.EN to "Firebase is not available. Replace google-services.json with your Firebase project configuration to enable sync."
+            AppLanguage.ET to "Firebase pole saadaval. Lisa Firebase projekti seadistus, et sünkroonimine lubada.",
+            AppLanguage.EN to "Firebase is not available. Add Firebase project configuration to enable sync."
         ),
         "settings.share_with_parent" to mapOf(AppLanguage.ET to "Jaga vanemaga",         AppLanguage.EN to "Share with parent"),
         "settings.generate_code"     to mapOf(AppLanguage.ET to "Genereeri jagamiskood", AppLanguage.EN to "Generate sharing code"),
@@ -304,39 +303,6 @@ object AppStrings {
         ),
         "settings.add_person"        to mapOf(AppLanguage.ET to "Lisa isik",             AppLanguage.EN to "Add person"),
         "settings.no_managed"        to mapOf(AppLanguage.ET to "Ühtegi hallatavat isikut pole lisatud.", AppLanguage.EN to "No managed persons added."),
-        "settings.google_account"    to mapOf(AppLanguage.ET to "Google konto",          AppLanguage.EN to "Google account"),
-        "settings.signed_in_google"  to mapOf(AppLanguage.ET to "Google'iga sisse logitud", AppLanguage.EN to "Signed in with Google"),
-        "settings.sign_out"          to mapOf(AppLanguage.ET to "Logi välja",            AppLanguage.EN to "Sign out"),
-        "settings.guest_active_desc" to mapOf(
-            AppLanguage.ET to "Kasutad selles seadmes oma Google konto Õie andmeid.",
-            AppLanguage.EN to "You are using your Google account's Õie data on this device."
-        ),
-        "settings.guest_logout_title" to mapOf(AppLanguage.ET to "Lõpeta ajutine seanss?", AppLanguage.EN to "End temporary session?"),
-        "settings.guest_logout_body" to mapOf(
-            AppLanguage.ET to "Pilves tehtud muudatused jäävad alles. Pärast väljalogimist taastuvad selle seadme omaniku Õie andmed.",
-            AppLanguage.EN to "Changes saved to the cloud will remain. After sign-out, this device returns to its owner's Õie data."
-        ),
-        "settings.guest_logout_confirm" to mapOf(AppLanguage.ET to "Logi välja", AppLanguage.EN to "Sign out"),
-        "settings.signing_in"        to mapOf(AppLanguage.ET to "Sisselogimine…",        AppLanguage.EN to "Signing in…"),
-        "settings.google_prompt"     to mapOf(
-            AppLanguage.ET to "Logi Google kontoga sisse, et kasutada rakendust mitmel seadmel.",
-            AppLanguage.EN to "Sign in with Google to use the app on multiple devices."
-        ),
-        "settings.sign_in_google"    to mapOf(AppLanguage.ET to "Logi sisse Google'iga", AppLanguage.EN to "Sign in with Google"),
-        "settings.sign_in_guest"     to mapOf(AppLanguage.ET to "Kasuta oma Õie kontot sellel seadmel", AppLanguage.EN to "Use my Õie account on this device"),
-        "settings.sign_in_google_desc" to mapOf(
-            AppLanguage.ET to "Seob Google konto selle seadme andmetega. Saad kasutada rakendust mitmel seadmel.",
-            AppLanguage.EN to "Links Google account to this device's data. Use the app on multiple devices."
-        ),
-        "settings.sign_in_guest_desc" to mapOf(
-            AppLanguage.ET to "Logi ajutiselt oma Google kontoga sisse. Saad hallata oma andmeid. Väljalogimise järel taastatakse seadme omaniku andmed.",
-            AppLanguage.EN to "Temporarily sign in with your Google account. Manage your data. Device owner's data is restored after sign-out."
-        ),
-        "settings.no_google_account_error" to mapOf(
-            AppLanguage.ET to "Google kontot ei leitud. Veendu, et su seadmes on Google konto ja Google Play teenused on ajakohased.",
-            AppLanguage.EN to "No Google account found. Make sure your device has a Google account and Google Play Services is up to date."
-        ),
-        "settings.other_google"      to mapOf(AppLanguage.ET to "Kasuta teist Google kontot", AppLanguage.EN to "Use another Google account"),
         "settings.linked_parents"    to mapOf(AppLanguage.ET to "Vanemad, kes näevad mu andmeid", AppLanguage.EN to "Parents who see my data"),
         "settings.no_linked_parents" to mapOf(AppLanguage.ET to "Ühtegi vanemat pole veel seotud.", AppLanguage.EN to "No parents linked yet."),
         "settings.linked_parent_label" to mapOf(AppLanguage.ET to "Vanem",                      AppLanguage.EN to "Parent"),
