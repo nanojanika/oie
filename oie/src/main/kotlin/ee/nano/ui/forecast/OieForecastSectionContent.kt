@@ -50,9 +50,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieForecastRiskLevel
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieForecastSpecies
+import ee.nano.sync.SyncViewModel
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -65,23 +67,34 @@ import java.util.TimeZone
 @Composable
 fun OieForecastSectionContent(
     viewModel: OieForecastViewModel,
+    syncViewModel: SyncViewModel,
     onOpenMeasuredOie: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val selectedContext by syncViewModel.selectedContext.collectAsState()
 
     LaunchedEffect(viewModel) {
         viewModel.loadLatestForecast()
+    }
+
+    LaunchedEffect(selectedContext.station) {
+        viewModel.selectLocation(OieForecastLocation.fromStation(selectedContext.station))
+    }
+
+    val onLocationSelected: (OieForecastLocation) -> Unit = { location ->
+        viewModel.selectLocation(location)
+        syncViewModel.setSelectedStation(OieStation.fromIdOrDefault(location.mappedStationId))
     }
 
     when (val currentState = state) {
         is OieForecastUiState.Loading -> ForecastLoadingContent(
             selectedLocation = currentState.selectedLocation,
             locations = currentState.locations,
-            onLocationSelected = viewModel::selectLocation
+            onLocationSelected = onLocationSelected
         )
         is OieForecastUiState.Content -> ForecastContent(
             state = currentState,
-            onLocationSelected = viewModel::selectLocation,
+            onLocationSelected = onLocationSelected,
             onDaySelected = viewModel::selectDay,
             onOpenSpeciesDetail = viewModel::openSpeciesDetail,
             onCloseSpeciesDetail = viewModel::closeSpeciesDetail,
@@ -91,7 +104,7 @@ fun OieForecastSectionContent(
             selectedLocation = currentState.selectedLocation,
             locations = currentState.locations,
             reasonKey = currentState.reasonKey,
-            onLocationSelected = viewModel::selectLocation,
+            onLocationSelected = onLocationSelected,
             onRetry = viewModel::retryForecastRead,
             onOpenMeasuredOie = onOpenMeasuredOie
         )
@@ -100,7 +113,7 @@ fun OieForecastSectionContent(
             locations = currentState.locations,
             reasonKey = currentState.messageKey,
             isError = true,
-            onLocationSelected = viewModel::selectLocation,
+            onLocationSelected = onLocationSelected,
             onRetry = viewModel::retryForecastRead,
             onOpenMeasuredOie = onOpenMeasuredOie
         )

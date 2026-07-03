@@ -63,6 +63,7 @@ import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.ErrorState
 import ee.nano.ui.common.LoadingState
+import ee.nano.ui.common.SharedContextSummary
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.common.SymptomMarkX
 import ee.nano.ui.theme.MedicationBlue
@@ -104,6 +105,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     val isGuestSession       by syncViewModel.isGuestSession.collectAsState()
     val monitoredSymptomId   by viewModel.monitoredSymptomId.collectAsState()
     val allSymptoms          by viewModel.allSymptoms.collectAsState()
+    val selectedContext      by syncViewModel.selectedContext.collectAsState()
 
     val isLandscape      = rememberIsLandscape()
     val selectedChildUid = selectedChildUids.firstOrNull()
@@ -178,6 +180,16 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
         syncViewModel.setSharedDateRange(effectiveStartIso, effectiveEndIso)
     }
 
+    LaunchedEffect(selectedStation) {
+        syncViewModel.setSelectedStation(selectedStation)
+    }
+
+    LaunchedEffect(selectedContext.station) {
+        if (selectedContext.station != selectedStation) {
+            viewModel.setStation(selectedContext.station)
+        }
+    }
+
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Column(modifier = Modifier
@@ -202,6 +214,15 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
             scrollBehavior = scrollBehavior
         )
 
+        SharedContextSummary(
+            selectedContext = selectedContext,
+            profile = ownProfile,
+            linkedChildren = linkedChildren,
+            dependents = dependents,
+            showPlace = true,
+            onEditControls = { headerExpanded = true }
+        )
+
         val hasUserChips = linkedChildren.isNotEmpty() || dependents.isNotEmpty()
 
         AnimatedVisibility(
@@ -221,7 +242,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     val ownLabel = "${ownProfile.avatar} ${ownProfile.nickname.ifBlank { AppStrings.get("oie.mine", lang) }}"
                     FilterChip(
                         selected = showOwnData,
-                        onClick  = { syncViewModel.toggleOwnData() },
+                        onClick  = { syncViewModel.selectExclusivePerson(null) },
                         label    = { Text(ownLabel, style = MaterialTheme.typography.labelMedium) },
                         colors   = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -233,7 +254,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     linkedChildren.forEach { child ->
                         FilterChip(
                             selected = child.uid in selectedChildUids,
-                            onClick  = { syncViewModel.toggleChildSelection(child.uid) },
+                            onClick  = { syncViewModel.selectExclusivePerson(child.uid) },
                             label    = { Text("${child.avatar} ${child.nickname}", style = MaterialTheme.typography.labelMedium) },
                             colors   = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = child.color.copy(alpha = 0.20f),
@@ -246,7 +267,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     dependents.forEach { dep ->
                         FilterChip(
                             selected = dep.id in selectedDepIds,
-                            onClick  = { syncViewModel.toggleDependentSelection(dep.id) },
+                            onClick  = { syncViewModel.selectExclusivePerson(dep.id) },
                             label    = { Text("${dep.avatar} ${dep.nickname}", style = MaterialTheme.typography.labelMedium) },
                             colors   = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = dep.color.copy(alpha = 0.20f),
@@ -392,7 +413,10 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                 OieStation.entries.forEach { station ->
                     FilterChip(
                         selected = station == selectedStation,
-                        onClick  = { viewModel.setStation(station) },
+                        onClick  = {
+                            viewModel.setStation(station)
+                            syncViewModel.setSelectedStation(station)
+                        },
                         label    = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
                         colors   = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,

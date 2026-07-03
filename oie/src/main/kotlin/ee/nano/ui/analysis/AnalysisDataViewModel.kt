@@ -7,6 +7,7 @@ import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
@@ -92,6 +93,7 @@ class AnalysisDataViewModel(
     }
 
     fun setStation(station: OieStation) {
+        if (_uiState.value.selectedStation == station) return
         _uiState.value = _uiState.value.copy(selectedStation = station)
         fetchData()
     }
@@ -109,7 +111,11 @@ class AnalysisDataViewModel(
     }
 
     fun setDateRange(start: String, end: String) {
-        _uiState.value = _uiState.value.copy(startDate = start, endDate = end)
+        val range = DateRange.of(start, end)
+        _uiState.value = _uiState.value.copy(
+            startDate = range.startIso ?: start,
+            endDate = range.endIso ?: end
+        )
         fetchData()
     }
 
@@ -418,4 +424,3 @@ class AnalysisDataViewModel(
     }
 
 }
-

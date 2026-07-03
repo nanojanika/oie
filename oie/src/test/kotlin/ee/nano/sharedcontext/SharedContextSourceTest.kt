@@ -1,0 +1,95 @@
+package ee.nano.sharedcontext
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class SharedContextSourceTest {
+
+    @Test
+    fun `sync view model exposes selected context immutably`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/sync/SyncViewModel.kt").readText()
+
+        assertTrue(source.contains("private val _selectedContext = MutableStateFlow"))
+        assertTrue(source.contains("val selectedContext: StateFlow<SelectedAppContext> = _selectedContext.asStateFlow()"))
+        assertFalse(source.contains("val selectedContext: MutableStateFlow<SelectedAppContext>"))
+    }
+
+    @Test
+    fun `legacy person actions delegate to one active person target`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/sync/SyncViewModel.kt").readText()
+
+        assertTrue(source.contains("fun setActivePerson(target: PersonTarget)"))
+        assertTrue(source.contains("setActivePerson(PersonTarget.Self)"))
+        assertTrue(source.contains("setActivePerson(PersonTarget.LinkedChild(uid))"))
+        assertTrue(source.contains("setActivePerson(PersonTarget.ManagedDependent(uid))"))
+    }
+
+    @Test
+    fun `normal person chip surfaces use exclusive person selection`() {
+        val childFilter = sourceFile("src/main/kotlin/ee/nano/ui/diary/ChildFilterBar.kt").readText()
+        val oie = sourceFile("src/main/kotlin/ee/nano/ui/oie/OieSectionContent.kt").readText()
+
+        assertTrue(childFilter.contains("syncViewModel.selectExclusivePerson(null)"))
+        assertTrue(childFilter.contains("syncViewModel.selectExclusivePerson(child.uid)"))
+        assertTrue(childFilter.contains("syncViewModel.selectExclusivePerson(dep.id)"))
+        assertFalse(childFilter.contains("toggleChildSelection("))
+        assertFalse(childFilter.contains("toggleDependentSelection("))
+
+        assertTrue(oie.contains("syncViewModel.selectExclusivePerson(null)"))
+        assertTrue(oie.contains("syncViewModel.selectExclusivePerson(child.uid)"))
+        assertTrue(oie.contains("syncViewModel.selectExclusivePerson(dep.id)"))
+        assertFalse(oie.contains("toggleChildSelection("))
+        assertFalse(oie.contains("toggleDependentSelection("))
+    }
+
+    @Test
+    fun `shared context summary and accessibility semantics are wired`() {
+        val summary = sourceFile("src/main/kotlin/ee/nano/ui/common/SharedContextSummary.kt").readText()
+        val oie = sourceFile("src/main/kotlin/ee/nano/ui/oie/OieSectionContent.kt").readText()
+        val analysis = sourceFile("src/main/kotlin/ee/nano/ui/analysis/CorrelationSectionContent.kt").readText()
+        val diary = sourceFile("src/main/kotlin/ee/nano/ui/diary/ParentCalendarOverlay.kt").readText()
+
+        assertTrue(summary.contains("contentDescription = announcement"))
+        assertTrue(oie.contains("SharedContextSummary("))
+        assertTrue(analysis.contains("SharedContextSummary("))
+        assertTrue(diary.contains("SharedContextSummary("))
+    }
+
+    @Test
+    fun `place and period propagate through shared context`() {
+        val oie = sourceFile("src/main/kotlin/ee/nano/ui/oie/OieSectionContent.kt").readText()
+        val analysis = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisDataScreen.kt").readText()
+        val forecast = sourceFile("src/main/kotlin/ee/nano/ui/forecast/OieForecastSectionContent.kt").readText()
+
+        assertTrue(oie.contains("syncViewModel.setSharedDateRange(effectiveStartIso, effectiveEndIso)"))
+        assertTrue(oie.contains("syncViewModel.setSelectedStation(station)"))
+        assertTrue(analysis.contains("syncViewModel?.setSharedDateRange"))
+        assertTrue(analysis.contains("syncViewModel?.setSelectedStation(station)"))
+        assertTrue(forecast.contains("OieForecastLocation.fromStation(selectedContext.station)"))
+        assertTrue(forecast.contains("syncViewModel.setSelectedStation(OieStation.fromIdOrDefault(location.mappedStationId))"))
+    }
+
+    @Test
+    fun `compact landscape date picker uses input mode and date ranges normalize`() {
+        val datePicker = sourceFile("src/main/kotlin/ee/nano/ui/common/DatePickerUtils.kt").readText()
+        val dateRange = sourceFile("src/main/kotlin/ee/nano/domain/model/DateRange.kt").readText()
+        val oieVm = sourceFile("src/main/kotlin/ee/nano/ui/oie/OieViewModel.kt").readText()
+        val analysisVm = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisDataViewModel.kt").readText()
+
+        assertTrue(datePicker.contains("if (isLandscape) DisplayMode.Input else DisplayMode.Picker"))
+        assertTrue(dateRange.contains("fun normalized()"))
+        assertTrue(oieVm.contains("DateRange.of(start, end)"))
+        assertTrue(analysisVm.contains("DateRange.of(start, end)"))
+    }
+
+    private fun sourceFile(relativePath: String): File {
+        val candidates = listOf(
+            File(relativePath),
+            File("oie/$relativePath")
+        )
+        return candidates.firstOrNull { it.isFile }
+            ?: error("$relativePath not found from ${File(".").absolutePath}")
+    }
+}
