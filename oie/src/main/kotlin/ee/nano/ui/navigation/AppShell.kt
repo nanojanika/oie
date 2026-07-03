@@ -139,7 +139,7 @@ fun AppShell(forceOieTab: Boolean = false) {
                                                 lineHeight = 13.sp
                                             ),
                                             textAlign = TextAlign.Center,
-                                            maxLines = if (section == NavSection.OIE_FORECAST && lang == AppLanguage.ET) 2 else 1,
+                                            maxLines = 1,
                                             overflow = TextOverflow.Clip
                                         )
                                     }
@@ -161,7 +161,7 @@ fun AppShell(forceOieTab: Boolean = false) {
                         NavSection.values().forEach { section ->
                             val selected = section == activeSection
                             NavigationRailItem(
-                                modifier = Modifier.heightIn(min = if (section == NavSection.OIE_FORECAST) 72.dp else 64.dp),
+                                modifier = Modifier.heightIn(min = 64.dp),
                                 selected = selected,
                                 onClick  = { activeSectionName = section.name },
                                 icon     = {
@@ -178,7 +178,7 @@ fun AppShell(forceOieTab: Boolean = false) {
                                             lineHeight = 13.sp
                                         ),
                                         textAlign = TextAlign.Center,
-                                        maxLines = if (section == NavSection.OIE_FORECAST) 2 else 1,
+                                        maxLines = 1,
                                         overflow = TextOverflow.Clip
                                     )
                                 }
@@ -261,7 +261,7 @@ private fun SectionContent(
 
 private fun NavSection.bottomNavLabel(lang: AppLanguage): String =
     if (this == NavSection.OIE_FORECAST && lang == AppLanguage.ET) {
-        label(lang).replace(" ", "\n")
+        "Prognoos"
     } else {
         label(lang)
     }

@@ -8,12 +8,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ElevatedAssistChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -36,11 +35,117 @@ fun SharedContextSummary(
     onEditControls: (() -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
+    val labels = contextSummaryLabels(
+        selectedContext = selectedContext,
+        profile = profile,
+        linkedChildren = linkedChildren,
+        dependents = dependents,
+        showPlace = showPlace,
+        lang = lang
+    )
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .semantics { contentDescription = labels.announcement }
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ElevatedAssistChip(
+            onClick = { onEditControls?.invoke() },
+            label = { Text(labels.personChip) }
+        )
+        AssistChip(
+            onClick = { onEditControls?.invoke() },
+            label = { Text(labels.periodChip) }
+        )
+        if (showPlace) {
+            AssistChip(
+                onClick = { onEditControls?.invoke() },
+                label = { Text(labels.placeChip) }
+            )
+        }
+    }
+}
+
+@Composable
+fun CompactSharedContextSummary(
+    selectedContext: SelectedAppContext,
+    profile: UserProfile,
+    linkedChildren: List<LinkedChild>,
+    dependents: List<DependentPerson>,
+    showPlace: Boolean,
+    modifier: Modifier = Modifier,
+    onExpandControls: () -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    val labels = contextSummaryLabels(
+        selectedContext = selectedContext,
+        profile = profile,
+        linkedChildren = linkedChildren,
+        dependents = dependents,
+        showPlace = showPlace,
+        lang = lang
+    )
+
+    Row(
+        modifier = modifier
+            .horizontalScroll(rememberScrollState())
+            .semantics { contentDescription = labels.announcement },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AssistChip(
+            onClick = onExpandControls,
+            label = { CompactChipText(labels.personChip) }
+        )
+        AssistChip(
+            onClick = onExpandControls,
+            label = { CompactChipText(labels.periodChip) }
+        )
+        if (showPlace) {
+            AssistChip(
+                onClick = onExpandControls,
+                label = { CompactChipText(labels.placeChip) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactChipText(text: String) {
+    Text(
+        text = text,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+private data class ContextSummaryLabels(
+    val personChip: String,
+    val periodChip: String,
+    val placeChip: String,
+    val announcement: String
+)
+
+private fun contextSummaryLabels(
+    selectedContext: SelectedAppContext,
+    profile: UserProfile,
+    linkedChildren: List<LinkedChild>,
+    dependents: List<DependentPerson>,
+    showPlace: Boolean,
+    lang: ee.nano.util.AppLanguage
+): ContextSummaryLabels {
     val person = personLabel(selectedContext.activePerson, profile, linkedChildren, dependents)
     val period = selectedContext.dateRange.takeIf { it.isComplete }
         ?.let { "${isoToShortDisplay(it.startIso.orEmpty())}-${isoToShortDisplay(it.endIso.orEmpty())}" }
         ?: AppStrings.get("context.no_period", lang)
     val place = selectedContext.station.name(lang)
+    val personChip = "${AppStrings.get("context.person", lang)}: $person"
+    val periodChip = "${AppStrings.get("context.period", lang)}: $period"
+    val placeChip = "${AppStrings.get("context.place", lang)}: $place"
     val announcement = buildString {
         append("${AppStrings.get("context.summary_cd", lang)}: ")
         append("${AppStrings.get("context.person", lang)} $person, ")
@@ -48,38 +153,12 @@ fun SharedContextSummary(
         if (showPlace) append(", ${AppStrings.get("context.place", lang)} $place")
     }
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .semantics { contentDescription = announcement }
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        ElevatedAssistChip(
-            onClick = { onEditControls?.invoke() },
-            label = { Text("${AppStrings.get("context.person", lang)}: $person") }
-        )
-        AssistChip(
-            onClick = { onEditControls?.invoke() },
-            label = { Text("${AppStrings.get("context.period", lang)}: $period") }
-        )
-        if (showPlace) {
-            AssistChip(
-                onClick = { onEditControls?.invoke() },
-                label = { Text("${AppStrings.get("context.place", lang)}: $place") }
-            )
-        }
-        if (onEditControls != null) {
-            TextButton(onClick = onEditControls) {
-                Text(
-                    text = AppStrings.get("context.edit", lang),
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
-        }
-    }
+    return ContextSummaryLabels(
+        personChip = personChip,
+        periodChip = periodChip,
+        placeChip = placeChip,
+        announcement = announcement
+    )
 }
 
 private fun personLabel(
