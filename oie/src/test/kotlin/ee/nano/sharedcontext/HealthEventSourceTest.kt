@@ -13,7 +13,8 @@ class HealthEventSourceTest {
 
         assertTrue(viewModel.contains("val healthEventsByDate: Map<String, HealthEvent>"))
         assertTrue(viewModel.contains("HealthEventAggregator.build("))
-        assertTrue(viewModel.contains("state.healthEventsByDate[date]?.allergens"))
+        assertTrue(viewModel.contains("allergensByDate = state.healthEventsByDate.mapValues { (_, event) -> event.allergens }"))
+        assertTrue(viewModel.contains("exportCsvUseCase(input, lang)"))
         assertTrue(screen.contains("healthEventsByDate    = if (uiState.showSymptoms) uiState.healthEventsByDate else emptyMap()"))
         assertTrue(screen.contains("val sortedDates = (byDate.keys + uiState.healthEventsByDate.keys).sorted()"))
     }

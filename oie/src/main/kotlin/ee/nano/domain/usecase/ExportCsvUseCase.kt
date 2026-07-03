@@ -1,83 +1,179 @@
 package ee.nano.domain.usecase
 
 import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.model.AllergenEvent
+import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.PersonExportBlock
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
+import java.util.Locale
 
 class ExportCsvUseCase {
 
     data class Input(
-        val measurements:          List<OieMeasurement>,
-        val selectedIndicatorIds:  Set<Int>,
-        val symptomMarkedDates:    Set<String>,
+        val measurements: List<OieMeasurement>,
+        val selectedIndicatorIds: Set<Int>,
+        val symptomMarkedDates: Set<String>,
         val symptomSeverityByDate: Map<String, Int>,
-        val medicationPeriods:     List<MedicationPeriodDisplay>,
-        val enesetunneMarkedDates: Set<String>               = emptySet(),
-        val allergensByDate:       Map<String, List<String>> = emptyMap(),
-        val symptomsByDate:        Map<String, List<String>> = emptyMap(),
-        val enesetunneHeaderOverride: String?                = null
+        val medicationPeriods: List<MedicationPeriodDisplay>,
+        val enesetunneMarkedDates: Set<String> = emptySet(),
+        val allergensByDate: Map<String, List<String>> = emptyMap(),
+        val symptomsByDate: Map<String, List<String>> = emptyMap(),
+        val enesetunneHeaderOverride: String? = null,
+        val dateRange: DateRange = DateRange(),
+        val stationName: String = "",
+        val people: List<PersonExportBlock> = emptyList(),
+        val defaultPersonName: String = "Person"
+    )
+
+    data class Preview(
+        val fileName: String,
+        val people: List<String>,
+        val dateRangeLabel: String,
+        val dataGroups: List<String>
     )
 
     operator fun invoke(input: Input, lang: AppLanguage = AppLanguage.ET): String {
         val selectedIndicators = OieIndicator.values()
             .filter { it.id in input.selectedIndicatorIds }
             .sortedBy { it.id }
+        val byDate = input.measurements.groupByDate()
+        val people = input.people.ifEmpty { listOf(input.legacyPersonBlock(lang)) }
+        val allDates = buildDateList(input.dateRange, byDate.keys + people.flatMap { it.dates })
+        val stationHeader = AppStrings.get("csv.station_header", lang)
 
-        val byDate = mutableMapOf<String, MutableMap<Int, Float>>()
-        input.measurements.forEach { m ->
-            val date = m.measured.take(10)
-            byDate.getOrPut(date) { mutableMapOf() }[m.indicator] = m.value.toFloatOrNull() ?: 0f
+        val rows = mutableListOf<List<String>>()
+        val header = mutableListOf(AppStrings.get("csv.date_header", lang), stationHeader)
+        selectedIndicators.forEach { header += it.displayName(lang) }
+        people.forEach { person ->
+            val prefix = person.displayName.ifBlank { input.defaultPersonName }
+            header += "$prefix - ${AppStrings.get("csv.symptom_header", lang)}"
+            header += "$prefix - ${input.enesetunneHeaderOverride ?: AppStrings.get("csv.enesetunne_header", lang)}"
+            header += "$prefix - ${AppStrings.get("csv.symptoms_detail_header", lang)}"
+            header += "$prefix - ${AppStrings.get("csv.allergens_header", lang)}"
+            header += "$prefix - ${AppStrings.get("csv.medication_periods_header", lang)}"
+            header += "$prefix - ${AppStrings.get("csv.medication_taken_header", lang)}"
         }
+        rows += header
 
-        val yes = AppStrings.get("csv.yes", lang)
-        val no  = AppStrings.get("csv.no", lang)
-
-        val sb = StringBuilder()
-        sb.append(AppStrings.get("csv.date_header", lang))
-        selectedIndicators.forEach { ind -> sb.append(",").append(ind.displayName(lang)) }
-        sb.append(",${AppStrings.get("csv.symptom_header", lang)}")
-        val enesetunneHeader = input.enesetunneHeaderOverride
-            ?: AppStrings.get("csv.enesetunne_header", lang)
-        sb.append(",$enesetunneHeader")
-        sb.append(",${AppStrings.get("csv.symptoms_detail_header", lang)}")
-        sb.append(",${AppStrings.get("csv.allergens_header", lang)}")
-        sb.append(",${AppStrings.get("csv.medication_header", lang)}\n")
-
-        val allDates = byDate.keys.sorted()
         allDates.forEach { date ->
-            sb.append(DateUtils.isoToDisplay(date))
-            selectedIndicators.forEach { ind ->
-                val v = byDate[date]?.get(ind.id) ?: 0f
-                sb.append(",").append(if (v == 0f) "" else "%.0f".format(v))
+            val row = mutableListOf(DateUtils.isoToDisplay(date), input.stationName)
+            selectedIndicators.forEach { indicator ->
+                val value = byDate[date]?.get(indicator.id) ?: 0f
+                row += if (value == 0f) "" else String.format(Locale.US, "%.0f", value)
             }
-            val symCell = when {
-                date !in input.symptomMarkedDates                         -> no
-                input.symptomSeverityByDate.containsKey(date)            ->
-                    "$yes (${input.symptomSeverityByDate[date]}/10)"
-                else                                                      -> yes
+            people.forEach { person ->
+                row += person.symptomCell(date, lang)
+                row += if (date in person.enesetunneMarkedDates) AppStrings.get("csv.yes", lang) else AppStrings.get("csv.no", lang)
+                row += person.symptomsByDate[date].orEmpty().distinct().joinToString("; ")
+                row += person.allergensByDate[date].orEmpty().distinctBy { it.name to it.severity }
+                    .joinToString("; ") { "${it.name} (${it.severity}/5)" }
+                row += person.medicationPeriods.filter { it.coversDate(date) }
+                    .joinToString("; ") { period ->
+                        val end = period.endDate ?: AppStrings.get("csv.ongoing", lang)
+                        "${period.medicationName} ${period.startDate}-$end ${period.status.label(lang)}"
+                    }
+                row += person.medicationTakenLogs.filter { it.date == date }
+                    .joinToString("; ") { it.medicationName }
             }
-            sb.append(",").append(symCell)
-            val enesetunneCell = if (date in input.enesetunneMarkedDates) yes else no
-            sb.append(",").append(enesetunneCell)
-            val symptomsCell = input.symptomsByDate[date]?.distinct()?.joinToString("; ")
-                ?.let { csvEscape(it) } ?: ""
-            sb.append(",").append(symptomsCell)
-            val allergenCell = input.allergensByDate[date]?.distinct()?.joinToString("; ") ?: ""
-            sb.append(",").append(allergenCell)
-            val medNames = input.medicationPeriods
-                .filter { it.coversDate(date) }
-                .joinToString("; ") { it.medicationName }
-            sb.append(",").append(medNames)
-            sb.append("\n")
+            rows += row
         }
-        return sb.toString()
+
+        return rows.joinToString(separator = "\n", postfix = "\n") { row ->
+            row.joinToString(",") { csvEscape(it) }
+        }
     }
 
-    private fun csvEscape(value: String): String =
-        if (value.contains(',') || value.contains(';') || value.contains('"')) {
-            "\"${value.replace("\"", "\"\"")}\""
-        } else value
+    fun preview(input: Input, lang: AppLanguage = AppLanguage.ET): Preview {
+        val people = input.people.ifEmpty { listOf(input.legacyPersonBlock(lang)) }
+        val start = input.dateRange.startIso
+        val end = input.dateRange.endIso
+        val rangeLabel = if (start != null && end != null) {
+            "${DateUtils.isoToDisplay(start)} - ${DateUtils.isoToDisplay(end)}"
+        } else {
+            AppStrings.get("context.no_period", lang)
+        }
+        return Preview(
+            fileName = suggestFileName(input.dateRange, people.map { it.displayName }),
+            people = people.map { it.displayName },
+            dateRangeLabel = rangeLabel,
+            dataGroups = listOf(
+                AppStrings.get("analysis.export_group_oie", lang),
+                AppStrings.get("analysis.export_group_health", lang),
+                AppStrings.get("analysis.export_group_med_periods", lang),
+                AppStrings.get("analysis.export_group_med_taken", lang)
+            )
+        )
+    }
+
+    private fun Input.legacyPersonBlock(lang: AppLanguage): PersonExportBlock = PersonExportBlock(
+        displayName = defaultPersonName,
+        symptomMarkedDates = symptomMarkedDates,
+        symptomSeverityByDate = symptomSeverityByDate,
+        enesetunneMarkedDates = enesetunneMarkedDates,
+        symptomsByDate = symptomsByDate,
+        allergensByDate = allergensByDate.mapValues { (_, names) -> names.map { AllergenEvent(it, 0) } },
+        medicationPeriods = medicationPeriods
+    )
+
+    private fun List<OieMeasurement>.groupByDate(): Map<String, Map<Int, Float>> =
+        groupBy { it.measured.take(10) }.mapValues { (_, measurements) ->
+            measurements.associate { it.indicator to (it.value.toFloatOrNull() ?: 0f) }
+        }
+
+    private fun PersonExportBlock.symptomCell(date: String, lang: AppLanguage): String = when {
+        date !in symptomMarkedDates -> AppStrings.get("csv.no", lang)
+        symptomSeverityByDate.containsKey(date) ->
+            "${AppStrings.get("csv.yes", lang)} (${symptomSeverityByDate[date]}/10)"
+        else -> AppStrings.get("csv.yes", lang)
+    }
+
+    private fun buildDateList(range: DateRange, fallbackDates: Collection<String>): List<String> {
+        val start = range.startIso
+        val end = range.endIso
+        if (start != null && end != null) {
+            val dates = datesBetweenInclusive(start, end)
+            if (dates.isNotEmpty()) return dates
+        }
+        return fallbackDates.filter { it.length >= 10 }.map { it.take(10) }.distinct().sorted()
+    }
+
+    private fun datesBetweenInclusive(startIso: String, endIso: String): List<String> = try {
+        val start = LocalDate.parse(startIso)
+        val end = LocalDate.parse(endIso)
+        if (end.isBefore(start)) emptyList() else generateSequence(start) { it.plusDays(1) }
+            .takeWhile { !it.isAfter(end) }
+            .map { it.toString() }
+            .toList()
+    } catch (_: DateTimeParseException) {
+        emptyList()
+    }
+
+    companion object {
+        fun suggestFileName(dateRange: DateRange, people: List<String>): String {
+            val start = dateRange.startIso ?: "start"
+            val end = dateRange.endIso ?: "end"
+            val scope = when {
+                people.isEmpty() -> "person"
+                people.size == 1 -> people.first().sanitizeForFileName()
+                else -> "${people.size}-people"
+            }
+            return "oie-export-$scope-$start-$end.csv"
+        }
+
+        private fun String.sanitizeForFileName(): String = lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9]+"), "-")
+            .trim('-')
+            .ifBlank { "person" }
+
+        private fun csvEscape(value: String): String =
+            if (value.any { it == ',' || it == ';' || it == '"' || it == '\n' || it == '\r' }) {
+                "\"${value.replace("\"", "\"\"")}\""
+            } else value
+    }
 }

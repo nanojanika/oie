@@ -9,13 +9,16 @@ import ee.nano.data.remote.OieRepository
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.AllergenEvent
+import ee.nano.domain.model.PersonExportBlock
 import ee.nano.domain.model.HealthEvent
 import ee.nano.domain.model.HealthEventAggregator
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationTakenFact
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
@@ -49,6 +52,23 @@ data class AnalysisDataUiState(
     val showSumSeries: Boolean = true
 )
 
+enum class CsvExportAction {
+    SAVE,
+    SHARE
+}
+
+data class CsvExportPayload(
+    val csv: String,
+    val fileName: String
+)
+
+sealed interface CsvExportEvent {
+    val payload: CsvExportPayload
+
+    data class Save(override val payload: CsvExportPayload) : CsvExportEvent
+    data class Share(override val payload: CsvExportPayload) : CsvExportEvent
+}
+
 class AnalysisDataViewModel(
     private val dao:          DiaryDao,
     private val repo:         OieRepository,
@@ -66,6 +86,7 @@ class AnalysisDataViewModel(
 
     private var externalMedicationEntries: List<MedicationEntry>  = emptyList()
     private var externalMedicationRecords: List<MedicationRecord> = emptyList()
+    private val exportCsvUseCase = ExportCsvUseCase()
 
     private var showOwnData: Boolean = true
 
@@ -90,8 +111,8 @@ class AnalysisDataViewModel(
     )
     val uiState: StateFlow<AnalysisDataUiState> = _uiState.asStateFlow()
 
-    private val _csvExportEvent = MutableSharedFlow<String>(replay = 0)
-    val csvExportEvent: SharedFlow<String> = _csvExportEvent.asSharedFlow()
+    private val _csvExportEvent = MutableSharedFlow<CsvExportEvent>(replay = 0)
+    val csvExportEvent: SharedFlow<CsvExportEvent> = _csvExportEvent.asSharedFlow()
 
     init {
         fetchData()
@@ -168,11 +189,23 @@ class AnalysisDataViewModel(
         _uiState.value = _uiState.value.copy(zoomLevel = zoom.coerceIn(1f, 4f))
     }
 
-    fun exportCsv(lang: AppLanguage = AppLanguage.ET) {
+    fun exportCsv(
+        action: CsvExportAction,
+        lang: AppLanguage = AppLanguage.ET,
+        selectedPersonNames: List<String> = listOf(AppStrings.get("child_filter.own", lang))
+    ) {
         val state = _uiState.value
         viewModelScope.launch {
-            val csv = buildCsv(state, lang)
-            _csvExportEvent.emit(csv)
+            val input = buildExportInput(state, lang, selectedPersonNames)
+            val csv = exportCsvUseCase(input, lang)
+            val fileName = ExportCsvUseCase.suggestFileName(input.dateRange, input.people.map { it.displayName })
+            val payload = CsvExportPayload(csv = csv, fileName = fileName)
+            _csvExportEvent.emit(
+                when (action) {
+                    CsvExportAction.SAVE -> CsvExportEvent.Save(payload)
+                    CsvExportAction.SHARE -> CsvExportEvent.Share(payload)
+                }
+            )
         }
     }
 
@@ -375,20 +408,11 @@ class AnalysisDataViewModel(
         }
     }
 
-    private suspend fun buildCsv(state: AnalysisDataUiState, lang: AppLanguage = AppLanguage.ET): String {
-        val selectedIndicators = OieIndicator.values()
-            .filter { it.id in state.selectedIndicatorIds }
-            .sortedBy { it.id }
-
-        val byDate = mutableMapOf<String, MutableMap<Int, Float>>()
-        state.measurements.forEach { m ->
-            val date = m.measured.take(10)
-            byDate.getOrPut(date) { mutableMapOf() }[m.indicator] = m.value.toFloatOrNull() ?: 0f
-        }
-
-        val yes = AppStrings.get("csv.yes", lang)
-        val no  = AppStrings.get("csv.no", lang)
-
+    private suspend fun buildExportInput(
+        state: AnalysisDataUiState,
+        lang: AppLanguage,
+        selectedPersonNames: List<String>
+    ): ExportCsvUseCase.Input {
         val enesetunneMarks: Set<String> = try {
             dao.getMarkedDatesInRange(state.startDate, state.endDate).toSet()
         } catch (_: Exception) { emptySet() }
@@ -415,46 +439,58 @@ class AnalysisDataViewModel(
             } catch (_: Exception) { null }
         } else null
 
-        val sb = StringBuilder()
-        sb.append(AppStrings.get("csv.date_header", lang))
-        selectedIndicators.forEach { ind -> sb.append(",").append(ind.displayName(lang)) }
-        sb.append(",${AppStrings.get("csv.symptom_header", lang)}")
-        val enesetunneHeader = enesetunneHeaderOverride ?: AppStrings.get("csv.enesetunne_header", lang)
-        sb.append(",$enesetunneHeader")
-        sb.append(",${AppStrings.get("csv.symptoms_detail_header", lang)}")
-        sb.append(",${AppStrings.get("csv.allergens_header", lang)}")
-        sb.append(",${AppStrings.get("csv.medication_header", lang)}\n")
+        val medicationTakenFacts = loadMedicationTakenFacts(state.startDate, state.endDate)
+        val activePersonName = selectedPersonNames.firstOrNull()?.ifBlank { null }
+            ?: AppStrings.get("child_filter.own", lang)
+        val activePerson = PersonExportBlock(
+            displayName = activePersonName,
+            symptomMarkedDates = state.symptomMarkedDates,
+            symptomSeverityByDate = state.symptomSeverityByDate,
+            enesetunneMarkedDates = enesetunneMarks,
+            symptomsByDate = symptomsByDate,
+            allergensByDate = state.healthEventsByDate.mapValues { (_, event) -> event.allergens },
+            medicationPeriods = state.medicationPeriods,
+            medicationTakenLogs = medicationTakenFacts
+        )
+        val additionalPeople = selectedPersonNames.drop(1)
+            .distinct()
+            .map { PersonExportBlock(displayName = it) }
+        val people = listOf(activePerson) + additionalPeople
 
-        val allDates = (byDate.keys + state.healthEventsByDate.keys).sorted()
-        allDates.forEach { date ->
-            sb.append(DateUtils.isoToDisplay(date))
-            selectedIndicators.forEach { ind ->
-                val v = byDate[date]?.get(ind.id) ?: 0f
-                sb.append(",").append(if (v == 0f) "" else "%.0f".format(v))
+        return ExportCsvUseCase.Input(
+            measurements = state.measurements,
+            selectedIndicatorIds = state.selectedIndicatorIds,
+            symptomMarkedDates = state.symptomMarkedDates,
+            symptomSeverityByDate = state.symptomSeverityByDate,
+            medicationPeriods = state.medicationPeriods,
+            enesetunneMarkedDates = enesetunneMarks,
+            symptomsByDate = symptomsByDate,
+            enesetunneHeaderOverride = enesetunneHeaderOverride,
+            dateRange = DateRange.of(state.startDate, state.endDate),
+            stationName = state.selectedStation.name(lang),
+            people = people,
+            defaultPersonName = activePersonName
+        )
+    }
+
+    private suspend fun loadMedicationTakenFacts(startDate: String, endDate: String): List<MedicationTakenFact> {
+        val entries = try {
+            dao.getMedicationEntriesInRange(startDate, endDate).associateBy { it.id }
+        } catch (_: Exception) { emptyMap() }
+        val records = try {
+            dao.getAllMedicationsOnce().associateBy { it.id }
+        } catch (_: Exception) { emptyMap() }
+        return try {
+            dao.getMedicationTakenLogsInRange(startDate, endDate).mapNotNull { log ->
+                val entry = entries[log.medicationEntryId] ?: return@mapNotNull null
+                val record = records[entry.medicationId] ?: return@mapNotNull null
+                MedicationTakenFact(
+                    date = log.date,
+                    medicationName = record.name,
+                    takenByUid = log.takenByUid
+                )
             }
-            val symCell = when {
-                date !in state.symptomMarkedDates                  -> no
-                state.symptomSeverityByDate.containsKey(date)      ->
-                    "$yes (${state.symptomSeverityByDate[date]}/10)"
-                else                                               -> yes
-            }
-            sb.append(",").append(symCell)
-            val enesetunneCell = if (date in enesetunneMarks) yes else no
-            sb.append(",").append(enesetunneCell)
-            val symptomsCell = symptomsByDate[date]?.distinct()?.joinToString("; ") ?: ""
-            sb.append(",").append(symptomsCell)
-            val allergenCell = state.healthEventsByDate[date]?.allergens
-                .orEmpty()
-                .distinctBy { it.name to it.severity }
-                .joinToString("; ") { "${it.name} (${it.severity}/5)" }
-            sb.append(",").append(allergenCell)
-            val medNames = state.medicationPeriods
-                .filter { it.coversDate(date) }
-                .joinToString("; ") { it.medicationName }
-            sb.append(",").append(medNames)
-            sb.append("\n")
-        }
-        return sb.toString()
+        } catch (_: Exception) { emptyList() }
     }
 
 }
