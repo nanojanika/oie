@@ -60,10 +60,10 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
+import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.ErrorState
 import ee.nano.ui.common.LoadingState
-import ee.nano.ui.common.SharedContextSummary
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.common.SymptomMarkX
 import ee.nano.ui.theme.MedicationBlue
@@ -199,6 +199,16 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
         AdaptiveTopBar(
             title       = AppStrings.get("oie.title", lang),
             isLandscape = isLandscape,
+            centerContent = {
+                CompactSharedContextSummary(
+                    selectedContext = selectedContext,
+                    profile = ownProfile,
+                    linkedChildren = linkedChildren,
+                    dependents = dependents,
+                    showPlace = true,
+                    onExpandControls = { headerExpanded = true }
+                )
+            },
             actions     = {
                 IconButton(onClick = { viewModel.fetchOieData() }) {
                     Icon(Icons.Default.Refresh, contentDescription = AppStrings.get("oie.refresh", lang))
@@ -212,15 +222,6 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                 }
             },
             scrollBehavior = scrollBehavior
-        )
-
-        SharedContextSummary(
-            selectedContext = selectedContext,
-            profile = ownProfile,
-            linkedChildren = linkedChildren,
-            dependents = dependents,
-            showPlace = true,
-            onEditControls = { headerExpanded = true }
         )
 
         val hasUserChips = linkedChildren.isNotEmpty() || dependents.isNotEmpty()

@@ -2,9 +2,8 @@ package ee.nano.ui.analysis
 
 import ee.nano.sync.SyncViewModel
 import ee.nano.domain.model.AllergenEvent
-import ee.nano.ui.common.SharedContextSummary
+import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.rememberIsActualTablet
-import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.diary.ChildFilterBar
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -19,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -135,6 +136,29 @@ fun CorrelationSectionContent(
 
     var headerExpanded by rememberSaveable { mutableStateOf(true) }
 
+    @Composable
+    fun HeaderContextSummary(modifier: Modifier = Modifier) {
+        if (syncViewModel == null) {
+            Spacer(modifier = modifier)
+            return
+        }
+
+        val selectedContext by syncViewModel.selectedContext.collectAsState()
+        val profile by syncViewModel.activeProfile.collectAsState()
+        val linkedChildren by syncViewModel.linkedChildren.collectAsState()
+        val dependents by syncViewModel.dependents.collectAsState()
+
+        CompactSharedContextSummary(
+            selectedContext = selectedContext,
+            profile = profile,
+            linkedChildren = linkedChildren,
+            dependents = dependents,
+            showPlace = true,
+            modifier = modifier,
+            onExpandControls = { headerExpanded = true }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
 
         if (isLandscape && !isActualTablet) {
@@ -149,7 +173,13 @@ fun CorrelationSectionContent(
                     text      = AppStrings.get("analysis.title", lang),
                     style     = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    modifier  = Modifier.weight(1f)
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                HeaderContextSummary(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp)
                 )
                 IconButton(onClick = { headerExpanded = !headerExpanded }) {
                     Icon(
@@ -162,11 +192,23 @@ fun CorrelationSectionContent(
         } else {
             TopAppBar(
                 title = {
-                    Text(
-                        text       = AppStrings.get("analysis.title", lang),
-                        style      = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text       = AppStrings.get("analysis.title", lang),
+                            style      = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        HeaderContextSummary(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 8.dp)
+                        )
+                    }
                 },
                 actions = {
                     IconButton(onClick = { headerExpanded = !headerExpanded }) {
@@ -180,21 +222,6 @@ fun CorrelationSectionContent(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
-            )
-        }
-
-        if (syncViewModel != null) {
-            val selectedContext by syncViewModel.selectedContext.collectAsState()
-            val profile by syncViewModel.activeProfile.collectAsState()
-            val linkedChildren by syncViewModel.linkedChildren.collectAsState()
-            val dependents by syncViewModel.dependents.collectAsState()
-            SharedContextSummary(
-                selectedContext = selectedContext,
-                profile = profile,
-                linkedChildren = linkedChildren,
-                dependents = dependents,
-                showPlace = true,
-                onEditControls = { headerExpanded = true }
             )
         }
 

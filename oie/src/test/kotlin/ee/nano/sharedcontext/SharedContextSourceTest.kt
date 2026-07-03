@@ -51,10 +51,13 @@ class SharedContextSourceTest {
         val analysis = sourceFile("src/main/kotlin/ee/nano/ui/analysis/CorrelationSectionContent.kt").readText()
         val diary = sourceFile("src/main/kotlin/ee/nano/ui/diary/ParentCalendarOverlay.kt").readText()
 
-        assertTrue(summary.contains("contentDescription = announcement"))
-        assertTrue(oie.contains("SharedContextSummary("))
-        assertTrue(analysis.contains("SharedContextSummary("))
+        assertTrue(summary.contains("contentDescription = labels.announcement"))
+        assertTrue(summary.contains("fun CompactSharedContextSummary("))
+        assertTrue(oie.contains("CompactSharedContextSummary("))
+        assertTrue(analysis.contains("CompactSharedContextSummary("))
         assertTrue(diary.contains("SharedContextSummary("))
+        assertFalse(oie.contains("context.edit"))
+        assertFalse(analysis.contains("context.edit"))
     }
 
     @Test
