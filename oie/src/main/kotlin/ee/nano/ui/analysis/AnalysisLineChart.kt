@@ -2,6 +2,7 @@ package ee.nano.ui.analysis
 
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.model.HealthEvent
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.diary.medicationCategoryColor
@@ -97,6 +98,7 @@ fun AnalysisLineChart(
     series:                 List<ChartSeries>,
     markedDates:            Set<String>                = emptySet(),
     symptomSeverityByDate:  Map<String, Int>           = emptyMap(),
+    healthEventsByDate:     Map<String, HealthEvent>   = emptyMap(),
     zoomLevel:              Float                      = 1f,
     showSymptoms:           Boolean                    = true,
     medicationPeriods:      List<MedicationPeriodDisplay> = emptyList(),
@@ -248,6 +250,7 @@ fun AnalysisLineChart(
                             allDates.forEachIndexed { i, date ->
                                 if (date in markedDates) {
                                     val severity = symptomSeverityByDate[date]
+                                    val event = healthEventsByDate[date]
                                     if (severity != null && severity > 0) {
                                         val x = xOf(i)
                                         val stripOpacity = 0.08f + (severity / 10f) * 0.22f
@@ -352,6 +355,7 @@ fun AnalysisLineChart(
                                 if (date in markedDates) {
                                     val x        = xOf(i)
                                     val severity = symptomSeverityByDate[date]
+                                    val event    = healthEventsByDate[date]
 
                             activeSeries.forEach { chartSeries ->
                                 if (chartSeries.indicator == null) return@forEach
@@ -385,6 +389,29 @@ fun AnalysisLineChart(
                                         drawContext.canvas.nativeCanvas.drawText(
                                             "$severity", x, textY, badgePaint
                                         )
+                                        if (event?.hasAllergenEvent == true) {
+                                            val allergenPaint = android.graphics.Paint().apply {
+                                                textSize = with(density) { 11.sp.toPx() }
+                                                textAlign = android.graphics.Paint.Align.CENTER
+                                                isAntiAlias = true
+                                            }
+                                            drawContext.canvas.nativeCanvas.drawText("🤧", x, badgeCenterY + 20.dp.toPx(), allergenPaint)
+                                        }
+                                    } else if (event?.hasAllergenEvent == true && event.hasQuickMark) {
+                                        val allergenPaint = android.graphics.Paint().apply {
+                                            textSize = with(density) { 10.sp.toPx() }
+                                            textAlign = android.graphics.Paint.Align.CENTER
+                                            isAntiAlias = true
+                                        }
+                                        drawContext.canvas.nativeCanvas.drawText("✕🤧", x, 12.dp.toPx(), allergenPaint)
+                                    } else if (event?.hasAllergenEvent == true) {
+                                        val allergenPaint = android.graphics.Paint().apply {
+                                            textSize = with(density) { 12.sp.toPx() }
+                                            textAlign = android.graphics.Paint.Align.CENTER
+                                            isAntiAlias = true
+                                        }
+                                        val marker = if (event.allergens.size > 1) "🤧+" else "🤧"
+                                        drawContext.canvas.nativeCanvas.drawText(marker, x, 12.dp.toPx(), allergenPaint)
                                     } else {
                                         val sz  = 3.dp.toPx()
                                         val top = 2.dp.toPx()
@@ -419,6 +446,7 @@ fun AnalysisLineChart(
                                             val daysSpan = daysBetween(allDates[leftIdx], allDates[rightIdx])
                                             val fraction = if (daysSpan > 0) daysLeft.toFloat() / daysSpan else 0.5f
                                             val x = xOf(leftIdx) + (xOf(rightIdx) - xOf(leftIdx)) * fraction
+                                            val event = healthEventsByDate[md]
                                             drawLine(
                                                 color       = SymptomMarkColor.copy(alpha = 0.60f),
                                                 start       = Offset(x, 0f),
@@ -426,20 +454,29 @@ fun AnalysisLineChart(
                                                 strokeWidth = 1.dp.toPx(),
                                                 pathEffect  = dashEffect
                                             )
-                                            val sz  = 3.dp.toPx()
-                                            val top = 2.dp.toPx()
-                                            drawLine(
-                                                color       = SymptomMarkColor.copy(alpha = 0.80f),
-                                                start       = Offset(x - sz, top),
-                                                end         = Offset(x + sz, top + sz * 2),
-                                                strokeWidth = 1.5.dp.toPx()
-                                            )
-                                            drawLine(
-                                                color       = SymptomMarkColor.copy(alpha = 0.80f),
-                                                start       = Offset(x + sz, top),
-                                                end         = Offset(x - sz, top + sz * 2),
-                                                strokeWidth = 1.5.dp.toPx()
-                                            )
+                                            if (event?.hasAllergenEvent == true) {
+                                                val allergenPaint = android.graphics.Paint().apply {
+                                                    textSize = with(density) { 12.sp.toPx() }
+                                                    textAlign = android.graphics.Paint.Align.CENTER
+                                                    isAntiAlias = true
+                                                }
+                                                drawContext.canvas.nativeCanvas.drawText("🤧", x, 12.dp.toPx(), allergenPaint)
+                                            } else {
+                                                val sz  = 3.dp.toPx()
+                                                val top = 2.dp.toPx()
+                                                drawLine(
+                                                    color       = SymptomMarkColor.copy(alpha = 0.80f),
+                                                    start       = Offset(x - sz, top),
+                                                    end         = Offset(x + sz, top + sz * 2),
+                                                    strokeWidth = 1.5.dp.toPx()
+                                                )
+                                                drawLine(
+                                                    color       = SymptomMarkColor.copy(alpha = 0.80f),
+                                                    start       = Offset(x + sz, top),
+                                                    end         = Offset(x - sz, top + sz * 2),
+                                                    strokeWidth = 1.5.dp.toPx()
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -552,6 +589,12 @@ private fun ChartLegend(
                 LegendItem(color = Color(0xFFFFA726), label = AppStrings.get("chart.severity_moderate", lang))
                 LegendItem(color = Color(0xFFE53935), label = AppStrings.get("chart.severity_severe", lang))
                 LegendItem(color = SymptomMarkColor,  label = AppStrings.get("chart.quick_mark", lang), isX = true)
+                Text(
+                    text = "🤧 ${AppStrings.get("csv.allergens_header", lang)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
+                    fontWeight = FontWeight.Medium
+                )
             }
             if (medicationPeriods.isNotEmpty()) {
                 medicationPeriods.distinctBy { it.medicationName }.forEach { med ->
