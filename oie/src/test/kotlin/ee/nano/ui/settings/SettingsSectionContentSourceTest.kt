@@ -47,6 +47,75 @@ class SettingsSectionContentSourceTest {
     }
 
     @Test
+    fun `app root always enters app shell without google auth gate`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/app/MainActivity.kt").readText()
+        val forbiddenTerms = listOf(
+            "AuthViewModel",
+            "AuthScreen",
+            "Google Sign-In",
+            "signInWithGoogle",
+            "FirebaseAuth"
+        )
+
+        assertTrue(
+            "AppRoot must always render AppShell with local setup as the only gate",
+            source.contains("AppShell(forceOieTab = !setupDone)")
+        )
+        assertTrue(
+            "MainActivity must document local profile setup as the only user-facing entry gate",
+            source.contains("Local profile setup is the only user-facing entry gate")
+        )
+        forbiddenTerms.forEach { term ->
+            assertFalse("AppRoot must not expose auth gate term $term", source.contains(term))
+        }
+    }
+
+    @Test
+    fun `view model module does not expose google auth view model to ui`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/di/ViewModelModule.kt").readText()
+
+        assertFalse("User-facing DI must not bind AuthViewModel", source.contains("AuthViewModel"))
+    }
+
+    @Test
+    fun `sync startup neutralizes legacy guest session before firebase routing`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/sync/SyncService.kt").readText()
+        val tryInitBody = source.substringAfter("private fun tryInit()")
+            .substringBefore("/** Called by [AuthViewModel]")
+
+        assertTrue(
+            "Sync startup must purge or restore stale guest-session state before routing Firebase identity",
+            tryInitBody.contains("profileStore.neutralizeLegacyGuestSession()")
+        )
+        assertFalse(
+            "Sync startup must not route an existing user through the old guest Google path",
+            tryInitBody.contains("onGuestSignedIn")
+        )
+        assertFalse(
+            "Sync startup must not let persisted guest-session state drive active profile selection",
+            tryInitBody.contains("isGuestSession()")
+        )
+    }
+
+    @Test
+    fun `profile store exposes local first guest session cleanup`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/data/local/UserProfileStore.kt").readText()
+
+        assertTrue(
+            "UserProfileStore must expose cleanup for stale Google guest-session state",
+            source.contains("fun neutralizeLegacyGuestSession()")
+        )
+        assertTrue(
+            "Guest cleanup must restore the local backup when one exists",
+            source.contains("restoreFromBackup()")
+        )
+        assertTrue(
+            "Guest cleanup must clear the stale guest-session flag",
+            source.contains("KEY_IS_GUEST_SESSION")
+        )
+    }
+
+    @Test
     fun `obsolete settings auth copy is removed from app strings`() {
         val source = sourceFile("src/main/kotlin/ee/nano/util/AppStrings.kt").readText()
         val forbiddenCopy = listOf(
@@ -99,6 +168,20 @@ class SettingsSectionContentSourceTest {
         requiredKeys.forEach { key ->
             assertTrue("Settings UI must retain non-Google control $key", source.contains(key))
         }
+    }
+
+    @Test
+    fun `managed dependent copy states data is local to this device`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/util/AppStrings.kt").readText()
+
+        assertTrue(
+            "Managed dependent English copy must say the data is managed locally on this device",
+            source.contains("managed locally on this device")
+        )
+        assertTrue(
+            "Managed dependent Estonian copy must say the data is managed locally on this device",
+            source.contains("kohalikult selles seadmes")
+        )
     }
 
     private fun settingsSourceFile(): File {

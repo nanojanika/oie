@@ -135,11 +135,37 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         }.apply()
     }
 
+    fun neutralizeLegacyGuestSession(): Boolean {
+        val wasGuestSession = isGuestSession()
+        if (wasGuestSession && hasGuestBackup()) {
+            restoreFromBackup()
+            return true
+        }
+
+        prefs.edit().also { ed ->
+            if (wasGuestSession) ed.putBoolean(KEY_IS_GUEST_SESSION, false)
+            clearBackupKeys(ed)
+        }.apply()
+
+        return wasGuestSession
+    }
+
     override fun isGuestSession(): Boolean = prefs.getBoolean(KEY_IS_GUEST_SESSION, false)
 
     fun clearBackup() {
         prefs.edit().also { clearBackupKeys(it) }.apply()
     }
+
+    private fun hasGuestBackup(): Boolean =
+        prefs.contains(KEY_BACKUP_NICKNAME) ||
+            prefs.contains(KEY_BACKUP_AVATAR) ||
+            prefs.contains(KEY_BACKUP_ROLE) ||
+            prefs.contains(KEY_BACKUP_FIREBASE_UID) ||
+            prefs.contains(KEY_BACKUP_PAIRING_CODE) ||
+            prefs.contains(KEY_BACKUP_DEFAULT_TAB) ||
+            prefs.contains(KEY_BACKUP_SELECTED_STATION) ||
+            prefs.contains(KEY_BACKUP_LANGUAGE) ||
+            prefs.contains(KEY_BACKUP_MONITORED_SYMPTOM_ID)
 
     private fun clearBackupKeys(ed: android.content.SharedPreferences.Editor) {
         ed.remove(KEY_BACKUP_NICKNAME)
