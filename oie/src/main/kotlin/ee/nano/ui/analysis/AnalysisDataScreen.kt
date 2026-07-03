@@ -111,6 +111,8 @@ fun AnalysisDataContent(
     val isTablet = rememberIsActualTablet()
     val monitoredSymptomId by viewModel.monitoredSymptomId.collectAsState()
     val allSymptoms        by viewModel.allSymptoms.collectAsState()
+    val selectedContext    by syncViewModel?.selectedContext?.collectAsState()
+        ?: remember { mutableStateOf(null) }
 
     var showStartDialog by remember { mutableStateOf(false) }
     var showEndDialog   by remember { mutableStateOf(false) }
@@ -140,6 +142,20 @@ fun AnalysisDataContent(
             } catch (e: Exception) {
                 Toast.makeText(context, AppStrings.get("analysis.csv_failed", lang), Toast.LENGTH_LONG).show()
             }
+        }
+    }
+
+    LaunchedEffect(selectedContext?.station) {
+        val station = selectedContext?.station
+        if (station != null && station != uiState.selectedStation) {
+            viewModel.setStation(station)
+        }
+    }
+
+    LaunchedEffect(selectedContext?.dateRange) {
+        val range = selectedContext?.dateRange
+        if (range?.isComplete == true && (range.startIso != uiState.startDate || range.endIso != uiState.endDate)) {
+            viewModel.setDateRange(range.startIso.orEmpty(), range.endIso.orEmpty())
         }
     }
 
@@ -473,7 +489,10 @@ fun AnalysisDataContent(
                         OieStation.entries.forEach { station ->
                             FilterChip(
                                 selected = station == uiState.selectedStation,
-                                onClick  = { viewModel.setStation(station) },
+                                onClick  = {
+                                    viewModel.setStation(station)
+                                    syncViewModel?.setSelectedStation(station)
+                                },
                                 label    = {
                                     Text(station.name(lang), style = MaterialTheme.typography.labelSmall)
                                 },
@@ -493,7 +512,10 @@ fun AnalysisDataContent(
                             val (ps, pe) = presetToIsoRange(preset)
                             FilterChip(
                                 selected = preset == activePreset,
-                                onClick  = { viewModel.setDateRange(ps, pe) },
+                                onClick  = {
+                                    viewModel.setDateRange(ps, pe)
+                                    syncViewModel?.setSharedDateRange(ps, pe)
+                                },
                                 label    = {
                                     Text(preset.label(lang), style = MaterialTheme.typography.labelSmall)
                                 },
@@ -538,7 +560,10 @@ fun AnalysisDataContent(
             title      = AppStrings.get("analysis.start_date", lang),
             initialIso = uiState.startDate,
             lang       = lang,
-            onConfirm  = { newStart -> viewModel.setDateRange(newStart, uiState.endDate) },
+            onConfirm  = { newStart ->
+                viewModel.setDateRange(newStart, uiState.endDate)
+                syncViewModel?.setSharedDateRange(newStart, uiState.endDate)
+            },
             onDismiss  = { showStartDialog = false }
         )
     }
@@ -547,7 +572,10 @@ fun AnalysisDataContent(
             title      = AppStrings.get("analysis.end_date", lang),
             initialIso = uiState.endDate,
             lang       = lang,
-            onConfirm  = { newEnd -> viewModel.setDateRange(uiState.startDate, newEnd) },
+            onConfirm  = { newEnd ->
+                viewModel.setDateRange(uiState.startDate, newEnd)
+                syncViewModel?.setSharedDateRange(uiState.startDate, newEnd)
+            },
             onDismiss  = { showEndDialog = false }
         )
     }

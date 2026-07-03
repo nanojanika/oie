@@ -1,6 +1,7 @@
 package ee.nano.ui.oie
 
 import ee.nano.util.DateUtils
+import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.OieMeasurement
@@ -133,8 +134,9 @@ class OieViewModel(
     }
 
     fun setCustomDateRange(start: String, end: String) {
-        _customStartDate.value = start
-        _customEndDate.value   = end
+        val range = DateRange.of(start, end)
+        _customStartDate.value = range.startIso
+        _customEndDate.value   = range.endIso
         _useCustomRange.value  = true
         fetchOieData()
     }

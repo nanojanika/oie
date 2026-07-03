@@ -440,6 +440,14 @@ object AppStrings {
         "filter.sort"         to mapOf(AppLanguage.ET to "Järjesta:",              AppLanguage.EN to "Sort:"),
 
         "child_filter.own"    to mapOf(AppLanguage.ET to "Minu andmed",            AppLanguage.EN to "My data"),
+        "context.person"      to mapOf(AppLanguage.ET to "Isik",                   AppLanguage.EN to "Person"),
+        "context.period"      to mapOf(AppLanguage.ET to "Periood",                AppLanguage.EN to "Period"),
+        "context.place"       to mapOf(AppLanguage.ET to "Koht",                   AppLanguage.EN to "Place"),
+        "context.edit"        to mapOf(AppLanguage.ET to "Muuda",                  AppLanguage.EN to "Edit"),
+        "context.managed"     to mapOf(AppLanguage.ET to "hallatav",               AppLanguage.EN to "managed"),
+        "context.linked"      to mapOf(AppLanguage.ET to "jagatud",                AppLanguage.EN to "linked"),
+        "context.no_period"   to mapOf(AppLanguage.ET to "Periood valimata",       AppLanguage.EN to "No period selected"),
+        "context.summary_cd"  to mapOf(AppLanguage.ET to "Aktiivne kontekst",      AppLanguage.EN to "Active context"),
 
         "quickmark.title"     to mapOf(AppLanguage.ET to "Vali kiirmärgis",        AppLanguage.EN to "Choose quick mark"),
         "quickmark.time"      to mapOf(AppLanguage.ET to "Aeg",                    AppLanguage.EN to "Time"),

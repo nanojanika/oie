@@ -3,6 +3,7 @@ package ee.nano.sync
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.DiaryEntryWithDetails
 import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
@@ -11,9 +12,12 @@ import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
+import ee.nano.domain.enum.OieStation
 
 import android.app.Application
 import androidx.lifecycle.ViewModel
@@ -23,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -54,6 +59,16 @@ class SyncViewModel(
 
     private val _authSignOutRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val authSignOutRequest: SharedFlow<Unit> = _authSignOutRequest
+
+    private val _selectedContext = MutableStateFlow(
+        SelectedAppContext(
+            activePerson = PersonTarget.Self,
+            station = profileStore.getSelectedStation(),
+            dateRange = DateRange(),
+            monitoredSymptomId = profileStore.getMonitoredSymptomId()
+        )
+    )
+    val selectedContext: StateFlow<SelectedAppContext> = _selectedContext.asStateFlow()
 
     val isFirebaseAvailable:  StateFlow<Boolean>                        = syncService.isAvailable
     val currentUid:           StateFlow<String?>                        = syncService.currentUid
@@ -106,8 +121,12 @@ class SyncViewModel(
     val sharedEndDate: StateFlow<String?> = _sharedEndDate
 
     fun setSharedDateRange(start: String, end: String) {
-        _sharedStartDate.value = start
-        _sharedEndDate.value   = end
+        val range = DateRange.of(start, end)
+        val normalizedStart = range.startIso ?: start
+        val normalizedEnd = range.endIso ?: end
+        _sharedStartDate.value = normalizedStart
+        _sharedEndDate.value   = normalizedEnd
+        _selectedContext.value = _selectedContext.value.copy(dateRange = range)
     }
 
     private val _monitoredSymptomId = MutableStateFlow<Long?>(profileStore.getMonitoredSymptomId())
@@ -116,16 +135,26 @@ class SyncViewModel(
     fun setMonitoredSymptom(id: Long?) {
         _monitoredSymptomId.value = id
         profileStore.setMonitoredSymptomId(id)
+        _selectedContext.value = _selectedContext.value.copy(monitoredSymptomId = id)
+    }
+
+    fun setSelectedStation(station: OieStation) {
+        if (_selectedContext.value.station == station) return
+        profileStore.setSelectedStation(station.id)
+        _selectedContext.value = _selectedContext.value.copy(station = station)
     }
 
     fun toggleOwnData() {
-        _showOwnData.value = !_showOwnData.value
+        if (_selectedContext.value.activePerson == PersonTarget.Self) {
+            _showOwnData.value = true
+        } else {
+            setActivePerson(PersonTarget.Self)
+        }
     }
 
     fun toggleChildSelection(uid: String) {
-        _selectedChildUids.value =
-            if (uid in _selectedChildUids.value) _selectedChildUids.value - uid
-            else _selectedChildUids.value + uid
+        val target = PersonTarget.LinkedChild(uid)
+        setActivePerson(if (_selectedContext.value.activePerson == target) PersonTarget.Self else target)
     }
 
     fun selectAllChildren() {
@@ -137,28 +166,36 @@ class SyncViewModel(
     }
 
     fun toggleDependentSelection(id: String) {
-        _selectedDependentIds.value =
-            if (id in _selectedDependentIds.value) _selectedDependentIds.value - id
-            else _selectedDependentIds.value + id
+        val target = PersonTarget.ManagedDependent(id)
+        setActivePerson(if (_selectedContext.value.activePerson == target) PersonTarget.Self else target)
+    }
+
+    fun setActivePerson(target: PersonTarget) {
+        when (target) {
+            PersonTarget.Self -> {
+                _selectedChildUids.value = emptySet()
+                _selectedDependentIds.value = emptySet()
+                _showOwnData.value = true
+            }
+            is PersonTarget.LinkedChild -> {
+                _selectedChildUids.value = setOf(target.uid)
+                _selectedDependentIds.value = emptySet()
+                _showOwnData.value = false
+            }
+            is PersonTarget.ManagedDependent -> {
+                _selectedDependentIds.value = setOf(target.id)
+                _selectedChildUids.value = emptySet()
+                _showOwnData.value = false
+            }
+        }
+        _selectedContext.value = _selectedContext.value.copy(activePerson = target)
     }
 
     fun selectExclusivePerson(uid: String?) {
         when {
-            uid == null -> {
-                _selectedChildUids.value   = emptySet()
-                _selectedDependentIds.value = emptySet()
-                _showOwnData.value         = true
-            }
-            linkedChildren.value.any { it.uid == uid } -> {
-                _selectedChildUids.value   = setOf(uid)
-                _selectedDependentIds.value = emptySet()
-                _showOwnData.value         = false
-            }
-            dependents.value.any { it.id == uid } -> {
-                _selectedDependentIds.value = setOf(uid)
-                _selectedChildUids.value   = emptySet()
-                _showOwnData.value         = false
-            }
+            uid == null -> setActivePerson(PersonTarget.Self)
+            linkedChildren.value.any { it.uid == uid } -> setActivePerson(PersonTarget.LinkedChild(uid))
+            dependents.value.any { it.id == uid } -> setActivePerson(PersonTarget.ManagedDependent(uid))
         }
     }
 
@@ -171,6 +208,9 @@ class SyncViewModel(
         val parentUid = syncService.currentUid.value ?: return
         syncService.deleteDependent(parentUid, id)
         _selectedDependentIds.value = _selectedDependentIds.value - id
+        if (_selectedContext.value.activePerson == PersonTarget.ManagedDependent(id)) {
+            setActivePerson(PersonTarget.Self)
+        }
     }
 
     fun toggleDependentSymptomMark(dependentId: String, dateStr: String) {
@@ -222,6 +262,9 @@ class SyncViewModel(
 
     fun unlinkChild(uid: String) {
         syncService.unlinkChild(uid)
+        if (_selectedContext.value.activePerson == PersonTarget.LinkedChild(uid)) {
+            setActivePerson(PersonTarget.Self)
+        }
     }
 
     fun unlinkParent(uid: String) {

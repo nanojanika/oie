@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis
 
 import ee.nano.sync.SyncViewModel
+import ee.nano.ui.common.SharedContextSummary
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.diary.ChildFilterBar
@@ -152,6 +153,21 @@ fun CorrelationSectionContent(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
+            )
+        }
+
+        if (syncViewModel != null) {
+            val selectedContext by syncViewModel.selectedContext.collectAsState()
+            val profile by syncViewModel.activeProfile.collectAsState()
+            val linkedChildren by syncViewModel.linkedChildren.collectAsState()
+            val dependents by syncViewModel.dependents.collectAsState()
+            SharedContextSummary(
+                selectedContext = selectedContext,
+                profile = profile,
+                linkedChildren = linkedChildren,
+                dependents = dependents,
+                showPlace = true,
+                onEditControls = { headerExpanded = true }
             )
         }
 

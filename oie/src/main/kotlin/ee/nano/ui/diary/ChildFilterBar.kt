@@ -3,6 +3,8 @@ package ee.nano.ui.diary
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.sync.SyncViewModel
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +22,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -32,6 +36,7 @@ fun ChildFilterBar(
     val selectedUids   by syncViewModel.selectedChildUids.collectAsState()
     val dependents     by syncViewModel.dependents.collectAsState()
     val selectedDepIds by syncViewModel.selectedDependentIds.collectAsState()
+    val lang = LocalAppLanguage.current
 
     if (linkedChildren.isEmpty() && dependents.isEmpty()) return
 
@@ -45,11 +50,15 @@ fun ChildFilterBar(
         if (showOwnChip) {
             val showOwnData by syncViewModel.showOwnData.collectAsState()
             val profile     by syncViewModel.activeProfile.collectAsState()
-            val ownLabel = "${profile.avatar} ${profile.nickname.ifBlank { "Minu" }}"
+            val ownName = profile.nickname.ifBlank { AppStrings.get("child_filter.own", lang) }
+            val ownLabel = "${profile.avatar} $ownName"
             FilterChip(
                 selected = showOwnData,
-                onClick  = { syncViewModel.toggleOwnData() },
+                onClick  = { syncViewModel.selectExclusivePerson(null) },
                 label    = { Text(ownLabel, style = MaterialTheme.typography.labelMedium) },
+                modifier = Modifier.semantics {
+                    contentDescription = personChipContentDescription(ownLabel, showOwnData, "self")
+                },
                 colors   = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -64,7 +73,7 @@ fun ChildFilterBar(
             ChildChip(
                 child    = child,
                 selected = selected,
-                onClick  = { syncViewModel.toggleChildSelection(child.uid) }
+                onClick  = { syncViewModel.selectExclusivePerson(child.uid) }
             )
         }
 
@@ -73,7 +82,7 @@ fun ChildFilterBar(
             DependentChip(
                 dependent = dep,
                 selected  = selected,
-                onClick   = { syncViewModel.toggleDependentSelection(dep.id) }
+                onClick   = { syncViewModel.selectExclusivePerson(dep.id) }
             )
         }
     }
@@ -89,6 +98,9 @@ private fun ChildChip(
     FilterChip(
         selected = selected,
         onClick  = onClick,
+        modifier = Modifier.semantics {
+            contentDescription = personChipContentDescription("${child.avatar} ${child.nickname}", selected, "linked child")
+        },
         label    = {
             Text(
                 "${child.avatar} ${child.nickname}",
@@ -114,6 +126,9 @@ private fun DependentChip(
     FilterChip(
         selected = selected,
         onClick  = onClick,
+        modifier = Modifier.semantics {
+            contentDescription = personChipContentDescription("${dependent.avatar} ${dependent.nickname}", selected, "managed dependent")
+        },
         label    = {
             Text(
                 "${dependent.avatar} ${dependent.nickname}",
@@ -127,4 +142,9 @@ private fun DependentChip(
             labelColor             = MaterialTheme.colorScheme.onSurfaceVariant
         )
     )
+}
+
+private fun personChipContentDescription(label: String, selected: Boolean, type: String): String {
+    val state = if (selected) "selected" else "not selected"
+    return "$label, $type, $state"
 }

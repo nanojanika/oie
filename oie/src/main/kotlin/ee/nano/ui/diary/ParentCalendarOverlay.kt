@@ -3,6 +3,7 @@ package ee.nano.ui.diary
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.sync.SyncViewModel
+import ee.nano.ui.common.SharedContextSummary
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -36,7 +37,17 @@ fun ParentCalendarOverlay(syncViewModel: SyncViewModel) {
 
     if (linkedChildren.isEmpty() && dependents.isEmpty()) return
 
+    val selectedContext by syncViewModel.selectedContext.collectAsState()
+    val profile by syncViewModel.activeProfile.collectAsState()
+
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SharedContextSummary(
+            selectedContext = selectedContext,
+            profile = profile,
+            linkedChildren = linkedChildren,
+            dependents = dependents,
+            showPlace = false
+        )
         ChildFilterBar(
             syncViewModel = syncViewModel,
             showOwnChip   = true
