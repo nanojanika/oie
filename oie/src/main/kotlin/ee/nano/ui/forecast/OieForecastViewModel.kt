@@ -12,6 +12,7 @@ import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.OieStats
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.util.DateUtils
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -225,20 +226,10 @@ class OieForecastViewModel(
     ): Map<String, OieMeasurement> {
         val firstDay = days.firstOrNull() ?: return emptyMap()
         
-        val basisTimestamp = if (modelRunAt != null) {
-            try {
-                val inputFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
-                    timeZone = TimeZone.getTimeZone("UTC")
-                }
-                val outputFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
-                val date = inputFmt.parse(modelRunAt)
-                if (date != null) outputFmt.format(date) else "${firstDay.date} 00:00:00"
-            } catch (_: Exception) {
-                "${firstDay.date} 00:00:00"
-            }
-        } else {
-            "${firstDay.date} 00:00:00"
-        }
+        val basisTimestamp = modelRunAt
+            ?.let(DateUtils::parseIsoUtcInstant)
+            ?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(it) }
+            ?: "${firstDay.date} 00:00:00"
 
         return firstDay.species.associateBy({ it.speciesKey }, { s ->
             OieMeasurement(

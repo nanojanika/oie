@@ -87,10 +87,7 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
-import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Locale
-import java.util.TimeZone
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -224,6 +221,7 @@ fun OieForecastSectionContent(
                     showPlace = true,
                     showPerson = false,
                     showPresets = false,
+                    forecastMode = true,
                     onDateRangeChanged = { start, end ->
                         syncViewModel.setForecastDateRange(start, end)
                     }
@@ -374,6 +372,11 @@ private fun TrendsView(
     val lang = LocalAppLanguage.current
     val snapshot = state.snapshot
     val disclaimer = AppStrings.get("forecast.disclaimer", lang)
+    val forecastTimeLabel = forecastCardTimeLabel(
+        snapshot = snapshot,
+        forecastDay = state.selectableDays.firstOrNull()?.date ?: state.selectedDay.date,
+        lang = lang
+    )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -398,7 +401,8 @@ private fun TrendsView(
                     measurement = measurement,
                     stats = stats,
                     markedDates = markedDates,
-                    medicationPeriods = medicationPeriods
+                    medicationPeriods = medicationPeriods,
+                    timeLabelOverride = forecastTimeLabel
                 )
             }
         }
@@ -633,14 +637,7 @@ private fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>) {
 @Composable
 private fun BasisBanner(modelRun: String) {
     val lang = LocalAppLanguage.current
-    val formatted = try {
-        val inputFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }
-        val outputFmt = SimpleDateFormat("dd.MM.yyyy HH:mm", if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et", "EE"))
-        val date = inputFmt.parse(modelRun)
-        if (date != null) outputFmt.format(date) else modelRun
-    } catch (_: Exception) { modelRun }
+    val formatted = DateUtils.formatIsoInstantToLocalDisplay(modelRun, lang) ?: modelRun
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -659,7 +656,7 @@ private fun BasisBanner(modelRun: String) {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
             Text(
-                text = "${AppStrings.get("forecast.source.modelForecast", lang)} (${AppStrings.get("season.measured", lang)}$formatted)",
+                text = "${AppStrings.get("forecast.source.modelForecast", lang)} (${AppStrings.get("forecast.freshness.updated", lang)}: $formatted)",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
             )
@@ -728,3 +725,16 @@ private fun PartialDataNote(speciesKeys: List<String>) {
 
 private fun speciesNameForKey(speciesKey: String, lang: AppLanguage): String =
     AppStrings.get("forecast.species.${speciesKey.lowercase(Locale.US)}", lang)
+
+private fun forecastCardTimeLabel(
+    snapshot: OieForecastSnapshot,
+    forecastDay: String,
+    lang: AppLanguage
+): String {
+    val updated = snapshot.modelRunAt?.let { DateUtils.formatIsoInstantToLocalDisplay(it, lang) }
+    return if (updated != null) {
+        "${AppStrings.get("forecast.card.updated", lang)}$updated"
+    } else {
+        "${AppStrings.get("forecast.card.day", lang)}${DateUtils.isoToDisplay(forecastDay)}"
+    }
+}
