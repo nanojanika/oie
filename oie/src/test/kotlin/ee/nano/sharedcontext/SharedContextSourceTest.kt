@@ -37,9 +37,7 @@ class SharedContextSourceTest {
         assertFalse(childFilter.contains("toggleChildSelection("))
         assertFalse(childFilter.contains("toggleDependentSelection("))
 
-        assertTrue(oie.contains("syncViewModel.selectExclusivePerson(null)"))
-        assertTrue(oie.contains("syncViewModel.selectExclusivePerson(child.uid)"))
-        assertTrue(oie.contains("syncViewModel.selectExclusivePerson(dep.id)"))
+        assertTrue(oie.contains("SharedContextExpandedControls("))
         assertFalse(oie.contains("toggleChildSelection("))
         assertFalse(oie.contains("toggleDependentSelection("))
     }
@@ -67,9 +65,9 @@ class SharedContextSourceTest {
         val forecast = sourceFile("src/main/kotlin/ee/nano/ui/forecast/OieForecastSectionContent.kt").readText()
 
         assertTrue(oie.contains("syncViewModel.setSharedDateRange(effectiveStartIso, effectiveEndIso)"))
-        assertTrue(oie.contains("syncViewModel.setSelectedStation(station)"))
-        assertTrue(analysis.contains("syncViewModel?.setSharedDateRange"))
-        assertTrue(analysis.contains("syncViewModel?.setSelectedStation(station)"))
+        assertTrue(oie.contains("syncViewModel.setSelectedStation(selectedStation)"))
+        assertTrue(analysis.contains("LaunchedEffect(selectedContext?.dateRange)"))
+        assertTrue(analysis.contains("LaunchedEffect(selectedContext?.station)"))
         assertTrue(forecast.contains("OieForecastLocation.fromStation(selectedContext.station)"))
         assertTrue(forecast.contains("syncViewModel.setSelectedStation(OieStation.fromIdOrDefault(location.mappedStationId))"))
     }

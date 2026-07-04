@@ -486,7 +486,8 @@ fun CalendarSectionContent(
                     SharedContextExpandedControls(
                         syncViewModel = syncViewModel,
                         isLandscape = isLandscape,
-                        showPlace = true
+                        showPlace = true,
+                        showDateRange = false
                     )
                 }
                 TabRow(
