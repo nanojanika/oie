@@ -167,18 +167,10 @@ fun OieForecastSectionContent(
         viewModel.loadLatestForecast()
     }
 
-    LaunchedEffect(Unit) {
-        val today = DateUtils.today()
-        val currentStart = selectedContext.dateRange.startIso
-        if (currentStart == null || currentStart < today || !selectedContext.useCustomRange) {
-            val c = Calendar.getInstance()
-            c.add(Calendar.DAY_OF_YEAR, 4)
-            val end = "%04d-%02d-%02d".format(
-                c.get(Calendar.YEAR),
-                c.get(Calendar.MONTH) + 1,
-                c.get(Calendar.DAY_OF_MONTH)
-            )
-            syncViewModel.setSharedDateRange(today, end, true)
+    LaunchedEffect(selectedContext.forecastDateRange) {
+        val range = selectedContext.forecastDateRange
+        if (range.isComplete) {
+            viewModel.setDateRange(range.startIso!!, range.endIso!!)
         }
     }
 
@@ -201,6 +193,7 @@ fun OieForecastSectionContent(
                     dependents = dependents,
                     showPlace = true,
                     showPerson = false,
+                    useForecastDates = true,
                     onExpandControls = { syncViewModel.setForecastHeaderExpanded(true) }
                 )
             },
@@ -230,7 +223,10 @@ fun OieForecastSectionContent(
                     isLandscape = isLandscape,
                     showPlace = true,
                     showPerson = false,
-                    showPresets = false
+                    showPresets = false,
+                    onDateRangeChanged = { start, end ->
+                        syncViewModel.setForecastDateRange(start, end)
+                    }
                 )
             }
         }
@@ -467,7 +463,7 @@ private fun ForecastDayValueCard(
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
 ) {
     val lang = LocalAppLanguage.current
-    val displayDate = DateUtils.formatDisplayDate(day.date, lang)
+    val displayDate = DateUtils.isoToDisplay(day.date)
     val readings = day.species.filter { it.visibility != "hidden" && it.isAvailable }
     val totalIndex = readings.sumOf { it.value ?: 0.0 }
     val totalSeverity = OieSeverity.fromValue(totalIndex.toFloat().toString())
@@ -641,7 +637,7 @@ private fun BasisBanner(modelRun: String) {
         val inputFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
-        val outputFmt = SimpleDateFormat("d. MMMM HH:mm", if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et", "EE"))
+        val outputFmt = SimpleDateFormat("dd.MM.yyyy HH:mm", if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et", "EE"))
         val date = inputFmt.parse(modelRun)
         if (date != null) outputFmt.format(date) else modelRun
     } catch (_: Exception) { modelRun }

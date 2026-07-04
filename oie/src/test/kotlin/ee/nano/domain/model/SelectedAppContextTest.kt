@@ -33,6 +33,7 @@ class SelectedAppContextTest {
         assertEquals(OieStation.DEFAULT, context.station)
         assertEquals(DateRange(), context.dateRange)
         assertEquals(null, context.monitoredSymptomId)
+        assertEquals(DateRange(), context.forecastDateRange)
     }
 
     @Test
@@ -41,12 +42,14 @@ class SelectedAppContextTest {
             activePerson = PersonTarget.ManagedDependent("dep-2"),
             station = OieStation.TARTU,
             dateRange = DateRange("2026-07-01", "2026-07-07"),
-            monitoredSymptomId = 42L
+            monitoredSymptomId = 42L,
+            forecastDateRange = DateRange("2026-08-01", "2026-08-05")
         )
 
         assertEquals(PersonTarget.ManagedDependent("dep-2"), updated.activePerson)
         assertEquals(OieStation.TARTU, updated.station)
         assertEquals(DateRange("2026-07-01", "2026-07-07"), updated.dateRange)
         assertEquals(42L, updated.monitoredSymptomId)
+        assertEquals(DateRange("2026-08-01", "2026-08-05"), updated.forecastDateRange)
     }
 }

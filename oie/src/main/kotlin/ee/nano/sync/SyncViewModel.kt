@@ -19,6 +19,7 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.DateRangePreset
+import ee.nano.util.DateUtils
 
 import android.app.Application
 import androidx.lifecycle.ViewModel
@@ -68,7 +69,8 @@ class SyncViewModel(
             dateRange = DateRange(),
             dateRangePreset = DateRangePreset.DAYS_30,
             useCustomRange = false,
-            monitoredSymptomId = profileStore.getMonitoredSymptomId()
+            monitoredSymptomId = profileStore.getMonitoredSymptomId(),
+            forecastDateRange = DateRange.of(DateUtils.today(), DateUtils.daysAhead(4))
         )
     )
     val selectedContext: StateFlow<SelectedAppContext> = _selectedContext.asStateFlow()
@@ -139,6 +141,12 @@ class SyncViewModel(
         _selectedContext.value = _selectedContext.value.copy(
             dateRangePreset = preset,
             useCustomRange = false
+        )
+    }
+
+    fun setForecastDateRange(start: String, end: String) {
+        _selectedContext.value = _selectedContext.value.copy(
+            forecastDateRange = DateRange.of(start, end)
         )
     }
 

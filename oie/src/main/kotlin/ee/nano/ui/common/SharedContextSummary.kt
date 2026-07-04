@@ -39,6 +39,7 @@ fun SharedContextSummary(
     showPlace: Boolean,
     modifier: Modifier = Modifier,
     showPerson: Boolean = true,
+    useForecastDates: Boolean = false,
     onEditControls: (() -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
@@ -48,7 +49,8 @@ fun SharedContextSummary(
         linkedChildren = linkedChildren,
         dependents = dependents,
         showPlace = showPlace,
-        lang = lang
+        lang = lang,
+        useForecastDates = useForecastDates
     )
 
     Row(
@@ -88,6 +90,7 @@ fun CompactSharedContextSummary(
     showPlace: Boolean,
     modifier: Modifier = Modifier,
     showPerson: Boolean = true,
+    useForecastDates: Boolean = false,
     onExpandControls: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -97,7 +100,8 @@ fun CompactSharedContextSummary(
         linkedChildren = linkedChildren,
         dependents = dependents,
         showPlace = showPlace,
-        lang = lang
+        lang = lang,
+        useForecastDates = useForecastDates
     )
 
     Row(
@@ -160,10 +164,12 @@ private fun contextSummaryLabels(
     linkedChildren: List<LinkedChild>,
     dependents: List<DependentPerson>,
     showPlace: Boolean,
-    lang: ee.nano.util.AppLanguage
+    lang: ee.nano.util.AppLanguage,
+    useForecastDates: Boolean = false
 ): ContextSummaryLabels {
     val person = personLabel(selectedContext.activePerson, profile, linkedChildren, dependents)
-    val period = selectedContext.dateRange.takeIf { it.isComplete }
+    val dateRange = if (useForecastDates) selectedContext.forecastDateRange else selectedContext.dateRange
+    val period = dateRange.takeIf { it.isComplete }
         ?.let { "${isoToShortDisplay(it.startIso.orEmpty())}-${isoToShortDisplay(it.endIso.orEmpty())}" }
         ?: AppStrings.get("context.no_period", lang)
     val place = selectedContext.station.name(lang)
