@@ -7,7 +7,8 @@
   },
   "scripts": {
     "test": "node --test \"test/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "import:manual": "npx tsx src/manualRun.ts"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
