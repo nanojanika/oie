@@ -4,9 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.OieForecastLocation
+import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieForecastSpecies
+import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.OieStats
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +24,7 @@ import java.util.TimeZone
 sealed interface OieForecastUiState {
     data class Loading(
         val selectedLocation: OieForecastLocation,
-        val locations: List<OieForecastLocation> = OieForecastLocation.entries
+        val locations: List<OieForecastLocation> = OieForecastLocation.entries,
     ) : OieForecastUiState
 
     data class Content(
@@ -31,6 +34,9 @@ sealed interface OieForecastUiState {
         val selectableDays: List<OieForecastDay>,
         val selectedDay: OieForecastDay,
         val partialSpeciesKeys: List<String>,
+        val stats: Map<String, OieStats> = emptyMap(),
+        val latestMeasurements: Map<String, OieMeasurement> = emptyMap(),
+        val sortedSpeciesKeys: List<String> = emptyList(),
         val selectedSpeciesDetail: OieForecastSpecies? = null
     ) : OieForecastUiState
 
@@ -75,7 +81,7 @@ class OieForecastViewModel(
     }
 
     fun selectLocation(location: OieForecastLocation) {
-        if (location == selectedLocation && uiState.value !is OieForecastUiState.Error) return
+        if ((location == selectedLocation) && (uiState.value !is OieForecastUiState.Error)) return
         selectedLocation = location
         viewModelScope.launch {
             loadLatestForecast(location.locationId)
@@ -128,9 +134,11 @@ class OieForecastViewModel(
         }
 
         val selectableDays = snapshot.days
+            .asSequence()
             .sortedBy { it.date }
             .filter { it.isSelectable(snapshot, now) }
             .take(MAX_FORECAST_DAYS)
+            .toList()
         if (selectableDays.isEmpty() && snapshot.isStale && snapshot.days.isNotEmpty()) {
             return OieForecastUiState.Unavailable(location, locations, "forecast.unavailable.stale_expired")
         }
@@ -140,14 +148,78 @@ class OieForecastViewModel(
 
         selectedDayDate = selectedDay.date
 
+        val statsMap = computeForecastStats(selectableDays)
+        val latestMap = computeLatestMeasurements(selectableDays, location.mappedStationId)
+        val sortedKeys = (statsMap.keys + latestMap.keys).distinct()
+            .sortedBy { EXPECTED_VISIBLE_SPECIES_ORDER.indexOf(it).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE }
+
         return OieForecastUiState.Content(
             selectedLocation = location,
             locations = locations,
             snapshot = snapshot,
             selectableDays = selectableDays,
             selectedDay = selectedDay,
-            partialSpeciesKeys = partialSpeciesKeys(selectedDay, snapshot)
+            partialSpeciesKeys = partialSpeciesKeys(selectedDay, snapshot),
+            stats = statsMap,
+            latestMeasurements = latestMap,
+            sortedSpeciesKeys = sortedKeys
         )
+    }
+
+    private fun computeForecastStats(days: List<OieForecastDay>): Map<String, OieStats> {
+        val speciesKeys = days.flatMap { d -> d.species.map { it.speciesKey } }.distinct()
+        return speciesKeys.associateWith { key ->
+            val dataPoints = days.mapNotNull { d ->
+                val s = d.species.find { it.speciesKey == key }
+                if (s?.value != null) Pair(d.date, s.value.toFloat()) else null
+            }.sortedBy { it.first }
+
+            val values = dataPoints.map { it.second }
+            val maxVal = values.maxOrNull() ?: 0f
+            val avgVal = if (values.isEmpty()) 0f else values.average().toFloat()
+            val peakPoint = dataPoints.maxByOrNull { it.second }
+
+            val trend = when {
+                dataPoints.size < 2 -> OieTrend.STABLE
+                dataPoints.last().second > dataPoints.first().second + 0.1f -> OieTrend.UP
+                dataPoints.last().second < dataPoints.first().second - 0.1f -> OieTrend.DOWN
+                else -> OieTrend.STABLE
+            }
+
+            OieStats(
+                indicatorId = speciesKeyToIndicatorId(key),
+                maxValue = maxVal,
+                avgValue = avgVal,
+                peakDate = peakPoint?.first ?: "",
+                totalReadings = dataPoints.size,
+                trend = trend,
+                dataPoints = dataPoints
+            )
+        }
+    }
+
+    private fun computeLatestMeasurements(days: List<OieForecastDay>, stationId: Int): Map<String, OieMeasurement> {
+        val firstDay = days.firstOrNull() ?: return emptyMap()
+        return firstDay.species.associateBy({ it.speciesKey }, { s ->
+            OieMeasurement(
+                measured = "${firstDay.date} 00:00:00",
+                value = (s.value ?: 0.0).toString(),
+                station = stationId,
+                indicator = speciesKeyToIndicatorId(s.speciesKey)
+            )
+        })
+    }
+
+    private fun speciesKeyToIndicatorId(key: String): Int = when (key.uppercase()) {
+        "ALDER"      -> 51
+        "HAZEL"      -> 59
+        "BIRCH"      -> 48
+        "GRASS"      -> 49
+        "MUGWORT"    -> 57
+        "GOOSEFOOT"  -> 62
+        "ALTERNARIA" -> 44
+        "JUNIPER"    -> 47
+        else         -> 0
     }
 
     private fun OieForecastDay.isSelectable(snapshot: OieForecastSnapshot, now: String): Boolean {

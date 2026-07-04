@@ -237,6 +237,7 @@ private fun SectionContent(
         NavSection.OIE          -> OieSectionContent(oieVm, syncVm)
         NavSection.OIE_FORECAST -> OieForecastSectionContent(
             viewModel = forecastVm,
+            oieViewModel = oieVm,
             syncViewModel = syncVm,
             onOpenMeasuredOie = onOpenOieSection
         )
