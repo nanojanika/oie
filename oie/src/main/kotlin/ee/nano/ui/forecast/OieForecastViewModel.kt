@@ -61,6 +61,9 @@ class OieForecastViewModel(
     private val locations = OieForecastLocation.entries
     private var selectedLocation = OieForecastLocation.fromStation(profileRepository.getSelectedStation())
     private var selectedDayDate: String? = null
+    
+    private var startDate: String? = null
+    private var endDate: String? = null
 
     private val _uiState = MutableStateFlow<OieForecastUiState>(
         OieForecastUiState.Loading(selectedLocation, locations)
@@ -77,6 +80,16 @@ class OieForecastViewModel(
     fun retryForecastRead() {
         viewModelScope.launch {
             loadLatestForecast(selectedLocation.locationId)
+        }
+    }
+
+    fun setDateRange(start: String, end: String) {
+        if (start == startDate && end == endDate) return
+        startDate = start
+        endDate = end
+        val current = uiState.value
+        if (current is OieForecastUiState.Content) {
+            _uiState.value = current.snapshot.toUiState(selectedLocation)
         }
     }
 
@@ -137,6 +150,13 @@ class OieForecastViewModel(
             .asSequence()
             .sortedBy { it.date }
             .filter { it.isSelectable(snapshot, now) }
+            .filter { day ->
+                val start = startDate
+                val end = endDate
+                if (start != null && end != null) {
+                    day.date in start..end
+                } else true
+            }
             .take(MAX_FORECAST_DAYS)
             .toList()
         if (selectableDays.isEmpty() && snapshot.isStale && snapshot.days.isNotEmpty()) {

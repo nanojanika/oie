@@ -262,6 +262,32 @@ class OieForecastViewModelTest {
         assertEquals("2026-06-21", state.selectedDay.date)
     }
 
+    @Test
+    fun `setDateRange filters selectable days`() = runBlocking {
+        val viewModel = OieForecastViewModel(
+            repository = FakeForecastRepository(
+                snapshot = forecastSnapshot(
+                    days = listOf(
+                        forecastDay("2026-06-21"),
+                        forecastDay("2026-06-22"),
+                        forecastDay("2026-06-23")
+                    )
+                )
+            ),
+            profileRepository = FakeProfileRepository(),
+            nowIsoUtc = { "2026-06-21T09:00:00Z" }
+        )
+
+        viewModel.loadLatestForecast()
+        var state = viewModel.uiState.value as OieForecastUiState.Content
+        assertEquals(3, state.selectableDays.size)
+
+        viewModel.setDateRange("2026-06-22", "2026-06-22")
+        state = viewModel.uiState.value as OieForecastUiState.Content
+        assertEquals(1, state.selectableDays.size)
+        assertEquals("2026-06-22", state.selectableDays.first().date)
+    }
+
     private class FakeForecastRepository(
         private val snapshot: OieForecastSnapshot? = null,
         private val error: Exception? = null,

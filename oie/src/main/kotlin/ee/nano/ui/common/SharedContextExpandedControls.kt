@@ -47,19 +47,27 @@ fun SharedContextExpandedControls(
     showPlace: Boolean = true,
     showDateRange: Boolean = true,
     showPerson: Boolean = true,
-    showPresets: Boolean = true
+    showPresets: Boolean = true,
+    onDateRangeChanged: ((String, String) -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
     val selectedContext by syncViewModel.selectedContext.collectAsState()
     
     val selectedPreset = selectedContext.dateRangePreset
     val useCustomRange = selectedContext.useCustomRange
-    val effectiveStartIso = selectedContext.dateRange.startIso.orEmpty()
-    val effectiveEndIso = selectedContext.dateRange.endIso.orEmpty()
+    
+    val effectiveDateRange = if (!showPresets) selectedContext.forecastDateRange else selectedContext.dateRange
+    
+    val effectiveStartIso = effectiveDateRange.startIso.orEmpty()
+    val effectiveEndIso = effectiveDateRange.endIso.orEmpty()
     val selectedStation = selectedContext.station
 
     var showStartDatePicker by rememberSaveable { mutableStateOf(false) }
     var showEndDatePicker by rememberSaveable { mutableStateOf(false) }
+    
+    val updateDateRange: (String, String) -> Unit = onDateRangeChanged ?: { start, end ->
+        syncViewModel.setSharedDateRange(start, end, true)
+    }
 
     Column {
         if (showPerson) {
@@ -102,7 +110,7 @@ fun SharedContextExpandedControls(
                     )
                 }
                 InputChip(
-                    selected = useCustomRange,
+                    selected = useCustomRange || !showPresets,
                     onClick = { showStartDatePicker = true },
                     label = { Text(DateUtils.isoToShortDisplay(effectiveStartIso), style = MaterialTheme.typography.labelMedium) },
                     leadingIcon = {
@@ -110,7 +118,7 @@ fun SharedContextExpandedControls(
                     }
                 )
                 InputChip(
-                    selected = useCustomRange,
+                    selected = useCustomRange || !showPresets,
                     onClick = { showEndDatePicker = true },
                     label = { Text(DateUtils.isoToShortDisplay(effectiveEndIso), style = MaterialTheme.typography.labelMedium) },
                     leadingIcon = {
@@ -147,7 +155,7 @@ fun SharedContextExpandedControls(
                 title = AppStrings.get("oie.start_date", lang),
                 initialIso = effectiveStartIso,
                 lang = lang,
-                onConfirm = { newStart -> syncViewModel.setSharedDateRange(newStart, effectiveEndIso, true) },
+                onConfirm = { newStart -> updateDateRange(newStart, effectiveEndIso) },
                 onDismiss = { showStartDatePicker = false }
             )
         }
@@ -156,7 +164,7 @@ fun SharedContextExpandedControls(
                 title = AppStrings.get("oie.end_date", lang),
                 initialIso = effectiveEndIso,
                 lang = lang,
-                onConfirm = { newEnd -> syncViewModel.setSharedDateRange(effectiveStartIso, newEnd, true) },
+                onConfirm = { newEnd -> updateDateRange(effectiveStartIso, newEnd) },
                 onDismiss = { showEndDatePicker = false }
             )
         }
