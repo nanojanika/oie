@@ -44,7 +44,8 @@ import ee.nano.util.LocalAppLanguage
 fun SharedContextExpandedControls(
     syncViewModel: SyncViewModel,
     isLandscape: Boolean,
-    showPlace: Boolean = true
+    showPlace: Boolean = true,
+    showDateRange: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
     val selectedContext by syncViewModel.selectedContext.collectAsState()
@@ -69,54 +70,58 @@ fun SharedContextExpandedControls(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            DateRangePreset.entries.forEach { preset ->
-                FilterChip(
-                    selected = !useCustomRange && preset == selectedPreset,
-                    onClick = { syncViewModel.setDateRangePreset(preset) },
-                    label = {
-                        Text(
-                            text = preset.label(lang),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
-                            else FontWeight.Normal
+            if (showDateRange) {
+                DateRangePreset.entries.forEach { preset ->
+                    FilterChip(
+                        selected = !useCustomRange && preset == selectedPreset,
+                        onClick = { syncViewModel.setDateRangePreset(preset) },
+                        label = {
+                            Text(
+                                text = preset.label(lang),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
+                                else FontWeight.Normal
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                         )
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                     )
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .height(24.dp)
-                    .width(1.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
-            )
-            InputChip(
-                selected = useCustomRange,
-                onClick = { showStartDatePicker = true },
-                label = { Text(DateUtils.isoToShortDisplay(effectiveStartIso), style = MaterialTheme.typography.labelMedium) },
-                leadingIcon = {
-                    Icon(Icons.Filled.DateRange, contentDescription = AppStrings.get("oie.start_date", lang), modifier = Modifier.size(14.dp))
                 }
-            )
-            InputChip(
-                selected = useCustomRange,
-                onClick = { showEndDatePicker = true },
-                label = { Text(DateUtils.isoToShortDisplay(effectiveEndIso), style = MaterialTheme.typography.labelMedium) },
-                leadingIcon = {
-                    Icon(Icons.Filled.DateRange, contentDescription = AppStrings.get("oie.end_date", lang), modifier = Modifier.size(14.dp))
-                }
-            )
-            
-            if (showPlace) {
                 Box(
                     modifier = Modifier
                         .height(24.dp)
                         .width(1.dp)
                         .background(MaterialTheme.colorScheme.outlineVariant)
                 )
+                InputChip(
+                    selected = useCustomRange,
+                    onClick = { showStartDatePicker = true },
+                    label = { Text(DateUtils.isoToShortDisplay(effectiveStartIso), style = MaterialTheme.typography.labelMedium) },
+                    leadingIcon = {
+                        Icon(Icons.Filled.DateRange, contentDescription = AppStrings.get("oie.start_date", lang), modifier = Modifier.size(14.dp))
+                    }
+                )
+                InputChip(
+                    selected = useCustomRange,
+                    onClick = { showEndDatePicker = true },
+                    label = { Text(DateUtils.isoToShortDisplay(effectiveEndIso), style = MaterialTheme.typography.labelMedium) },
+                    leadingIcon = {
+                        Icon(Icons.Filled.DateRange, contentDescription = AppStrings.get("oie.end_date", lang), modifier = Modifier.size(14.dp))
+                    }
+                )
+            }
+            
+            if (showPlace) {
+                if (showDateRange) {
+                    Box(
+                        modifier = Modifier
+                            .height(24.dp)
+                            .width(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
+                }
                 OieStation.entries.forEach { station ->
                     FilterChip(
                         selected = station == selectedStation,
@@ -131,7 +136,7 @@ fun SharedContextExpandedControls(
             }
         }
 
-        if (showStartDatePicker) {
+        if (showDateRange && showStartDatePicker) {
             DateInputDialog(
                 title = AppStrings.get("oie.start_date", lang),
                 initialIso = effectiveStartIso,
@@ -140,7 +145,7 @@ fun SharedContextExpandedControls(
                 onDismiss = { showStartDatePicker = false }
             )
         }
-        if (showEndDatePicker) {
+        if (showDateRange && showEndDatePicker) {
             DateInputDialog(
                 title = AppStrings.get("oie.end_date", lang),
                 initialIso = effectiveEndIso,
@@ -151,3 +156,4 @@ fun SharedContextExpandedControls(
         }
     }
 }
+
