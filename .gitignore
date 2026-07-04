@@ -31,6 +31,8 @@ captures/
 
 google-services.json
 oie/google-services.json
+service-account.json
+functions/service-account.json
 
 .DS_Store
 
