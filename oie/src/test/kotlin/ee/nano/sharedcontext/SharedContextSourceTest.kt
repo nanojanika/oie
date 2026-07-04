@@ -48,12 +48,14 @@ class SharedContextSourceTest {
         val oie = sourceFile("src/main/kotlin/ee/nano/ui/oie/OieSectionContent.kt").readText()
         val analysis = sourceFile("src/main/kotlin/ee/nano/ui/analysis/CorrelationSectionContent.kt").readText()
         val diary = sourceFile("src/main/kotlin/ee/nano/ui/diary/ParentCalendarOverlay.kt").readText()
+        val forecast = sourceFile("src/main/kotlin/ee/nano/ui/forecast/OieForecastSectionContent.kt").readText()
 
         assertTrue(summary.contains("contentDescription = labels.announcement"))
         assertTrue(summary.contains("fun CompactSharedContextSummary("))
         assertTrue(oie.contains("CompactSharedContextSummary("))
         assertTrue(analysis.contains("CompactSharedContextSummary("))
         assertTrue(diary.contains("SharedContextSummary("))
+        assertTrue(forecast.contains("CompactSharedContextSummary("))
         assertFalse(oie.contains("context.edit"))
         assertFalse(analysis.contains("context.edit"))
     }
@@ -69,7 +71,7 @@ class SharedContextSourceTest {
         assertTrue(analysis.contains("LaunchedEffect(selectedContext?.dateRange)"))
         assertTrue(analysis.contains("LaunchedEffect(selectedContext?.station)"))
         assertTrue(forecast.contains("OieForecastLocation.fromStation(selectedContext.station)"))
-        assertTrue(forecast.contains("syncViewModel.setSelectedStation(OieStation.fromIdOrDefault(location.mappedStationId))"))
+        assertTrue(forecast.contains("syncViewModel.forecastHeaderExpanded.collectAsState()"))
     }
 
     @Test
