@@ -33,7 +33,7 @@ fun Map<String, Any?>.toOieForecastSnapshot(locationIdFallback: String): OieFore
     return OieForecastSnapshot(
         locationId = locationId,
         locationName = locationName,
-        source = this["source"].asString() ?: "Open-Meteo/CAMS",
+        source = this["source"].asString() ?: "SILAM",
         runId = this["runId"].asString(),
         modelRunAt = this["modelRunAt"].asInstantString(),
         generatedAt = this["generatedAt"].asInstantString(),
