@@ -103,8 +103,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -170,14 +168,6 @@ fun AnalysisDataContent(
         showExportSheet = true
     }
 
-    var showStartDialog by remember { mutableStateOf(false) }
-    var showEndDialog   by remember { mutableStateOf(false) }
-
-    val activePreset: DateRangePreset? = DateRangePreset.values().firstOrNull { preset ->
-        val (ps, pe) = presetToIsoRange(preset)
-        ps == uiState.startDate && pe == uiState.endDate
-    }
-
     LaunchedEffect(Unit) {
         viewModel.csvExportEvent.collect { event ->
             val payload = event.payload
@@ -230,366 +220,125 @@ fun AnalysisDataContent(
             enter   = expandVertically() + fadeIn(),
             exit    = shrinkVertically() + fadeOut()
         ) {
-            Column(
-                modifier            = Modifier
+            Row(
+                modifier = Modifier
                     .fillMaxWidth()
-                    .padding(
-                        horizontal = if (isLandscape) 8.dp else 16.dp,
-                        vertical   = if (isLandscape) 2.dp else 4.dp
-                    ),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (isLandscape && !isTablet) {
-                    Row(
-                        modifier              = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        verticalAlignment     = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text      = uiState.selectedStation.name(lang),
-                            style     = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Medium,
-                            color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-                        )
-                        InputChip(
-                            selected    = true,
-                            onClick     = { showStartDialog = true },
-                            label       = {
-                                Text(
-                                    DateUtils.isoToDisplay(uiState.startDate),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            },
-                            leadingIcon = { Icon(Icons.Filled.DateRange, null, Modifier.size(12.dp)) }
-                        )
-                        Text(
-                            "–",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                        )
-                        InputChip(
-                            selected    = true,
-                            onClick     = { showEndDialog = true },
-                            label       = {
-                                Text(
-                                    DateUtils.isoToDisplay(uiState.endDate),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            },
-                            leadingIcon = { Icon(Icons.Filled.DateRange, null, Modifier.size(12.dp)) }
-                        )
-                        SingleChoiceSegmentedButtonRow {
-                            SegmentedButton(
-                                selected = uiState.viewMode == AnalysisViewMode.GRAPH,
-                                onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
-                                shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                                icon     = {}
-                            ) { Icon(Icons.Filled.ShowChart, AppStrings.get("analysis.graph", lang), Modifier.size(16.dp)) }
-                             SegmentedButton(
-                                 selected = uiState.viewMode == AnalysisViewMode.TABLE,
-                                 onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
-                                 shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                                 icon     = {}
-                             ) { Icon(Icons.Filled.BarChart, AppStrings.get("analysis.table", lang), Modifier.size(16.dp)) }
-                         }
-                         Icon(
-                              imageVector        = Icons.Filled.Favorite,
-                              contentDescription = AppStrings.get("oie.symptoms", lang),
-                             modifier           = Modifier.size(14.dp),
-                             tint               = if (uiState.showSymptoms)
-                                                      MaterialTheme.colorScheme.primary
-                                                  else
-                                                      MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                         )
-                         Switch(
-                             checked         = uiState.showSymptoms,
-                             onCheckedChange = { viewModel.toggleShowSymptoms() }
-                         )
-                         if (uiState.showSymptoms && allSymptoms.isNotEmpty()) {
-                             var symMenuExpanded by remember { mutableStateOf(false) }
-                             val selectedSym = allSymptoms.firstOrNull { it.id == monitoredSymptomId }
-                             Box {
-                                 FilterChip(
-                                     selected = true,
-                                     onClick  = { symMenuExpanded = true },
-                                      label    = {
-                                          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                              if (selectedSym == null) SymptomMarkX()
-                                              Text(
-                                                  text  = selectedSym
-                                                              ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
-                                                              ?: AppStrings.get("oie.wellbeing_default", lang),
-                                                  style = MaterialTheme.typography.labelSmall
-                                              )
-                                          }
-                                      },
-                                      colors = FilterChipDefaults.filterChipColors(
-                                          selectedContainerColor = if (monitoredSymptomId != null)
-                                              MaterialTheme.colorScheme.tertiaryContainer
-                                          else
-                                              MaterialTheme.colorScheme.secondaryContainer,
-                                          selectedLabelColor     = if (monitoredSymptomId != null)
-                                              MaterialTheme.colorScheme.onTertiaryContainer
-                                          else
-                                              MaterialTheme.colorScheme.onSecondaryContainer
-                                      )
-                                  )
-                                  DropdownMenu(
-                                      expanded         = symMenuExpanded,
-                                      onDismissRequest = { symMenuExpanded = false }
-                                  ) {
-                                      DropdownMenuItem(
-                                          text    = {
-                                              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                  SymptomMarkX()
-                                                  Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall)
-                                              }
-                                          },
-                                          onClick = { syncViewModel?.setMonitoredSymptom(null); symMenuExpanded = false }
-                                      )
-                                     HorizontalDivider()
-                                     allSymptoms.forEach { symptom ->
-                                         DropdownMenuItem(
-                                             text    = { Text("${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}", style = MaterialTheme.typography.labelSmall) },
-                                             onClick = { syncViewModel?.setMonitoredSymptom(symptom.id); symMenuExpanded = false }
-                                         )
-                                     }
-                                 }
-                             }
-                         }
-                         Text(
-                             text  = "💊",
-                             fontSize = 12.sp,
-                             color = if (uiState.showMedications) Color.Unspecified
-                                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                         )
-                         Switch(
-                             checked         = uiState.showMedications,
-                             onCheckedChange = { viewModel.toggleShowMedications() }
-                         )
-                         IndicatorSelector(
-                             selectedIds   = uiState.selectedIndicatorIds,
-                             onToggle      = { viewModel.toggleIndicator(it) },
-                             onSelectAll   = { viewModel.selectAllIndicators() },
-                             onDeselectAll = { viewModel.deselectAllIndicators() },
-                             showSum       = uiState.showSumSeries,
-                             onToggleSum   = { viewModel.toggleShowSum() }
-                         )
-                         IconButton(onClick = openExportSheet) {
-                             Icon(
-                                 imageVector        = Icons.Filled.Download,
-                                 contentDescription = AppStrings.get("analysis.csv_export", lang),
-                                 modifier           = Modifier.size(20.dp),
-                                 tint               = MaterialTheme.colorScheme.primary
-                             )
-                         }
-                     }
-                 } else {
+                SingleChoiceSegmentedButtonRow {
+                    SegmentedButton(
+                        selected = uiState.viewMode == AnalysisViewMode.GRAPH,
+                        onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
+                        shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                        icon     = {}
+                    ) { Icon(Icons.Filled.ShowChart, AppStrings.get("analysis.graph", lang), Modifier.size(16.dp)) }
+                    SegmentedButton(
+                        selected = uiState.viewMode == AnalysisViewMode.TABLE,
+                        onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
+                        shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                        icon     = {}
+                    ) { Icon(Icons.Filled.BarChart, AppStrings.get("analysis.table", lang), Modifier.size(16.dp)) }
+                }
 
-                    Row(
-                        modifier              = Modifier.fillMaxWidth(),
-                        verticalAlignment     = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        InputChip(
-                            selected    = true,
-                            onClick     = { showStartDialog = true },
-                            label       = {
-                                Text(
-                                    DateUtils.isoToDisplay(uiState.startDate),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Filled.DateRange, AppStrings.get("analysis.start_date", lang), Modifier.size(14.dp))
-                            },
-                            modifier    = Modifier.weight(1f)
+                FilterChip(
+                    selected = uiState.showSymptoms,
+                    onClick  = { viewModel.toggleShowSymptoms() },
+                    label    = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelSmall) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Favorite,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
                         )
-                        Text(
-                            text  = "–",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                        )
-                        InputChip(
-                            selected    = true,
-                            onClick     = { showEndDialog = true },
-                            label       = {
-                                Text(
-                                    DateUtils.isoToDisplay(uiState.endDate),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Filled.DateRange, AppStrings.get("analysis.end_date", lang), Modifier.size(14.dp))
-                            },
-                            modifier    = Modifier.weight(1f)
-                        )
-                    }
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                )
 
-                    Row(
-                        modifier              = Modifier.fillMaxWidth(),
-                        verticalAlignment     = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        SingleChoiceSegmentedButtonRow {
-                            SegmentedButton(
-                                selected = uiState.viewMode == AnalysisViewMode.GRAPH,
-                                onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
-                                shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                                icon     = {}
-                            ) { Icon(Icons.Filled.ShowChart, AppStrings.get("analysis.graph", lang), Modifier.size(16.dp)) }
-                            SegmentedButton(
-                                selected = uiState.viewMode == AnalysisViewMode.TABLE,
-                                onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
-                                shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                                icon     = {}
-                            ) { Icon(Icons.Filled.BarChart, AppStrings.get("analysis.table", lang), Modifier.size(16.dp)) }
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Row(
-                            verticalAlignment     = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Icon(
-                                imageVector        = Icons.Filled.Favorite,
-                                contentDescription = AppStrings.get("oie.symptoms", lang),
-                                modifier           = Modifier.size(14.dp),
-                                tint               = if (uiState.showSymptoms)
-                                                         MaterialTheme.colorScheme.primary
-                                                     else
-                                                         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                            )
-                            Switch(
-                                checked         = uiState.showSymptoms,
-                                onCheckedChange = { viewModel.toggleShowSymptoms() }
-                            )
-                        }
-                        if (uiState.showSymptoms && allSymptoms.isNotEmpty()) {
-                            var symMenuExpanded by remember { mutableStateOf(false) }
-                            val selectedSym = allSymptoms.firstOrNull { it.id == monitoredSymptomId }
-                            Box {
-                                FilterChip(
-                                    selected = true,
-                                    onClick  = { symMenuExpanded = true },
-                                    label    = {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            if (selectedSym == null) SymptomMarkX()
-                                            Text(
-                                                text  = selectedSym
-                                                            ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
-                                                            ?: AppStrings.get("oie.wellbeing_default", lang),
-                                                style = MaterialTheme.typography.labelSmall
-                                            )
-                                        }
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = if (monitoredSymptomId != null)
-                                            MaterialTheme.colorScheme.tertiaryContainer
-                                        else
-                                            MaterialTheme.colorScheme.secondaryContainer,
-                                        selectedLabelColor     = if (monitoredSymptomId != null)
-                                            MaterialTheme.colorScheme.onTertiaryContainer
-                                        else
-                                            MaterialTheme.colorScheme.onSecondaryContainer
+                if (uiState.showSymptoms && allSymptoms.isNotEmpty()) {
+                    var symMenuExpanded by remember { mutableStateOf(false) }
+                    val selectedSym = allSymptoms.firstOrNull { it.id == monitoredSymptomId }
+                    Box {
+                        FilterChip(
+                            selected = true,
+                            onClick  = { symMenuExpanded = true },
+                            label    = {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    if (selectedSym == null) SymptomMarkX()
+                                    Text(
+                                        text  = selectedSym
+                                                    ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
+                                                    ?: AppStrings.get("oie.wellbeing_default", lang),
+                                        style = MaterialTheme.typography.labelSmall
                                     )
-                                )
-                                DropdownMenu(
-                                    expanded         = symMenuExpanded,
-                                    onDismissRequest = { symMenuExpanded = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text    = {
-                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                SymptomMarkX()
-                                                Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall)
-                                            }
-                                        },
-                                        onClick = { syncViewModel?.setMonitoredSymptom(null); symMenuExpanded = false }
-                                    )
-                                    HorizontalDivider()
-                                    allSymptoms.forEach { symptom ->
-                                        DropdownMenuItem(
-                                            text    = { Text("${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}", style = MaterialTheme.typography.labelSmall) },
-                                            onClick = { syncViewModel?.setMonitoredSymptom(symptom.id); symMenuExpanded = false }
-                                        )
-                                    }
                                 }
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = if (monitoredSymptomId != null)
+                                    MaterialTheme.colorScheme.tertiaryContainer
+                                else
+                                    MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor     = if (monitoredSymptomId != null)
+                                    MaterialTheme.colorScheme.onTertiaryContainer
+                                else
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        )
+                        DropdownMenu(
+                            expanded         = symMenuExpanded,
+                            onDismissRequest = { symMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text    = {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        SymptomMarkX()
+                                        Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                },
+                                onClick = { syncViewModel?.setMonitoredSymptom(null); symMenuExpanded = false }
+                            )
+                            HorizontalDivider()
+                            allSymptoms.forEach { symptom ->
+                                DropdownMenuItem(
+                                    text    = { Text("${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}", style = MaterialTheme.typography.labelSmall) },
+                                    onClick = { syncViewModel?.setMonitoredSymptom(symptom.id); symMenuExpanded = false }
+                                )
                             }
                         }
-                        Row(
-                            verticalAlignment     = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text     = "💊",
-                                fontSize = 12.sp,
-                                color    = if (uiState.showMedications) Color.Unspecified
-                                           else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                            )
-                            Switch(
-                                checked         = uiState.showMedications,
-                                onCheckedChange = { viewModel.toggleShowMedications() }
-                            )
-                        }
-                        IndicatorSelector(
-                            selectedIds   = uiState.selectedIndicatorIds,
-                            onToggle      = { viewModel.toggleIndicator(it) },
-                            onSelectAll   = { viewModel.selectAllIndicators() },
-                            onDeselectAll = { viewModel.deselectAllIndicators() },
-                            showSum       = uiState.showSumSeries,
-                            onToggleSum   = { viewModel.toggleShowSum() }
-                        )
                     }
+                }
 
-                    Row(
-                        modifier              = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment     = Alignment.CenterVertically
-                    ) {
-                        OieStation.entries.forEach { station ->
-                            FilterChip(
-                                selected = station == uiState.selectedStation,
-                                onClick  = {
-                                    viewModel.setStation(station)
-                                    syncViewModel?.setSelectedStation(station)
-                                },
-                                label    = {
-                                    Text(station.name(lang), style = MaterialTheme.typography.labelSmall)
-                                },
-                                colors   = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .height(24.dp)
-                                .width(1.dp)
-                                .background(MaterialTheme.colorScheme.outlineVariant)
-                        )
-                        DateRangePreset.values().forEach { preset ->
-                            val (ps, pe) = presetToIsoRange(preset)
-                            FilterChip(
-                                selected = preset == activePreset,
-                                onClick  = {
-                                    viewModel.setDateRange(ps, pe)
-                                    syncViewModel?.setSharedDateRange(ps, pe)
-                                },
-                                label    = {
-                                    Text(preset.label(lang), style = MaterialTheme.typography.labelSmall)
-                                },
-                                colors   = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            )
-                        }
-                    }
+                FilterChip(
+                    selected = uiState.showMedications,
+                    onClick  = { viewModel.toggleShowMedications() },
+                    label    = { Text("💊 ${AppStrings.get("med.title", lang)}", style = MaterialTheme.typography.labelSmall) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
+                        selectedLabelColor     = MedicationBlue
+                    )
+                )
+
+                IndicatorSelector(
+                    selectedIds   = uiState.selectedIndicatorIds,
+                    onToggle      = { viewModel.toggleIndicator(it) },
+                    onSelectAll   = { viewModel.selectAllIndicators() },
+                    onDeselectAll = { viewModel.deselectAllIndicators() },
+                    showSum       = uiState.showSumSeries,
+                    onToggleSum   = { viewModel.toggleShowSum() }
+                )
+
+                IconButton(onClick = openExportSheet) {
+                    Icon(
+                        imageVector        = Icons.Filled.Download,
+                        contentDescription = AppStrings.get("analysis.csv_export", lang),
+                        modifier           = Modifier.size(20.dp),
+                        tint               = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
@@ -645,31 +394,6 @@ fun AnalysisDataContent(
                 showExportSheet = false
                 viewModel.exportCsv(CsvExportAction.SHARE, lang, selectedNames)
             }
-        )
-    }
-
-    if (showStartDialog) {
-        DateInputDialog(
-            title      = AppStrings.get("analysis.start_date", lang),
-            initialIso = uiState.startDate,
-            lang       = lang,
-            onConfirm  = { newStart ->
-                viewModel.setDateRange(newStart, uiState.endDate)
-                syncViewModel?.setSharedDateRange(newStart, uiState.endDate)
-            },
-            onDismiss  = { showStartDialog = false }
-        )
-    }
-    if (showEndDialog) {
-        DateInputDialog(
-            title      = AppStrings.get("analysis.end_date", lang),
-            initialIso = uiState.endDate,
-            lang       = lang,
-            onConfirm  = { newEnd ->
-                viewModel.setDateRange(uiState.startDate, newEnd)
-                syncViewModel?.setSharedDateRange(uiState.startDate, newEnd)
-            },
-            onDismiss  = { showEndDialog = false }
         )
     }
 }
@@ -901,7 +625,7 @@ private fun IndicatorSelector(
 ) {
     val lang = LocalAppLanguage.current
     var expanded by remember { mutableStateOf(false) }
-    val allIndicators = OieIndicator.values()
+    val allIndicators = OieIndicator.entries
     val selCount = allIndicators.count { it.id in selectedIds }
     val label    = if (selCount == allIndicators.size) AppStrings.get("analysis.all_indicators", lang)
                    else "$selCount/${allIndicators.size} ${if (lang == ee.nano.util.AppLanguage.EN) "indicators" else "indikaatorit"}"
@@ -922,29 +646,52 @@ private fun IndicatorSelector(
         )
 
         if (expanded) {
-        DropdownMenu(
-            expanded         = true,
-            onDismissRequest = { expanded = false }
-        ) {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 320.dp)
-                    .verticalScroll(rememberScrollState())
+            DropdownMenu(
+                expanded         = true,
+                onDismissRequest = { expanded = false }
             ) {
-                DropdownMenuItem(
-                    text           = { Text(AppStrings.get("analysis.select_all", lang), style = MaterialTheme.typography.labelSmall) },
-                    onClick        = { onSelectAll(); expanded = false },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                )
-                DropdownMenuItem(
-                    text           = { Text(AppStrings.get("analysis.deselect_all", lang), style = MaterialTheme.typography.labelSmall) },
-                    onClick        = { onDeselectAll(); expanded = false },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                )
-                HorizontalDivider()
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    DropdownMenuItem(
+                        text           = { Text(AppStrings.get("analysis.select_all", lang), style = MaterialTheme.typography.labelSmall) },
+                        onClick        = { onSelectAll(); expanded = false },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                    )
+                    DropdownMenuItem(
+                        text           = { Text(AppStrings.get("analysis.deselect_all", lang), style = MaterialTheme.typography.labelSmall) },
+                        onClick        = { onDeselectAll(); expanded = false },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                    )
+                    HorizontalDivider()
 
-                allIndicators.forEach { ind ->
-                    val isSelected = ind.id in selectedIds
+                    allIndicators.forEach { ind ->
+                        val isSelected = ind.id in selectedIds
+                        DropdownMenuItem(
+                            text = {
+                                Row(
+                                    verticalAlignment     = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Checkbox(
+                                        checked         = isSelected,
+                                        onCheckedChange = null,
+                                        modifier        = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        "${ind.icon} ${ind.displayName(lang)}",
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            },
+                            onClick        = { onToggle(ind.id) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    HorizontalDivider()
                     DropdownMenuItem(
                         text = {
                             Row(
@@ -952,41 +699,18 @@ private fun IndicatorSelector(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Checkbox(
-                                    checked         = isSelected,
+                                    checked         = showSum,
                                     onCheckedChange = null,
                                     modifier        = Modifier.size(18.dp)
                                 )
-                                Text(
-                                    "${ind.icon} ${ind.displayName(lang)}",
-                                    style = MaterialTheme.typography.labelSmall
-                                )
+                                Text(AppStrings.get("analysis.sum_total", lang), style = MaterialTheme.typography.labelSmall)
                             }
                         },
-                        onClick        = { onToggle(ind.id) },
+                        onClick        = { onToggleSum() },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                     )
                 }
-
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = {
-                        Row(
-                            verticalAlignment     = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Checkbox(
-                                checked         = showSum,
-                                onCheckedChange = null,
-                                modifier        = Modifier.size(18.dp)
-                            )
-                            Text(AppStrings.get("analysis.sum_total", lang), style = MaterialTheme.typography.labelSmall)
-                        }
-                    },
-                    onClick        = { onToggleSum() },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                )
             }
-        }
         }
     }
 }
@@ -1091,7 +815,7 @@ private fun DataContentArea(
 }
 
 private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.AppLanguage = ee.nano.util.AppLanguage.ET): List<ChartSeries> {
-    val selectedIndicators = OieIndicator.values()
+    val selectedIndicators = OieIndicator.entries
         .filter { it.id in uiState.selectedIndicatorIds }
         .sortedBy { it.id }
 
@@ -1140,7 +864,7 @@ private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.Ap
 @Composable
 private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = false) {
     val lang = LocalAppLanguage.current
-    val selectedIndicators = OieIndicator.values()
+    val selectedIndicators = OieIndicator.entries
         .filter { it.id in uiState.selectedIndicatorIds }
         .sortedBy { it.id }
 
@@ -1475,20 +1199,4 @@ private fun ActionBar(
             Text("CSV", style = MaterialTheme.typography.labelMedium)
         }
     }
-}
-
-private fun presetToIsoRange(preset: DateRangePreset): Pair<String, String> {
-    val endCal = Calendar.getInstance()
-    val endIso = "%04d-%02d-%02d".format(
-        endCal.get(Calendar.YEAR),
-        endCal.get(Calendar.MONTH) + 1,
-        endCal.get(Calendar.DAY_OF_MONTH)
-    )
-    val startCal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -preset.days) }
-    val startIso = "%04d-%02d-%02d".format(
-        startCal.get(Calendar.YEAR),
-        startCal.get(Calendar.MONTH) + 1,
-        startCal.get(Calendar.DAY_OF_MONTH)
-    )
-    return startIso to endIso
 }

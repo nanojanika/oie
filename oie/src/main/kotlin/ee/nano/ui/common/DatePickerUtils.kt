@@ -115,7 +115,7 @@ fun DateInputDialog(
         context.createConfigurationContext(config)
     }
     val datePickerState = rememberSaveable(
-        lang,
+        lang, isLandscape,
         saver = Saver(
             save    = { state -> state.selectedDateMillis ?: Long.MIN_VALUE },
             restore = { millis: Long ->

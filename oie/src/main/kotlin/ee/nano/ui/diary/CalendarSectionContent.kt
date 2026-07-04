@@ -11,7 +11,10 @@ import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.sync.SyncViewModel
+import ee.nano.ui.common.AdaptiveTopBar
+import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.MonthNavigationHeader
+import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.theme.MedicationAmber
@@ -101,6 +104,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -436,49 +440,41 @@ fun CalendarSectionContent(
     val isLandscape = rememberIsLandscape()
     val lang = LocalAppLanguage.current
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
-        if (isLandscape) {
-            Row(
-                modifier              = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
-                verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(AppStrings.get("calendar.title", lang), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                IconButton(onClick = { headerExpanded = !headerExpanded }) {
-                    Icon(
-                        imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                        contentDescription = if (headerExpanded) AppStrings.get("calendar.collapse_header", lang)
-                                             else AppStrings.get("calendar.expand_header", lang)
+    Column(modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
+
+        AdaptiveTopBar(
+            title = AppStrings.get("calendar.title", lang),
+            isLandscape = isLandscape,
+            centerContent = {
+                if (syncViewModel != null) {
+                    val selectedContext by syncViewModel.selectedContext.collectAsState()
+                    val profile by syncViewModel.activeProfile.collectAsState()
+                    val linkedChildren by syncViewModel.linkedChildren.collectAsState()
+                    val dependents by syncViewModel.dependents.collectAsState()
+
+                    CompactSharedContextSummary(
+                        selectedContext = selectedContext,
+                        profile = profile,
+                        linkedChildren = linkedChildren,
+                        dependents = dependents,
+                        showPlace = true,
+                        onExpandControls = { headerExpanded = true }
                     )
                 }
-            }
-        } else {
-            TopAppBar(
-                title = {
-                    Text(
-                        text       = AppStrings.get("calendar.title", lang),
-                        style      = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+            },
+            actions = {
+                IconButton(onClick = { headerExpanded = !headerExpanded }) {
+                    Icon(
+                        imageVector = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = if (headerExpanded) AppStrings.get("calendar.collapse_header", lang)
+                        else AppStrings.get("calendar.expand_header", lang)
                     )
-                },
-                actions = {
-                    IconButton(onClick = { headerExpanded = !headerExpanded }) {
-                        Icon(
-                            imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                            contentDescription = if (headerExpanded) AppStrings.get("calendar.collapse_header", lang)
-                                                 else AppStrings.get("calendar.expand_header", lang)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        }
+                }
+            },
+            scrollBehavior = scrollBehavior
+        )
 
         AnimatedVisibility(
             visible = headerExpanded,
@@ -487,7 +483,11 @@ fun CalendarSectionContent(
         ) {
             Column {
                 if (syncViewModel != null) {
-                    DiaryPersonSelector(syncViewModel = syncViewModel)
+                    SharedContextExpandedControls(
+                        syncViewModel = syncViewModel,
+                        isLandscape = isLandscape,
+                        showPlace = true
+                    )
                 }
                 TabRow(
                     selectedTabIndex = DiarySubTab.values().indexOf(activeSubTab),
