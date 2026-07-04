@@ -66,7 +66,7 @@ object AppStrings {
         "forecast.freshness.validTo" to mapOf(AppLanguage.ET to "Kehtib kuni", AppLanguage.EN to "Valid to"),
         "forecast.freshness.expectedNextUpdate" to mapOf(AppLanguage.ET to "Järgmine uuendus", AppLanguage.EN to "Expected next update"),
         "forecast.freshness.state" to mapOf(AppLanguage.ET to "Värskus", AppLanguage.EN to "Freshness"),
-        "forecast.card.updated" to mapOf(AppLanguage.ET to "Prognoos uuendatud: ", AppLanguage.EN to "Forecast updated: "),
+        "forecast.card.updated" to mapOf(AppLanguage.ET to "Andmed prognoosiks uuendatud: ", AppLanguage.EN to "Data for forecast updated: "),
         "forecast.card.day" to mapOf(AppLanguage.ET to "Prognoosipäev: ", AppLanguage.EN to "Forecast day: "),
         "forecast.date.future_only" to mapOf(
             AppLanguage.ET to "Prognoos näitab tänast ja tulevasi päevi. Minevikukuupäevi ei saa valida.",
