@@ -151,6 +151,19 @@ class SyncViewModel(
         _selectedContext.value = _selectedContext.value.copy(monitoredSymptomId = id)
     }
 
+    private val _oieHeaderExpanded = MutableStateFlow(false)
+    val oieHeaderExpanded: StateFlow<Boolean> = _oieHeaderExpanded
+
+    private val _diaryHeaderExpanded = MutableStateFlow(false)
+    val diaryHeaderExpanded: StateFlow<Boolean> = _diaryHeaderExpanded
+
+    private val _analysisHeaderExpanded = MutableStateFlow(false)
+    val analysisHeaderExpanded: StateFlow<Boolean> = _analysisHeaderExpanded
+
+    fun setOieHeaderExpanded(expanded: Boolean) { _oieHeaderExpanded.value = expanded }
+    fun setDiaryHeaderExpanded(expanded: Boolean) { _diaryHeaderExpanded.value = expanded }
+    fun setAnalysisHeaderExpanded(expanded: Boolean) { _analysisHeaderExpanded.value = expanded }
+
     fun setSelectedStation(station: OieStation) {
         if (_selectedContext.value.station == station) return
         profileStore.setSelectedStation(station.id)

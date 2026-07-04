@@ -157,7 +157,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
         else                     -> symptomMarked + remoteOwnDates
     }
 
-    var headerExpanded   by rememberSaveable { mutableStateOf(true) }
+    val headerExpanded by syncViewModel.oieHeaderExpanded.collectAsState()
 
     val effectiveStartIso: String = if (useCustomRange && customStartDate != null) {
         customStartDate!!
@@ -214,14 +214,14 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     linkedChildren = linkedChildren,
                     dependents = dependents,
                     showPlace = true,
-                    onExpandControls = { headerExpanded = true }
+                    onExpandControls = { syncViewModel.setOieHeaderExpanded(true) }
                 )
             },
             actions     = {
                 IconButton(onClick = { viewModel.fetchOieData() }) {
                     Icon(Icons.Default.Refresh, contentDescription = AppStrings.get("oie.refresh", lang))
                 }
-                IconButton(onClick = { headerExpanded = !headerExpanded }) {
+                IconButton(onClick = { syncViewModel.setOieHeaderExpanded(!headerExpanded) }) {
                     Icon(
                         imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                         contentDescription = if (headerExpanded) AppStrings.get("oie.collapse_header", lang)
