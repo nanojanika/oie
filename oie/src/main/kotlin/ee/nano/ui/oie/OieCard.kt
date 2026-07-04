@@ -83,12 +83,13 @@ fun OieCard(
     measurement:       OieMeasurement,
     stats:             OieStats? = null,
     markedDates:       Set<String>  = emptySet(),
-    medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
+    medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
+    timeLabelOverride: String? = null
 ) {
     val lang      = LocalAppLanguage.current
     val indicator = OieIndicator.fromId(measurement.indicator)
     val severity  = OieSeverity.fromValue(measurement.value)
-    val timeLabel = formatMeasuredTime(measurement.measured, lang)
+    val timeLabel = timeLabelOverride ?: formatMeasuredTime(measurement.measured, lang)
 
     var descriptionExpanded by remember { mutableStateOf(false) }
 
@@ -200,12 +201,14 @@ fun OieCard(
                 )
             }
 
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text  = timeLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-            )
+            if (timeLabel.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text  = timeLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                )
+            }
         }
     }
 }

@@ -27,6 +27,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.DatePickerState
@@ -64,10 +65,29 @@ fun DateInputDialog(
     title:      String,
     initialIso: String,
     lang:       AppLanguage = AppLanguage.ET,
+    minSelectableIso: String? = null,
     onConfirm:  (String) -> Unit,
     onDismiss:  () -> Unit
 ) {
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val minSelectableMillis = remember(minSelectableIso) { minSelectableIso?.let(::isoToUtcMillis) }
+    val minSelectableYear = remember(minSelectableIso) { minSelectableIso?.take(4)?.toIntOrNull() }
+    val selectableDates = remember(minSelectableMillis, minSelectableYear) {
+        object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                minSelectableMillis?.let { utcTimeMillis >= it } ?: true
+
+            override fun isSelectableYear(year: Int): Boolean =
+                minSelectableYear?.let { year >= it } ?: true
+        }
+    }
+
+    fun coerceToSelectableDate(millis: Long?): Long? =
+        if (millis != null && minSelectableMillis != null && millis < minSelectableMillis) {
+            minSelectableMillis
+        } else {
+            millis
+        }
 
     val formatter = remember(lang) {
         if (lang == AppLanguage.EN) {
@@ -115,24 +135,31 @@ fun DateInputDialog(
         context.createConfigurationContext(config)
     }
     val datePickerState = rememberSaveable(
-        lang, isLandscape,
+        lang, isLandscape, minSelectableIso,
         saver = Saver(
             save    = { state -> state.selectedDateMillis ?: Long.MIN_VALUE },
             restore = { millis: Long ->
+                val restoredMillis = millis.takeIf { it != Long.MIN_VALUE }
+                val selectedMillis = coerceToSelectableDate(restoredMillis)
                 DatePickerState(
                     locale                    = pickerLocale,
-                    initialSelectedDateMillis = millis.takeIf { it != Long.MIN_VALUE },
-                    initialDisplayMode        = if (isLandscape) DisplayMode.Input else DisplayMode.Picker
+                    initialSelectedDateMillis = selectedMillis,
+                    initialDisplayMode        = if (isLandscape) DisplayMode.Input else DisplayMode.Picker,
+                    selectableDates           = selectableDates
                 )
             }
         )
     ) {
         DatePickerState(
             locale                    = pickerLocale,
-            initialSelectedDateMillis = isoToUtcMillis(initialIso),
-            initialDisplayMode        = if (isLandscape) DisplayMode.Input else DisplayMode.Picker
+            initialSelectedDateMillis = coerceToSelectableDate(isoToUtcMillis(initialIso)),
+            initialDisplayMode        = if (isLandscape) DisplayMode.Input else DisplayMode.Picker,
+            selectableDates           = selectableDates
         )
     }
+    val selectedMillis = datePickerState.selectedDateMillis
+    val canConfirmSelection = selectedMillis != null &&
+        (minSelectableMillis == null || selectedMillis >= minSelectableMillis)
     CompositionLocalProvider(
         LocalConfiguration provides localizedConfig,
         LocalContext provides localizedContext
@@ -141,9 +168,12 @@ fun DateInputDialog(
             onDismissRequest = onDismiss,
             confirmButton    = {
                 TextButton(
+                    enabled = canConfirmSelection,
                     onClick = {
                         datePickerState.selectedDateMillis?.let { millis ->
-                            onConfirm(utcMillisToIso(millis))
+                            if (minSelectableMillis == null || millis >= minSelectableMillis) {
+                                onConfirm(utcMillisToIso(millis))
+                            }
                         }
                         onDismiss()
                     }

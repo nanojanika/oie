@@ -1,6 +1,11 @@
 package ee.nano.util
 
+import java.text.ParsePosition
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 object DateUtils {
 
@@ -41,6 +46,28 @@ object DateUtils {
     fun isoToDisplay(iso: String): String {
         val parts = iso.split("-")
         return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
+    }
+
+    fun parseIsoUtcInstant(iso: String): Date? {
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'"
+        )
+        return patterns.firstNotNullOfOrNull { pattern ->
+            val format = SimpleDateFormat(pattern, Locale.US).apply {
+                isLenient = false
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            val position = ParsePosition(0)
+            val parsed = format.parse(iso, position)
+            parsed?.takeIf { position.index == iso.length }
+        }
+    }
+
+    fun formatIsoInstantToLocalDisplay(iso: String, lang: AppLanguage = AppLanguage.ET): String? {
+        val date = parseIsoUtcInstant(iso) ?: return null
+        val locale = if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et", "EE")
+        return SimpleDateFormat("dd.MM.yyyy, HH:mm", locale).format(date)
     }
 
     fun displayToIso(display: String): String? {

@@ -87,6 +87,22 @@ class SharedContextSourceTest {
         assertTrue(analysisVm.contains("DateRange.of(start, end)"))
     }
 
+    @Test
+    fun `forecast date controls are future only`() {
+        val datePicker = sourceFile("src/main/kotlin/ee/nano/ui/common/DatePickerUtils.kt").readText()
+        val sharedControls = sourceFile("src/main/kotlin/ee/nano/ui/common/SharedContextExpandedControls.kt").readText()
+        val forecast = sourceFile("src/main/kotlin/ee/nano/ui/forecast/OieForecastSectionContent.kt").readText()
+        val syncVm = sourceFile("src/main/kotlin/ee/nano/sync/SyncViewModel.kt").readText()
+
+        assertTrue(datePicker.contains("minSelectableIso"))
+        assertTrue(datePicker.contains("SelectableDates"))
+        assertTrue(sharedControls.contains("forecast.date.future_only"))
+        assertTrue(sharedControls.contains("minSelectableIso = if (usesForecastDates) DateUtils.today() else null"))
+        assertTrue(forecast.contains("forecastMode = true"))
+        assertTrue(syncVm.contains("fun setForecastDateRange(start: String, end: String)"))
+        assertTrue(syncVm.contains("val safeStart = if (start < today) today else start"))
+    }
+
     private fun sourceFile(relativePath: String): File {
         val candidates = listOf(
             File(relativePath),

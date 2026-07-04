@@ -48,6 +48,7 @@ fun SharedContextExpandedControls(
     showDateRange: Boolean = true,
     showPerson: Boolean = true,
     showPresets: Boolean = true,
+    forecastMode: Boolean = false,
     onDateRangeChanged: ((String, String) -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
@@ -56,11 +57,13 @@ fun SharedContextExpandedControls(
     val selectedPreset = selectedContext.dateRangePreset
     val useCustomRange = selectedContext.useCustomRange
     
-    val effectiveDateRange = if (!showPresets) selectedContext.forecastDateRange else selectedContext.dateRange
+    val usesForecastDates = forecastMode || !showPresets
+    val effectiveDateRange = if (usesForecastDates) selectedContext.forecastDateRange else selectedContext.dateRange
     
     val effectiveStartIso = effectiveDateRange.startIso.orEmpty()
     val effectiveEndIso = effectiveDateRange.endIso.orEmpty()
     val selectedStation = selectedContext.station
+    val minSelectableIso = if (usesForecastDates) DateUtils.today() else null
 
     var showStartDatePicker by rememberSaveable { mutableStateOf(false) }
     var showEndDatePicker by rememberSaveable { mutableStateOf(false) }
@@ -110,7 +113,7 @@ fun SharedContextExpandedControls(
                     )
                 }
                 InputChip(
-                    selected = useCustomRange || !showPresets,
+                    selected = useCustomRange || usesForecastDates,
                     onClick = { showStartDatePicker = true },
                     label = { Text(DateUtils.isoToShortDisplay(effectiveStartIso), style = MaterialTheme.typography.labelMedium) },
                     leadingIcon = {
@@ -118,7 +121,7 @@ fun SharedContextExpandedControls(
                     }
                 )
                 InputChip(
-                    selected = useCustomRange || !showPresets,
+                    selected = useCustomRange || usesForecastDates,
                     onClick = { showEndDatePicker = true },
                     label = { Text(DateUtils.isoToShortDisplay(effectiveEndIso), style = MaterialTheme.typography.labelMedium) },
                     leadingIcon = {
@@ -150,12 +153,25 @@ fun SharedContextExpandedControls(
             }
         }
 
+        if (showDateRange && usesForecastDates) {
+            Text(
+                text = AppStrings.get("forecast.date.future_only", lang),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
+
         if (showDateRange && showStartDatePicker) {
             DateInputDialog(
                 title = AppStrings.get("oie.start_date", lang),
                 initialIso = effectiveStartIso,
                 lang = lang,
-                onConfirm = { newStart -> updateDateRange(newStart, effectiveEndIso) },
+                minSelectableIso = minSelectableIso,
+                onConfirm = { newStart ->
+                    val newEnd = if (usesForecastDates && effectiveEndIso < newStart) newStart else effectiveEndIso
+                    updateDateRange(newStart, newEnd)
+                },
                 onDismiss = { showStartDatePicker = false }
             )
         }
@@ -164,10 +180,13 @@ fun SharedContextExpandedControls(
                 title = AppStrings.get("oie.end_date", lang),
                 initialIso = effectiveEndIso,
                 lang = lang,
-                onConfirm = { newEnd -> updateDateRange(effectiveStartIso, newEnd) },
+                minSelectableIso = minSelectableIso,
+                onConfirm = { newEnd ->
+                    val newStart = if (usesForecastDates && effectiveStartIso > newEnd) newEnd else effectiveStartIso
+                    updateDateRange(newStart, newEnd)
+                },
                 onDismiss = { showEndDatePicker = false }
             )
         }
     }
 }
-

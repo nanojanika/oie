@@ -145,8 +145,11 @@ class SyncViewModel(
     }
 
     fun setForecastDateRange(start: String, end: String) {
+        val today = DateUtils.today()
+        val safeStart = if (start < today) today else start
+        val safeEnd = if (end < today) today else end
         _selectedContext.value = _selectedContext.value.copy(
-            forecastDateRange = DateRange.of(start, end)
+            forecastDateRange = DateRange.of(safeStart, safeEnd)
         )
     }
 
