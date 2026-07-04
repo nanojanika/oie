@@ -1,10 +1,13 @@
 package ee.nano.domain.model
 
+import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
 
 data class SelectedAppContext(
     val activePerson: PersonTarget = PersonTarget.Self,
     val station: OieStation = OieStation.DEFAULT,
     val dateRange: DateRange = DateRange(),
+    val dateRangePreset: DateRangePreset = DateRangePreset.DAYS_30,
+    val useCustomRange: Boolean = false,
     val monitoredSymptomId: Long? = null
 )

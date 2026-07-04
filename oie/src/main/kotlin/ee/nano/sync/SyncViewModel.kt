@@ -18,6 +18,7 @@ import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.enum.DateRangePreset
 
 import android.app.Application
 import androidx.lifecycle.ViewModel
@@ -65,6 +66,8 @@ class SyncViewModel(
             activePerson = PersonTarget.Self,
             station = profileStore.getSelectedStation(),
             dateRange = DateRange(),
+            dateRangePreset = DateRangePreset.DAYS_30,
+            useCustomRange = false,
             monitoredSymptomId = profileStore.getMonitoredSymptomId()
         )
     )
@@ -120,13 +123,23 @@ class SyncViewModel(
     private val _sharedEndDate = MutableStateFlow<String?>(null)
     val sharedEndDate: StateFlow<String?> = _sharedEndDate
 
-    fun setSharedDateRange(start: String, end: String) {
+    fun setSharedDateRange(start: String, end: String, useCustom: Boolean = true) {
         val range = DateRange.of(start, end)
         val normalizedStart = range.startIso ?: start
         val normalizedEnd = range.endIso ?: end
         _sharedStartDate.value = normalizedStart
         _sharedEndDate.value   = normalizedEnd
-        _selectedContext.value = _selectedContext.value.copy(dateRange = range)
+        _selectedContext.value = _selectedContext.value.copy(
+            dateRange = range,
+            useCustomRange = useCustom
+        )
+    }
+
+    fun setDateRangePreset(preset: DateRangePreset) {
+        _selectedContext.value = _selectedContext.value.copy(
+            dateRangePreset = preset,
+            useCustomRange = false
+        )
     }
 
     private val _monitoredSymptomId = MutableStateFlow<Long?>(profileStore.getMonitoredSymptomId())

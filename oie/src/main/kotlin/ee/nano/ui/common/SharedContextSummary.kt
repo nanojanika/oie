@@ -5,9 +5,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ElevatedAssistChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -16,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.PersonTarget
@@ -55,16 +61,16 @@ fun SharedContextSummary(
     ) {
         ElevatedAssistChip(
             onClick = { onEditControls?.invoke() },
-            label = { Text(labels.personChip) }
+            label = { Text(labels.personPrefixed) }
         )
         AssistChip(
             onClick = { onEditControls?.invoke() },
-            label = { Text(labels.periodChip) }
+            label = { Text(labels.periodPrefixed) }
         )
         if (showPlace) {
             AssistChip(
                 onClick = { onEditControls?.invoke() },
-                label = { Text(labels.placeChip) }
+                label = { Text(labels.placePrefixed) }
             )
         }
     }
@@ -99,16 +105,24 @@ fun CompactSharedContextSummary(
     ) {
         AssistChip(
             onClick = onExpandControls,
-            label = { CompactChipText(labels.personChip) }
+            label = { CompactChipText(labels.personValue) },
+            trailingIcon = {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = null,
+                    modifier = Modifier.size(10.dp),
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                )
+            }
         )
         AssistChip(
             onClick = onExpandControls,
-            label = { CompactChipText(labels.periodChip) }
+            label = { CompactChipText(labels.periodValue) }
         )
         if (showPlace) {
             AssistChip(
                 onClick = onExpandControls,
-                label = { CompactChipText(labels.placeChip) }
+                label = { CompactChipText(labels.placeValue) }
             )
         }
     }
@@ -118,15 +132,19 @@ fun CompactSharedContextSummary(
 private fun CompactChipText(text: String) {
     Text(
         text = text,
+        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
 }
 
 private data class ContextSummaryLabels(
-    val personChip: String,
-    val periodChip: String,
-    val placeChip: String,
+    val personPrefixed: String,
+    val periodPrefixed: String,
+    val placePrefixed: String,
+    val personValue: String,
+    val periodValue: String,
+    val placeValue: String,
     val announcement: String
 )
 
@@ -143,9 +161,11 @@ private fun contextSummaryLabels(
         ?.let { "${isoToShortDisplay(it.startIso.orEmpty())}-${isoToShortDisplay(it.endIso.orEmpty())}" }
         ?: AppStrings.get("context.no_period", lang)
     val place = selectedContext.station.name(lang)
-    val personChip = "${AppStrings.get("context.person", lang)}: $person"
-    val periodChip = "${AppStrings.get("context.period", lang)}: $period"
-    val placeChip = "${AppStrings.get("context.place", lang)}: $place"
+    
+    val personPrefixed = "${AppStrings.get("context.person", lang)}: $person"
+    val periodPrefixed = "${AppStrings.get("context.period", lang)}: $period"
+    val placePrefixed = "${AppStrings.get("context.place", lang)}: $place"
+    
     val announcement = buildString {
         append("${AppStrings.get("context.summary_cd", lang)}: ")
         append("${AppStrings.get("context.person", lang)} $person, ")
@@ -154,9 +174,12 @@ private fun contextSummaryLabels(
     }
 
     return ContextSummaryLabels(
-        personChip = personChip,
-        periodChip = periodChip,
-        placeChip = placeChip,
+        personPrefixed = personPrefixed,
+        periodPrefixed = periodPrefixed,
+        placePrefixed = placePrefixed,
+        personValue = person,
+        periodValue = period,
+        placeValue = place,
         announcement = announcement
     )
 }

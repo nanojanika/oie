@@ -1,0 +1,153 @@
+package ee.nano.ui.common
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import ee.nano.domain.enum.DateRangePreset
+import ee.nano.domain.enum.OieStation
+import ee.nano.sync.SyncViewModel
+import ee.nano.ui.diary.ChildFilterBar
+import ee.nano.util.AppStrings
+import ee.nano.util.DateUtils
+import ee.nano.util.LocalAppLanguage
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SharedContextExpandedControls(
+    syncViewModel: SyncViewModel,
+    isLandscape: Boolean,
+    showPlace: Boolean = true
+) {
+    val lang = LocalAppLanguage.current
+    val selectedContext by syncViewModel.selectedContext.collectAsState()
+    
+    val selectedPreset = selectedContext.dateRangePreset
+    val useCustomRange = selectedContext.useCustomRange
+    val effectiveStartIso = selectedContext.dateRange.startIso.orEmpty()
+    val effectiveEndIso = selectedContext.dateRange.endIso.orEmpty()
+    val selectedStation = selectedContext.station
+
+    var showStartDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showEndDatePicker by rememberSaveable { mutableStateOf(false) }
+
+    Column {
+        ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            DateRangePreset.entries.forEach { preset ->
+                FilterChip(
+                    selected = !useCustomRange && preset == selectedPreset,
+                    onClick = { syncViewModel.setDateRangePreset(preset) },
+                    label = {
+                        Text(
+                            text = preset.label(lang),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
+                            else FontWeight.Normal
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .height(24.dp)
+                    .width(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant)
+            )
+            InputChip(
+                selected = useCustomRange,
+                onClick = { showStartDatePicker = true },
+                label = { Text(DateUtils.isoToShortDisplay(effectiveStartIso), style = MaterialTheme.typography.labelMedium) },
+                leadingIcon = {
+                    Icon(Icons.Filled.DateRange, contentDescription = AppStrings.get("oie.start_date", lang), modifier = Modifier.size(14.dp))
+                }
+            )
+            InputChip(
+                selected = useCustomRange,
+                onClick = { showEndDatePicker = true },
+                label = { Text(DateUtils.isoToShortDisplay(effectiveEndIso), style = MaterialTheme.typography.labelMedium) },
+                leadingIcon = {
+                    Icon(Icons.Filled.DateRange, contentDescription = AppStrings.get("oie.end_date", lang), modifier = Modifier.size(14.dp))
+                }
+            )
+            
+            if (showPlace) {
+                Box(
+                    modifier = Modifier
+                        .height(24.dp)
+                        .width(1.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                )
+                OieStation.entries.forEach { station ->
+                    FilterChip(
+                        selected = station == selectedStation,
+                        onClick = { syncViewModel.setSelectedStation(station) },
+                        label = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                }
+            }
+        }
+
+        if (showStartDatePicker) {
+            DateInputDialog(
+                title = AppStrings.get("oie.start_date", lang),
+                initialIso = effectiveStartIso,
+                lang = lang,
+                onConfirm = { newStart -> syncViewModel.setSharedDateRange(newStart, effectiveEndIso, true) },
+                onDismiss = { showStartDatePicker = false }
+            )
+        }
+        if (showEndDatePicker) {
+            DateInputDialog(
+                title = AppStrings.get("oie.end_date", lang),
+                initialIso = effectiveEndIso,
+                lang = lang,
+                onConfirm = { newEnd -> syncViewModel.setSharedDateRange(effectiveStartIso, newEnd, true) },
+                onDismiss = { showEndDatePicker = false }
+            )
+        }
+    }
+}

@@ -2,8 +2,11 @@ package ee.nano.ui.analysis
 
 import ee.nano.sync.SyncViewModel
 import ee.nano.domain.model.AllergenEvent
+import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
+import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsActualTablet
+import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.diary.ChildFilterBar
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -41,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -130,57 +134,37 @@ fun CorrelationSectionContent(
         }
     }
 
-    val isLandscape    = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isLandscape    = rememberIsLandscape()
     val isActualTablet = rememberIsActualTablet()
     val lang = LocalAppLanguage.current
 
     var headerExpanded by rememberSaveable { mutableStateOf(true) }
 
-    @Composable
-    fun HeaderContextSummary(modifier: Modifier = Modifier) {
-        if (syncViewModel == null) {
-            Spacer(modifier = modifier)
-            return
-        }
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
-        val selectedContext by syncViewModel.selectedContext.collectAsState()
-        val profile by syncViewModel.activeProfile.collectAsState()
-        val linkedChildren by syncViewModel.linkedChildren.collectAsState()
-        val dependents by syncViewModel.dependents.collectAsState()
+    Column(modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
 
-        CompactSharedContextSummary(
-            selectedContext = selectedContext,
-            profile = profile,
-            linkedChildren = linkedChildren,
-            dependents = dependents,
-            showPlace = true,
-            modifier = modifier,
-            onExpandControls = { headerExpanded = true }
-        )
-    }
+        AdaptiveTopBar(
+            title = AppStrings.get("analysis.title", lang),
+            isLandscape = isLandscape && !isActualTablet,
+            centerContent = {
+                if (syncViewModel != null) {
+                    val selectedContext by syncViewModel.selectedContext.collectAsState()
+                    val profile by syncViewModel.activeProfile.collectAsState()
+                    val linkedChildren by syncViewModel.linkedChildren.collectAsState()
+                    val dependents by syncViewModel.dependents.collectAsState()
 
-    Column(modifier = Modifier.fillMaxSize()) {
-
-        if (isLandscape && !isActualTablet) {
-            Row(
-                modifier          = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text      = AppStrings.get("analysis.title", lang),
-                    style     = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                HeaderContextSummary(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 8.dp)
-                )
+                    CompactSharedContextSummary(
+                        selectedContext = selectedContext,
+                        profile = profile,
+                        linkedChildren = linkedChildren,
+                        dependents = dependents,
+                        showPlace = true,
+                        onExpandControls = { headerExpanded = true }
+                    )
+                }
+            },
+            actions = {
                 IconButton(onClick = { headerExpanded = !headerExpanded }) {
                     Icon(
                         imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
@@ -188,42 +172,9 @@ fun CorrelationSectionContent(
                                              else AppStrings.get("analysis.expand_header", lang)
                     )
                 }
-            }
-        } else {
-            TopAppBar(
-                title = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text       = AppStrings.get("analysis.title", lang),
-                            style      = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        HeaderContextSummary(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 8.dp)
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { headerExpanded = !headerExpanded }) {
-                        Icon(
-                            imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                            contentDescription = if (headerExpanded) AppStrings.get("analysis.collapse_header", lang)
-                                                 else AppStrings.get("analysis.expand_header", lang)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        }
+            },
+            scrollBehavior = scrollBehavior
+        )
 
         AnimatedVisibility(
             visible = headerExpanded,
@@ -231,7 +182,11 @@ fun CorrelationSectionContent(
             exit    = shrinkVertically() + fadeOut()
         ) {
             if (syncViewModel != null) {
-                ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
+                SharedContextExpandedControls(
+                    syncViewModel = syncViewModel,
+                    isLandscape = isLandscape,
+                    showPlace = true
+                )
             }
         }
 
