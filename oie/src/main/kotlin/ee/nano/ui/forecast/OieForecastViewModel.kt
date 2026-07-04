@@ -149,7 +149,7 @@ class OieForecastViewModel(
         selectedDayDate = selectedDay.date
 
         val statsMap = computeForecastStats(selectableDays)
-        val latestMap = computeLatestMeasurements(selectableDays, location.mappedStationId)
+        val latestMap = computeLatestMeasurements(selectableDays, location.mappedStationId, snapshot.modelRunAt)
         val sortedKeys = (statsMap.keys + latestMap.keys).distinct()
             .sortedBy { EXPECTED_VISIBLE_SPECIES_ORDER.indexOf(it).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE }
 
@@ -198,11 +198,31 @@ class OieForecastViewModel(
         }
     }
 
-    private fun computeLatestMeasurements(days: List<OieForecastDay>, stationId: Int): Map<String, OieMeasurement> {
+    private fun computeLatestMeasurements(
+        days: List<OieForecastDay>,
+        stationId: Int,
+        modelRunAt: String?
+    ): Map<String, OieMeasurement> {
         val firstDay = days.firstOrNull() ?: return emptyMap()
+        
+        val basisTimestamp = if (modelRunAt != null) {
+            try {
+                val inputFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                val outputFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+                val date = inputFmt.parse(modelRunAt)
+                if (date != null) outputFmt.format(date) else "${firstDay.date} 00:00:00"
+            } catch (_: Exception) {
+                "${firstDay.date} 00:00:00"
+            }
+        } else {
+            "${firstDay.date} 00:00:00"
+        }
+
         return firstDay.species.associateBy({ it.speciesKey }, { s ->
             OieMeasurement(
-                measured = "${firstDay.date} 00:00:00",
+                measured = basisTimestamp,
                 value = (s.value ?: 0.0).toString(),
                 station = stationId,
                 indicator = speciesKeyToIndicatorId(s.speciesKey)

@@ -38,6 +38,7 @@ fun SharedContextSummary(
     dependents: List<DependentPerson>,
     showPlace: Boolean,
     modifier: Modifier = Modifier,
+    showPerson: Boolean = true,
     onEditControls: (() -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
@@ -59,10 +60,12 @@ fun SharedContextSummary(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ElevatedAssistChip(
-            onClick = { onEditControls?.invoke() },
-            label = { Text(labels.personPrefixed) }
-        )
+        if (showPerson) {
+            ElevatedAssistChip(
+                onClick = { onEditControls?.invoke() },
+                label = { Text(labels.personPrefixed) }
+            )
+        }
         AssistChip(
             onClick = { onEditControls?.invoke() },
             label = { Text(labels.periodPrefixed) }
@@ -84,6 +87,7 @@ fun CompactSharedContextSummary(
     dependents: List<DependentPerson>,
     showPlace: Boolean,
     modifier: Modifier = Modifier,
+    showPerson: Boolean = true,
     onExpandControls: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -103,18 +107,20 @@ fun CompactSharedContextSummary(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AssistChip(
-            onClick = onExpandControls,
-            label = { CompactChipText(labels.personValue) },
-            trailingIcon = {
-                Icon(
-                    Icons.Default.Edit,
-                    contentDescription = null,
-                    modifier = Modifier.size(10.dp),
-                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                )
-            }
-        )
+        if (showPerson) {
+            AssistChip(
+                onClick = onExpandControls,
+                label = { CompactChipText(labels.personValue) },
+                trailingIcon = {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(10.dp),
+                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                    )
+                }
+            )
+        }
         AssistChip(
             onClick = onExpandControls,
             label = { CompactChipText(labels.periodValue) }

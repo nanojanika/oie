@@ -45,7 +45,9 @@ fun SharedContextExpandedControls(
     syncViewModel: SyncViewModel,
     isLandscape: Boolean,
     showPlace: Boolean = true,
-    showDateRange: Boolean = true
+    showDateRange: Boolean = true,
+    showPerson: Boolean = true,
+    showPresets: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
     val selectedContext by syncViewModel.selectedContext.collectAsState()
@@ -60,7 +62,9 @@ fun SharedContextExpandedControls(
     var showEndDatePicker by rememberSaveable { mutableStateOf(false) }
 
     Column {
-        ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
+        if (showPerson) {
+            ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
+        }
 
         Row(
             modifier = Modifier
@@ -71,30 +75,32 @@ fun SharedContextExpandedControls(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (showDateRange) {
-                DateRangePreset.entries.forEach { preset ->
-                    FilterChip(
-                        selected = !useCustomRange && preset == selectedPreset,
-                        onClick = { syncViewModel.setDateRangePreset(preset) },
-                        label = {
-                            Text(
-                                text = preset.label(lang),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
-                                else FontWeight.Normal
+                if (showPresets) {
+                    DateRangePreset.entries.forEach { preset ->
+                        FilterChip(
+                            selected = !useCustomRange && preset == selectedPreset,
+                            onClick = { syncViewModel.setDateRangePreset(preset) },
+                            label = {
+                                Text(
+                                    text = preset.label(lang),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
+                                    else FontWeight.Normal
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                             )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                         )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .height(24.dp)
+                            .width(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .height(24.dp)
-                        .width(1.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant)
-                )
                 InputChip(
                     selected = useCustomRange,
                     onClick = { showStartDatePicker = true },

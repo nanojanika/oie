@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -86,7 +87,10 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
+import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,8 +124,6 @@ fun OieForecastSectionContent(
     val childrenMedEntries by syncViewModel.childrenMedicationEntries.collectAsState()
     val childrenMedRecords by syncViewModel.childrenMedicationRecords.collectAsState()
     val allMedicationRecords by oieViewModel.allMedicationRecords.collectAsState()
-    val allSymptoms by oieViewModel.allSymptoms.collectAsState()
-    val monitoredSymptomId by oieViewModel.monitoredSymptomId.collectAsState()
 
     val isLandscape = rememberIsLandscape()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -165,6 +167,21 @@ fun OieForecastSectionContent(
         viewModel.loadLatestForecast()
     }
 
+    LaunchedEffect(Unit) {
+        val today = DateUtils.today()
+        val currentStart = selectedContext.dateRange.startIso
+        if (currentStart == null || currentStart < today || !selectedContext.useCustomRange) {
+            val c = Calendar.getInstance()
+            c.add(Calendar.DAY_OF_YEAR, 4)
+            val end = "%04d-%02d-%02d".format(
+                c.get(Calendar.YEAR),
+                c.get(Calendar.MONTH) + 1,
+                c.get(Calendar.DAY_OF_MONTH)
+            )
+            syncViewModel.setSharedDateRange(today, end, true)
+        }
+    }
+
     LaunchedEffect(selectedContext.station) {
         viewModel.selectLocation(OieForecastLocation.fromStation(selectedContext.station))
     }
@@ -183,6 +200,7 @@ fun OieForecastSectionContent(
                     linkedChildren = linkedChildren,
                     dependents = dependents,
                     showPlace = true,
+                    showPerson = false,
                     onExpandControls = { syncViewModel.setForecastHeaderExpanded(true) }
                 )
             },
@@ -210,84 +228,10 @@ fun OieForecastSectionContent(
                 SharedContextExpandedControls(
                     syncViewModel = syncViewModel,
                     isLandscape = isLandscape,
-                    showPlace = true
+                    showPlace = true,
+                    showPerson = false,
+                    showPresets = false
                 )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    FilterChip(
-                        selected = showSymptoms,
-                        onClick = { oieViewModel.toggleShowSymptoms() },
-                        label = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    )
-                    if (showSymptoms && allSymptoms.isNotEmpty()) {
-                        var symptomMenuExpanded by remember { mutableStateOf(false) }
-                        val selectedSymptom = allSymptoms.firstOrNull { it.id == monitoredSymptomId }
-                        Box {
-                            FilterChip(
-                                selected = true,
-                                onClick = { symptomMenuExpanded = true },
-                                label = {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        if (selectedSymptom == null) SymptomMarkX()
-                                        Text(
-                                            text = selectedSymptom?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
-                                                ?: AppStrings.get("oie.wellbeing_default", lang),
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    }
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = if (monitoredSymptomId != null) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-                                    selectedLabelColor = if (monitoredSymptomId != null) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            )
-                            DropdownMenu(expanded = symptomMenuExpanded, onDismissRequest = { symptomMenuExpanded = false }) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            SymptomMarkX()
-                                            Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    },
-                                    onClick = {
-                                        syncViewModel.setMonitoredSymptom(null)
-                                        symptomMenuExpanded = false
-                                    }
-                                )
-                                androidx.compose.material3.HorizontalDivider()
-                                allSymptoms.forEach { symptom ->
-                                    DropdownMenuItem(
-                                        text = { Text("${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}", style = MaterialTheme.typography.labelSmall) },
-                                        onClick = {
-                                            syncViewModel.setMonitoredSymptom(symptom.id)
-                                            symptomMenuExpanded = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    FilterChip(
-                        selected = showMedications,
-                        onClick = { oieViewModel.toggleShowMedications() },
-                        label = { Text(AppStrings.get("oie.medications", lang), style = MaterialTheme.typography.labelMedium) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
-                            selectedLabelColor = MedicationBlue
-                        )
-                    )
-                }
             }
         }
 
@@ -297,11 +241,16 @@ fun OieForecastSectionContent(
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             tabs.forEach { tab ->
+                val label = if (tab == ActiveTab.HISTORY) {
+                    AppStrings.get("forecast.daily_forecast", lang)
+                } else {
+                    tab.label(lang)
+                }
                 Tab(
                     selected = tab == activeTab,
                     onClick = { viewModel.setTab(tab) },
                     modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
-                    text = { Text(tab.label(lang), style = MaterialTheme.typography.labelLarge) }
+                    text = { Text(label, style = MaterialTheme.typography.labelLarge) }
                 )
             }
         }
@@ -439,6 +388,12 @@ private fun TrendsView(
             item { StaleBanner() }
         }
 
+        snapshot.modelRunAt?.let { modelRun ->
+            item {
+                BasisBanner(modelRun = modelRun)
+            }
+        }
+
         items(state.sortedSpeciesKeys) { key ->
             val measurement = state.latestMeasurements[key]
             val stats = state.stats[key]
@@ -487,7 +442,7 @@ private fun ValuesView(
     ) {
         item {
             Text(
-                text = AppStrings.get("history.daily_readings", lang),
+                text = AppStrings.get("forecast.daily_forecast", lang),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 fontWeight = FontWeight.SemiBold,
@@ -674,6 +629,43 @@ private fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MedicationGrey,
                 fontSize = 10.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun BasisBanner(modelRun: String) {
+    val lang = LocalAppLanguage.current
+    val formatted = try {
+        val inputFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val outputFmt = SimpleDateFormat("d. MMMM HH:mm", if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et", "EE"))
+        val date = inputFmt.parse(modelRun)
+        if (date != null) outputFmt.format(date) else modelRun
+    } catch (_: Exception) { modelRun }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                Icons.Outlined.Info,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            )
+            Text(
+                text = "${AppStrings.get("forecast.source.modelForecast", lang)} (${AppStrings.get("season.measured", lang)}$formatted)",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
             )
         }
     }
