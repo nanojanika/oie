@@ -160,9 +160,13 @@ class SyncViewModel(
     private val _analysisHeaderExpanded = MutableStateFlow(false)
     val analysisHeaderExpanded: StateFlow<Boolean> = _analysisHeaderExpanded
 
+    private val _forecastHeaderExpanded = MutableStateFlow(false)
+    val forecastHeaderExpanded: StateFlow<Boolean> = _forecastHeaderExpanded
+
     fun setOieHeaderExpanded(expanded: Boolean) { _oieHeaderExpanded.value = expanded }
     fun setDiaryHeaderExpanded(expanded: Boolean) { _diaryHeaderExpanded.value = expanded }
     fun setAnalysisHeaderExpanded(expanded: Boolean) { _analysisHeaderExpanded.value = expanded }
+    fun setForecastHeaderExpanded(expanded: Boolean) { _forecastHeaderExpanded.value = expanded }
 
     fun setSelectedStation(station: OieStation) {
         if (_selectedContext.value.station == station) return
