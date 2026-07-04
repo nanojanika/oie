@@ -122,7 +122,14 @@ fun CalendarSectionContent(
     val selectedDay   by viewModel.selectedDay.collectAsState()
 
     var activeSubTab   by rememberSaveable { mutableStateOf(initialSubTab) }
-    var headerExpanded by rememberSaveable { mutableStateOf(true) }
+
+    var localHeaderExpanded by rememberSaveable { mutableStateOf(false) }
+    val headerExpanded = syncViewModel?.diaryHeaderExpanded?.collectAsState()?.value ?: localHeaderExpanded
+
+    val updateHeader = { expanded: Boolean ->
+        if (syncViewModel != null) syncViewModel.setDiaryHeaderExpanded(expanded)
+        else localHeaderExpanded = expanded
+    }
 
     val monitoredSymptomId   by viewModel.monitoredSymptomId.collectAsState()
     val allSymptoms          by viewModel.allSymptoms.collectAsState()
@@ -460,12 +467,12 @@ fun CalendarSectionContent(
                         linkedChildren = linkedChildren,
                         dependents = dependents,
                         showPlace = true,
-                        onExpandControls = { headerExpanded = true }
+                        onExpandControls = { updateHeader(true) }
                     )
                 }
             },
             actions = {
-                IconButton(onClick = { headerExpanded = !headerExpanded }) {
+                IconButton(onClick = { updateHeader(!headerExpanded) }) {
                     Icon(
                         imageVector = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                         contentDescription = if (headerExpanded) AppStrings.get("calendar.collapse_header", lang)

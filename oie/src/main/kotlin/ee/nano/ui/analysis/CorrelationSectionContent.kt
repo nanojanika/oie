@@ -138,7 +138,13 @@ fun CorrelationSectionContent(
     val isActualTablet = rememberIsActualTablet()
     val lang = LocalAppLanguage.current
 
-    var headerExpanded by rememberSaveable { mutableStateOf(true) }
+    var localHeaderExpanded by rememberSaveable { mutableStateOf(false) }
+    val headerExpanded = syncViewModel?.analysisHeaderExpanded?.collectAsState()?.value ?: localHeaderExpanded
+
+    val updateHeader = { expanded: Boolean ->
+        if (syncViewModel != null) syncViewModel.setAnalysisHeaderExpanded(expanded)
+        else localHeaderExpanded = expanded
+    }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -160,12 +166,12 @@ fun CorrelationSectionContent(
                         linkedChildren = linkedChildren,
                         dependents = dependents,
                         showPlace = true,
-                        onExpandControls = { headerExpanded = true }
+                        onExpandControls = { updateHeader(true) }
                     )
                 }
             },
             actions = {
-                IconButton(onClick = { headerExpanded = !headerExpanded }) {
+                IconButton(onClick = { updateHeader(!headerExpanded) }) {
                     Icon(
                         imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                         contentDescription = if (headerExpanded) AppStrings.get("analysis.collapse_header", lang)
