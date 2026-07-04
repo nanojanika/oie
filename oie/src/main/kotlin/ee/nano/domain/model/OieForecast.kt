@@ -51,4 +51,16 @@ data class OieForecastSpecies(
     val visibility: String,
     val forecastLabel: String?,
     val unavailableReason: String? = null
-)
+) {
+    fun icon(): String = when (speciesKey.uppercase()) {
+        "ALDER"      -> "🍂"
+        "HAZEL"      -> "🌰"
+        "BIRCH"      -> "🌳"
+        "GRASS"      -> "🌾"
+        "MUGWORT"    -> "🌱"
+        "GOOSEFOOT"  -> "🌿"
+        "ALTERNARIA" -> "🍄"
+        "JUNIPER"    -> "🌲"
+        else         -> "🌿"
+    }
+}

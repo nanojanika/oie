@@ -2,6 +2,7 @@ package ee.nano.ui.forecast
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
@@ -59,6 +60,13 @@ class OieForecastViewModel(
         OieForecastUiState.Loading(selectedLocation, locations)
     )
     val uiState: StateFlow<OieForecastUiState> = _uiState.asStateFlow()
+
+    private val _activeTab = MutableStateFlow(ActiveTab.CURRENT)
+    val activeTab: StateFlow<ActiveTab> = _activeTab.asStateFlow()
+
+    fun setTab(tab: ActiveTab) {
+        _activeTab.value = tab
+    }
 
     fun retryForecastRead() {
         viewModelScope.launch {
