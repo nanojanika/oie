@@ -607,7 +607,7 @@ private fun ChartLegend(
                 LegendItem(color = Color(0xFFE53935), label = AppStrings.get("chart.severity_severe", lang))
                 LegendItem(color = SymptomMarkColor,  label = AppStrings.get("chart.quick_mark", lang), isX = true)
                 Text(
-                    text = "🤧 ${AppStrings.get("csv.allergens_header", lang)}",
+                    text = "🤧 ${AppStrings.get("analysis.allergies_header", lang)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
                     fontWeight = FontWeight.Medium

@@ -88,7 +88,7 @@ class SharedContextSourceTest {
     }
 
     @Test
-    fun `forecast date controls are future only`() {
+    fun `forecast date controls start after measured data and cap the model horizon`() {
         val datePicker = sourceFile("src/main/kotlin/ee/nano/ui/common/DatePickerUtils.kt").readText()
         val sharedControls = sourceFile("src/main/kotlin/ee/nano/ui/common/SharedContextExpandedControls.kt").readText()
         val forecast = sourceFile("src/main/kotlin/ee/nano/ui/forecast/OieForecastSectionContent.kt").readText()
@@ -96,13 +96,17 @@ class SharedContextSourceTest {
 
         assertTrue(datePicker.contains("minSelectableIso"))
         assertTrue(datePicker.contains("SelectableDates"))
-        assertTrue(sharedControls.contains("forecast.date.future_only"))
+        assertTrue(sharedControls.contains("forecast.date.horizon_info"))
+        assertTrue(sharedControls.contains("forecast.preset.2days"))
+        assertTrue(sharedControls.contains("forecast.preset.5days"))
         assertTrue(sharedControls.contains("minSelectableIso = if (usesForecastDates)"))
         assertTrue(sharedControls.contains("selectedContext.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()"))
         assertTrue(forecast.contains("forecastMode = true"))
         assertTrue(syncVm.contains("fun setForecastDateRange(start: String, end: String)"))
         assertTrue(syncVm.contains("val minDate = _selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()"))
         assertTrue(syncVm.contains("val safeStart = if (start < minDate) minDate else start"))
+        assertTrue(syncVm.contains("FORECAST_HORIZON_DAYS"))
+        assertTrue(syncVm.contains("DateUtils.addDays(safeStart, FORECAST_HORIZON_DAYS - 1)"))
     }
 
     private fun sourceFile(relativePath: String): File {

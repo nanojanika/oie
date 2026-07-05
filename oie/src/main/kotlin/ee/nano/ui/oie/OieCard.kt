@@ -43,6 +43,7 @@ import ee.nano.ui.theme.SeverityLow
 import ee.nano.ui.theme.SeverityNone
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
+import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -185,7 +186,10 @@ fun OieCard(
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     StatLabel(AppStrings.get("stats.avg", lang), "%.1f $unit".format(stats.avgValue))
-                    StatLabel(AppStrings.get("stats.peak", lang), "${stats.maxValue.toInt()} $unit  •  ${stats.peakDate}")
+                    StatLabel(
+                        AppStrings.get("stats.peak", lang),
+                        "${stats.maxValue.toInt()} $unit  •  ${DateUtils.isoToDisplay(stats.peakDate)}"
+                    )
                 }
             }
 

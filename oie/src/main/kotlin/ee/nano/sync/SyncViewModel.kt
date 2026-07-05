@@ -155,7 +155,12 @@ class SyncViewModel(
     fun setForecastDateRange(start: String, end: String) {
         val minDate = _selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()
         val safeStart = if (start < minDate) minDate else start
-        val safeEnd = if (end < minDate) minDate else end
+        val maxEnd = DateUtils.addDays(safeStart, FORECAST_HORIZON_DAYS - 1)
+        val safeEnd = when {
+            end < safeStart -> safeStart
+            end > maxEnd -> maxEnd
+            else -> end
+        }
         _selectedContext.value = _selectedContext.value.copy(
             forecastDateRange = DateRange.of(safeStart, safeEnd)
         )
@@ -198,8 +203,7 @@ class SyncViewModel(
             val start = currentRange.startIso
             if (start != nextDay) {
                 val end = currentRange.endIso ?: DateUtils.daysAhead(4)
-                val safeEnd = if (end < nextDay) nextDay else end
-                setForecastDateRange(nextDay, safeEnd)
+                setForecastDateRange(nextDay, end)
             }
         }
     }
@@ -473,5 +477,9 @@ class SyncViewModel(
     override fun onCleared() {
         super.onCleared()
         syncService.dispose()
+    }
+
+    private companion object {
+        const val FORECAST_HORIZON_DAYS = 5
     }
 }
