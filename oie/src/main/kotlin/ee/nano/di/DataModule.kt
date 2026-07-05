@@ -40,6 +40,13 @@ val dataModule = module {
             .create(OieApiService::class.java)
     }
 
-    single { FirebaseFirestore.getInstance() }
-    single { OieForecastFirestoreDataSource(get()) }
+    single<FirebaseFirestore?> {
+        try {
+            com.google.firebase.FirebaseApp.getInstance()
+            FirebaseFirestore.getInstance()
+        } catch (e: Exception) {
+            null
+        }
+    }
+    single { OieForecastFirestoreDataSource(getOrNull<FirebaseFirestore>()) }
 }

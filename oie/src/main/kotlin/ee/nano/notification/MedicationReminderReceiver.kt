@@ -1,6 +1,7 @@
 package ee.nano.notification
 
 import ee.nano.data.local.DiaryDatabase
+import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.sync.SyncService
@@ -191,7 +192,8 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 }
 
                 try {
-                    val syncService = SyncService(context, CoroutineScope(Dispatchers.IO))
+                    val profileStore = UserProfileStore(context)
+                    val syncService = SyncService(context, CoroutineScope(Dispatchers.IO), profileStore)
                     val currentUid  = syncService.currentUid.value
                     if (currentUid != null) {
                         val log = MedicationTakenLog(
