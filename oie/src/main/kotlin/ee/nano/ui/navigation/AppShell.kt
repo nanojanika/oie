@@ -246,7 +246,7 @@ private fun SectionContent(
     onDefaultTabChanged: (String) -> Unit
 ) {
     when (activeSection) {
-        NavSection.OIE          -> OieSectionContent(oieVm, syncVm)
+        NavSection.OIE          -> OieSectionContent(oieVm, syncVm, onLanguageChanged)
         NavSection.OIE_FORECAST -> OieForecastSectionContent(
             viewModel = forecastVm,
             oieViewModel = oieVm,
