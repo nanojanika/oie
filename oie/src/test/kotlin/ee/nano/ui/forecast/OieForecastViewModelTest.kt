@@ -288,6 +288,35 @@ class OieForecastViewModelTest {
         assertEquals("2026-06-22", state.selectableDays.first().date)
     }
 
+    @Test
+    fun `selectable days are filtered by last measured date`() = runBlocking {
+        val viewModel = OieForecastViewModel(
+            repository = FakeForecastRepository(
+                snapshot = forecastSnapshot(
+                    dayValidTo = "2026-07-10T00:00:00Z",
+                    days = listOf(
+                        forecastDay("2026-07-02"),
+                        forecastDay("2026-07-03"),
+                        forecastDay("2026-07-04"),
+                        forecastDay("2026-07-05")
+                    )
+                ).copy(validTo = "2026-07-10T00:00:00Z", hardExpiresAt = "2026-07-10T00:00:00Z")
+            ),
+            profileRepository = FakeProfileRepository(),
+            nowIsoUtc = { "2026-07-01T09:00:00Z" }
+        )
+
+        viewModel.loadLatestForecast()
+        var state = viewModel.uiState.value
+        assertTrue("Expected Content state but got $state", state is OieForecastUiState.Content)
+        state as OieForecastUiState.Content
+        assertEquals(listOf("2026-07-02", "2026-07-03", "2026-07-04", "2026-07-05"), state.selectableDays.map { it.date })
+
+        viewModel.setLastMeasuredDate("2026-07-03")
+        state = viewModel.uiState.value as OieForecastUiState.Content
+        assertEquals(listOf("2026-07-04", "2026-07-05"), state.selectableDays.map { it.date })
+    }
+
     private class FakeForecastRepository(
         private val snapshot: OieForecastSnapshot? = null,
         private val error: Exception? = null,

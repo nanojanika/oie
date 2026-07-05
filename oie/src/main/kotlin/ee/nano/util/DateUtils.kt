@@ -38,6 +38,19 @@ object DateUtils {
         )
     }
 
+    fun nextDay(iso: String): String {
+        val parts = iso.split("-")
+        if (parts.size != 3) return iso
+        val cal = Calendar.getInstance()
+        cal.set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt(), 0, 0, 0)
+        cal.add(Calendar.DAY_OF_MONTH, 1)
+        return "%04d-%02d-%02d".format(
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.DAY_OF_MONTH)
+        )
+    }
+
     fun isoToApiFormat(iso: String): String {
         val parts = iso.split("-")
         return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso

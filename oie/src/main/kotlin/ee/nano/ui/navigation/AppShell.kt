@@ -48,6 +48,7 @@ import ee.nano.ui.diary.CalendarViewModel
 import ee.nano.ui.forecast.OieForecastSectionContent
 import ee.nano.ui.forecast.OieForecastViewModel
 import ee.nano.ui.oie.OieSectionContent
+import ee.nano.ui.oie.OieUiState
 import ee.nano.ui.oie.OieViewModel
 import ee.nano.ui.settings.SettingsSectionContent
 import ee.nano.ui.settings.SetupScreen
@@ -68,6 +69,15 @@ fun AppShell(forceOieTab: Boolean = false) {
             oieVm.setMonitoredSymptom(id)
             analysisDataVm.setMonitoredSymptom(id)
             calendarVm.setMonitoredSymptom(id)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        oieVm.uiState.collect { state ->
+            if (state is OieUiState.Success) {
+                val lastDate = state.measurements.maxOfOrNull { it.measured.take(10) }
+                syncVm.setLastMeasuredDate(lastDate)
+            }
         }
     }
 

@@ -175,6 +175,10 @@ fun OieForecastSectionContent(
         viewModel.selectLocation(OieForecastLocation.fromStation(selectedContext.station))
     }
 
+    LaunchedEffect(selectedContext.lastMeasuredDate) {
+        viewModel.setLastMeasuredDate(selectedContext.lastMeasuredDate)
+    }
+
     Column(modifier = Modifier
         .fillMaxSize()
         .nestedScroll(scrollBehavior.nestedScrollConnection)) {

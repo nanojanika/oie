@@ -62,6 +62,7 @@ class OieForecastViewModel(
     private val locations = OieForecastLocation.entries
     private var selectedLocation = OieForecastLocation.fromStation(profileRepository.getSelectedStation())
     private var selectedDayDate: String? = null
+    private var lastMeasuredDate: String? = null
     
     private var startDate: String? = null
     private var endDate: String? = null
@@ -81,6 +82,15 @@ class OieForecastViewModel(
     fun retryForecastRead() {
         viewModelScope.launch {
             loadLatestForecast(selectedLocation.locationId)
+        }
+    }
+
+    fun setLastMeasuredDate(date: String?) {
+        if (date == lastMeasuredDate) return
+        lastMeasuredDate = date
+        val current = uiState.value
+        if (current is OieForecastUiState.Content) {
+            _uiState.value = current.snapshot.toUiState(selectedLocation)
         }
     }
 
@@ -151,6 +161,12 @@ class OieForecastViewModel(
             .asSequence()
             .sortedBy { it.date }
             .filter { it.isSelectable(snapshot, now) }
+            .filter { day ->
+                val lastMeasured = lastMeasuredDate
+                if (lastMeasured != null) {
+                    day.date > lastMeasured
+                } else true
+            }
             .filter { day ->
                 val start = startDate
                 val end = endDate
