@@ -10,5 +10,6 @@ data class OieMeasurement(
     val measured: String,
     val value: String,
     val station: Int,
-    val indicator: Int
+    val indicator: Int,
+    val isForecast: Boolean = false
 )

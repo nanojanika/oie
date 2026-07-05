@@ -820,18 +820,23 @@ private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.Ap
         .sortedBy { it.id }
 
     val indicatorSeries = selectedIndicators.mapIndexed { idx, indicator ->
-        val points = uiState.measurements
-            .filter { it.indicator == indicator.id }
+        val relevantMeasurements = uiState.measurements.filter { it.indicator == indicator.id }
+        val points = relevantMeasurements
             .groupBy { it.measured.take(10) }
             .mapValues { (_, ms) -> ms.mapNotNull { it.value.toFloatOrNull() }.maxOrNull() ?: 0f }
             .toList()
             .sortedBy { it.first }
 
+        val firstForecastDate = relevantMeasurements
+            .filter { it.isForecast }
+            .minOfOrNull { it.measured.take(10) }
+
         ChartSeries(
             indicator = indicator,
             label     = "${indicator.icon} ${indicator.displayName(lang)}",
             points    = points,
-            color     = IndicatorSeriesColors[idx % IndicatorSeriesColors.size]
+            color     = IndicatorSeriesColors[idx % IndicatorSeriesColors.size],
+            forecastStartDate = firstForecastDate
         )
     }
 
@@ -849,12 +854,17 @@ private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.Ap
         if (total > 0f) Pair(date, total) else null
     }
 
+    val firstForecastDateAll = uiState.measurements
+        .filter { it.isForecast }
+        .minOfOrNull { it.measured.take(10) }
+
     return if (sumPoints.size >= 2) {
         indicatorSeries + ChartSeries(
             indicator = null,
             label     = AppStrings.get("analysis.sum_total", lang),
             points    = sumPoints,
-            color     = Color(0xFF424242)
+            color     = Color(0xFF424242),
+            forecastStartDate = firstForecastDateAll
         )
     } else {
         indicatorSeries
@@ -981,6 +991,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
         ) { sortedDates.forEachIndexed { rowIdx, date ->
+            val isForecastRow = uiState.measurements.any { it.measured.take(10) == date && it.isForecast }
             val hasSym = uiState.showSymptoms && date in uiState.symptomMarkedDates
             val symptomSev: Int? = when {
                 !hasSym -> null
@@ -989,6 +1000,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
             }
             val hasMed = uiState.showMedications && uiState.medicationPeriods.any { it.coversDate(date) }
             val rowBg = when {
+                isForecastRow      -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.20f)
                 symptomSev != null -> when {
                     symptomSev < 0     -> Color(0xFFE53935).copy(alpha = 0.08f)
                     symptomSev in 0..3 -> Color(0xFF66BB6A).copy(alpha = 0.15f)
@@ -1008,10 +1020,11 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 StickyCell(
-                    text     = DateUtils.isoToDisplay(date),
+                    text     = DateUtils.isoToDisplay(date) + if (isForecastRow) " (p)" else "",
                     width    = dateColWidth,
                     fontSize = cellFontSize,
-                    padding  = cellPadding
+                    padding  = cellPadding,
+                    color    = if (isForecastRow) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f) else null
                 )
                 Row(
                     modifier = Modifier

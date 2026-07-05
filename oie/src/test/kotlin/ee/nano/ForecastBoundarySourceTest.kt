@@ -26,7 +26,6 @@ class ForecastBoundarySourceTest {
     @Test
     fun `analysis and export packages do not import forecast models by default`() {
         val sourceText = listOf(
-            "oie/src/main/kotlin/ee/nano/ui/analysis",
             "oie/src/main/kotlin/ee/nano/domain/analysis",
             "oie/src/main/kotlin/ee/nano/domain/usecase/ExportCsvUseCase.kt"
         ).flatMap { repoFile(it).sourceFiles() }

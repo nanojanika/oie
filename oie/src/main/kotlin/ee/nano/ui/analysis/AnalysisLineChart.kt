@@ -90,7 +90,8 @@ data class ChartSeries(
     val indicator: OieIndicator?,
     val label:     String,
     val points:    List<Pair<String, Float>>,
-    val color:     Color
+    val color:     Color,
+    val forecastStartDate: String? = null
 )
 
 @Composable
@@ -309,20 +310,28 @@ fun AnalysisLineChart(
                             }
                             drawPath(fillPath, color = chartSeries.color.copy(alpha = 0.12f))
 
-                            val linePath = Path().apply {
-                                points.forEachIndexed { idx, (x, y) ->
-                                    if (idx == 0) moveTo(x, y) else lineTo(x, y)
-                                }
+                            val forecastDash = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                            
+                            val indexedPoints = allDates.mapIndexedNotNull { i, date ->
+                                val v = valueMap[date] ?: return@mapIndexedNotNull null
+                                Triple(xOf(i), yOf(v), date)
                             }
-                            drawPath(
-                                path  = linePath,
-                                color = chartSeries.color,
-                                style = Stroke(
-                                    width = 2.dp.toPx(),
-                                    cap   = StrokeCap.Round,
-                                    join  = StrokeJoin.Round
+
+                            indexedPoints.zipWithNext().forEach { (p1, p2) ->
+                                val (x1, y1, _) = p1
+                                val (x2, y2, date2) = p2
+                                
+                                val isForecastSegment = chartSeries.forecastStartDate != null && date2 >= chartSeries.forecastStartDate
+                                
+                                drawLine(
+                                    color = chartSeries.color,
+                                    start = Offset(x1, y1),
+                                    end = Offset(x2, y2),
+                                    strokeWidth = 2.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                    pathEffect = if (isForecastSegment) forecastDash else null
                                 )
-                            )
+                            }
 
                             val peak = points.maxByOrNull { (_, y) -> -y } ?: points.first()
                             drawCircle(

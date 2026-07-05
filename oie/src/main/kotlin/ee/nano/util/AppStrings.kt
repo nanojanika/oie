@@ -446,6 +446,7 @@ object AppStrings {
         "analysis.hide_filters"    to mapOf(AppLanguage.ET to "Peida filtrid",    AppLanguage.EN to "Hide filters"),
         "analysis.show_filters"    to mapOf(AppLanguage.ET to "Näita filtreid",   AppLanguage.EN to "Show filters"),
         "analysis.filter_title"    to mapOf(AppLanguage.ET to "Filtrid",          AppLanguage.EN to "Filters"),
+        "analysis.prognosed_label" to mapOf(AppLanguage.ET to "Prognoositud",    AppLanguage.EN to "Prognosed"),
 
         "filter.sort"         to mapOf(AppLanguage.ET to "Järjesta:",              AppLanguage.EN to "Sort:"),
 
