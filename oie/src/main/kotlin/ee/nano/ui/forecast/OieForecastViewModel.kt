@@ -63,7 +63,8 @@ class OieForecastViewModel(
     private var selectedLocation = OieForecastLocation.fromStation(profileRepository.getSelectedStation())
     private var selectedDayDate: String? = null
     private var lastMeasuredDate: String? = null
-    
+    private var lastMeasuredDateFull: String? = null
+
     private var startDate: String? = null
     private var endDate: String? = null
 
@@ -86,8 +87,9 @@ class OieForecastViewModel(
     }
 
     fun setLastMeasuredDate(date: String?) {
-        if (date == lastMeasuredDate) return
-        lastMeasuredDate = date
+        if (date == lastMeasuredDateFull || date == lastMeasuredDate) return
+        lastMeasuredDateFull = date
+        lastMeasuredDate = date?.let { it.takeIf { s -> s.length >= 10 }?.substring(0, 10) }
         val current = uiState.value
         if (current is OieForecastUiState.Content) {
             _uiState.value = current.snapshot.toUiState(selectedLocation)
@@ -241,10 +243,15 @@ class OieForecastViewModel(
         modelRunAt: String?
     ): Map<String, OieMeasurement> {
         val firstDay = days.firstOrNull() ?: return emptyMap()
-        
-        val basisTimestamp = modelRunAt
-            ?.let(DateUtils::parseIsoUtcInstant)
-            ?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(it) }
+
+        val measuredTimestamp = lastMeasuredDateFull?.let { raw ->
+            if (raw.contains("T")) {
+                DateUtils.parseIsoUtcInstant(raw)?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(it) }
+            } else raw
+        }
+
+        val basisTimestamp = measuredTimestamp
+            ?: modelRunAt?.let(DateUtils::parseIsoUtcInstant)?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(it) }
             ?: "${firstDay.date} 00:00:00"
 
         return firstDay.species.associateBy({ it.speciesKey }, { s ->
@@ -252,7 +259,8 @@ class OieForecastViewModel(
                 measured = basisTimestamp,
                 value = (s.value ?: 0.0).toString(),
                 station = stationId,
-                indicator = speciesKeyToIndicatorId(s.speciesKey)
+                indicator = speciesKeyToIndicatorId(s.speciesKey),
+                isForecast = true
             )
         })
     }
