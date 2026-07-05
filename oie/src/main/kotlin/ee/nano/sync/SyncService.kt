@@ -101,6 +101,15 @@ class SyncService(
     private val _dependentSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
     val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _dependentSymptomMarks
 
+    private val _dependentMedicationEntries = MutableStateFlow<Map<String, List<MedicationEntry>>>(emptyMap())
+    val dependentMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = _dependentMedicationEntries
+
+    private val _dependentMedicationRecords = MutableStateFlow<Map<String, List<MedicationRecord>>>(emptyMap())
+    val dependentMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = _dependentMedicationRecords
+
+    private val _dependentMedicationTakenLogs = MutableStateFlow<Map<String, List<MedicationTakenLog>>>(emptyMap())
+    val dependentMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = _dependentMedicationTakenLogs
+
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError
 
@@ -247,6 +256,9 @@ class SyncService(
         clearOwnRemoteDataFlows()
         _dependents.value = emptyList()
         _dependentSymptomMarks.value = emptyMap()
+        _dependentMedicationEntries.value = emptyMap()
+        _dependentMedicationRecords.value = emptyMap()
+        _dependentMedicationTakenLogs.value = emptyMap()
     }
 
     private fun clearOwnRemoteDataFlows() {
@@ -402,10 +414,18 @@ class SyncService(
 
     fun uploadMedicationEntry(uid: String, entry: MedicationEntry, record: MedicationRecord? = null) {
         val dbInstance = db ?: return
+        val currentUid = _currentUid.value ?: return
+        val isDependent = dependents.value.any { it.id == uid }
+        val targetPath = if (isDependent) {
+            dbInstance.collection("marks").document(currentUid)
+                .collection("dependents").document(uid)
+        } else {
+            dbInstance.collection("marks").document(uid)
+        }
+
         scope.launch {
             try {
-                dbInstance.collection("marks").document(uid)
-                    .collection("medicationEntries").document(entry.id.toString())
+                targetPath.collection("medicationEntries").document(entry.id.toString())
                     .set(mapOf(
                         "medicationId"        to entry.medicationId,
                         "startDate"           to entry.startDate,
@@ -416,13 +436,14 @@ class SyncService(
                         "reminderEnabled"     to entry.reminderEnabled,
                         "reminderIntervalDays" to entry.reminderIntervalDays,
                         "reminderTime"        to entry.reminderTime,
-                        "targetUid"           to entry.targetUid
+                        "targetUid"           to entry.targetUid,
+                        "reminderType"        to entry.reminderType.name,
+                        "reminderWeekdays"    to entry.reminderWeekdays
                     ))
                     .await()
                 if (record != null) {
                     try {
-                        val recordRef = dbInstance.collection("marks").document(uid)
-                            .collection("medicationRecords").document(record.id.toString())
+                        val recordRef = targetPath.collection("medicationRecords").document(record.id.toString())
                         val existing = recordRef.get().await()
                         if (!existing.exists()) {
                             recordRef.set(mapOf(
@@ -446,10 +467,17 @@ class SyncService(
 
     fun deleteMedicationEntryRemote(uid: String, entryId: Long) {
         val dbInstance = db ?: return
+        val currentUid = _currentUid.value ?: return
+        val isDependent = dependents.value.any { it.id == uid }
+        val targetPath = if (isDependent) {
+            dbInstance.collection("marks").document(currentUid)
+                .collection("dependents").document(uid)
+        } else {
+            dbInstance.collection("marks").document(uid)
+        }
         scope.launch {
             try {
-                dbInstance.collection("marks").document(uid)
-                    .collection("medicationEntries").document(entryId.toString())
+                targetPath.collection("medicationEntries").document(entryId.toString())
                     .delete()
                     .await()
             } catch (e: Exception) {
@@ -460,10 +488,17 @@ class SyncService(
 
     fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog) {
         val dbInstance = db ?: return
+        val currentUid = _currentUid.value ?: return
+        val isDependent = dependents.value.any { it.id == uid }
+        val targetPath = if (isDependent) {
+            dbInstance.collection("marks").document(currentUid)
+                .collection("dependents").document(uid)
+        } else {
+            dbInstance.collection("marks").document(uid)
+        }
         scope.launch {
             try {
-                dbInstance.collection("marks").document(uid)
-                    .collection("medicationTakenLogs").document(log.id.toString())
+                targetPath.collection("medicationTakenLogs").document(log.id.toString())
                     .set(mapOf(
                         "medicationEntryId" to log.medicationEntryId,
                         "date"              to log.date,
@@ -479,10 +514,17 @@ class SyncService(
 
     fun deleteMedicationTakenLogRemote(uid: String, logId: Long) {
         val dbInstance = db ?: return
+        val currentUid = _currentUid.value ?: return
+        val isDependent = dependents.value.any { it.id == uid }
+        val targetPath = if (isDependent) {
+            dbInstance.collection("marks").document(currentUid)
+                .collection("dependents").document(uid)
+        } else {
+            dbInstance.collection("marks").document(uid)
+        }
         scope.launch {
             try {
-                dbInstance.collection("marks").document(uid)
-                    .collection("medicationTakenLogs").document(logId.toString())
+                targetPath.collection("medicationTakenLogs").document(logId.toString())
                     .delete()
                     .await()
             } catch (e: Exception) {
@@ -943,6 +985,13 @@ class SyncService(
                     .get().await()
                 marksSnap.documents.forEach { it.reference.delete() }
 
+                val medEntriesSnap = dbInstance
+                    .collection("marks").document(parentUid)
+                    .collection("dependents").document(dependentId)
+                    .collection("medicationEntries")
+                    .get().await()
+                medEntriesSnap.documents.forEach { it.reference.delete() }
+
                 dbInstance.collection("users").document(parentUid)
                     .collection("dependents").document(dependentId)
                     .delete().await()
@@ -952,8 +1001,17 @@ class SyncService(
         }
         dependentListeners[dependentId]?.remove()
         dependentListeners.remove(dependentId)
+        dependentListeners["$dependentId:me"]?.remove()
+        dependentListeners.remove("$dependentId:me")
+        dependentListeners["$dependentId:mr"]?.remove()
+        dependentListeners.remove("$dependentId:mr")
+        dependentListeners["$dependentId:tl"]?.remove()
+        dependentListeners.remove("$dependentId:tl")
         _dependents.value             = _dependents.value.filter { it.id != dependentId }
         _dependentSymptomMarks.value  = _dependentSymptomMarks.value - dependentId
+        _dependentMedicationEntries.value = _dependentMedicationEntries.value - dependentId
+        _dependentMedicationRecords.value = _dependentMedicationRecords.value - dependentId
+        _dependentMedicationTakenLogs.value = _dependentMedicationTakenLogs.value - dependentId
     }
 
     fun uploadDependentSymptomMark(parentUid: String, dependentId: String, mark: SymptomMark) {
@@ -1017,25 +1075,49 @@ class SyncService(
         val dbInstance = db ?: return
         if (dependentListeners.containsKey(dependentId)) return
 
-        val listener = dbInstance
+        val smListener = dbInstance
             .collection("marks").document(parentUid)
             .collection("dependents").document(dependentId)
             .collection("symptomMarks")
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "dependentMarks $dependentId: $err"); return@addSnapshotListener }
-                val marks = snap?.documents?.mapNotNull { doc ->
-                    try {
-                        SymptomMark(
-                            id        = doc.id.toLongOrNull() ?: 0L,
-                            date      = doc.getString("date") ?: return@mapNotNull null,
-                            notes     = doc.getString("notes") ?: "",
-                            createdAt = doc.getLong("createdAt") ?: 0L
-                        )
-                    } catch (_: Exception) { null }
-                } ?: emptyList()
+                val marks = snap?.documents?.mapNotNull { it.toSymptomMark() } ?: emptyList()
                 _dependentSymptomMarks.value = _dependentSymptomMarks.value + (dependentId to marks)
             }
-        dependentListeners[dependentId] = listener
+        dependentListeners[dependentId] = smListener
+
+        val meListener = dbInstance
+            .collection("marks").document(parentUid)
+            .collection("dependents").document(dependentId)
+            .collection("medicationEntries")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "dependentMedicationEntries $dependentId: $err"); return@addSnapshotListener }
+                val entries = snap?.documents?.mapNotNull { it.toMedicationEntry() } ?: emptyList()
+                _dependentMedicationEntries.value = _dependentMedicationEntries.value + (dependentId to entries)
+            }
+        dependentListeners["$dependentId:me"] = meListener
+
+        val mrListener = dbInstance
+            .collection("marks").document(parentUid)
+            .collection("dependents").document(dependentId)
+            .collection("medicationRecords")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "dependentMedicationRecords $dependentId: $err"); return@addSnapshotListener }
+                val records = snap?.documents?.mapNotNull { it.toMedicationRecord() } ?: emptyList()
+                _dependentMedicationRecords.value = _dependentMedicationRecords.value + (dependentId to records)
+            }
+        dependentListeners["$dependentId:mr"] = mrListener
+
+        val tlListener = dbInstance
+            .collection("marks").document(parentUid)
+            .collection("dependents").document(dependentId)
+            .collection("medicationTakenLogs")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "dependentMedicationTakenLogs $dependentId: $err"); return@addSnapshotListener }
+                val logs = snap?.documents?.mapNotNull { it.toMedicationTakenLog() } ?: emptyList()
+                _dependentMedicationTakenLogs.value = _dependentMedicationTakenLogs.value + (dependentId to logs)
+            }
+        dependentListeners["$dependentId:tl"] = tlListener
     }
 
     fun dispose() {

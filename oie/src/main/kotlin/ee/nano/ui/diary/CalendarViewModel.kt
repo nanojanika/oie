@@ -19,6 +19,7 @@ import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.TimeSlot
+import ee.nano.data.local.UserProfileStore
 import ee.nano.notification.MedicationReminderScheduler
 
 import android.app.Application
@@ -76,6 +77,8 @@ class CalendarViewModel(
     private val application: Application
 ) : ViewModel() {
 
+    private val profileStore = UserProfileStore(application)
+
     private val _calendarState = MutableStateFlow<CalendarUiState>(CalendarUiState.Loading)
     val calendarState: StateFlow<CalendarUiState> = _calendarState
 
@@ -114,10 +117,12 @@ class CalendarViewModel(
     var onQuickMarkDeleted: ((Long) -> Unit)? = null
 
     private var _activeTargetUid: String? = null
+    private var _activeTargetName: String? = null
 
-    fun setActiveTargetUid(uid: String?) {
-        if (_activeTargetUid != uid) {
+    fun setActiveTargetUid(uid: String?, name: String? = null) {
+        if (_activeTargetUid != uid || _activeTargetName != name) {
             _activeTargetUid = uid
+            _activeTargetName = name
             loadCalendar()
         }
     }
@@ -278,7 +283,8 @@ class CalendarViewModel(
             val entryWithId = entry.copy(id = insertedId)
             if (entry.reminderEnabled) {
                 val name = dao.getAllMedicationsOnce().find { it.id == entry.medicationId }?.name ?: ""
-                MedicationReminderScheduler.scheduleReminder(application, entryWithId, name)
+                val personName = _activeTargetName ?: profileStore.get().nickname
+                MedicationReminderScheduler.scheduleReminder(application, entryWithId, name, personName)
             }
             onMedicationEntryInserted?.invoke(entryWithId)
             loadCalendar()
@@ -298,7 +304,8 @@ class CalendarViewModel(
             MedicationReminderScheduler.cancelReminder(application, entry.id)
             if (entry.reminderEnabled) {
                 val name = dao.getAllMedicationsOnce().find { it.id == entry.medicationId }?.name ?: ""
-                MedicationReminderScheduler.scheduleReminder(application, entry, name)
+                val personName = _activeTargetName ?: profileStore.get().nickname
+                MedicationReminderScheduler.scheduleReminder(application, entry, name, personName)
             }
             onMedicationEntryUpdated?.invoke(entry)
             loadCalendar()
@@ -474,7 +481,8 @@ class CalendarViewModel(
                 if (localEntry.reminderEnabled && localEntry.status == MedicationStatus.ACTIVE) {
                     val name = dao.getAllMedicationsOnce().find { it.id == localEntry.medicationId }?.name ?: ""
                     if (name.isNotEmpty()) {
-                        MedicationReminderScheduler.scheduleReminder(application, localEntry, name)
+                        val personName = _activeTargetName ?: profileStore.get().nickname
+                        MedicationReminderScheduler.scheduleReminder(application, localEntry, name, personName)
                     }
                 }
                 loadCalendar()

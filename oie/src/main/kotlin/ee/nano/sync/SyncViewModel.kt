@@ -19,6 +19,7 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.DateRangePreset
+import ee.nano.notification.ReminderSyncManager
 import ee.nano.util.DateUtils
 
 import android.app.Application
@@ -46,6 +47,16 @@ class SyncViewModel(
         context = application,
         scope   = viewModelScope
     )
+
+    private val reminderSyncManager = ReminderSyncManager(
+        context = application,
+        syncViewModel = this,
+        scope = viewModelScope
+    )
+
+    init {
+        reminderSyncManager.start()
+    }
 
     val isGuestSession: StateFlow<Boolean> = syncService.isGuestSession
 
@@ -109,6 +120,12 @@ class SyncViewModel(
     val childrenMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = syncService.childrenMedicationRecords
 
     val childrenMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = syncService.childrenMedicationTakenLogs
+
+    val dependentMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = syncService.dependentMedicationEntries
+
+    val dependentMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = syncService.dependentMedicationRecords
+
+    val dependentMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = syncService.dependentMedicationTakenLogs
 
     private val _selectedChildUids = MutableStateFlow<Set<String>>(emptySet())
     val selectedChildUids: StateFlow<Set<String>> = _selectedChildUids
