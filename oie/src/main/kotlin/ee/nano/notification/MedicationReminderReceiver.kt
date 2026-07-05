@@ -93,8 +93,11 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle(titleText)
             .setContentText(bodyText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bodyText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setDeleteIntent(dismissPending)
             .apply { if (appLaunchPending != null) setContentIntent(appLaunchPending) }
@@ -189,6 +192,12 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                     val log = MedicationTakenLog(medicationEntryId = entryId, date = today)
                     logId = dao.insertMedicationTakenLog(log)
                     Log.d(TAG, "Marked entry $entryId as taken for $today (local)")
+                }
+
+                val entry = dao.getMedicationEntry(entryId)
+                if (entry != null && entry.startDate == entry.endDate) {
+                    dao.updateMedicationStatus(entryId, ee.nano.domain.enum.MedicationStatus.COMPLETED)
+                    Log.d(TAG, "Single-day medication $entryId marked as COMPLETED")
                 }
 
                 try {

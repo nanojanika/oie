@@ -10,6 +10,7 @@ import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.enum.MedicationStatus
 
 import androidx.room.Dao
 import androidx.room.Delete
@@ -261,4 +262,10 @@ interface DiaryDao {
 
     @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId AND date BETWEEN :startDate AND :endDate ORDER BY date ASC")
     suspend fun getMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String): List<MedicationTakenLog>
+
+    @Query("SELECT * FROM medication_entries WHERE id = :id")
+    suspend fun getMedicationEntry(id: Long): MedicationEntry?
+
+    @Query("UPDATE medication_entries SET status = :status WHERE id = :id")
+    suspend fun updateMedicationStatus(id: Long, status: MedicationStatus)
 }

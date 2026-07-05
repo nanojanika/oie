@@ -407,6 +407,12 @@ class CalendarViewModel(
                 val id  = dao.insertMedicationTakenLog(log)
                 val inserted = log.copy(id = id)
                 onMedicationTakenToggled?.invoke(inserted, null)
+
+                val entry = dao.getMedicationEntry(entryId)
+                if (entry != null && entry.startDate == entry.endDate) {
+                    dao.updateMedicationStatus(entryId, MedicationStatus.COMPLETED)
+                    loadCalendar()
+                }
             }
             refreshTakenToday()
         }
@@ -432,6 +438,12 @@ class CalendarViewModel(
                 val id  = dao.insertMedicationTakenLog(log)
                 val inserted = log.copy(id = id)
                 onMedicationTakenToggled?.invoke(inserted, null)
+
+                val entry = dao.getMedicationEntry(entryId)
+                if (entry != null && entry.startDate == entry.endDate) {
+                    dao.updateMedicationStatus(entryId, MedicationStatus.COMPLETED)
+                    loadCalendar()
+                }
             }
             if (date == DateUtils.today()) refreshTakenToday()
         }
