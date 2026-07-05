@@ -491,43 +491,42 @@ fun CalendarSectionContent(
             scrollBehavior = scrollBehavior
         )
 
+        TabRow(
+            selectedTabIndex = DiarySubTab.values().indexOf(activeSubTab),
+            containerColor   = MaterialTheme.colorScheme.surface
+        ) {
+            DiarySubTab.values().forEach { tab ->
+                val tabLabel = if (tab == DiarySubTab.SYMPTOM && monitoredSymptom != null)
+                    "${monitoredSymptom.icon} ${AppStrings.translateSymptomName(monitoredSymptom.nameEt, lang)}"
+                else tab.label(lang)
+                Tab(
+                    selected = tab == activeSubTab,
+                    onClick  = { activeSubTab = tab },
+                    modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
+                    text     = {
+                        Text(
+                            text     = tabLabel,
+                            style    = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
+                )
+            }
+        }
+
         AnimatedVisibility(
             visible = headerExpanded,
             enter   = expandVertically() + fadeIn(),
             exit    = shrinkVertically() + fadeOut()
         ) {
-            Column {
-                if (syncViewModel != null) {
-                    SharedContextExpandedControls(
-                        syncViewModel = syncViewModel,
-                        isLandscape = isLandscape,
-                        showPlace = true,
-                        showDateRange = false
-                    )
-                }
-                TabRow(
-                    selectedTabIndex = DiarySubTab.values().indexOf(activeSubTab),
-                    containerColor   = MaterialTheme.colorScheme.surface
-                ) {
-                    DiarySubTab.values().forEach { tab ->
-                        val tabLabel = if (tab == DiarySubTab.SYMPTOM && monitoredSymptom != null)
-                            "${monitoredSymptom.icon} ${AppStrings.translateSymptomName(monitoredSymptom.nameEt, lang)}"
-                        else tab.label(lang)
-                        Tab(
-                            selected = tab == activeSubTab,
-                            onClick  = { activeSubTab = tab },
-                            modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
-                            text     = {
-                                Text(
-                                    text     = tabLabel,
-                                    style    = MaterialTheme.typography.labelLarge,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                )
-                            }
-                        )
-                    }
-                }
+            if (syncViewModel != null) {
+                SharedContextExpandedControls(
+                    syncViewModel = syncViewModel,
+                    isLandscape = isLandscape,
+                    showPlace = true,
+                    showDateRange = false
+                )
             }
         }
 
