@@ -400,13 +400,32 @@ fun MedicationPickerSheet(
 
                     SectionLabel(AppStrings.get("med.picker.status", lang))
                     val statuses = MedicationStatus.values()
+                    val isoStart = DateUtils.displayToIso(startDate) ?: ""
+                    val isoEnd   = if (isSingleDay) isoStart else endDate?.let { DateUtils.displayToIso(it) }
+                    val today    = todayIso()
+
+                    val forcedStatus = when {
+                        isoEnd != null && isoEnd < today -> MedicationStatus.COMPLETED
+                        isoStart > today -> MedicationStatus.PLANNED
+                        else -> null
+                    }
+                    if (forcedStatus != null && status != forcedStatus) {
+                        status = forcedStatus
+                    }
+
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         statuses.forEachIndexed { idx, s ->
+                            val enabled = when (forcedStatus) {
+                                MedicationStatus.COMPLETED -> s == MedicationStatus.COMPLETED
+                                MedicationStatus.PLANNED   -> s == MedicationStatus.PLANNED
+                                else -> true
+                            }
                             SegmentedButton(
                                 selected = s == status,
-                                onClick  = { status = s },
+                                onClick  = { if (enabled) status = s },
                                 shape    = SegmentedButtonDefaults.itemShape(idx, statuses.size),
-                                icon     = {}
+                                icon     = {},
+                                enabled  = enabled
                             ) {
                                 Text(s.label(lang), style = MaterialTheme.typography.labelSmall)
                             }
