@@ -39,12 +39,16 @@ object DateUtils {
     }
 
     fun nextDay(iso: String): String {
+        return addDays(iso, 1)
+    }
+
+    fun addDays(iso: String, days: Int): String {
         val dateOnly = iso.take(10)
         val parts = dateOnly.split("-")
         if (parts.size != 3) return iso
         val cal = Calendar.getInstance()
         cal.set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt(), 0, 0, 0)
-        cal.add(Calendar.DAY_OF_MONTH, 1)
+        cal.add(Calendar.DAY_OF_MONTH, days)
         return "%04d-%02d-%02d".format(
             cal.get(Calendar.YEAR),
             cal.get(Calendar.MONTH) + 1,

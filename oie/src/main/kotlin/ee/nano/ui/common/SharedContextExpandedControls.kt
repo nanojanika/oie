@@ -114,6 +114,25 @@ fun SharedContextExpandedControls(
                             .background(MaterialTheme.colorScheme.outlineVariant)
                     )
                 }
+                if (forecastMode) {
+                    val forecastStartIso = minSelectableIso ?: DateUtils.today()
+                    ForecastRangePresetChip(
+                        label = AppStrings.get("forecast.preset.2days", lang),
+                        selected = effectiveStartIso == forecastStartIso && effectiveEndIso == DateUtils.addDays(forecastStartIso, 1),
+                        onClick = { updateDateRange(forecastStartIso, DateUtils.addDays(forecastStartIso, 1)) }
+                    )
+                    ForecastRangePresetChip(
+                        label = AppStrings.get("forecast.preset.5days", lang),
+                        selected = effectiveStartIso == forecastStartIso && effectiveEndIso == DateUtils.addDays(forecastStartIso, 4),
+                        onClick = { updateDateRange(forecastStartIso, DateUtils.addDays(forecastStartIso, 4)) }
+                    )
+                    Box(
+                        modifier = Modifier
+                            .height(24.dp)
+                            .width(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
+                }
                 InputChip(
                     selected = useCustomRange || usesForecastDates,
                     onClick = { showStartDatePicker = true },
@@ -155,9 +174,9 @@ fun SharedContextExpandedControls(
             }
         }
 
-        if (showDateRange && usesForecastDates) {
+        if (showDateRange && forecastMode) {
             Text(
-                text = AppStrings.get("forecast.date.future_only", lang),
+                text = AppStrings.get("forecast.date.horizon_info", lang),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -191,4 +210,27 @@ fun SharedContextExpandedControls(
             )
         }
     }
+}
+
+@Composable
+private fun ForecastRangePresetChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+            )
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    )
 }

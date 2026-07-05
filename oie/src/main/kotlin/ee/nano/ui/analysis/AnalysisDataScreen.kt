@@ -973,7 +973,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
                 }
                 if (uiState.showSymptoms) {
                     StickyCell(
-                        text     = AppStrings.get("csv.allergens_header", lang),
+                        text     = AppStrings.get("analysis.allergies_header", lang),
                         width    = dataCellWidth * 1.5f,
                         isHeader = true,
                         fontSize = cellFontSize,
