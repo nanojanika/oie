@@ -63,7 +63,9 @@ fun SharedContextExpandedControls(
     val effectiveStartIso = effectiveDateRange.startIso.orEmpty()
     val effectiveEndIso = effectiveDateRange.endIso.orEmpty()
     val selectedStation = selectedContext.station
-    val minSelectableIso = if (usesForecastDates) DateUtils.today() else null
+    val minSelectableIso = if (usesForecastDates) {
+        selectedContext.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()
+    } else null
 
     var showStartDatePicker by rememberSaveable { mutableStateOf(false) }
     var showEndDatePicker by rememberSaveable { mutableStateOf(false) }

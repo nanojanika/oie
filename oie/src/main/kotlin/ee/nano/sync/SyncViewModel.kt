@@ -145,9 +145,9 @@ class SyncViewModel(
     }
 
     fun setForecastDateRange(start: String, end: String) {
-        val today = DateUtils.today()
-        val safeStart = if (start < today) today else start
-        val safeEnd = if (end < today) today else end
+        val minDate = _selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()
+        val safeStart = if (start < minDate) minDate else start
+        val safeEnd = if (end < minDate) minDate else end
         _selectedContext.value = _selectedContext.value.copy(
             forecastDateRange = DateRange.of(safeStart, safeEnd)
         )
@@ -178,6 +178,22 @@ class SyncViewModel(
     fun setDiaryHeaderExpanded(expanded: Boolean) { _diaryHeaderExpanded.value = expanded }
     fun setAnalysisHeaderExpanded(expanded: Boolean) { _analysisHeaderExpanded.value = expanded }
     fun setForecastHeaderExpanded(expanded: Boolean) { _forecastHeaderExpanded.value = expanded }
+
+    fun setLastMeasuredDate(date: String?) {
+        if (_selectedContext.value.lastMeasuredDate == date) return
+        _selectedContext.value = _selectedContext.value.copy(lastMeasuredDate = date)
+        
+        if (date != null) {
+            val nextDay = DateUtils.nextDay(date)
+            val currentRange = _selectedContext.value.forecastDateRange
+            val start = currentRange.startIso
+            if (start != null && start < nextDay) {
+                val end = currentRange.endIso ?: DateUtils.daysAhead(4)
+                val safeEnd = if (end < nextDay) nextDay else end
+                setForecastDateRange(nextDay, safeEnd)
+            }
+        }
+    }
 
     fun setSelectedStation(station: OieStation) {
         if (_selectedContext.value.station == station) return

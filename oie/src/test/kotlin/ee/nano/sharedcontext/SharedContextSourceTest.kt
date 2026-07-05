@@ -97,10 +97,12 @@ class SharedContextSourceTest {
         assertTrue(datePicker.contains("minSelectableIso"))
         assertTrue(datePicker.contains("SelectableDates"))
         assertTrue(sharedControls.contains("forecast.date.future_only"))
-        assertTrue(sharedControls.contains("minSelectableIso = if (usesForecastDates) DateUtils.today() else null"))
+        assertTrue(sharedControls.contains("minSelectableIso = if (usesForecastDates)"))
+        assertTrue(sharedControls.contains("selectedContext.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()"))
         assertTrue(forecast.contains("forecastMode = true"))
         assertTrue(syncVm.contains("fun setForecastDateRange(start: String, end: String)"))
-        assertTrue(syncVm.contains("val safeStart = if (start < today) today else start"))
+        assertTrue(syncVm.contains("val minDate = _selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()"))
+        assertTrue(syncVm.contains("val safeStart = if (start < minDate) minDate else start"))
     }
 
     private fun sourceFile(relativePath: String): File {
