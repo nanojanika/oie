@@ -19,12 +19,18 @@ object MedicationReminderScheduler {
 
     private const val TAG = "MedReminderScheduler"
 
-    fun scheduleReminder(context: Context, entry: MedicationEntry, medicationName: String) {
+    fun scheduleReminder(
+        context: Context,
+        entry: MedicationEntry,
+        medicationName: String,
+        personName: String? = null
+    ) {
         if (!entry.reminderEnabled) return
         val timeParts = entry.reminderTime.split(":")
         val hour      = timeParts.getOrNull(0)?.toIntOrNull() ?: 8
         val minute    = timeParts.getOrNull(1)?.toIntOrNull() ?: 0
-        val now       = System.currentTimeMillis()
+        val now       = Calendar.getInstance()
+        val nowMs     = now.timeInMillis
 
         val trigger: Long = when (entry.reminderType) {
             ReminderType.DAYS, ReminderType.WEEKLY -> {
@@ -33,7 +39,7 @@ object MedicationReminderScheduler {
                     set(Calendar.MINUTE,      minute)
                     set(Calendar.SECOND,      0)
                     set(Calendar.MILLISECOND, 0)
-                    if (timeInMillis <= now) add(Calendar.DAY_OF_YEAR, 1)
+                    if (timeInMillis <= nowMs + 60_000L) add(Calendar.DAY_OF_YEAR, 1)
                 }.timeInMillis
             }
             ReminderType.MONTHLY -> {
@@ -42,22 +48,23 @@ object MedicationReminderScheduler {
                     set(Calendar.MINUTE,      minute)
                     set(Calendar.SECOND,      0)
                     set(Calendar.MILLISECOND, 0)
-                    if (timeInMillis <= now) add(Calendar.MONTH, 1)
+                    if (timeInMillis <= nowMs + 60_000L) add(Calendar.MONTH, 1)
                 }.timeInMillis
             }
             ReminderType.WEEKDAYS -> {
-                nextWeekdayTrigger(entry.reminderWeekdays, hour, minute, fromMillis = now)
+                nextWeekdayTrigger(entry.reminderWeekdays, hour, minute, fromMillis = nowMs)
             }
         }
 
-        setAlarm(context, entry, medicationName, trigger)
+        setAlarm(context, entry, medicationName, trigger, personName)
     }
 
     fun scheduleNextReminder(
         context:           Context,
         entry:             MedicationEntry,
         medicationName:    String,
-        prevTriggerMillis: Long = System.currentTimeMillis()
+        prevTriggerMillis: Long = System.currentTimeMillis(),
+        personName:        String? = null
     ) {
         if (!entry.reminderEnabled) return
 
@@ -83,7 +90,7 @@ object MedicationReminderScheduler {
             }
         }
 
-        setAlarm(context, entry, medicationName, nextTrigger)
+        setAlarm(context, entry, medicationName, nextTrigger, personName)
     }
 
     private fun nextWeekdayTrigger(
@@ -125,7 +132,8 @@ object MedicationReminderScheduler {
         context:          Context,
         entry:            MedicationEntry,
         medicationName:   String,
-        triggerAtMillis:  Long
+        triggerAtMillis:  Long,
+        personName:       String? = null
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, MedicationReminderReceiver::class.java).apply {
@@ -133,6 +141,14 @@ object MedicationReminderScheduler {
             putExtra(MedicationReminderReceiver.EXTRA_MED_NAME,   medicationName)
             putExtra(MedicationReminderReceiver.EXTRA_NOTES,      entry.notes)
             putExtra(MedicationReminderReceiver.EXTRA_TRIGGER_MS, triggerAtMillis)
+            putExtra(MedicationReminderReceiver.EXTRA_TARGET_UID, entry.targetUid)
+            putExtra(MedicationReminderReceiver.EXTRA_TARGET_NAME, personName)
+            
+            putExtra(MedicationReminderReceiver.EXTRA_REMINDER_TYPE, entry.reminderType.name)
+            putExtra(MedicationReminderReceiver.EXTRA_REMINDER_TIME, entry.reminderTime)
+            putExtra(MedicationReminderReceiver.EXTRA_INTERVAL_DAYS, entry.reminderIntervalDays)
+            putExtra(MedicationReminderReceiver.EXTRA_WEEKDAYS, entry.reminderWeekdays)
+            putExtra(MedicationReminderReceiver.EXTRA_MEDICATION_ID, entry.medicationId)
         }
         val pending = PendingIntent.getBroadcast(
             context,
@@ -173,6 +189,40 @@ object MedicationReminderScheduler {
         ) ?: return
         alarmManager.cancel(pending)
         Log.d(TAG, "Cancelled reminder for entry $entryId")
+    }
+
+    fun snoozeReminder(
+        context: Context,
+        entryId: Long,
+        medicationName: String,
+        notes: String,
+        targetUid: String?,
+        personName: String? = null,
+        minutes: Int = 20
+    ) {
+        val trigger = System.currentTimeMillis() + minutes * 60 * 1000L
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, MedicationReminderReceiver::class.java).apply {
+            putExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID,   entryId)
+            putExtra(MedicationReminderReceiver.EXTRA_MED_NAME,   medicationName)
+            putExtra(MedicationReminderReceiver.EXTRA_NOTES,      notes)
+            putExtra(MedicationReminderReceiver.EXTRA_TRIGGER_MS, trigger)
+            putExtra(MedicationReminderReceiver.EXTRA_TARGET_UID, targetUid)
+            putExtra(MedicationReminderReceiver.EXTRA_TARGET_NAME, personName)
+            putExtra(MedicationReminderReceiver.EXTRA_IS_SNOOZE,   true)
+        }
+        val pending = PendingIntent.getBroadcast(
+            context,
+            entryId.toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
+        } else {
+            alarmManager.setExact(AlarmManager.RTC_WAKEUP, trigger, pending)
+        }
+        Log.d(TAG, "Snoozed reminder for entry $entryId for $minutes mins")
     }
 
     fun rescheduleAllReminders(context: Context) {

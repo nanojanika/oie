@@ -313,8 +313,16 @@ fun CalendarSectionContent(
         else                     -> emptyList()
     }
 
-    androidx.compose.runtime.LaunchedEffect(activeTargetUid) {
-        viewModel.setActiveTargetUid(activeTargetUid)
+    val linkedChildren     by syncViewModel?.linkedChildren?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
+    val managedDependents  by syncViewModel?.dependents?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
+    val activeTargetName = when {
+        selectedChildUid    != null -> linkedChildren.find { it.uid == selectedChildUid }?.nickname
+        selectedDependentId != null -> managedDependents.find { it.id == selectedDependentId }?.nickname
+        else                        -> null
+    }
+
+    androidx.compose.runtime.LaunchedEffect(activeTargetUid, activeTargetName) {
+        viewModel.setActiveTargetUid(activeTargetUid, activeTargetName)
     }
 
     DisposableEffect(viewModel, syncViewModel, selectedChildUid, selectedDependentId) {
