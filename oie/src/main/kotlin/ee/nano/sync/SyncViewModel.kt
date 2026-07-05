@@ -203,8 +203,9 @@ class SyncViewModel(
         if (date != null) {
             val nextDay = DateUtils.nextDay(date)
             val currentRange = _selectedContext.value.forecastDateRange
+            
             val start = currentRange.startIso
-            if (start != null && start < nextDay) {
+            if (start != nextDay) {
                 val end = currentRange.endIso ?: DateUtils.daysAhead(4)
                 val safeEnd = if (end < nextDay) nextDay else end
                 setForecastDateRange(nextDay, safeEnd)

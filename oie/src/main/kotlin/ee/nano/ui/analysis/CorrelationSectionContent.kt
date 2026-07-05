@@ -105,6 +105,11 @@ fun CorrelationSectionContent(
 
         dataViewModel?.setExternalSymptomData(allExternalMarks, effectiveChildDataEntries, childAllergensByDate)
         dataViewModel?.setShowOwnData(showOwnData)
+        
+        val selectedContext by syncViewModel.selectedContext.collectAsState()
+        LaunchedEffect(selectedContext.lastMeasuredDate) {
+            dataViewModel?.setLastMeasuredDate(selectedContext.lastMeasuredDate)
+        }
 
         if (hasLinkedParents || isGuestSession) {
             dataViewModel?.setOwnRemoteData(

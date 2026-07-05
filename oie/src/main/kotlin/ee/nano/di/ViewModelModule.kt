@@ -15,7 +15,7 @@ val viewModelModule = module {
     viewModel { OieViewModel(get(), get(), get()) }
     viewModel { OieForecastViewModel(get(), get()) }
     viewModel { CalendarViewModel(get(), get(), androidContext() as Application) }
-    viewModel { AnalysisDataViewModel(get(), get(), get()) }
+    viewModel { AnalysisDataViewModel(get(), get(), get(), get()) }
     viewModel { CorrelationViewModel(get(), get(), get()) }
     viewModel { SyncViewModel(get(), androidContext() as Application) }
 }

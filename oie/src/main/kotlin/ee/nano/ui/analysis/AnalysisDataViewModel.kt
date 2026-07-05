@@ -18,6 +18,8 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.enum.OieForecastLocation
+import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.enum.OieIndicator
@@ -72,8 +74,17 @@ sealed interface CsvExportEvent {
 class AnalysisDataViewModel(
     private val dao:          DiaryDao,
     private val repo:         OieRepository,
-    private val profileStore: UserProfileStore
+    private val profileStore: UserProfileStore,
+    private val forecastRepo: IOieForecastRepository
 ) : ViewModel() {
+
+    private var lastMeasuredDate: String? = null
+
+    fun setLastMeasuredDate(date: String?) {
+        if (lastMeasuredDate == date) return
+        lastMeasuredDate = date
+        fetchData()
+    }
 
     private var externalSymptomMarks: List<SymptomMark> = emptyList()
     private var externalDiaryEntries: List<DiaryEntry>  = emptyList()
@@ -279,11 +290,39 @@ class AnalysisDataViewModel(
                 val measurements = if (state.selectedIndicatorIds.isEmpty()) {
                     emptyList()
                 } else {
-                    try {
+                    val measured = try {
                         repo.getOieDataCustom(indicatorStr, range, state.selectedStation)
                     } catch (_: Exception) {
                         emptyList()
                     }
+                    
+                    val lastMeasured = lastMeasuredDate
+                    val gapMeasurements = if (lastMeasured != null && lastMeasured < state.endDate) {
+                        try {
+                            val location = OieForecastLocation.fromStation(state.selectedStation)
+                            val snapshot = forecastRepo.getLatestForecast(location.locationId)
+                            val gapDays = snapshot?.days?.filter { it.date > lastMeasured && it.date <= state.endDate } ?: emptyList()
+                            
+                            gapDays.flatMap { day ->
+                                day.species.filter { s ->
+                                    val indicatorId = speciesKeyToIndicatorId(s.speciesKey)
+                                    indicatorId in state.selectedIndicatorIds
+                                }.map { s ->
+                                    OieMeasurement(
+                                        measured = "${day.date} 00:00:00",
+                                        value = (s.value ?: 0.0).toString(),
+                                        station = state.selectedStation.id,
+                                        indicator = speciesKeyToIndicatorId(s.speciesKey),
+                                        isForecast = true
+                                    )
+                                }
+                            }
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                    } else emptyList()
+                    
+                    (measured + gapMeasurements).sortedBy { it.measured }
                 }
 
                 val effectiveShowOwnLocal = showOwnData && !isGuestMode
@@ -491,6 +530,18 @@ class AnalysisDataViewModel(
                 )
             }
         } catch (_: Exception) { emptyList() }
+    }
+
+    private fun speciesKeyToIndicatorId(key: String): Int = when (key.uppercase()) {
+        "ALDER"      -> 51
+        "HAZEL"      -> 59
+        "BIRCH"      -> 48
+        "GRASS"      -> 49
+        "MUGWORT"    -> 57
+        "GOOSEFOOT"  -> 62
+        "ALTERNARIA" -> 44
+        "JUNIPER"    -> 47
+        else         -> 0
     }
 
 }
