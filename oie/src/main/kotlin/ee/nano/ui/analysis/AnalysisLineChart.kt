@@ -580,6 +580,14 @@ private fun ChartLegend(
             activeSeries.forEach { s ->
                 LegendItem(color = s.color, label = s.label, lineThicknessDp = 1.5f)
             }
+            if (activeSeries.any { it.forecastStartDate != null }) {
+                LegendItem(
+                    color = Color.Gray.copy(alpha = 0.6f),
+                    label = AppStrings.get("analysis.prognosed_label", lang),
+                    dashed = true,
+                    lineThicknessDp = 1.5f
+                )
+            }
             OhusereLegendItem(OieSeverity.LOW,      AppStrings.get("severity.low", lang) + " (< 10 tk/m³)")
             OhusereLegendItem(OieSeverity.MODERATE, AppStrings.get("severity.moderate", lang) + " (10–100)")
             OhusereLegendItem(OieSeverity.HIGH,     AppStrings.get("severity.high", lang) + " (> 100)")
@@ -648,7 +656,8 @@ private fun LegendItem(
                         start       = Offset(0f, size.height / 2f),
                         end         = Offset(size.width, size.height / 2f),
                         strokeWidth = lineThicknessDp.dp.toPx(),
-                        cap         = StrokeCap.Round
+                        cap         = StrokeCap.Round,
+                        pathEffect  = if (dashed) PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())) else null
                     )
                 }
             }
