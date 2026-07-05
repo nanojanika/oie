@@ -34,4 +34,9 @@ class DateUtilsTest {
             TimeZone.setDefault(previousTimeZone)
         }
     }
+
+    @Test
+    fun `nextDay accepts full timestamps`() {
+        assertEquals("2026-07-03", DateUtils.nextDay("2026-07-02 01:00:00"))
+    }
 }

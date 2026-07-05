@@ -87,6 +87,7 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
+import java.text.SimpleDateFormat
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -262,7 +263,8 @@ fun OieForecastSectionContent(
                             state = currentState,
                             markedDates = effectiveMarkedDates,
                             medicationPeriods = effectiveMedicationPeriods,
-                            onOpenMeasuredOie = onOpenMeasuredOie
+                            onOpenMeasuredOie = onOpenMeasuredOie,
+                            lastMeasuredFull = selectedContext.lastMeasuredDate
                         )
                     } else {
                         ValuesView(
@@ -371,13 +373,15 @@ private fun TrendsView(
     state: OieForecastUiState.Content,
     markedDates: Set<String>,
     medicationPeriods: List<MedicationPeriodDisplay>,
-    onOpenMeasuredOie: () -> Unit
+    onOpenMeasuredOie: () -> Unit,
+    lastMeasuredFull: String?
 ) {
     val lang = LocalAppLanguage.current
     val snapshot = state.snapshot
     val disclaimer = AppStrings.get("forecast.disclaimer", lang)
     val forecastTimeLabel = forecastCardTimeLabel(
         snapshot = snapshot,
+        lastMeasuredFull = lastMeasuredFull,
         forecastDay = state.selectableDays.firstOrNull()?.date ?: state.selectedDay.date,
         lang = lang
     )
@@ -732,9 +736,25 @@ private fun speciesNameForKey(speciesKey: String, lang: AppLanguage): String =
 
 private fun forecastCardTimeLabel(
     snapshot: OieForecastSnapshot,
+    lastMeasuredFull: String?,
     forecastDay: String,
     lang: AppLanguage
 ): String {
+    lastMeasuredFull?.let { raw ->
+        try {
+            val date = if (raw.contains("T")) {
+                DateUtils.parseIsoUtcInstant(raw)
+            } else {
+                SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).parse(raw)
+            }
+            if (date != null) {
+                val fmt = if (lang == AppLanguage.EN) SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.ENGLISH) else SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale("et", "EE"))
+                return "${AppStrings.get("forecast.card.updated", lang)}${fmt.format(date)}"
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     val updated = snapshot.modelRunAt?.let { DateUtils.formatIsoInstantToLocalDisplay(it, lang) }
     return if (updated != null) {
         "${AppStrings.get("forecast.card.updated", lang)}$updated"
