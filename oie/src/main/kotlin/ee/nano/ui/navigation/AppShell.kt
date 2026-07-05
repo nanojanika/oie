@@ -75,7 +75,9 @@ fun AppShell(forceOieTab: Boolean = false) {
     LaunchedEffect(Unit) {
         oieVm.uiState.collect { state ->
             if (state is OieUiState.Success) {
-                val lastDate = state.measurements.maxOfOrNull { it.measured.take(10) }
+                val lastDate = state.measurements
+                    .filter { it.value.isNotBlank() }
+                    .maxOfOrNull { it.measured.take(10) }
                 syncVm.setLastMeasuredDate(lastDate)
             }
         }

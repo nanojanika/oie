@@ -1020,11 +1020,12 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 StickyCell(
-                    text     = DateUtils.isoToDisplay(date) + if (isForecastRow) " (p)" else "",
+                    text     = DateUtils.isoToDisplay(date),
+                    subText  = if (isForecastRow) AppStrings.get("forecast.label.forecasted", lang) else null,
                     width    = dateColWidth,
                     fontSize = cellFontSize,
                     padding  = cellPadding,
-                    color    = if (isForecastRow) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f) else null
+                    color    = if (isForecastRow) MaterialTheme.colorScheme.secondary else null
                 )
                 Row(
                     modifier = Modifier
@@ -1129,6 +1130,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
 @Composable
 private fun StickyCell(
     text:     String,
+    subText:  String?                            = null,
     width:    androidx.compose.ui.unit.Dp,
     isHeader: Boolean                            = false,
     isBold:   Boolean                            = false,
@@ -1141,18 +1143,32 @@ private fun StickyCell(
     else
         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
 
-    Text(
-        text       = text,
-        style      = MaterialTheme.typography.bodySmall,
-        fontSize   = fontSize,
-        fontWeight = if (isHeader || isBold) FontWeight.SemiBold else FontWeight.Normal,
-        color      = textColor,
-        modifier   = Modifier
+    Column(
+        modifier = Modifier
             .padding(horizontal = padding, vertical = padding / 2)
             .width(width),
-        maxLines   = 2,
-        textAlign  = TextAlign.Center
-    )
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text       = text,
+            style      = MaterialTheme.typography.bodySmall,
+            fontSize   = fontSize,
+            fontWeight = if (isHeader || isBold) FontWeight.SemiBold else FontWeight.Normal,
+            color      = textColor,
+            maxLines   = 1,
+            textAlign  = TextAlign.Center
+        )
+        if (subText != null) {
+            Text(
+                text = subText,
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = (fontSize.value * 0.75f).sp,
+                color = textColor.copy(alpha = 0.7f),
+                maxLines = 1,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
 }
 
 @Composable

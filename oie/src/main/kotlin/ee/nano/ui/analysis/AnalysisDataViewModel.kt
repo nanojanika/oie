@@ -301,7 +301,9 @@ class AnalysisDataViewModel(
                         try {
                             val location = OieForecastLocation.fromStation(state.selectedStation)
                             val snapshot = forecastRepo.getLatestForecast(location.locationId)
-                            val gapDays = snapshot?.days?.filter { it.date > lastMeasured && it.date <= state.endDate } ?: emptyList()
+                            val today = DateUtils.today()
+                            val limitDate = if (state.endDate < today) state.endDate else today
+                            val gapDays = snapshot?.days?.filter { it.date > lastMeasured && it.date <= limitDate } ?: emptyList()
                             
                             gapDays.flatMap { day ->
                                 day.species.filter { s ->
