@@ -34,9 +34,9 @@ data class ChildLinkPreview(
 
 class SyncService(
     private val context: Context,
-    private val scope:   CoroutineScope
+    private val scope:   CoroutineScope,
+    private val profileStore: UserProfileStore
 ) {
-    private val profileStore = UserProfileStore(context)
 
     private val _isAvailable = MutableStateFlow(false)
     val isAvailable: StateFlow<Boolean> = _isAvailable
@@ -135,6 +135,14 @@ class SyncService(
     private fun tryInit() {
         try {
             val hadLegacyGuestSession = profileStore.neutralizeLegacyGuestSession()
+
+            val app = context.applicationContext as? ee.nano.app.OieApp
+            if (app != null && !app.firebaseAvailable) {
+                Log.w(TAG, "Firebase not available according to OieApp")
+                _isAvailable.value = false
+                return
+            }
+
             auth = FirebaseAuth.getInstance()
             db   = FirebaseFirestore.getInstance()
             _isAvailable.value = true

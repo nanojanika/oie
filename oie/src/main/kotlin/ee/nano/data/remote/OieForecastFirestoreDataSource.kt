@@ -5,10 +5,11 @@ import ee.nano.domain.model.OieForecastSnapshot
 import kotlinx.coroutines.tasks.await
 
 class OieForecastFirestoreDataSource(
-    private val firestore: FirebaseFirestore
+    private val firestore: FirebaseFirestore?
 ) {
     suspend fun getLatestForecast(locationId: String): OieForecastSnapshot? {
-        val document = firestore
+        val db = firestore ?: return null
+        val document = db
             .collection("oieForecasts")
             .document(locationId)
             .get()

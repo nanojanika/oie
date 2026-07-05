@@ -44,19 +44,10 @@ class SyncViewModel(
     val profile: StateFlow<UserProfile> = _profile
 
     val syncService: SyncService = SyncService(
-        context = application,
-        scope   = viewModelScope
+        context      = application,
+        scope        = viewModelScope,
+        profileStore = profileStore
     )
-
-    private val reminderSyncManager = ReminderSyncManager(
-        context = application,
-        syncViewModel = this,
-        scope = viewModelScope
-    )
-
-    init {
-        reminderSyncManager.start()
-    }
 
     val isGuestSession: StateFlow<Boolean> = syncService.isGuestSession
 
@@ -467,6 +458,16 @@ class SyncViewModel(
             )
             syncService.uploadSymptomMark(childUid, newMark)
         }
+    }
+
+    private val reminderSyncManager = ReminderSyncManager(
+        context = application,
+        syncViewModel = this,
+        scope = viewModelScope
+    )
+
+    init {
+        reminderSyncManager.start()
     }
 
     override fun onCleared() {
