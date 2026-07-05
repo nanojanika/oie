@@ -84,8 +84,8 @@ object AppStrings {
             AppLanguage.EN to "Some expected species are missing, but the available rows remain usable."
         ),
         "forecast.daily_forecast" to mapOf(
-            AppLanguage.ET to "Prognoos päevadeks",
-            AppLanguage.EN to "Forecast for days"
+            AppLanguage.ET to "Väärtused",
+            AppLanguage.EN to "Values"
         ),
         "forecast.unavailable.no_data" to mapOf(AppLanguage.ET to "Kehtivat prognoosi ei leitud.", AppLanguage.EN to "No valid forecast was found."),
         "forecast.unavailable.no_day" to mapOf(AppLanguage.ET to "Valitud päeva prognoos puudub.", AppLanguage.EN to "Forecast for the selected day is missing."),
