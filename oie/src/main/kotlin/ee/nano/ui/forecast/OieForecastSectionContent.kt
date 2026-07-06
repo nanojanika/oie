@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
@@ -34,6 +33,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,7 +47,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -171,6 +171,15 @@ fun OieForecastSectionContent(
             }
         }
 
+        (state as? OieForecastUiState.Content)?.let { content ->
+            ForecastDaySelector(
+                selectableDays = content.selectableDays,
+                selectedDay = content.selectedDay,
+                onSelectDay = viewModel::selectDay,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
+
         Box(modifier = Modifier.weight(1f)) {
             when (val currentState = state) {
                 is OieForecastUiState.Loading -> ForecastLoadingContent()
@@ -189,6 +198,51 @@ fun OieForecastSectionContent(
                     reasonKey = currentState.messageKey,
                     isError = true,
                     onRetry = viewModel::retryForecastRead
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ForecastDaySelector(
+    selectableDays: List<OieForecastDay>,
+    selectedDay: OieForecastDay,
+    onSelectDay: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (selectableDays.size <= 1) return
+
+    val lang = LocalAppLanguage.current
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = AppStrings.get("forecast.day.selector", lang),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            selectableDays.forEach { day ->
+                val selected = day.date == selectedDay.date
+                FilterChip(
+                    selected = selected,
+                    onClick = { onSelectDay(day.date) },
+                    label = {
+                        Text(
+                            text = DateUtils.isoToShortDisplay(day.date),
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 )
             }
         }

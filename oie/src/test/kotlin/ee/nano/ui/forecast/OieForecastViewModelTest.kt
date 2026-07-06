@@ -245,6 +245,7 @@ class OieForecastViewModelTest {
         assertEquals(OieForecastLocation.JOHVI, state.selectedLocation)
         assertEquals("2026-06-22", state.selectedDay.date)
         assertEquals(OieForecastRiskLevel.HIGH, state.selectedDay.species.first { it.speciesKey == "BIRCH" }.riskLevel)
+        assertEquals("65.0", state.latestMeasurements["BIRCH"]?.value)
     }
 
     @Test

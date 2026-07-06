@@ -107,6 +107,7 @@ class OieForecastViewModel(
         _uiState.value = content.copy(
             selectedDay = day,
             partialSpeciesKeys = partialSpeciesKeys(day, content.snapshot),
+            latestMeasurements = computeLatestMeasurements(day, content.selectedLocation.mappedStationId, content.snapshot.modelRunAt),
             selectedSpeciesDetail = null
         )
     }
@@ -163,7 +164,7 @@ class OieForecastViewModel(
         selectedDayDate = selectedDay.date
 
         val statsMap = computeForecastStats(selectableDays)
-        val latestMap = computeLatestMeasurements(selectableDays, location.mappedStationId, snapshot.modelRunAt)
+        val latestMap = computeLatestMeasurements(selectedDay, location.mappedStationId, snapshot.modelRunAt)
         val sortedKeys = (statsMap.keys + latestMap.keys).distinct()
             .sortedBy { EXPECTED_VISIBLE_SPECIES_ORDER.indexOf(it).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE }
 
@@ -215,16 +216,14 @@ class OieForecastViewModel(
     }
 
     private fun computeLatestMeasurements(
-        days: List<OieForecastDay>,
+        day: OieForecastDay,
         stationId: Int,
         modelRunAt: String?
     ): Map<String, OieMeasurement> {
-        val firstDay = days.firstOrNull() ?: return emptyMap()
-
         val basisTimestamp = modelRunAt?.let(DateUtils::parseIsoUtcInstant)?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(it) }
-            ?: "${firstDay.date} 00:00:00"
+            ?: "${day.date} 00:00:00"
 
-        return firstDay.species
+        return day.species
             .filter { it.speciesKey in EXPECTED_VISIBLE_SPECIES && it.visibility != "hidden" }
             .associateBy({ it.speciesKey }, { s ->
                 OieMeasurement(
