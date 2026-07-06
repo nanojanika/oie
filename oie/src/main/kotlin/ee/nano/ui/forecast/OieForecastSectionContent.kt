@@ -171,7 +171,7 @@ fun OieForecastSectionContent(
             }
         }
 
-        (state as? OieForecastUiState.Content)?.let { content ->
+        (state as? OieForecastUiState.Content)?.takeIf { activeTab == ActiveTab.CURRENT }?.let { content ->
             ForecastDaySelector(
                 selectableDays = content.selectableDays,
                 selectedDay = content.selectedDay,
@@ -212,41 +212,81 @@ private fun ForecastDaySelector(
     onSelectDay: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (selectableDays.size <= 1) return
-
     val lang = LocalAppLanguage.current
-    Column(
+    Card(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
-        Text(
-            text = AppStrings.get("forecast.day.selector", lang),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            selectableDays.forEach { day ->
-                val selected = day.date == selectedDay.date
-                FilterChip(
-                    selected = selected,
-                    onClick = { onSelectDay(day.date) },
-                    label = {
-                        Text(
-                            text = DateUtils.isoToShortDisplay(day.date),
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+            Text(
+                text = AppStrings.get("forecast.trends.selected_day", lang),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = forecastDayLabel(selectedDay.date, lang),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = AppStrings.get(
+                    if (selectableDays.size > 1) "forecast.trends.day_hint" else "forecast.trends.single_day_hint",
+                    lang
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+            )
+            if (selectableDays.size > 1) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    selectableDays.forEach { day ->
+                        val selected = day.date == selectedDay.date
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onSelectDay(day.date) },
+                            label = {
+                                Text(
+                                    text = forecastCompactDayLabel(day.date, lang),
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                labelColor = MaterialTheme.colorScheme.onSurface,
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                            )
                         )
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                )
+                    }
+                }
             }
         }
     }
+}
+
+private fun forecastDayLabel(date: String, lang: AppLanguage): String {
+    val relative = forecastRelativeDayLabel(date, lang)
+    val fullDate = DateUtils.formatDisplayDate(date, lang)
+    return if (relative != null) "$relative, $fullDate" else fullDate
+}
+
+private fun forecastCompactDayLabel(date: String, lang: AppLanguage): String {
+    val relative = forecastRelativeDayLabel(date, lang)
+    val shortDate = DateUtils.isoToShortDisplay(date)
+    return if (relative != null) "$relative · $shortDate" else shortDate
+}
+
+private fun forecastRelativeDayLabel(date: String, lang: AppLanguage): String? = when (date) {
+    DateUtils.today() -> AppStrings.get("forecast.day.today", lang)
+    DateUtils.daysAhead(1) -> AppStrings.get("forecast.day.tomorrow", lang)
+    else -> null
 }
 
 @Composable
