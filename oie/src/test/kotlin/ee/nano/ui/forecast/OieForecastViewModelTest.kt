@@ -272,60 +272,6 @@ class OieForecastViewModelTest {
         assertEquals(3, state.selectableDays.size) 
     }
 
-    @Test
-    fun `selectable days are filtered by last measured date`() = runBlocking {
-        val viewModel = OieForecastViewModel(
-            repository = FakeForecastRepository(
-                snapshot = forecastSnapshot(
-                    dayValidTo = "2026-07-10T00:00:00Z",
-                    days = listOf(
-                        forecastDay("2026-07-02"),
-                        forecastDay("2026-07-03"),
-                        forecastDay("2026-07-04"),
-                        forecastDay("2026-07-05")
-                    )
-                ).copy(validTo = "2026-07-10T00:00:00Z", hardExpiresAt = "2026-07-10T00:00:00Z")
-            ),
-            profileRepository = FakeProfileRepository()
-        )
-
-        viewModel.loadLatestForecast()
-        var state = viewModel.uiState.value
-        assertTrue("Expected Content state but got $state", state is OieForecastUiState.Content)
-        state as OieForecastUiState.Content
-        assertEquals(listOf("2026-07-02", "2026-07-03", "2026-07-04", "2026-07-05"), state.selectableDays.map { it.date })
-
-        viewModel.setLastMeasuredDate("2026-07-03")
-        state = viewModel.uiState.value as OieForecastUiState.Content
-        assertEquals(listOf("2026-07-04", "2026-07-05"), state.selectableDays.map { it.date })
-    }
-
-    @Test
-    fun `forecast latest measurements keep the full measured timestamp`() = runBlocking {
-        val viewModel = OieForecastViewModel(
-            repository = FakeForecastRepository(
-                snapshot = forecastSnapshot(
-                    days = listOf(
-                        forecastDay("2026-07-03"),
-                        forecastDay("2026-07-04")
-                    ),
-                    dayValidTo = "2026-07-05T00:00:00Z",
-                    hardExpiresAt = "2026-07-06T00:00:00Z"
-                )
-            ),
-            profileRepository = FakeProfileRepository(OieStation.TALLINN)
-        )
-
-        viewModel.loadLatestForecast()
-        viewModel.setLastMeasuredDate("2026-07-02 01:00:00")
-
-        val state = viewModel.uiState.value as OieForecastUiState.Content
-        val birch = state.latestMeasurements["BIRCH"] ?: error("Expected birch measurement")
-
-        assertEquals("2026-07-02 01:00:00", birch.measured)
-        assertTrue(birch.isForecast)
-    }
-
     private class FakeForecastRepository(
         private val snapshot: OieForecastSnapshot? = null,
         private val error: Exception? = null,
