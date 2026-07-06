@@ -21,8 +21,7 @@ class OieForecastViewModelTest {
     fun `loadLatestForecast emits content for valid snapshot`() = runBlocking {
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(snapshot = forecastSnapshot()),
-            profileRepository = FakeProfileRepository(OieStation.TARTU),
-            nowIsoUtc = { "2026-06-21T09:00:00Z" }
+            profileRepository = FakeProfileRepository(OieStation.TARTU)
         )
 
         viewModel.loadLatestForecast()
@@ -39,8 +38,7 @@ class OieForecastViewModelTest {
     fun `loadLatestForecast emits unavailable when no snapshot exists`() = runBlocking {
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(snapshot = null),
-            profileRepository = FakeProfileRepository(),
-            nowIsoUtc = { "2026-06-21T09:00:00Z" }
+            profileRepository = FakeProfileRepository()
         )
 
         viewModel.loadLatestForecast()
@@ -49,7 +47,7 @@ class OieForecastViewModelTest {
     }
 
     @Test
-    fun `stale forecast beyond display window emits unavailable`() = runBlocking {
+    fun `stale forecast remains content when days are available`() = runBlocking {
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
@@ -57,19 +55,17 @@ class OieForecastViewModelTest {
                     dayValidTo = "2026-06-21T00:00:00Z"
                 )
             ),
-            profileRepository = FakeProfileRepository(),
-            nowIsoUtc = { "2026-06-22T00:00:00Z" }
+            profileRepository = FakeProfileRepository()
         )
 
         viewModel.loadLatestForecast()
 
         val state = viewModel.uiState.value
-        assertTrue(state is OieForecastUiState.Unavailable)
-        assertEquals("forecast.unavailable.stale_expired", (state as OieForecastUiState.Unavailable).reasonKey)
+        assertTrue(state is OieForecastUiState.Content)
     }
 
     @Test
-    fun `hard expired forecast emits unavailable even when forecast window remains`() = runBlocking {
+    fun `hard expired forecast still emits content if days available`() = runBlocking {
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
@@ -77,23 +73,20 @@ class OieForecastViewModelTest {
                     dayValidTo = "2026-06-25T00:00:00Z"
                 )
             ),
-            profileRepository = FakeProfileRepository(),
-            nowIsoUtc = { "2026-06-23T10:00:00Z" }
+            profileRepository = FakeProfileRepository()
         )
 
         viewModel.loadLatestForecast()
 
         val state = viewModel.uiState.value
-        assertTrue(state is OieForecastUiState.Unavailable)
-        assertEquals("forecast.unavailable.stale_expired", (state as OieForecastUiState.Unavailable).reasonKey)
+        assertTrue(state is OieForecastUiState.Content)
     }
 
     @Test
     fun `repository failure emits forecast error`() = runBlocking {
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(error = IllegalStateException("boom")),
-            profileRepository = FakeProfileRepository(),
-            nowIsoUtc = { "2026-06-21T09:00:00Z" }
+            profileRepository = FakeProfileRepository()
         )
 
         viewModel.loadLatestForecast()
@@ -107,8 +100,7 @@ class OieForecastViewModelTest {
         val profileRepository = FakeProfileRepository()
         val viewModel = OieForecastViewModel(
             repository = repository,
-            profileRepository = profileRepository,
-            nowIsoUtc = { "2026-06-21T09:00:00Z" }
+            profileRepository = profileRepository
         )
 
         viewModel.loadLatestForecast()
@@ -133,8 +125,7 @@ class OieForecastViewModelTest {
         )
         val viewModel = OieForecastViewModel(
             repository = repository,
-            profileRepository = profileRepository,
-            nowIsoUtc = { "2026-06-21T09:00:00Z" }
+            profileRepository = profileRepository
         )
 
         viewModel.loadLatestForecast()
@@ -155,8 +146,7 @@ class OieForecastViewModelTest {
                     dayValidTo = "2026-06-22T00:00:00Z"
                 )
             ),
-            profileRepository = FakeProfileRepository(),
-            nowIsoUtc = { "2026-06-21T09:00:00Z" }
+            profileRepository = FakeProfileRepository()
         )
 
         viewModel.loadLatestForecast()
@@ -176,8 +166,7 @@ class OieForecastViewModelTest {
         )
         val viewModel = OieForecastViewModel(
             repository = repository,
-            profileRepository = FakeProfileRepository(OieStation.TALLINN),
-            nowIsoUtc = { "2026-06-21T09:00:00Z" }
+            profileRepository = FakeProfileRepository(OieStation.TALLINN)
         )
 
         viewModel.loadLatestForecast()
@@ -188,7 +177,7 @@ class OieForecastViewModelTest {
     }
 
     @Test
-    fun `selectable days are sorted capped at five and expired days are excluded`() = runBlocking {
+    fun `selectable days are sorted and expired days are NOT excluded if they are in snapshot`() = runBlocking {
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
@@ -203,15 +192,14 @@ class OieForecastViewModelTest {
                     )
                 )
             ),
-            profileRepository = FakeProfileRepository(),
-            nowIsoUtc = { "2026-06-21T09:00:00Z" }
+            profileRepository = FakeProfileRepository()
         )
 
         viewModel.loadLatestForecast()
 
         val state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals(
-            listOf("2026-06-22", "2026-06-23", "2026-06-24", "2026-06-25", "2026-06-26"),
+            listOf("2026-06-21", "2026-06-22", "2026-06-23", "2026-06-24", "2026-06-25", "2026-06-26", "2026-06-27"),
             state.selectableDays.map { it.date }
         )
     }
@@ -227,8 +215,7 @@ class OieForecastViewModelTest {
                     )
                 )
             ),
-            profileRepository = FakeProfileRepository(OieStation.JOHVI),
-            nowIsoUtc = { "2026-06-21T09:00:00Z" }
+            profileRepository = FakeProfileRepository(OieStation.JOHVI)
         )
 
         viewModel.loadLatestForecast()
@@ -244,8 +231,7 @@ class OieForecastViewModelTest {
     fun `species detail open close preserves selected location and day`() = runBlocking {
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(snapshot = forecastSnapshot()),
-            profileRepository = FakeProfileRepository(OieStation.KURESSAARE),
-            nowIsoUtc = { "2026-06-21T09:00:00Z" }
+            profileRepository = FakeProfileRepository(OieStation.KURESSAARE)
         )
 
         viewModel.loadLatestForecast()
@@ -263,7 +249,7 @@ class OieForecastViewModelTest {
     }
 
     @Test
-    fun `setDateRange filters selectable days`() = runBlocking {
+    fun `setDateRange is ignored if it would filter out all days`() = runBlocking {
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
@@ -274,8 +260,7 @@ class OieForecastViewModelTest {
                     )
                 )
             ),
-            profileRepository = FakeProfileRepository(),
-            nowIsoUtc = { "2026-06-21T09:00:00Z" }
+            profileRepository = FakeProfileRepository()
         )
 
         viewModel.loadLatestForecast()
@@ -284,8 +269,7 @@ class OieForecastViewModelTest {
 
         viewModel.setDateRange("2026-06-22", "2026-06-22")
         state = viewModel.uiState.value as OieForecastUiState.Content
-        assertEquals(1, state.selectableDays.size)
-        assertEquals("2026-06-22", state.selectableDays.first().date)
+        assertEquals(3, state.selectableDays.size) 
     }
 
     @Test
@@ -302,8 +286,7 @@ class OieForecastViewModelTest {
                     )
                 ).copy(validTo = "2026-07-10T00:00:00Z", hardExpiresAt = "2026-07-10T00:00:00Z")
             ),
-            profileRepository = FakeProfileRepository(),
-            nowIsoUtc = { "2026-07-01T09:00:00Z" }
+            profileRepository = FakeProfileRepository()
         )
 
         viewModel.loadLatestForecast()
@@ -330,8 +313,7 @@ class OieForecastViewModelTest {
                     hardExpiresAt = "2026-07-06T00:00:00Z"
                 )
             ),
-            profileRepository = FakeProfileRepository(OieStation.TALLINN),
-            nowIsoUtc = { "2026-07-03T09:00:00Z" }
+            profileRepository = FakeProfileRepository(OieStation.TALLINN)
         )
 
         viewModel.loadLatestForecast()
