@@ -125,6 +125,7 @@ fun OieForecastSectionContent(
     val isLandscape = rememberIsLandscape()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val selectedChildUid = selectedChildUids.firstOrNull()
+    val headerExpanded by syncViewModel.forecastHeaderExpanded.collectAsState()
 
     val remoteOwnDates: Set<String> = if ((hasLinkedParents || isGuestSession) && selectedChildUid == null && showOwnData) {
         remoteOwnSymptomMarks.map { it.date }.toSet()
@@ -193,9 +194,6 @@ fun OieForecastSectionContent(
                     linkedChildren = linkedChildren,
                     dependents = dependents,
                     showPlace = true,
-                    showPerson = false,
-                    showPeriod = false,
-                    useForecastDates = true,
                     onExpandControls = { syncViewModel.setForecastHeaderExpanded(true) }
                 )
             },
@@ -203,9 +201,31 @@ fun OieForecastSectionContent(
                 IconButton(onClick = { viewModel.retryForecastRead() }) {
                     Icon(Icons.Default.Refresh, contentDescription = AppStrings.get("oie.refresh", lang))
                 }
+                IconButton(onClick = { syncViewModel.setForecastHeaderExpanded(!headerExpanded) }) {
+                    Icon(
+                        imageVector = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = if (headerExpanded) AppStrings.get("oie.collapse_header", lang)
+                        else AppStrings.get("oie.expand_header", lang)
+                    )
+                }
             },
             scrollBehavior = scrollBehavior
         )
+
+        AnimatedVisibility(
+            visible = headerExpanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            SharedContextExpandedControls(
+                syncViewModel = syncViewModel,
+                isLandscape = isLandscape,
+                showPlace = true,
+                showPerson = true,
+                showDateRange = false,
+                showPresets = false
+            )
+        }
 
         val tabs = ActiveTab.entries
         TabRow(
