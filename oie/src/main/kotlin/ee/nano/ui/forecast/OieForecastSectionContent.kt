@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,7 +76,7 @@ import java.util.Locale
 @Composable
 fun OieForecastSectionContent(
     viewModel: OieForecastViewModel,
-    syncViewModel: SyncViewModel
+    syncViewModel: SyncViewModel,
 ) {
     val lang = LocalAppLanguage.current
     val state by viewModel.uiState.collectAsState()
@@ -99,9 +98,11 @@ fun OieForecastSectionContent(
         viewModel.selectLocation(OieForecastLocation.fromStation(selectedContext.station))
     }
 
-    Column(modifier = Modifier
-        .fillMaxSize()
-        .nestedScroll(scrollBehavior.nestedScrollConnection)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+    ) {
 
         AdaptiveTopBar(
             title = AppStrings.get("forecast.title", lang),
@@ -114,7 +115,9 @@ fun OieForecastSectionContent(
                     dependents = dependents,
                     showPlace = true,
                     showPerson = false,
-                    onExpandControls = { syncViewModel.setForecastHeaderExpanded(true) }
+                    onExpandControls = {
+                        syncViewModel.setForecastHeaderExpanded(true)
+                    }
                 )
             },
             actions = {
@@ -129,8 +132,7 @@ fun OieForecastSectionContent(
                     )
                 }
             },
-            scrollBehavior = scrollBehavior,
-            onLanguageChanged = onLanguageChanged
+            scrollBehavior = scrollBehavior
         )
 
         AnimatedVisibility(
@@ -148,7 +150,7 @@ fun OieForecastSectionContent(
             )
         }
 
-        val tabs = ActiveTab.entries.filter { it != ActiveTab.FORECAST }
+        val tabs = ActiveTab.entries
         TabRow(
             selectedTabIndex = tabs.indexOf(activeTab),
             containerColor = MaterialTheme.colorScheme.surface
@@ -289,9 +291,9 @@ private fun TrendsView(
         items(state.sortedSpeciesKeys) { key ->
             val measurement = state.latestMeasurements[key]
             val stats = state.stats[key]
-            if (measurement != null) {
+            measurement?.let {
                 OieCard(
-                    measurement = measurement,
+                    measurement = it,
                     stats = stats,
                     timeLabelOverride = ""
                 )
@@ -315,7 +317,6 @@ private fun TrendsView(
 private fun ValuesView(
     state: OieForecastUiState.Content
 ) {
-    val lang = LocalAppLanguage.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -364,7 +365,7 @@ private fun ForecastDayValueCard(
 ) {
     val lang = LocalAppLanguage.current
     val displayDate = DateUtils.isoToDisplay(day.date)
-    val readings = day.species.filter { it.visibility != "hidden" && it.isAvailable }
+    val readings = day.species.filter { (it.visibility != "hidden") && it.isAvailable }
     val totalIndex = readings.sumOf { it.value ?: 0.0 }
     val totalSeverity = OieSeverity.fromValue(totalIndex.toFloat().toString())
 
