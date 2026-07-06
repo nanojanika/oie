@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
@@ -56,8 +55,7 @@ sealed interface OieForecastUiState {
 
 class OieForecastViewModel(
     private val repository: IOieForecastRepository,
-    profileRepository: IUserProfileRepository,
-    private val nowIsoUtc: () -> String = ::currentIsoUtc
+    profileRepository: IUserProfileRepository
 ) : ViewModel() {
     private val locations = OieForecastLocation.entries
     private var selectedLocation = OieForecastLocation.fromStation(profileRepository.getSelectedStation())
@@ -154,33 +152,28 @@ class OieForecastViewModel(
 
     private fun OieForecastSnapshot?.toUiState(location: OieForecastLocation): OieForecastUiState {
         val snapshot = this ?: return OieForecastUiState.Unavailable(location, locations)
-        val now = nowIsoUtc()
-        if (snapshot.hardExpiresAt != null && snapshot.hardExpiresAt <= now) {
-            return OieForecastUiState.Unavailable(location, locations, "forecast.unavailable.stale_expired")
-        }
 
         val selectableDays = snapshot.days
             .asSequence()
             .sortedBy { it.date }
-            .filter { it.isSelectable(snapshot, now) }
+            .filter { day ->
+                day.species.any { it.visibility != "hidden" && it.isAvailable }
+            }
             .filter { day ->
                 val lastMeasured = lastMeasuredDate
                 if (lastMeasured != null) {
                     day.date > lastMeasured
                 } else true
             }
-            .filter { day ->
-                val start = startDate
-                val end = endDate
-                if (start != null && end != null) {
-                    day.date in start..end
-                } else true
-            }
             .take(MAX_FORECAST_DAYS)
             .toList()
-        if (selectableDays.isEmpty() && snapshot.isStale && snapshot.days.isNotEmpty()) {
-            return OieForecastUiState.Unavailable(location, locations, "forecast.unavailable.stale_expired")
+
+        if (selectableDays.isEmpty() && snapshot.days.isNotEmpty()) {
+            return OieForecastUiState.Unavailable(location, locations, "forecast.unavailable.no_day")
+        } else if (selectableDays.isEmpty()) {
+            return OieForecastUiState.Unavailable(location, locations, "forecast.unavailable.no_data")
         }
+        
         val selectedDay = selectableDays.firstOrNull { it.date == selectedDayDate }
             ?: selectableDays.firstOrNull()
             ?: return OieForecastUiState.Unavailable(location, locations, "forecast.unavailable.no_day")
@@ -277,13 +270,6 @@ class OieForecastViewModel(
         else         -> 0
     }
 
-    private fun OieForecastDay.isSelectable(snapshot: OieForecastSnapshot, now: String): Boolean {
-        val displayWindowEnd = validTo ?: snapshot.validTo
-        if (snapshot.isStale && displayWindowEnd != null && displayWindowEnd <= now) return false
-        if (displayWindowEnd != null && displayWindowEnd <= now) return false
-        return species.any { it.visibility != "hidden" && it.isAvailable }
-    }
-
     private fun partialSpeciesKeys(
         day: OieForecastDay,
         snapshot: OieForecastSnapshot
@@ -301,16 +287,11 @@ class OieForecastViewModel(
     }
 
     companion object {
-        private const val MAX_FORECAST_DAYS = 5
+        private const val MAX_FORECAST_DAYS = 14
         private val EXPECTED_VISIBLE_SPECIES_ORDER = listOf("ALDER", "HAZEL", "BIRCH", "GRASS", "MUGWORT")
         private val EXPECTED_VISIBLE_SPECIES = EXPECTED_VISIBLE_SPECIES_ORDER.toSet()
     }
 }
-
-private fun currentIsoUtc(): String =
-    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
-        timeZone = TimeZone.getTimeZone("UTC")
-    }.format(Date())
 
 private fun logForecastLoadFailure(locationId: String, error: Exception) {
     try {

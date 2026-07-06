@@ -39,6 +39,7 @@ fun SharedContextSummary(
     showPlace: Boolean,
     modifier: Modifier = Modifier,
     showPerson: Boolean = true,
+    showPeriod: Boolean = true,
     useForecastDates: Boolean = false,
     onEditControls: (() -> Unit)? = null
 ) {
@@ -68,10 +69,12 @@ fun SharedContextSummary(
                 label = { Text(labels.personPrefixed) }
             )
         }
-        AssistChip(
-            onClick = { onEditControls?.invoke() },
-            label = { Text(labels.periodPrefixed) }
-        )
+        if (showPeriod) {
+            AssistChip(
+                onClick = { onEditControls?.invoke() },
+                label = { Text(labels.periodPrefixed) }
+            )
+        }
         if (showPlace) {
             AssistChip(
                 onClick = { onEditControls?.invoke() },
@@ -90,6 +93,7 @@ fun CompactSharedContextSummary(
     showPlace: Boolean,
     modifier: Modifier = Modifier,
     showPerson: Boolean = true,
+    showPeriod: Boolean = true,
     useForecastDates: Boolean = false,
     onExpandControls: () -> Unit
 ) {
@@ -125,10 +129,12 @@ fun CompactSharedContextSummary(
                 }
             )
         }
-        AssistChip(
-            onClick = onExpandControls,
-            label = { CompactChipText(labels.periodValue) }
-        )
+        if (showPeriod) {
+            AssistChip(
+                onClick = onExpandControls,
+                label = { CompactChipText(labels.periodValue) }
+            )
+        }
         if (showPlace) {
             AssistChip(
                 onClick = onExpandControls,

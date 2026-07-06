@@ -101,7 +101,6 @@ fun OieForecastSectionContent(
     val lang = LocalAppLanguage.current
     val state by viewModel.uiState.collectAsState()
     val activeTab by viewModel.activeTab.collectAsState()
-    val headerExpanded by syncViewModel.forecastHeaderExpanded.collectAsState()
     val selectedContext by syncViewModel.selectedContext.collectAsState()
     val ownProfile by syncViewModel.activeProfile.collectAsState()
     val linkedChildren by syncViewModel.linkedChildren.collectAsState()
@@ -195,6 +194,7 @@ fun OieForecastSectionContent(
                     dependents = dependents,
                     showPlace = true,
                     showPerson = false,
+                    showPeriod = false,
                     useForecastDates = true,
                     onExpandControls = { syncViewModel.setForecastHeaderExpanded(true) }
                 )
@@ -203,36 +203,9 @@ fun OieForecastSectionContent(
                 IconButton(onClick = { viewModel.retryForecastRead() }) {
                     Icon(Icons.Default.Refresh, contentDescription = AppStrings.get("oie.refresh", lang))
                 }
-                IconButton(onClick = { syncViewModel.setForecastHeaderExpanded(!headerExpanded) }) {
-                    Icon(
-                        imageVector = if (headerExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = if (headerExpanded) AppStrings.get("oie.collapse_header", lang)
-                        else AppStrings.get("oie.expand_header", lang)
-                    )
-                }
             },
             scrollBehavior = scrollBehavior
         )
-
-        AnimatedVisibility(
-            visible = headerExpanded,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
-        ) {
-            Column {
-                SharedContextExpandedControls(
-                    syncViewModel = syncViewModel,
-                    isLandscape = isLandscape,
-                    showPlace = true,
-                    showPerson = false,
-                    showPresets = false,
-                    forecastMode = true,
-                    onDateRangeChanged = { start, end ->
-                        syncViewModel.setForecastDateRange(start, end)
-                    }
-                )
-            }
-        }
 
         val tabs = ActiveTab.entries
         TabRow(
