@@ -199,7 +199,9 @@ class OieForecastViewModel(
     }
 
     private fun computeForecastStats(days: List<OieForecastDay>): Map<String, OieStats> {
-        val speciesKeys = days.flatMap { d -> d.species.map { it.speciesKey } }.distinct()
+        val speciesKeys = days.flatMap { d -> d.species.map { it.speciesKey } }
+            .distinct()
+            .filter { it in EXPECTED_VISIBLE_SPECIES }
         return speciesKeys.associateWith { key ->
             val dataPoints = days.mapNotNull { d ->
                 val s = d.species.find { it.speciesKey == key }
@@ -247,15 +249,17 @@ class OieForecastViewModel(
             ?: modelRunAt?.let(DateUtils::parseIsoUtcInstant)?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(it) }
             ?: "${firstDay.date} 00:00:00"
 
-        return firstDay.species.associateBy({ it.speciesKey }, { s ->
-            OieMeasurement(
-                measured = basisTimestamp,
-                value = (s.value ?: 0.0).toString(),
-                station = stationId,
-                indicator = speciesKeyToIndicatorId(s.speciesKey),
-                isForecast = true
-            )
-        })
+        return firstDay.species
+            .filter { it.speciesKey in EXPECTED_VISIBLE_SPECIES && it.visibility != "hidden" }
+            .associateBy({ it.speciesKey }, { s ->
+                OieMeasurement(
+                    measured = basisTimestamp,
+                    value = (s.value ?: 0.0).toString(),
+                    station = stationId,
+                    indicator = speciesKeyToIndicatorId(s.speciesKey),
+                    isForecast = true
+                )
+            })
     }
 
     private fun speciesKeyToIndicatorId(key: String): Int = when (key.uppercase()) {

@@ -86,16 +86,24 @@ object AppStrings {
         ),
         "forecast.partial.title" to mapOf(AppLanguage.ET to "Osalised andmed", AppLanguage.EN to "Partial data"),
         "forecast.partial.body" to mapOf(
-            AppLanguage.ET to "Mõne oodatud liigi prognoos puudub, kuid ülejäänud read on kuvatavad.",
-            AppLanguage.EN to "Some expected species are missing, but the available rows remain usable."
+            AppLanguage.ET to "Mõne oodatud liigi prognoos puudub:",
+            AppLanguage.EN to "Forecast missing for some expected species:"
+        ),
+        "forecast.partial.footer" to mapOf(
+            AppLanguage.ET to "Kuid ülejäänud read on kuvatavad.",
+            AppLanguage.EN to "But remaining rows are available."
         ),
         "forecast.daily_forecast" to mapOf(
             AppLanguage.ET to "Väärtused",
             AppLanguage.EN to "Values"
         ),
         "forecast.visible_days_info" to mapOf(
-            AppLanguage.ET to "Kuvatakse {days} saadaval prognoosipäeva. Perioodi saab muuta üleval filtrites; maksimaalne arvutusaken on 5 päeva.",
-            AppLanguage.EN to "Showing {days} available forecast days. Change the period in the filters above; the maximum forecast window is 5 days."
+            AppLanguage.ET to "Kuvatakse {days} saadaval prognoosipäeva. Maksimaalne arvutusaken on 5 päeva.",
+            AppLanguage.EN to "Showing {days} available forecast days. The maximum forecast window is 5 days."
+        ),
+        "forecast.visible_day_info" to mapOf(
+            AppLanguage.ET to "Kuvatakse 1 saadaval prognoosipäev. Maksimaalne arvutusaken on 5 päeva.",
+            AppLanguage.EN to "Showing 1 available forecast day. The maximum forecast window is 5 days."
         ),
         "forecast.unavailable.no_data" to mapOf(AppLanguage.ET to "Kehtivat prognoosi ei leitud.", AppLanguage.EN to "No valid forecast was found."),
         "forecast.unavailable.no_day" to mapOf(AppLanguage.ET to "Valitud päeva prognoos puudub.", AppLanguage.EN to "Forecast for the selected day is missing."),
