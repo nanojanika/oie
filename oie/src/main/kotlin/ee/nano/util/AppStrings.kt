@@ -73,11 +73,11 @@ object AppStrings {
             AppLanguage.EN to "The forecast covers today and future days. Past dates cannot be selected."
         ),
         "forecast.date.horizon_info" to mapOf(
-            AppLanguage.ET to "Prognoos algab valitud asukohas mõõdetud andmetele järgnevast päevast. Mudelivaade saab korraga näidata kuni 5 prognoosipäeva; kui allikas annab vähem päevi, kuvatakse ainult saadaval päevad.",
-            AppLanguage.EN to "The forecast starts after the last measured day for the selected location. The model view can show up to 5 forecast days at a time; if the source provides fewer days, only available days are shown."
+            AppLanguage.ET to "Prognoos algab valitud asukohas mõõdetud andmetele järgnevast päevast. Mudelivaade saab korraga näidata kuni 15 prognoosipäeva; kui allikas annab vähem päevi, kuvatakse ainult saadaval päevad.",
+            AppLanguage.EN to "The forecast starts after the last measured day for the selected location. The model view can show up to 15 forecast days at a time; if the source provides fewer days, only available days are shown."
         ),
         "forecast.preset.2days" to mapOf(AppLanguage.ET to "2 päeva", AppLanguage.EN to "2 days"),
-        "forecast.preset.5days" to mapOf(AppLanguage.ET to "5 päeva", AppLanguage.EN to "5 days"),
+        "forecast.preset.15days" to mapOf(AppLanguage.ET to "15 päeva", AppLanguage.EN to "15 days"),
         "forecast.fresh" to mapOf(AppLanguage.ET to "Värske prognoos", AppLanguage.EN to "Fresh forecast"),
         "forecast.stale.title" to mapOf(AppLanguage.ET to "Aegunud prognoos", AppLanguage.EN to "Stale forecast"),
         "forecast.stale.body" to mapOf(
@@ -98,12 +98,12 @@ object AppStrings {
             AppLanguage.EN to "Values"
         ),
         "forecast.visible_days_info" to mapOf(
-            AppLanguage.ET to "Kuvatakse {days} saadaval prognoosipäeva. Maksimaalne arvutusaken on 5 päeva.",
-            AppLanguage.EN to "Showing {days} available forecast days. The maximum forecast window is 5 days."
+            AppLanguage.ET to "Kuvatakse {days} saadaval prognoosipäeva. Maksimaalne arvutusaken on 15 päeva.",
+            AppLanguage.EN to "Showing {days} available forecast days. The maximum forecast window is 15 days."
         ),
         "forecast.visible_day_info" to mapOf(
-            AppLanguage.ET to "Kuvatakse 1 saadaval prognoosipäev. Maksimaalne arvutusaken on 5 päeva.",
-            AppLanguage.EN to "Showing 1 available forecast day. The maximum forecast window is 5 days."
+            AppLanguage.ET to "Kuvatakse 1 saadaval prognoosipäev. Maksimaalne arvutusaken on 15 päeva.",
+            AppLanguage.EN to "Showing 1 available forecast day. The maximum forecast window is 15 days."
         ),
         "forecast.unavailable.no_data" to mapOf(AppLanguage.ET to "Kehtivat prognoosi ei leitud.", AppLanguage.EN to "No valid forecast was found."),
         "forecast.unavailable.no_day" to mapOf(AppLanguage.ET to "Valitud päeva prognoos puudub.", AppLanguage.EN to "Forecast for the selected day is missing."),

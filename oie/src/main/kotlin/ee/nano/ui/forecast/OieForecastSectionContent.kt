@@ -115,6 +115,7 @@ fun OieForecastSectionContent(
                     dependents = dependents,
                     showPlace = true,
                     showPerson = false,
+                    showPeriod = false,
                     onExpandControls = {
                         syncViewModel.setForecastHeaderExpanded(true)
                     }

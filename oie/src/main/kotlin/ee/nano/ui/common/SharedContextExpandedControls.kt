@@ -122,9 +122,9 @@ fun SharedContextExpandedControls(
                         onClick = { updateDateRange(forecastStartIso, DateUtils.addDays(forecastStartIso, 1)) }
                     )
                     ForecastRangePresetChip(
-                        label = AppStrings.get("forecast.preset.5days", lang),
-                        selected = effectiveStartIso == forecastStartIso && effectiveEndIso == DateUtils.addDays(forecastStartIso, 4),
-                        onClick = { updateDateRange(forecastStartIso, DateUtils.addDays(forecastStartIso, 4)) }
+                        label = AppStrings.get("forecast.preset.15days", lang),
+                        selected = effectiveStartIso == forecastStartIso && effectiveEndIso == DateUtils.addDays(forecastStartIso, FORECAST_HORIZON_DAYS - 1),
+                        onClick = { updateDateRange(forecastStartIso, DateUtils.addDays(forecastStartIso, FORECAST_HORIZON_DAYS - 1)) }
                     )
                     Box(
                         modifier = Modifier
@@ -211,6 +211,8 @@ fun SharedContextExpandedControls(
         }
     }
 }
+
+private const val FORECAST_HORIZON_DAYS = 15
 
 @Composable
 private fun ForecastRangePresetChip(

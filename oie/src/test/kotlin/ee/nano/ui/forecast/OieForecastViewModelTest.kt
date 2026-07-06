@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class OieForecastViewModelTest {
 
@@ -202,6 +203,25 @@ class OieForecastViewModelTest {
             listOf("2026-06-21", "2026-06-22", "2026-06-23", "2026-06-24", "2026-06-25", "2026-06-26", "2026-06-27"),
             state.selectableDays.map { it.date }
         )
+    }
+
+    @Test
+    fun `selectable days include full fifteen day forecast horizon`() = runBlocking {
+        val forecastDates = (0..15).map { offset ->
+            LocalDate.parse("2026-06-21").plusDays(offset.toLong()).toString()
+        }
+        val viewModel = OieForecastViewModel(
+            repository = FakeForecastRepository(
+                snapshot = forecastSnapshot(days = forecastDates.map(::forecastDay))
+            ),
+            profileRepository = FakeProfileRepository()
+        )
+
+        viewModel.loadLatestForecast()
+
+        val state = viewModel.uiState.value as OieForecastUiState.Content
+        assertEquals(15, state.selectableDays.size)
+        assertEquals(forecastDates.take(15), state.selectableDays.map { it.date })
     }
 
     @Test

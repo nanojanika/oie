@@ -266,7 +266,7 @@ class OieForecastViewModel(
     }
 
     companion object {
-        private const val MAX_FORECAST_DAYS = 14
+        private const val MAX_FORECAST_DAYS = 15
         private val EXPECTED_VISIBLE_SPECIES_ORDER = listOf("ALDER", "HAZEL", "BIRCH", "GRASS", "MUGWORT")
         private val EXPECTED_VISIBLE_SPECIES = EXPECTED_VISIBLE_SPECIES_ORDER.toSet()
     }

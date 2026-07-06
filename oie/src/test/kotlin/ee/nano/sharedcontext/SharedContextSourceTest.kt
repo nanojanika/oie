@@ -56,6 +56,7 @@ class SharedContextSourceTest {
         assertTrue(analysis.contains("CompactSharedContextSummary("))
         assertTrue(diary.contains("SharedContextSummary("))
         assertTrue(forecast.contains("CompactSharedContextSummary("))
+        assertTrue(forecast.contains("showPeriod = false"))
         assertFalse(oie.contains("context.edit"))
         assertFalse(analysis.contains("context.edit"))
     }
@@ -96,7 +97,7 @@ class SharedContextSourceTest {
         assertTrue(datePicker.contains("SelectableDates"))
         assertTrue(sharedControls.contains("forecast.date.horizon_info"))
         assertTrue(sharedControls.contains("forecast.preset.2days"))
-        assertTrue(sharedControls.contains("forecast.preset.5days"))
+        assertTrue(sharedControls.contains("forecast.preset.15days"))
         assertTrue(sharedControls.contains("minSelectableIso = if (usesForecastDates)"))
         assertTrue(sharedControls.contains("selectedContext.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()"))
         assertTrue(syncVm.contains("fun setForecastDateRange(start: String, end: String)"))
