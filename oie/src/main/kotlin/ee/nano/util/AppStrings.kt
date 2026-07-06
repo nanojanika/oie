@@ -54,6 +54,15 @@ object AppStrings {
         "forecast.location.kuressaare" to mapOf(AppLanguage.ET to "Kuressaare", AppLanguage.EN to "Kuressaare"),
         "forecast.selected_day" to mapOf(AppLanguage.ET to "Päev", AppLanguage.EN to "Day"),
         "forecast.day.selector" to mapOf(AppLanguage.ET to "Vali prognoosi päev", AppLanguage.EN to "Choose forecast day"),
+        "forecast.trends.selected_day" to mapOf(AppLanguage.ET to "Trendid: valitud päev", AppLanguage.EN to "Trends: selected day"),
+        "forecast.trends.day_hint" to mapOf(
+            AppLanguage.ET to "Vali päev, mille prognoosikaarte ja trende allpool näha.",
+            AppLanguage.EN to "Choose the day to show in the forecast cards and trend context below."
+        ),
+        "forecast.trends.single_day_hint" to mapOf(
+            AppLanguage.ET to "Allikas pakub praegu ainult seda prognoosipäeva.",
+            AppLanguage.EN to "The source currently provides only this forecast day."
+        ),
         "forecast.day.today" to mapOf(AppLanguage.ET to "Täna", AppLanguage.EN to "Today"),
         "forecast.day.tomorrow" to mapOf(AppLanguage.ET to "Homme", AppLanguage.EN to "Tomorrow"),
         "forecast.validity" to mapOf(AppLanguage.ET to "Kehtivus", AppLanguage.EN to "Validity"),
@@ -98,12 +107,12 @@ object AppStrings {
             AppLanguage.EN to "Values"
         ),
         "forecast.visible_days_info" to mapOf(
-            AppLanguage.ET to "Kuvatakse {days} saadaval prognoosipäeva praegusest allikast.",
-            AppLanguage.EN to "Showing {days} available forecast days from the current source."
+            AppLanguage.ET to "Kuvatakse kõik {days} saadaval prognoosipäeva praegusest allikast. Päeva eraldi valida pole vaja.",
+            AppLanguage.EN to "Showing all {days} available forecast days from the current source. No separate day selection is needed."
         ),
         "forecast.visible_day_info" to mapOf(
-            AppLanguage.ET to "Kuvatakse 1 saadaval prognoosipäev praegusest allikast.",
-            AppLanguage.EN to "Showing 1 available forecast day from the current source."
+            AppLanguage.ET to "Kuvatakse ainus saadaval prognoosipäev praegusest allikast. Päeva eraldi valida pole vaja.",
+            AppLanguage.EN to "Showing the only available forecast day from the current source. No separate day selection is needed."
         ),
         "forecast.unavailable.no_data" to mapOf(AppLanguage.ET to "Kehtivat prognoosi ei leitud.", AppLanguage.EN to "No valid forecast was found."),
         "forecast.unavailable.no_day" to mapOf(AppLanguage.ET to "Valitud päeva prognoos puudub.", AppLanguage.EN to "Forecast for the selected day is missing."),
