@@ -247,7 +247,6 @@ private fun SectionContent(
         NavSection.OIE          -> OieSectionContent(oieVm, syncVm, onLanguageChanged)
         NavSection.OIE_FORECAST -> OieForecastSectionContent(
             viewModel = forecastVm,
-            oieViewModel = oieVm,
             syncViewModel = syncVm
         )
         NavSection.DIARY           -> CalendarSectionContent(
