@@ -60,8 +60,6 @@ class OieForecastViewModel(
     private val locations = OieForecastLocation.entries
     private var selectedLocation = OieForecastLocation.fromStation(profileRepository.getSelectedStation())
     private var selectedDayDate: String? = null
-    private var lastMeasuredDate: String? = null
-    private var lastMeasuredDateFull: String? = null
 
     private var startDate: String? = null
     private var endDate: String? = null
@@ -81,16 +79,6 @@ class OieForecastViewModel(
     fun retryForecastRead() {
         viewModelScope.launch {
             loadLatestForecast(selectedLocation.locationId)
-        }
-    }
-
-    fun setLastMeasuredDate(date: String?) {
-        if (date == lastMeasuredDateFull || date == lastMeasuredDate) return
-        lastMeasuredDateFull = date
-        lastMeasuredDate = date?.let { it.takeIf { s -> s.length >= 10 }?.substring(0, 10) }
-        val current = uiState.value
-        if (current is OieForecastUiState.Content) {
-            _uiState.value = current.snapshot.toUiState(selectedLocation)
         }
     }
 
@@ -158,12 +146,6 @@ class OieForecastViewModel(
             .sortedBy { it.date }
             .filter { day ->
                 day.species.any { it.visibility != "hidden" && it.isAvailable }
-            }
-            .filter { day ->
-                val lastMeasured = lastMeasuredDate
-                if (lastMeasured != null) {
-                    day.date > lastMeasured
-                } else true
             }
             .take(MAX_FORECAST_DAYS)
             .toList()
@@ -239,14 +221,7 @@ class OieForecastViewModel(
     ): Map<String, OieMeasurement> {
         val firstDay = days.firstOrNull() ?: return emptyMap()
 
-        val measuredTimestamp = lastMeasuredDateFull?.let { raw ->
-            if (raw.contains("T")) {
-                DateUtils.parseIsoUtcInstant(raw)?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(it) }
-            } else raw
-        }
-
-        val basisTimestamp = measuredTimestamp
-            ?: modelRunAt?.let(DateUtils::parseIsoUtcInstant)?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(it) }
+        val basisTimestamp = modelRunAt?.let(DateUtils::parseIsoUtcInstant)?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(it) }
             ?: "${firstDay.date} 00:00:00"
 
         return firstDay.species
