@@ -209,7 +209,6 @@ fun AppShell(forceOieTab: Boolean = false) {
                         analysisDataVm      = analysisDataVm,
                         syncVm              = syncVm,
                         onEditProfile       = { showEditProfile = true },
-                        onOpenOieSection = { activeSectionName = NavSection.OIE.name },
                         currentLanguage     = currentLanguage,
                         onLanguageChanged   = { newLang ->
                             currentLanguage = newLang
@@ -240,7 +239,6 @@ private fun SectionContent(
     analysisDataVm:      AnalysisDataViewModel,
     syncVm:              SyncViewModel,
     onEditProfile:       () -> Unit,
-    onOpenOieSection: () -> Unit,
     currentLanguage:     AppLanguage,
     onLanguageChanged:   (AppLanguage) -> Unit,
     onDefaultTabChanged: (String) -> Unit
@@ -250,8 +248,7 @@ private fun SectionContent(
         NavSection.OIE_FORECAST -> OieForecastSectionContent(
             viewModel = forecastVm,
             oieViewModel = oieVm,
-            syncViewModel = syncVm,
-            onOpenMeasuredOie = onOpenOieSection
+            syncViewModel = syncVm
         )
         NavSection.DIARY           -> CalendarSectionContent(
             viewModel     = calendarVm,

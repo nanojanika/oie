@@ -95,8 +95,7 @@ import java.util.Locale
 fun OieForecastSectionContent(
     viewModel: OieForecastViewModel,
     oieViewModel: OieViewModel,
-    syncViewModel: SyncViewModel,
-    onOpenMeasuredOie: () -> Unit
+    syncViewModel: SyncViewModel
 ) {
     val lang = LocalAppLanguage.current
     val state by viewModel.uiState.collectAsState()
@@ -209,7 +208,8 @@ fun OieForecastSectionContent(
                     )
                 }
             },
-            scrollBehavior = scrollBehavior
+            scrollBehavior = scrollBehavior,
+            onLanguageChanged = onLanguageChanged
         )
 
         AnimatedVisibility(
@@ -221,13 +221,13 @@ fun OieForecastSectionContent(
                 syncViewModel = syncViewModel,
                 isLandscape = isLandscape,
                 showPlace = true,
-                showPerson = true,
+                showPerson = false,
                 showDateRange = false,
                 showPresets = false
             )
         }
 
-        val tabs = ActiveTab.entries
+        val tabs = ActiveTab.entries.filter { it != ActiveTab.FORECAST }
         TabRow(
             selectedTabIndex = tabs.indexOf(activeTab),
             containerColor = MaterialTheme.colorScheme.surface
@@ -255,9 +255,7 @@ fun OieForecastSectionContent(
                         TrendsView(
                             state = currentState,
                             markedDates = effectiveMarkedDates,
-                            medicationPeriods = effectiveMedicationPeriods,
-                            onOpenMeasuredOie = onOpenMeasuredOie,
-                            lastMeasuredFull = selectedContext.lastMeasuredDate
+                            medicationPeriods = effectiveMedicationPeriods
                         )
                     } else {
                         ValuesView(
@@ -269,14 +267,12 @@ fun OieForecastSectionContent(
                 }
                 is OieForecastUiState.Unavailable -> ForecastUnavailableContent(
                     reasonKey = currentState.reasonKey,
-                    onRetry = viewModel::retryForecastRead,
-                    onOpenMeasuredOie = onOpenMeasuredOie
+                    onRetry = viewModel::retryForecastRead
                 )
                 is OieForecastUiState.Error -> ForecastUnavailableContent(
                     reasonKey = currentState.messageKey,
                     isError = true,
-                    onRetry = viewModel::retryForecastRead,
-                    onOpenMeasuredOie = onOpenMeasuredOie
+                    onRetry = viewModel::retryForecastRead
                 )
             }
         }
@@ -310,8 +306,7 @@ private fun ForecastLoadingContent() {
 private fun ForecastUnavailableContent(
     reasonKey: String,
     isError: Boolean = false,
-    onRetry: () -> Unit,
-    onOpenMeasuredOie: () -> Unit
+    onRetry: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopCenter) {
@@ -349,12 +344,6 @@ private fun ForecastUnavailableContent(
                         Spacer(Modifier.width(8.dp))
                         Text(AppStrings.get("forecast.retry", lang))
                     }
-                    OutlinedButton(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = onOpenMeasuredOie
-                    ) {
-                        Text(AppStrings.get("forecast.open_measured", lang))
-                    }
                 }
             }
         }
@@ -365,19 +354,11 @@ private fun ForecastUnavailableContent(
 private fun TrendsView(
     state: OieForecastUiState.Content,
     markedDates: Set<String>,
-    medicationPeriods: List<MedicationPeriodDisplay>,
-    onOpenMeasuredOie: () -> Unit,
-    lastMeasuredFull: String?
+    medicationPeriods: List<MedicationPeriodDisplay>
 ) {
     val lang = LocalAppLanguage.current
     val snapshot = state.snapshot
     val disclaimer = AppStrings.get("forecast.disclaimer", lang)
-    val forecastTimeLabel = forecastCardTimeLabel(
-        snapshot = snapshot,
-        lastMeasuredFull = lastMeasuredFull,
-        forecastDay = state.selectableDays.firstOrNull()?.date ?: state.selectedDay.date,
-        lang = lang
-    )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -403,7 +384,7 @@ private fun TrendsView(
                     stats = stats,
                     markedDates = markedDates,
                     medicationPeriods = medicationPeriods,
-                    timeLabelOverride = forecastTimeLabel
+                    timeLabelOverride = ""
                 )
             }
         }
@@ -417,14 +398,6 @@ private fun TrendsView(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-        item {
-            OutlinedButton(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onOpenMeasuredOie
-            ) {
-                Text(AppStrings.get("forecast.open_measured", lang))
-            }
         }
     }
 }
@@ -472,7 +445,8 @@ private fun ForecastRangeNote(visibleDays: Int) {
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = AppStrings.get("forecast.visible_days_info", lang).replace("{days}", visibleDays.toString()),
+                text = if (visibleDays == 1) AppStrings.get("forecast.visible_day_info", lang)
+                       else AppStrings.get("forecast.visible_days_info", lang).replace("{days}", visibleDays.toString()),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f)
             )
@@ -677,7 +651,7 @@ private fun BasisBanner(modelRun: String) {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
             Text(
-                text = "${AppStrings.get("forecast.source.modelForecast", lang)} (${AppStrings.get("forecast.freshness.updated", lang)}: $formatted)",
+                text = "${AppStrings.get("forecast.source.modelForecast", lang)} (${AppStrings.get("forecast.card.updated", lang)}$formatted)",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
             )
@@ -738,6 +712,12 @@ private fun PartialDataNote(speciesKeys: List<String>) {
             Text(
                 text = speciesKeys.joinToString(", ") { speciesNameForKey(it, lang) },
                 style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Text(
+                text = AppStrings.get("forecast.partial.footer", lang),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer
             )
         }
@@ -747,31 +727,3 @@ private fun PartialDataNote(speciesKeys: List<String>) {
 private fun speciesNameForKey(speciesKey: String, lang: AppLanguage): String =
     AppStrings.get("forecast.species.${speciesKey.lowercase(Locale.US)}", lang)
 
-private fun forecastCardTimeLabel(
-    snapshot: OieForecastSnapshot,
-    lastMeasuredFull: String?,
-    forecastDay: String,
-    lang: AppLanguage
-): String {
-    lastMeasuredFull?.let { raw ->
-        try {
-            val date = if (raw.contains("T")) {
-                DateUtils.parseIsoUtcInstant(raw)
-            } else {
-                SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).parse(raw)
-            }
-            if (date != null) {
-                val fmt = if (lang == AppLanguage.EN) SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.ENGLISH) else SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale("et", "EE"))
-                return "${AppStrings.get("forecast.card.updated", lang)}${fmt.format(date)}"
-            }
-        } catch (_: Exception) {
-        }
-    }
-
-    val updated = snapshot.modelRunAt?.let { DateUtils.formatIsoInstantToLocalDisplay(it, lang) }
-    return if (updated != null) {
-        "${AppStrings.get("forecast.card.updated", lang)}$updated"
-    } else {
-        "${AppStrings.get("forecast.card.day", lang)}${DateUtils.isoToDisplay(forecastDay)}"
-    }
-}
