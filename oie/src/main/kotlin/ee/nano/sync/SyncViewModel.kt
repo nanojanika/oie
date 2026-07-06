@@ -72,7 +72,7 @@ class SyncViewModel(
             dateRangePreset = DateRangePreset.DAYS_30,
             useCustomRange = false,
             monitoredSymptomId = profileStore.getMonitoredSymptomId(),
-            forecastDateRange = DateRange.of(DateUtils.today(), DateUtils.daysAhead(4))
+            forecastDateRange = DateRange.of(DateUtils.today(), DateUtils.daysAhead(FORECAST_HORIZON_DAYS - 1))
         )
     )
     val selectedContext: StateFlow<SelectedAppContext> = _selectedContext.asStateFlow()
@@ -202,7 +202,7 @@ class SyncViewModel(
             
             val start = currentRange.startIso
             if (start != nextDay) {
-                val end = currentRange.endIso ?: DateUtils.daysAhead(4)
+                val end = currentRange.endIso ?: DateUtils.daysAhead(FORECAST_HORIZON_DAYS - 1)
                 setForecastDateRange(nextDay, end)
             }
         }
@@ -480,6 +480,6 @@ class SyncViewModel(
     }
 
     private companion object {
-        const val FORECAST_HORIZON_DAYS = 5
+        const val FORECAST_HORIZON_DAYS = 15
     }
 }
