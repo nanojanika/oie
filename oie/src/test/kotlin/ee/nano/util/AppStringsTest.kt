@@ -29,7 +29,7 @@ class AppStringsTest {
             "forecast.card.day",
             "forecast.date.future_only",
             "forecast.date.horizon_info",
-            "forecast.preset.15days",
+            "forecast.preset.4days",
             "forecast.visible_days_info",
             "forecast.visible_day_info",
             "forecast.state.unavailable",

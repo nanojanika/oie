@@ -480,6 +480,6 @@ class SyncViewModel(
     }
 
     private companion object {
-        const val FORECAST_HORIZON_DAYS = 15
+        const val FORECAST_HORIZON_DAYS = 4
     }
 }
