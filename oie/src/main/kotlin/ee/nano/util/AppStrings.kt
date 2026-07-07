@@ -660,8 +660,11 @@ object AppStrings {
 
         "history.daily_readings" to mapOf(AppLanguage.ET to "Päevased mõõtmised", AppLanguage.EN to "Daily measurements"),
 
-        "datepicker.cancel" to mapOf(AppLanguage.ET to "Tühista",                  AppLanguage.EN to "Cancel"),
-        "datepicker.ok"     to mapOf(AppLanguage.ET to "OK",                       AppLanguage.EN to "OK"),
+        "datepicker.cancel"        to mapOf(AppLanguage.ET to "Tühista",          AppLanguage.EN to "Cancel"),
+        "datepicker.ok"            to mapOf(AppLanguage.ET to "OK",               AppLanguage.EN to "OK"),
+        "datepicker.selected_date" to mapOf(AppLanguage.ET to "Valitud kuupäev",  AppLanguage.EN to "Selected date"),
+        "datepicker.enter_date"    to mapOf(AppLanguage.ET to "Sisestatud kuupäev", AppLanguage.EN to "Entered date"),
+        "datepicker.date_label"    to mapOf(AppLanguage.ET to "Kuupäev",          AppLanguage.EN to "Date"),
 
         "settings.allergy_symptom_prompt" to mapOf(
             AppLanguage.ET to "Vali allergiasümptom, mida jälgida",
