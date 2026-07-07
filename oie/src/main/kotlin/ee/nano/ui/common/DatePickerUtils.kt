@@ -122,7 +122,7 @@ fun DateInputDialog(
             }
         }
     }
-    val pickerLocale = if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et")
+    val pickerLocale = if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et", "EE")
     val currentConfig = LocalConfiguration.current
     val localizedConfig = remember(currentConfig, lang) {
         Configuration(currentConfig).also { it.setLocale(pickerLocale) }
@@ -134,6 +134,12 @@ fun DateInputDialog(
         }
         context.createConfigurationContext(config)
     }
+
+    remember(pickerLocale) {
+        Locale.setDefault(pickerLocale)
+        true
+    }
+
     val datePickerState = rememberSaveable(
         lang, isLandscape, minSelectableIso,
         saver = Saver(
@@ -141,6 +147,7 @@ fun DateInputDialog(
             restore = { millis: Long ->
                 val restoredMillis = millis.takeIf { it != Long.MIN_VALUE }
                 val selectedMillis = coerceToSelectableDate(restoredMillis)
+                Locale.setDefault(pickerLocale)
                 DatePickerState(
                     locale                    = pickerLocale,
                     initialSelectedDateMillis = selectedMillis,
