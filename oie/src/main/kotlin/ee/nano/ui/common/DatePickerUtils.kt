@@ -122,7 +122,7 @@ fun DateInputDialog(
             }
         }
     }
-    val pickerLocale = if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et", "EE")
+    val pickerLocale = if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et")
     val currentConfig = LocalConfiguration.current
     val localizedConfig = remember(currentConfig, lang) {
         Configuration(currentConfig).also { it.setLocale(pickerLocale) }
@@ -190,6 +190,26 @@ fun DateInputDialog(
                         text     = title,
                         modifier = Modifier.padding(start = 24.dp, top = 16.dp),
                         style    = MaterialTheme.typography.labelLarge
+                    )
+                },
+                headline       = {
+                    val dateText = if (datePickerState.selectedDateMillis != null) {
+                        formatter.formatDate(
+                            datePickerState.selectedDateMillis,
+                            locale = pickerLocale,
+                            forContentDescription = false
+                        )
+                    } else {
+                        if (datePickerState.displayMode == DisplayMode.Input) {
+                            AppStrings.get("datepicker.enter_date", lang)
+                        } else {
+                            AppStrings.get("datepicker.selected_date", lang)
+                        }
+                    }
+                    Text(
+                        text     = dateText ?: "",
+                        modifier = Modifier.padding(start = 24.dp, bottom = 12.dp),
+                        style    = MaterialTheme.typography.headlineLarge
                     )
                 },
                 showModeToggle   = true,

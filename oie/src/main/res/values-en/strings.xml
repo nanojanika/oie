@@ -8,4 +8,10 @@
     <string name="season_subtitle">Ohuseire.ee • station 23</string>
     <string name="measured_prefix">Measured: </string>
     <string name="unit">grains/m³</string>
+
+    <string name="m3_datepicker_select_date">Selected date</string>
+    <string name="m3_datepicker_input_title">Entered date</string>
+    <string name="m3_datepicker_input_label">Date</string>
+    <string name="m3_datepicker_input_placeholder">mm/dd/yyyy</string>
+    <string name="m3_datepicker_today_description">Today</string>
 </resources>
