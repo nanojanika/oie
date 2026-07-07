@@ -142,6 +142,7 @@ class OieViewModel(
     }
 
     fun setStation(station: OieStation) {
+        if (_selectedStation.value == station && _uiState.value !is OieUiState.Loading) return
         _selectedStation.value = station
         profileStore.setSelectedStation(station.id)
         fetchOieData()

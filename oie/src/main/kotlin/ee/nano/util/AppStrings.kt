@@ -54,7 +54,7 @@ object AppStrings {
         "forecast.location.kuressaare" to mapOf(AppLanguage.ET to "Kuressaare", AppLanguage.EN to "Kuressaare"),
         "forecast.selected_day" to mapOf(AppLanguage.ET to "Päev", AppLanguage.EN to "Day"),
         "forecast.day.selector" to mapOf(AppLanguage.ET to "Vali prognoosi päev", AppLanguage.EN to "Choose forecast day"),
-        "forecast.trends.selected_day" to mapOf(AppLanguage.ET to "Trendid: valitud päev", AppLanguage.EN to "Trends: selected day"),
+        "forecast.trends.selected_day" to mapOf(AppLanguage.ET to "Prognoos valitud päeval", AppLanguage.EN to "Forecast on selected day"),
         "forecast.trends.day_hint" to mapOf(
             AppLanguage.ET to "Vali päev, mille prognoosikaarte ja trende allpool näha.",
             AppLanguage.EN to "Choose the day to show in the forecast cards and trend context below."

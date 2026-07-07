@@ -5,6 +5,7 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.OieStats
 import ee.nano.util.AppStrings
+import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.layout.Arrangement
@@ -25,9 +26,19 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun PeriodStatsCard(
     stats: Map<Int, OieStats>,
-    preset: DateRangePreset
+    preset: DateRangePreset,
+    useCustomRange: Boolean = false,
+    customStart: String? = null,
+    customEnd: String? = null
 ) {
     val lang = LocalAppLanguage.current
+
+    val periodLabel = if (useCustomRange && customStart != null && customEnd != null) {
+        "${DateUtils.isoToDisplay(customStart)} - ${DateUtils.isoToDisplay(customEnd)}"
+    } else {
+        preset.label(lang)
+    }
+
     val dominant  = stats.maxByOrNull { it.value.maxValue }
     val dominantInfo = dominant?.key?.let { OieIndicator.fromId(it) }
     val dominantStat = dominant?.value
@@ -48,7 +59,7 @@ fun PeriodStatsCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text  = "${AppStrings.get("stats.period_summary", lang)}  •  ${preset.label(lang)}",
+                text  = "${AppStrings.get("stats.period_summary", lang)}  •  $periodLabel",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.65f),
                 fontWeight = FontWeight.SemiBold
