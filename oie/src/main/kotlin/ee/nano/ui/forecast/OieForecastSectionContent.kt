@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -204,7 +206,6 @@ fun OieForecastSectionContent(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ForecastDaySelector(
     selectableDays: List<OieForecastDay>,
@@ -213,24 +214,29 @@ private fun ForecastDaySelector(
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
+    val isLandscape = rememberIsLandscape()
+    val vPad = if (isLandscape) 10.dp else 16.dp
+    val hPad = if (isLandscape) 16.dp else 20.dp
+
     Card(
         modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(horizontal = hPad, vertical = vPad),
+            verticalArrangement = Arrangement.spacedBy(if (isLandscape) 6.dp else 8.dp)
         ) {
             Text(
                 text = AppStrings.get("forecast.trends.selected_day", lang),
-                style = MaterialTheme.typography.titleSmall,
+                style = if (isLandscape) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = forecastDayLabel(selectedDay.date, lang),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                 fontWeight = FontWeight.Bold
             )
             Text(
@@ -242,9 +248,12 @@ private fun ForecastDaySelector(
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
             )
             if (selectableDays.size > 1) {
-                FlowRow(
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     selectableDays.forEach { day ->
                         val selected = day.date == selectedDay.date
