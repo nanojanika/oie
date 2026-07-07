@@ -164,28 +164,6 @@ fun OieSectionContent(
 
     val headerExpanded by syncViewModel.oieHeaderExpanded.collectAsState()
 
-    val effectiveStartIso: String = if (useCustomRange && customStartDate != null) {
-        customStartDate!!
-    } else {
-        val cal = Calendar.getInstance()
-        cal.add(Calendar.DAY_OF_YEAR, -selectedPreset.days)
-        "%04d-%02d-%02d".format(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
-    }
-    val effectiveEndIso: String = if (useCustomRange && customEndDate != null) {
-        customEndDate!!
-    } else {
-        val cal = Calendar.getInstance()
-        "%04d-%02d-%02d".format(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
-    }
-
-    LaunchedEffect(effectiveStartIso, effectiveEndIso) {
-        syncViewModel.setSharedDateRange(effectiveStartIso, effectiveEndIso)
-    }
-
-    LaunchedEffect(selectedStation) {
-        syncViewModel.setSelectedStation(selectedStation)
-    }
-
     LaunchedEffect(selectedContext.station) {
         if (selectedContext.station != selectedStation) {
             viewModel.setStation(selectedContext.station)
@@ -361,7 +339,10 @@ fun OieSectionContent(
                         selectedPreset    = selectedPreset,
                         markedDates       = effectiveMarkedDates,
                         medicationPeriods = if (showMedications) effectiveMedicationPeriods else emptyList(),
-                        station           = selectedStation
+                        station           = selectedStation,
+                        useCustomRange    = useCustomRange,
+                        customStart       = customStartDate,
+                        customEnd         = customEndDate
                     )
                     ActiveTab.HISTORY -> OieHistoryView(
                         measurements      = state.measurements,
@@ -380,7 +361,10 @@ fun CurrentTab(
     selectedPreset:    DateRangePreset,
     markedDates:       Set<String>   = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
-    station:           OieStation = OieStation.DEFAULT
+    station:           OieStation = OieStation.DEFAULT,
+    useCustomRange:    Boolean = false,
+    customStart:       String? = null,
+    customEnd:         String? = null
 ) {
     LazyColumn(
         modifier            = Modifier.fillMaxSize(),
@@ -388,7 +372,15 @@ fun CurrentTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { SeasonBanner(station = station) }
-        item { PeriodStatsCard(stats = state.stats, preset = selectedPreset) }
+        item {
+            PeriodStatsCard(
+                stats = state.stats,
+                preset = selectedPreset,
+                useCustomRange = useCustomRange,
+                customStart = customStart,
+                customEnd = customEnd
+            )
+        }
 
         items(state.sortedIndicatorIds, key = { it }) { indicatorId ->
             val latest = state.measurements

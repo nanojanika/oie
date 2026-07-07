@@ -173,21 +173,15 @@ fun OieForecastSectionContent(
             }
         }
 
-        (state as? OieForecastUiState.Content)?.takeIf { activeTab == ActiveTab.CURRENT }?.let { content ->
-            ForecastDaySelector(
-                selectableDays = content.selectableDays,
-                selectedDay = content.selectedDay,
-                onSelectDay = viewModel::selectDay,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-        }
-
         Box(modifier = Modifier.weight(1f)) {
             when (val currentState = state) {
                 is OieForecastUiState.Loading -> ForecastLoadingContent()
                 is OieForecastUiState.Content -> {
                     if (activeTab == ActiveTab.CURRENT) {
-                        TrendsView(state = currentState)
+                        TrendsView(
+                            state = currentState,
+                            onSelectDay = viewModel::selectDay
+                        )
                     } else {
                         ValuesView(state = currentState)
                     }
@@ -371,7 +365,8 @@ private fun ForecastUnavailableContent(
 
 @Composable
 private fun TrendsView(
-    state: OieForecastUiState.Content
+    state: OieForecastUiState.Content,
+    onSelectDay: (String) -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val snapshot = state.snapshot
@@ -382,6 +377,14 @@ private fun TrendsView(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            ForecastDaySelector(
+                selectableDays = state.selectableDays,
+                selectedDay = state.selectedDay,
+                onSelectDay = onSelectDay
+            )
+        }
+
         if (snapshot.isStale) {
             item { StaleBanner() }
         }
@@ -678,4 +681,3 @@ private fun PartialDataNote(speciesKeys: List<String>) {
 
 private fun speciesNameForKey(speciesKey: String, lang: AppLanguage): String =
     AppStrings.get("forecast.species.${speciesKey.lowercase(Locale.US)}", lang)
-
