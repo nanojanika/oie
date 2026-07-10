@@ -241,6 +241,46 @@ class OieForecastViewModelTest {
     }
 
     @Test
+    fun `trend rows use forecast horizon peaks and sort zero or unavailable species last`() = runBlocking {
+        val today = "2026-07-10"
+        val tomorrow = "2026-07-11"
+        val viewModel = OieForecastViewModel(
+            repository = FakeForecastRepository(
+                snapshot = forecastSnapshot(
+                    days = listOf(
+                        forecastDay(
+                            today,
+                            alderValue = 5.0,
+                            birchValue = 9.0,
+                            grassValue = 0.0,
+                            mugwortValue = null
+                        ),
+                        forecastDay(
+                            tomorrow,
+                            alderValue = 16.0,
+                            birchValue = 7.0,
+                            grassValue = 0.0,
+                            mugwortValue = null
+                        )
+                    )
+                )
+            ),
+            profileRepository = FakeProfileRepository()
+        )
+
+        viewModel.loadLatestForecast()
+
+        val state = viewModel.uiState.value as OieForecastUiState.Content
+        assertEquals(listOf("ALDER", "BIRCH", "GRASS", "HAZEL", "MUGWORT"), state.sortedSpeciesKeys)
+        assertEquals("16.0", state.latestMeasurements["ALDER"]?.value)
+        assertEquals("9.0", state.latestMeasurements["BIRCH"]?.value)
+        assertEquals("0.0", state.latestMeasurements["GRASS"]?.value)
+        assertEquals("0.0", state.latestMeasurements["HAZEL"]?.value)
+        assertEquals(2, state.stats["ALDER"]?.dataPoints?.size)
+        assertEquals(0, state.stats["HAZEL"]?.dataPoints?.size)
+    }
+
+    @Test
     fun `selectDay updates species rows while preserving location`() = runBlocking {
         val today = "2026-07-10"
         val tomorrow = "2026-07-11"
@@ -392,42 +432,42 @@ class OieForecastViewModelTest {
     private fun forecastDay(
         date: String,
         validTo: String = "${date}T23:59:59Z",
-        birchValue: Double = 42.0
+        alderValue: Double? = null,
+        hazelValue: Double? = null,
+        birchValue: Double = 42.0,
+        grassValue: Double? = null,
+        mugwortValue: Double? = null
     ): OieForecastDay = OieForecastDay(
         date = date,
         validFrom = "${date}T00:00:00Z",
         validTo = validTo,
         species = listOf(
-            OieForecastSpecies(
-                speciesKey = "BIRCH",
-                labelEt = "Kask",
-                labelEn = "Birch",
-                value = birchValue,
-                unit = "grains/m3",
-                riskLevel = OieForecastRiskLevel.fromConcentration(birchValue),
-                trend = null,
-                quality = "MODEL_FORECAST",
-                isAvailable = true,
-                disposition = "available",
-                visibility = "visible",
-                forecastLabel = "prognoositud",
-                unavailableReason = null
-            ),
-            OieForecastSpecies(
-                speciesKey = "HAZEL",
-                labelEt = "Sarapuu",
-                labelEn = "Hazel",
-                value = null,
-                unit = null,
-                riskLevel = OieForecastRiskLevel.UNKNOWN,
-                trend = null,
-                quality = "UNKNOWN",
-                isAvailable = false,
-                disposition = "unavailable",
-                visibility = "visible",
-                forecastLabel = "prognoositud",
-                unavailableReason = "source_variable_not_supported"
-            )
+            forecastSpecies("ALDER", "Lepp", "Alder", alderValue),
+            forecastSpecies("HAZEL", "Sarapuu", "Hazel", hazelValue),
+            forecastSpecies("BIRCH", "Kask", "Birch", birchValue),
+            forecastSpecies("GRASS", "Kõrrelised", "Grass", grassValue),
+            forecastSpecies("MUGWORT", "Puju", "Mugwort", mugwortValue)
         )
+    )
+
+    private fun forecastSpecies(
+        key: String,
+        labelEt: String,
+        labelEn: String,
+        value: Double?
+    ): OieForecastSpecies = OieForecastSpecies(
+        speciesKey = key,
+        labelEt = labelEt,
+        labelEn = labelEn,
+        value = value,
+        unit = value?.let { "grains/m3" },
+        riskLevel = OieForecastRiskLevel.fromConcentration(value),
+        trend = null,
+        quality = if (value != null) "MODEL_FORECAST" else "UNKNOWN",
+        isAvailable = value != null,
+        disposition = if (value != null) "available" else "unavailable",
+        visibility = "visible",
+        forecastLabel = "prognoositud",
+        unavailableReason = if (value == null) "source_variable_not_supported" else null
     )
 }
