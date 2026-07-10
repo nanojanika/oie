@@ -114,6 +114,14 @@ object AppStrings {
             AppLanguage.ET to "Kuvatakse ainus saadaval prognoosipäev praegusest allikast. Päeva eraldi valida pole vaja.",
             AppLanguage.EN to "Showing the only available forecast day from the current source. No separate day selection is needed."
         ),
+        "forecast.trends.period_info" to mapOf(
+            AppLanguage.ET to "Prognoos kuvatakse perioodiks {start} - {end}; eraldi päeva valida pole vaja.",
+            AppLanguage.EN to "Forecast is shown for {start} - {end}; no separate day selection is needed."
+        ),
+        "forecast.trends.single_period_info" to mapOf(
+            AppLanguage.ET to "Prognoos kuvatakse kuupäevaks {date}; eraldi päeva valida pole vaja.",
+            AppLanguage.EN to "Forecast is shown for {date}; no separate day selection is needed."
+        ),
         "forecast.unavailable.no_data" to mapOf(AppLanguage.ET to "Kehtivat prognoosi ei leitud.", AppLanguage.EN to "No valid forecast was found."),
         "forecast.unavailable.no_day" to mapOf(AppLanguage.ET to "Valitud päeva prognoos puudub.", AppLanguage.EN to "Forecast for the selected day is missing."),
         "forecast.unavailable.stale" to mapOf(AppLanguage.ET to "Prognoos on kuvamiseks liiga vana.", AppLanguage.EN to "The forecast is too old to display."),

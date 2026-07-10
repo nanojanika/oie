@@ -32,6 +32,8 @@ class AppStringsTest {
             "forecast.preset.4days",
             "forecast.visible_days_info",
             "forecast.visible_day_info",
+            "forecast.trends.period_info",
+            "forecast.trends.single_period_info",
             "forecast.state.unavailable",
             "forecast.partial.title",
             "forecast.location.selector",
