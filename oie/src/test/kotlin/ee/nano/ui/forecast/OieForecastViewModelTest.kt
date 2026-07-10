@@ -124,9 +124,9 @@ class OieForecastViewModelTest {
         val profileRepository = FakeProfileRepository(OieStation.TALLINN)
         val repository = FakeForecastRepository(
             snapshotsByLocation = mapOf(
-                "estonia:tallinn" to forecastSnapshot(date = today, locationId = "estonia:tallinn", locationName = "Tallinn"),
-                "estonia:tartu" to forecastSnapshot(
-                    locationId = "estonia:tartu",
+                "tallinn" to forecastSnapshot(date = today, locationId = "tallinn", locationName = "Tallinn"),
+                "tartu" to forecastSnapshot(
+                    locationId = "tartu",
                     locationName = "Tartu",
                     days = listOf(forecastDay(today), forecastDay(tomorrow))
                 )
@@ -141,7 +141,7 @@ class OieForecastViewModelTest {
         viewModel.loadLatestForecast(OieForecastLocation.TARTU.locationId)
         viewModel.selectDay(tomorrow)
 
-        assertEquals(listOf("estonia:tallinn", "estonia:tartu"), repository.requestedLocationIds)
+        assertEquals(listOf("tallinn", "tartu"), repository.requestedLocationIds)
         assertEquals(0, profileRepository.stationWrites)
         assertEquals(OieStation.TALLINN, profileRepository.getSelectedStation())
     }
@@ -172,8 +172,8 @@ class OieForecastViewModelTest {
         val today = "2026-07-10"
         val repository = FakeForecastRepository(
             snapshotsByLocation = mapOf(
-                "estonia:tallinn" to forecastSnapshot(date = today, locationId = "estonia:tallinn", locationName = "Tallinn"),
-                "estonia:parnu" to forecastSnapshot(date = today, locationId = "estonia:parnu", locationName = "Pärnu")
+                "tallinn" to forecastSnapshot(date = today, locationId = "tallinn", locationName = "Tallinn"),
+                "parnu" to forecastSnapshot(date = today, locationId = "parnu", locationName = "Pärnu")
             )
         )
         val viewModel = OieForecastViewModel(
@@ -184,21 +184,25 @@ class OieForecastViewModelTest {
         viewModel.loadLatestForecast()
         viewModel.loadLatestForecast(OieForecastLocation.PARNU.locationId)
 
-        assertEquals(listOf("estonia:tallinn", "estonia:parnu"), repository.requestedLocationIds)
+        assertEquals(listOf("tallinn", "parnu"), repository.requestedLocationIds)
         assertEquals(OieForecastLocation.PARNU, (viewModel.uiState.value as OieForecastUiState.Content).selectedLocation)
     }
 
     @Test
-    fun `selectable days are sorted and expired days are EXCLUDED if they are in past`() = runBlocking {
+    fun `selectable days include three past days but exclude older days`() = runBlocking {
         val today = "2026-07-10"
         val yesterday = "2026-07-09"
+        val threeDaysAgo = "2026-07-07"
+        val fourDaysAgo = "2026-07-06"
         val tomorrow = "2026-07-11"
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
                     days = listOf(
                         forecastDay(tomorrow),
-                        forecastDay(yesterday, validTo = "${yesterday}T00:00:00Z"),
+                        forecastDay(yesterday),
+                        forecastDay(threeDaysAgo),
+                        forecastDay(fourDaysAgo),
                         forecastDay(today)
                     )
                 )
@@ -210,8 +214,10 @@ class OieForecastViewModelTest {
 
         val state = viewModel.uiState.value as OieForecastUiState.Content
         val dates = state.selectableDays.map { it.date }
-        assertTrue(yesterday !in dates)
-        assertEquals(listOf(today, tomorrow), dates)
+        assertTrue("Yesterday should be included", yesterday in dates)
+        assertTrue("Three days ago should be included", threeDaysAgo in dates)
+        assertTrue("Four days ago should be excluded", fourDaysAgo !in dates)
+        assertEquals(listOf(threeDaysAgo, yesterday, today, tomorrow), dates)
     }
 
     @Test
@@ -348,7 +354,7 @@ class OieForecastViewModelTest {
     }
 
     private fun forecastSnapshot(
-        locationId: String = "estonia:tallinn",
+        locationId: String = "tallinn",
         locationName: String = "Tallinn",
         isStale: Boolean = false,
         date: String = "2026-07-10",

@@ -8,6 +8,7 @@ export const OPEN_METEO_SOURCE_CONFIG = {
   domain: "cams_europe",
   timezone: "Europe/Tallinn",
   forecastDays: 4,
+  pastDays: 3,
   aggregationMethod: "daily_max",
   thresholdVersion: "oie-oie-severity-2026-06",
   expectedUpdateIntervalHours: 24,
@@ -42,7 +43,7 @@ export interface ForecastLocationConfig {
 
 export const MVP_FORECAST_LOCATIONS: ForecastLocationConfig[] = [
   {
-    locationId: "estonia:tallinn",
+    locationId: "tallinn",
     displayName: "Tallinn",
     nameEt: "Tallinn",
     nameEn: "Tallinn",
@@ -53,7 +54,7 @@ export const MVP_FORECAST_LOCATIONS: ForecastLocationConfig[] = [
     sortOrder: 10
   },
   {
-    locationId: "estonia:tartu",
+    locationId: "tartu",
     displayName: "Tartu",
     nameEt: "Tartu",
     nameEn: "Tartu",
@@ -64,7 +65,7 @@ export const MVP_FORECAST_LOCATIONS: ForecastLocationConfig[] = [
     sortOrder: 20
   },
   {
-    locationId: "estonia:parnu",
+    locationId: "parnu",
     displayName: "Pärnu",
     nameEt: "Pärnu",
     nameEn: "Parnu",
@@ -75,7 +76,7 @@ export const MVP_FORECAST_LOCATIONS: ForecastLocationConfig[] = [
     sortOrder: 30
   },
   {
-    locationId: "estonia:johvi",
+    locationId: "johvi",
     displayName: "Jõhvi",
     nameEt: "Jõhvi",
     nameEn: "Johvi",
@@ -86,7 +87,7 @@ export const MVP_FORECAST_LOCATIONS: ForecastLocationConfig[] = [
     sortOrder: 40
   },
   {
-    locationId: "estonia:kuressaare",
+    locationId: "kuressaare",
     displayName: "Kuressaare",
     nameEt: "Kuressaare",
     nameEn: "Kuressaare",
@@ -195,6 +196,7 @@ export function buildOpenMeteoForecastUrl(
   url.searchParams.set("domains", OPEN_METEO_SOURCE_CONFIG.domain);
   url.searchParams.set("timezone", OPEN_METEO_SOURCE_CONFIG.timezone);
   url.searchParams.set("forecast_days", String(OPEN_METEO_SOURCE_CONFIG.forecastDays));
+  url.searchParams.set("past_days", String(OPEN_METEO_SOURCE_CONFIG.pastDays));
 
   return url.toString();
 }

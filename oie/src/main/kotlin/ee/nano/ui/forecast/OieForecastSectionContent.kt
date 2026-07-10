@@ -347,6 +347,13 @@ private fun ForecastUnavailableContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Start
                 )
+                if (isError) {
+                    Text(
+                        text = AppStrings.get("error.troubleshoot", lang),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                }
                 Spacer(Modifier.height(2.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
