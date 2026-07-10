@@ -65,12 +65,12 @@ class SharedContextSourceTest {
 
     @Test
     fun `place and period propagate through shared context`() {
-        val oie = sourceFile("src/main/kotlin/ee/nano/ui/oie/OieSectionContent.kt").readText()
         val analysis = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisDataScreen.kt").readText()
         val forecast = sourceFile("src/main/kotlin/ee/nano/ui/forecast/OieForecastSectionContent.kt").readText()
+        val sharedControls = sourceFile("src/main/kotlin/ee/nano/ui/common/SharedContextExpandedControls.kt").readText()
 
-        assertTrue(oie.contains("syncViewModel.setSharedDateRange(effectiveStartIso, effectiveEndIso)"))
-        assertTrue(oie.contains("syncViewModel.setSelectedStation(selectedStation)"))
+        assertTrue(sharedControls.contains("syncViewModel.setSharedDateRange(start, end, true)"))
+        assertTrue(sharedControls.contains("syncViewModel.setSelectedStation(station)"))
         assertTrue(analysis.contains("LaunchedEffect(selectedContext?.dateRange)"))
         assertTrue(analysis.contains("LaunchedEffect(selectedContext?.station)"))
         assertTrue(forecast.contains("OieForecastLocation.fromStation(selectedContext.station)"))
