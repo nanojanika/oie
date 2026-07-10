@@ -141,9 +141,11 @@ class OieForecastViewModel(
 
     private fun OieForecastSnapshot?.toUiState(location: OieForecastLocation): OieForecastUiState {
         val snapshot = this ?: return OieForecastUiState.Unavailable(location, locations)
+        val today = DateUtils.today()
 
         val selectableDays = snapshot.days
             .asSequence()
+            .filter { it.date >= today }
             .sortedBy { it.date }
             .filter { day ->
                 day.species.any { it.visibility != "hidden" && it.isAvailable }
@@ -152,12 +154,15 @@ class OieForecastViewModel(
             .toList()
 
         if (selectableDays.isEmpty() && snapshot.days.isNotEmpty()) {
-            return OieForecastUiState.Unavailable(location, locations, "forecast.unavailable.no_day")
+            val hasFutureDays = snapshot.days.any { it.date >= today }
+            val reason = if (!hasFutureDays) "forecast.unavailable.stale" else "forecast.unavailable.no_day"
+            return OieForecastUiState.Unavailable(location, locations, reason)
         } else if (selectableDays.isEmpty()) {
             return OieForecastUiState.Unavailable(location, locations, "forecast.unavailable.no_data")
         }
         
         val selectedDay = selectableDays.firstOrNull { it.date == selectedDayDate }
+            ?: selectableDays.firstOrNull { it.date == today }
             ?: selectableDays.firstOrNull()
             ?: return OieForecastUiState.Unavailable(location, locations, "forecast.unavailable.no_day")
 

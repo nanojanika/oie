@@ -42,7 +42,7 @@ export interface ForecastLocationConfig {
 
 export const MVP_FORECAST_LOCATIONS: ForecastLocationConfig[] = [
   {
-    locationId: "tallinn",
+    locationId: "estonia:tallinn",
     displayName: "Tallinn",
     nameEt: "Tallinn",
     nameEn: "Tallinn",
@@ -53,7 +53,7 @@ export const MVP_FORECAST_LOCATIONS: ForecastLocationConfig[] = [
     sortOrder: 10
   },
   {
-    locationId: "tartu",
+    locationId: "estonia:tartu",
     displayName: "Tartu",
     nameEt: "Tartu",
     nameEn: "Tartu",
@@ -64,7 +64,7 @@ export const MVP_FORECAST_LOCATIONS: ForecastLocationConfig[] = [
     sortOrder: 20
   },
   {
-    locationId: "parnu",
+    locationId: "estonia:parnu",
     displayName: "Pärnu",
     nameEt: "Pärnu",
     nameEn: "Parnu",
@@ -75,7 +75,7 @@ export const MVP_FORECAST_LOCATIONS: ForecastLocationConfig[] = [
     sortOrder: 30
   },
   {
-    locationId: "johvi",
+    locationId: "estonia:johvi",
     displayName: "Jõhvi",
     nameEt: "Jõhvi",
     nameEn: "Johvi",
@@ -86,7 +86,7 @@ export const MVP_FORECAST_LOCATIONS: ForecastLocationConfig[] = [
     sortOrder: 40
   },
   {
-    locationId: "kuressaare",
+    locationId: "estonia:kuressaare",
     displayName: "Kuressaare",
     nameEt: "Kuressaare",
     nameEn: "Kuressaare",

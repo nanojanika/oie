@@ -20,8 +20,9 @@ class OieForecastViewModelTest {
 
     @Test
     fun `loadLatestForecast emits content for valid snapshot`() = runBlocking {
+        val today = "2026-07-10"
         val viewModel = OieForecastViewModel(
-            repository = FakeForecastRepository(snapshot = forecastSnapshot()),
+            repository = FakeForecastRepository(snapshot = forecastSnapshot(date = today)),
             profileRepository = FakeProfileRepository(OieStation.TARTU)
         )
 
@@ -31,7 +32,7 @@ class OieForecastViewModelTest {
         assertTrue(state is OieForecastUiState.Content)
         state as OieForecastUiState.Content
         assertEquals(OieForecastLocation.TARTU, state.selectedLocation)
-        assertEquals("2026-06-21", state.selectedDay.date)
+        assertEquals(today, state.selectedDay.date)
         assertEquals(listOf("ALDER", "HAZEL", "GRASS", "MUGWORT"), state.partialSpeciesKeys)
     }
 
@@ -49,11 +50,13 @@ class OieForecastViewModelTest {
 
     @Test
     fun `stale forecast remains content when days are available`() = runBlocking {
+        val today = "2026-07-10"
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
+                    date = today,
                     isStale = true,
-                    dayValidTo = "2026-06-21T00:00:00Z"
+                    dayValidTo = "${today}T00:00:00Z"
                 )
             ),
             profileRepository = FakeProfileRepository()
@@ -67,11 +70,13 @@ class OieForecastViewModelTest {
 
     @Test
     fun `hard expired forecast still emits content if days available`() = runBlocking {
+        val today = "2026-07-10"
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
-                    hardExpiresAt = "2026-06-23T09:00:00Z",
-                    dayValidTo = "2026-06-25T00:00:00Z"
+                    date = today,
+                    hardExpiresAt = "2026-07-23T09:00:00Z",
+                    dayValidTo = "2026-07-25T00:00:00Z"
                 )
             ),
             profileRepository = FakeProfileRepository()
@@ -97,7 +102,8 @@ class OieForecastViewModelTest {
 
     @Test
     fun `forecast load calls forecast repository only`() = runBlocking {
-        val repository = FakeForecastRepository(snapshot = forecastSnapshot())
+        val today = "2026-07-10"
+        val repository = FakeForecastRepository(snapshot = forecastSnapshot(date = today))
         val profileRepository = FakeProfileRepository()
         val viewModel = OieForecastViewModel(
             repository = repository,
@@ -113,14 +119,16 @@ class OieForecastViewModelTest {
 
     @Test
     fun `forecast location and day changes do not write measured station preferences`() = runBlocking {
+        val today = "2026-07-10"
+        val tomorrow = "2026-07-11"
         val profileRepository = FakeProfileRepository(OieStation.TALLINN)
         val repository = FakeForecastRepository(
             snapshotsByLocation = mapOf(
-                "tallinn" to forecastSnapshot(locationId = "tallinn", locationName = "Tallinn"),
-                "tartu" to forecastSnapshot(
-                    locationId = "tartu",
+                "estonia:tallinn" to forecastSnapshot(date = today, locationId = "estonia:tallinn", locationName = "Tallinn"),
+                "estonia:tartu" to forecastSnapshot(
+                    locationId = "estonia:tartu",
                     locationName = "Tartu",
-                    days = listOf(forecastDay("2026-06-21"), forecastDay("2026-06-22"))
+                    days = listOf(forecastDay(today), forecastDay(tomorrow))
                 )
             )
         )
@@ -131,20 +139,22 @@ class OieForecastViewModelTest {
 
         viewModel.loadLatestForecast()
         viewModel.loadLatestForecast(OieForecastLocation.TARTU.locationId)
-        viewModel.selectDay("2026-06-22")
+        viewModel.selectDay(tomorrow)
 
-        assertEquals(listOf("tallinn", "tartu"), repository.requestedLocationIds)
+        assertEquals(listOf("estonia:tallinn", "estonia:tartu"), repository.requestedLocationIds)
         assertEquals(0, profileRepository.stationWrites)
         assertEquals(OieStation.TALLINN, profileRepository.getSelectedStation())
     }
 
     @Test
     fun `stale forecast inside display window remains content with stale metadata`() = runBlocking {
+        val today = "2026-07-10"
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
+                    date = today,
                     isStale = true,
-                    dayValidTo = "2026-06-22T00:00:00Z"
+                    dayValidTo = "${today}T00:00:00Z"
                 )
             ),
             profileRepository = FakeProfileRepository()
@@ -159,10 +169,11 @@ class OieForecastViewModelTest {
 
     @Test
     fun `loadLatestForecast reads canonical forecast location id`() = runBlocking {
+        val today = "2026-07-10"
         val repository = FakeForecastRepository(
             snapshotsByLocation = mapOf(
-                "tallinn" to forecastSnapshot(locationId = "tallinn", locationName = "Tallinn"),
-                "parnu" to forecastSnapshot(locationId = "parnu", locationName = "Pärnu")
+                "estonia:tallinn" to forecastSnapshot(date = today, locationId = "estonia:tallinn", locationName = "Tallinn"),
+                "estonia:parnu" to forecastSnapshot(date = today, locationId = "estonia:parnu", locationName = "Pärnu")
             )
         )
         val viewModel = OieForecastViewModel(
@@ -173,23 +184,22 @@ class OieForecastViewModelTest {
         viewModel.loadLatestForecast()
         viewModel.loadLatestForecast(OieForecastLocation.PARNU.locationId)
 
-        assertEquals(listOf("tallinn", "parnu"), repository.requestedLocationIds)
+        assertEquals(listOf("estonia:tallinn", "estonia:parnu"), repository.requestedLocationIds)
         assertEquals(OieForecastLocation.PARNU, (viewModel.uiState.value as OieForecastUiState.Content).selectedLocation)
     }
 
     @Test
-    fun `selectable days are sorted and expired days are NOT excluded if they are in snapshot`() = runBlocking {
+    fun `selectable days are sorted and expired days are EXCLUDED if they are in past`() = runBlocking {
+        val today = "2026-07-10"
+        val yesterday = "2026-07-09"
+        val tomorrow = "2026-07-11"
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
                     days = listOf(
-                        forecastDay("2026-06-27"),
-                        forecastDay("2026-06-21", validTo = "2026-06-21T00:00:00Z"),
-                        forecastDay("2026-06-22"),
-                        forecastDay("2026-06-23"),
-                        forecastDay("2026-06-24"),
-                        forecastDay("2026-06-25"),
-                        forecastDay("2026-06-26")
+                        forecastDay(tomorrow),
+                        forecastDay(yesterday, validTo = "${yesterday}T00:00:00Z"),
+                        forecastDay(today)
                     )
                 )
             ),
@@ -199,16 +209,16 @@ class OieForecastViewModelTest {
         viewModel.loadLatestForecast()
 
         val state = viewModel.uiState.value as OieForecastUiState.Content
-        assertEquals(
-            listOf("2026-06-21", "2026-06-22", "2026-06-23", "2026-06-24", "2026-06-25", "2026-06-26", "2026-06-27"),
-            state.selectableDays.map { it.date }
-        )
+        val dates = state.selectableDays.map { it.date }
+        assertTrue(yesterday !in dates)
+        assertEquals(listOf(today, tomorrow), dates)
     }
 
     @Test
     fun `selectable days include full fifteen day forecast horizon`() = runBlocking {
+        val today = "2026-07-10"
         val forecastDates = (0..15).map { offset ->
-            LocalDate.parse("2026-06-21").plusDays(offset.toLong()).toString()
+            LocalDate.parse(today).plusDays(offset.toLong()).toString()
         }
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(
@@ -226,12 +236,14 @@ class OieForecastViewModelTest {
 
     @Test
     fun `selectDay updates species rows while preserving location`() = runBlocking {
+        val today = "2026-07-10"
+        val tomorrow = "2026-07-11"
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
                     days = listOf(
-                        forecastDay("2026-06-21", birchValue = 12.0),
-                        forecastDay("2026-06-22", birchValue = 65.0)
+                        forecastDay(today, birchValue = 12.0),
+                        forecastDay(tomorrow, birchValue = 65.0)
                     )
                 )
             ),
@@ -239,19 +251,20 @@ class OieForecastViewModelTest {
         )
 
         viewModel.loadLatestForecast()
-        viewModel.selectDay("2026-06-22")
+        viewModel.selectDay(tomorrow)
 
         val state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals(OieForecastLocation.JOHVI, state.selectedLocation)
-        assertEquals("2026-06-22", state.selectedDay.date)
+        assertEquals(tomorrow, state.selectedDay.date)
         assertEquals(OieForecastRiskLevel.HIGH, state.selectedDay.species.first { it.speciesKey == "BIRCH" }.riskLevel)
         assertEquals("65.0", state.latestMeasurements["BIRCH"]?.value)
     }
 
     @Test
     fun `species detail open close preserves selected location and day`() = runBlocking {
+        val today = "2026-07-10"
         val viewModel = OieForecastViewModel(
-            repository = FakeForecastRepository(snapshot = forecastSnapshot()),
+            repository = FakeForecastRepository(snapshot = forecastSnapshot(date = today)),
             profileRepository = FakeProfileRepository(OieStation.KURESSAARE)
         )
 
@@ -260,24 +273,27 @@ class OieForecastViewModelTest {
         var state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals("BIRCH", state.selectedSpeciesDetail?.speciesKey)
         assertEquals(OieForecastLocation.KURESSAARE, state.selectedLocation)
-        assertEquals("2026-06-21", state.selectedDay.date)
+        assertEquals(today, state.selectedDay.date)
 
         viewModel.closeSpeciesDetail()
         state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals(null, state.selectedSpeciesDetail)
         assertEquals(OieForecastLocation.KURESSAARE, state.selectedLocation)
-        assertEquals("2026-06-21", state.selectedDay.date)
+        assertEquals(today, state.selectedDay.date)
     }
 
     @Test
     fun `setDateRange is ignored if it would filter out all days`() = runBlocking {
+        val today = "2026-07-10"
+        val tomorrow = "2026-07-11"
+        val dayAfter = "2026-07-12"
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
                     days = listOf(
-                        forecastDay("2026-06-21"),
-                        forecastDay("2026-06-22"),
-                        forecastDay("2026-06-23")
+                        forecastDay(today),
+                        forecastDay(tomorrow),
+                        forecastDay(dayAfter)
                     )
                 )
             ),
@@ -288,7 +304,7 @@ class OieForecastViewModelTest {
         var state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals(3, state.selectableDays.size)
 
-        viewModel.setDateRange("2026-06-22", "2026-06-22")
+        viewModel.setDateRange(tomorrow, tomorrow)
         state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals(3, state.selectableDays.size) 
     }
@@ -332,25 +348,26 @@ class OieForecastViewModelTest {
     }
 
     private fun forecastSnapshot(
-        locationId: String = "tallinn",
+        locationId: String = "estonia:tallinn",
         locationName: String = "Tallinn",
         isStale: Boolean = false,
-        dayValidTo: String = "2026-06-22T00:00:00Z",
-        hardExpiresAt: String = "2026-06-23T08:00:00Z",
-        days: List<OieForecastDay> = listOf(forecastDay("2026-06-21", validTo = dayValidTo))
+        date: String = "2026-07-10",
+        dayValidTo: String = "${date}T23:59:59Z",
+        hardExpiresAt: String = "2026-07-23T08:00:00Z",
+        days: List<OieForecastDay> = listOf(forecastDay(date, validTo = dayValidTo))
     ): OieForecastSnapshot = OieForecastSnapshot(
         locationId = locationId,
         locationName = locationName,
         source = "Open-Meteo/CAMS",
-        runId = "forecast-20260621T0900",
-        modelRunAt = "2026-06-21T08:00:00Z",
-        generatedAt = "2026-06-21T08:00:00Z",
-        updatedAt = "2026-06-21T08:00:00Z",
-        expectedNextUpdateAt = "2026-06-22T08:00:00Z",
-        staleAfter = "2026-06-22T14:00:00Z",
+        runId = "forecast-20260710T0900",
+        modelRunAt = "${date}T08:00:00Z",
+        generatedAt = "${date}T08:00:00Z",
+        updatedAt = "${date}T08:00:00Z",
+        expectedNextUpdateAt = "2026-07-11T08:00:00Z",
+        staleAfter = "2026-07-11T14:00:00Z",
         hardExpiresAt = hardExpiresAt,
-        validFrom = "2026-06-21T00:00:00Z",
-        validTo = "2026-06-23T00:00:00Z",
+        validFrom = "${date}T00:00:00Z",
+        validTo = "2026-07-12T00:00:00Z",
         isStale = isStale,
         staleReason = if (isStale) "SOURCE_DELAYED" else null,
         aggregationMethod = "daily_max",
