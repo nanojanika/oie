@@ -10,72 +10,81 @@ import ee.nano.domain.model.SymptomMark
 class FetchAnalysisDataUseCase(private val dao: DiaryDao) {
 
     data class Input(
-        val startDate:              String,
-        val endDate:                String,
-        val showOwnLocal:           Boolean,
-        val externalSymptomMarks:   List<SymptomMark>,
-        val externalDiaryEntries:   List<DiaryEntry>,
-        val ownRemoteSymptomMarks:  List<SymptomMark>,
-        val ownRemoteMedEntries:    List<MedicationEntry>,
-        val ownRemoteMedRecords:    List<MedicationRecord>,
-        val externalMedEntries:     List<MedicationEntry>,
-        val externalMedRecords:     List<MedicationRecord>
+        val startDate: String,
+        val endDate: String,
+        val showOwnLocal: Boolean,
+        val externalSymptomMarks: List<SymptomMark>,
+        val externalDiaryEntries: List<DiaryEntry>,
+        val ownRemoteSymptomMarks: List<SymptomMark>,
+        val ownRemoteMedEntries: List<MedicationEntry>,
+        val ownRemoteMedRecords: List<MedicationRecord>,
+        val externalMedEntries: List<MedicationEntry>,
+        val externalMedRecords: List<MedicationRecord>
     )
 
     data class Output(
-        val allSymptomDates:    Set<String>,
-        val severityByDate:     Map<String, Int>,
-        val medicationPeriods:  List<MedicationPeriodDisplay>
+        val allSymptomDates: Set<String>,
+        val severityByDate: Map<String, Int>,
+        val medicationPeriods: List<MedicationPeriodDisplay>
     )
 
     private val mergeMedicationData = MergeMedicationDataUseCase()
 
     suspend operator fun invoke(input: Input): Output {
-        val ownMarkedDates: Set<String> = if (input.showOwnLocal) try {
+        val markedDates = localSetOrEmpty(input.showOwnLocal) {
             dao.getMarkedDatesInRange(input.startDate, input.endDate).toSet()
-        } catch (_: Exception) { emptySet() } else emptySet()
+        } + input.externalSymptomMarks.datesWithin(input) +
+            input.ownRemoteSymptomMarks.datesWithin(input)
 
-        val childMarkDates = input.externalSymptomMarks
-            .filter { it.date in input.startDate..input.endDate }
-            .map { it.date }.toSet()
-        val ownRemoteMarkDates = input.ownRemoteSymptomMarks
-            .filter { it.date in input.startDate..input.endDate }
-            .map { it.date }.toSet()
-        val markedDates = ownMarkedDates + childMarkDates + ownRemoteMarkDates
-
-        val ownDiaryEntries: List<DiaryEntry> = if (input.showOwnLocal) try {
+        val diaryEntries = localListOrEmpty(input.showOwnLocal) {
             dao.getEntriesInRange(input.startDate, input.endDate)
-        } catch (_: Exception) { emptyList() } else emptyList()
+        } + input.externalDiaryEntries.filter { it.date.isWithin(input) }
 
-        val childDiaryEntries = input.externalDiaryEntries
-            .filter { it.date in input.startDate..input.endDate }
-        val diaryEntries = ownDiaryEntries + childDiaryEntries
-        val severityByDate: Map<String, Int> = diaryEntries
+        val severityByDate = diaryEntries
             .groupBy { it.date }
             .mapValues { (_, entries) -> entries.maxOf { it.overallSeverity } }
 
-        val allSymptomDates = markedDates + severityByDate.keys
-
-        val localMedEntries = if (input.showOwnLocal) try {
+        val localMedEntries = localListOrEmpty(input.showOwnLocal) {
             dao.getMedicationEntriesInRange(input.startDate, input.endDate)
-        } catch (_: Exception) { emptyList() } else emptyList()
-        val localMedRecords = if (input.showOwnLocal) try {
+        }
+        val localMedRecords = localOrEmpty(input.showOwnLocal, emptyMap()) {
             dao.getAllMedicationsOnce().associateBy { it.id }
-        } catch (_: Exception) { emptyMap() } else emptyMap()
+        }
 
         val mergedOutput = mergeMedicationData(
             MergeMedicationDataUseCase.Input(
-                startDate        = input.startDate,
-                endDate          = input.endDate,
-                localEntries     = localMedEntries,
-                localRecords     = localMedRecords,
+                startDate = input.startDate,
+                endDate = input.endDate,
+                localEntries = localMedEntries,
+                localRecords = localMedRecords,
                 ownRemoteEntries = input.ownRemoteMedEntries,
                 ownRemoteRecords = input.ownRemoteMedRecords,
-                externalEntries  = input.externalMedEntries,
-                externalRecords  = input.externalMedRecords
+                externalEntries = input.externalMedEntries,
+                externalRecords = input.externalMedRecords
             )
         )
 
-        return Output(allSymptomDates, severityByDate, mergedOutput.periods)
+        return Output(markedDates + severityByDate.keys, severityByDate, mergedOutput.periods)
     }
+
+    private suspend fun <T> localOrEmpty(
+        enabled: Boolean,
+        fallback: T,
+        load: suspend () -> T
+    ): T = if (!enabled) fallback else runCatching { load() }.getOrElse { fallback }
+
+    private suspend fun <T> localListOrEmpty(
+        enabled: Boolean,
+        load: suspend () -> Collection<T>
+    ): List<T> = localOrEmpty(enabled, emptyList<T>(), load).toList()
+
+    private suspend fun <T> localSetOrEmpty(
+        enabled: Boolean,
+        load: suspend () -> Set<T>
+    ): Set<T> = localOrEmpty(enabled, emptySet(), load)
+
+    private fun List<SymptomMark>.datesWithin(input: Input): Set<String> =
+        filter { it.date.isWithin(input) }.map { it.date }.toSet()
+
+    private fun String.isWithin(input: Input): Boolean = this in input.startDate..input.endDate
 }

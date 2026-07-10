@@ -8,31 +8,32 @@ import ee.nano.domain.model.DiarySymptom
 class DiaryUnitOfWork(private val dao: DiaryDao) {
 
     suspend fun saveOrUpdateEntry(
-        dateStr:          String,
-        existingEntry:    DiaryEntry?,
-        newEntry:         DiaryEntry,
+        existingEntry: DiaryEntry?,
+        newEntry: DiaryEntry,
         selectedSymptoms: Map<Long, Int>,
-        allergens:        List<AllergenEntry>
+        allergens: List<AllergenEntry>
     ): Long {
-        val entryId: Long
-        if (existingEntry != null) {
-            dao.updateEntry(newEntry)
-            entryId = existingEntry.id
-            dao.deleteDiarySymptomsByEntry(entryId)
-            dao.deleteAllergensByEntry(entryId)
-        } else {
-            entryId = dao.insertEntry(newEntry)
-        }
-        selectedSymptoms.forEach { (sid, sev) ->
-            dao.insertDiarySymptom(DiarySymptom(entryId, sid, sev))
-        }
-        allergens.forEach { a ->
-            dao.insertAllergen(a.copy(diaryEntryId = entryId, id = 0))
-        }
+        val entryId = existingEntry.replaceWith(newEntry) ?: dao.insertEntry(newEntry)
+        selectedSymptoms.saveFor(entryId)
+        allergens.saveFor(entryId)
         return entryId
     }
 
-    suspend fun deleteEntryWithRelations(entry: DiaryEntry) {
-        dao.deleteEntry(entry)
+    suspend fun deleteEntryWithRelations(entry: DiaryEntry) = dao.deleteEntry(entry)
+
+    private suspend fun DiaryEntry?.replaceWith(newEntry: DiaryEntry): Long? {
+        val entry = this ?: return null
+        dao.updateEntry(newEntry)
+        dao.deleteDiarySymptomsByEntry(entry.id)
+        dao.deleteAllergensByEntry(entry.id)
+        return entry.id
+    }
+
+    private suspend fun Map<Long, Int>.saveFor(entryId: Long) = forEach { (symptomId, severity) ->
+        dao.insertDiarySymptom(DiarySymptom(entryId, symptomId, severity))
+    }
+
+    private suspend fun List<AllergenEntry>.saveFor(entryId: Long) = forEach { allergen ->
+        dao.insertAllergen(allergen.copy(diaryEntryId = entryId, id = 0))
     }
 }

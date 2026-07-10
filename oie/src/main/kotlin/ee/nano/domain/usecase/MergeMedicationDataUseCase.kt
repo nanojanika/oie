@@ -8,61 +8,68 @@ import ee.nano.domain.model.MedicationRecord
 class MergeMedicationDataUseCase {
 
     data class Input(
-        val startDate:              String,
-        val endDate:                String,
-        val localEntries:           List<MedicationEntry>,
-        val localRecords:           Map<Long, MedicationRecord>,
-        val ownRemoteEntries:       List<MedicationEntry>,
-        val ownRemoteRecords:       List<MedicationRecord>,
-        val externalEntries:        List<MedicationEntry>,
-        val externalRecords:        List<MedicationRecord>
+        val startDate: String,
+        val endDate: String,
+        val localEntries: List<MedicationEntry>,
+        val localRecords: Map<Long, MedicationRecord>,
+        val ownRemoteEntries: List<MedicationEntry>,
+        val ownRemoteRecords: List<MedicationRecord>,
+        val externalEntries: List<MedicationEntry>,
+        val externalRecords: List<MedicationRecord>
     )
 
     data class Output(
         val mergedEntries: List<MedicationEntry>,
         val mergedRecords: Map<Long, MedicationRecord>,
-        val periods:       List<MedicationPeriodDisplay>
+        val periods: List<MedicationPeriodDisplay>
     )
 
     operator fun invoke(input: Input): Output {
-        val localEntryIds    = input.localEntries.map { it.id }.toSet()
-        val localRecordIds   = input.localRecords.keys
-        val localRecordNames = input.localRecords.values.map { it.name }.toSet()
-
         val extraRemoteEntries = input.ownRemoteEntries
-            .filter { it.id !in localEntryIds &&
-                it.startDate <= input.endDate &&
-                (it.endDate == null || it.endDate >= input.startDate) }
-        val extraRemoteRecords = input.ownRemoteRecords
-            .filter { it.id !in localRecordIds && it.name !in localRecordNames }
-            .associateBy { it.id }
-
-        val allKnownEntryIds    = localEntryIds + extraRemoteEntries.map { it.id }
-        val allKnownRecordIds   = localRecordIds + extraRemoteRecords.keys
-        val allKnownRecordNames = localRecordNames + extraRemoteRecords.values.map { it.name }
+            .missingFrom(input.localEntries.ids())
+            .overlapping(input)
+        val extraRemoteRecords = input.ownRemoteRecords.recordsMissingFrom(input.localRecords)
 
         val extraExternalEntries = input.externalEntries
-            .filter { it.id !in allKnownEntryIds &&
-                it.startDate <= input.endDate &&
-                (it.endDate == null || it.endDate >= input.startDate) }
+            .missingFrom(input.localEntries.ids() + extraRemoteEntries.ids())
+            .overlapping(input)
         val extraExternalRecords = input.externalRecords
-            .filter { it.id !in allKnownRecordIds }
-            .associateBy { it.id }
+            .recordsMissingFrom(input.localRecords + extraRemoteRecords, matchNames = false)
 
         val mergedEntries = input.localEntries + extraRemoteEntries + extraExternalEntries
         val mergedRecords = input.localRecords + extraRemoteRecords + extraExternalRecords
 
-        val periods = mergedEntries.mapNotNull { entry ->
-            val record = mergedRecords[entry.medicationId] ?: return@mapNotNull null
-            MedicationPeriodDisplay(
-                medicationName = record.name,
-                category       = record.category,
-                startDate      = entry.startDate,
-                endDate        = entry.endDate,
-                status         = entry.status
-            )
-        }
+        return Output(mergedEntries, mergedRecords, mergedEntries.toPeriods(mergedRecords))
+    }
 
-        return Output(mergedEntries, mergedRecords, periods)
+    private fun List<MedicationEntry>.ids(): Set<Long> = map { it.id }.toSet()
+
+    private fun List<MedicationEntry>.missingFrom(knownIds: Set<Long>): List<MedicationEntry> =
+        filter { it.id !in knownIds }
+
+    private fun List<MedicationEntry>.overlapping(input: Input): List<MedicationEntry> =
+        filter { it.startDate <= input.endDate && (it.endDate == null || it.endDate >= input.startDate) }
+
+    private fun List<MedicationRecord>.recordsMissingFrom(
+        knownRecords: Map<Long, MedicationRecord>,
+        matchNames: Boolean = true
+    ): Map<Long, MedicationRecord> {
+        val knownIds = knownRecords.keys
+        val knownNames = knownRecords.values.map { it.name }.toSet()
+        return filter { it.id !in knownIds && (!matchNames || it.name !in knownNames) }
+            .associateBy { it.id }
+    }
+
+    private fun List<MedicationEntry>.toPeriods(
+        records: Map<Long, MedicationRecord>
+    ): List<MedicationPeriodDisplay> = mapNotNull { entry ->
+        val record = records[entry.medicationId] ?: return@mapNotNull null
+        MedicationPeriodDisplay(
+            medicationName = record.name,
+            category = record.category,
+            startDate = entry.startDate,
+            endDate = entry.endDate,
+            status = entry.status
+        )
     }
 }
