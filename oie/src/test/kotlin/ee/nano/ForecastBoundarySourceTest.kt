@@ -47,7 +47,8 @@ class ForecastBoundarySourceTest {
         assertFalse(forecastBlock.contains("täpsus", ignoreCase = true))
         assertFalse(forecastBlock.contains("usaldus", ignoreCase = true))
         assertFalse(forecastBlock.contains("%"))
-        assertTrue(forecastBlock.contains("SILAM model forecast, not measured oie data."))
+        assertFalse(forecastBlock.contains("SILAM model forecast, not measured oie data."))
+        assertTrue(forecastBlock.contains("Last measured data for SILAM model forecast:"))
     }
 
     private fun File.sourceFiles(): List<File> =
