@@ -198,7 +198,7 @@ object AppStrings {
 
         "preset.7days"  to mapOf(AppLanguage.ET to "7 päeva",  AppLanguage.EN to "7 days"),
         "preset.30days" to mapOf(AppLanguage.ET to "30 päeva", AppLanguage.EN to "30 days"),
-        "preset.season" to mapOf(AppLanguage.ET to "Hooaeg",   AppLanguage.EN to "Season"),
+        "preset.season" to mapOf(AppLanguage.ET to "3 kuud",    AppLanguage.EN to "3 months"),
 
         "severity.none"     to mapOf(AppLanguage.ET to "Ei tuvastatud", AppLanguage.EN to "Not detected"),
         "severity.low"      to mapOf(AppLanguage.ET to "Madal",         AppLanguage.EN to "Low"),
@@ -344,8 +344,8 @@ object AppStrings {
         "settings.generate_code"     to mapOf(AppLanguage.ET to "Genereeri jagamiskood", AppLanguage.EN to "Generate sharing code"),
         "settings.share_code_btn"    to mapOf(AppLanguage.ET to "Jaga koodi vanemaga",   AppLanguage.EN to "Share code with parent"),
         "settings.default_view"      to mapOf(AppLanguage.ET to "Vaikimisi vaade",       AppLanguage.EN to "Default view"),
-        "settings.default_symptom"   to mapOf(AppLanguage.ET to "Sümptom",               AppLanguage.EN to "Symptom"),
-        "settings.default_allergy"   to mapOf(AppLanguage.ET to "Allergia",              AppLanguage.EN to "Allergy"),
+        "settings.default_symptom"   to mapOf(AppLanguage.ET to "Enesetunde päevik",     AppLanguage.EN to "Well-being diary"),
+        "settings.default_allergy"   to mapOf(AppLanguage.ET to "Allergia päevik",       AppLanguage.EN to "Allergy diary"),
         "settings.default_oie"    to mapOf(AppLanguage.ET to "Õietolm",               AppLanguage.EN to "Oie"),
         "settings.my_children"       to mapOf(AppLanguage.ET to "Minu lapsed",           AppLanguage.EN to "My children"),
         "settings.add_child"         to mapOf(AppLanguage.ET to "Lisa laps",             AppLanguage.EN to "Add child"),
