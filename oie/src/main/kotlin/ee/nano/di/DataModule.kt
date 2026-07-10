@@ -33,23 +33,17 @@ val dataModule = module {
     }
 
     single {
-        val json = Json { ignoreUnknownKeys = true }
-        Retrofit.Builder()
-            .baseUrl("https://www.ohuseire.ee/")
-            .client(get())
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-            .build()
-            .create(OieApiService::class.java)
+        retrofitService<OieApiService>(
+            baseUrl = "https://www.ohuseire.ee/",
+            client = get()
+        )
     }
 
     single(named("openMeteo")) {
-        val json = Json { ignoreUnknownKeys = true }
-        Retrofit.Builder()
-            .baseUrl("https://air-quality-api.open-meteo.com/")
-            .client(get())
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-            .build()
-            .create(OieForecastApiService::class.java)
+        retrofitService<OieForecastApiService>(
+            baseUrl = "https://air-quality-api.open-meteo.com/",
+            client = get()
+        )
     }
 
     single { OpenMeteoRemoteDataSource(get(named("openMeteo"))) }
@@ -62,4 +56,14 @@ val dataModule = module {
             null
         }
     }
+}
+
+private inline fun <reified T> retrofitService(baseUrl: String, client: OkHttpClient): T {
+    val json = Json { ignoreUnknownKeys = true }
+    return Retrofit.Builder()
+        .baseUrl(baseUrl)
+        .client(client)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(T::class.java)
 }
