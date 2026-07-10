@@ -288,10 +288,11 @@ private fun TrendsView(
             item { StaleBanner() }
         }
 
-        snapshot.modelRunAt?.let { modelRun ->
-            item {
-                BasisBanner(modelRun = modelRun)
-            }
+        item {
+            BasisBanner(
+                modelRun = snapshot.modelRunAt,
+                days = state.selectableDays
+            )
         }
 
         items(state.sortedSpeciesKeys) { key ->
@@ -484,9 +485,13 @@ private fun ForecastIndicatorChip(species: ee.nano.domain.model.OieForecastSpeci
 }
 
 @Composable
-private fun BasisBanner(modelRun: String) {
+private fun BasisBanner(
+    modelRun: String?,
+    days: List<OieForecastDay>
+) {
     val lang = LocalAppLanguage.current
-    val formatted = DateUtils.formatIsoInstantToLocalDisplay(modelRun, lang) ?: modelRun
+    val formatted = modelRun?.let(::formatForecastDate)
+    val periodText = forecastPeriodText(days, lang)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -504,12 +509,45 @@ private fun BasisBanner(modelRun: String) {
                 modifier = Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
-            Text(
-                text = "${AppStrings.get("forecast.source.modelForecast", lang)} (${AppStrings.get("forecast.card.updated", lang)}$formatted)",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                val sourceText = AppStrings.get("forecast.source.modelForecast", lang)
+                Text(
+                    text = if (formatted != null) {
+                        "$sourceText ${AppStrings.get("forecast.card.updated", lang)}$formatted"
+                    } else {
+                        sourceText
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.84f)
+                )
+                periodText?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                    )
+                }
+            }
         }
+    }
+}
+
+private fun formatForecastDate(isoOrInstant: String): String {
+    val date = isoOrInstant.take(10)
+    return if (date.length == 10) DateUtils.isoToDisplay(date) else isoOrInstant
+}
+
+private fun forecastPeriodText(days: List<OieForecastDay>, lang: AppLanguage): String? {
+    val sortedDays = days.map { it.date }.sorted()
+    val start = sortedDays.firstOrNull() ?: return null
+    val end = sortedDays.last()
+    return if (start == end) {
+        AppStrings.get("forecast.trends.single_period_info", lang)
+            .replace("{date}", DateUtils.isoToDisplay(start))
+    } else {
+        AppStrings.get("forecast.trends.period_info", lang)
+            .replace("{start}", DateUtils.isoToDisplay(start))
+            .replace("{end}", DateUtils.isoToDisplay(end))
     }
 }
 
