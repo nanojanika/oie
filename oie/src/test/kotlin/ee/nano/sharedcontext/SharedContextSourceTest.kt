@@ -57,8 +57,8 @@ class SharedContextSourceTest {
         assertTrue(diary.contains("SharedContextSummary("))
         assertTrue(forecast.contains("CompactSharedContextSummary("))
         assertTrue(forecast.contains("showPeriod = false"))
-        assertTrue(forecast.contains("ForecastDaySelector("))
-        assertTrue(forecast.contains("onSelectDay = viewModel::selectDay"))
+        assertFalse(forecast.contains("ForecastDaySelector("))
+        assertFalse(forecast.contains("onSelectDay = viewModel::selectDay"))
         assertFalse(oie.contains("context.edit"))
         assertFalse(analysis.contains("context.edit"))
     }

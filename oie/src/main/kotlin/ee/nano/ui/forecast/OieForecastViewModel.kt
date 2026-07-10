@@ -104,10 +104,16 @@ class OieForecastViewModel(
         val content = uiState.value as? OieForecastUiState.Content ?: return
         val day = content.selectableDays.firstOrNull { it.date == date } ?: return
         selectedDayDate = day.date
+        val trendMeasurements = computeTrendMeasurements(
+            content.stats,
+            content.selectedLocation.mappedStationId,
+            content.snapshot.modelRunAt
+        )
         _uiState.value = content.copy(
             selectedDay = day,
             partialSpeciesKeys = partialSpeciesKeys(day, content.snapshot),
-            latestMeasurements = computeLatestMeasurements(day, content.selectedLocation.mappedStationId, content.snapshot.modelRunAt),
+            latestMeasurements = trendMeasurements,
+            sortedSpeciesKeys = sortSpeciesKeys(content.stats, trendMeasurements),
             selectedSpeciesDetail = null
         )
     }
@@ -170,9 +176,8 @@ class OieForecastViewModel(
         selectedDayDate = selectedDay.date
 
         val statsMap = computeForecastStats(selectableDays)
-        val latestMap = computeLatestMeasurements(selectedDay, location.mappedStationId, snapshot.modelRunAt)
-        val sortedKeys = (statsMap.keys + latestMap.keys).distinct()
-            .sortedBy { EXPECTED_VISIBLE_SPECIES_ORDER.indexOf(it).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE }
+        val latestMap = computeTrendMeasurements(statsMap, location.mappedStationId, snapshot.modelRunAt)
+        val sortedKeys = sortSpeciesKeys(statsMap, latestMap)
 
         return OieForecastUiState.Content(
             selectedLocation = location,
@@ -188,10 +193,7 @@ class OieForecastViewModel(
     }
 
     private fun computeForecastStats(days: List<OieForecastDay>): Map<String, OieStats> {
-        val speciesKeys = days.flatMap { d -> d.species.map { it.speciesKey } }
-            .distinct()
-            .filter { it in EXPECTED_VISIBLE_SPECIES }
-        return speciesKeys.associateWith { key ->
+        return EXPECTED_VISIBLE_SPECIES_ORDER.associateWith { key ->
             val dataPoints = days.mapNotNull { d ->
                 val s = d.species.find { it.speciesKey == key }
                 if (s?.value != null) Pair(d.date, s.value.toFloat()) else null
@@ -221,25 +223,42 @@ class OieForecastViewModel(
         }
     }
 
-    private fun computeLatestMeasurements(
-        day: OieForecastDay,
+    private fun computeTrendMeasurements(
+        stats: Map<String, OieStats>,
         stationId: Int,
         modelRunAt: String?
     ): Map<String, OieMeasurement> {
-        val basisTimestamp = modelRunAt?.let(DateUtils::parseIsoUtcInstant)?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(it) }
-            ?: "${day.date} 00:00:00"
+        val basisTimestamp = modelRunAt?.let(DateUtils::parseIsoUtcInstant)?.let {
+            SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(it)
+        } ?: "${DateUtils.today()} 00:00:00"
 
-        return day.species
-            .filter { it.speciesKey in EXPECTED_VISIBLE_SPECIES && it.visibility != "hidden" }
-            .associateBy({ it.speciesKey }, { s ->
-                OieMeasurement(
-                    measured = basisTimestamp,
-                    value = (s.value ?: 0.0).toString(),
-                    station = stationId,
-                    indicator = speciesKeyToIndicatorId(s.speciesKey),
-                    isForecast = true
-                )
-            })
+        return EXPECTED_VISIBLE_SPECIES_ORDER.associateWith { key ->
+            OieMeasurement(
+                measured = basisTimestamp,
+                value = (stats[key]?.maxValue ?: 0f).toString(),
+                station = stationId,
+                indicator = speciesKeyToIndicatorId(key),
+                isForecast = true
+            )
+        }
+    }
+
+    private fun sortSpeciesKeys(
+        stats: Map<String, OieStats>,
+        measurements: Map<String, OieMeasurement>
+    ): List<String> {
+        val fallbackOrder = EXPECTED_VISIBLE_SPECIES_ORDER
+            .withIndex()
+            .associate { it.value to it.index }
+
+        return (stats.keys + measurements.keys)
+            .distinct()
+            .filter { it in EXPECTED_VISIBLE_SPECIES }
+            .sortedWith(
+                compareByDescending<String> { stats[it]?.maxValue ?: 0f }
+                    .thenByDescending { stats[it]?.totalReadings ?: 0 }
+                    .thenBy { fallbackOrder[it] ?: Int.MAX_VALUE }
+            )
     }
 
     private fun speciesKeyToIndicatorId(key: String): Int = when (key.uppercase()) {

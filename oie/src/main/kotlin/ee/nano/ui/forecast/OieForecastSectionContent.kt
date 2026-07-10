@@ -6,8 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,8 +33,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -178,10 +174,7 @@ fun OieForecastSectionContent(
                 is OieForecastUiState.Loading -> ForecastLoadingContent()
                 is OieForecastUiState.Content -> {
                     if (activeTab == ActiveTab.CURRENT) {
-                        TrendsView(
-                            state = currentState,
-                            onSelectDay = viewModel::selectDay
-                        )
+                        TrendsView(state = currentState)
                     } else {
                         ValuesView(state = currentState)
                     }
@@ -198,98 +191,6 @@ fun OieForecastSectionContent(
             }
         }
     }
-}
-
-@Composable
-private fun ForecastDaySelector(
-    selectableDays: List<OieForecastDay>,
-    selectedDay: OieForecastDay,
-    onSelectDay: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val lang = LocalAppLanguage.current
-    val isLandscape = rememberIsLandscape()
-    val vPad = if (isLandscape) 10.dp else 16.dp
-    val hPad = if (isLandscape) 16.dp else 20.dp
-
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = hPad, vertical = vPad),
-            verticalArrangement = Arrangement.spacedBy(if (isLandscape) 6.dp else 8.dp)
-        ) {
-            Text(
-                text = AppStrings.get("forecast.trends.selected_day", lang),
-                style = if (isLandscape) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = forecastDayLabel(selectedDay.date, lang),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = AppStrings.get(
-                    if (selectableDays.size > 1) "forecast.trends.day_hint" else "forecast.trends.single_day_hint",
-                    lang
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
-            )
-            if (selectableDays.size > 1) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    selectableDays.forEach { day ->
-                        val selected = day.date == selectedDay.date
-                        FilterChip(
-                            selected = selected,
-                            onClick = { onSelectDay(day.date) },
-                            label = {
-                                Text(
-                                    text = forecastCompactDayLabel(day.date, lang),
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                labelColor = MaterialTheme.colorScheme.onSurface,
-                                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                            )
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun forecastDayLabel(date: String, lang: AppLanguage): String {
-    val relative = forecastRelativeDayLabel(date, lang)
-    val fullDate = DateUtils.formatDisplayDate(date, lang)
-    return if (relative != null) "$relative, $fullDate" else fullDate
-}
-
-private fun forecastCompactDayLabel(date: String, lang: AppLanguage): String {
-    val relative = forecastRelativeDayLabel(date, lang)
-    val shortDate = DateUtils.isoToShortDisplay(date)
-    return if (relative != null) "$relative · $shortDate" else shortDate
-}
-
-private fun forecastRelativeDayLabel(date: String, lang: AppLanguage): String? = when (date) {
-    DateUtils.today() -> AppStrings.get("forecast.day.today", lang)
-    DateUtils.daysAhead(1) -> AppStrings.get("forecast.day.tomorrow", lang)
-    else -> null
 }
 
 @Composable
@@ -372,8 +273,7 @@ private fun ForecastUnavailableContent(
 
 @Composable
 private fun TrendsView(
-    state: OieForecastUiState.Content,
-    onSelectDay: (String) -> Unit
+    state: OieForecastUiState.Content
 ) {
     val lang = LocalAppLanguage.current
     val snapshot = state.snapshot
@@ -384,14 +284,6 @@ private fun TrendsView(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            ForecastDaySelector(
-                selectableDays = state.selectableDays,
-                selectedDay = state.selectedDay,
-                onSelectDay = onSelectDay
-            )
-        }
-
         if (snapshot.isStale) {
             item { StaleBanner() }
         }
