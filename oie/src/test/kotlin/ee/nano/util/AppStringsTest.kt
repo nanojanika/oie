@@ -9,11 +9,11 @@ class AppStringsTest {
     @Test
     fun `forecast disclaimer text is exact in Estonian and English`() {
         assertEquals(
-            "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
+            "Prognoos põhineb SILAMi mudelil ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
             AppStrings.get("forecast.disclaimer", AppLanguage.ET)
         )
         assertEquals(
-            "Forecasts are model-based and do not replace measured oie data or medical advice.",
+            "Forecasts are based on the SILAM model and do not replace measured oie data or medical advice.",
             AppStrings.get("forecast.disclaimer", AppLanguage.EN)
         )
     }
