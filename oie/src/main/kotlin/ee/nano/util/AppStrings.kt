@@ -119,8 +119,8 @@ object AppStrings {
             AppLanguage.EN to "Showing the only available forecast day from the current source. No separate day selection is needed."
         ),
         "forecast.trends.period_info" to mapOf(
-            AppLanguage.ET to "Kuvatakse {start} - {end}.",
-            AppLanguage.EN to "Shown for {start} - {end}."
+            AppLanguage.ET to "Kuvatakse perioodiks {start} - {end}.",
+            AppLanguage.EN to "Shown for period {start} - {end}."
         ),
         "forecast.trends.single_period_info" to mapOf(
             AppLanguage.ET to "Kuvatakse {date}.",
