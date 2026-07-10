@@ -330,37 +330,13 @@ private fun ValuesView(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            ForecastRangeNote(visibleDays = state.selectableDays.size)
+            BasisBanner(
+                modelRun = state.snapshot.modelRunAt,
+                days = state.selectableDays
+            )
         }
         items(state.selectableDays) { day ->
             ForecastDayValueCard(day = day)
-        }
-    }
-}
-
-@Composable
-private fun ForecastRangeNote(visibleDays: Int) {
-    val lang = LocalAppLanguage.current
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = AppStrings.get("forecast.daily_forecast", lang),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = if (visibleDays == 1) AppStrings.get("forecast.visible_day_info", lang)
-                       else AppStrings.get("forecast.visible_days_info", lang).replace("{days}", visibleDays.toString()),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f)
-            )
         }
     }
 }
