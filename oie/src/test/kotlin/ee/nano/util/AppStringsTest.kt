@@ -19,11 +19,24 @@ class AppStringsTest {
     }
 
     @Test
+    fun `forecast source latest measured text is exact in Estonian and English`() {
+        assertEquals(
+            "SILAMi mudelprognoosiks viimati mõõdetud andmed:",
+            AppStrings.get("forecast.source.latestMeasuredForModel", AppLanguage.ET)
+        )
+        assertEquals(
+            "Last measured data for SILAM model forecast:",
+            AppStrings.get("forecast.source.latestMeasuredForModel", AppLanguage.EN)
+        )
+    }
+
+    @Test
     fun `forecast localization keys exist in both languages`() {
         val keys = listOf(
             "nav.forecast",
             "forecast.title",
             "forecast.source.modelForecast",
+            "forecast.source.latestMeasuredForModel",
             "forecast.freshness.updated",
             "forecast.card.updated",
             "forecast.card.day",

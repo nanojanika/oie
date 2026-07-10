@@ -489,7 +489,7 @@ private fun BasisBanner(
                 val sourceText = AppStrings.get("forecast.source.modelForecast", lang)
                 Text(
                     text = if (formatted != null) {
-                        "$sourceText ${AppStrings.get("forecast.card.updated", lang)}$formatted"
+                        "${AppStrings.get("forecast.source.latestMeasuredForModel", lang)} $formatted"
                     } else {
                         sourceText
                     },

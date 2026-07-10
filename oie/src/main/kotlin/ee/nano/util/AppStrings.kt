@@ -39,8 +39,12 @@ object AppStrings {
         "forecast.source.pending" to mapOf(AppLanguage.ET to "Prognoositud: SILAM", AppLanguage.EN to "Forecast: SILAM"),
         "forecast.source.silam" to mapOf(AppLanguage.ET to "SILAMi mudelprognoos", AppLanguage.EN to "SILAM model forecast"),
         "forecast.source.modelForecast" to mapOf(
-            AppLanguage.ET to "SILAMi mudelprognoos, mitte mõõdetud õietolmuandmed.",
-            AppLanguage.EN to "SILAM model forecast, not measured oie data."
+            AppLanguage.ET to "SILAMi mudelprognoosiks kasutatakse viimati mõõdetud andmeid.",
+            AppLanguage.EN to "SILAM model forecast uses the last measured data."
+        ),
+        "forecast.source.latestMeasuredForModel" to mapOf(
+            AppLanguage.ET to "SILAMi mudelprognoosiks viimati mõõdetud andmed:",
+            AppLanguage.EN to "Last measured data for SILAM model forecast:"
         ),
         "forecast.label.forecasted" to mapOf(AppLanguage.ET to "prognoositud", AppLanguage.EN to "forecast"),
         "forecast.retry" to mapOf(AppLanguage.ET to "Proovi prognoosi uuesti", AppLanguage.EN to "Retry forecast"),
