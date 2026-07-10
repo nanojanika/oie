@@ -142,10 +142,11 @@ class OieForecastViewModel(
     private fun OieForecastSnapshot?.toUiState(location: OieForecastLocation): OieForecastUiState {
         val snapshot = this ?: return OieForecastUiState.Unavailable(location, locations)
         val today = DateUtils.today()
+        val minSelectableDate = DateUtils.daysAgo(PAST_FORECAST_DAYS)
 
         val selectableDays = snapshot.days
             .asSequence()
-            .filter { it.date >= today }
+            .filter { it.date >= minSelectableDate }
             .sortedBy { it.date }
             .filter { day ->
                 day.species.any { it.visibility != "hidden" && it.isAvailable }
@@ -154,8 +155,8 @@ class OieForecastViewModel(
             .toList()
 
         if (selectableDays.isEmpty() && snapshot.days.isNotEmpty()) {
-            val hasFutureDays = snapshot.days.any { it.date >= today }
-            val reason = if (!hasFutureDays) "forecast.unavailable.stale" else "forecast.unavailable.no_day"
+            val hasFutureDays = snapshot.days.any { it.date >= minSelectableDate }
+            val reason = if (!hasFutureDays) "forecast.unavailable.stale_expired" else "forecast.unavailable.no_day"
             return OieForecastUiState.Unavailable(location, locations, reason)
         } else if (selectableDays.isEmpty()) {
             return OieForecastUiState.Unavailable(location, locations, "forecast.unavailable.no_data")
@@ -270,6 +271,7 @@ class OieForecastViewModel(
     }
 
     companion object {
+        private const val PAST_FORECAST_DAYS = 3
         private const val MAX_FORECAST_DAYS = 15
         private val EXPECTED_VISIBLE_SPECIES_ORDER = listOf("ALDER", "HAZEL", "BIRCH", "GRASS", "MUGWORT")
         private val EXPECTED_VISIBLE_SPECIES = EXPECTED_VISIBLE_SPECIES_ORDER.toSet()

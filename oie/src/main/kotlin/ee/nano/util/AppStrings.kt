@@ -116,6 +116,7 @@ object AppStrings {
         ),
         "forecast.unavailable.no_data" to mapOf(AppLanguage.ET to "Kehtivat prognoosi ei leitud.", AppLanguage.EN to "No valid forecast was found."),
         "forecast.unavailable.no_day" to mapOf(AppLanguage.ET to "Valitud päeva prognoos puudub.", AppLanguage.EN to "Forecast for the selected day is missing."),
+        "forecast.unavailable.stale" to mapOf(AppLanguage.ET to "Prognoos on kuvamiseks liiga vana.", AppLanguage.EN to "The forecast is too old to display."),
         "forecast.unavailable.stale_expired" to mapOf(AppLanguage.ET to "Prognoos on kuvamiseks liiga vana.", AppLanguage.EN to "The forecast is too old to display."),
         "forecast.unavailable.no_coverage" to mapOf(AppLanguage.ET to "Selle päeva kohta pole kasutatavat katvust.", AppLanguage.EN to "No usable coverage for this day."),
         "forecast.unavailable.source_species" to mapOf(
@@ -123,6 +124,10 @@ object AppStrings {
             AppLanguage.EN to "Forecast not available from current source."
         ),
         "forecast.error.generic" to mapOf(AppLanguage.ET to "Prognoosi laadimine ebaõnnestus.", AppLanguage.EN to "Failed to load forecast data."),
+        "error.troubleshoot" to mapOf(
+            AppLanguage.ET to "Kontrolli internetiühendust ja proovi uuesti. Prognoos laaditakse otse Open-Meteo allikast.",
+            AppLanguage.EN to "Check your internet connection and try again. Forecast data loads directly from Open-Meteo."
+        ),
         "forecast.disclaimer" to mapOf(
             AppLanguage.ET to "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
             AppLanguage.EN to "Forecasts are model-based and do not replace measured oie data or medical advice."

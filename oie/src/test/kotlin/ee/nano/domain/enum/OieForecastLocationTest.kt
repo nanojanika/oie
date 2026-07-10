@@ -8,7 +8,7 @@ class OieForecastLocationTest {
     @Test
     fun `forecast locations use canonical lowercase ascii ids`() {
         assertEquals(
-            listOf("estonia:tallinn", "estonia:tartu", "estonia:parnu", "estonia:johvi", "estonia:kuressaare"),
+            listOf("tallinn", "tartu", "parnu", "johvi", "kuressaare"),
             OieForecastLocation.entries.map { it.locationId }
         )
     }
