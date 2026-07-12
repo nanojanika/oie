@@ -450,11 +450,14 @@ object AppStrings {
         "entry.medications"      to mapOf(AppLanguage.ET to "Ravimid",             AppLanguage.EN to "Medications"),
 
         "symptom.title"        to mapOf(AppLanguage.ET to "Sümptomid",           AppLanguage.EN to "Symptoms"),
-        "symptom.add_custom"   to mapOf(AppLanguage.ET to "Lisa kohandatud",      AppLanguage.EN to "Add custom"),
+        "symptom.add_custom"   to mapOf(AppLanguage.ET to "Lisa uus sümptom",     AppLanguage.EN to "Add custom symptom"),
         "symptom.add_dialog"   to mapOf(AppLanguage.ET to "Lisa sümptom",         AppLanguage.EN to "Add symptom"),
+        "symptom.edit_dialog"  to mapOf(AppLanguage.ET to "Muuda sümptomit",      AppLanguage.EN to "Edit symptom"),
         "symptom.name_label"   to mapOf(AppLanguage.ET to "Nimi",                 AppLanguage.EN to "Name"),
         "symptom.icon_label"   to mapOf(AppLanguage.ET to "Ikoon",                AppLanguage.EN to "Icon"),
-        "symptom.save"         to mapOf(AppLanguage.ET to "Lisa",                 AppLanguage.EN to "Add"),
+        "symptom.choose_emoji" to mapOf(AppLanguage.ET to "Vali emoji",           AppLanguage.EN to "Choose emoji"),
+        "symptom.delete"       to mapOf(AppLanguage.ET to "Kustuta sümptom",      AppLanguage.EN to "Delete symptom"),
+        "symptom.save"         to mapOf(AppLanguage.ET to "Salvesta",             AppLanguage.EN to "Save"),
         "symptom.cancel"       to mapOf(AppLanguage.ET to "Tühista",              AppLanguage.EN to "Cancel"),
 
         "symptom.name.sneezing"       to mapOf(AppLanguage.ET to "Aevastamine",         AppLanguage.EN to "Sneezing"),
@@ -469,6 +472,9 @@ object AppStrings {
         "symptom.name.throat_itching" to mapOf(AppLanguage.ET to "Kurgu sügelus",       AppLanguage.EN to "Throat itching"),
         "symptom.name.nasal_congestion" to mapOf(AppLanguage.ET to "Nina ummistus",     AppLanguage.EN to "Nasal congestion"),
         "symptom.name.watery_eyes"    to mapOf(AppLanguage.ET to "Pisaravool",          AppLanguage.EN to "Watery eyes"),
+        "symptom.name.inflammatory_nose" to mapOf(AppLanguage.ET to "Põletikuline nohu", AppLanguage.EN to "Inflammatory runny nose"),
+        "symptom.name.nosebleed"         to mapOf(AppLanguage.ET to "Ninaverejooks",      AppLanguage.EN to "Nosebleed"),
+        "symptom.name.fever"             to mapOf(AppLanguage.ET to "Palavik",           AppLanguage.EN to "Fever"),
 
         "allergen.title"         to mapOf(AppLanguage.ET to "Muud allergeenid",   AppLanguage.EN to "Other allergens"),
         "allergen.add"           to mapOf(AppLanguage.ET to "Lisa allergeen",      AppLanguage.EN to "Add allergen"),
@@ -748,6 +754,9 @@ object AppStrings {
         "Väsimus"           to "Fatigue",
         "Kurgu sügelus"     to "Throat itching",
         "Nina ummistus"     to "Nasal congestion",
-        "Pisaravool"        to "Watery eyes"
+        "Pisaravool"        to "Watery eyes",
+        "Põletikuline nohu" to "Inflammatory runny nose",
+        "Ninaverejooks"     to "Nosebleed",
+        "Palavik"           to "Fever"
     )
 }
