@@ -35,7 +35,7 @@ class HealthEventSourceTest {
 
         assertTrue(chart.contains("healthEventsByDate:     Map<String, HealthEvent>"))
         assertTrue(chart.contains("drawContext.canvas.nativeCanvas.drawText(\"🤧\""))
-        assertTrue(chart.contains("drawContext.canvas.nativeCanvas.drawText(\"✕🤧\""))
+        assertTrue(chart.contains("drawContext.canvas.nativeCanvas.drawText(\"\$prefix"))
         assertTrue(chart.contains("SymptomMarkColor.copy(alpha = 0.80f)"))
     }
 
