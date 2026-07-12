@@ -290,13 +290,27 @@ class AnalysisDataViewModel(
                 val measurements = if (state.selectedIndicatorIds.isEmpty()) {
                     emptyList()
                 } else {
-                    val measured = try {
+                    val today = DateUtils.today()
+                    val rawMeasured = try {
                         repo.getOieDataCustom(indicatorStr, range, state.selectedStation)
                     } catch (_: Exception) {
                         emptyList()
                     }
+
+                    val measured = rawMeasured.filterNot { 
+                        val isPlaceholder = it.value == "0" || it.value == "Ei tuvastatud" || it.value.isBlank()
+                        val date = it.measured.take(10)
+                        isPlaceholder && date >= today
+                    }
                     
-                    val lastMeasured = lastMeasuredDate
+                    val lastMeasured = lastMeasuredDate ?: measured
+                        .filter { 
+                            val isPlaceholder = it.value == "0" || it.value == "Ei tuvastatud"
+                            val date = it.measured.take(10)
+                            it.value.isNotBlank() && !(isPlaceholder && date >= today)
+                        }
+                        .maxOfOrNull { it.measured.take(10) }
+
                     val gapMeasurements = if (lastMeasured != null && lastMeasured < state.endDate) {
                         try {
                             val location = OieForecastLocation.fromStation(state.selectedStation)

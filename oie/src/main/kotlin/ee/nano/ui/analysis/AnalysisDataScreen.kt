@@ -16,7 +16,9 @@ import ee.nano.domain.model.UserProfile
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.DateInputDialog
+import ee.nano.ui.common.DynamicSymptomMarkIcon
 import ee.nano.ui.common.rememberIsActualTablet
+import ee.nano.ui.common.symptomDisplayName
 import ee.nano.ui.common.SymptomMarkX
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBandAlpha
@@ -260,59 +262,6 @@ fun AnalysisDataContent(
                     )
                 )
 
-                if (uiState.showSymptoms && allSymptoms.isNotEmpty()) {
-                    var symMenuExpanded by remember { mutableStateOf(false) }
-                    val selectedSym = allSymptoms.firstOrNull { it.id == monitoredSymptomId }
-                    Box {
-                        FilterChip(
-                            selected = true,
-                            onClick  = { symMenuExpanded = true },
-                            label    = {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    if (selectedSym == null) SymptomMarkX()
-                                    Text(
-                                        text  = selectedSym
-                                                    ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
-                                                    ?: AppStrings.get("oie.wellbeing_default", lang),
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = if (monitoredSymptomId != null)
-                                    MaterialTheme.colorScheme.tertiaryContainer
-                                else
-                                    MaterialTheme.colorScheme.secondaryContainer,
-                                selectedLabelColor     = if (monitoredSymptomId != null)
-                                    MaterialTheme.colorScheme.onTertiaryContainer
-                                else
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        )
-                        DropdownMenu(
-                            expanded         = symMenuExpanded,
-                            onDismissRequest = { symMenuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text    = {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        SymptomMarkX()
-                                        Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall)
-                                    }
-                                },
-                                onClick = { syncViewModel?.setMonitoredSymptom(null); symMenuExpanded = false }
-                            )
-                            HorizontalDivider()
-                            allSymptoms.forEach { symptom ->
-                                DropdownMenuItem(
-                                    text    = { Text("${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}", style = MaterialTheme.typography.labelSmall) },
-                                    onClick = { syncViewModel?.setMonitoredSymptom(symptom.id); symMenuExpanded = false }
-                                )
-                            }
-                        }
-                    }
-                }
-
                 FilterChip(
                     selected = uiState.showMedications,
                     onClick  = { viewModel.toggleShowMedications() },
@@ -352,7 +301,9 @@ fun AnalysisDataContent(
                 uiState      = uiState,
                 onRetry      = { viewModel.fetchData() },
                 onZoomChange = { viewModel.setZoom(it) },
-                isTablet     = isTablet
+                isTablet     = isTablet,
+                allSymptoms  = allSymptoms,
+                monitoredSymptomId = monitoredSymptomId
             )
         }
 
@@ -720,7 +671,9 @@ private fun DataContentArea(
     uiState:      AnalysisDataUiState,
     onRetry:      () -> Unit,
     onZoomChange: (Float) -> Unit = {},
-    isTablet:     Boolean         = false
+    isTablet:     Boolean         = false,
+    allSymptoms:  List<ee.nano.domain.model.SymptomRecord> = emptyList(),
+    monitoredSymptomId: Long? = null
 ) {
     val lang = LocalAppLanguage.current
     val isLandscapeLocal = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -793,6 +746,7 @@ private fun DataContentArea(
 
                 uiState.viewMode == AnalysisViewMode.GRAPH -> {
                     val series = buildChartSeries(uiState, lang)
+                    val monitoredSymptom = allSymptoms.find { it.id == monitoredSymptomId }
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         AnalysisLineChart(
                             series                = series,
@@ -801,6 +755,7 @@ private fun DataContentArea(
                             healthEventsByDate    = if (uiState.showSymptoms) uiState.healthEventsByDate else emptyMap(),
                             zoomLevel             = uiState.zoomLevel,
                             showSymptoms          = uiState.showSymptoms,
+                            monitoredSymptom      = monitoredSymptom,
                             medicationPeriods     = if (uiState.showMedications) uiState.medicationPeriods else emptyList(),
                             chartHeight           = chartHeight,
                             onZoomChange          = onZoomChange
@@ -808,7 +763,12 @@ private fun DataContentArea(
                     }
                 }
 
-                else -> AnalysisDataTable(uiState = uiState, isTablet = isTablet)
+                else -> AnalysisDataTable(
+                    uiState = uiState,
+                    isTablet = isTablet,
+                    allSymptoms = allSymptoms,
+                    monitoredSymptomId = monitoredSymptomId
+                )
             }
         }
     }
@@ -872,7 +832,12 @@ private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.Ap
 }
 
 @Composable
-private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = false) {
+private fun AnalysisDataTable(
+    uiState: AnalysisDataUiState,
+    isTablet: Boolean = false,
+    allSymptoms: List<ee.nano.domain.model.SymptomRecord> = emptyList(),
+    monitoredSymptomId: Long? = null
+) {
     val lang = LocalAppLanguage.current
     val selectedIndicators = OieIndicator.entries
         .filter { it.id in uiState.selectedIndicatorIds }
@@ -951,6 +916,7 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
                     )
                 }
                 if (uiState.showSymptoms) {
+                    val monitoredSymptom = allSymptoms.find { it.id == monitoredSymptomId }
                     Row(
                         modifier          = Modifier
                             .padding(horizontal = cellPadding, vertical = cellPadding / 2)
@@ -958,10 +924,10 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        SymptomMarkX(fontSize = cellFontSize)
+                        DynamicSymptomMarkIcon(symptom = monitoredSymptom, fontSize = cellFontSize)
                         Spacer(Modifier.width(2.dp))
                         Text(
-                            text       = AppStrings.get("analysis.quick_mark_header", lang).removePrefix("✕ "),
+                            text       = symptomDisplayName(symptom = monitoredSymptom),
                             style      = MaterialTheme.typography.bodySmall,
                             fontSize   = cellFontSize,
                             fontWeight = FontWeight.SemiBold,
@@ -1091,15 +1057,16 @@ private fun AnalysisDataTable(uiState: AnalysisDataUiState, isTablet: Boolean = 
                         }
                     }
                     if (uiState.showSymptoms) {
+                        val monitoredSymptom = allSymptoms.find { it.id == monitoredSymptomId }
                         val isMarked = date in uiState.symptomMarkedDates
                         val sev = uiState.symptomSeverityByDate[date]
-                        val quickMarkText = when {
+                        val symptomText = when {
                             !isMarked   -> "–"
-                            sev != null -> "✕ ($sev/10)"
-                            else        -> "✕"
+                            sev != null -> "${monitoredSymptom?.icon ?: "✕"} ($sev/10)"
+                            else        -> monitoredSymptom?.icon ?: "✕"
                         }
                         StickyCell(
-                            text     = quickMarkText,
+                            text     = symptomText,
                             width    = dataCellWidth,
                             color    = if (isMarked) Color(0xFFE53935) else null,
                             fontSize = cellFontSize,

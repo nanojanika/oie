@@ -2,6 +2,7 @@ package ee.nano.ui.oie
 
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.diary.medicationCategoryColor
 
 import androidx.compose.foundation.Canvas
@@ -16,7 +17,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 private val SymptomOverlayColor = Color(0xFFE53935)
 
@@ -27,6 +30,7 @@ fun OieSparkline(
     markedDates:         Set<String>                = emptySet(),
     medicationPeriods:   List<MedicationPeriodDisplay> = emptyList(),
     useSeverityColoring: Boolean                    = true,
+    monitoredSymptom:    SymptomRecord?             = null,
     modifier:            Modifier                   = Modifier
         .fillMaxWidth()
         .height(56.dp)
@@ -35,6 +39,7 @@ fun OieSparkline(
 
     val maxValue = dataPoints.maxOf { it.second }.coerceAtLeast(1f)
     val padding  = 0.08f
+    val density  = androidx.compose.ui.platform.LocalDensity.current
 
     Canvas(modifier = modifier) {
         val w       = size.width
@@ -44,6 +49,12 @@ fun OieSparkline(
 
         fun xOf(i: Int)    = i * stepX
         fun yOf(v: Float)  = h - (v / maxValue) * h * (1f - 2 * padding) - h * padding
+
+        val symptomPaint = android.graphics.Paint().apply {
+            textSize = with(density) { 10.sp.toPx() }
+            textAlign = android.graphics.Paint.Align.CENTER
+            isAntiAlias = true
+        }
 
         if (medicationPeriods.isNotEmpty() && count >= 2) {
             val firstDate = dataPoints.first().first
@@ -81,20 +92,29 @@ fun OieSparkline(
                         strokeWidth = 1.5.dp.toPx(),
                         pathEffect  = dashEffect
                     )
-                    val xSize = 3.dp.toPx()
-                    val yTop  = 2.dp.toPx()
-                    drawLine(
-                        color       = SymptomOverlayColor,
-                        start       = Offset(x - xSize, yTop),
-                        end         = Offset(x + xSize, yTop + xSize * 2),
-                        strokeWidth = 1.5.dp.toPx()
-                    )
-                    drawLine(
-                        color       = SymptomOverlayColor,
-                        start       = Offset(x + xSize, yTop),
-                        end         = Offset(x - xSize, yTop + xSize * 2),
-                        strokeWidth = 1.5.dp.toPx()
-                    )
+                    if (monitoredSymptom != null) {
+                        drawContext.canvas.nativeCanvas.drawText(
+                            monitoredSymptom.icon,
+                            x,
+                            10.dp.toPx(),
+                            symptomPaint
+                        )
+                    } else {
+                        val xSize = 3.dp.toPx()
+                        val yTop  = 2.dp.toPx()
+                        drawLine(
+                            color       = SymptomOverlayColor,
+                            start       = Offset(x - xSize, yTop),
+                            end         = Offset(x + xSize, yTop + xSize * 2),
+                            strokeWidth = 1.5.dp.toPx()
+                        )
+                        drawLine(
+                            color       = SymptomOverlayColor,
+                            start       = Offset(x + xSize, yTop),
+                            end         = Offset(x - xSize, yTop + xSize * 2),
+                            strokeWidth = 1.5.dp.toPx()
+                        )
+                    }
                 }
             }
         }
@@ -121,20 +141,29 @@ fun OieSparkline(
                                 strokeWidth = 1.5.dp.toPx(),
                                 pathEffect  = dashEffect
                             )
-                            val xSize = 3.dp.toPx()
-                            val yTop  = 2.dp.toPx()
-                            drawLine(
-                                color       = SymptomOverlayColor,
-                                start       = Offset(x - xSize, yTop),
-                                end         = Offset(x + xSize, yTop + xSize * 2),
-                                strokeWidth = 1.5.dp.toPx()
-                            )
-                            drawLine(
-                                color       = SymptomOverlayColor,
-                                start       = Offset(x + xSize, yTop),
-                                end         = Offset(x - xSize, yTop + xSize * 2),
-                                strokeWidth = 1.5.dp.toPx()
-                            )
+                            if (monitoredSymptom != null) {
+                                drawContext.canvas.nativeCanvas.drawText(
+                                    monitoredSymptom.icon,
+                                    x,
+                                    10.dp.toPx(),
+                                    symptomPaint
+                                )
+                            } else {
+                                val xSize = 3.dp.toPx()
+                                val yTop  = 2.dp.toPx()
+                                drawLine(
+                                    color       = SymptomOverlayColor,
+                                    start       = Offset(x - xSize, yTop),
+                                    end         = Offset(x + xSize, yTop + xSize * 2),
+                                    strokeWidth = 1.5.dp.toPx()
+                                )
+                                drawLine(
+                                    color       = SymptomOverlayColor,
+                                    start       = Offset(x + xSize, yTop),
+                                    end         = Offset(x - xSize, yTop + xSize * 2),
+                                    strokeWidth = 1.5.dp.toPx()
+                                )
+                            }
                         }
                     }
                 }

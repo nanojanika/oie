@@ -16,6 +16,9 @@ import ee.nano.domain.enum.SortMode
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
+import ee.nano.domain.repository.IOieForecastRepository
+import ee.nano.domain.model.OieForecastDay
+import ee.nano.domain.model.OieForecastSpecies
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -35,9 +38,10 @@ sealed class OieUiState {
 }
 
 class OieViewModel(
-    private val repository:   OieRepository,
-    private val dao:          DiaryDao,
-    private val profileStore: UserProfileStore
+    private val repository:         OieRepository,
+    private val forecastRepository: IOieForecastRepository,
+    private val dao:                DiaryDao,
+    private val profileStore:       UserProfileStore
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<OieUiState>(OieUiState.Loading)
@@ -186,7 +190,7 @@ class OieViewModel(
         viewModelScope.launch {
             _uiState.value = OieUiState.Loading
             try {
-                val range = if (_useCustomRange.value &&
+                val rangeStr = if (_useCustomRange.value &&
                                _customStartDate.value != null &&
                                _customEndDate.value != null) {
                     "${DateUtils.isoToApiFormat(_customStartDate.value!!)}," +
@@ -195,7 +199,49 @@ class OieViewModel(
                     _selectedPreset.value.toRange()
                 }
                 val station = _selectedStation.value
-                val data    = repository.getOieData(range, station)
+                val rawData = repository.getOieData(rangeStr, station)
+                
+                val today = DateUtils.today()
+                val lastMeasuredIso = rawData
+                    .filter { 
+                        val isPlaceholder = it.value == "0" || it.value == "Ei tuvastatud"
+                        val date = it.measured.take(10)
+                        it.value.isNotBlank() && !(isPlaceholder && date >= today)
+                    }
+                    .maxOfOrNull { it.measured.take(10) }
+                
+                val data = rawData.filterNot { 
+                    val isPlaceholder = it.value == "0" || it.value == "Ei tuvastatud" || it.value.isBlank()
+                    val date = it.measured.take(10)
+                    isPlaceholder && date >= today
+                }.toMutableList()
+
+                if (lastMeasuredIso != null && lastMeasuredIso < today) {
+                    val forecast = forecastRepository.getLatestForecast(station.id.toString())
+                    if (forecast != null) {
+                        val missingDays = generateDateRange(DateUtils.nextDay(lastMeasuredIso), today)
+                        missingDays.forEach { date ->
+                            val dayForecast = forecast.days.find { it.date == date }
+                            if (dayForecast != null) {
+                                OieIndicator.entries.forEach { indicator ->
+                                    val species = dayForecast.species.find { 
+                                        it.speciesKey.equals(indicator.name, ignoreCase = true) 
+                                    }
+                                    if (species != null && species.value != null) {
+                                        data.add(OieMeasurement(
+                                            measured = "${date} 00:00:00",
+                                            value = species.value.toInt().toString(),
+                                            station = station.id,
+                                            indicator = indicator.id,
+                                            isForecast = true
+                                        ))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 val stats   = computeStats(data)
                 val sorted  = sortIndicators(stats, _sortMode.value)
                 _uiState.value = OieUiState.Success(data, stats, sorted)
@@ -262,6 +308,16 @@ class OieViewModel(
         } else {
             DateUtils.daysAgo(_selectedPreset.value.days) to DateUtils.today()
         }
+    }
+
+    private fun generateDateRange(start: String, end: String): List<String> {
+        val dates = mutableListOf<String>()
+        var current = start
+        while (current <= end) {
+            dates.add(current)
+            current = DateUtils.nextDay(current)
+        }
+        return dates
     }
 
     private fun computeStats(measurements: List<OieMeasurement>): Map<Int, OieStats> {
