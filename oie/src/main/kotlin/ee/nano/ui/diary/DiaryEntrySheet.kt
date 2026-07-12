@@ -217,6 +217,12 @@ fun DiaryEntrySheet(
                         },
                         onAddCustom = { name, icon ->
                             viewModel.addCustomSymptom(name, icon)
+                        },
+                        onEditCustom = { record ->
+                            viewModel.updateSymptomRecord(record)
+                        },
+                        onDeleteCustom = { record ->
+                            viewModel.deleteSymptomRecord(record)
                         }
                     )
 

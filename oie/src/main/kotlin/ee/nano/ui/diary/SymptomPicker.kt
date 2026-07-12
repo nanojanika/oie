@@ -4,7 +4,11 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,13 +18,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -34,8 +48,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val SYMPTOM_EMOJIS = listOf(
+    "🤧", "🤒", "🫳", "😷", "👁", "🔴", "😤", "🤕", "😴", "🧣", "👃", "😢", 
+    "🔥", "🩸", "🌡️", "💊", "🌿", "🤢", "🤮", "🥵", "🥶", "🫠", "🥴", "😵", "🩹", "🩺"
+)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -43,10 +66,13 @@ fun SymptomPicker(
     allSymptoms:      List<SymptomRecord>,
     selectedSymptoms: Map<Long, Int>,
     onToggle:         (symptomId: Long, severity: Int?) -> Unit,
-    onAddCustom:      (nameEt: String, icon: String) -> Unit
+    onAddCustom:      (nameEt: String, icon: String) -> Unit,
+    onEditCustom:     (SymptomRecord) -> Unit,
+    onDeleteCustom:   (SymptomRecord) -> Unit
 ) {
     val lang = LocalAppLanguage.current
     var showAddDialog by remember { mutableStateOf(false) }
+    var symptomToEdit by remember { mutableStateOf<SymptomRecord?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -61,27 +87,50 @@ fun SymptomPicker(
         ) {
             allSymptoms.forEach { symptom ->
                 val isSelected = symptom.id in selectedSymptoms
-                FilterChip(
-                    selected = isSelected,
-                    onClick  = {
-                        if (isSelected) onToggle(symptom.id, null)
-                        else            onToggle(symptom.id, 3)
-                    },
-                    label = {
-                        Text("${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
-                            style = MaterialTheme.typography.labelMedium)
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                
+                Box {
+                    FilterChip(
+                        selected = isSelected,
+                        onClick  = {
+                            if (isSelected) onToggle(symptom.id, null)
+                            else            onToggle(symptom.id, 3)
+                        },
+                        label = {
+                            Text("${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
+                                style = MaterialTheme.typography.labelMedium)
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        modifier = Modifier.pointerInput(symptom) {
+                            detectTapGestures(
+                                onLongPress = { if (symptom.isCustom) symptomToEdit = symptom },
+                                onTap = {
+                                    if (isSelected) onToggle(symptom.id, null)
+                                    else            onToggle(symptom.id, 3)
+                                }
+                            )
+                        },
+                        trailingIcon = if (symptom.isCustom) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = AppStrings.get("symptom.edit_dialog", lang),
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clickable { symptomToEdit = symptom }
+                                )
+                            }
+                        } else null
                     )
-                )
+                }
             }
 
             FilterChip(
                 selected = false,
                 onClick  = { showAddDialog = true },
-                label    = { Text(AppStrings.get("symptom.add_new", lang), style = MaterialTheme.typography.labelMedium) },
+                label    = { Text(AppStrings.get("symptom.add_custom", lang), style = MaterialTheme.typography.labelMedium) },
                 leadingIcon = {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
                 }
@@ -122,44 +171,143 @@ fun SymptomPicker(
     }
 
     if (showAddDialog) {
-        var newName by remember { mutableStateOf("") }
-        var newIcon by remember { mutableStateOf("🌿") }
+        SymptomEditDialog(
+            title     = AppStrings.get("symptom.add_dialog", lang),
+            onConfirm = { name, icon ->
+                onAddCustom(name, icon)
+                showAddDialog = false
+            },
+            onDismiss = { showAddDialog = false }
+        )
+    }
 
-        AlertDialog(
-            onDismissRequest = { showAddDialog = false },
-            title = { Text(AppStrings.get("symptom.dialog_title", lang)) },
-            text  = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        value         = newName,
-                        onValueChange = { newName = it },
-                        label         = { Text(AppStrings.get("symptom.name_input", lang)) },
-                        singleLine    = true,
-                        modifier      = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value         = newIcon,
-                        onValueChange = { newIcon = it },
-                        label         = { Text(AppStrings.get("symptom.icon_input", lang)) },
-                        singleLine    = true,
-                        modifier      = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(0.dp))
-                }
+    symptomToEdit?.let { symptom ->
+        SymptomEditDialog(
+            title          = AppStrings.get("symptom.edit_dialog", lang),
+            initialName    = symptom.nameEt,
+            initialIcon    = symptom.icon,
+            onConfirm      = { name, icon ->
+                onEditCustom(symptom.copy(nameEt = name, icon = icon))
+                symptomToEdit = null
             },
-            confirmButton = {
-                TextButton(
-                    onClick  = {
-                        if (newName.isNotBlank()) {
-                            onAddCustom(newName.trim(), newIcon.trim().ifEmpty { "🌿" })
-                            showAddDialog = false
-                        }
-                    }
-                ) { Text(AppStrings.get("symptom.save", lang)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text(AppStrings.get("symptom.cancel", lang)) }
+            onDismiss      = { symptomToEdit = null },
+            onDelete       = {
+                onDeleteCustom(symptom)
+                symptomToEdit = null
             }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun SymptomEditDialog(
+    title:         String,
+    initialName:   String = "",
+    initialIcon:   String = "🌿",
+    onConfirm:     (name: String, icon: String) -> Unit,
+    onDismiss:     () -> Unit,
+    onDelete:      (() -> Unit)? = null
+) {
+    val lang = LocalAppLanguage.current
+    var name by remember { mutableStateOf(initialName) }
+    var icon by remember { mutableStateOf(initialIcon) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, fontWeight = FontWeight.Bold) },
+        text  = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value         = name,
+                    onValueChange = { name = it },
+                    label         = { Text(AppStrings.get("symptom.name_label", lang)) },
+                    singleLine    = true,
+                    modifier      = Modifier.fillMaxWidth()
+                )
+
+                Text(
+                    text       = AppStrings.get("symptom.choose_emoji", lang),
+                    style      = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement   = Arrangement.spacedBy(4.dp)
+                ) {
+                    SYMPTOM_EMOJIS.forEach { emoji ->
+                        EmojiButton(
+                            emoji    = emoji,
+                            selected = emoji == icon,
+                            onClick  = { icon = emoji }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value         = icon,
+                    onValueChange = { icon = it },
+                    label         = { Text(AppStrings.get("symptom.icon_label", lang)) },
+                    singleLine    = true,
+                    modifier      = Modifier.fillMaxWidth()
+                )
+
+                if (onDelete != null) {
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(
+                        onClick = onDelete,
+                        colors  = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(AppStrings.get("symptom.delete", lang))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (name.isNotBlank()) {
+                        onConfirm(name.trim(), icon.trim().ifEmpty { "🌿" })
+                    }
+                },
+                enabled = name.isNotBlank()
+            ) { Text(AppStrings.get("symptom.save", lang)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(AppStrings.get("symptom.cancel", lang)) }
+        }
+    )
+}
+
+@Composable
+private fun EmojiButton(
+    emoji:    String,
+    selected: Boolean,
+    onClick:  () -> Unit
+) {
+    val bg = if (selected) MaterialTheme.colorScheme.primaryContainer
+             else MaterialTheme.colorScheme.surfaceVariant
+
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text      = emoji,
+            fontSize  = 20.sp,
+            textAlign = TextAlign.Center
         )
     }
 }

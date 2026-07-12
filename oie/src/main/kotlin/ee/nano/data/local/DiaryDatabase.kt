@@ -22,7 +22,7 @@ import ee.nano.domain.model.*
         MedicationEntry::class,
         MedicationTakenLog::class
     ],
-    version   = 6,
+    version   = 7,
     exportSchema = false
 )
 @TypeConverters(DiaryConverters::class)
@@ -44,10 +44,28 @@ abstract class DiaryDatabase : RoomDatabase() {
                 DiaryDatabase::class.java,
                 "pollen_diary.db"
             )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .addCallback(PrepopulateCallback())
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE symptom_records SET icon = '🗣' WHERE name_et = 'Köha' AND is_custom = 0")
+                db.execSQL("UPDATE symptom_records SET icon = '😮' WHERE name_et = 'Kurgu sügelus' AND is_custom = 0")
+
+                val newSymptoms = listOf(
+                    "Põletikuline nohu" to "🔥",
+                    "Ninaverejooks" to "🩸",
+                    "Palavik" to "🌡️"
+                )
+                newSymptoms.forEach { (name, icon) ->
+                    db.execSQL(
+                        "INSERT OR IGNORE INTO symptom_records (name_et, icon, is_custom) VALUES ('$name', '$icon', 0)"
+                    )
+                }
+            }
+        }
 
         val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -168,15 +186,18 @@ abstract class DiaryDatabase : RoomDatabase() {
             "Aevastamine"    to "🤧",
             "Nohu"           to "🤒",
             "Sügelus"        to "🫳",
-            "Köha"           to "😮",
+            "Köha"           to "🗣",
             "Silmade punetus" to "👁",
             "Lööve"          to "🔴",
             "Hingamisraskused" to "😤",
             "Peavalu"        to "🤕",
             "Väsimus"        to "😴",
-            "Kurgu sügelus"  to "🗣",
+            "Kurgu sügelus"  to "😮",
             "Nina ummistus"  to "👃",
-            "Pisaravool"     to "😢"
+            "Pisaravool"     to "😢",
+            "Põletikuline nohu" to "🔥",
+            "Ninaverejooks"   to "🩸",
+            "Palavik"         to "🌡️"
         )
 
         private val PREDEFINED_MEDICATIONS = listOf(
