@@ -339,9 +339,13 @@ fun CurrentTab(
             val latest = state.measurements
                 .filter { it.indicator == indicatorId }
                 .maxByOrNull { it.measured }
-            if (latest != null) {
+            val latestMeasured = state.measurements
+                .filter { it.indicator == indicatorId && !it.isForecast }
+                .maxByOrNull { it.measured }
+            val displayMeasurement = latestMeasured ?: latest
+            if (displayMeasurement != null) {
                 OieCard(
-                    measurement       = latest,
+                    measurement       = displayMeasurement,
                     stats             = state.stats[indicatorId],
                     markedDates       = markedDates,
                     medicationPeriods = medicationPeriods,

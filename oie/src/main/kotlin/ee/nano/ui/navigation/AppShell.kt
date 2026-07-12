@@ -53,7 +53,6 @@ import ee.nano.ui.oie.OieViewModel
 import ee.nano.ui.settings.SettingsSectionContent
 import ee.nano.ui.settings.SetupScreen
 import ee.nano.util.AppLanguage
-import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,6 +67,7 @@ fun AppShell(forceOieTab: Boolean = false) {
     val selectedContext by syncVm.selectedContext.collectAsState()
 
     LaunchedEffect(selectedContext.station) {
+        forecastVm.setLastMeasuredDate(null)
         oieVm.setStation(selectedContext.station)
     }
 
@@ -82,15 +82,7 @@ fun AppShell(forceOieTab: Boolean = false) {
     LaunchedEffect(Unit) {
         oieVm.uiState.collect { state ->
             if (state is OieUiState.Success) {
-                val lastDate = state.measurements
-                    .filter { 
-                        if (it.isForecast) return@filter false
-                        val isPlaceholder = it.value == "0" || it.value == "Ei tuvastatud"
-                        val date = it.measured.take(10)
-                        val today = DateUtils.today()
-                        it.value.isNotBlank() && !(isPlaceholder && date >= today)
-                    }
-                    .maxOfOrNull { it.measured }
+                val lastDate = state.lastMeasuredDate
                 syncVm.setLastMeasuredDate(lastDate)
                 forecastVm.setLastMeasuredDate(lastDate)
             }

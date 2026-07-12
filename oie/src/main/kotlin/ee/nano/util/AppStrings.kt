@@ -497,7 +497,7 @@ object AppStrings {
         "analysis.show_filters"    to mapOf(AppLanguage.ET to "Näita filtreid",   AppLanguage.EN to "Show filters"),
         "analysis.filter_title"    to mapOf(AppLanguage.ET to "Filtrid",          AppLanguage.EN to "Filters"),
         "analysis.prognosed_label" to mapOf(AppLanguage.ET to "Prognoositud",    AppLanguage.EN to "Prognosed"),
-        "analysis.allergies_header" to mapOf(AppLanguage.ET to "Allergiad ja sümptomid", AppLanguage.EN to "Allergens & Symptoms"),
+        "analysis.allergies_header" to mapOf(AppLanguage.ET to "Allergiad", AppLanguage.EN to "Allergies"),
 
         "filter.sort"         to mapOf(AppLanguage.ET to "Järjesta:",              AppLanguage.EN to "Sort:"),
 

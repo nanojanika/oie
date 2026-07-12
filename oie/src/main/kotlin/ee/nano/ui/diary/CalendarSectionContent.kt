@@ -497,16 +497,13 @@ fun CalendarSectionContent(
             containerColor   = MaterialTheme.colorScheme.surface
         ) {
             DiarySubTab.values().forEach { tab ->
-                val tabLabel = if (tab == DiarySubTab.SYMPTOM && monitoredSymptom != null)
-                    "${monitoredSymptom.icon} ${AppStrings.translateSymptomName(monitoredSymptom.nameEt, lang)}"
-                else tab.label(lang)
                 Tab(
                     selected = tab == activeSubTab,
                     onClick  = { activeSubTab = tab },
                     modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
                     text     = {
                         Text(
-                            text     = tabLabel,
+                            text     = tab.label(lang),
                             style    = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis

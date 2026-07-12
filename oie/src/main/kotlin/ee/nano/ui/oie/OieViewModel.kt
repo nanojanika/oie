@@ -32,7 +32,8 @@ sealed class OieUiState {
     data class Success(
         val measurements: List<OieMeasurement>,
         val stats: Map<Int, OieStats>,
-        val sortedIndicatorIds: List<Int>
+        val sortedIndicatorIds: List<Int>,
+        val lastMeasuredDate: String?
     ) : OieUiState()
     data class Error(val message: String) : OieUiState()
 }
@@ -244,7 +245,7 @@ class OieViewModel(
 
                 val stats   = computeStats(data)
                 val sorted  = sortIndicators(stats, _sortMode.value)
-                _uiState.value = OieUiState.Success(data, stats, sorted)
+                _uiState.value = OieUiState.Success(data, stats, sorted, lastMeasuredIso)
                 if (_showSymptoms.value)    loadSymptomMarks()
                 if (_showMedications.value) loadMedicationPeriods()
             } catch (e: Exception) {

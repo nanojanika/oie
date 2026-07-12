@@ -350,13 +350,8 @@ class AnalysisDataViewModel(
                 }
 
                 val effectiveShowOwnLocal = showOwnData && !isGuestMode
-                val symId = _monitoredSymptomId.value
                 val ownMarkedDates: Set<String> = if (effectiveShowOwnLocal) try {
-                    if (symId != null) {
-                        dao.getDatesWithSymptomInRange(symId, state.startDate, state.endDate).toSet()
-                    } else {
-                        dao.getMarkedDatesInRange(state.startDate, state.endDate).toSet()
-                    }
+                    dao.getMarkedDatesInRange(state.startDate, state.endDate).toSet()
                 } catch (_: Exception) {
                     emptySet()
                 } else emptySet()
@@ -371,11 +366,7 @@ class AnalysisDataViewModel(
                 val markedDates = ownMarkedDates + childMarkDates + ownRemoteMarkDates
 
                 val ownDiaryEntries: List<DiaryEntry> = if (effectiveShowOwnLocal) try {
-                    if (symId != null) {
-                        dao.getEntriesWithSymptomInRange(symId, state.startDate, state.endDate)
-                    } else {
-                        dao.getEntriesInRange(state.startDate, state.endDate)
-                    }
+                    dao.getEntriesInRange(state.startDate, state.endDate)
                 } catch (_: Exception) {
                     emptyList()
                 } else emptyList()
@@ -385,8 +376,6 @@ class AnalysisDataViewModel(
                 val severityByDate: Map<String, Int> = diaryEntries
                     .groupBy { it.date }
                     .mapValues { (_, entries) -> entries.maxOf { it.overallSeverity } }
-
-                val allSymptomDates = markedDates + severityByDate.keys
 
                 val localAllergensByDate: Map<String, List<AllergenEvent>> = if (effectiveShowOwnLocal) try {
                     val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
@@ -484,7 +473,7 @@ class AnalysisDataViewModel(
                 _uiState.value = _uiState.value.copy(
                     isLoading             = false,
                     measurements          = measurements,
-                    symptomMarkedDates    = allSymptomDates,
+                    symptomMarkedDates    = markedDates,
                     symptomSeverityByDate = severityByDate,
                     healthEventsByDate    = healthEventsByDate,
                     medicationPeriods     = medicationPeriods
@@ -521,14 +510,6 @@ class AnalysisDataViewModel(
                 .groupBy({ it.first }, { it.second })
         } catch (_: Exception) { emptyMap() }
 
-        val monitoredSymId = _monitoredSymptomId.value
-        val enesetunneHeaderOverride: String? = if (monitoredSymId != null) {
-            try {
-                dao.getAllSymptomsOnce().find { it.id == monitoredSymId }
-                    ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
-            } catch (_: Exception) { null }
-        } else null
-
         val medicationTakenFacts = loadMedicationTakenFacts(state.startDate, state.endDate)
         val activePersonName = selectedPersonNames.firstOrNull()?.ifBlank { null }
             ?: AppStrings.get("child_filter.own", lang)
@@ -555,7 +536,7 @@ class AnalysisDataViewModel(
             medicationPeriods = state.medicationPeriods,
             enesetunneMarkedDates = enesetunneMarks,
             symptomsByDate = symptomsByDate,
-            enesetunneHeaderOverride = enesetunneHeaderOverride,
+            enesetunneHeaderOverride = null,
             dateRange = DateRange.of(state.startDate, state.endDate),
             stationName = state.selectedStation.name(lang),
             people = people,

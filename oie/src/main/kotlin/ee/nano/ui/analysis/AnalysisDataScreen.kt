@@ -16,10 +16,8 @@ import ee.nano.domain.model.UserProfile
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.DateInputDialog
-import ee.nano.ui.common.DynamicSymptomMarkIcon
 import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.rememberIsActualTablet
-import ee.nano.ui.common.symptomDisplayName
 import ee.nano.ui.common.SymptomMarkX
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBandAlpha
@@ -313,9 +311,7 @@ fun AnalysisDataContent(
                 uiState      = uiState,
                 onRetry      = { viewModel.fetchData() },
                 onZoomChange = { viewModel.setZoom(it) },
-                isTablet     = isTablet,
-                allSymptoms  = allSymptoms,
-                monitoredSymptomId = monitoredSymptomId
+                isTablet     = isTablet
             )
         }
 
@@ -683,9 +679,7 @@ private fun DataContentArea(
     uiState:      AnalysisDataUiState,
     onRetry:      () -> Unit,
     onZoomChange: (Float) -> Unit = {},
-    isTablet:     Boolean         = false,
-    allSymptoms:  List<ee.nano.domain.model.SymptomRecord> = emptyList(),
-    monitoredSymptomId: Long? = null
+    isTablet:     Boolean         = false
 ) {
     val lang = LocalAppLanguage.current
     val isLandscapeLocal = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -758,7 +752,6 @@ private fun DataContentArea(
 
                 uiState.viewMode == AnalysisViewMode.GRAPH -> {
                     val series = buildChartSeries(uiState, lang)
-                    val monitoredSymptom = allSymptoms.find { it.id == monitoredSymptomId }
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         AnalysisLineChart(
                             series                = series,
@@ -767,7 +760,6 @@ private fun DataContentArea(
                             healthEventsByDate    = if (uiState.showSymptoms) uiState.healthEventsByDate else emptyMap(),
                             zoomLevel             = uiState.zoomLevel,
                             showSymptoms          = uiState.showSymptoms,
-                            monitoredSymptom      = monitoredSymptom,
                             medicationPeriods     = if (uiState.showMedications) uiState.medicationPeriods else emptyList(),
                             chartHeight           = chartHeight,
                             onZoomChange          = onZoomChange
@@ -777,9 +769,7 @@ private fun DataContentArea(
 
                 else -> AnalysisDataTable(
                     uiState = uiState,
-                    isTablet = isTablet,
-                    allSymptoms = allSymptoms,
-                    monitoredSymptomId = monitoredSymptomId
+                    isTablet = isTablet
                 )
             }
         }
@@ -846,9 +836,7 @@ private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.Ap
 @Composable
 private fun AnalysisDataTable(
     uiState: AnalysisDataUiState,
-    isTablet: Boolean = false,
-    allSymptoms: List<ee.nano.domain.model.SymptomRecord> = emptyList(),
-    monitoredSymptomId: Long? = null
+    isTablet: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val selectedIndicators = OieIndicator.entries
@@ -860,7 +848,7 @@ private fun AnalysisDataTable(
         val date = m.measured.take(10)
         byDate.getOrPut(date) { mutableMapOf() }[m.indicator] = m.value.toFloatOrNull() ?: 0f
     }
-    val sortedDates = (byDate.keys + uiState.healthEventsByDate.keys).sorted()
+    val sortedDates = (byDate.keys + if (uiState.showSymptoms) uiState.healthEventsByDate.keys else emptySet()).sorted()
 
     val cellFontSize  = (12 * uiState.zoomLevel).coerceIn(10f, 20f).sp
     val cellPadding   = (4  * uiState.zoomLevel).coerceIn(3f, 10f).dp
@@ -928,7 +916,6 @@ private fun AnalysisDataTable(
                     )
                 }
                 if (uiState.showSymptoms) {
-                    val monitoredSymptom = allSymptoms.find { it.id == monitoredSymptomId }
                     Row(
                         modifier          = Modifier
                             .padding(horizontal = cellPadding, vertical = cellPadding / 2)
@@ -936,10 +923,10 @@ private fun AnalysisDataTable(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        DynamicSymptomMarkIcon(symptom = monitoredSymptom, fontSize = cellFontSize)
+                        SymptomMarkX(fontSize = cellFontSize)
                         Spacer(Modifier.width(2.dp))
                         Text(
-                            text       = symptomDisplayName(symptom = monitoredSymptom),
+                            text       = AppStrings.get("csv.enesetunne_header", lang),
                             style      = MaterialTheme.typography.bodySmall,
                             fontSize   = cellFontSize,
                             fontWeight = FontWeight.SemiBold,
@@ -1068,15 +1055,14 @@ private fun AnalysisDataTable(
                             }
                         }
                     }
-                    if (uiState.showSymptoms) {
-                        val monitoredSymptom = allSymptoms.find { it.id == monitoredSymptomId }
-                        val isMarked = date in uiState.symptomMarkedDates
-                        val sev = uiState.symptomSeverityByDate[date]
-                        val symptomText = when {
-                            !isMarked   -> "–"
-                            sev != null -> "${monitoredSymptom?.icon ?: "✕"} ($sev/10)"
-                            else        -> monitoredSymptom?.icon ?: "✕"
-                        }
+                if (uiState.showSymptoms) {
+                    val isMarked = date in uiState.symptomMarkedDates
+                    val sev = uiState.symptomSeverityByDate[date]
+                    val symptomText = when {
+                        !isMarked   -> "–"
+                        sev != null -> "✕ ($sev/10)"
+                        else        -> "✕"
+                    }
                         StickyCell(
                             text     = symptomText,
                             width    = dataCellWidth,
