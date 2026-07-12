@@ -4,7 +4,6 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.HealthEvent
 import ee.nano.domain.model.MedicationPeriodDisplay
-import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.symptomDisplayName
 import ee.nano.ui.diary.medicationCategoryColor
@@ -104,7 +103,6 @@ fun AnalysisLineChart(
     healthEventsByDate:     Map<String, HealthEvent>   = emptyMap(),
     zoomLevel:              Float                      = 1f,
     showSymptoms:           Boolean                    = true,
-    monitoredSymptom:       SymptomRecord?             = null,
     medicationPeriods:      List<MedicationPeriodDisplay> = emptyList(),
     chartHeight:            Dp                         = 220.dp,
     modifier:               Modifier                   = Modifier.fillMaxWidth(),
@@ -254,7 +252,6 @@ fun AnalysisLineChart(
                             allDates.forEachIndexed { i, date ->
                                 if (date in markedDates) {
                                     val severity = symptomSeverityByDate[date]
-                                    val event = healthEventsByDate[date]
                                     if (severity != null && severity > 0) {
                                         val x = xOf(i)
                                         val stripOpacity = 0.08f + (severity / 10f) * 0.22f
@@ -375,27 +372,18 @@ fun AnalysisLineChart(
                                     ?: return@forEach
                                         val v = valueMap[date] ?: return@forEach
                                         val crossY = yOf(v)
-                                        if (monitoredSymptom != null) {
-                                            val crossPaint = android.graphics.Paint().apply {
-                                                textSize = with(density) { 10.sp.toPx() }
-                                                textAlign = android.graphics.Paint.Align.CENTER
-                                                isAntiAlias = true
-                                            }
-                                            drawContext.canvas.nativeCanvas.drawText(monitoredSymptom.icon, x, crossY + 4.dp.toPx(), crossPaint)
-                                        } else {
-                                            drawLine(
-                                                color       = SymptomVerticalColor.copy(alpha = 0.80f),
-                                                start       = Offset(x - crossSz, crossY - crossSz),
-                                                end         = Offset(x + crossSz, crossY + crossSz),
-                                                strokeWidth = 1.5.dp.toPx()
-                                            )
-                                            drawLine(
-                                                color       = SymptomVerticalColor.copy(alpha = 0.80f),
-                                                start       = Offset(x + crossSz, crossY - crossSz),
-                                                end         = Offset(x - crossSz, crossY + crossSz),
-                                                strokeWidth = 1.5.dp.toPx()
-                                            )
-                                        }
+                                        drawLine(
+                                            color       = SymptomVerticalColor.copy(alpha = 0.80f),
+                                            start       = Offset(x - crossSz, crossY - crossSz),
+                                            end         = Offset(x + crossSz, crossY + crossSz),
+                                            strokeWidth = 1.5.dp.toPx()
+                                        )
+                                        drawLine(
+                                            color       = SymptomVerticalColor.copy(alpha = 0.80f),
+                                            start       = Offset(x + crossSz, crossY - crossSz),
+                                            end         = Offset(x - crossSz, crossY + crossSz),
+                                            strokeWidth = 1.5.dp.toPx()
+                                        )
                                     }
 
                                     val badgeCenterY = 10.dp.toPx()
@@ -433,7 +421,7 @@ fun AnalysisLineChart(
                                             textAlign = android.graphics.Paint.Align.CENTER
                                             isAntiAlias = true
                                         }
-                                        val prefix = monitoredSymptom?.icon ?: "✕"
+                                        val prefix = if (event.hasQuickMark) "✕" else ""
                                         val icons = mutableListOf<String>()
                                         if (event.hasAllergenEvent) icons.add(if (event.allergens.size > 1) "🤧+" else "🤧")
                                         event.symptoms.forEach { s ->
@@ -443,29 +431,20 @@ fun AnalysisLineChart(
                                         val marker = icons.distinct().joinToString("")
                                         drawContext.canvas.nativeCanvas.drawText("$prefix$marker", x, 12.dp.toPx(), iconPaint)
                                     } else {
-                                        if (monitoredSymptom != null) {
-                                            val symptomPaint = android.graphics.Paint().apply {
-                                                textSize = with(density) { 12.sp.toPx() }
-                                                textAlign = android.graphics.Paint.Align.CENTER
-                                                isAntiAlias = true
-                                            }
-                                            drawContext.canvas.nativeCanvas.drawText(monitoredSymptom.icon, x, 12.dp.toPx(), symptomPaint)
-                                        } else {
-                                            val sz  = 3.dp.toPx()
-                                            val top = 2.dp.toPx()
-                                            drawLine(
-                                                color       = SymptomMarkColor.copy(alpha = 0.80f),
-                                                start       = Offset(x - sz, top),
-                                                end         = Offset(x + sz, top + sz * 2),
-                                                strokeWidth = 1.5.dp.toPx()
-                                            )
-                                            drawLine(
-                                                color       = SymptomMarkColor.copy(alpha = 0.80f),
-                                                start       = Offset(x + sz, top),
-                                                end         = Offset(x - sz, top + sz * 2),
-                                                strokeWidth = 1.5.dp.toPx()
-                                            )
-                                        }
+                                        val sz  = 3.dp.toPx()
+                                        val top = 2.dp.toPx()
+                                        drawLine(
+                                            color       = SymptomMarkColor.copy(alpha = 0.80f),
+                                            start       = Offset(x - sz, top),
+                                            end         = Offset(x + sz, top + sz * 2),
+                                            strokeWidth = 1.5.dp.toPx()
+                                        )
+                                        drawLine(
+                                            color       = SymptomMarkColor.copy(alpha = 0.80f),
+                                            start       = Offset(x + sz, top),
+                                            end         = Offset(x - sz, top + sz * 2),
+                                            strokeWidth = 1.5.dp.toPx()
+                                        )
                                     }
                                 }
                             }
@@ -499,7 +478,7 @@ fun AnalysisLineChart(
                                                     textAlign = android.graphics.Paint.Align.CENTER
                                                     isAntiAlias = true
                                                 }
-                                                val prefix = if (event.hasQuickMark) (monitoredSymptom?.icon ?: "✕") else ""
+                                                val prefix = if (event.hasQuickMark) "✕" else ""
                                                 val icons = mutableListOf<String>()
                                                 if (event.hasAllergenEvent) icons.add(if (event.allergens.size > 1) "🤧+" else "🤧")
                                                 event.symptoms.forEach { s ->
@@ -509,29 +488,20 @@ fun AnalysisLineChart(
                                                 val marker = icons.distinct().joinToString("")
                                                 drawContext.canvas.nativeCanvas.drawText("$prefix$marker", x, 12.dp.toPx(), iconPaint)
                                             } else {
-                                                if (monitoredSymptom != null) {
-                                                    val symptomPaint = android.graphics.Paint().apply {
-                                                        textSize = with(density) { 12.sp.toPx() }
-                                                        textAlign = android.graphics.Paint.Align.CENTER
-                                                        isAntiAlias = true
-                                                    }
-                                                    drawContext.canvas.nativeCanvas.drawText(monitoredSymptom.icon, x, 12.dp.toPx(), symptomPaint)
-                                                } else {
-                                                    val sz  = 3.dp.toPx()
-                                                    val top = 2.dp.toPx()
-                                                    drawLine(
-                                                        color       = SymptomMarkColor.copy(alpha = 0.80f),
-                                                        start       = Offset(x - sz, top),
-                                                        end         = Offset(x + sz, top + sz * 2),
-                                                        strokeWidth = 1.5.dp.toPx()
-                                                    )
-                                                    drawLine(
-                                                        color       = SymptomMarkColor.copy(alpha = 0.80f),
-                                                        start       = Offset(x + sz, top),
-                                                        end         = Offset(x - sz, top + sz * 2),
-                                                        strokeWidth = 1.5.dp.toPx()
-                                                    )
-                                                }
+                                                val sz  = 3.dp.toPx()
+                                                val top = 2.dp.toPx()
+                                                drawLine(
+                                                    color       = SymptomMarkColor.copy(alpha = 0.80f),
+                                                    start       = Offset(x - sz, top),
+                                                    end         = Offset(x + sz, top + sz * 2),
+                                                    strokeWidth = 1.5.dp.toPx()
+                                                )
+                                                drawLine(
+                                                    color       = SymptomMarkColor.copy(alpha = 0.80f),
+                                                    start       = Offset(x + sz, top),
+                                                    end         = Offset(x - sz, top + sz * 2),
+                                                    strokeWidth = 1.5.dp.toPx()
+                                                )
                                             }
                                         }
                                     }
@@ -567,7 +537,7 @@ fun AnalysisLineChart(
         ChartLegend(
             activeSeries      = activeSeries,
             showSymptoms      = showSymptoms,
-            monitoredSymptom  = monitoredSymptom,
+            healthEventsByDate = healthEventsByDate,
             medicationPeriods = medicationPeriods
         )
     }
@@ -608,10 +578,16 @@ private fun YAxisLabels(
 private fun ChartLegend(
     activeSeries:      List<ChartSeries>,
     showSymptoms:      Boolean,
-    monitoredSymptom:  SymptomRecord? = null,
+    healthEventsByDate: Map<String, HealthEvent> = emptyMap(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
 ) {
     val lang = LocalAppLanguage.current
+    val healthLabels = healthEventsByDate.values
+        .flatMap { event ->
+            event.symptoms + event.allergens.map { allergen -> "🤧 ${allergen.name}" }
+        }
+        .distinct()
+        .take(6)
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape    = MaterialTheme.shapes.small,
@@ -656,14 +632,16 @@ private fun ChartLegend(
                 LegendItem(color = Color(0xFFE53935), label = AppStrings.get("chart.severity_severe", lang))
                 LegendItem(
                     color = SymptomMarkColor,
-                    label = symptomDisplayName(monitoredSymptom),
-                    icon = monitoredSymptom?.icon
+                    label = AppStrings.get("oie.wellbeing_default", lang)
                 )
                 LegendItem(
                     color = Color.Unspecified,
                     label = AppStrings.get("analysis.allergies_header", lang),
                     icon = "🤧"
                 )
+                healthLabels.forEach { label ->
+                    TextLegendItem(label = label)
+                }
             }
             if (medicationPeriods.isNotEmpty()) {
                 medicationPeriods.distinctBy { it.medicationName }.forEach { med ->
@@ -744,6 +722,16 @@ private fun LegendItem(
             fontWeight = if (dashed) FontWeight.Normal else FontWeight.Medium
         )
     }
+}
+
+@Composable
+private fun TextLegendItem(label: String) {
+    Text(
+        text       = label,
+        style      = MaterialTheme.typography.labelSmall,
+        color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
+        fontWeight = FontWeight.Medium
+    )
 }
 
 @Composable

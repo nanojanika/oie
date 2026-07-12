@@ -217,7 +217,10 @@ class SyncViewModel(
     fun setSelectedStation(station: OieStation) {
         if (_selectedContext.value.station == station) return
         profileStore.setSelectedStation(station.id)
-        _selectedContext.value = _selectedContext.value.copy(station = station)
+        _selectedContext.value = _selectedContext.value.copy(
+            station = station,
+            lastMeasuredDate = null
+        )
     }
 
     fun toggleOwnData() {
