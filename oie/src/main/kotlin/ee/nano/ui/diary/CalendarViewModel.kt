@@ -590,6 +590,45 @@ class CalendarViewModel(
 
     fun toggleSymptomMark(dateStr: String, note: String = "", targetUid: String? = null) {
         viewModelScope.launch {
+            val symptomId = _monitoredSymptomId.value
+            if (symptomId != null) {
+                if (isRemoteOnlyMode()) {
+                    return@launch
+                }
+                val entries = dao.getEntriesForDate(dateStr)
+                val entry = entries.firstOrNull()
+
+                if (entry == null) {
+                    val newEntry = DiaryEntry(date = dateStr, notes = note, overallSeverity = 7)
+                    val entryId = dao.insertEntry(newEntry)
+                    val ds = DiarySymptom(entryId, symptomId, 7)
+                    dao.insertDiarySymptom(ds)
+                    onDiaryEntrySaved?.invoke(newEntry.copy(id = entryId), listOf(ds), emptyList())
+                } else {
+                    val symptoms = dao.getDiarySymptomsForEntry(entry.id).toMutableList()
+                    val existing = symptoms.find { it.symptomId == symptomId }
+                    if (existing != null) {
+                        dao.deleteDiarySymptom(entry.id, symptomId)
+                        val updatedSymptoms = symptoms.filter { it.symptomId != symptomId }
+                        val allergens = dao.getAllergensForEntryOnce(entry.id)
+                        if (updatedSymptoms.isEmpty() && allergens.isEmpty() && entry.notes.isBlank()) {
+                            dao.deleteEntry(entry)
+                            onDiaryEntryDeleted?.invoke(entry.id)
+                        } else {
+                            onDiaryEntrySaved?.invoke(entry, updatedSymptoms, allergens)
+                        }
+                    } else {
+                        val ds = DiarySymptom(entry.id, symptomId, 7)
+                        dao.insertDiarySymptom(ds)
+                        symptoms.add(ds)
+                        onDiaryEntrySaved?.invoke(entry, symptoms, dao.getAllergensForEntryOnce(entry.id))
+                    }
+                }
+                refreshSymptomMarks()
+                loadCalendar()
+                return@launch
+            }
+
             if (isRemoteOnlyMode()) {
                 val newMark = SymptomMark(
                     id        = newRemoteId(),
@@ -615,6 +654,17 @@ class CalendarViewModel(
 
     fun updateSymptomMarkNote(dateStr: String, note: String) {
         viewModelScope.launch {
+            val symptomId = _monitoredSymptomId.value
+            if (symptomId != null) {
+                if (isRemoteOnlyMode()) return@launch
+                val entries = dao.getEntriesForDate(dateStr)
+                val entry = entries.firstOrNull() ?: return@launch
+                val updated = entry.copy(notes = note)
+                dao.updateEntry(updated)
+                onDiaryEntrySaved?.invoke(updated, dao.getDiarySymptomsForEntry(entry.id), dao.getAllergensForEntryOnce(entry.id))
+                refreshSymptomMarks()
+                return@launch
+            }
             val existing = dao.getSymptomMarkForDate(dateStr) ?: return@launch
             val updated = existing.copy(notes = note)
             dao.updateSymptomMark(updated)
@@ -754,11 +804,13 @@ class CalendarViewModel(
             _symptomMarkedDates.value = emptySet()
             _localSymptomMarks.value  = emptyList()
         } else if (symptomId != null) {
-            val dates = try {
-                dao.getDatesWithSymptomInRange(symptomId, monthStart, monthEnd).toSet()
-            } catch (_: Exception) { emptySet() }
-            _symptomMarkedDates.value = dates
-            _localSymptomMarks.value  = emptyList()
+            val entries = try {
+                dao.getEntriesWithSymptomInRange(symptomId, monthStart, monthEnd)
+            } catch (_: Exception) { emptyList() }
+            _symptomMarkedDates.value = entries.map { it.date }.toSet()
+            _localSymptomMarks.value  = entries.map { entry ->
+                SymptomMark(id = entry.id, date = entry.date, notes = entry.notes, createdAt = entry.createdAt)
+            }
         } else {
             val marks = try { dao.getSymptomMarksInRange(monthStart, monthEnd) } catch (_: Exception) { emptyList() }
             _symptomMarkedDates.value = marks.map { it.date }.toSet()
@@ -804,11 +856,13 @@ class CalendarViewModel(
 
                 val monitoredId = _monitoredSymptomId.value
                 if (monitoredId != null) {
-                    val dates = try {
-                        dao.getDatesWithSymptomInRange(monitoredId, "$cacheKey-01", "$cacheKey-31").toSet()
-                    } catch (_: Exception) { emptySet() }
-                    symptomDates     = dates
-                    symptomMarksList = emptyList()
+                    val entries = try {
+                        dao.getEntriesWithSymptomInRange(monitoredId, "$cacheKey-01", "$cacheKey-31")
+                    } catch (_: Exception) { emptyList() }
+                    symptomDates     = entries.map { it.date }.toSet()
+                    symptomMarksList = entries.map { entry ->
+                        SymptomMark(id = entry.id, date = entry.date, notes = entry.notes, createdAt = entry.createdAt)
+                    }
                 } else {
                     val rawSymptomMarks = try {
                         dao.getSymptomMarksInRange("$cacheKey-01", "$cacheKey-31")

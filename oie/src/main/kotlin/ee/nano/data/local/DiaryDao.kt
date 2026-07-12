@@ -72,6 +72,9 @@ interface DiaryDao {
     @Query("SELECT * FROM diary_symptoms WHERE diary_entry_id = :entryId")
     suspend fun getDiarySymptomsForEntry(entryId: Long): List<DiarySymptom>
 
+    @Query("DELETE FROM diary_symptoms WHERE diary_entry_id = :entryId AND symptom_id = :symptomId")
+    suspend fun deleteDiarySymptom(entryId: Long, symptomId: Long)
+
     @Query("DELETE FROM diary_symptoms WHERE diary_entry_id = :entryId")
     suspend fun deleteDiarySymptomsByEntry(entryId: Long)
 
