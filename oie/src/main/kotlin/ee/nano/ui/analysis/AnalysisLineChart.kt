@@ -425,7 +425,8 @@ fun AnalysisLineChart(
                                             isAntiAlias = true
                                         }
                                         val prefix = monitoredSymptom?.icon ?: "✕"
-                                        drawContext.canvas.nativeCanvas.drawText("${prefix}🤧", x, 12.dp.toPx(), allergenPaint)
+                                        val marker = if (event.allergens.size > 1) "🤧+" else "🤧"
+                                        drawContext.canvas.nativeCanvas.drawText("$prefix$marker", x, 12.dp.toPx(), allergenPaint)
                                     } else if (event?.hasAllergenEvent == true) {
                                         val allergenPaint = android.graphics.Paint().apply {
                                             textSize = with(density) { 12.sp.toPx() }
