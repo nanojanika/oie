@@ -184,6 +184,41 @@ class SettingsSectionContentSourceTest {
         )
     }
 
+    @Test
+    fun `diary wellbeing tab does not expose symptom selector`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/ui/diary/CalendarSectionContent.kt").readText()
+        val symptomBranch = source.substringAfter("DiarySubTab.SYMPTOM ->")
+            .substringBefore("DiarySubTab.ALLERGY ->")
+
+        assertFalse("Diary wellbeing tab must not render the symptom selector", symptomBranch.contains("MonitoredSymptomSelector"))
+        assertFalse("Diary wellbeing tab must not change monitored symptom selection", symptomBranch.contains("setMonitoredSymptom"))
+        assertTrue("Diary wellbeing tab must still render the symptom mark calendar", symptomBranch.contains("SymptomMarkCalendar("))
+    }
+
+    @Test
+    fun `managed dependents can be edited from settings`() {
+        val settingsSource = settingsSourceFile().readText()
+        val syncVmSource = sourceFile("src/main/kotlin/ee/nano/sync/SyncViewModel.kt").readText()
+        val syncServiceSource = sourceFile("src/main/kotlin/ee/nano/sync/SyncService.kt").readText()
+
+        assertTrue(settingsSource.contains("settings.edit_managed_title"))
+        assertTrue(settingsSource.contains("onEdit    = { editingDependent = dep }"))
+        assertTrue(settingsSource.contains("syncViewModel.updateDependent("))
+        assertTrue(syncVmSource.contains("fun updateDependent(id: String, nickname: String, avatar: String)"))
+        assertTrue(syncServiceSource.contains("fun updateDependent(parentUid: String, dependentId: String, nickname: String, avatar: String)"))
+    }
+
+    @Test
+    fun `linked relation profile names and avatars are synchronized`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/sync/SyncService.kt").readText()
+
+        assertTrue(source.contains("updateLinkedParentProfileCopies(uid, profile.nickname, profile.avatar)"))
+        assertTrue(source.contains("collection(\"linkedParents\").document(uid)"))
+        assertTrue(source.contains("private val linkedChildProfileListeners"))
+        assertTrue(source.contains("private fun listenToLinkedChildProfile(childUid: String)"))
+        assertTrue(source.contains("child.copy(nickname = nickname, avatar = avatar)"))
+    }
+
     private fun settingsSourceFile(): File {
         return sourceFile("src/main/kotlin/ee/nano/ui/settings/SettingsSectionContent.kt")
     }

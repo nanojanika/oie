@@ -114,6 +114,7 @@ fun SettingsSectionContent(
     var showAddDependentDialog by remember { mutableStateOf(false) }
     var depNicknameInput       by remember { mutableStateOf("") }
     var depAvatarInput         by remember { mutableStateOf(AVATAR_OPTIONS.first()) }
+    var editingDependent       by remember { mutableStateOf<DependentPerson?>(null) }
 
     if (showLinkDialog) {
         AlertDialog(
@@ -288,6 +289,80 @@ fun SettingsSectionContent(
                     depNicknameInput = ""
                     depAvatarInput   = AVATAR_OPTIONS.first()
                 }) { Text(AppStrings.get("action.cancel", lang)) }
+            }
+        )
+    }
+
+    editingDependent?.let { dependent ->
+        var editNicknameInput by remember(dependent.id) { mutableStateOf(dependent.nickname) }
+        var editAvatarInput   by remember(dependent.id) { mutableStateOf(dependent.avatar) }
+        AlertDialog(
+            onDismissRequest = { editingDependent = null },
+            title = { Text(AppStrings.get("settings.edit_managed_title", lang)) },
+            text  = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value         = editNicknameInput,
+                        onValueChange = { editNicknameInput = it.take(30) },
+                        label         = { Text(AppStrings.get("settings.name_label", lang)) },
+                        placeholder   = { Text(AppStrings.get("settings.name_placeholder", lang)) },
+                        singleLine    = true,
+                        modifier      = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text  = AppStrings.get("settings.choose_avatar", lang),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier              = Modifier.fillMaxWidth()
+                    ) {
+                        AVATAR_OPTIONS.forEach { emoji ->
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (emoji == editAvatarInput)
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        else
+                                            MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                    .border(
+                                        2.dp,
+                                        if (emoji == editAvatarInput)
+                                            MaterialTheme.colorScheme.primary
+                                        else
+                                            MaterialTheme.colorScheme.outlineVariant,
+                                        CircleShape
+                                    )
+                                    .clickable { editAvatarInput = emoji },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(emoji, fontSize = 20.sp)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        syncViewModel.updateDependent(
+                            dependent.id,
+                            editNicknameInput.trim(),
+                            editAvatarInput
+                        )
+                        editingDependent = null
+                    },
+                    enabled = editNicknameInput.isNotBlank()
+                ) { Text(AppStrings.get("action.save", lang)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingDependent = null }) {
+                    Text(AppStrings.get("action.cancel", lang))
+                }
             }
         )
     }
@@ -701,6 +776,7 @@ fun SettingsSectionContent(
                     dependents.forEach { dep ->
                         DependentPersonRow(
                             dependent = dep,
+                            onEdit    = { editingDependent = dep },
                             onDelete  = { syncViewModel.deleteDependent(dep.id) }
                         )
                     }
@@ -879,6 +955,7 @@ private fun LinkedChildRow(
 @Composable
 private fun DependentPersonRow(
     dependent: DependentPerson,
+    onEdit:     () -> Unit,
     onDelete:  () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -906,12 +983,21 @@ private fun DependentPersonRow(
                 )
             }
         }
-        IconButton(onClick = onDelete) {
-            Icon(
-                Icons.Default.Delete,
-                contentDescription = AppStrings.get("settings.remove", lang),
-                tint = MaterialTheme.colorScheme.error
-            )
+        Row {
+            IconButton(onClick = onEdit) {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = AppStrings.get("action.edit", lang),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = AppStrings.get("settings.remove", lang),
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
         }
     }
 }

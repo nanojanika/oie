@@ -122,6 +122,7 @@ class SyncService(
     private var auth: FirebaseAuth? = null
     private var db:   FirebaseFirestore? = null
     private val childListeners = mutableMapOf<String, ListenerRegistration>()
+    private val linkedChildProfileListeners = mutableMapOf<String, ListenerRegistration>()
     private var linkedChildrenListener: ListenerRegistration? = null
     private val dependentListeners = mutableMapOf<String, ListenerRegistration>()
     private var dependentsListener: ListenerRegistration? = null
@@ -308,8 +309,31 @@ class SyncService(
                     "role"     to profile.role
                 ))
                 .await()
+            updateLinkedParentProfileCopies(uid, profile.nickname, profile.avatar)
         } catch (e: Exception) {
             Log.w(TAG, "Profile upload failed: ${e.message}")
+        }
+    }
+
+    private suspend fun updateLinkedParentProfileCopies(uid: String, nickname: String, avatar: String) {
+        val dbInstance = db ?: return
+        try {
+            val linkedChildrenSnapshot = dbInstance.collection("users").document(uid)
+                .collection("linkedChildren")
+                .get()
+                .await()
+            val profileFields = mapOf(
+                "nickname" to nickname,
+                "avatar"   to avatar
+            )
+            linkedChildrenSnapshot.documents.forEach { childDoc ->
+                dbInstance.collection("users").document(childDoc.id)
+                    .collection("linkedParents").document(uid)
+                    .set(profileFields)
+                    .await()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Linked profile copy update failed: ${e.message}")
         }
     }
 
@@ -769,6 +793,8 @@ class SyncService(
         childListeners.remove("$childUid:tl")
         childListeners["$childUid:de"]?.remove()
         childListeners.remove("$childUid:de")
+        linkedChildProfileListeners[childUid]?.remove()
+        linkedChildProfileListeners.remove(childUid)
         _linkedChildren.value              = _linkedChildren.value.filter { it.uid != childUid }
         _childrenQuickMarks.value          = _childrenQuickMarks.value - childUid
         _childrenDiaryEntries.value        = _childrenDiaryEntries.value - childUid
@@ -818,8 +844,34 @@ class SyncService(
                         colorIndex = idx % CHILD_PALETTE.size
                     )
                 }
+                val childIds = children.map { it.uid }.toSet()
+                linkedChildProfileListeners.keys
+                    .filter { it !in childIds }
+                    .forEach { removedUid ->
+                        linkedChildProfileListeners.remove(removedUid)?.remove()
+                    }
                 _linkedChildren.value = children
-                children.forEach { listenToChildMarks(it.uid) }
+                children.forEach {
+                    listenToChildMarks(it.uid)
+                    listenToLinkedChildProfile(it.uid)
+                }
+            }
+    }
+
+    private fun listenToLinkedChildProfile(childUid: String) {
+        val dbInstance = db ?: return
+        if (linkedChildProfileListeners.containsKey(childUid)) return
+
+        linkedChildProfileListeners[childUid] = dbInstance.collection("users").document(childUid)
+            .collection("profile").document("data")
+            .addSnapshotListener { doc, err ->
+                if (err != null) { Log.w(TAG, "linkedChildProfile $childUid: $err"); return@addSnapshotListener }
+                if (doc == null || !doc.exists()) return@addSnapshotListener
+                val nickname = doc.getString("nickname") ?: return@addSnapshotListener
+                val avatar   = doc.getString("avatar")   ?: "🦊"
+                _linkedChildren.value = _linkedChildren.value.map { child ->
+                    if (child.uid == childUid) child.copy(nickname = nickname, avatar = avatar) else child
+                }
             }
     }
 
@@ -982,6 +1034,21 @@ class SyncService(
         }
     }
 
+    fun updateDependent(parentUid: String, dependentId: String, nickname: String, avatar: String) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("users").document(parentUid)
+                    .collection("dependents").document(dependentId)
+                    .set(mapOf("nickname" to nickname, "avatar" to avatar))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "updateDependent failed: ${e.message}")
+                _lastError.value = "Isiku muutmine ebaõnnestus: ${e.message}"
+            }
+        }
+    }
+
     fun deleteDependent(parentUid: String, dependentId: String) {
         val dbInstance = db ?: return
         scope.launch {
@@ -1131,6 +1198,8 @@ class SyncService(
     fun dispose() {
         linkedChildrenListener?.remove()
         linkedChildrenListener = null
+        linkedChildProfileListeners.values.forEach { it.remove() }
+        linkedChildProfileListeners.clear()
         childListeners.values.forEach { it.remove() }
         childListeners.clear()
         dependentsListener?.remove()

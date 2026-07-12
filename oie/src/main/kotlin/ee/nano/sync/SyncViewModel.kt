@@ -283,6 +283,11 @@ class SyncViewModel(
         syncService.createDependent(parentUid, nickname, avatar)
     }
 
+    fun updateDependent(id: String, nickname: String, avatar: String) {
+        val parentUid = syncService.currentUid.value ?: return
+        syncService.updateDependent(parentUid, id, nickname, avatar)
+    }
+
     fun deleteDependent(id: String) {
         val parentUid = syncService.currentUid.value ?: return
         syncService.deleteDependent(parentUid, id)
