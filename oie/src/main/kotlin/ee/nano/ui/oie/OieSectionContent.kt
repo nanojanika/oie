@@ -64,6 +64,7 @@ import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.ErrorState
 import ee.nano.ui.common.LoadingState
+import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.common.SymptomMarkX
@@ -243,6 +244,17 @@ fun OieSectionContent(
                         selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
                         selectedLabelColor     = MedicationBlue
                     )
+                )
+            }
+            
+            if (showSymptoms) {
+                val allSymptoms by syncViewModel.allSymptoms.collectAsState()
+                val monitoredSymptomId by syncViewModel.monitoredSymptomId.collectAsState()
+                MonitoredSymptomSelector(
+                    monitoredSymptomId = monitoredSymptomId,
+                    allSymptoms = allSymptoms,
+                    onSymptomSelected = { symptomId -> syncViewModel.setMonitoredSymptom(symptomId) },
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
 
