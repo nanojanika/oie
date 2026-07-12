@@ -374,6 +374,7 @@ object AppStrings {
         ),
         "settings.update_child_link_confirm" to mapOf(AppLanguage.ET to "Uuenda",        AppLanguage.EN to "Update"),
         "settings.add_managed_title" to mapOf(AppLanguage.ET to "Lisa hallatav isik",    AppLanguage.EN to "Add managed person"),
+        "settings.edit_managed_title" to mapOf(AppLanguage.ET to "Muuda hallatavat isikut", AppLanguage.EN to "Edit managed person"),
         "settings.name_label"        to mapOf(AppLanguage.ET to "Nimi",                  AppLanguage.EN to "Name"),
         "settings.name_placeholder"  to mapOf(AppLanguage.ET to "nt. Isa",               AppLanguage.EN to "e.g. Dad"),
         "settings.choose_avatar"     to mapOf(AppLanguage.ET to "Vali avatar",           AppLanguage.EN to "Choose avatar"),
