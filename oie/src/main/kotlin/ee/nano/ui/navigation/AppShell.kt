@@ -65,6 +65,12 @@ fun AppShell(forceOieTab: Boolean = false) {
     val analysisDataVm: AnalysisDataViewModel   = koinViewModel()
     val syncVm:         SyncViewModel           = koinViewModel()
 
+    val selectedContext by syncVm.selectedContext.collectAsState()
+
+    LaunchedEffect(selectedContext.station) {
+        oieVm.setStation(selectedContext.station)
+    }
+
     LaunchedEffect(Unit) {
         syncVm.monitoredSymptomId.collect { id ->
             oieVm.setMonitoredSymptom(id)
