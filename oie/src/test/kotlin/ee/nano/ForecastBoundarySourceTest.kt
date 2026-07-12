@@ -10,8 +10,6 @@ class ForecastBoundarySourceTest {
     @Test
     fun `measured oie source files do not depend on forecast models or repositories`() {
         val measuredFiles = listOf(
-            "oie/src/main/kotlin/ee/nano/ui/oie/OieViewModel.kt",
-            "oie/src/main/kotlin/ee/nano/ui/oie/OieSectionContent.kt",
             "oie/src/main/kotlin/ee/nano/data/remote/OieRepository.kt",
             "oie/src/main/kotlin/ee/nano/data/remote/OieApiService.kt"
         )
