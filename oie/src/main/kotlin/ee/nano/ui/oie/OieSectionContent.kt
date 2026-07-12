@@ -108,8 +108,6 @@ fun OieSectionContent(
     val childrenMedRecords   by syncViewModel.childrenMedicationRecords.collectAsState()
     val ownProfile           by syncViewModel.activeProfile.collectAsState()
     val isGuestSession       by syncViewModel.isGuestSession.collectAsState()
-    val monitoredSymptomId   by viewModel.monitoredSymptomId.collectAsState()
-    val allSymptoms          by viewModel.allSymptoms.collectAsState()
     val selectedContext      by syncViewModel.selectedContext.collectAsState()
 
     val isLandscape      = rememberIsLandscape()
@@ -243,64 +241,6 @@ fun OieSectionContent(
                         selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 )
-                if (showSymptoms && allSymptoms.isNotEmpty()) {
-                    var symptomMenuExpanded by remember { mutableStateOf(false) }
-                    val selectedSymptom = allSymptoms.firstOrNull { it.id == monitoredSymptomId }
-                    Box {
-                        FilterChip(
-                            selected = true,
-                            onClick  = { symptomMenuExpanded = true },
-                            label    = {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    if (selectedSymptom == null) SymptomMarkX()
-                                    Text(
-                                        text  = selectedSymptom
-                                                    ?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
-                                                    ?: AppStrings.get("oie.wellbeing_default", lang),
-                                        style = MaterialTheme.typography.labelMedium
-                                    )
-                                }
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = if (monitoredSymptomId != null)
-                                    MaterialTheme.colorScheme.tertiaryContainer
-                                else
-                                    MaterialTheme.colorScheme.secondaryContainer,
-                                selectedLabelColor     = if (monitoredSymptomId != null)
-                                    MaterialTheme.colorScheme.onTertiaryContainer
-                                else
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        )
-                        DropdownMenu(
-                            expanded         = symptomMenuExpanded,
-                            onDismissRequest = { symptomMenuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text    = {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        SymptomMarkX()
-                                        Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall)
-                                    }
-                                },
-                                onClick = {
-                                    syncViewModel.setMonitoredSymptom(null)
-                                    symptomMenuExpanded = false
-                                }
-                            )
-                            androidx.compose.material3.HorizontalDivider()
-                            allSymptoms.forEach { symptom ->
-                                DropdownMenuItem(
-                                    text    = { Text("${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}", style = MaterialTheme.typography.labelSmall) },
-                                    onClick = {
-                                        syncViewModel.setMonitoredSymptom(symptom.id)
-                                        symptomMenuExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
                 FilterChip(
                     selected = showMedications,
                     onClick  = { viewModel.toggleShowMedications() },
@@ -334,16 +274,22 @@ fun OieSectionContent(
                 is OieUiState.Loading -> LoadingState()
                 is OieUiState.Error   -> ErrorState(state.message) { viewModel.fetchOieData() }
                 is OieUiState.Success -> when (activeTab) {
-                    ActiveTab.CURRENT -> CurrentTab(
-                        state             = state,
-                        selectedPreset    = selectedPreset,
-                        markedDates       = effectiveMarkedDates,
-                        medicationPeriods = if (showMedications) effectiveMedicationPeriods else emptyList(),
-                        station           = selectedStation,
-                        useCustomRange    = useCustomRange,
-                        customStart       = customStartDate,
-                        customEnd         = customEndDate
-                    )
+                    ActiveTab.CURRENT -> {
+                        val allSymptoms by syncViewModel.allSymptoms.collectAsState()
+                        val monitoredSymptomId by syncViewModel.monitoredSymptomId.collectAsState()
+                        val monitoredSymptom = allSymptoms.find { it.id == monitoredSymptomId }
+                        CurrentTab(
+                            state             = state,
+                            selectedPreset    = selectedPreset,
+                            markedDates       = effectiveMarkedDates,
+                            medicationPeriods = if (showMedications) effectiveMedicationPeriods else emptyList(),
+                            monitoredSymptom  = monitoredSymptom,
+                            station           = selectedStation,
+                            useCustomRange    = useCustomRange,
+                            customStart       = customStartDate,
+                            customEnd         = customEndDate
+                        )
+                    }
                     ActiveTab.HISTORY -> OieHistoryView(
                         measurements      = state.measurements,
                         markedDates       = effectiveMarkedDates,
@@ -361,6 +307,7 @@ fun CurrentTab(
     selectedPreset:    DateRangePreset,
     markedDates:       Set<String>   = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
+    monitoredSymptom:  ee.nano.domain.model.SymptomRecord? = null,
     station:           OieStation = OieStation.DEFAULT,
     useCustomRange:    Boolean = false,
     customStart:       String? = null,
@@ -391,7 +338,8 @@ fun CurrentTab(
                     measurement       = latest,
                     stats             = state.stats[indicatorId],
                     markedDates       = markedDates,
-                    medicationPeriods = medicationPeriods
+                    medicationPeriods = medicationPeriods,
+                    monitoredSymptom  = monitoredSymptom
                 )
             }
         }

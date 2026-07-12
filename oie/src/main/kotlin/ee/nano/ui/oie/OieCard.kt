@@ -38,6 +38,7 @@ import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.OieStats
+import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.theme.SeverityHigh
 import ee.nano.ui.theme.SeverityLow
 import ee.nano.ui.theme.SeverityNone
@@ -85,6 +86,7 @@ fun OieCard(
     stats:             OieStats? = null,
     markedDates:       Set<String>  = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
+    monitoredSymptom:  SymptomRecord? = null,
     timeLabelOverride: String? = null
 ) {
     val lang      = LocalAppLanguage.current
@@ -201,17 +203,28 @@ fun OieCard(
                     markedDates          = markedDates,
                     medicationPeriods    = medicationPeriods,
                     useSeverityColoring  = true,
+                    monitoredSymptom     = monitoredSymptom,
                     modifier             = Modifier.fillMaxWidth().height(52.dp)
                 )
             }
 
             if (timeLabel.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    text  = timeLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text  = timeLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                    )
+                    if (measurement.isForecast) {
+                        Text(
+                            text = "(${AppStrings.get("forecast.label.forecasted", lang)})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
     }

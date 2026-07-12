@@ -174,9 +174,9 @@ fun OieForecastSectionContent(
                 is OieForecastUiState.Loading -> ForecastLoadingContent()
                 is OieForecastUiState.Content -> {
                     if (activeTab == ActiveTab.CURRENT) {
-                        TrendsView(state = currentState)
+                        TrendsView(state = currentState, lastMeasuredDate = selectedContext.lastMeasuredDate)
                     } else {
-                        ValuesView(state = currentState)
+                        ValuesView(state = currentState, lastMeasuredDate = selectedContext.lastMeasuredDate)
                     }
                 }
                 is OieForecastUiState.Unavailable -> ForecastUnavailableContent(
@@ -273,7 +273,8 @@ private fun ForecastUnavailableContent(
 
 @Composable
 private fun TrendsView(
-    state: OieForecastUiState.Content
+    state: OieForecastUiState.Content,
+    lastMeasuredDate: String?
 ) {
     val lang = LocalAppLanguage.current
     val snapshot = state.snapshot
@@ -290,7 +291,7 @@ private fun TrendsView(
 
         item {
             BasisBanner(
-                modelRun = snapshot.modelRunAt,
+                modelRun = lastMeasuredDate ?: snapshot.modelRunAt,
                 days = state.selectableDays
             )
         }
@@ -322,7 +323,8 @@ private fun TrendsView(
 
 @Composable
 private fun ValuesView(
-    state: OieForecastUiState.Content
+    state: OieForecastUiState.Content,
+    lastMeasuredDate: String?
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -331,7 +333,7 @@ private fun ValuesView(
     ) {
         item {
             BasisBanner(
-                modelRun = state.snapshot.modelRunAt,
+                modelRun = lastMeasuredDate ?: state.snapshot.modelRunAt,
                 days = state.selectableDays
             )
         }

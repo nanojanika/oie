@@ -1,6 +1,8 @@
 package ee.nano.sync
 
+import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.model.SymptomRecord
 import ee.nano.data.remote.DiaryEntryWithDetails
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DateRange
@@ -37,6 +39,7 @@ import kotlinx.coroutines.launch
 
 class SyncViewModel(
     private val profileStore: UserProfileStore,
+    private val dao:          DiaryDao,
     private val application:  Application
 ) : ViewModel() {
 
@@ -165,6 +168,9 @@ class SyncViewModel(
             forecastDateRange = DateRange.of(safeStart, safeEnd)
         )
     }
+
+    val allSymptoms: StateFlow<List<SymptomRecord>> = dao.getAllSymptoms()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _monitoredSymptomId = MutableStateFlow<Long?>(profileStore.getMonitoredSymptomId())
     val monitoredSymptomId: StateFlow<Long?> = _monitoredSymptomId

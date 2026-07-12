@@ -4,7 +4,9 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.HealthEvent
 import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.rememberIsActualTablet
+import ee.nano.ui.common.symptomDisplayName
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.oie.OhuseireOieLevelBadge
 import ee.nano.ui.theme.MedicationBandAlpha
@@ -102,6 +104,7 @@ fun AnalysisLineChart(
     healthEventsByDate:     Map<String, HealthEvent>   = emptyMap(),
     zoomLevel:              Float                      = 1f,
     showSymptoms:           Boolean                    = true,
+    monitoredSymptom:       SymptomRecord?             = null,
     medicationPeriods:      List<MedicationPeriodDisplay> = emptyList(),
     chartHeight:            Dp                         = 220.dp,
     modifier:               Modifier                   = Modifier.fillMaxWidth(),
@@ -520,6 +523,7 @@ fun AnalysisLineChart(
         ChartLegend(
             activeSeries      = activeSeries,
             showSymptoms      = showSymptoms,
+            monitoredSymptom  = monitoredSymptom,
             medicationPeriods = medicationPeriods
         )
     }
@@ -560,6 +564,7 @@ private fun YAxisLabels(
 private fun ChartLegend(
     activeSeries:      List<ChartSeries>,
     showSymptoms:      Boolean,
+    monitoredSymptom:  SymptomRecord? = null,
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
 ) {
     val lang = LocalAppLanguage.current
@@ -605,7 +610,11 @@ private fun ChartLegend(
                 LegendItem(color = Color(0xFF66BB6A), label = AppStrings.get("chart.severity_mild", lang))
                 LegendItem(color = Color(0xFFFFA726), label = AppStrings.get("chart.severity_moderate", lang))
                 LegendItem(color = Color(0xFFE53935), label = AppStrings.get("chart.severity_severe", lang))
-                LegendItem(color = SymptomMarkColor,  label = AppStrings.get("chart.quick_mark", lang), isX = true)
+                LegendItem(
+                    color = SymptomMarkColor,
+                    label = symptomDisplayName(monitoredSymptom),
+                    icon = monitoredSymptom?.icon
+                )
                 Text(
                     text = "🤧 ${AppStrings.get("analysis.allergies_header", lang)}",
                     style = MaterialTheme.typography.labelSmall,
@@ -634,19 +643,27 @@ private fun LegendItem(
     dashed:          Boolean = false,
     lineThicknessDp: Float?  = null,
     isFill:          Boolean = false,
-    isX:             Boolean = false
+    icon:            String? = null
 ) {
     Row(
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         when {
-            isX -> {
+            icon != null -> {
+                Text(
+                    text       = icon,
+                    style      = MaterialTheme.typography.labelMedium,
+                    fontSize   = 12.sp
+                )
+            }
+            label == symptomDisplayName(null) && !isFill && lineThicknessDp == null -> {
                 Text(
                     text       = "✕",
                     style      = MaterialTheme.typography.labelMedium,
                     color      = color,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    fontSize   = 12.sp
                 )
             }
             lineThicknessDp != null -> {
