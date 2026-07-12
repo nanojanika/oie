@@ -84,6 +84,15 @@ fun CorrelationSectionContent(
                 }
             }
             .groupBy({ it.first }, { it.second })
+        val childSymptomsByDate = selectedChildUids
+            .flatMap { uid -> childrenDiaryDetails[uid] ?: emptyList() }
+            .flatMap { detail ->
+                detail.symptoms.map { symptom ->
+                    detail.entry.date to symptom.symptomId
+                }
+            }
+            .groupBy({ it.first }, { it.second })
+
         val depMarks         = selectedDependentIds.flatMap { id -> dependentSymptomMarks[id] ?: emptyList() }
         val allExternalMarks = childMarks + depMarks
 
@@ -102,8 +111,19 @@ fun CorrelationSectionContent(
         } else {
             emptyMap()
         }
+        val ownRemoteSymptomIdsByDate = if (hasLinkedParents || isGuestSession) {
+            remoteOwnDiaryDetails
+                .flatMap { detail ->
+                    detail.symptoms.map { symptom ->
+                        detail.entry.date to symptom.symptomId
+                    }
+                }
+                .groupBy({ it.first }, { it.second })
+        } else {
+            emptyMap()
+        }
 
-        dataViewModel?.setExternalSymptomData(allExternalMarks, effectiveChildDataEntries, childAllergensByDate)
+        dataViewModel?.setExternalSymptomData(allExternalMarks, effectiveChildDataEntries, childAllergensByDate, childSymptomsByDate)
         dataViewModel?.setShowOwnData(showOwnData)
         
         val selectedContext by syncViewModel.selectedContext.collectAsState()
@@ -116,7 +136,8 @@ fun CorrelationSectionContent(
                 remoteOwnSymptomMarks,
                 remoteOwnMedEntries,
                 remoteOwnMedRecords,
-                ownRemoteAllergensByDate
+                ownRemoteAllergensByDate,
+                ownRemoteSymptomIdsByDate
             )
         }
 

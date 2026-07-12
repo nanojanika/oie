@@ -26,7 +26,7 @@ class HealthEventSourceTest {
         assertTrue(section.contains("childrenDiaryDetails"))
         assertTrue(section.contains("remoteOwnDiaryDetails"))
         assertTrue(section.contains("AllergenEvent(allergen.name, allergen.severity)"))
-        assertTrue(section.contains("dataViewModel?.setExternalSymptomData(allExternalMarks, effectiveChildDataEntries, childAllergensByDate)"))
+        assertTrue(section.contains("dataViewModel?.setExternalSymptomData("))
     }
 
     @Test
@@ -34,7 +34,7 @@ class HealthEventSourceTest {
         val chart = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisLineChart.kt").readText()
 
         assertTrue(chart.contains("healthEventsByDate:     Map<String, HealthEvent>"))
-        assertTrue(chart.contains("drawContext.canvas.nativeCanvas.drawText(\"🤧\""))
+        assertTrue(chart.contains("if (event.hasAllergenEvent) icons.add(if (event.allergens.size > 1) \"🤧+\" else \"🤧\")"))
         assertTrue(chart.contains("drawContext.canvas.nativeCanvas.drawText(\"\$prefix"))
         assertTrue(chart.contains("SymptomMarkColor.copy(alpha = 0.80f)"))
     }

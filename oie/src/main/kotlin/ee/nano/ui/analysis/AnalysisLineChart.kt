@@ -410,31 +410,38 @@ fun AnalysisLineChart(
                                         drawContext.canvas.nativeCanvas.drawText(
                                             "$severity", x, textY, badgePaint
                                         )
-                                        if (event?.hasAllergenEvent == true) {
-                                            val allergenPaint = android.graphics.Paint().apply {
-                                                textSize = with(density) { 11.sp.toPx() }
-                                                textAlign = android.graphics.Paint.Align.CENTER
-                                                isAntiAlias = true
-                                            }
-                                            drawContext.canvas.nativeCanvas.drawText("🤧", x, badgeCenterY + 20.dp.toPx(), allergenPaint)
+                                        
+                                        val extraIcons = mutableListOf<String>()
+                                        if (event?.hasAllergenEvent == true) extraIcons.add(if (event.allergens.size > 1) "🤧+" else "🤧")
+                                        event?.symptoms?.forEach { s ->
+                                            val icon = s.takeWhile { it.isSurrogate() || it.code < 128 || !it.isLetterOrDigit() }.trim()
+                                            if (icon.isNotEmpty()) extraIcons.add(icon)
                                         }
-                                    } else if (event?.hasAllergenEvent == true && event.hasQuickMark) {
-                                        val allergenPaint = android.graphics.Paint().apply {
+                                        
+                                        val iconPaint = android.graphics.Paint().apply {
+                                            textSize = with(density) { 11.sp.toPx() }
+                                            textAlign = android.graphics.Paint.Align.CENTER
+                                            isAntiAlias = true
+                                        }
+                                        extraIcons.distinct().take(3).forEachIndexed { idx, icon ->
+                                            drawContext.canvas.nativeCanvas.drawText(icon, x, badgeCenterY + (20 + idx * 14).dp.toPx(), iconPaint)
+                                        }
+
+                                    } else if (event != null && (event.hasAllergenEvent || event.symptoms.isNotEmpty())) {
+                                        val iconPaint = android.graphics.Paint().apply {
                                             textSize = with(density) { 10.sp.toPx() }
                                             textAlign = android.graphics.Paint.Align.CENTER
                                             isAntiAlias = true
                                         }
                                         val prefix = monitoredSymptom?.icon ?: "✕"
-                                        val marker = if (event.allergens.size > 1) "🤧+" else "🤧"
-                                        drawContext.canvas.nativeCanvas.drawText("$prefix$marker", x, 12.dp.toPx(), allergenPaint)
-                                    } else if (event?.hasAllergenEvent == true) {
-                                        val allergenPaint = android.graphics.Paint().apply {
-                                            textSize = with(density) { 12.sp.toPx() }
-                                            textAlign = android.graphics.Paint.Align.CENTER
-                                            isAntiAlias = true
+                                        val icons = mutableListOf<String>()
+                                        if (event.hasAllergenEvent) icons.add(if (event.allergens.size > 1) "🤧+" else "🤧")
+                                        event.symptoms.forEach { s ->
+                                            val icon = s.takeWhile { !it.isLetterOrDigit() && !it.isWhitespace() }.trim()
+                                            if (icon.isNotEmpty()) icons.add(icon)
                                         }
-                                        val marker = if (event.allergens.size > 1) "🤧+" else "🤧"
-                                        drawContext.canvas.nativeCanvas.drawText(marker, x, 12.dp.toPx(), allergenPaint)
+                                        val marker = icons.distinct().joinToString("")
+                                        drawContext.canvas.nativeCanvas.drawText("$prefix$marker", x, 12.dp.toPx(), iconPaint)
                                     } else {
                                         if (monitoredSymptom != null) {
                                             val symptomPaint = android.graphics.Paint().apply {
@@ -486,15 +493,21 @@ fun AnalysisLineChart(
                                                 strokeWidth = 1.dp.toPx(),
                                                 pathEffect  = dashEffect
                                             )
-                                            if (event?.hasAllergenEvent == true) {
-                                                val allergenPaint = android.graphics.Paint().apply {
+                                            if (event != null && (event.hasAllergenEvent || event.symptoms.isNotEmpty())) {
+                                                val iconPaint = android.graphics.Paint().apply {
                                                     textSize = with(density) { 12.sp.toPx() }
                                                     textAlign = android.graphics.Paint.Align.CENTER
                                                     isAntiAlias = true
                                                 }
                                                 val prefix = if (event.hasQuickMark) (monitoredSymptom?.icon ?: "✕") else ""
-                                                val marker = if (event.allergens.size > 1) "🤧+" else "🤧"
-                                                drawContext.canvas.nativeCanvas.drawText("$prefix$marker", x, 12.dp.toPx(), allergenPaint)
+                                                val icons = mutableListOf<String>()
+                                                if (event.hasAllergenEvent) icons.add(if (event.allergens.size > 1) "🤧+" else "🤧")
+                                                event.symptoms.forEach { s ->
+                                                    val icon = s.takeWhile { !it.isLetterOrDigit() && !it.isWhitespace() }.trim()
+                                                    if (icon.isNotEmpty()) icons.add(icon)
+                                                }
+                                                val marker = icons.distinct().joinToString("")
+                                                drawContext.canvas.nativeCanvas.drawText("$prefix$marker", x, 12.dp.toPx(), iconPaint)
                                             } else {
                                                 if (monitoredSymptom != null) {
                                                     val symptomPaint = android.graphics.Paint().apply {
