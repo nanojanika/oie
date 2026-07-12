@@ -77,6 +77,18 @@ class SharedContextSourceTest {
     }
 
     @Test
+    fun `latest measured date propagation is station scoped`() {
+        val appShell = sourceFile("src/main/kotlin/ee/nano/ui/navigation/AppShell.kt").readText()
+        val oieVm = sourceFile("src/main/kotlin/ee/nano/ui/oie/OieViewModel.kt").readText()
+        val syncVm = sourceFile("src/main/kotlin/ee/nano/sync/SyncViewModel.kt").readText()
+
+        assertTrue(oieVm.contains("val station: OieStation"))
+        assertTrue(oieVm.contains("OieForecastLocation.fromStation(station)"))
+        assertTrue(appShell.contains("syncVm.setLastMeasuredDate(lastDate, state.station)"))
+        assertTrue(syncVm.contains("if (_selectedContext.value.station != station) return false"))
+    }
+
+    @Test
     fun `compact landscape date picker uses input mode and date ranges normalize`() {
         val datePicker = sourceFile("src/main/kotlin/ee/nano/ui/common/DatePickerUtils.kt").readText()
         val dateRange = sourceFile("src/main/kotlin/ee/nano/domain/model/DateRange.kt").readText()

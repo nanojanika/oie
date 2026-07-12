@@ -198,8 +198,12 @@ class SyncViewModel(
     fun setAnalysisHeaderExpanded(expanded: Boolean) { _analysisHeaderExpanded.value = expanded }
     fun setForecastHeaderExpanded(expanded: Boolean) { _forecastHeaderExpanded.value = expanded }
 
-    fun setLastMeasuredDate(date: String?) {
-        if (_selectedContext.value.lastMeasuredDate == date) return
+    fun setLastMeasuredDate(
+        date: String?,
+        station: OieStation = _selectedContext.value.station
+    ): Boolean {
+        if (_selectedContext.value.station != station) return false
+        if (_selectedContext.value.lastMeasuredDate == date) return true
         _selectedContext.value = _selectedContext.value.copy(lastMeasuredDate = date)
         
         if (date != null) {
@@ -212,6 +216,7 @@ class SyncViewModel(
                 setForecastDateRange(nextDay, end)
             }
         }
+        return true
     }
 
     fun setSelectedStation(station: OieStation) {

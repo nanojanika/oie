@@ -9,6 +9,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.OieStats
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.DateRangePreset
+import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
@@ -33,6 +34,7 @@ sealed class OieUiState {
         val measurements: List<OieMeasurement>,
         val stats: Map<Int, OieStats>,
         val sortedIndicatorIds: List<Int>,
+        val station: OieStation,
         val lastMeasuredDate: String?
     ) : OieUiState()
     data class Error(val message: String) : OieUiState()
@@ -218,7 +220,8 @@ class OieViewModel(
                 }.toMutableList()
 
                 if (lastMeasuredIso != null && lastMeasuredIso < today) {
-                    val forecast = forecastRepository.getLatestForecast(station.id.toString())
+                    val forecastLocation = OieForecastLocation.fromStation(station)
+                    val forecast = forecastRepository.getLatestForecast(forecastLocation.locationId)
                     if (forecast != null) {
                         val missingDays = generateDateRange(DateUtils.nextDay(lastMeasuredIso), today)
                         missingDays.forEach { date ->
@@ -245,7 +248,7 @@ class OieViewModel(
 
                 val stats   = computeStats(data)
                 val sorted  = sortIndicators(stats, _sortMode.value)
-                _uiState.value = OieUiState.Success(data, stats, sorted, lastMeasuredIso)
+                _uiState.value = OieUiState.Success(data, stats, sorted, station, lastMeasuredIso)
                 if (_showSymptoms.value)    loadSymptomMarks()
                 if (_showMedications.value) loadMedicationPeriods()
             } catch (e: Exception) {

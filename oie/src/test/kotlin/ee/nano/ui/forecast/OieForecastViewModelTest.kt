@@ -281,6 +281,21 @@ class OieForecastViewModelTest {
     }
 
     @Test
+    fun `setLastMeasuredDate updates forecast trend measurement timestamps`() = runBlocking {
+        val viewModel = OieForecastViewModel(
+            repository = FakeForecastRepository(snapshot = forecastSnapshot(date = DateUtils.today())),
+            profileRepository = FakeProfileRepository(OieStation.TARTU)
+        )
+
+        viewModel.loadLatestForecast()
+        viewModel.setLastMeasuredDate("2026-07-08 01:00:00")
+
+        val state = viewModel.uiState.value as OieForecastUiState.Content
+        assertEquals("2026-07-08 01:00:00", state.latestMeasurements["BIRCH"]?.measured)
+        assertEquals(OieForecastLocation.TARTU.mappedStationId, state.latestMeasurements["BIRCH"]?.station)
+    }
+
+    @Test
     fun `selectDay updates species rows while preserving location`() = runBlocking {
         val today = DateUtils.today()
         val tomorrow = DateUtils.addDays(today, 1)

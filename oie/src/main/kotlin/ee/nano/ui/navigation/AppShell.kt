@@ -83,8 +83,10 @@ fun AppShell(forceOieTab: Boolean = false) {
         oieVm.uiState.collect { state ->
             if (state is OieUiState.Success) {
                 val lastDate = state.lastMeasuredDate
-                syncVm.setLastMeasuredDate(lastDate)
-                forecastVm.setLastMeasuredDate(lastDate)
+                val accepted = syncVm.setLastMeasuredDate(lastDate, state.station)
+                if (accepted) {
+                    forecastVm.setLastMeasuredDate(lastDate)
+                }
             }
         }
     }
