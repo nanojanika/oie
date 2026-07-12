@@ -84,6 +84,7 @@ fun AppShell(forceOieTab: Boolean = false) {
             if (state is OieUiState.Success) {
                 val lastDate = state.measurements
                     .filter { 
+                        if (it.isForecast) return@filter false
                         val isPlaceholder = it.value == "0" || it.value == "Ei tuvastatud"
                         val date = it.measured.take(10)
                         val today = DateUtils.today()
@@ -91,6 +92,7 @@ fun AppShell(forceOieTab: Boolean = false) {
                     }
                     .maxOfOrNull { it.measured }
                 syncVm.setLastMeasuredDate(lastDate)
+                forecastVm.setLastMeasuredDate(lastDate)
             }
         }
     }

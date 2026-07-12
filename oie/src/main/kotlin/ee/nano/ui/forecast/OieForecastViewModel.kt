@@ -60,6 +60,7 @@ class OieForecastViewModel(
     private val locations = OieForecastLocation.entries
     private var selectedLocation = OieForecastLocation.fromStation(profileRepository.getSelectedStation())
     private var selectedDayDate: String? = null
+    private var lastMeasuredDate: String? = null
 
     private var startDate: String? = null
     private var endDate: String? = null
@@ -74,6 +75,23 @@ class OieForecastViewModel(
 
     fun setTab(tab: ActiveTab) {
         _activeTab.value = tab
+    }
+
+    fun setLastMeasuredDate(date: String?) {
+        if (lastMeasuredDate == date) return
+        lastMeasuredDate = date
+        val current = uiState.value
+        if (current is OieForecastUiState.Content) {
+            val trendMeasurements = computeTrendMeasurements(
+                current.stats,
+                current.selectedLocation.mappedStationId,
+                current.snapshot.modelRunAt
+            )
+            _uiState.value = current.copy(
+                latestMeasurements = trendMeasurements,
+                sortedSpeciesKeys = sortSpeciesKeys(current.stats, trendMeasurements)
+            )
+        }
     }
 
     fun retryForecastRead() {
@@ -228,9 +246,9 @@ class OieForecastViewModel(
         stationId: Int,
         modelRunAt: String?
     ): Map<String, OieMeasurement> {
-        val basisTimestamp = modelRunAt?.let(DateUtils::parseIsoUtcInstant)?.let {
+        val basisTimestamp = (lastMeasuredDate ?: modelRunAt?.let(DateUtils::parseIsoUtcInstant)?.let {
             SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(it)
-        } ?: "${DateUtils.today()} 00:00:00"
+        }) ?: "${DateUtils.today()} 00:00:00"
 
         return EXPECTED_VISIBLE_SPECIES_ORDER.associateWith { key ->
             OieMeasurement(

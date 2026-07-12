@@ -1074,16 +1074,18 @@ private fun AnalysisDataTable(
                         )
                     }
                     if (uiState.showSymptoms) {
-                        val allergens = uiState.healthEventsByDate[date]?.allergens.orEmpty()
+                        val event = uiState.healthEventsByDate[date]
+                        val allergens = event?.allergens.orEmpty()
+                        val symptoms  = event?.symptoms.orEmpty()
+                        val items = mutableListOf<String>()
+                        items.addAll(allergens.distinctBy { it.name to it.severity }
+                            .map { "${it.name} (${it.severity}/5)" })
+                        items.addAll(symptoms)
+                        
                         StickyCell(
-                            text = if (allergens.isEmpty()) {
-                                "–"
-                            } else {
-                                allergens.distinctBy { it.name to it.severity }
-                                    .joinToString("; ") { "${it.name} (${it.severity}/5)" }
-                            },
+                            text = if (items.isEmpty()) "–" else items.joinToString("; "),
                             width = dataCellWidth * 1.5f,
-                            color = if (allergens.isNotEmpty()) MaterialTheme.colorScheme.tertiary else null,
+                            color = if (items.isNotEmpty()) MaterialTheme.colorScheme.tertiary else null,
                             fontSize = cellFontSize,
                             padding = cellPadding
                         )
