@@ -175,9 +175,13 @@ private fun contextSummaryLabels(
 ): ContextSummaryLabels {
     val person = personLabel(selectedContext.activePerson, profile, linkedChildren, dependents)
     val dateRange = if (useForecastDates) selectedContext.forecastDateRange else selectedContext.dateRange
-    val period = dateRange.takeIf { it.isComplete }
-        ?.let { "${isoToShortDisplay(it.startIso.orEmpty())}-${isoToShortDisplay(it.endIso.orEmpty())}" }
-        ?: AppStrings.get("context.no_period", lang)
+    val period = if (!selectedContext.useCustomRange && !useForecastDates) {
+        selectedContext.dateRangePreset.label(lang)
+    } else {
+        dateRange.takeIf { it.isComplete }
+            ?.let { "${isoToShortDisplay(it.startIso.orEmpty())}-${isoToShortDisplay(it.endIso.orEmpty())}" }
+            ?: AppStrings.get("context.no_period", lang)
+    }
     val place = selectedContext.station.name(lang)
     
     val personPrefixed = "${AppStrings.get("context.person", lang)}: $person"

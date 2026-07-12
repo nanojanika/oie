@@ -162,12 +162,6 @@ fun OieSectionContent(
 
     val headerExpanded by syncViewModel.oieHeaderExpanded.collectAsState()
 
-    LaunchedEffect(selectedContext.station) {
-        if (selectedContext.station != selectedStation) {
-            viewModel.setStation(selectedContext.station)
-        }
-    }
-
     LaunchedEffect(selectedContext.dateRange, selectedContext.useCustomRange, selectedContext.dateRangePreset) {
         val range = selectedContext.dateRange
         if (selectedContext.useCustomRange) {
