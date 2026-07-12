@@ -138,7 +138,7 @@ fun CalendarSectionContent(
     val monitoredSymptomLabel: String? = monitoredSymptom?.let { s ->
         "${s.icon} ${s.nameEt}"
     }
-    val isSymptomTabReadOnly = monitoredSymptomId != null
+    val isSymptomTabReadOnly = false
 
     val selectedChildUid = syncViewModel?.let { svm ->
         val selectedUids by svm.selectedChildUids.collectAsState()
