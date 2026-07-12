@@ -68,9 +68,6 @@ fun SharedContextExpandedControls(
     val effectiveEndIso = effectiveDateRange.endIso.orEmpty()
     val selectedStation = selectedContext.station
     
-    val monitoredSymptomId by syncViewModel.monitoredSymptomId.collectAsState()
-    val allSymptoms by syncViewModel.allSymptoms.collectAsState()
-
     val minSelectableIso = if (usesForecastDates) {
         selectedContext.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()
     } else null
@@ -178,84 +175,6 @@ fun SharedContextExpandedControls(
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     )
-                }
-            }
-        }
-
-        if (allSymptoms.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = AppStrings.get("oie.symptoms", lang),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                )
-                
-                var symptomMenuExpanded by remember { mutableStateOf(false) }
-                val selectedSymptom = allSymptoms.firstOrNull { it.id == monitoredSymptomId }
-                
-                Box {
-                    FilterChip(
-                        selected = true,
-                        onClick = { symptomMenuExpanded = true },
-                        label = {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                DynamicSymptomMarkIcon(symptom = selectedSymptom)
-                                Text(
-                                    text = symptomDisplayName(symptom = selectedSymptom),
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            }
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = if (monitoredSymptomId != null)
-                                MaterialTheme.colorScheme.tertiaryContainer
-                            else
-                                MaterialTheme.colorScheme.secondaryContainer,
-                            selectedLabelColor = if (monitoredSymptomId != null)
-                                MaterialTheme.colorScheme.onTertiaryContainer
-                            else
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    )
-                    DropdownMenu(
-                        expanded = symptomMenuExpanded,
-                        onDismissRequest = { symptomMenuExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    DynamicSymptomMarkIcon(symptom = null)
-                                    Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall)
-                                }
-                            },
-                            onClick = {
-                                syncViewModel.setMonitoredSymptom(null)
-                                symptomMenuExpanded = false
-                            }
-                        )
-                        HorizontalDivider()
-                        allSymptoms.forEach { symptom ->
-                            DropdownMenuItem(
-                                text = {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        DynamicSymptomMarkIcon(symptom = symptom)
-                                        Text(AppStrings.translateSymptomName(symptom.nameEt, lang), style = MaterialTheme.typography.labelSmall)
-                                    }
-                                },
-                                onClick = {
-                                    syncViewModel.setMonitoredSymptom(symptom.id)
-                                    symptomMenuExpanded = false
-                                }
-                            )
-                        }
-                    }
                 }
             }
         }

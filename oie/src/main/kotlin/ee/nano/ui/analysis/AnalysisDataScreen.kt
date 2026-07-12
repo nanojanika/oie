@@ -17,6 +17,7 @@ import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.DynamicSymptomMarkIcon
+import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.symptomDisplayName
 import ee.nano.ui.common.SymptomMarkX
@@ -222,71 +223,82 @@ fun AnalysisDataContent(
             enter   = expandVertically() + fadeIn(),
             exit    = shrinkVertically() + fadeOut()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SingleChoiceSegmentedButtonRow {
-                    SegmentedButton(
-                        selected = uiState.viewMode == AnalysisViewMode.GRAPH,
-                        onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
-                        shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                        icon     = {}
-                    ) { Icon(Icons.Filled.ShowChart, AppStrings.get("analysis.graph", lang), Modifier.size(16.dp)) }
-                    SegmentedButton(
-                        selected = uiState.viewMode == AnalysisViewMode.TABLE,
-                        onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
-                        shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                        icon     = {}
-                    ) { Icon(Icons.Filled.BarChart, AppStrings.get("analysis.table", lang), Modifier.size(16.dp)) }
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SingleChoiceSegmentedButtonRow {
+                        SegmentedButton(
+                            selected = uiState.viewMode == AnalysisViewMode.GRAPH,
+                            onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
+                            shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                            icon     = {}
+                        ) { Icon(Icons.Filled.ShowChart, AppStrings.get("analysis.graph", lang), Modifier.size(16.dp)) }
+                        SegmentedButton(
+                            selected = uiState.viewMode == AnalysisViewMode.TABLE,
+                            onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
+                            shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                            icon     = {}
+                        ) { Icon(Icons.Filled.BarChart, AppStrings.get("analysis.table", lang), Modifier.size(16.dp)) }
+                    }
+
+                    FilterChip(
+                        selected = uiState.showSymptoms,
+                        onClick  = { viewModel.toggleShowSymptoms() },
+                        label    = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelSmall) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Favorite,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+
+                    FilterChip(
+                        selected = uiState.showMedications,
+                        onClick  = { viewModel.toggleShowMedications() },
+                        label    = { Text("💊 ${AppStrings.get("med.title", lang)}", style = MaterialTheme.typography.labelSmall) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
+                            selectedLabelColor     = MedicationBlue
+                        )
+                    )
+
+                    IndicatorSelector(
+                        selectedIds   = uiState.selectedIndicatorIds,
+                        onToggle      = { viewModel.toggleIndicator(it) },
+                        onSelectAll   = { viewModel.selectAllIndicators() },
+                        onDeselectAll = { viewModel.deselectAllIndicators() },
+                        showSum       = uiState.showSumSeries,
+                        onToggleSum   = { viewModel.toggleShowSum() }
+                    )
+
+                    IconButton(onClick = openExportSheet) {
+                        Icon(
+                            imageVector        = Icons.Filled.Download,
+                            contentDescription = AppStrings.get("analysis.csv_export", lang),
+                            modifier           = Modifier.size(20.dp),
+                            tint               = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
 
-                FilterChip(
-                    selected = uiState.showSymptoms,
-                    onClick  = { viewModel.toggleShowSymptoms() },
-                    label    = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelSmall) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Filled.Favorite,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                )
-
-                FilterChip(
-                    selected = uiState.showMedications,
-                    onClick  = { viewModel.toggleShowMedications() },
-                    label    = { Text("💊 ${AppStrings.get("med.title", lang)}", style = MaterialTheme.typography.labelSmall) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
-                        selectedLabelColor     = MedicationBlue
-                    )
-                )
-
-                IndicatorSelector(
-                    selectedIds   = uiState.selectedIndicatorIds,
-                    onToggle      = { viewModel.toggleIndicator(it) },
-                    onSelectAll   = { viewModel.selectAllIndicators() },
-                    onDeselectAll = { viewModel.deselectAllIndicators() },
-                    showSum       = uiState.showSumSeries,
-                    onToggleSum   = { viewModel.toggleShowSum() }
-                )
-
-                IconButton(onClick = openExportSheet) {
-                    Icon(
-                        imageVector        = Icons.Filled.Download,
-                        contentDescription = AppStrings.get("analysis.csv_export", lang),
-                        modifier           = Modifier.size(20.dp),
-                        tint               = MaterialTheme.colorScheme.primary
+                if (uiState.showSymptoms) {
+                    MonitoredSymptomSelector(
+                        monitoredSymptomId = monitoredSymptomId,
+                        allSymptoms = allSymptoms,
+                        onSymptomSelected = { symptomId -> viewModel.setMonitoredSymptom(symptomId) },
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
             }

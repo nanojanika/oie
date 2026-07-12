@@ -14,6 +14,7 @@ import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.MonthNavigationHeader
+import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
@@ -534,6 +535,13 @@ fun CalendarSectionContent(
             when (activeSubTab) {
                 DiarySubTab.SYMPTOM -> {
                     Column(modifier = Modifier.fillMaxSize()) {
+                        MonitoredSymptomSelector(
+                            monitoredSymptomId = monitoredSymptomId,
+                            allSymptoms = allSymptoms,
+                            onSymptomSelected = { symptomId -> viewModel.setMonitoredSymptom(symptomId) },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+
                         SymptomMarkCalendar(
                             viewModel              = viewModel,
                             targetUid              = activeTargetUid,
