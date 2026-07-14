@@ -5,6 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +49,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -311,6 +315,11 @@ private fun TrendsView(
         if (state.partialSpeciesKeys.isNotEmpty()) {
             item { PartialDataNote(state.partialSpeciesKeys) }
         }
+
+        item {
+            ForecastLegend(lang)
+        }
+
         item {
             Text(
                 text = disclaimer,
@@ -526,6 +535,46 @@ private fun forecastPeriodText(days: List<OieForecastDay>, lang: AppLanguage): S
         AppStrings.get("forecast.trends.period_info", lang)
             .replace("{start}", DateUtils.isoToDisplay(start))
             .replace("{end}", DateUtils.isoToDisplay(end))
+    }
+}
+
+@Composable
+private fun ForecastLegend(lang: AppLanguage) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val dashColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                Canvas(modifier = Modifier.size(width = 24.dp, height = 4.dp)) {
+                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                    drawLine(
+                        color = dashColor,
+                        start = Offset(0f, size.height / 2f),
+                        end = Offset(size.width, size.height / 2f),
+                        strokeWidth = 2.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        pathEffect = dashEffect
+                    )
+                }
+                Text(
+                    text = AppStrings.get("forecast.label.forecasted", lang),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 
