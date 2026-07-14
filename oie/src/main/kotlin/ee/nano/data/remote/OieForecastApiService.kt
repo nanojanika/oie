@@ -18,10 +18,7 @@ data class OpenMeteoHourlyData(
     @SerialName("grass_pollen") val grassOie: List<Double?>? = null,
     @SerialName("mugwort_pollen") val mugwortOie: List<Double?>? = null,
     @SerialName("olive_pollen") val oliveOie: List<Double?>? = null,
-    @SerialName("ragweed_pollen") val ragweedOie: List<Double?>? = null,
-    @SerialName("alternaria_pollen") val alternariaOie: List<Double?>? = null,
-    @SerialName("juniper_pollen") val juniperOie: List<Double?>? = null,
-    @SerialName("goosefoot_pollen") val goosefootOie: List<Double?>? = null
+    @SerialName("ragweed_pollen") val ragweedOie: List<Double?>? = null
 )
 
 interface OieForecastApiService {
@@ -29,7 +26,7 @@ interface OieForecastApiService {
     suspend fun getForecast(
         @Query("latitude") latitude: Double,
         @Query("longitude") longitude: Double,
-        @Query("hourly") hourly: String = "alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen,alternaria_pollen,juniper_pollen,goosefoot_pollen",
+        @Query("hourly") hourly: String = "alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen",
         @Query("domains") domains: String = "cams_europe",
         @Query("timezone") timezone: String = "Europe/Tallinn",
         @Query("forecast_days") forecastDays: Int = 4,
