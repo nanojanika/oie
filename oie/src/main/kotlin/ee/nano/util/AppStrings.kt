@@ -79,6 +79,11 @@ object AppStrings {
         "forecast.freshness.validTo" to mapOf(AppLanguage.ET to "Kehtib kuni", AppLanguage.EN to "Valid to"),
         "forecast.freshness.expectedNextUpdate" to mapOf(AppLanguage.ET to "Järgmine uuendus", AppLanguage.EN to "Expected next update"),
         "forecast.freshness.state" to mapOf(AppLanguage.ET to "Värskus", AppLanguage.EN to "Freshness"),
+        "forecast.species_info.title" to mapOf(AppLanguage.ET to "Info liigi kohta", AppLanguage.EN to "Species info"),
+        "forecast.species_info.body" to mapOf(
+            AppLanguage.ET to "SILAMi prognoos kuvab ainult teatud õietolmu liike. Kõiki mõõdetud liike ei prognoosita.",
+            AppLanguage.EN to "SILAM forecast displays only specific oie species. Not all measured species have forecasts."
+        ),
         "forecast.card.updated" to mapOf(AppLanguage.ET to "Uuendatud: ", AppLanguage.EN to "Updated: "),
         "forecast.card.day" to mapOf(AppLanguage.ET to "Prognoosipäev: ", AppLanguage.EN to "Forecast day: "),
         "forecast.date.future_only" to mapOf(
@@ -191,6 +196,15 @@ object AppStrings {
         "sort.name"    to mapOf(AppLanguage.ET to "Nimi",       AppLanguage.EN to "Name"),
         "sort.trend"   to mapOf(AppLanguage.ET to "Trend",      AppLanguage.EN to "Trend"),
         "sort.label"   to mapOf(AppLanguage.ET to "Järjesta",   AppLanguage.EN to "Sort by"),
+
+        "legend.trend.title" to mapOf(AppLanguage.ET to "Trend", AppLanguage.EN to "Trend"),
+        "legend.trend.up"    to mapOf(AppLanguage.ET to "Tõusev", AppLanguage.EN to "Rising"),
+        "legend.trend.down"  to mapOf(AppLanguage.ET to "Langev", AppLanguage.EN to "Falling"),
+        "legend.trend.stable" to mapOf(AppLanguage.ET to "Stabiilne", AppLanguage.EN to "Stable"),
+        "legend.forecast.title" to mapOf(AppLanguage.ET to "Prognoosi legend", AppLanguage.EN to "Forecast legend"),
+        "legend.severity.low" to mapOf(AppLanguage.ET to "Madal (≤ 10 tk/m³)", AppLanguage.EN to "Low (≤ 10 grains/m³)"),
+        "legend.severity.moderate" to mapOf(AppLanguage.ET to "Mõõdukas (10–30 tk/m³)", AppLanguage.EN to "Moderate (10–30 grains/m³)"),
+        "legend.severity.high" to mapOf(AppLanguage.ET to "Kõrge (> 30 tk/m³)", AppLanguage.EN to "High (> 30 grains/m³)"),
 
         "diary.symptom"    to mapOf(AppLanguage.ET to "Sümptom",  AppLanguage.EN to "Symptom"),
         "diary.allergy"    to mapOf(AppLanguage.ET to "Allergia", AppLanguage.EN to "Allergy"),

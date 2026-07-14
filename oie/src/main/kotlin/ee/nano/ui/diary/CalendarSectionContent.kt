@@ -71,7 +71,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -854,29 +853,6 @@ fun CalendarSectionContent(
                                                 }
                                             }
                                         )
-                                         Spacer(Modifier.height(4.dp))
-                                         Row(
-                                             modifier              = Modifier
-                                                 .fillMaxWidth()
-                                                 .padding(horizontal = 8.dp),
-                                             horizontalArrangement = Arrangement.Center
-                                         ) {
-                                             OutlinedButton(
-                                                 onClick  = { showManageTakenLogs = true },
-                                                 modifier = Modifier.fillMaxWidth()
-                                             ) {
-                                                 Icon(
-                                                     Icons.Default.Notifications,
-                                                     contentDescription = null,
-                                                     modifier = Modifier.size(16.dp)
-                                                 )
-                                                 Spacer(Modifier.width(6.dp))
-                                                 Text(
-                                                      AppStrings.get("med.manage_courses", lang),
-                                                      style = MaterialTheme.typography.labelMedium
-                                                  )
-                                             }
-                                         }
                                          MedicationCatalogSection(viewModel = viewModel)
                                          Spacer(Modifier.height(8.dp))
                                      }
@@ -1154,8 +1130,8 @@ private fun DayCell(
                         DotIndicator(color = day.oieMaxSeverity.color)
                     }
                     val mergedSymptomIcons = day.symptomIcons + extraSymptomIcons
-                    if ((day.hasDiaryEntry || extraHasDiary) && showOwnData && mergedSymptomIcons.isEmpty()) {
-                        DotIndicator(color = MaterialTheme.colorScheme.primary)
+                    if ((day.hasDiaryEntry || extraHasDiary) && showOwnData) {
+                        Text(text = "📝", fontSize = 8.sp)
                     }
                 }
                 val mergedSymptomIcons = day.symptomIcons + extraSymptomIcons
@@ -1678,7 +1654,7 @@ private fun CalendarLegend() {
             modifier              = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            LegendItem(color = MaterialTheme.colorScheme.primary, label = AppStrings.get("calendar.legend.diary_entry", lang))
+            EmojiLegendItem(symbol = "📝", label = AppStrings.get("calendar.legend.diary_entry", lang))
             LegendItem(color = SeverityLow,      label = AppStrings.get("calendar.legend.oie_low", lang))
             LegendItem(color = SeverityHigh,     label = AppStrings.get("calendar.legend.oie_high", lang))
         }
@@ -1718,6 +1694,22 @@ private fun LegendItem(color: Color, label: String) {
                 .clip(CircleShape)
                 .background(color)
         )
+        Text(
+            text     = label,
+            style    = MaterialTheme.typography.labelSmall,
+            fontSize = 10.sp,
+            color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+        )
+    }
+}
+
+@Composable
+private fun EmojiLegendItem(symbol: String, label: String) {
+    Row(
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(text = symbol, fontSize = 10.sp)
         Text(
             text     = label,
             style    = MaterialTheme.typography.labelSmall,

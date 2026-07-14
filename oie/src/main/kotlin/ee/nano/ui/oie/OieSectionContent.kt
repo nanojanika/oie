@@ -11,6 +11,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +32,8 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -62,6 +66,7 @@ import java.util.Calendar
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
@@ -324,6 +329,8 @@ fun CurrentTab(
     customStart:       String? = null,
     customEnd:         String? = null
 ) {
+    val hasTrendStats = state.sortedIndicatorIds.any { state.stats[it] != null }
+
     LazyColumn(
         modifier            = Modifier.fillMaxSize(),
         contentPadding      = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -358,10 +365,14 @@ fun CurrentTab(
                 )
             }
         }
+
+        if (hasTrendStats) {
+            item { TrendArrowLegend() }
+        }
         
         if (state.measurements.any { it.isForecast }) {
             item {
-                ForecastLegend()
+                ForecastLineLegend()
             }
         }
 
@@ -370,12 +381,61 @@ fun CurrentTab(
 }
 
 @Composable
-private fun ForecastLegend() {
+@OptIn(ExperimentalLayoutApi::class)
+private fun TrendArrowLegend() {
     val lang = LocalAppLanguage.current
-    androidx.compose.material3.Card(
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = AppStrings.get("legend.trend.title", lang),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TrendLegendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
+                TrendLegendItem(OieTrend.DOWN, AppStrings.get("legend.trend.down", lang))
+                TrendLegendItem(OieTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrendLegendItem(trend: OieTrend, label: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        TrendArrow(trend = trend)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun ForecastLineLegend() {
+    val lang = LocalAppLanguage.current
+    Card(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         shape = MaterialTheme.shapes.small,
-        colors = androidx.compose.material3.CardDefaults.cardColors(
+        colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
         )
     ) {
