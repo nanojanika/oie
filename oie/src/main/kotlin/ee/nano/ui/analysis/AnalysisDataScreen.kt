@@ -1041,8 +1041,9 @@ private fun AnalysisDataTable(
                                 ) {
                                     activeMeds.forEach { med ->
                                         val medColor = medicationCategoryColor(med.category, med.medicationName)
+                                        val displayName = AppStrings.translateMedicationName(med.medicationName, lang)
                                         Text(
-                                            text      = med.medicationName,
+                                            text      = displayName,
                                             style     = MaterialTheme.typography.bodySmall,
                                             fontSize  = cellFontSize,
                                             color     = medColor.copy(alpha = 0.85f),

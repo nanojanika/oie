@@ -82,11 +82,12 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             }
 
         val bodyText = notes.ifBlank { AppStrings.get("notif.med_body_default", lang) }
-        
+        val displayMedName = AppStrings.translateMedicationName(medName, lang)
+
         val titleText = if (targetName != null) {
-            "$targetName: $medName"
+            "$targetName: $displayMedName"
         } else {
-            medName
+            displayMedName
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)

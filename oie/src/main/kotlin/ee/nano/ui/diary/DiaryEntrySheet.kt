@@ -330,13 +330,14 @@ private fun MedicationsSection(activeMedications: List<MedicationDayInfo>) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 activeMedications.forEach { med ->
                     val color = medicationCategoryColor(med.category, med.name)
+                    val displayName = AppStrings.translateMedicationName(med.name, lang)
                     Box(
                         modifier = Modifier
                             .background(color.copy(alpha = 0.12f), shape = MaterialTheme.shapes.small)
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text  = "${med.category.icon} ${med.name}  •  ${med.status.label(lang)}",
+                            text  = "${med.category.icon} $displayName  •  ${med.status.label(lang)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = color,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,

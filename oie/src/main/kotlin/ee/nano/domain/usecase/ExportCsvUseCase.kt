@@ -139,9 +139,12 @@ class ExportCsvUseCase {
         medicationPeriods.filter { it.coversDate(date) }
             .joinToString("; ") { period ->
                 val end = period.endDate ?: AppStrings.get("csv.ongoing", lang)
-                "${period.medicationName} ${period.startDate}-$end ${period.status.label(lang)}"
+                val name = AppStrings.translateMedicationName(period.medicationName, lang)
+                "$name ${period.startDate}-$end ${period.status.label(lang)}"
             },
-        medicationTakenLogs.filter { it.date == date }.joinToString("; ") { it.medicationName }
+        medicationTakenLogs
+            .filter { it.date == date }
+            .joinToString("; ") { AppStrings.translateMedicationName(it.medicationName, lang) }
     )
 
     private fun List<OieMeasurement>.groupByDate(): Map<String, Map<Int, Float>> =

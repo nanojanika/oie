@@ -198,6 +198,8 @@ fun MedicationPickerSheet(
 
     if (showConfirmDelete && initialEntry != null && onDelete != null) {
         val deleteRecord    = medications.firstOrNull { it.id == initialEntry.medicationId }
+        val deleteName      = deleteRecord?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
+            ?: AppStrings.get("med.unknown", lang)
         val deleteDateRange = buildString {
             append(DateUtils.isoToDisplay(initialEntry.startDate))
             if (initialEntry.endDate != null) append(" – ${DateUtils.isoToDisplay(initialEntry.endDate)}")
@@ -206,7 +208,7 @@ fun MedicationPickerSheet(
             onDismissRequest = { showConfirmDelete = false },
             title            = { Text(AppStrings.get("med.delete_course_title", lang)) },
             text             = {
-                Text("${deleteRecord?.name ?: AppStrings.get("med.unknown", lang)}\n$deleteDateRange")
+                Text("$deleteName\n$deleteDateRange")
             },
             confirmButton = {
                 Button(
@@ -289,12 +291,13 @@ fun MedicationPickerSheet(
                     SectionLabel(AppStrings.get("med.picker.medication", lang))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         medications.forEach { med ->
+                            val displayName = AppStrings.translateMedicationName(med.name, lang, med.isCustom)
                             FilterChip(
                                 selected = med.id == selectedMedicationId,
                                 onClick  = { selectedMedicationId = med.id },
                                 label    = {
                                     Text(
-                                        "${med.icon.ifEmpty { med.category.icon }} ${med.name}",
+                                        "${med.icon.ifEmpty { med.category.icon }} $displayName",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontSize = 11.sp
                                     )

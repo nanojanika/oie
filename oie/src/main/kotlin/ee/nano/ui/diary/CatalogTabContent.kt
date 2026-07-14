@@ -146,11 +146,21 @@ internal fun MedicationCatalogSection(viewModel: CalendarViewModel) {
     }
 }
 
+private val AllergySymptomIconOptions = listOf(
+    "🤧", "👃", "😢", "👁", "🗣", "😮", "😤", "🤕",
+    "😴", "🔴", "🔥", "🩸", "🌡️", "🌿", "💨", "⭐"
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SymptomCatalogSection(viewModel: CalendarViewModel) {
     val lang     = LocalAppLanguage.current
     val symptoms by viewModel.allSymptoms.collectAsState()
+    val suggestedSymptomIcon = remember(symptoms) {
+        val usedIcons = symptoms.map { it.icon }.toSet()
+        AllergySymptomIconOptions.firstOrNull { it !in usedIcons }
+            ?: AllergySymptomIconOptions[symptoms.count { it.isCustom } % AllergySymptomIconOptions.size]
+    }
 
     var showAddSymDialog  by rememberSaveable { mutableStateOf(false) }
     var editingSymRecord  by remember { mutableStateOf<SymptomRecord?>(null) }
@@ -197,12 +207,13 @@ internal fun SymptomCatalogSection(viewModel: CalendarViewModel) {
 
     if (showAddSymDialog) {
         SymptomCatalogEditDialog(
-            initial   = null,
-            onSave    = { nameEt, icon ->
+            initial       = null,
+            suggestedIcon = suggestedSymptomIcon,
+            onSave        = { nameEt, icon ->
                 viewModel.addCustomSymptom(nameEt, icon)
                 showAddSymDialog = false
             },
-            onDismiss = { showAddSymDialog = false }
+            onDismiss     = { showAddSymDialog = false }
         )
     }
 
@@ -250,6 +261,7 @@ internal fun MedicationCatalogItem(
 ) {
     val lang  = LocalAppLanguage.current
     val color = medicationCategoryColor(record.category, record.name)
+    val displayName = AppStrings.translateMedicationName(record.name, lang, record.isCustom)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -274,7 +286,7 @@ internal fun MedicationCatalogItem(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text      = "${record.icon.ifEmpty { record.category.icon }} ${record.name}",
+                    text      = "${record.icon.ifEmpty { record.category.icon }} $displayName",
                     style     = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
                 )
@@ -486,17 +498,18 @@ internal fun MedicationCatalogEditDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SymptomCatalogEditDialog(
-    initial:   SymptomRecord?,
-    onSave:    (nameEt: String, icon: String) -> Unit,
-    onDismiss: () -> Unit
+    initial:       SymptomRecord?,
+    suggestedIcon: String = "🌿",
+    onSave:        (nameEt: String, icon: String) -> Unit,
+    onDismiss:     () -> Unit
 ) {
     val lang   = LocalAppLanguage.current
     val isEdit = initial != null
     var name   by remember { mutableStateOf(initial?.nameEt ?: "") }
-    var icon   by remember { mutableStateOf(initial?.icon ?: "🌿") }
+    var icon   by remember(initial, suggestedIcon) { mutableStateOf(initial?.icon ?: suggestedIcon) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -522,13 +535,30 @@ internal fun SymptomCatalogEditDialog(
                     singleLine    = true,
                     modifier      = Modifier.fillMaxWidth()
                 )
+                Text(
+                    text  = AppStrings.get("symptom.choose_emoji", lang),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement   = Arrangement.spacedBy(6.dp)
+                ) {
+                    AllergySymptomIconOptions.forEach { option ->
+                        FilterChip(
+                            selected = icon == option,
+                            onClick  = { icon = option },
+                            label    = { Text(option, fontSize = 18.sp) }
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick  = {
                     if (name.isNotBlank()) {
-                        onSave(name.trim(), icon.trim().ifEmpty { "🌿" })
+                        onSave(name.trim(), icon.trim().ifEmpty { suggestedIcon })
                     }
                 },
                 enabled = name.isNotBlank()
