@@ -73,6 +73,11 @@ fun SymptomPicker(
     val lang = LocalAppLanguage.current
     var showAddDialog by remember { mutableStateOf(false) }
     var symptomToEdit by remember { mutableStateOf<SymptomRecord?>(null) }
+    val suggestedSymptomIcon = remember(allSymptoms) {
+        val usedIcons = allSymptoms.map { it.icon }.toSet()
+        SYMPTOM_EMOJIS.firstOrNull { it !in usedIcons }
+            ?: SYMPTOM_EMOJIS[allSymptoms.count { it.isCustom } % SYMPTOM_EMOJIS.size]
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -173,6 +178,7 @@ fun SymptomPicker(
     if (showAddDialog) {
         SymptomEditDialog(
             title     = AppStrings.get("symptom.add_dialog", lang),
+            initialIcon = suggestedSymptomIcon,
             onConfirm = { name, icon ->
                 onAddCustom(name, icon)
                 showAddDialog = false
@@ -210,8 +216,8 @@ private fun SymptomEditDialog(
     onDelete:      (() -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
-    var name by remember { mutableStateOf(initialName) }
-    var icon by remember { mutableStateOf(initialIcon) }
+    var name by remember(initialName) { mutableStateOf(initialName) }
+    var icon by remember(initialName, initialIcon) { mutableStateOf(initialIcon) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -275,7 +281,7 @@ private fun SymptomEditDialog(
             Button(
                 onClick = {
                     if (name.isNotBlank()) {
-                        onConfirm(name.trim(), icon.trim().ifEmpty { "🌿" })
+                        onConfirm(name.trim(), icon.trim().ifEmpty { initialIcon })
                     }
                 },
                 enabled = name.isNotBlank()

@@ -757,6 +757,13 @@ object AppStrings {
         return symptomNameMap[estonianName] ?: estonianName
     }
 
+    fun translateMedicationName(name: String, lang: AppLanguage, isCustom: Boolean = false): String {
+        if (isCustom) return name
+        val correctedName = medicationNameCorrections[name] ?: name
+        if (lang == AppLanguage.ET) return correctedName
+        return medicationNameMap[correctedName] ?: correctedName
+    }
+
     private val symptomNameMap: Map<String, String> = mapOf(
         "Aevastamine"       to "Sneezing",
         "Nohu"              to "Runny nose",
@@ -773,5 +780,22 @@ object AppStrings {
         "Põletikuline nohu" to "Inflammatory runny nose",
         "Ninaverejooks"     to "Nosebleed",
         "Palavik"           to "Fever"
+    )
+
+    private val medicationNameCorrections: Map<String, String> = mapOf(
+        "Loratadiiin (Claritin)" to "Loratadiin (Claritin)",
+        "Feksofenadiiin" to "Feksofenadiin",
+        "Flutikasooon (Flixonase)" to "Flutikasoon (Flixonase)"
+    )
+
+    private val medicationNameMap: Map<String, String> = mapOf(
+        "Tsetirisiin (Zyrtec)" to "Cetirizine (Zyrtec)",
+        "Loratadiin (Claritin)" to "Loratadine (Claritin)",
+        "Desloratadiin" to "Desloratadine",
+        "Feksofenadiin" to "Fexofenadine",
+        "Mometasoonfuroaat (Nasonex)" to "Mometasone furoate (Nasonex)",
+        "Flutikasoon (Flixonase)" to "Fluticasone (Flixonase)",
+        "Olopatadiin (Patanol)" to "Olopatadine (Patanol)",
+        "Kromoglitsiinhape" to "Cromoglicic acid"
     )
 }

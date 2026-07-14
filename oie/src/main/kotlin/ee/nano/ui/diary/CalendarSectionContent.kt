@@ -1401,6 +1401,8 @@ fun MedicationListSection(
 
     confirmDeleteEntry?.let { entryToDelete ->
         val deleteRecord    = medMap[entryToDelete.medicationId]
+        val deleteName      = deleteRecord?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
+            ?: AppStrings.get("med.unknown", lang)
         val deleteDateRange = buildString {
             append(DateUtils.isoToDisplay(entryToDelete.startDate))
             if (entryToDelete.endDate != null) append(" – ${DateUtils.isoToDisplay(entryToDelete.endDate)}")
@@ -1409,7 +1411,7 @@ fun MedicationListSection(
             onDismissRequest = { confirmDeleteEntry = null },
             title            = { Text(AppStrings.get("med.delete_course_title", lang)) },
             text             = {
-                Text("${deleteRecord?.name ?: AppStrings.get("med.unknown", lang)}\n$deleteDateRange")
+                Text("$deleteName\n$deleteDateRange")
             },
             confirmButton = {
                 Button(
@@ -1460,6 +1462,8 @@ fun MedicationListSection(
                 val record = medMap[entry.medicationId]
                 val alpha  = if (entry.status == MedicationStatus.COMPLETED) 0.55f else 1.0f
                 val color  = record?.let { medicationCategoryColor(it.category, it.name) } ?: MedicationGrey
+                val displayName = record?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
+                    ?: AppStrings.get("med.unknown", lang)
 
                 Card(
                     modifier  = Modifier.fillMaxWidth(),
@@ -1482,7 +1486,7 @@ fun MedicationListSection(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text  = record?.name ?: AppStrings.get("med.unknown", lang),
+                                text  = displayName,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)
@@ -1738,12 +1742,14 @@ private fun MedicationDayDialog(
 
     confirmDeleteEntry?.let { entryToDelete ->
         val record = medications[entryToDelete.medicationId]
+        val displayName = record?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
+            ?: AppStrings.get("med.unknown", lang)
         AlertDialog(
             onDismissRequest = { confirmDeleteEntry = null },
             title            = { Text(AppStrings.get("med.delete_course_title", lang)) },
             text             = {
                 Text(
-                    "${record?.name ?: AppStrings.get("med.unknown", lang)}\n" + buildString {
+                    "$displayName\n" + buildString {
                         append(DateUtils.isoToDisplay(entryToDelete.startDate))
                         if (entryToDelete.endDate != null) append(" – ${DateUtils.isoToDisplay(entryToDelete.endDate)}")
                     }
@@ -1777,6 +1783,8 @@ private fun MedicationDayDialog(
                 entries.forEach { entry ->
                     val record = medications[entry.medicationId]
                     val color  = record?.let { medicationCategoryColor(it.category, it.name) } ?: MedicationGrey
+                    val displayName = record?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
+                        ?: AppStrings.get("med.unknown", lang)
                     Card(
                         modifier  = Modifier.fillMaxWidth(),
                         shape     = MaterialTheme.shapes.small,
@@ -1793,7 +1801,7 @@ private fun MedicationDayDialog(
                             Text(text = record?.icon?.ifEmpty { "💊" } ?: "💊", fontSize = 18.sp)
                             Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text       = record?.name ?: AppStrings.get("med.unknown", lang),
+                                text       = displayName,
                                 style      = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -2007,7 +2015,9 @@ private fun MedicationTakenLogManagementOverlay(
 
     if (showDeleteEntryDialog) {
         val entry     = manageableEntries.firstOrNull { it.id == selectedEntryId }
-        val entryName = entry?.let { medMap[it.medicationId]?.name } ?: "?"
+        val entryName = entry?.let { selected ->
+            medMap[selected.medicationId]?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
+        } ?: "?"
         AlertDialog(
             onDismissRequest = { showDeleteEntryDialog = false },
             title            = { Text(AppStrings.get("med.delete_course_confirm", lang)) },
@@ -2104,7 +2114,9 @@ private fun MedicationTakenLogManagementOverlay(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     manageableEntries.forEach { entry ->
-                        val label = medMap[entry.medicationId]?.name ?: AppStrings.get("med.unknown_short", lang)
+                        val label = medMap[entry.medicationId]?.let {
+                            AppStrings.translateMedicationName(it.name, lang, it.isCustom)
+                        } ?: AppStrings.get("med.unknown_short", lang)
                         val color = medMap[entry.medicationId]?.let {
                             medicationCategoryColor(it.category, it.name)
                         } ?: MedicationGrey

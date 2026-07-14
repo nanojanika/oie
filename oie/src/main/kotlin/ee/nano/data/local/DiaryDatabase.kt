@@ -22,7 +22,7 @@ import ee.nano.domain.model.*
         MedicationEntry::class,
         MedicationTakenLog::class
     ],
-    version   = 7,
+    version   = 8,
     exportSchema = false
 )
 @TypeConverters(DiaryConverters::class)
@@ -44,10 +44,23 @@ abstract class DiaryDatabase : RoomDatabase() {
                 DiaryDatabase::class.java,
                 "pollen_diary.db"
             )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
             .addCallback(PrepopulateCallback())
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                PREDEFINED_MEDICATION_RENAMES.forEach { (oldName, newName) ->
+                    val safeOldName = oldName.replace("'", "''")
+                    val safeNewName = newName.replace("'", "''")
+                    db.execSQL(
+                        "UPDATE medication_records SET name = '$safeNewName' " +
+                        "WHERE name = '$safeOldName' AND is_custom = 0"
+                    )
+                }
+            }
+        }
 
         val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -200,13 +213,19 @@ abstract class DiaryDatabase : RoomDatabase() {
             "Palavik"         to "🌡️"
         )
 
+        private val PREDEFINED_MEDICATION_RENAMES = listOf(
+            "Loratadiiin (Claritin)" to "Loratadiin (Claritin)",
+            "Feksofenadiiin" to "Feksofenadiin",
+            "Flutikasooon (Flixonase)" to "Flutikasoon (Flixonase)"
+        )
+
         private val PREDEFINED_MEDICATIONS = listOf(
             Triple("Tsetirisiin (Zyrtec)",        "ANTIHISTAMINE", "💊"),
-            Triple("Loratadiiin (Claritin)",       "ANTIHISTAMINE", "💊"),
+            Triple("Loratadiin (Claritin)",        "ANTIHISTAMINE", "💊"),
             Triple("Desloratadiin",                "ANTIHISTAMINE", "💊"),
-            Triple("Feksofenadiiin",               "ANTIHISTAMINE", "💊"),
+            Triple("Feksofenadiin",                "ANTIHISTAMINE", "💊"),
             Triple("Mometasoonfuroaat (Nasonex)",  "NASAL_SPRAY",   "👃"),
-            Triple("Flutikasooon (Flixonase)",     "NASAL_SPRAY",   "👃"),
+            Triple("Flutikasoon (Flixonase)",      "NASAL_SPRAY",   "👃"),
             Triple("Olopatadiin (Patanol)",        "EYE_DROPS",     "👁"),
             Triple("Kromoglitsiinhape",            "EYE_DROPS",     "👁")
         )

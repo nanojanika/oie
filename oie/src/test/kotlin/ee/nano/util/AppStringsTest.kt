@@ -76,4 +76,24 @@ class AppStringsTest {
             assertNotEquals(key, AppStrings.get(key, AppLanguage.EN))
         }
     }
+
+    @Test
+    fun `predefined medication names are corrected and localized`() {
+        assertEquals(
+            "Loratadiin (Claritin)",
+            AppStrings.translateMedicationName("Loratadiiin (Claritin)", AppLanguage.ET)
+        )
+        assertEquals(
+            "Loratadine (Claritin)",
+            AppStrings.translateMedicationName("Loratadiiin (Claritin)", AppLanguage.EN)
+        )
+        assertEquals(
+            "Mometasone furoate (Nasonex)",
+            AppStrings.translateMedicationName("Mometasoonfuroaat (Nasonex)", AppLanguage.EN)
+        )
+        assertEquals(
+            "My local blend",
+            AppStrings.translateMedicationName("My local blend", AppLanguage.EN, isCustom = true)
+        )
+    }
 }
