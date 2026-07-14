@@ -67,7 +67,10 @@ import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.domain.enum.OieTrend
+import ee.nano.ui.oie.OhuseireOieLevelBadge
 import ee.nano.ui.oie.OieCard
+import ee.nano.ui.oie.TrendArrow
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -340,9 +343,7 @@ private fun TrendsView(
             item { PartialDataNote(state.partialSpeciesKeys) }
         }
 
-        item {
-            ForecastLegend(lang)
-        }
+        item { ForecastHelpSection(lang) }
 
         item {
             Text(
@@ -377,6 +378,7 @@ private fun ValuesView(
                 markIcons = markIconsByDate[day.date].orEmpty()
             )
         }
+        item { ForecastHelpSection(LocalAppLanguage.current) }
     }
 }
 
@@ -594,22 +596,73 @@ private fun forecastPeriodText(days: List<OieForecastDay>, lang: AppLanguage): S
 }
 
 @Composable
+private fun ForecastHelpSection(lang: AppLanguage) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ForecastSpeciesInfoCard(lang)
+        ForecastLegend(lang)
+    }
+}
+
+@Composable
+private fun ForecastSpeciesInfoCard(lang: AppLanguage) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                Icons.Outlined.Info,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = AppStrings.get("forecast.species_info.title", lang),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = AppStrings.get("forecast.species_info.body", lang),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun ForecastLegend(lang: AppLanguage) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small,
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
         )
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Text(
+                text = AppStrings.get("legend.forecast.title", lang),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val dashColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                 Canvas(modifier = Modifier.size(width = 24.dp, height = 4.dp)) {
@@ -629,7 +682,57 @@ private fun ForecastLegend(lang: AppLanguage) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ForecastLegendSeverityItem(OieSeverity.LOW, AppStrings.get("legend.severity.low", lang))
+                ForecastLegendSeverityItem(OieSeverity.MODERATE, AppStrings.get("legend.severity.moderate", lang))
+                ForecastLegendSeverityItem(OieSeverity.HIGH, AppStrings.get("legend.severity.high", lang))
+            }
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ForecastLegendTrendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
+                ForecastLegendTrendItem(OieTrend.DOWN, AppStrings.get("legend.trend.down", lang))
+                ForecastLegendTrendItem(OieTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
+            }
         }
+    }
+}
+
+@Composable
+private fun ForecastLegendSeverityItem(severity: OieSeverity, label: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        OhuseireOieLevelBadge(severity = severity, sizeDp = 18)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun ForecastLegendTrendItem(trend: OieTrend, label: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        TrendArrow(trend = trend)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
