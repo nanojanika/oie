@@ -47,7 +47,7 @@ test("runOieForecastImport fetches Open-Meteo and writes latest Firestore cache 
   assert.deepEqual(writer.writeOrder, ["tallinn", "tartu", "parnu", "johvi", "kuressaare"]);
   const tallinn = writer.documents.get("tallinn");
   assert(tallinn);
-  assert.equal(tallinn.sourceId, "open_meteo_cams_oie");
+  assert.equal(tallinn.sourceId, "silam_oie_forecast");
   assert.equal(tallinn.runId, "forecast-20260622T090000");
   assert.equal(tallinn.location.coordinatePrecision, "city_centroid");
   assert.equal(tallinn.expectedNextUpdateAt, "2026-06-23T09:00:00.000Z");
@@ -87,7 +87,7 @@ test("malformed JSON without existing snapshots is reported without cache writes
       async json() {
         throw new Error("bad json");
       }
-    } as Response),
+    } as unknown as Response),
     writer,
     logger: new MemoryLogger(),
     now: () => new Date(nowIso)

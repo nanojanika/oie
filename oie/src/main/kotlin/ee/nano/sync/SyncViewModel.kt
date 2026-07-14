@@ -175,10 +175,65 @@ class SyncViewModel(
     private val _monitoredSymptomId = MutableStateFlow<Long?>(profileStore.getMonitoredSymptomId())
     val monitoredSymptomId: StateFlow<Long?> = _monitoredSymptomId
 
+    private val _forecastTrendMarkedDates = MutableStateFlow<Set<String>>(emptySet())
+    val forecastTrendMarkedDates: StateFlow<Set<String>> = _forecastTrendMarkedDates.asStateFlow()
+
+    private val _forecastMarkIconsByDate = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    val forecastMarkIconsByDate: StateFlow<Map<String, List<String>>> = _forecastMarkIconsByDate.asStateFlow()
+
+    private var forecastMarkOverlayRange: Pair<String, String>? = null
+
     fun setMonitoredSymptom(id: Long?) {
         _monitoredSymptomId.value = id
         profileStore.setMonitoredSymptomId(id)
         _selectedContext.value = _selectedContext.value.copy(monitoredSymptomId = id)
+        forecastMarkOverlayRange?.let { (start, end) -> loadForecastMarkOverlays(start, end) }
+    }
+
+    fun loadForecastMarkOverlays(startDate: String?, endDate: String?) {
+        if (startDate.isNullOrBlank() || endDate.isNullOrBlank()) {
+            forecastMarkOverlayRange = null
+            _forecastTrendMarkedDates.value = emptySet()
+            _forecastMarkIconsByDate.value = emptyMap()
+            return
+        }
+
+        val normalized = DateRange.of(startDate, endDate)
+        val start = normalized.startIso ?: startDate
+        val end = normalized.endIso ?: endDate
+        forecastMarkOverlayRange = start to end
+
+        viewModelScope.launch {
+            try {
+                val symptomId = _monitoredSymptomId.value
+                val trendDates = if (symptomId != null) {
+                    dao.getDatesWithSymptomInRange(symptomId, start, end).toSet()
+                } else {
+                    dao.getMarkedDatesInRange(start, end).toSet()
+                }
+
+                val entriesById = dao.getEntriesInRange(start, end).associateBy { it.id }
+                val symptomsById = dao.getAllSymptomsOnce().associateBy { it.id }
+                val symptomIconsByDate = dao.getDiarySymptomsInRange(start, end)
+                    .mapNotNull { symptom ->
+                        val date = entriesById[symptom.diaryEntryId]?.date ?: return@mapNotNull null
+                        val icon = symptomsById[symptom.symptomId]?.icon ?: return@mapNotNull null
+                        date to icon
+                    }
+                    .groupBy({ it.first }, { it.second })
+                    .mapValues { (_, icons) -> icons.distinct() }
+
+                val quickMarkIconsByDate = dao.getQuickMarksInRange(start, end)
+                    .groupBy { it.date }
+                    .mapValues { (_, marks) -> marks.map { it.icon }.distinct() }
+
+                _forecastTrendMarkedDates.value = trendDates
+                _forecastMarkIconsByDate.value = mergeIconMaps(symptomIconsByDate, quickMarkIconsByDate)
+            } catch (_: Exception) {
+                _forecastTrendMarkedDates.value = emptySet()
+                _forecastMarkIconsByDate.value = emptyMap()
+            }
+        }
     }
 
     private val _oieHeaderExpanded = MutableStateFlow(false)
@@ -482,6 +537,14 @@ class SyncViewModel(
             syncService.uploadSymptomMark(childUid, newMark)
         }
     }
+
+    private fun mergeIconMaps(
+        first: Map<String, List<String>>,
+        second: Map<String, List<String>>
+    ): Map<String, List<String>> =
+        (first.keys + second.keys).associateWith { date ->
+            (first[date].orEmpty() + second[date].orEmpty()).distinct()
+        }
 
     private val reminderSyncManager = ReminderSyncManager(
         context = application,

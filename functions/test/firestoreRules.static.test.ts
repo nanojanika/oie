@@ -11,9 +11,9 @@ test("forecast cache rules allow public reads and deny all client writes", () =>
   const forecastBlock = blockFor("match /oieForecasts/{locationId}");
   const catalogBlock = blockFor("match /oieForecastCatalog/{document=**}");
 
-  assert.match(forecastBlock, /allow read:\s*if true;/);
+  assert.match(forecastBlock, /allow read,\s*list:\s*if true;/);
   assert.match(forecastBlock, /allow write:\s*if false;/);
-  assert.match(catalogBlock, /allow read:\s*if true;/);
+  assert.match(catalogBlock, /allow read,\s*list:\s*if true;/);
   assert.match(catalogBlock, /allow write:\s*if false;/);
 });
 

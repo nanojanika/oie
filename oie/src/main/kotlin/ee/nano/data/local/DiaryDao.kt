@@ -135,6 +135,9 @@ interface DiaryDao {
     @Query("SELECT * FROM quick_marks WHERE date LIKE :yearMonth || '%' ORDER BY date ASC, created_at ASC")
     suspend fun getQuickMarksForMonth(yearMonth: String): List<QuickMark>
 
+    @Query("SELECT * FROM quick_marks WHERE date BETWEEN :startDate AND :endDate ORDER BY date ASC, created_at ASC")
+    suspend fun getQuickMarksInRange(startDate: String, endDate: String): List<QuickMark>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCustomIcon(icon: CustomIcon): Long
 

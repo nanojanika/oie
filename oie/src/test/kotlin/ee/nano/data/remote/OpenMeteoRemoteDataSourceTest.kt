@@ -44,6 +44,10 @@ class OpenMeteoRemoteDataSourceTest {
         requireNotNull(snapshot)
         assertEquals("Open-Meteo/CAMS", snapshot.source)
         assertEquals(listOf("2026-07-07", "2026-07-08"), snapshot.days.map { it.date })
+        assertEquals(
+            listOf("ALDER", "BIRCH", "GRASS", "MUGWORT"),
+            snapshot.days[0].species.map { it.speciesKey }
+        )
         assertEquals(12.0, snapshot.days[0].species.first { it.speciesKey == "BIRCH" }.value ?: -1.0, 0.0)
         assertEquals(5.0, snapshot.days[0].species.first { it.speciesKey == "MUGWORT" }.value ?: -1.0, 0.0)
 

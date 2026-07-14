@@ -172,6 +172,7 @@ class OieForecastViewModel(
         val selectableDays = snapshot.days
             .asSequence()
             .filter { it.date >= minSelectableDate }
+            .map { it.withForecastableSpeciesOnly() }
             .sortedBy { it.date }
             .filter { day ->
                 day.species.any { it.visibility != "hidden" && it.isAvailable }
@@ -295,15 +296,14 @@ class OieForecastViewModel(
 
     private fun speciesKeyToIndicatorId(key: String): Int = when (key.uppercase()) {
         "ALDER"      -> 51
-        "HAZEL"      -> 59
         "BIRCH"      -> 48
         "GRASS"      -> 49
         "MUGWORT"    -> 57
-        "GOOSEFOOT"  -> 62
-        "ALTERNARIA" -> 44
-        "JUNIPER"    -> 47
         else         -> 0
     }
+
+    private fun OieForecastDay.withForecastableSpeciesOnly(): OieForecastDay =
+        copy(species = species.filter { it.speciesKey in EXPECTED_VISIBLE_SPECIES })
 
     private fun partialSpeciesKeys(
         day: OieForecastDay,
@@ -324,7 +324,7 @@ class OieForecastViewModel(
     companion object {
         private const val PAST_FORECAST_DAYS = 3
         private const val MAX_FORECAST_DAYS = 15
-        private val EXPECTED_VISIBLE_SPECIES_ORDER = listOf("ALDER", "HAZEL", "BIRCH", "GRASS", "MUGWORT", "ALTERNARIA", "JUNIPER", "GOOSEFOOT")
+        private val EXPECTED_VISIBLE_SPECIES_ORDER = listOf("ALDER", "BIRCH", "GRASS", "MUGWORT")
         private val EXPECTED_VISIBLE_SPECIES = EXPECTED_VISIBLE_SPECIES_ORDER.toSet()
     }
 }

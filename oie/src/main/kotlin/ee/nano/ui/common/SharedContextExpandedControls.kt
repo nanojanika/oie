@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.model.DateRange
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.diary.ChildFilterBar
 import ee.nano.util.AppStrings
@@ -62,7 +63,11 @@ fun SharedContextExpandedControls(
     val useCustomRange = selectedContext.useCustomRange
     
     val usesForecastDates = forecastMode || !showPresets
-    val effectiveDateRange = if (usesForecastDates) selectedContext.forecastDateRange else selectedContext.dateRange
+    val effectiveDateRange = when {
+        usesForecastDates -> selectedContext.forecastDateRange
+        useCustomRange -> selectedContext.dateRange
+        else -> DateRange.of(DateUtils.daysAgo(selectedPreset.days), DateUtils.today())
+    }
     
     val effectiveStartIso = effectiveDateRange.startIso.orEmpty()
     val effectiveEndIso = effectiveDateRange.endIso.orEmpty()

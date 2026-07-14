@@ -1,11 +1,11 @@
 import type {
   ForecastCoverageStatus,
+  ForecastSpeciesDisposition,
   ForecastSnapshotWriter,
   OpenMeteoAirQualityResponse,
   OpenMeteoLocationResponse,
   OieForecastDayDocument,
   OieForecastSnapshotDocument,
-  OieForecastSpeciesDisposition,
   OieForecastSpeciesDocument
 } from "./forecastTypes.ts";
 import {
@@ -209,7 +209,7 @@ function buildSpecies(
 function unavailableSpecies(
   species: ForecastSpeciesConfig,
   unavailableReason: string,
-  disposition: OieForecastSpeciesDisposition
+  disposition: ForecastSpeciesDisposition
 ): OieForecastSpeciesDocument {
   return {
     speciesKey: species.speciesKey,
@@ -255,7 +255,7 @@ function speciesSortOrder(speciesKey: string): number {
 }
 
 function buildCoverage(days: OieForecastDayDocument[], failedLocations: string[]) {
-  const speciesDispositions: Record<string, OieForecastSpeciesDisposition> = {};
+  const speciesDispositions: Record<string, ForecastSpeciesDisposition> = {};
 
   for (const species of FORECAST_SPECIES) {
     const dispositions = days.flatMap((day) =>
@@ -295,8 +295,8 @@ function buildCoverage(days: OieForecastDayDocument[], failedLocations: string[]
 
 function mostSevereDisposition(
   visibility: ForecastSpeciesConfig["visibility"],
-  dispositions: OieForecastSpeciesDisposition[]
-): OieForecastSpeciesDisposition {
+  dispositions: ForecastSpeciesDisposition[]
+): ForecastSpeciesDisposition {
   if (visibility === "hidden") return "hidden";
   if (dispositions.includes("available")) return "available";
   if (dispositions.includes("unknown")) return "unknown";

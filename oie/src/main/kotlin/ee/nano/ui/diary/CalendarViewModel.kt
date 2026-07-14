@@ -47,6 +47,7 @@ data class CalendarDay(
     val isToday: Boolean = false,
     val isPadding: Boolean = false,
     val quickMarkIcons: List<String> = emptyList(),
+    val symptomIcons: List<String> = emptyList(),
     val activeMedications: List<MedicationDayInfo> = emptyList()
 )
 
@@ -834,6 +835,7 @@ class CalendarViewModel(
             val quickMarksByDate: Map<String, List<String>>
             val symptomDates:     Set<String>
             val symptomMarksList: List<SymptomMark>
+            val symptomIconsByDate: Map<String, List<String>>
             val medicationEntries: List<MedicationEntry>
             val medicationRecords: Map<Long, MedicationRecord>
 
@@ -842,6 +844,7 @@ class CalendarViewModel(
                 quickMarksByDate  = emptyMap()
                 symptomDates      = emptySet()
                 symptomMarksList  = emptyList()
+                symptomIconsByDate = emptyMap()
                 medicationEntries = emptyList()
                 medicationRecords = emptyMap()
                 _activeMedicationEntries.value = emptyList()
@@ -873,6 +876,19 @@ class CalendarViewModel(
 
                 val monthStart = "$cacheKey-01"
                 val monthEnd   = "$cacheKey-31"
+                symptomIconsByDate = try {
+                    val entriesById = dao.getEntriesInRange(monthStart, monthEnd).associateBy { it.id }
+                    val symptomsById = dao.getAllSymptomsOnce().associateBy { it.id }
+                    dao.getDiarySymptomsInRange(monthStart, monthEnd)
+                        .mapNotNull { symptom ->
+                            val date = entriesById[symptom.diaryEntryId]?.date ?: return@mapNotNull null
+                            val icon = symptomsById[symptom.symptomId]?.icon ?: return@mapNotNull null
+                            date to icon
+                        }
+                        .groupBy({ it.first }, { it.second })
+                        .mapValues { (_, icons) -> icons.distinct() }
+                } catch (_: Exception) { emptyMap() }
+
                 medicationEntries = try {
                     if (_activeTargetUid != null) {
                         dao.getMedicationEntriesForMonthTarget(monthStart, monthEnd, _activeTargetUid!!)
@@ -908,6 +924,7 @@ class CalendarViewModel(
                 oieForMonth,
                 datesWithEntries,
                 quickMarksByDate,
+                symptomIconsByDate,
                 medicationEntries,
                 medicationRecords
             )
@@ -928,6 +945,7 @@ class CalendarViewModel(
         oieData:         List<OieMeasurement>,
         datesWithEntries:   Set<String>,
         quickMarksByDate:   Map<String, List<String>> = emptyMap(),
+        symptomIconsByDate:  Map<String, List<String>> = emptyMap(),
         medicationEntries:  List<MedicationEntry>     = emptyList(),
         medicationRecords:  Map<Long, MedicationRecord> = emptyMap()
     ): List<CalendarDay> {
@@ -982,6 +1000,7 @@ class CalendarViewModel(
                 hasDiaryEntry      = dateStr in datesWithEntries,
                 isToday            = dateStr == todayStr,
                 quickMarkIcons     = quickMarksByDate[dateStr] ?: emptyList(),
+                symptomIcons       = symptomIconsByDate[dateStr] ?: emptyList(),
                 activeMedications  = activeMeds
             )
         }

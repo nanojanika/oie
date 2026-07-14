@@ -123,17 +123,6 @@ export const FORECAST_SPECIES: ForecastSpeciesConfig[] = [
     sortOrder: 10
   },
   {
-    speciesKey: "HAZEL",
-    indicatorId: 59,
-    labelEt: "Sarapuu",
-    labelEn: "Hazel",
-    sourceVariable: null,
-    visibility: "visible",
-    isSupported: false,
-    unavailableReason: "source_variable_not_supported",
-    sortOrder: 20
-  },
-  {
     speciesKey: "BIRCH",
     indicatorId: 48,
     labelEt: "Kask",
@@ -141,7 +130,7 @@ export const FORECAST_SPECIES: ForecastSpeciesConfig[] = [
     sourceVariable: "birch_oie",
     visibility: "visible",
     isSupported: true,
-    sortOrder: 30
+    sortOrder: 20
   },
   {
     speciesKey: "GRASS",
@@ -151,7 +140,7 @@ export const FORECAST_SPECIES: ForecastSpeciesConfig[] = [
     sourceVariable: "grass_oie",
     visibility: "visible",
     isSupported: true,
-    sortOrder: 40
+    sortOrder: 30
   },
   {
     speciesKey: "MUGWORT",
@@ -161,40 +150,7 @@ export const FORECAST_SPECIES: ForecastSpeciesConfig[] = [
     sourceVariable: "mugwort_oie",
     visibility: "visible",
     isSupported: true,
-    sortOrder: 50
-  },
-  {
-    speciesKey: "ALTERNARIA",
-    indicatorId: 44,
-    labelEt: "Alternaria",
-    labelEn: "Alternaria",
-    sourceVariable: null,
-    visibility: "visible",
-    isSupported: false,
-    unavailableReason: "source_variable_not_supported",
-    sortOrder: 60
-  },
-  {
-    speciesKey: "JUNIPER",
-    indicatorId: 47,
-    labelEt: "Kadakas",
-    labelEn: "Juniper",
-    sourceVariable: null,
-    visibility: "visible",
-    isSupported: false,
-    unavailableReason: "source_variable_not_supported",
-    sortOrder: 70
-  },
-  {
-    speciesKey: "GOOSEFOOT",
-    indicatorId: 62,
-    labelEt: "Malts",
-    labelEn: "Goosefoot",
-    sourceVariable: null,
-    visibility: "visible",
-    isSupported: false,
-    unavailableReason: "source_variable_not_supported",
-    sortOrder: 80
+    sortOrder: 40
   },
   {
     speciesKey: "RAGWEED",

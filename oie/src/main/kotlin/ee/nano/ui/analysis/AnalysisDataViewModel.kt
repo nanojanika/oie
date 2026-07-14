@@ -330,11 +330,14 @@ class AnalysisDataViewModel(
                             gapDays.flatMap { day ->
                                 day.species.filter { s ->
                                     val indicatorId = speciesKeyToIndicatorId(s.speciesKey)
-                                    indicatorId in state.selectedIndicatorIds
+                                    s.isAvailable &&
+                                        s.value != null &&
+                                        indicatorId in FORECASTABLE_INDICATOR_IDS &&
+                                        indicatorId in state.selectedIndicatorIds
                                 }.map { s ->
                                     OieMeasurement(
                                         measured = "${day.date} 00:00:00",
-                                        value = (s.value ?: 0.0).toString(),
+                                        value = s.value.toString(),
                                         station = state.selectedStation.id,
                                         indicator = speciesKeyToIndicatorId(s.speciesKey),
                                         isForecast = true
@@ -566,14 +569,14 @@ class AnalysisDataViewModel(
 
     private fun speciesKeyToIndicatorId(key: String): Int = when (key.uppercase()) {
         "ALDER"      -> 51
-        "HAZEL"      -> 59
         "BIRCH"      -> 48
         "GRASS"      -> 49
         "MUGWORT"    -> 57
-        "GOOSEFOOT"  -> 62
-        "ALTERNARIA" -> 44
-        "JUNIPER"    -> 47
         else         -> 0
+    }
+
+    private companion object {
+        val FORECASTABLE_INDICATOR_IDS = setOf(51, 48, 49, 57)
     }
 
 }
