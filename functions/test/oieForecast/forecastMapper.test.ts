@@ -32,14 +32,17 @@ test("MVP forecast location catalog exposes all canonical location IDs", () => {
   );
 });
 
-test("forecast species catalog represents visible MVP species and hidden non-MVP species", () => {
+test("forecast species catalog represents visible forecastable species and hidden non-MVP species", () => {
   const dispositions = new Map(FORECAST_SPECIES.map((species) => [species.speciesKey, species]));
 
   assert.deepEqual(
     FORECAST_SPECIES.filter((species) => species.visibility === "visible").map((species) => species.speciesKey),
-    ["ALDER", "HAZEL", "BIRCH", "GRASS", "MUGWORT"]
+    ["ALDER", "BIRCH", "GRASS", "MUGWORT"]
   );
-  assert.equal(dispositions.get("HAZEL")?.isSupported, false);
+  assert.equal(dispositions.has("HAZEL"), false);
+  assert.equal(dispositions.has("ALTERNARIA"), false);
+  assert.equal(dispositions.has("JUNIPER"), false);
+  assert.equal(dispositions.has("GOOSEFOOT"), false);
   assert.equal(dispositions.get("RAGWEED")?.visibility, "hidden");
   assert.equal(dispositions.get("OLIVE")?.visibility, "hidden");
 });
@@ -59,7 +62,7 @@ test("buildSnapshotForLocation aggregates hourly values to daily maximum by Tall
   );
 
   assert.equal(snapshot.location.locationId, "tallinn");
-  assert.equal(snapshot.source, "Open-Meteo/CAMS");
+  assert.equal(snapshot.source, "SILAM");
   assert.equal(snapshot.runId, "forecast-20260622T090000");
   assert.deepEqual(snapshot.days.map((day) => day.date), ["2026-06-22", "2026-06-23"]);
 
@@ -72,9 +75,9 @@ test("buildSnapshotForLocation aggregates hourly values to daily maximum by Tall
   assert.equal(firstDay.species.find((species) => species.speciesKey === "MUGWORT")?.value, 5);
   assert.equal(firstDay.species.find((species) => species.speciesKey === "BIRCH")?.disposition, "available");
   assert.equal(snapshot.speciesDispositions.BIRCH, "available");
-  assert.equal(snapshot.speciesDispositions.HAZEL, "unavailable");
-  assert.deepEqual(snapshot.missingSpecies, ["HAZEL"]);
-  assert.equal(snapshot.coverageStatus, "partial");
+  assert.equal(snapshot.speciesDispositions.HAZEL, undefined);
+  assert.deepEqual(snapshot.missingSpecies, []);
+  assert.equal(snapshot.coverageStatus, "complete");
 });
 
 test("forecast threshold bands preserve the approved MVP severity table", () => {
@@ -143,6 +146,7 @@ test("null-only day maps to UNKNOWN unavailable while mixed null values keep num
 
 test("unparsable source values map to UNKNOWN and never measured NONE", () => {
   const response = responseFor({}) as unknown as OpenMeteoLocationResponse;
+  if (!response.hourly) throw new Error("missing hourly test fixture");
   response.hourly.birch_oie = ["not-a-number", null, Number.NaN, undefined];
 
   const snapshot = buildSnapshotForLocation(MVP_FORECAST_LOCATIONS[0], response, nowIso);
@@ -170,14 +174,14 @@ test("hidden species are kept out of default available forecast rows", () => {
   assert.equal(snapshot.days[0].species.find((species) => species.speciesKey === "RAGWEED")?.isAvailable, false);
 });
 
-test("hazel is visible but unsupported because Open-Meteo has no hazel_oie variable", () => {
+test("removed measured-only species are not emitted as forecast rows", () => {
   const snapshot = buildSnapshotForLocation(MVP_FORECAST_LOCATIONS[0], responseFor({}), nowIso);
-  const hazel = snapshot.days[0].species.find((species) => species.speciesKey === "HAZEL");
 
-  assert.equal(hazel?.visibility, "visible");
-  assert.equal(hazel?.isAvailable, false);
-  assert.equal(hazel?.disposition, "unavailable");
-  assert.equal(hazel?.unavailableReason, "source_variable_not_supported");
+  assert.equal(snapshot.days[0].species.some((species) => species.speciesKey === "HAZEL"), false);
+  assert.equal(snapshot.days[0].species.some((species) => species.speciesKey === "ALTERNARIA"), false);
+  assert.equal(snapshot.days[0].species.some((species) => species.speciesKey === "JUNIPER"), false);
+  assert.equal(snapshot.days[0].species.some((species) => species.speciesKey === "GOOSEFOOT"), false);
+  assert.equal(snapshot.speciesDispositions.HAZEL, undefined);
 });
 
 test("stale metadata follows 24h expected update, 30h stale, and 48h hard expiry", () => {

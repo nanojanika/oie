@@ -21,13 +21,9 @@ class OpenMeteoRemoteDataSource(
         val days = dateToIndices.map { (date, indices) ->
             val speciesList = listOf(
                 createSpecies("ALDER", "Lepp", "Alder", hourly.alderOie.dailyMax(indices)),
-                createSpecies("HAZEL", "Sarapuu", "Hazel", null, "unavailable"),
                 createSpecies("BIRCH", "Kask", "Birch", hourly.birchOie.dailyMax(indices)),
                 createSpecies("GRASS", "Kõrrelised", "Grass", hourly.grassOie.dailyMax(indices)),
-                createSpecies("MUGWORT", "Puju", "Mugwort", hourly.mugwortOie.dailyMax(indices)),
-                createSpecies("ALTERNARIA", "Alternaria", "Alternaria", null, "unavailable"),
-                createSpecies("JUNIPER", "Kadakas", "Juniper", null, "unavailable"),
-                createSpecies("GOOSEFOOT", "Malts", "Goosefoot", null, "unavailable")
+                createSpecies("MUGWORT", "Puju", "Mugwort", hourly.mugwortOie.dailyMax(indices))
             )
 
             OieForecastDay(

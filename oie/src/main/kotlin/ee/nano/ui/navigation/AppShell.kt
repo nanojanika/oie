@@ -75,7 +75,6 @@ fun AppShell(forceOieTab: Boolean = false) {
         syncVm.monitoredSymptomId.collect { id ->
             oieVm.setMonitoredSymptom(id)
             analysisDataVm.setMonitoredSymptom(id)
-            calendarVm.setMonitoredSymptom(id)
         }
     }
 

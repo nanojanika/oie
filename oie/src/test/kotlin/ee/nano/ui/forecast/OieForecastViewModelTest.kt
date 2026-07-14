@@ -34,7 +34,8 @@ class OieForecastViewModelTest {
         state as OieForecastUiState.Content
         assertEquals(OieForecastLocation.TARTU, state.selectedLocation)
         assertEquals(today, state.selectedDay.date)
-        assertEquals(listOf("ALDER", "HAZEL", "GRASS", "MUGWORT", "ALTERNARIA", "JUNIPER", "GOOSEFOOT"), state.partialSpeciesKeys)
+        assertEquals(listOf("ALDER", "GRASS", "MUGWORT"), state.partialSpeciesKeys)
+        assertFalse(state.selectedDay.species.any { it.speciesKey in setOf("HAZEL", "ALTERNARIA", "JUNIPER", "GOOSEFOOT") })
     }
 
     @Test
@@ -426,13 +427,13 @@ class OieForecastViewModelTest {
         viewModel.loadLatestForecast()
 
         val state = viewModel.uiState.value as OieForecastUiState.Content
-        assertEquals(listOf("ALDER", "BIRCH", "GRASS", "HAZEL", "MUGWORT", "ALTERNARIA", "JUNIPER", "GOOSEFOOT"), state.sortedSpeciesKeys)
+        assertEquals(listOf("ALDER", "BIRCH", "GRASS", "MUGWORT"), state.sortedSpeciesKeys)
         assertEquals("16.0", state.latestMeasurements["ALDER"]?.value)
         assertEquals("9.0", state.latestMeasurements["BIRCH"]?.value)
         assertEquals("0.0", state.latestMeasurements["GRASS"]?.value)
-        assertEquals("0.0", state.latestMeasurements["HAZEL"]?.value)
+        assertEquals("0.0", state.latestMeasurements["MUGWORT"]?.value)
         assertEquals(2, state.stats["ALDER"]?.dataPoints?.size)
-        assertEquals(0, state.stats["HAZEL"]?.dataPoints?.size)
+        assertEquals(0, state.stats["MUGWORT"]?.dataPoints?.size)
     }
 
     @Test

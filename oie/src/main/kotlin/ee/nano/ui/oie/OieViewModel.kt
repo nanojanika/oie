@@ -10,7 +10,6 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.OieStats
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.DateRangePreset
-import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
@@ -18,9 +17,6 @@ import ee.nano.domain.enum.SortMode
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
-import ee.nano.domain.repository.IOieForecastRepository
-import ee.nano.domain.model.OieForecastDay
-import ee.nano.domain.model.OieForecastSpecies
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -43,7 +39,6 @@ sealed class OieUiState {
 
 class OieViewModel(
     private val repository:         OieRepository,
-    private val forecastRepository: IOieForecastRepository,
     private val dao:                DiaryDao,
     private val profileStore:       UserProfileStore
 ) : ViewModel() {
@@ -204,7 +199,7 @@ class OieViewModel(
                 }
                 val station = _selectedStation.value
                 val rawData = repository.getOieData(rangeStr, station)
-                
+
                 val today = DateUtils.today()
                 val lastMeasuredIso = rawData
                     .filter { 
@@ -218,33 +213,6 @@ class OieViewModel(
                     val isPlaceholder = it.value == "0" || it.value == "Ei tuvastatud" || it.value.isBlank()
                     val date = it.measured.take(10)
                     isPlaceholder && date >= today
-                }.toMutableList()
-
-                if (lastMeasuredIso != null && lastMeasuredIso < today) {
-                    val forecastLocation = OieForecastLocation.fromStation(station)
-                    val forecast = forecastRepository.getLatestForecast(forecastLocation.locationId)
-                    if (forecast != null) {
-                        val missingDays = generateDateRange(DateUtils.nextDay(lastMeasuredIso), today)
-                        missingDays.forEach { date ->
-                            val dayForecast = forecast.days.find { it.date == date }
-                            if (dayForecast != null) {
-                                OieIndicator.entries.forEach { indicator ->
-                                    val species = dayForecast.species.find { 
-                                        it.speciesKey.equals(indicator.name, ignoreCase = true) 
-                                    }
-                                    if (species != null && species.value != null) {
-                                        data.add(OieMeasurement(
-                                            measured = "${date} 00:00:00",
-                                            value = species.value.toInt().toString(),
-                                            station = station.id,
-                                            indicator = indicator.id,
-                                            isForecast = true
-                                        ))
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
 
                 val stats   = computeStats(data)
@@ -313,16 +281,6 @@ class OieViewModel(
         } else {
             DateUtils.daysAgo(_selectedPreset.value.days) to DateUtils.today()
         }
-    }
-
-    private fun generateDateRange(start: String, end: String): List<String> {
-        val dates = mutableListOf<String>()
-        var current = start
-        while (current <= end) {
-            dates.add(current)
-            current = DateUtils.nextDay(current)
-        }
-        return dates
     }
 
     private fun computeStats(measurements: List<OieMeasurement>): Map<Int, OieStats> {

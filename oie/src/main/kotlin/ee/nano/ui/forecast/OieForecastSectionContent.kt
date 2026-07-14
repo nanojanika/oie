@@ -87,6 +87,11 @@ fun OieForecastSectionContent(
     val ownProfile by syncViewModel.activeProfile.collectAsState()
     val linkedChildren by syncViewModel.linkedChildren.collectAsState()
     val dependents by syncViewModel.dependents.collectAsState()
+    val allSymptoms by syncViewModel.allSymptoms.collectAsState()
+    val monitoredSymptomId by syncViewModel.monitoredSymptomId.collectAsState()
+    val forecastTrendMarkedDates by syncViewModel.forecastTrendMarkedDates.collectAsState()
+    val forecastMarkIconsByDate by syncViewModel.forecastMarkIconsByDate.collectAsState()
+    val monitoredSymptom = allSymptoms.find { it.id == monitoredSymptomId }
 
     val isLandscape = rememberIsLandscape()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -98,6 +103,12 @@ fun OieForecastSectionContent(
 
     LaunchedEffect(selectedContext.station) {
         viewModel.selectLocation(OieForecastLocation.fromStation(selectedContext.station))
+    }
+
+    LaunchedEffect(state, monitoredSymptomId) {
+        val content = state as? OieForecastUiState.Content
+        val dates = content?.selectableDays?.map { it.date }.orEmpty()
+        syncViewModel.loadForecastMarkOverlays(dates.firstOrNull(), dates.lastOrNull())
     }
 
     Column(
@@ -178,9 +189,18 @@ fun OieForecastSectionContent(
                 is OieForecastUiState.Loading -> ForecastLoadingContent()
                 is OieForecastUiState.Content -> {
                     if (activeTab == ActiveTab.CURRENT) {
-                        TrendsView(state = currentState, lastMeasuredDate = selectedContext.lastMeasuredDate)
+                        TrendsView(
+                            state = currentState,
+                            lastMeasuredDate = selectedContext.lastMeasuredDate,
+                            markedDates = forecastTrendMarkedDates,
+                            monitoredSymptom = monitoredSymptom
+                        )
                     } else {
-                        ValuesView(state = currentState, lastMeasuredDate = selectedContext.lastMeasuredDate)
+                        ValuesView(
+                            state = currentState,
+                            lastMeasuredDate = selectedContext.lastMeasuredDate,
+                            markIconsByDate = forecastMarkIconsByDate
+                        )
                     }
                 }
                 is OieForecastUiState.Unavailable -> ForecastUnavailableContent(
@@ -278,7 +298,9 @@ private fun ForecastUnavailableContent(
 @Composable
 private fun TrendsView(
     state: OieForecastUiState.Content,
-    lastMeasuredDate: String?
+    lastMeasuredDate: String?,
+    markedDates: Set<String>,
+    monitoredSymptom: ee.nano.domain.model.SymptomRecord?
 ) {
     val lang = LocalAppLanguage.current
     val snapshot = state.snapshot
@@ -307,6 +329,8 @@ private fun TrendsView(
                 OieCard(
                     measurement = it,
                     stats = stats,
+                    markedDates = markedDates,
+                    monitoredSymptom = monitoredSymptom,
                     timeLabelOverride = ""
                 )
             }
@@ -333,7 +357,8 @@ private fun TrendsView(
 @Composable
 private fun ValuesView(
     state: OieForecastUiState.Content,
-    lastMeasuredDate: String?
+    lastMeasuredDate: String?,
+    markIconsByDate: Map<String, List<String>>
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -347,7 +372,10 @@ private fun ValuesView(
             )
         }
         items(state.selectableDays) { day ->
-            ForecastDayValueCard(day = day)
+            ForecastDayValueCard(
+                day = day,
+                markIcons = markIconsByDate[day.date].orEmpty()
+            )
         }
     }
 }
@@ -355,7 +383,8 @@ private fun ValuesView(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ForecastDayValueCard(
-    day: OieForecastDay
+    day: OieForecastDay,
+    markIcons: List<String> = emptyList()
 ) {
     val lang = LocalAppLanguage.current
     val displayDate = DateUtils.isoToDisplay(day.date)
@@ -385,6 +414,9 @@ private fun ForecastDayValueCard(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                    if (markIcons.isNotEmpty()) {
+                        ForecastMarkIconRow(icons = markIcons)
+                    }
                 }
                 TotalIndexChip(total = totalIndex.toInt(), severity = totalSeverity)
             }
@@ -409,6 +441,29 @@ private fun ForecastDayValueCard(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ForecastMarkIconRow(icons: List<String>) {
+    val visible = icons.distinct().take(3)
+    val overflow = icons.distinct().size - visible.size
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        visible.forEach { icon ->
+            Text(text = icon, fontSize = 13.sp)
+        }
+        if (overflow > 0) {
+            Text(
+                text = "+$overflow",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

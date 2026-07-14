@@ -120,6 +120,7 @@ fun CalendarSectionContent(
 ) {
     val calendarState by viewModel.calendarState.collectAsState()
     val selectedDay   by viewModel.selectedDay.collectAsState()
+    val allSymptoms   by viewModel.allSymptoms.collectAsState()
 
     var activeSubTab   by rememberSaveable { mutableStateOf(initialSubTab) }
 
@@ -285,6 +286,16 @@ fun CalendarSectionContent(
     val activeRemoteDiaryDates: Set<String> = activeRemoteDiaryDetails
         .map { it.entry.date }
         .toSet()
+    val symptomIconsById = allSymptoms.associate { it.id to it.icon }
+    val activeRemoteSymptomIconsByDate: Map<String, List<String>> = activeRemoteDiaryDetails
+        .flatMap { detail ->
+            detail.symptoms.mapNotNull { symptom ->
+                val icon = symptomIconsById[symptom.symptomId] ?: return@mapNotNull null
+                detail.entry.date to icon
+            }
+        }
+        .groupBy({ it.first }, { it.second })
+        .mapValues { (_, icons) -> icons.distinct() }
 
     val activeRemoteQuickMarks: List<QuickMark> = when {
         selectedChildUid != null -> childQuickMarks
@@ -609,6 +620,7 @@ fun CalendarSectionContent(
 	                                state            = state,
 	                                showOwnData      = showOwnData,
 	                                extraDiaryDates  = activeRemoteDiaryDates,
+	                                extraSymptomIcons = activeRemoteSymptomIconsByDate,
 	                                extraQuickMarks  = activeRemoteQuickMarksByDate,
 	                                onPrev           = { viewModel.navigateMonth(-1) },
 	                                onNext           = { viewModel.navigateMonth(1) },
@@ -1035,6 +1047,7 @@ fun CalendarGrid(
     state:            CalendarUiState.Ready,
     showOwnData:      Boolean                    = true,
     extraDiaryDates:  Set<String>               = emptyMap<String, Any>().keys,
+    extraSymptomIcons: Map<String, List<String>> = emptyMap(),
     extraQuickMarks:  Map<String, List<String>>  = emptyMap(),
     onPrev:           () -> Unit,
     onNext:           () -> Unit,
@@ -1075,6 +1088,7 @@ fun CalendarGrid(
                         modifier        = Modifier.weight(1f),
                         showOwnData     = showOwnData,
                         extraHasDiary   = !day.isPadding && day.dateStr in extraDiaryDates,
+                        extraSymptomIcons = if (!day.isPadding) extraSymptomIcons[day.dateStr] ?: emptyList() else emptyList(),
                         extraQuickIcons = if (!day.isPadding) extraQuickMarks[day.dateStr] ?: emptyList() else emptyList(),
                         onClick         = { if (!day.isPadding) onDayTap(day.dateStr) }
                     )
@@ -1091,6 +1105,7 @@ private fun DayCell(
     modifier:        Modifier = Modifier,
     showOwnData:     Boolean = true,
     extraHasDiary:   Boolean = false,
+    extraSymptomIcons: List<String> = emptyList(),
     extraQuickIcons: List<String> = emptyList(),
     onClick:         () -> Unit
 ) {
@@ -1138,13 +1153,18 @@ private fun DayCell(
                     if (day.oieMaxSeverity != OieSeverity.NONE) {
                         DotIndicator(color = day.oieMaxSeverity.color)
                     }
-                    if ((day.hasDiaryEntry || extraHasDiary) && showOwnData) {
+                    val mergedSymptomIcons = day.symptomIcons + extraSymptomIcons
+                    if ((day.hasDiaryEntry || extraHasDiary) && showOwnData && mergedSymptomIcons.isEmpty()) {
                         DotIndicator(color = MaterialTheme.colorScheme.primary)
                     }
                 }
+                val mergedSymptomIcons = day.symptomIcons + extraSymptomIcons
+                if (mergedSymptomIcons.isNotEmpty()) {
+                    CalendarIconRow(icons = mergedSymptomIcons)
+                }
                 val mergedQuickIcons = day.quickMarkIcons + extraQuickIcons
                 if (mergedQuickIcons.isNotEmpty()) {
-                    QuickMarkCellRow(icons = mergedQuickIcons)
+                    CalendarIconRow(icons = mergedQuickIcons)
                 }
                 if (day.activeMedications.isNotEmpty()) {
                     Text(text = "💊", fontSize = 7.sp)
@@ -1155,9 +1175,10 @@ private fun DayCell(
 }
 
 @Composable
-private fun QuickMarkCellRow(icons: List<String>) {
-    val visible  = icons.take(2)
-    val overflow = icons.size - visible.size
+private fun CalendarIconRow(icons: List<String>) {
+    val distinct = icons.distinct()
+    val visible  = distinct.take(2)
+    val overflow = distinct.size - visible.size
 
     Row(
         horizontalArrangement = Arrangement.Center,
