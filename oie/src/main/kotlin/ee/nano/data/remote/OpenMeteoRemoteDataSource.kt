@@ -25,9 +25,9 @@ class OpenMeteoRemoteDataSource(
                 createSpecies("BIRCH", "Kask", "Birch", hourly.birchOie.dailyMax(indices)),
                 createSpecies("GRASS", "Kõrrelised", "Grass", hourly.grassOie.dailyMax(indices)),
                 createSpecies("MUGWORT", "Puju", "Mugwort", hourly.mugwortOie.dailyMax(indices)),
-                createSpecies("ALTERNARIA", "Alternaria", "Alternaria", hourly.alternariaOie.dailyMax(indices), if (hourly.alternariaOie != null) "available" else "unavailable"),
-                createSpecies("JUNIPER", "Kadakas", "Juniper", hourly.juniperOie.dailyMax(indices), if (hourly.juniperOie != null) "available" else "unavailable"),
-                createSpecies("GOOSEFOOT", "Malts", "Goosefoot", hourly.goosefootOie.dailyMax(indices), if (hourly.goosefootOie != null) "available" else "unavailable")
+                createSpecies("ALTERNARIA", "Alternaria", "Alternaria", null, "unavailable"),
+                createSpecies("JUNIPER", "Kadakas", "Juniper", null, "unavailable"),
+                createSpecies("GOOSEFOOT", "Malts", "Goosefoot", null, "unavailable")
             )
 
             OieForecastDay(
