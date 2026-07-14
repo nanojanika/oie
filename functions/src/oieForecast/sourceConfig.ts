@@ -164,6 +164,39 @@ export const FORECAST_SPECIES: ForecastSpeciesConfig[] = [
     sortOrder: 50
   },
   {
+    speciesKey: "ALTERNARIA",
+    indicatorId: 44,
+    labelEt: "Alternaria",
+    labelEn: "Alternaria",
+    sourceVariable: null,
+    visibility: "visible",
+    isSupported: false,
+    unavailableReason: "source_variable_not_supported",
+    sortOrder: 60
+  },
+  {
+    speciesKey: "JUNIPER",
+    indicatorId: 47,
+    labelEt: "Kadakas",
+    labelEn: "Juniper",
+    sourceVariable: null,
+    visibility: "visible",
+    isSupported: false,
+    unavailableReason: "source_variable_not_supported",
+    sortOrder: 70
+  },
+  {
+    speciesKey: "GOOSEFOOT",
+    indicatorId: 62,
+    labelEt: "Malts",
+    labelEn: "Goosefoot",
+    sourceVariable: null,
+    visibility: "visible",
+    isSupported: false,
+    unavailableReason: "source_variable_not_supported",
+    sortOrder: 80
+  },
+  {
     speciesKey: "RAGWEED",
     indicatorId: null,
     labelEt: "Ambroosia",

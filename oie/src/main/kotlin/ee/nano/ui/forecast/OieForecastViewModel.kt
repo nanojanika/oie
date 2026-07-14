@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieTrend
+import ee.nano.domain.model.OieDataPoint
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieForecastSpecies
@@ -80,17 +81,10 @@ class OieForecastViewModel(
     fun setLastMeasuredDate(date: String?) {
         if (lastMeasuredDate == date) return
         lastMeasuredDate = date
+        selectedDayDate = null
         val current = uiState.value
         if (current is OieForecastUiState.Content) {
-            val trendMeasurements = computeTrendMeasurements(
-                current.stats,
-                current.selectedLocation.mappedStationId,
-                current.snapshot.modelRunAt
-            )
-            _uiState.value = current.copy(
-                latestMeasurements = trendMeasurements,
-                sortedSpeciesKeys = sortSpeciesKeys(current.stats, trendMeasurements)
-            )
+            _uiState.value = current.snapshot.toUiState(current.selectedLocation)
         }
     }
 
@@ -112,7 +106,7 @@ class OieForecastViewModel(
 
     fun selectLocation(location: OieForecastLocation) {
         if ((location == selectedLocation) && (uiState.value !is OieForecastUiState.Error)) return
-        selectedLocation = location
+        updateSelectedLocation(location)
         viewModelScope.launch {
             loadLatestForecast(location.locationId)
         }
@@ -152,7 +146,7 @@ class OieForecastViewModel(
     suspend fun loadLatestForecast(
         locationId: String = selectedLocation.locationId
     ) {
-        selectedLocation = OieForecastLocation.fromLocationId(locationId) ?: selectedLocation
+        updateSelectedLocation(OieForecastLocation.fromLocationId(locationId) ?: selectedLocation)
         _uiState.value = OieForecastUiState.Loading(selectedLocation, locations)
         try {
             val snapshot = repository.getLatestForecast(selectedLocation.locationId)
@@ -163,10 +157,17 @@ class OieForecastViewModel(
         }
     }
 
+    private fun updateSelectedLocation(location: OieForecastLocation) {
+        if (location == selectedLocation) return
+        selectedLocation = location
+        lastMeasuredDate = null
+        selectedDayDate = null
+    }
+
     private fun OieForecastSnapshot?.toUiState(location: OieForecastLocation): OieForecastUiState {
         val snapshot = this ?: return OieForecastUiState.Unavailable(location, locations)
         val today = DateUtils.today()
-        val minSelectableDate = DateUtils.daysAgo(PAST_FORECAST_DAYS)
+        val minSelectableDate = firstForecastDateAfterMeasuredData()
 
         val selectableDays = snapshot.days
             .asSequence()
@@ -187,7 +188,11 @@ class OieForecastViewModel(
         }
         
         val selectedDay = selectableDays.firstOrNull { it.date == selectedDayDate }
-            ?: selectableDays.firstOrNull { it.date == today }
+            ?: if (lastMeasuredDate != null) {
+                selectableDays.firstOrNull()
+            } else {
+                selectableDays.firstOrNull { it.date == today }
+            }
             ?: selectableDays.firstOrNull()
             ?: return OieForecastUiState.Unavailable(location, locations, "forecast.unavailable.no_day")
 
@@ -210,22 +215,31 @@ class OieForecastViewModel(
         )
     }
 
+    private fun firstForecastDateAfterMeasuredData(): String =
+        lastMeasuredDate?.let(DateUtils::nextDay) ?: DateUtils.daysAgo(PAST_FORECAST_DAYS)
+
     private fun computeForecastStats(days: List<OieForecastDay>): Map<String, OieStats> {
         return EXPECTED_VISIBLE_SPECIES_ORDER.associateWith { key ->
             val dataPoints = days.mapNotNull { d ->
                 val s = d.species.find { it.speciesKey == key }
-                if (s?.value != null) Pair(d.date, s.value.toFloat()) else null
-            }.sortedBy { it.first }
+                if (s?.value != null) {
+                    OieDataPoint(
+                        date = d.date,
+                        value = s.value.toFloat(),
+                        isForecast = true
+                    )
+                } else null
+            }.sortedBy { it.date }
 
-            val values = dataPoints.map { it.second }
+            val values = dataPoints.map { it.value }
             val maxVal = values.maxOrNull() ?: 0f
             val avgVal = if (values.isEmpty()) 0f else values.average().toFloat()
-            val peakPoint = dataPoints.maxByOrNull { it.second }
+            val peakPoint = dataPoints.maxByOrNull { it.value }
 
             val trend = when {
                 dataPoints.size < 2 -> OieTrend.STABLE
-                dataPoints.last().second > dataPoints.first().second + 0.1f -> OieTrend.UP
-                dataPoints.last().second < dataPoints.first().second - 0.1f -> OieTrend.DOWN
+                dataPoints.last().value > dataPoints.first().value + 0.1f -> OieTrend.UP
+                dataPoints.last().value < dataPoints.first().value - 0.1f -> OieTrend.DOWN
                 else -> OieTrend.STABLE
             }
 
@@ -233,7 +247,7 @@ class OieForecastViewModel(
                 indicatorId = speciesKeyToIndicatorId(key),
                 maxValue = maxVal,
                 avgValue = avgVal,
-                peakDate = peakPoint?.first ?: "",
+                peakDate = peakPoint?.date ?: "",
                 totalReadings = dataPoints.size,
                 trend = trend,
                 dataPoints = dataPoints
@@ -310,7 +324,7 @@ class OieForecastViewModel(
     companion object {
         private const val PAST_FORECAST_DAYS = 3
         private const val MAX_FORECAST_DAYS = 15
-        private val EXPECTED_VISIBLE_SPECIES_ORDER = listOf("ALDER", "HAZEL", "BIRCH", "GRASS", "MUGWORT")
+        private val EXPECTED_VISIBLE_SPECIES_ORDER = listOf("ALDER", "HAZEL", "BIRCH", "GRASS", "MUGWORT", "ALTERNARIA", "JUNIPER", "GOOSEFOOT")
         private val EXPECTED_VISIBLE_SPECIES = EXPECTED_VISIBLE_SPECIES_ORDER.toSet()
     }
 }

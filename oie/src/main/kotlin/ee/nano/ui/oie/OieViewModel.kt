@@ -5,6 +5,7 @@ import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.OieDataPoint
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.OieStats
 import ee.nano.domain.enum.ActiveTab
@@ -331,15 +332,21 @@ class OieViewModel(
 
                 val dataPoints = readings
                     .sortedBy { it.measured }
-                    .map { m -> Pair(m.measured.take(10), m.value.toFloatOrNull() ?: 0f) }
+                    .map { m ->
+                        OieDataPoint(
+                            date = m.measured.take(10),
+                            value = m.value.toFloatOrNull() ?: 0f,
+                            isForecast = m.isForecast
+                        )
+                    }
 
-                val floatValues = dataPoints.map { it.second }
+                val floatValues = dataPoints.map { it.value }
                 val maxVal = floatValues.maxOrNull() ?: 0f
                 val avgVal = if (floatValues.isEmpty()) 0f
                              else floatValues.average().toFloat()
 
-                val peakPair = dataPoints.maxByOrNull { it.second }
-                val peakDate = DateUtils.isoToDisplay(peakPair?.first ?: "")
+                val peakPair = dataPoints.maxByOrNull { it.value }
+                val peakDate = DateUtils.isoToDisplay(peakPair?.date ?: "")
 
                 val mid = floatValues.size / 2
                 val firstAvg  = if (mid > 0) floatValues.take(mid).average() else 0.0

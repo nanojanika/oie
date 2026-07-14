@@ -2,6 +2,7 @@ package ee.nano.ui.oie
 
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.OieDataPoint
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.diary.medicationCategoryColor
 
@@ -25,7 +26,7 @@ private val SymptomOverlayColor = Color(0xFFE53935)
 
 @Composable
 fun OieSparkline(
-    dataPoints:         List<Pair<String, Float>>,
+    dataPoints:         List<OieDataPoint>,
     lineColor:          Color,
     markedDates:         Set<String>                = emptySet(),
     medicationPeriods:   List<MedicationPeriodDisplay> = emptyList(),
@@ -37,7 +38,7 @@ fun OieSparkline(
 ) {
     if (dataPoints.size < 2) return
 
-    val maxValue = dataPoints.maxOf { it.second }.coerceAtLeast(1f)
+    val maxValue = dataPoints.maxOf { it.value }.coerceAtLeast(1f)
     val padding  = 0.08f
     val density  = androidx.compose.ui.platform.LocalDensity.current
 
@@ -57,16 +58,16 @@ fun OieSparkline(
         }
 
         if (medicationPeriods.isNotEmpty() && count >= 2) {
-            val firstDate = dataPoints.first().first
-            val lastDate  = dataPoints.last().first
+            val firstDate = dataPoints.first().date
+            val lastDate  = dataPoints.last().date
             val bandH     = 4.dp.toPx()
             val distinctMeds = medicationPeriods.distinctBy { it.medicationName }
             val medIndexMap  = distinctMeds.mapIndexed { i, m -> m.medicationName to i }.toMap()
             medicationPeriods.forEach { period ->
                 val pStart = maxOf(period.startDate, firstDate)
                 val pEnd   = period.endDate?.let { minOf(it, lastDate) } ?: lastDate
-                val startIdx = dataPoints.indexOfFirst { it.first >= pStart }
-                val endIdx   = dataPoints.indexOfLast  { it.first <= pEnd   }
+                val startIdx = dataPoints.indexOfFirst { it.date >= pStart }
+                val endIdx   = dataPoints.indexOfLast  { it.date <= pEnd   }
                 if (startIdx < 0 || endIdx < 0 || startIdx > endIdx) return@forEach
                 val xStart  = (xOf(startIdx) - stepX / 2f).coerceAtLeast(0f)
                 val xEnd    = (xOf(endIdx)   + stepX / 2f).coerceAtMost(w)
@@ -74,7 +75,7 @@ fun OieSparkline(
                 val color   = medicationCategoryColor(period.category, period.medicationName)
                 drawRect(
                     color    = color.copy(alpha = 0.25f),
-                    topLeft  = androidx.compose.ui.geometry.Offset(xStart, h - bandH * (medIdx + 1)),
+                    topLeft  = Offset(xStart, h - bandH * (medIdx + 1)),
                     size     = androidx.compose.ui.geometry.Size((xEnd - xStart).coerceAtLeast(0f), bandH)
                 )
             }
@@ -82,8 +83,8 @@ fun OieSparkline(
 
         if (markedDates.isNotEmpty()) {
             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
-            dataPoints.forEachIndexed { i, (date, _) ->
-                if (date in markedDates) {
+            dataPoints.forEachIndexed { i, dp ->
+                if (dp.date in markedDates) {
                     val x = xOf(i)
                     drawLine(
                         color       = SymptomOverlayColor,
@@ -120,7 +121,7 @@ fun OieSparkline(
         }
 
         if (markedDates.isNotEmpty()) {
-            val dpDates    = dataPoints.map { it.first }
+            val dpDates = dataPoints.map { it.date }
             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
             markedDates.forEach { md ->
                 if (md !in dpDates && dpDates.isNotEmpty()) {
@@ -148,21 +149,6 @@ fun OieSparkline(
                                     10.dp.toPx(),
                                     symptomPaint
                                 )
-                            } else {
-                                val xSize = 3.dp.toPx()
-                                val yTop  = 2.dp.toPx()
-                                drawLine(
-                                    color       = SymptomOverlayColor,
-                                    start       = Offset(x - xSize, yTop),
-                                    end         = Offset(x + xSize, yTop + xSize * 2),
-                                    strokeWidth = 1.5.dp.toPx()
-                                )
-                                drawLine(
-                                    color       = SymptomOverlayColor,
-                                    start       = Offset(x + xSize, yTop),
-                                    end         = Offset(x - xSize, yTop + xSize * 2),
-                                    strokeWidth = 1.5.dp.toPx()
-                                )
                             }
                         }
                     }
@@ -170,58 +156,34 @@ fun OieSparkline(
             }
         }
 
-        if (useSeverityColoring) {
-            for (i in 0 until count - 1) {
-                val (_, v1) = dataPoints[i]
-                val (_, v2) = dataPoints[i + 1]
-                val x1 = xOf(i);     val y1 = yOf(v1)
-                val x2 = xOf(i + 1); val y2 = yOf(v2)
-                val segFill = Path().apply {
-                    moveTo(x1, y1); lineTo(x2, y2); lineTo(x2, h); lineTo(x1, h); close()
-                }
-                drawPath(segFill, color = severityColorForSegment(v1, v2).copy(alpha = 0.13f))
-            }
-        } else {
-            val fillPath = Path().apply {
-                dataPoints.forEachIndexed { i, (_, v) ->
-                    val x = xOf(i); val y = yOf(v)
-                    if (i == 0) moveTo(x, y) else lineTo(x, y)
-                }
-                lineTo(xOf(count - 1), h)
-                lineTo(xOf(0), h)
-                close()
-            }
-            drawPath(fillPath, color = lineColor.copy(alpha = 0.15f))
-        }
+        val forecastDash = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
 
-        if (useSeverityColoring) {
-            for (i in 0 until count - 1) {
-                val (_, v1) = dataPoints[i]
-                val (_, v2) = dataPoints[i + 1]
-                drawLine(
-                    color       = severityColorForSegment(v1, v2),
-                    start       = Offset(xOf(i), yOf(v1)),
-                    end         = Offset(xOf(i + 1), yOf(v2)),
-                    strokeWidth = 2.dp.toPx(),
-                    cap         = StrokeCap.Round
-                )
+        for (i in 0 until count - 1) {
+            val p1 = dataPoints[i]
+            val p2 = dataPoints[i + 1]
+            val x1 = xOf(i); val y1 = yOf(p1.value)
+            val x2 = xOf(i + 1); val y2 = yOf(p2.value)
+            
+            val isForecastSegment = p2.isForecast
+
+            val segFill = Path().apply {
+                moveTo(x1, y1); lineTo(x2, y2); lineTo(x2, h); lineTo(x1, h); close()
             }
-        } else {
-            val linePath = Path().apply {
-                dataPoints.forEachIndexed { i, (_, v) ->
-                    val x = xOf(i); val y = yOf(v)
-                    if (i == 0) moveTo(x, y) else lineTo(x, y)
-                }
-            }
-            drawPath(
-                path  = linePath,
-                color = lineColor,
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            val baseColor = if (useSeverityColoring) severityColorForSegment(p1.value, p2.value) else lineColor
+            drawPath(segFill, color = baseColor.copy(alpha = 0.13f))
+
+            drawLine(
+                color       = baseColor,
+                start       = Offset(x1, y1),
+                end         = Offset(x2, y2),
+                strokeWidth = 2.dp.toPx(),
+                cap         = StrokeCap.Round,
+                pathEffect  = if (isForecastSegment) forecastDash else null
             )
         }
 
-        val peakIndex    = dataPoints.indices.maxByOrNull { dataPoints[it].second } ?: 0
-        val (_, peakV)   = dataPoints[peakIndex]
+        val peakIndex    = dataPoints.indices.maxByOrNull { dataPoints[it].value } ?: 0
+        val peakV        = dataPoints[peakIndex].value
         val peakDotColor = if (useSeverityColoring) OieSeverity.fromValue(peakV.toString()).color else lineColor
         drawCircle(
             color  = peakDotColor,
@@ -230,7 +192,7 @@ fun OieSparkline(
         )
 
         val lastIndex    = count - 1
-        val (_, lastV)   = dataPoints[lastIndex]
+        val lastV        = dataPoints[lastIndex].value
         val lastDotColor = if (useSeverityColoring) OieSeverity.fromValue(lastV.toString()).color else lineColor
         drawCircle(
             color  = lastDotColor,
