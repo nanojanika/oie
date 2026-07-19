@@ -2,6 +2,8 @@ package ee.nano.ui.analysis
 
 import ee.nano.sync.SyncViewModel
 import ee.nano.domain.model.AllergenEvent
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
@@ -63,6 +65,8 @@ fun CorrelationSectionContent(
         val showOwnData            by syncViewModel.showOwnData.collectAsState()
         val selectedDependentIds   by syncViewModel.selectedDependentIds.collectAsState()
         val dependentSymptomMarks  by syncViewModel.dependentSymptomMarks.collectAsState()
+        val dependentMedEntries    by syncViewModel.dependentMedicationEntries.collectAsState()
+        val dependentMedRecords    by syncViewModel.dependentMedicationRecords.collectAsState()
         val hasLinkedParents       by syncViewModel.hasLinkedParents.collectAsState()
         val isGuestSession         by syncViewModel.isGuestSession.collectAsState()
         val remoteOwnSymptomMarks  by syncViewModel.remoteOwnSymptomMarks.collectAsState()
@@ -141,13 +145,19 @@ fun CorrelationSectionContent(
             )
         }
 
-        if (selectedChildUids.isNotEmpty()) {
-            val extMedEntries = selectedChildUids.flatMap { uid -> childrenMedEntries[uid] ?: emptyList() }
-            val extMedRecords = selectedChildUids.flatMap { uid -> childrenMedRecords[uid] ?: emptyList() }
-            dataViewModel?.setExternalMedicationData(extMedEntries, extMedRecords)
-        } else {
-            dataViewModel?.setExternalMedicationData(emptyList(), emptyList())
+        val extMedEntries = mutableListOf<MedicationEntry>()
+        val extMedRecords = mutableListOf<MedicationRecord>()
+        
+        selectedChildUids.forEach { uid -> 
+            extMedEntries.addAll(childrenMedEntries[uid] ?: emptyList())
+            extMedRecords.addAll(childrenMedRecords[uid] ?: emptyList())
         }
+        selectedDependentIds.forEach { id ->
+            extMedEntries.addAll(dependentMedEntries[id] ?: emptyList())
+            extMedRecords.addAll(dependentMedRecords[id] ?: emptyList())
+        }
+        
+        dataViewModel?.setExternalMedicationData(extMedEntries, extMedRecords)
 
         val sharedStartDate by syncViewModel.sharedStartDate.collectAsState()
         val sharedEndDate   by syncViewModel.sharedEndDate.collectAsState()

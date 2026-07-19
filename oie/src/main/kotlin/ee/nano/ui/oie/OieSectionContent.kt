@@ -109,6 +109,10 @@ fun OieSectionContent(
     val childrenSymptomMarks by syncViewModel.childrenSymptomMarks.collectAsState()
     val linkedChildren       by syncViewModel.linkedChildren.collectAsState()
     val dependents           by syncViewModel.dependents.collectAsState()
+    val selectedDependentIds by syncViewModel.selectedDependentIds.collectAsState()
+    val dependentSymptomMarks by syncViewModel.dependentSymptomMarks.collectAsState()
+    val dependentMedEntries  by syncViewModel.dependentMedicationEntries.collectAsState()
+    val dependentMedRecords  by syncViewModel.dependentMedicationRecords.collectAsState()
     val showOwnData          by syncViewModel.showOwnData.collectAsState()
     val hasLinkedParents     by syncViewModel.hasLinkedParents.collectAsState()
     val remoteOwnSymptomMarks by syncViewModel.remoteOwnSymptomMarks.collectAsState()
@@ -123,8 +127,9 @@ fun OieSectionContent(
 
     val isLandscape      = rememberIsLandscape()
     val selectedChildUid = selectedChildUids.firstOrNull()
+    val selectedDepId    = selectedDependentIds.firstOrNull()
 
-    val remoteOwnDates: Set<String> = if ((hasLinkedParents || isGuestSession) && selectedChildUid == null && showOwnData) {
+    val remoteOwnDates: Set<String> = if ((hasLinkedParents || isGuestSession) && selectedChildUid == null && selectedDepId == null && showOwnData) {
         remoteOwnSymptomMarks.map { it.date }.toSet()
     } else emptySet()
 
@@ -134,6 +139,20 @@ fun OieSectionContent(
             val childRecords = (childrenMedRecords[selectedChildUid] ?: emptyList()).associateBy { it.id }
             childEntries.mapNotNull { entry ->
                 val record = childRecords[entry.medicationId] ?: return@mapNotNull null
+                MedicationPeriodDisplay(
+                    medicationName = record.name,
+                    category       = record.category,
+                    startDate      = entry.startDate,
+                    endDate        = entry.endDate,
+                    status         = entry.status
+                )
+            }
+        }
+        selectedDepId != null -> {
+            val depEntries = dependentMedEntries[selectedDepId] ?: emptyList()
+            val depRecords = (dependentMedRecords[selectedDepId] ?: emptyList()).associateBy { it.id }
+            depEntries.mapNotNull { entry ->
+                val record = depRecords[entry.medicationId] ?: return@mapNotNull null
                 MedicationPeriodDisplay(
                     medicationName = record.name,
                     category       = record.category,
@@ -166,6 +185,8 @@ fun OieSectionContent(
     val effectiveMarkedDates: Set<String> = when {
         !showSymptoms            -> emptySet()
         selectedChildUid != null -> childrenSymptomMarks[selectedChildUid]
+                                        ?.map { it.date }?.toSet() ?: emptySet()
+        selectedDepId    != null -> dependentSymptomMarks[selectedDepId]
                                         ?.map { it.date }?.toSet() ?: emptySet()
         !showOwnData             -> emptySet()
         else                     -> symptomMarked + remoteOwnDates
