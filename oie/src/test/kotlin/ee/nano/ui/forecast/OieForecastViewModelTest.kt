@@ -327,15 +327,16 @@ class OieForecastViewModelTest {
 
     @Test
     fun `latest measured date update clears previously selected later forecast day`() = runBlocking {
-        val measuredDate = "2026-07-09"
-        val firstForecastDate = "2026-07-10"
-        val laterForecastDate = "2026-07-12"
+        val today = DateUtils.today()
+        val measuredDate = DateUtils.addDays(today, -1)
+        val firstForecastDate = today
+        val laterForecastDate = DateUtils.addDays(today, 2)
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
                     days = listOf(
                         forecastDay(firstForecastDate),
-                        forecastDay("2026-07-11"),
+                        forecastDay(DateUtils.addDays(today, 1)),
                         forecastDay(laterForecastDate)
                     )
                 )
