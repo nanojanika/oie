@@ -207,14 +207,14 @@ class SyncViewModel(
             try {
                 val symptomId = _monitoredSymptomId.value
                 val trendDates = if (symptomId != null) {
-                    dao.getDatesWithSymptomInRange(symptomId, start, end).toSet()
+                    dao.getDatesWithSymptomInRange(symptomId, start, end, null).toSet()
                 } else {
-                    dao.getMarkedDatesInRange(start, end).toSet()
+                    dao.getMarkedDatesInRange(start, end, null).toSet()
                 }
 
-                val entriesById = dao.getEntriesInRange(start, end).associateBy { it.id }
+                val entriesById = dao.getEntriesInRange(start, end, null).associateBy { it.id }
                 val symptomsById = dao.getAllSymptomsOnce().associateBy { it.id }
-                val symptomIconsByDate = dao.getDiarySymptomsInRange(start, end)
+                val symptomIconsByDate = dao.getDiarySymptomsInRange(start, end, null)
                     .mapNotNull { symptom ->
                         val date = entriesById[symptom.diaryEntryId]?.date ?: return@mapNotNull null
                         val icon = symptomsById[symptom.symptomId]?.icon ?: return@mapNotNull null
@@ -223,7 +223,7 @@ class SyncViewModel(
                     .groupBy({ it.first }, { it.second })
                     .mapValues { (_, icons) -> icons.distinct() }
 
-                val quickMarkIconsByDate = dao.getQuickMarksInRange(start, end)
+                val quickMarkIconsByDate = dao.getQuickMarksInRange(start, end, null)
                     .groupBy { it.date }
                     .mapValues { (_, marks) -> marks.map { it.icon }.distinct() }
 
@@ -554,6 +554,17 @@ class SyncViewModel(
 
     init {
         reminderSyncManager.start()
+
+        viewModelScope.launch {
+            linkedChildren.collect { children ->
+                children.forEach { profileStore.savePersonName(it.uid, it.nickname) }
+            }
+        }
+        viewModelScope.launch {
+            dependents.collect { deps ->
+                deps.forEach { profileStore.savePersonName(it.id, it.nickname) }
+            }
+        }
     }
 
     override fun onCleared() {

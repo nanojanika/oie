@@ -231,11 +231,13 @@ object MedicationReminderScheduler {
             try {
                 val db      = DiaryDatabase.getInstance(context)
                 val dao     = db.diaryDao()
+                val profileStore = ee.nano.data.local.UserProfileStore(context)
                 val entries = dao.getActiveMedicationEntries()
                 val records = dao.getAllMedicationsOnce().associateBy { it.id }
                 entries.filter { it.reminderEnabled }.forEach { entry ->
                     val name = records[entry.medicationId]?.name ?: ""
-                    scheduleReminder(context, entry, name)
+                    val personName = profileStore.getPersonName(entry.targetUid)
+                    scheduleReminder(context, entry, name, personName)
                 }
                 Log.d(TAG, "Re-scheduled ${entries.count { it.reminderEnabled }} reminders")
             } catch (e: Exception) {

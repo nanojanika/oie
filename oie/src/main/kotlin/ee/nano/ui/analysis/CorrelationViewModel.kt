@@ -110,7 +110,7 @@ class CorrelationViewModel(
                 val station  = profileStore.getSelectedStation()
                 val (startIso, endIso) = rangeToIso(range)
 
-                val ownEntries = if (showOwnData) dao.getEntriesInRange(startIso, endIso) else emptyList()
+                val ownEntries = if (showOwnData) dao.getEntriesInRange(startIso, endIso, null) else emptyList()
 
                 val childEntries = extraChildEntries.filter {
                     it.date in startIso..endIso
@@ -118,7 +118,7 @@ class CorrelationViewModel(
                 val entries = ownEntries + childEntries
 
                 val ownMarkedDates: Set<String> = if (showOwnData) try {
-                    dao.getMarkedDatesInRange(startIso, endIso).toSet()
+                    dao.getMarkedDatesInRange(startIso, endIso, null).toSet()
                 } catch (_: Exception) { emptySet() } else emptySet()
                 val childMarkDates = extraChildSymptomMarks
                     .filter { it.date in startIso..endIso }
@@ -136,7 +136,7 @@ class CorrelationViewModel(
                 }
 
                 val symptoms      = dao.getAllSymptomsOnce()
-                val diarySymptoms = dao.getDiarySymptomsInRange(startIso, endIso)
+                val diarySymptoms = dao.getDiarySymptomsInRange(startIso, endIso, null)
                 val allergens     = dao.getAllergensInRange(startIso, endIso)
                 val oieData    = try { repo.getOieData(range, station) } catch (_: Exception) { emptyList() }
 

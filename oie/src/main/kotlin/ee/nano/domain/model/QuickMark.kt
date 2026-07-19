@@ -24,7 +24,10 @@ data class QuickMark(
     val icon: String,
 
     @ColumnInfo(name = "created_at")
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+
+    @ColumnInfo(name = "target_uid")
+    val targetUid: String? = null
 )
 
 val PREDEFINED_QUICK_MARK_ICONS = listOf(
