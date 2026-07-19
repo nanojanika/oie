@@ -495,22 +495,30 @@ class AnalysisDataViewModel(
         lang: AppLanguage,
         selectedPersonNames: List<String>
     ): ExportCsvUseCase.Input {
-        val enesetunneMarks: Set<String> = try {
-            dao.getMarkedDatesInRange(state.startDate, state.endDate, null).toSet()
-        } catch (_: Exception) { emptySet() }
+        val enesetunneMarks = state.symptomMarkedDates
 
         val symptomsByDate: Map<String, List<String>> = try {
             val symptomRecords  = dao.getAllSymptomsOnce().associateBy { it.id }
-            val diarySymptomsInRange = dao.getDiarySymptomsInRange(state.startDate, state.endDate, null)
-            val entriesInRange  = dao.getEntriesInRange(state.startDate, state.endDate, null)
+            val diarySymptomsInRange = if (!isGuestMode && showOwnData) {
+                dao.getDiarySymptomsInRange(state.startDate, state.endDate, null)
+            } else emptyList()
+            val entriesInRange  = if (!isGuestMode && showOwnData) {
+                dao.getEntriesInRange(state.startDate, state.endDate, null)
+            } else emptyList()
             val entryIdToDate   = entriesInRange.associate { it.id to it.date }
-            diarySymptomsInRange
-                .mapNotNull { ds ->
-                    val date   = entryIdToDate[ds.diaryEntryId] ?: return@mapNotNull null
-                    val record = symptomRecords[ds.symptomId]   ?: return@mapNotNull null
-                    date to "${record.icon} ${AppStrings.translateSymptomName(record.nameEt, lang)}"
-                }
-                .groupBy({ it.first }, { it.second })
+            
+            val allSymptomIdsByDate = mergeSymptomIdsByDate(
+                diarySymptomsInRange.mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { it to ds.symptomId } }
+                    .groupBy({ it.first }, { it.second }),
+                externalSymptomIdsByDate.filterKeys { it in state.startDate..state.endDate },
+                ownRemoteSymptomIdsByDate.filterKeys { it in state.startDate..state.endDate }
+            )
+            
+            allSymptomIdsByDate.mapValues { (_, ids) ->
+                ids.mapNotNull { id -> 
+                    symptomRecords[id]?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
+                }.distinct()
+            }
         } catch (_: Exception) { emptyMap() }
 
         val medicationTakenFacts = loadMedicationTakenFacts(state.startDate, state.endDate)

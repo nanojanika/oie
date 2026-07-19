@@ -206,29 +206,98 @@ class SyncViewModel(
         viewModelScope.launch {
             try {
                 val symptomId = _monitoredSymptomId.value
-                val trendDates = if (symptomId != null) {
-                    dao.getDatesWithSymptomInRange(symptomId, start, end, null).toSet()
-                } else {
-                    dao.getMarkedDatesInRange(start, end, null).toSet()
+                val activePerson = _selectedContext.value.activePerson
+                
+                val trendDates: Set<String>
+                val mergedIcons: Map<String, List<String>>
+
+                when (activePerson) {
+                    is PersonTarget.LinkedChild -> {
+                        val uid = activePerson.uid
+                        trendDates = if (symptomId != null) {
+                            childrenDiaryDetails.value[uid]
+                                ?.filter { it.entry.date in start..end && it.symptoms.any { s -> s.symptomId == symptomId } }
+                                ?.map { it.entry.date }?.toSet() ?: emptySet()
+                        } else {
+                            val smDates = childrenSymptomMarks.value[uid]
+                                ?.filter { it.date in start..end }?.map { it.date }?.toSet() ?: emptySet()
+                            val deDates = childrenDiaryEntries.value[uid]
+                                ?.filter { it.date in start..end }?.map { it.date }?.toSet() ?: emptySet()
+                            smDates + deDates
+                        }
+                        
+                        val qmIcons = childrenQuickMarks.value[uid]
+                            ?.filter { it.date in start..end }
+                            ?.groupBy({ it.date }, { it.icon }) ?: emptyMap()
+                        val deIcons = childrenDiaryDetails.value[uid]
+                            ?.filter { it.entry.date in start..end }
+                            ?.flatMap { detail -> 
+                                val icons = detail.symptoms.mapNotNull { s -> allSymptoms.value.find { it.id == s.symptomId }?.icon }
+                                icons.map { detail.entry.date to it }
+                            }
+                            ?.groupBy({ it.first }, { it.second }) ?: emptyMap()
+                        mergedIcons = mergeIconMaps(deIcons, qmIcons)
+                    }
+                    is PersonTarget.ManagedDependent -> {
+                        val depId = activePerson.id
+                        trendDates = dependentSymptomMarks.value[depId]
+                            ?.filter { it.date in start..end }?.map { it.date }?.toSet() ?: emptySet()
+                        mergedIcons = emptyMap()
+                    }
+                    PersonTarget.Self -> {
+                        val isGuest = isGuestSession.value
+                        val hasParents = hasLinkedParents.value
+                        
+                        if (isGuest || hasParents) {
+                            trendDates = if (symptomId != null) {
+                                remoteOwnDiaryDetails.value
+                                    .filter { it.entry.date in start..end && it.symptoms.any { s -> s.symptomId == symptomId } }
+                                    .map { it.entry.date }.toSet()
+                            } else {
+                                val smDates = remoteOwnSymptomMarks.value.filter { it.date in start..end }.map { it.date }.toSet()
+                                val deDates = remoteOwnDiaryEntries.value.filter { it.date in start..end }.map { it.date }.toSet()
+                                smDates + deDates
+                            }
+                            
+                            val qmIcons = remoteOwnQuickMarks.value
+                                .filter { it.date in start..end }
+                                .groupBy({ it.date }, { it.icon })
+                            val deIcons = remoteOwnDiaryDetails.value
+                                .filter { it.entry.date in start..end }
+                                .flatMap { detail ->
+                                    val icons = detail.symptoms.mapNotNull { s -> allSymptoms.value.find { it.id == s.symptomId }?.icon }
+                                    icons.map { detail.entry.date to it }
+                                }
+                                .groupBy({ it.first }, { it.second })
+                            mergedIcons = mergeIconMaps(deIcons, qmIcons)
+                        } else {
+                            trendDates = if (symptomId != null) {
+                                dao.getDatesWithSymptomInRange(symptomId, start, end, null).toSet()
+                            } else {
+                                dao.getMarkedDatesInRange(start, end, null).toSet()
+                            }
+
+                            val entriesById = dao.getEntriesInRange(start, end, null).associateBy { it.id }
+                            val symptomsById = dao.getAllSymptomsOnce().associateBy { it.id }
+                            val symptomIconsByDate = dao.getDiarySymptomsInRange(start, end, null)
+                                .mapNotNull { symptom ->
+                                    val date = entriesById[symptom.diaryEntryId]?.date ?: return@mapNotNull null
+                                    val icon = symptomsById[symptom.symptomId]?.icon ?: return@mapNotNull null
+                                    date to icon
+                                }
+                                .groupBy({ it.first }, { it.second })
+                                .mapValues { (_, icons) -> icons.distinct() }
+
+                            val quickMarkIconsByDate = dao.getQuickMarksInRange(start, end, null)
+                                .groupBy { it.date }
+                                .mapValues { (_, marks) -> marks.map { it.icon }.distinct() }
+                            mergedIcons = mergeIconMaps(symptomIconsByDate, quickMarkIconsByDate)
+                        }
+                    }
                 }
 
-                val entriesById = dao.getEntriesInRange(start, end, null).associateBy { it.id }
-                val symptomsById = dao.getAllSymptomsOnce().associateBy { it.id }
-                val symptomIconsByDate = dao.getDiarySymptomsInRange(start, end, null)
-                    .mapNotNull { symptom ->
-                        val date = entriesById[symptom.diaryEntryId]?.date ?: return@mapNotNull null
-                        val icon = symptomsById[symptom.symptomId]?.icon ?: return@mapNotNull null
-                        date to icon
-                    }
-                    .groupBy({ it.first }, { it.second })
-                    .mapValues { (_, icons) -> icons.distinct() }
-
-                val quickMarkIconsByDate = dao.getQuickMarksInRange(start, end, null)
-                    .groupBy { it.date }
-                    .mapValues { (_, marks) -> marks.map { it.icon }.distinct() }
-
                 _forecastTrendMarkedDates.value = trendDates
-                _forecastMarkIconsByDate.value = mergeIconMaps(symptomIconsByDate, quickMarkIconsByDate)
+                _forecastMarkIconsByDate.value = mergedIcons
             } catch (_: Exception) {
                 _forecastTrendMarkedDates.value = emptySet()
                 _forecastMarkIconsByDate.value = emptyMap()

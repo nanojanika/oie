@@ -130,7 +130,7 @@ fun OieForecastSectionContent(
                     linkedChildren = linkedChildren,
                     dependents = dependents,
                     showPlace = true,
-                    showPerson = false,
+                    showPerson = true,
                     showPeriod = false,
                     onExpandControls = {
                         syncViewModel.setForecastHeaderExpanded(true)
@@ -161,7 +161,7 @@ fun OieForecastSectionContent(
                 syncViewModel = syncViewModel,
                 isLandscape = isLandscape,
                 showPlace = true,
-                showPerson = false,
+                showPerson = true,
                 showDateRange = false,
                 showPresets = false
             )
