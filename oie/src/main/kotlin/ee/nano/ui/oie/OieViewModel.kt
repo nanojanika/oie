@@ -236,9 +236,9 @@ class OieViewModel(
                 val (startIso, endIso) = effectiveDateRange()
                 val symId = _monitoredSymptomId.value
                 val dates = if (symId != null) {
-                    dao.getDatesWithSymptomInRange(symId, startIso, endIso).toSet()
+                    dao.getDatesWithSymptomInRange(symId, startIso, endIso, null).toSet()
                 } else {
-                    dao.getMarkedDatesInRange(startIso, endIso).toSet()
+                    dao.getMarkedDatesInRange(startIso, endIso, null).toSet()
                 }
                 _symptomMarkedDates.value = dates
             } catch (_: Exception) {

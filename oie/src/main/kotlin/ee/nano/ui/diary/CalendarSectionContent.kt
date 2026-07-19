@@ -1131,11 +1131,15 @@ private fun DayCell(
                     }
                     val mergedSymptomIcons = day.symptomIcons + extraSymptomIcons
                     if ((day.hasDiaryEntry || extraHasDiary) && showOwnData) {
-                        Text(text = "📝", fontSize = 8.sp)
+                        if (mergedSymptomIcons.size == 1) {
+                            Text(text = mergedSymptomIcons[0], fontSize = 8.sp)
+                        } else {
+                            Text(text = "📝", fontSize = 8.sp)
+                        }
                     }
                 }
                 val mergedSymptomIcons = day.symptomIcons + extraSymptomIcons
-                if (mergedSymptomIcons.isNotEmpty()) {
+                if (mergedSymptomIcons.size > 1) {
                     CalendarIconRow(icons = mergedSymptomIcons)
                 }
                 val mergedQuickIcons = day.quickMarkIcons + extraQuickIcons

@@ -354,7 +354,7 @@ class AnalysisDataViewModel(
 
                 val effectiveShowOwnLocal = showOwnData && !isGuestMode
                 val ownMarkedDates: Set<String> = if (effectiveShowOwnLocal) try {
-                    dao.getMarkedDatesInRange(state.startDate, state.endDate).toSet()
+                    dao.getMarkedDatesInRange(state.startDate, state.endDate, null).toSet()
                 } catch (_: Exception) {
                     emptySet()
                 } else emptySet()
@@ -369,7 +369,7 @@ class AnalysisDataViewModel(
                 val markedDates = ownMarkedDates + childMarkDates + ownRemoteMarkDates
 
                 val ownDiaryEntries: List<DiaryEntry> = if (effectiveShowOwnLocal) try {
-                    dao.getEntriesInRange(state.startDate, state.endDate)
+                    dao.getEntriesInRange(state.startDate, state.endDate, null)
                 } catch (_: Exception) {
                     emptyList()
                 } else emptyList()
@@ -394,7 +394,7 @@ class AnalysisDataViewModel(
                 } else emptyMap()
 
                 val localSymptomIdsByDate: Map<String, List<Long>> = if (effectiveShowOwnLocal) try {
-                    val diarySymptomsInRange = dao.getDiarySymptomsInRange(state.startDate, state.endDate)
+                    val diarySymptomsInRange = dao.getDiarySymptomsInRange(state.startDate, state.endDate, null)
                     val entryIdToDate   = ownDiaryEntries.associate { it.id to it.date }
                     diarySymptomsInRange
                         .mapNotNull { ds ->
@@ -496,13 +496,13 @@ class AnalysisDataViewModel(
         selectedPersonNames: List<String>
     ): ExportCsvUseCase.Input {
         val enesetunneMarks: Set<String> = try {
-            dao.getMarkedDatesInRange(state.startDate, state.endDate).toSet()
+            dao.getMarkedDatesInRange(state.startDate, state.endDate, null).toSet()
         } catch (_: Exception) { emptySet() }
 
         val symptomsByDate: Map<String, List<String>> = try {
             val symptomRecords  = dao.getAllSymptomsOnce().associateBy { it.id }
-            val diarySymptomsInRange = dao.getDiarySymptomsInRange(state.startDate, state.endDate)
-            val entriesInRange  = dao.getEntriesInRange(state.startDate, state.endDate)
+            val diarySymptomsInRange = dao.getDiarySymptomsInRange(state.startDate, state.endDate, null)
+            val entriesInRange  = dao.getEntriesInRange(state.startDate, state.endDate, null)
             val entryIdToDate   = entriesInRange.associate { it.id to it.date }
             diarySymptomsInRange
                 .mapNotNull { ds ->

@@ -9,11 +9,12 @@ import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "symptom_marks",
-    indices   = [Index(value = ["date"], unique = true)]
+    indices   = [Index(value = ["date", "target_uid"], unique = true)]
 )
 data class SymptomMark(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(name = "date")       val date: String,
     @ColumnInfo(name = "notes")      val notes: String = "",
-    @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis()
+    @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "target_uid") val targetUid: String? = null
 )

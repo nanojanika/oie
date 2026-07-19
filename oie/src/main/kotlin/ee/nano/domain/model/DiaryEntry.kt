@@ -27,5 +27,8 @@ data class DiaryEntry(
     val notes: String = "",
 
     @ColumnInfo(name = "created_at")
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+
+    @ColumnInfo(name = "target_uid")
+    val targetUid: String? = null
 )

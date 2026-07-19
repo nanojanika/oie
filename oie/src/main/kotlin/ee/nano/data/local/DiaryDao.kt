@@ -33,14 +33,14 @@ interface DiaryDao {
     @Delete
     suspend fun deleteEntry(entry: DiaryEntry)
 
-    @Query("SELECT * FROM diary_entries WHERE date = :date ORDER BY created_at DESC")
-    suspend fun getEntriesForDate(date: String): List<DiaryEntry>
+    @Query("SELECT * FROM diary_entries WHERE date = :date AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) ORDER BY created_at DESC")
+    suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry>
 
-    @Query("SELECT DISTINCT date FROM diary_entries WHERE date LIKE :yearMonth || '%'")
-    suspend fun getDatesWithEntries(yearMonth: String): List<String>
+    @Query("SELECT DISTINCT date FROM diary_entries WHERE date LIKE :yearMonth || '%' AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL))")
+    suspend fun getDatesWithEntries(yearMonth: String, targetUid: String?): List<String>
 
-    @Query("SELECT * FROM diary_entries WHERE date BETWEEN :startDate AND :endDate ORDER BY date ASC")
-    suspend fun getEntriesInRange(startDate: String, endDate: String): List<DiaryEntry>
+    @Query("SELECT * FROM diary_entries WHERE date BETWEEN :startDate AND :endDate AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) ORDER BY date ASC")
+    suspend fun getEntriesInRange(startDate: String, endDate: String, targetUid: String?): List<DiaryEntry>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSymptom(symptom: SymptomRecord): Long
@@ -83,25 +83,28 @@ interface DiaryDao {
         SELECT ds.* FROM diary_symptoms ds
         INNER JOIN diary_entries de ON ds.diary_entry_id = de.id
         WHERE de.date BETWEEN :start AND :end
+        AND (de.target_uid = :targetUid OR (:targetUid IS NULL AND de.target_uid IS NULL))
     """)
-    suspend fun getDiarySymptomsInRange(start: String, end: String): List<DiarySymptom>
+    suspend fun getDiarySymptomsInRange(start: String, end: String, targetUid: String?): List<DiarySymptom>
 
     @Query("""
         SELECT DISTINCT de.date FROM diary_entries de
         INNER JOIN diary_symptoms ds ON ds.diary_entry_id = de.id
         WHERE ds.symptom_id = :symptomId
         AND de.date BETWEEN :startDate AND :endDate
+        AND (de.target_uid = :targetUid OR (:targetUid IS NULL AND de.target_uid IS NULL))
     """)
-    suspend fun getDatesWithSymptomInRange(symptomId: Long, startDate: String, endDate: String): List<String>
+    suspend fun getDatesWithSymptomInRange(symptomId: Long, startDate: String, endDate: String, targetUid: String?): List<String>
 
     @Query("""
         SELECT DISTINCT de.* FROM diary_entries de
         INNER JOIN diary_symptoms ds ON ds.diary_entry_id = de.id
         WHERE ds.symptom_id = :symptomId
         AND de.date BETWEEN :startDate AND :endDate
+        AND (de.target_uid = :targetUid OR (:targetUid IS NULL AND de.target_uid IS NULL))
         ORDER BY de.date ASC
     """)
-    suspend fun getEntriesWithSymptomInRange(symptomId: Long, startDate: String, endDate: String): List<DiaryEntry>
+    suspend fun getEntriesWithSymptomInRange(symptomId: Long, startDate: String, endDate: String, targetUid: String?): List<DiaryEntry>
 
     @Insert
     suspend fun insertAllergen(allergen: AllergenEntry): Long
@@ -129,14 +132,14 @@ interface DiaryDao {
     @Delete
     suspend fun deleteQuickMark(mark: QuickMark)
 
-    @Query("SELECT * FROM quick_marks WHERE date = :date ORDER BY created_at ASC")
-    suspend fun getQuickMarksForDate(date: String): List<QuickMark>
+    @Query("SELECT * FROM quick_marks WHERE date = :date AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) ORDER BY created_at ASC")
+    suspend fun getQuickMarksForDate(date: String, targetUid: String?): List<QuickMark>
 
-    @Query("SELECT * FROM quick_marks WHERE date LIKE :yearMonth || '%' ORDER BY date ASC, created_at ASC")
-    suspend fun getQuickMarksForMonth(yearMonth: String): List<QuickMark>
+    @Query("SELECT * FROM quick_marks WHERE date LIKE :yearMonth || '%' AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) ORDER BY date ASC, created_at ASC")
+    suspend fun getQuickMarksForMonth(yearMonth: String, targetUid: String?): List<QuickMark>
 
-    @Query("SELECT * FROM quick_marks WHERE date BETWEEN :startDate AND :endDate ORDER BY date ASC, created_at ASC")
-    suspend fun getQuickMarksInRange(startDate: String, endDate: String): List<QuickMark>
+    @Query("SELECT * FROM quick_marks WHERE date BETWEEN :startDate AND :endDate AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) ORDER BY date ASC, created_at ASC")
+    suspend fun getQuickMarksInRange(startDate: String, endDate: String, targetUid: String?): List<QuickMark>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCustomIcon(icon: CustomIcon): Long
@@ -156,17 +159,17 @@ interface DiaryDao {
     @Update
     suspend fun updateSymptomMark(mark: SymptomMark)
 
-    @Query("SELECT * FROM symptom_marks WHERE date = :date LIMIT 1")
-    suspend fun getSymptomMarkForDate(date: String): SymptomMark?
+    @Query("SELECT * FROM symptom_marks WHERE date = :date AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) LIMIT 1")
+    suspend fun getSymptomMarkForDate(date: String, targetUid: String?): SymptomMark?
 
-    @Query("SELECT date FROM symptom_marks WHERE date LIKE :yearMonth || '%'")
-    suspend fun getMarkedDatesForMonth(yearMonth: String): List<String>
+    @Query("SELECT date FROM symptom_marks WHERE date LIKE :yearMonth || '%' AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL))")
+    suspend fun getMarkedDatesForMonth(yearMonth: String, targetUid: String?): List<String>
 
-    @Query("SELECT * FROM symptom_marks WHERE date BETWEEN :startDate AND :endDate ORDER BY date ASC")
-    suspend fun getSymptomMarksInRange(startDate: String, endDate: String): List<SymptomMark>
+    @Query("SELECT * FROM symptom_marks WHERE date BETWEEN :startDate AND :endDate AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) ORDER BY date ASC")
+    suspend fun getSymptomMarksInRange(startDate: String, endDate: String, targetUid: String?): List<SymptomMark>
 
-    @Query("SELECT date FROM symptom_marks WHERE date BETWEEN :startDate AND :endDate")
-    suspend fun getMarkedDatesInRange(startDate: String, endDate: String): List<String>
+    @Query("SELECT date FROM symptom_marks WHERE date BETWEEN :startDate AND :endDate AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL))")
+    suspend fun getMarkedDatesInRange(startDate: String, endDate: String, targetUid: String?): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMedication(medication: MedicationRecord): Long
