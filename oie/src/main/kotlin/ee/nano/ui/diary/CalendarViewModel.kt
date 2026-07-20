@@ -136,6 +136,15 @@ class CalendarViewModel(
         }
     }
 
+    private val _externalMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
+    private val _externalMedicationRecords = MutableStateFlow<List<MedicationRecord>>(emptyList())
+
+    fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>) {
+        _externalMedicationEntries.value = entries
+        _externalMedicationRecords.value = records
+        loadCalendar()
+    }
+
     private var _isGuestMode: Boolean = false
 
     fun setGuestMode(enabled: Boolean) {
@@ -928,14 +937,21 @@ class CalendarViewModel(
                 } catch (_: Exception) { emptyMap() }
 
                 medicationEntries = try {
-                    if (_activeTargetUid != null) {
+                    val local = if (_activeTargetUid != null) {
                         dao.getMedicationEntriesForMonthTarget(monthStart, monthEnd, _activeTargetUid!!)
                     } else {
                         dao.getMedicationEntriesForMonthOwn(monthStart, monthEnd)
                     }
+                    val external = _externalMedicationEntries.value.filter { entry ->
+                        entry.startDate <= monthEnd && (entry.endDate == null || entry.endDate >= monthStart)
+                    }
+                    (local + external).distinctBy { it.id }
                 } catch (_: Exception) { emptyList() }
+
                 medicationRecords = try {
-                    dao.getAllMedicationsOnce(_activeTargetUid).associateBy { it.id }
+                    val local = dao.getAllMedicationsOnce(_activeTargetUid).associateBy { it.id }
+                    val external = _externalMedicationRecords.value.associateBy { it.id }
+                    local + external
                 } catch (_: Exception) { emptyMap() }
 
                 _activeMedicationEntries.value = try {

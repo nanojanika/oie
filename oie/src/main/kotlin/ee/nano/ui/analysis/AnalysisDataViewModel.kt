@@ -473,11 +473,14 @@ class AnalysisDataViewModel(
                 val medicationPeriods = medicationEntries.mapNotNull { entry ->
                     val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationPeriodDisplay(
-                        medicationName = record.name,
-                        category       = record.category,
-                        startDate      = entry.startDate,
-                        endDate        = entry.endDate,
-                        status         = entry.status
+                        medicationName       = record.name,
+                        category             = record.category,
+                        startDate            = entry.startDate,
+                        endDate              = entry.endDate,
+                        status               = entry.status,
+                        reminderType         = entry.reminderType,
+                        reminderIntervalDays = entry.reminderIntervalDays,
+                        reminderWeekdays     = entry.reminderWeekdays
                     )
                 }
 

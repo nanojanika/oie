@@ -121,6 +121,11 @@ fun CalendarSectionContent(
     val selectedDay   by viewModel.selectedDay.collectAsState()
     val allSymptoms   by viewModel.allSymptoms.collectAsState()
 
+    val allMedications          by viewModel.allMedications.collectAsState()
+    val allMedicationEntries    by viewModel.allMedicationEntries.collectAsState()
+    val activeMedicationEntries by viewModel.activeMedicationEntries.collectAsState()
+    val takenEntryIdsToday      by viewModel.takenEntryIdsToday.collectAsState()
+
     var activeSubTab   by rememberSaveable { mutableStateOf(initialSubTab) }
 
     var localHeaderExpanded by rememberSaveable { mutableStateOf(false) }
@@ -314,6 +319,66 @@ fun CalendarSectionContent(
         selectedChildUid != null -> childMedicationRecords
         useRemoteOwnData         -> remoteOwnMedicationRecords
         else                     -> emptyList()
+    }
+
+    val extraRemoteEntries = remember(remoteOwnMedicationEntries, allMedicationEntries, showOwnData, activeTargetUid) {
+        val localEntryIds = allMedicationEntries.map { it.id }.toSet()
+        val effectiveLocalEntryIds = if (showOwnData || activeTargetUid != null) localEntryIds else emptySet()
+        remoteOwnMedicationEntries.filter { it.id !in effectiveLocalEntryIds }
+    }
+    val extraRemoteRecords = remember(remoteOwnMedicationRecords, allMedications, showOwnData) {
+        val localRecordIds = allMedications.map { it.id }.toSet()
+        val localRecordNames = allMedications.map { it.name }.toSet()
+        val effectiveLocalRecordIds = if (showOwnData) localRecordIds else emptySet()
+        val effectiveLocalRecordNames = if (showOwnData) localRecordNames else emptySet()
+        remoteOwnMedicationRecords.filter {
+            it.id !in effectiveLocalRecordIds && it.name !in effectiveLocalRecordNames
+        }
+    }
+    val extraChildEntries = remember(childMedicationEntries, allMedicationEntries, extraRemoteEntries, showOwnData, activeTargetUid) {
+        val localEntryIds = allMedicationEntries.map { it.id }.toSet()
+        val effectiveLocalEntryIds = if (showOwnData || activeTargetUid != null) localEntryIds else emptySet()
+        val allKnownEntryIds = effectiveLocalEntryIds + extraRemoteEntries.map { it.id }
+        childMedicationEntries.filter { it.id !in allKnownEntryIds }
+    }
+    val extraChildRecords = remember(childMedicationRecords, allMedications, extraRemoteRecords, showOwnData) {
+        val localRecordIds = allMedications.map { it.id }.toSet()
+        val localRecordNames = allMedications.map { it.name }.toSet()
+        val effectiveLocalRecordIds = if (showOwnData) localRecordIds else emptySet()
+        val effectiveLocalRecordNames = if (showOwnData) localRecordNames else emptySet()
+        val allKnownRecordIds = effectiveLocalRecordIds + extraRemoteRecords.map { it.id }
+        val allKnownRecordNames = effectiveLocalRecordNames + extraRemoteRecords.map { it.name }
+        childMedicationRecords.filter {
+            it.id !in allKnownRecordIds && it.name !in allKnownRecordNames
+        }
+    }
+
+    val mergedEntries = remember(activeTargetUid, showOwnData, allMedicationEntries, extraRemoteEntries, extraChildEntries) {
+        val list = mutableListOf<MedicationEntry>()
+        if (activeTargetUid != null || showOwnData) {
+            list.addAll(allMedicationEntries)
+        }
+        list.addAll(extraRemoteEntries)
+        list.addAll(extraChildEntries)
+        list.toList()
+    }
+    val mergedMedications: List<MedicationRecord> = remember(allMedications, extraRemoteRecords, extraChildRecords) {
+        val list = mutableListOf<MedicationRecord>()
+        list.addAll(allMedications)
+        list.addAll(extraRemoteRecords)
+        list.addAll(extraChildRecords)
+        list.toList()
+    }
+    val mergedRemoteRecordMap: Map<Long, MedicationRecord> = remember(mergedMedications) {
+        mergedMedications.associateBy { it.id }
+    }
+    val localEntryIds = remember(allMedicationEntries) { allMedicationEntries.map { it.id }.toSet() }
+
+    androidx.compose.runtime.LaunchedEffect(extraChildEntries, extraChildRecords, extraRemoteEntries, extraRemoteRecords) {
+        viewModel.setExternalMedicationData(
+            entries = extraRemoteEntries + extraChildEntries,
+            records = extraRemoteRecords + extraChildRecords
+        )
     }
 
     val linkedChildren     by syncViewModel?.linkedChildren?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
@@ -643,13 +708,6 @@ fun CalendarSectionContent(
                 }
 
                 DiarySubTab.MEDICATION -> {
-                    androidx.compose.runtime.LaunchedEffect(activeTargetUid) {
-                        viewModel.setActiveTargetUid(activeTargetUid)
-                    }
-
-                    val allMedications          by viewModel.allMedications.collectAsState()
-                    val allMedicationEntries    by viewModel.allMedicationEntries.collectAsState()
-                    val takenEntryIdsToday      by viewModel.takenEntryIdsToday.collectAsState()
                     var showMedicationPicker    by rememberSaveable { mutableStateOf(false) }
                     var editingEntryId          by rememberSaveable { mutableStateOf<Long?>(null) }
                     var selectedDateForEntry    by rememberSaveable { mutableStateOf<String?>(null) }
@@ -665,36 +723,6 @@ fun CalendarSectionContent(
                             c.get(java.util.Calendar.DAY_OF_MONTH)
                         )
                     }
-
-                    val localEntryIds    = allMedicationEntries.map { it.id }.toSet()
-                    val localRecordIds   = allMedications.map { it.id }.toSet()
-                    val localRecordNames = allMedications.map { it.name }.toSet()
-                    val effectiveLocalEntryIds    = if (showOwnData || activeTargetUid != null) localEntryIds else emptySet()
-                    val effectiveLocalRecordIds   = if (showOwnData) localRecordIds else emptySet()
-                    val effectiveLocalRecordNames = if (showOwnData) localRecordNames else emptySet()
-                    val extraRemoteEntries = remoteOwnMedicationEntries.filter { it.id !in effectiveLocalEntryIds }
-                    val extraRemoteRecords = remoteOwnMedicationRecords.filter {
-                        it.id !in effectiveLocalRecordIds && it.name !in effectiveLocalRecordNames
-                    }
-                    val allKnownEntryIds    = effectiveLocalEntryIds + extraRemoteEntries.map { it.id }
-                    val allKnownRecordIds   = effectiveLocalRecordIds + extraRemoteRecords.map { it.id }
-                    val allKnownRecordNames = effectiveLocalRecordNames + extraRemoteRecords.map { it.name }
-                    val extraChildEntries = childMedicationEntries.filter { it.id !in allKnownEntryIds }
-                    val extraChildRecords = childMedicationRecords.filter {
-                        it.id !in allKnownRecordIds && it.name !in allKnownRecordNames
-                    }
-                    val mergedEntries: List<MedicationEntry> = when {
-                        activeTargetUid != null -> {
-                            allMedicationEntries + extraRemoteEntries + extraChildEntries
-                        }
-                        showOwnData -> allMedicationEntries + extraRemoteEntries + extraChildEntries
-                        else -> extraRemoteEntries + extraChildEntries
-                    }
-                    val mergedMedications: List<MedicationRecord> =
-                        allMedications + extraRemoteRecords + extraChildRecords
-                    val mergedRemoteRecordMap: Map<Long, MedicationRecord> =
-                        allMedications.associateBy { it.id } +
-                        (extraRemoteRecords + extraChildRecords).associateBy { it.id }
 
                     val remoteTakenIds: Set<Long> = (
                         remoteOwnMedicationTakenLogs
@@ -770,8 +798,7 @@ fun CalendarSectionContent(
                                             onNext          = { viewModel.navigateMonth(1) },
                                             onDayTap        = { dateStr ->
                                                 val entriesOnDay = mergedEntries.filter { entry ->
-                                                    dateStr >= entry.startDate &&
-                                                    (entry.endDate == null || dateStr <= entry.endDate)
+                                                    entry.isActiveOnDate(dateStr)
                                                 }
                                                 if (entriesOnDay.isNotEmpty()) {
                                                     selectedDateStr = dateStr
@@ -932,8 +959,7 @@ fun CalendarSectionContent(
 
                         if (showDayMedicationsDialog && selectedDateStr != null) {
                             val entriesOnDay = mergedEntries.filter { entry ->
-                                selectedDateStr!! >= entry.startDate &&
-                                (entry.endDate == null || selectedDateStr!! <= entry.endDate)
+                                entry.isActiveOnDate(selectedDateStr!!)
                             }
                             MedicationDayDialog(
                                 dateStr       = selectedDateStr!!,
@@ -1295,10 +1321,7 @@ private fun MedicationCalendarGrid(
                 week.forEach { day ->
                     val extraMeds: List<MedicationDayInfo> = if (!day.isPadding && extraMedicationEntries.isNotEmpty()) {
                         extraMedicationEntries
-                            .filter { entry ->
-                                day.dateStr >= entry.startDate &&
-                                (entry.endDate == null || day.dateStr <= entry.endDate)
-                            }
+                            .filter { entry -> entry.isActiveOnDate(day.dateStr) }
                             .mapNotNull { entry ->
                                 val record = extraMedicationRecords[entry.medicationId] ?: return@mapNotNull null
                                 MedicationDayInfo(

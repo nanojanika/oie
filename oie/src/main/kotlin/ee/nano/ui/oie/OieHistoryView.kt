@@ -160,7 +160,7 @@ private fun DayCard(
                     if (isMarked) {
                         SymptomXBadge()
                     }
-                    val activeMeds = medicationPeriods.filter { it.coversDate(dateIso) }
+                    val activeMeds = medicationPeriods.filter { it.isActiveOnDate(dateIso) }
                     if (activeMeds.isNotEmpty()) {
                         MedicationDayBadge(activeMeds)
                     }
@@ -349,7 +349,7 @@ private fun WeekDayRow(
     val displayDate   = DateUtils.formatDisplayDate(dateIso, lang)
     val totalIndex    = readings.sumOf { it.value.toFloatOrNull()?.toDouble() ?: 0.0 }
     val totalSeverity = OieSeverity.fromValue(totalIndex.toFloat().toString())
-    val activeMeds    = medicationPeriods.filter { it.coversDate(dateIso) }
+    val activeMeds    = medicationPeriods.filter { it.isActiveOnDate(dateIso) }
     val activeReadings = readings.filter { (it.value.toFloatOrNull() ?: 0f) > 0f }
                                  .sortedByDescending { it.value.toFloatOrNull() ?: 0f }
 

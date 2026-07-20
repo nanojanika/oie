@@ -58,26 +58,23 @@ fun OieSparkline(
         }
 
         if (medicationPeriods.isNotEmpty() && count >= 2) {
-            val firstDate = dataPoints.first().date
-            val lastDate  = dataPoints.last().date
-            val bandH     = 4.dp.toPx()
+            val bandH        = 4.dp.toPx()
             val distinctMeds = medicationPeriods.distinctBy { it.medicationName }
             val medIndexMap  = distinctMeds.mapIndexed { i, m -> m.medicationName to i }.toMap()
-            medicationPeriods.forEach { period ->
-                val pStart = maxOf(period.startDate, firstDate)
-                val pEnd   = period.endDate?.let { minOf(it, lastDate) } ?: lastDate
-                val startIdx = dataPoints.indexOfFirst { it.date >= pStart }
-                val endIdx   = dataPoints.indexOfLast  { it.date <= pEnd   }
-                if (startIdx < 0 || endIdx < 0 || startIdx > endIdx) return@forEach
-                val xStart  = (xOf(startIdx) - stepX / 2f).coerceAtLeast(0f)
-                val xEnd    = (xOf(endIdx)   + stepX / 2f).coerceAtMost(w)
-                val medIdx  = medIndexMap[period.medicationName] ?: 0
-                val color   = medicationCategoryColor(period.category, period.medicationName)
-                drawRect(
-                    color    = color.copy(alpha = 0.25f),
-                    topLeft  = Offset(xStart, h - bandH * (medIdx + 1)),
-                    size     = androidx.compose.ui.geometry.Size((xEnd - xStart).coerceAtLeast(0f), bandH)
-                )
+            
+            dataPoints.forEachIndexed { i, dp ->
+                val activeMedsOnDay = medicationPeriods.filter { it.isActiveOnDate(dp.date) }
+                activeMedsOnDay.forEach { period ->
+                    val medIdx = medIndexMap[period.medicationName] ?: 0
+                    val color  = medicationCategoryColor(period.category, period.medicationName)
+                    val x      = xOf(i)
+                    val halfStep = stepX / 2f
+                    drawRect(
+                        color    = color.copy(alpha = 0.25f),
+                        topLeft  = Offset((x - halfStep).coerceAtLeast(0f), h - bandH * (medIdx + 1)),
+                        size     = androidx.compose.ui.geometry.Size((halfStep * 2).coerceAtMost(w - (x - halfStep)), bandH)
+                    )
+                }
             }
         }
 
