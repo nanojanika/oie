@@ -149,9 +149,13 @@ class SyncViewModel(
     }
 
     fun setDateRangePreset(preset: DateRangePreset) {
+        val newRange = DateRange.of(DateUtils.daysAgo(preset.days - 1), DateUtils.today())
+        _sharedStartDate.value = newRange.startIso
+        _sharedEndDate.value   = newRange.endIso
         _selectedContext.value = _selectedContext.value.copy(
             dateRangePreset = preset,
-            useCustomRange = false
+            useCustomRange = false,
+            dateRange = newRange
         )
     }
 

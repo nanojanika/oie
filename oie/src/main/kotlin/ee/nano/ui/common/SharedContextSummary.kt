@@ -87,9 +87,9 @@ fun SharedContextSummary(
 @Composable
 fun CompactSharedContextSummary(
     selectedContext: SelectedAppContext,
-    profile: UserProfile,
-    linkedChildren: List<LinkedChild>,
-    dependents: List<DependentPerson>,
+    profile: UserProfile? = null,
+    linkedChildren: List<LinkedChild> = emptyList(),
+    dependents: List<DependentPerson> = emptyList(),
     showPlace: Boolean,
     modifier: Modifier = Modifier,
     showPerson: Boolean = true,
@@ -166,7 +166,7 @@ private data class ContextSummaryLabels(
 
 private fun contextSummaryLabels(
     selectedContext: SelectedAppContext,
-    profile: UserProfile,
+    profile: UserProfile?,
     linkedChildren: List<LinkedChild>,
     dependents: List<DependentPerson>,
     showPlace: Boolean,
@@ -208,11 +208,11 @@ private fun contextSummaryLabels(
 
 private fun personLabel(
     target: PersonTarget,
-    profile: UserProfile,
+    profile: UserProfile?,
     linkedChildren: List<LinkedChild>,
     dependents: List<DependentPerson>
 ): String = when (target) {
-    PersonTarget.Self -> "${profile.avatar} ${profile.nickname.ifBlank { "Minu" }}"
+    PersonTarget.Self -> "${profile?.avatar ?: "👤"} ${profile?.nickname?.ifBlank { "Minu" } ?: "Minu"}"
     is PersonTarget.LinkedChild -> linkedChildren
         .firstOrNull { it.uid == target.uid }
         ?.let { "${it.avatar} ${it.nickname}" }

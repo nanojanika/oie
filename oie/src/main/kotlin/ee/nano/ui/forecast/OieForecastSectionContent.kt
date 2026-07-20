@@ -87,9 +87,6 @@ fun OieForecastSectionContent(
     val state by viewModel.uiState.collectAsState()
     val activeTab by viewModel.activeTab.collectAsState()
     val selectedContext by syncViewModel.selectedContext.collectAsState()
-    val ownProfile by syncViewModel.activeProfile.collectAsState()
-    val linkedChildren by syncViewModel.linkedChildren.collectAsState()
-    val dependents by syncViewModel.dependents.collectAsState()
     val allSymptoms by syncViewModel.allSymptoms.collectAsState()
     val monitoredSymptomId by syncViewModel.monitoredSymptomId.collectAsState()
     val forecastTrendMarkedDates by syncViewModel.forecastTrendMarkedDates.collectAsState()
@@ -126,11 +123,8 @@ fun OieForecastSectionContent(
             centerContent = {
                 CompactSharedContextSummary(
                     selectedContext = selectedContext,
-                    profile = ownProfile,
-                    linkedChildren = linkedChildren,
-                    dependents = dependents,
                     showPlace = true,
-                    showPerson = true,
+                    showPerson = false,
                     showPeriod = false,
                     onExpandControls = {
                         syncViewModel.setForecastHeaderExpanded(true)
@@ -161,7 +155,7 @@ fun OieForecastSectionContent(
                 syncViewModel = syncViewModel,
                 isLandscape = isLandscape,
                 showPlace = true,
-                showPerson = true,
+                showPerson = false,
                 showDateRange = false,
                 showPresets = false
             )
