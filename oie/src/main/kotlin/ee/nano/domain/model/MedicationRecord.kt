@@ -13,5 +13,6 @@ data class MedicationRecord(
     @ColumnInfo(name = "category")   val category: MedicationCategory = MedicationCategory.ANTIHISTAMINE,
     @ColumnInfo(name = "icon")       val icon: String = "",
     @ColumnInfo(name = "is_custom")  val isCustom: Boolean = false,
+    @ColumnInfo(name = "target_uid") val targetUid: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis()
 )

@@ -142,7 +142,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                         val dao     = db.diaryDao()
                         val localEntries = try { dao.getActiveMedicationEntries() } catch (_: Exception) { emptyList() }
                         val entry = localEntries.find { it.id == entryId } ?: return@launch
-                        val records = dao.getAllMedicationsOnce().associateBy { it.id }
+                        val records = dao.getAllMedicationsUnfilteredOnce().associateBy { it.id }
                         val name    = records[entry.medicationId]?.name ?: medName
                         MedicationReminderScheduler.scheduleNextReminder(context, entry, name, triggerMs, targetName)
                     } catch (e: Exception) {
@@ -187,15 +187,16 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                     )
                 }
 
-                val existing = dao.getMedicationTakenLogForDate(entryId, today)
+                val entry = dao.getMedicationEntry(entryId)
+                val targetUid = entry?.targetUid
+                val existing = dao.getMedicationTakenLogForDate(entryId, today, targetUid)
                 var logId = existing?.id ?: 0L
                 if (existing == null) {
-                    val log = MedicationTakenLog(medicationEntryId = entryId, date = today)
+                    val log = MedicationTakenLog(medicationEntryId = entryId, date = today, takenByUid = targetUid)
                     logId = dao.insertMedicationTakenLog(log)
                     Log.d(TAG, "Marked entry $entryId as taken for $today (local)")
                 }
 
-                val entry = dao.getMedicationEntry(entryId)
                 if (entry != null && entry.startDate == entry.endDate) {
                     dao.updateMedicationStatus(entryId, ee.nano.domain.enum.MedicationStatus.COMPLETED)
                     Log.d(TAG, "Single-day medication $entryId marked as COMPLETED")

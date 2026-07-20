@@ -180,11 +180,14 @@ interface DiaryDao {
     @Delete
     suspend fun deleteMedication(medication: MedicationRecord)
 
-    @Query("SELECT * FROM medication_records ORDER BY is_custom ASC, name ASC")
-    fun getAllMedications(): Flow<List<MedicationRecord>>
+    @Query("SELECT * FROM medication_records WHERE is_custom = 0 OR target_uid IS :targetUid ORDER BY is_custom ASC, name ASC")
+    fun getAllMedications(targetUid: String?): Flow<List<MedicationRecord>>
 
-    @Query("SELECT * FROM medication_records ORDER BY is_custom ASC, name ASC")
-    suspend fun getAllMedicationsOnce(): List<MedicationRecord>
+    @Query("SELECT * FROM medication_records WHERE is_custom = 0 OR target_uid IS :targetUid ORDER BY is_custom ASC, name ASC")
+    suspend fun getAllMedicationsOnce(targetUid: String?): List<MedicationRecord>
+
+    @Query("SELECT * FROM medication_records")
+    suspend fun getAllMedicationsUnfilteredOnce(): List<MedicationRecord>
 
     @Insert
     suspend fun insertMedicationEntry(entry: MedicationEntry): Long
@@ -199,16 +202,18 @@ interface DiaryDao {
         SELECT me.* FROM medication_entries me
         WHERE me.start_date <= :endDate
         AND (me.end_date IS NULL OR me.end_date >= :startDate)
+        AND (me.target_uid IS :targetUid)
         ORDER BY me.start_date ASC
     """)
-    suspend fun getMedicationEntriesInRange(startDate: String, endDate: String): List<MedicationEntry>
+    suspend fun getMedicationEntriesInRange(startDate: String, endDate: String, targetUid: String?): List<MedicationEntry>
 
     @Query("""
         SELECT me.* FROM medication_entries me
         WHERE me.start_date <= :date
         AND (me.end_date IS NULL OR me.end_date >= :date)
+        AND (me.target_uid IS :targetUid)
     """)
-    suspend fun getMedicationEntriesForDate(date: String): List<MedicationEntry>
+    suspend fun getMedicationEntriesForDate(date: String, targetUid: String?): List<MedicationEntry>
 
     @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' ORDER BY start_date ASC")
     suspend fun getActiveMedicationEntries(): List<MedicationEntry>
@@ -260,17 +265,17 @@ interface DiaryDao {
     @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId ORDER BY date ASC")
     suspend fun getMedicationTakenLogsForEntry(entryId: Long): List<MedicationTakenLog>
 
-    @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId AND date = :date LIMIT 1")
-    suspend fun getMedicationTakenLogForDate(entryId: Long, date: String): MedicationTakenLog?
+    @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId AND date = :date AND (taken_by_uid IS :targetUid) LIMIT 1")
+    suspend fun getMedicationTakenLogForDate(entryId: Long, date: String, targetUid: String?): MedicationTakenLog?
 
-    @Query("SELECT * FROM medication_taken_log WHERE date = :date")
-    suspend fun getMedicationTakenLogsForDate(date: String): List<MedicationTakenLog>
+    @Query("SELECT * FROM medication_taken_log WHERE date = :date AND (taken_by_uid IS :targetUid)")
+    suspend fun getMedicationTakenLogsForDate(date: String, targetUid: String?): List<MedicationTakenLog>
 
-    @Query("SELECT * FROM medication_taken_log WHERE date BETWEEN :startDate AND :endDate")
-    suspend fun getMedicationTakenLogsInRange(startDate: String, endDate: String): List<MedicationTakenLog>
+    @Query("SELECT * FROM medication_taken_log WHERE (date BETWEEN :startDate AND :endDate) AND (taken_by_uid IS :targetUid)")
+    suspend fun getMedicationTakenLogsInRange(startDate: String, endDate: String, targetUid: String?): List<MedicationTakenLog>
 
-    @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId AND date BETWEEN :startDate AND :endDate ORDER BY date ASC")
-    suspend fun getMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String): List<MedicationTakenLog>
+    @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId AND (date BETWEEN :startDate AND :endDate) AND (taken_by_uid IS :targetUid) ORDER BY date ASC")
+    suspend fun getMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?): List<MedicationTakenLog>
 
     @Query("SELECT * FROM medication_entries WHERE id = :id")
     suspend fun getMedicationEntry(id: Long): MedicationEntry?

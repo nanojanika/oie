@@ -109,6 +109,14 @@ class AnalysisDataViewModel(
         fetchData()
     }
 
+    private var activeTargetUid: String? = null
+
+    fun setActiveTargetUid(uid: String?) {
+        if (activeTargetUid == uid) return
+        activeTargetUid = uid
+        fetchData()
+    }
+
     private var isGuestMode: Boolean = false
 
     fun setGuestMode(enabled: Boolean) {
@@ -352,9 +360,9 @@ class AnalysisDataViewModel(
                     (measured + gapMeasurements).sortedBy { it.measured }
                 }
 
-                val effectiveShowOwnLocal = showOwnData && !isGuestMode
-                val ownMarkedDates: Set<String> = if (effectiveShowOwnLocal) try {
-                    dao.getMarkedDatesInRange(state.startDate, state.endDate, null).toSet()
+                val shouldLoadLocalData = !isGuestMode && (showOwnData || activeTargetUid != null)
+                val ownMarkedDates: Set<String> = if (shouldLoadLocalData) try {
+                    dao.getMarkedDatesInRange(state.startDate, state.endDate, activeTargetUid).toSet()
                 } catch (_: Exception) {
                     emptySet()
                 } else emptySet()
@@ -368,8 +376,8 @@ class AnalysisDataViewModel(
                     .toSet()
                 val markedDates = ownMarkedDates + childMarkDates + ownRemoteMarkDates
 
-                val ownDiaryEntries: List<DiaryEntry> = if (effectiveShowOwnLocal) try {
-                    dao.getEntriesInRange(state.startDate, state.endDate, null)
+                val ownDiaryEntries: List<DiaryEntry> = if (shouldLoadLocalData) try {
+                    dao.getEntriesInRange(state.startDate, state.endDate, activeTargetUid)
                 } catch (_: Exception) {
                     emptyList()
                 } else emptyList()
@@ -380,7 +388,7 @@ class AnalysisDataViewModel(
                     .groupBy { it.date }
                     .mapValues { (_, entries) -> entries.maxOf { it.overallSeverity } }
 
-                val localAllergensByDate: Map<String, List<AllergenEvent>> = if (effectiveShowOwnLocal) try {
+                val localAllergensByDate: Map<String, List<AllergenEvent>> = if (shouldLoadLocalData) try {
                     val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
                     dao.getAllergensInRange(state.startDate, state.endDate)
                         .mapNotNull { allergen ->
@@ -393,8 +401,8 @@ class AnalysisDataViewModel(
                     emptyMap()
                 } else emptyMap()
 
-                val localSymptomIdsByDate: Map<String, List<Long>> = if (effectiveShowOwnLocal) try {
-                    val diarySymptomsInRange = dao.getDiarySymptomsInRange(state.startDate, state.endDate, null)
+                val localSymptomIdsByDate: Map<String, List<Long>> = if (shouldLoadLocalData) try {
+                    val diarySymptomsInRange = dao.getDiarySymptomsInRange(state.startDate, state.endDate, activeTargetUid)
                     val entryIdToDate   = ownDiaryEntries.associate { it.id to it.date }
                     diarySymptomsInRange
                         .mapNotNull { ds ->
@@ -430,14 +438,14 @@ class AnalysisDataViewModel(
                     symptomsByDate = symptomsByDate
                 )
 
-                val localMedicationEntries = if (effectiveShowOwnLocal) {
+                val localMedicationEntries = if (shouldLoadLocalData) {
                     try {
-                        dao.getMedicationEntriesInRange(state.startDate, state.endDate)
+                        dao.getMedicationEntriesInRange(state.startDate, state.endDate, activeTargetUid)
                     } catch (_: Exception) { emptyList() }
                 } else emptyList()
-                val localMedicationRecords = if (effectiveShowOwnLocal) {
+                val localMedicationRecords = if (shouldLoadLocalData) {
                     try {
-                        dao.getAllMedicationsOnce().associateBy { it.id }
+                        dao.getAllMedicationsOnce(activeTargetUid).associateBy { it.id }
                     } catch (_: Exception) { emptyMap() }
                 } else emptyMap()
                 val localEntryIds    = localMedicationEntries.map { it.id }.toSet()
@@ -499,11 +507,12 @@ class AnalysisDataViewModel(
 
         val symptomsByDate: Map<String, List<String>> = try {
             val symptomRecords  = dao.getAllSymptomsOnce().associateBy { it.id }
-            val diarySymptomsInRange = if (!isGuestMode && showOwnData) {
-                dao.getDiarySymptomsInRange(state.startDate, state.endDate, null)
+            val shouldLoadLocal = !isGuestMode && (showOwnData || activeTargetUid != null)
+            val diarySymptomsInRange = if (shouldLoadLocal) {
+                dao.getDiarySymptomsInRange(state.startDate, state.endDate, activeTargetUid)
             } else emptyList()
-            val entriesInRange  = if (!isGuestMode && showOwnData) {
-                dao.getEntriesInRange(state.startDate, state.endDate, null)
+            val entriesInRange  = if (shouldLoadLocal) {
+                dao.getEntriesInRange(state.startDate, state.endDate, activeTargetUid)
             } else emptyList()
             val entryIdToDate   = entriesInRange.associate { it.id to it.date }
             
@@ -557,13 +566,13 @@ class AnalysisDataViewModel(
 
     private suspend fun loadMedicationTakenFacts(startDate: String, endDate: String): List<MedicationTakenFact> {
         val entries = try {
-            dao.getMedicationEntriesInRange(startDate, endDate).associateBy { it.id }
+            dao.getMedicationEntriesInRange(startDate, endDate, activeTargetUid).associateBy { it.id }
         } catch (_: Exception) { emptyMap() }
         val records = try {
-            dao.getAllMedicationsOnce().associateBy { it.id }
+            dao.getAllMedicationsOnce(activeTargetUid).associateBy { it.id }
         } catch (_: Exception) { emptyMap() }
         return try {
-            dao.getMedicationTakenLogsInRange(startDate, endDate).mapNotNull { log ->
+            dao.getMedicationTakenLogsInRange(startDate, endDate, activeTargetUid).mapNotNull { log ->
                 val entry = entries[log.medicationEntryId] ?: return@mapNotNull null
                 val record = records[entry.medicationId] ?: return@mapNotNull null
                 MedicationTakenFact(

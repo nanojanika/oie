@@ -421,6 +421,7 @@ class SyncService(
                         "category"  to record.category.name,
                         "icon"      to record.icon,
                         "isCustom"  to record.isCustom,
+                        "targetUid" to record.targetUid,
                         "createdAt" to record.createdAt
                     ))
                     .await()
@@ -484,6 +485,7 @@ class SyncService(
                                 "category"  to record.category.name,
                                 "icon"      to record.icon,
                                 "isCustom"  to record.isCustom,
+                                "targetUid" to record.targetUid,
                                 "createdAt" to record.createdAt
                             )).await()
                         }

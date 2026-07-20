@@ -67,6 +67,16 @@ class OieViewModel(
     private val _useCustomRange = MutableStateFlow(false)
     val useCustomRange: StateFlow<Boolean> = _useCustomRange.asStateFlow()
 
+    private var _activeTargetUid: String? = null
+
+    fun setActiveTargetUid(uid: String?) {
+        if (_activeTargetUid == uid) return
+        _activeTargetUid = uid
+        loadAllMedicationRecords()
+        if (_showSymptoms.value)    loadSymptomMarks()
+        if (_showMedications.value) loadMedicationPeriods()
+    }
+
     private val _isGuestMode = MutableStateFlow(false)
 
     fun setGuestMode(enabled: Boolean) {
@@ -122,7 +132,7 @@ class OieViewModel(
     private fun loadAllMedicationRecords() {
         viewModelScope.launch {
             try {
-                _allMedicationRecords.value = dao.getAllMedicationsOnce()
+                _allMedicationRecords.value = dao.getAllMedicationsOnce(_activeTargetUid)
             } catch (_: Exception) {
             }
         }
@@ -236,9 +246,9 @@ class OieViewModel(
                 val (startIso, endIso) = effectiveDateRange()
                 val symId = _monitoredSymptomId.value
                 val dates = if (symId != null) {
-                    dao.getDatesWithSymptomInRange(symId, startIso, endIso, null).toSet()
+                    dao.getDatesWithSymptomInRange(symId, startIso, endIso, _activeTargetUid).toSet()
                 } else {
-                    dao.getMarkedDatesInRange(startIso, endIso, null).toSet()
+                    dao.getMarkedDatesInRange(startIso, endIso, _activeTargetUid).toSet()
                 }
                 _symptomMarkedDates.value = dates
             } catch (_: Exception) {
@@ -255,8 +265,8 @@ class OieViewModel(
         viewModelScope.launch {
             try {
                 val (startIso, endIso) = effectiveDateRange()
-                val entries  = dao.getMedicationEntriesInRange(startIso, endIso)
-                val records  = dao.getAllMedicationsOnce().associateBy { it.id }
+                val entries  = dao.getMedicationEntriesInRange(startIso, endIso, _activeTargetUid)
+                val records  = dao.getAllMedicationsOnce(_activeTargetUid).associateBy { it.id }
                 _medicationPeriods.value = entries.mapNotNull { entry ->
                     val record = records[entry.medicationId] ?: return@mapNotNull null
                     MedicationPeriodDisplay(

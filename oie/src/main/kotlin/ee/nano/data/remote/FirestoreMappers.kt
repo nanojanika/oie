@@ -72,6 +72,7 @@ fun DocumentSnapshot.toMedicationRecord(): MedicationRecord? {
     val category    = runCatching { MedicationCategory.valueOf(categoryStr) }.getOrDefault(MedicationCategory.ANTIHISTAMINE)
     val icon        = getString("icon") ?: ""
     val isCustom    = getBoolean("isCustom") ?: false
+    val targetUid   = getString("targetUid")
     val createdAt   = getLong("createdAt") ?: System.currentTimeMillis()
     return MedicationRecord(
         id        = id,
@@ -80,6 +81,7 @@ fun DocumentSnapshot.toMedicationRecord(): MedicationRecord? {
         category  = category,
         icon      = icon,
         isCustom  = isCustom,
+        targetUid = targetUid,
         createdAt = createdAt
     )
 }
