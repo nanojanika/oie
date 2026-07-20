@@ -87,7 +87,7 @@ abstract class DiaryDatabase : RoomDatabase() {
 
                 val newSymptoms = listOf(
                     "Põletikuline nohu" to "🔥",
-                    "Ninaverejooks" to "✕",
+                    "Ninaverejooks" to "🩸",
                     "Palavik" to "🌡️"
                 )
                 newSymptoms.forEach { (name, icon) ->
@@ -227,7 +227,7 @@ abstract class DiaryDatabase : RoomDatabase() {
             "Nina ummistus"  to "👃",
             "Pisaravool"     to "😢",
             "Põletikuline nohu" to "🔥",
-            "Ninaverejooks"   to "✕",
+            "Ninaverejooks"   to "🩸",
             "Palavik"         to "🌡️"
         )
 
