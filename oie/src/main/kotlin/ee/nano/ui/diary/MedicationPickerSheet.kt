@@ -485,15 +485,24 @@ fun MedicationPickerSheet(
                         }
 
                         if (reminderType == ReminderType.DAYS) {
-                            OutlinedTextField(
-                                value         = reminderIntervalDays,
-                                onValueChange = { v -> if (v.all { it.isDigit() } && v.length <= 3) reminderIntervalDays = v },
-                                label         = { Text(AppStrings.get("med.picker.interval_label", lang)) },
-                                modifier      = Modifier.fillMaxWidth(),
-                                singleLine    = true,
-                                textStyle     = MaterialTheme.typography.bodySmall,
-                                isError       = reminderIntervalDays.toIntOrNull()?.let { it < 1 } ?: true
-                            )
+                            val intervals = listOf(1, 2, 3, 7)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                intervals.forEach { n ->
+                                    val label = when {
+                                        n == 1 -> if (lang == ee.nano.util.AppLanguage.EN) "Daily" else "Iga päev"
+                                        n == 2 -> if (lang == ee.nano.util.AppLanguage.EN) "Every 2nd day" else "Ülepäeviti"
+                                        else -> if (lang == ee.nano.util.AppLanguage.EN) "Every $n days" else "Iga $n päeva järel"
+                                    }
+                                    FilterChip(
+                                        selected = reminderIntervalDays == n.toString(),
+                                        onClick = { reminderIntervalDays = n.toString() },
+                                        label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                                    )
+                                }
+                            }
                         }
 
                         if (reminderType == ReminderType.WEEKDAYS) {
@@ -526,8 +535,13 @@ fun MedicationPickerSheet(
                         val summaryText = when (reminderType) {
                             ReminderType.DAYS -> {
                                 val n = reminderIntervalDays.toIntOrNull() ?: 1
-                                if (n == 1) "${if (lang == ee.nano.util.AppLanguage.EN) "Every day" else "Iga päev"} $atTime $reminderTime"
-                                else "${if (lang == ee.nano.util.AppLanguage.EN) "Every $n days" else "Iga $n päev"} $atTime $reminderTime"
+                                val prefix = when {
+                                    n == 1 -> if (lang == ee.nano.util.AppLanguage.EN) "Daily" else "Iga päev"
+                                    n == 2 -> if (lang == ee.nano.util.AppLanguage.EN) "Every 2nd day" else "Ülepäeviti"
+                                    lang == ee.nano.util.AppLanguage.EN -> "Every $n days"
+                                    else -> "Iga $n päeva järel"
+                                }
+                                "$prefix $atTime $reminderTime"
                             }
                             ReminderType.WEEKLY   -> "${if (lang == ee.nano.util.AppLanguage.EN) "Weekly" else "Iga nädal"} $atTime $reminderTime"
                             ReminderType.MONTHLY  -> "${if (lang == ee.nano.util.AppLanguage.EN) "Monthly" else "Iga kuu"} $atTime $reminderTime"
