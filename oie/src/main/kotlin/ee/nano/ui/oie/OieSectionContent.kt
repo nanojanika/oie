@@ -26,12 +26,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,7 +36,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -49,10 +45,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -62,35 +54,28 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import java.util.Calendar
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
+import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.MedicationRecord
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
-import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.ErrorState
 import ee.nano.ui.common.LoadingState
 import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsLandscape
-import ee.nano.ui.common.SymptomMarkX
 import ee.nano.ui.theme.MedicationBlue
-import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
-import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OieSectionContent(
-    viewModel: OieViewModel,
-    syncViewModel: SyncViewModel,
-    onLanguageChanged: (AppLanguage) -> Unit
-) {
+fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
 
     val lang = LocalAppLanguage.current
 
@@ -98,7 +83,7 @@ fun OieSectionContent(
     val selectedPreset       by viewModel.selectedPreset.collectAsState()
     val activeTab            by viewModel.activeTab.collectAsState()
     val showSymptoms         by viewModel.showSymptoms.collectAsState()
-    val symptomMarked        by viewModel.symptomMarkedDates.collectAsState()
+    val symptomMarkedDates   by viewModel.symptomMarkedDates.collectAsState()
     val showMedications      by viewModel.showMedications.collectAsState()
     val medicationPeriods    by viewModel.medicationPeriods.collectAsState()
     val selectedStation      by viewModel.selectedStation.collectAsState()
@@ -118,7 +103,6 @@ fun OieSectionContent(
     val remoteOwnSymptomMarks by syncViewModel.remoteOwnSymptomMarks.collectAsState()
     val remoteOwnMedEntries  by syncViewModel.remoteOwnMedicationEntries.collectAsState()
     val remoteOwnMedRecords  by syncViewModel.remoteOwnMedicationRecords.collectAsState()
-    val allMedicationRecords by viewModel.allMedicationRecords.collectAsState()
     val childrenMedEntries   by syncViewModel.childrenMedicationEntries.collectAsState()
     val childrenMedRecords   by syncViewModel.childrenMedicationRecords.collectAsState()
     val ownProfile           by syncViewModel.activeProfile.collectAsState()
@@ -129,71 +113,31 @@ fun OieSectionContent(
     val selectedChildUid = selectedChildUids.firstOrNull()
     val selectedDepId    = selectedDependentIds.firstOrNull()
 
-    val remoteOwnDates: Set<String> = if ((hasLinkedParents || isGuestSession) && selectedChildUid == null && selectedDepId == null && showOwnData) {
-        remoteOwnSymptomMarks.map { it.date }.toSet()
-    } else emptySet()
-
-    val effectiveMedicationPeriods: List<MedicationPeriodDisplay> = when {
-        selectedChildUid != null -> {
-            val childEntries = childrenMedEntries[selectedChildUid] ?: emptyList()
-            val childRecords = (childrenMedRecords[selectedChildUid] ?: emptyList()).associateBy { it.id }
-            val remotePeriods = childEntries.mapNotNull { entry ->
-                val record = childRecords[entry.medicationId] ?: return@mapNotNull null
-                MedicationPeriodDisplay(
-                    medicationName = record.name,
-                    category       = record.category,
-                    startDate      = entry.startDate,
-                    endDate        = entry.endDate,
-                    status         = entry.status
-                )
-            }
-            (medicationPeriods + remotePeriods).distinctBy { it.startDate to it.medicationName }
-        }
-        selectedDepId != null -> {
-            val depEntries = dependentMedEntries[selectedDepId] ?: emptyList()
-            val depRecords = (dependentMedRecords[selectedDepId] ?: emptyList()).associateBy { it.id }
-            val remotePeriods = depEntries.mapNotNull { entry ->
-                val record = depRecords[entry.medicationId] ?: return@mapNotNull null
-                MedicationPeriodDisplay(
-                    medicationName = record.name,
-                    category       = record.category,
-                    startDate      = entry.startDate,
-                    endDate        = entry.endDate,
-                    status         = entry.status
-                )
-            }
-            (medicationPeriods + remotePeriods).distinctBy { it.startDate to it.medicationName }
-        }
-        !showOwnData -> emptyList()
-        hasLinkedParents || isGuestSession -> {
-            val recordsById = (allMedicationRecords + remoteOwnMedRecords).associateBy { it.id }
-            val extraPeriods = remoteOwnMedEntries.mapNotNull { entry ->
-                val record = recordsById[entry.medicationId] ?: return@mapNotNull null
-                MedicationPeriodDisplay(
-                    medicationName = record.name,
-                    category       = record.category,
-                    startDate      = entry.startDate,
-                    endDate        = entry.endDate,
-                    status         = entry.status
-                )
-            }
-            (medicationPeriods + extraPeriods).distinctBy { it.startDate to it.medicationName }
-        }
-        else -> medicationPeriods
+    LaunchedEffect(selectedChildUid, selectedDepId, childrenSymptomMarks, dependentSymptomMarks, remoteOwnSymptomMarks, showOwnData, hasLinkedParents, isGuestSession) {
+        viewModel.setExternalSymptomData(
+            (childrenSymptomMarks[selectedChildUid] ?: emptyList()) +
+            (dependentSymptomMarks[selectedDepId]    ?: emptyList()) +
+            (if ((hasLinkedParents || isGuestSession) && selectedChildUid == null && selectedDepId == null && showOwnData)
+                remoteOwnSymptomMarks else emptyList())
+        )
     }
 
-    val effectiveMarkedDates: Set<String> = when {
-        !showSymptoms            -> emptySet()
-        selectedChildUid != null -> {
-            val remote = childrenSymptomMarks[selectedChildUid]?.map { it.date }?.toSet() ?: emptySet()
-            symptomMarked + remote
+    LaunchedEffect(selectedChildUid, selectedDepId, childrenMedEntries, childrenMedRecords, dependentMedEntries, dependentMedRecords, remoteOwnMedEntries, remoteOwnMedRecords, showOwnData, hasLinkedParents, isGuestSession) {
+        val extEntries = mutableListOf<MedicationEntry>()
+        val extRecords = mutableListOf<MedicationRecord>()
+
+        if (selectedChildUid != null) {
+            extEntries.addAll(childrenMedEntries[selectedChildUid] ?: emptyList())
+            extRecords.addAll(childrenMedRecords[selectedChildUid] ?: emptyList())
+        } else if (selectedDepId != null) {
+            extEntries.addAll(dependentMedEntries[selectedDepId] ?: emptyList())
+            extRecords.addAll(dependentMedRecords[selectedDepId] ?: emptyList())
+        } else if (showOwnData && (hasLinkedParents || isGuestSession)) {
+            extEntries.addAll(remoteOwnMedEntries)
+            extRecords.addAll(remoteOwnMedRecords)
         }
-        selectedDepId    != null -> {
-            val remote = dependentSymptomMarks[selectedDepId]?.map { it.date }?.toSet() ?: emptySet()
-            symptomMarked + remote
-        }
-        !showOwnData             -> emptySet()
-        else                     -> symptomMarked + remoteOwnDates
+
+        viewModel.setExternalMedicationData(extEntries, extRecords)
     }
 
     val headerExpanded by syncViewModel.oieHeaderExpanded.collectAsState()
@@ -267,7 +211,7 @@ fun OieSectionContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = if (isLandscape) 16.dp else 16.dp, vertical = 2.dp),
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment     = Alignment.CenterVertically
             ) {
@@ -290,7 +234,7 @@ fun OieSectionContent(
                     )
                 )
             }
-            
+
             if (showSymptoms) {
                 val allSymptoms by syncViewModel.allSymptoms.collectAsState()
                 val monitoredSymptomId by syncViewModel.monitoredSymptomId.collectAsState()
@@ -331,8 +275,8 @@ fun OieSectionContent(
                         CurrentTab(
                             state             = state,
                             selectedPreset    = selectedPreset,
-                            markedDates       = effectiveMarkedDates,
-                            medicationPeriods = if (showMedications) effectiveMedicationPeriods else emptyList(),
+                            markedDates       = symptomMarkedDates,
+                            medicationPeriods = if (showMedications) medicationPeriods else emptyList(),
                             monitoredSymptom  = monitoredSymptom,
                             station           = selectedStation,
                             useCustomRange    = useCustomRange,
@@ -342,8 +286,8 @@ fun OieSectionContent(
                     }
                     ActiveTab.HISTORY -> OieHistoryView(
                         measurements      = state.measurements,
-                        markedDates       = effectiveMarkedDates,
-                        medicationPeriods = if (showMedications) effectiveMedicationPeriods else emptyList()
+                        markedDates       = symptomMarkedDates,
+                        medicationPeriods = if (showMedications) medicationPeriods else emptyList()
                     )
                 }
             }
@@ -403,7 +347,7 @@ fun CurrentTab(
         if (hasTrendStats) {
             item { TrendArrowLegend() }
         }
-        
+
         if (state.measurements.any { it.isForecast }) {
             item {
                 ForecastLineLegend()

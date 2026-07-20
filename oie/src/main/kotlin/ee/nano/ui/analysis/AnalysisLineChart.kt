@@ -191,29 +191,18 @@ fun AnalysisLineChart(
                         fun yOf(value: Float)   = h - (value / maxValue) * h * (1f - 2 * vPadding) - h * vPadding
 
                         if (medicationPeriods.isNotEmpty() && allDates.isNotEmpty()) {
-                            val firstDate = allDates.first()
-                            val lastDate  = allDates.last()
-                            medicationPeriods.forEach { period ->
-                                val bandColor = medicationCategoryColor(period.category, period.medicationName)
-                                val pStart = maxOf(period.startDate, firstDate)
-                                val pEnd   = period.endDate?.let { minOf(it, lastDate) } ?: lastDate
-
-                                val startIdx = allDates.indexOfFirst { it >= pStart }
-                                val endIdx   = allDates.indexOfLast  { it <= pEnd   }
-                                if (startIdx < 0 || endIdx < 0 || startIdx > endIdx) return@forEach
-
-                                val xStart = xOf(startIdx) - stepX / 2f
-                                val xEnd   = xOf(endIdx)   + stepX / 2f
-
-                                drawRect(
-                                    color    = bandColor.copy(alpha = MedicationBandAlpha),
-                                    topLeft  = androidx.compose.ui.geometry.Offset(
-                                        xStart.coerceAtLeast(0f), 0f
-                                    ),
-                                    size     = androidx.compose.ui.geometry.Size(
-                                        (xEnd - xStart).coerceAtLeast(0f), h
+                            allDates.forEachIndexed { i, date ->
+                                val activeMedsOnDay = medicationPeriods.filter { it.isActiveOnDate(date) }
+                                activeMedsOnDay.forEach { period ->
+                                    val color  = medicationCategoryColor(period.category, period.medicationName)
+                                    val x      = xOf(i)
+                                    val halfStep = stepX / 2f
+                                    drawRect(
+                                        color    = color.copy(alpha = MedicationBandAlpha),
+                                        topLeft  = Offset((x - halfStep).coerceAtLeast(0f), 0f),
+                                        size     = Size((halfStep * 2).coerceAtMost(w - (x - halfStep)), h)
                                     )
-                                )
+                                }
                             }
                         }
 

@@ -1,5 +1,7 @@
 package ee.nano.ui.oie
 
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.SymptomMark
 import ee.nano.util.DateUtils
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationPeriodDisplay
@@ -66,6 +68,21 @@ class OieViewModel(
 
     private val _useCustomRange = MutableStateFlow(false)
     val useCustomRange: StateFlow<Boolean> = _useCustomRange.asStateFlow()
+
+    private val _externalSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
+    private val _externalMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
+    private val _externalMedicationRecords = MutableStateFlow<List<MedicationRecord>>(emptyList())
+
+    fun setExternalSymptomData(marks: List<SymptomMark>) {
+        _externalSymptomMarks.value = marks
+        if (_showSymptoms.value) loadSymptomMarks()
+    }
+
+    fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>) {
+        _externalMedicationEntries.value = entries
+        _externalMedicationRecords.value = records
+        if (_showMedications.value) loadMedicationPeriods()
+    }
 
     private var _activeTargetUid: String? = null
 
@@ -245,12 +262,16 @@ class OieViewModel(
             try {
                 val (startIso, endIso) = effectiveDateRange()
                 val symId = _monitoredSymptomId.value
-                val dates = if (symId != null) {
+                val localDates = if (symId != null) {
                     dao.getDatesWithSymptomInRange(symId, startIso, endIso, _activeTargetUid).toSet()
                 } else {
                     dao.getMarkedDatesInRange(startIso, endIso, _activeTargetUid).toSet()
                 }
-                _symptomMarkedDates.value = dates
+                val externalDates = _externalSymptomMarks.value
+                    .filter { it.date in startIso..endIso }
+                    .map { it.date }
+                    .toSet()
+                _symptomMarkedDates.value = localDates + externalDates
             } catch (_: Exception) {
                 _symptomMarkedDates.value = emptySet()
             }
@@ -265,16 +286,28 @@ class OieViewModel(
         viewModelScope.launch {
             try {
                 val (startIso, endIso) = effectiveDateRange()
-                val entries  = dao.getMedicationEntriesInRange(startIso, endIso, _activeTargetUid)
-                val records  = dao.getAllMedicationsOnce(_activeTargetUid).associateBy { it.id }
-                _medicationPeriods.value = entries.mapNotNull { entry ->
-                    val record = records[entry.medicationId] ?: return@mapNotNull null
+                val localEntries = dao.getMedicationEntriesInRange(startIso, endIso, _activeTargetUid)
+                val localRecords = dao.getAllMedicationsOnce(_activeTargetUid).associateBy { it.id }
+                
+                val externalEntries = _externalMedicationEntries.value.filter { entry ->
+                    entry.startDate <= endIso && (entry.endDate == null || entry.endDate >= startIso)
+                }
+                val externalRecords = _externalMedicationRecords.value.associateBy { it.id }
+                
+                val allEntries = (localEntries + externalEntries).distinctBy { it.id }
+                val allRecords = localRecords + externalRecords
+
+                _medicationPeriods.value = allEntries.mapNotNull { entry ->
+                    val record = allRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationPeriodDisplay(
-                        medicationName = record.name,
-                        category       = record.category,
-                        startDate      = entry.startDate,
-                        endDate        = entry.endDate,
-                        status         = entry.status
+                        medicationName       = record.name,
+                        category             = record.category,
+                        startDate            = entry.startDate,
+                        endDate              = entry.endDate,
+                        status               = entry.status,
+                        reminderType         = entry.reminderType,
+                        reminderIntervalDays = entry.reminderIntervalDays,
+                        reminderWeekdays     = entry.reminderWeekdays
                     )
                 }
             } catch (_: Exception) {

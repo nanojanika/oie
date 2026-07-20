@@ -963,7 +963,7 @@ private fun AnalysisDataTable(
                 uiState.symptomSeverityByDate.containsKey(date) -> uiState.symptomSeverityByDate[date]
                 else -> -1
             }
-            val hasMed = uiState.showMedications && uiState.medicationPeriods.any { it.coversDate(date) }
+            val hasMed = uiState.showMedications && uiState.medicationPeriods.any { it.isActiveOnDate(date) }
             val rowBg = when {
                 isForecastRow      -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.20f)
                 symptomSev != null -> when {
@@ -1019,7 +1019,7 @@ private fun AnalysisDataTable(
                         )
                     }
                     if (uiState.showMedications) {
-                        val activeMeds = uiState.medicationPeriods.filter { it.coversDate(date) }
+                        val activeMeds = uiState.medicationPeriods.filter { it.isActiveOnDate(date) }
                         Box(
                             modifier         = Modifier
                                 .padding(horizontal = cellPadding, vertical = cellPadding / 2)
