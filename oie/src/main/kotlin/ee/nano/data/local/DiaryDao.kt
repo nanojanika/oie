@@ -189,6 +189,9 @@ interface DiaryDao {
     @Query("SELECT * FROM medication_records")
     suspend fun getAllMedicationsUnfilteredOnce(): List<MedicationRecord>
 
+    @Query("SELECT * FROM medication_records WHERE name = :name AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) LIMIT 1")
+    suspend fun getMedicationByName(name: String, targetUid: String?): MedicationRecord?
+
     @Insert
     suspend fun insertMedicationEntry(entry: MedicationEntry): Long
 
@@ -279,6 +282,9 @@ interface DiaryDao {
 
     @Query("SELECT * FROM medication_entries WHERE id = :id")
     suspend fun getMedicationEntry(id: Long): MedicationEntry?
+
+    @Query("SELECT * FROM medication_entries WHERE medication_id = :medicationId AND start_date = :startDate AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) LIMIT 1")
+    suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?): MedicationEntry?
 
     @Query("UPDATE medication_entries SET status = :status WHERE id = :id")
     suspend fun updateMedicationStatus(id: Long, status: MedicationStatus)

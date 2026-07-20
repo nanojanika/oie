@@ -232,9 +232,9 @@ class CalendarViewModel(
             } else {
                 try { dao.getMedicationEntriesForDate(dateStr, _activeTargetUid) } catch (_: Exception) { emptyList() }
             }
-            val medicationEntries = (localMedicationEntries + remoteMedicationEntries.filter { entry ->
-                dateStr >= entry.startDate && (entry.endDate == null || dateStr <= entry.endDate)
-            }).distinctBy { it.id }
+            val medicationEntries = (localMedicationEntries + remoteMedicationEntries)
+                .filter { it.isActiveOnDate(dateStr) }
+                .distinctBy { it.id }
             val medicationRecords = if (isRemoteOnlyMode()) {
                 remoteMedicationRecords.associateBy { it.id }
             } else {
@@ -288,14 +288,23 @@ class CalendarViewModel(
                 loadCalendar()
                 return@launch
             }
-            val insertedId = dao.insertMedicationEntry(entry)
-            val entryWithId = entry.copy(id = insertedId)
-            if (entry.reminderEnabled) {
-                val name = dao.getAllMedicationsOnce(_activeTargetUid).find { it.id == entry.medicationId }?.name ?: ""
+            val existing = dao.getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
+            val entryWithId: MedicationEntry
+            if (existing != null) {
+                entryWithId = entry.copy(id = existing.id)
+                dao.updateMedicationEntry(entryWithId)
+                onMedicationEntryUpdated?.invoke(entryWithId)
+            } else {
+                val insertedId = dao.insertMedicationEntry(entry)
+                entryWithId = entry.copy(id = insertedId)
+                onMedicationEntryInserted?.invoke(entryWithId)
+            }
+            
+            if (entryWithId.reminderEnabled) {
+                val name = dao.getAllMedicationsOnce(_activeTargetUid).find { it.id == entryWithId.medicationId }?.name ?: ""
                 val personName = _activeTargetName ?: profileStore.get().nickname
                 MedicationReminderScheduler.scheduleReminder(application, entryWithId, name, personName)
             }
-            onMedicationEntryInserted?.invoke(entryWithId)
             loadCalendar()
             refreshActiveMedicationEntries()
             refreshAllMedicationEntries()
@@ -359,8 +368,15 @@ class CalendarViewModel(
                 onMedicationRecordInserted?.invoke(remoteRecord)
                 return@launch
             }
-            val insertedId = dao.insertMedication(tagged)
-            onMedicationRecordInserted?.invoke(tagged.copy(id = insertedId))
+            val existing = dao.getMedicationByName(tagged.name, tagged.targetUid)
+            if (existing != null) {
+                val updated = tagged.copy(id = existing.id)
+                dao.updateMedication(updated)
+                onMedicationRecordInserted?.invoke(updated)
+            } else {
+                val insertedId = dao.insertMedication(tagged)
+                onMedicationRecordInserted?.invoke(tagged.copy(id = insertedId))
+            }
         }
     }
 
@@ -499,6 +515,15 @@ class CalendarViewModel(
     fun adoptRemoteMedicationEntry(entry: MedicationEntry) {
         viewModelScope.launch {
             try {
+                val existing = dao.getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
+                if (existing != null) {
+                    val updated = entry.copy(id = existing.id)
+                    dao.updateMedicationEntry(updated)
+                    loadCalendar()
+                    refreshActiveMedicationEntries()
+                    refreshAllMedicationEntries()
+                    return@launch
+                }
                 val insertedId = dao.insertMedicationEntry(entry.copy(id = 0))
                 val localEntry = entry.copy(id = insertedId)
                 if (localEntry.reminderEnabled && localEntry.status == MedicationStatus.ACTIVE) {
@@ -992,10 +1017,7 @@ class CalendarViewModel(
                           "${day.toString().padStart(2,'0')}"
 
             val activeMeds = medicationEntries
-                .filter { entry ->
-                    dateStr >= entry.startDate &&
-                    (entry.endDate == null || dateStr <= entry.endDate)
-                }
+                .filter { it.isActiveOnDate(dateStr) }
                 .mapNotNull { entry ->
                     val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationDayInfo(

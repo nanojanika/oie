@@ -13,11 +13,13 @@ interface IMedicationRepository {
     fun getAllMedications(targetUid: String?): Flow<List<MedicationRecord>>
     suspend fun getAllMedicationsOnce(targetUid: String?): List<MedicationRecord>
     suspend fun getAllMedicationsUnfilteredOnce(): List<MedicationRecord>
+    suspend fun getMedicationByName(name: String, targetUid: String?): MedicationRecord?
 
     suspend fun insertMedicationEntry(entry: MedicationEntry): Long
     suspend fun updateMedicationEntry(entry: MedicationEntry)
     suspend fun deleteMedicationEntry(entry: MedicationEntry)
     suspend fun deleteMedicationEntryById(id: Long)
+    suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?): MedicationEntry?
     suspend fun getMedicationEntriesInRange(startDate: String, endDate: String, targetUid: String?): List<MedicationEntry>
     suspend fun getMedicationEntriesForDate(date: String, targetUid: String?): List<MedicationEntry>
     suspend fun getActiveMedicationEntries(): List<MedicationEntry>

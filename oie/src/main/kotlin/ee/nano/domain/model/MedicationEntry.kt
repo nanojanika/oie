@@ -7,6 +7,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
+import ee.nano.util.DateUtils
 
 @Entity(
     tableName = "medication_entries",
@@ -34,4 +35,34 @@ data class MedicationEntry(
     @ColumnInfo(name = "target_uid")             val targetUid: String? = null,
     @ColumnInfo(name = "reminder_type")          val reminderType: ReminderType = ReminderType.DAYS,
     @ColumnInfo(name = "reminder_weekdays")      val reminderWeekdays: String = ""
-)
+) {
+    fun isActiveOnDate(dateIso: String): Boolean {
+        if (dateIso < startDate) return false
+        if (endDate != null && dateIso > endDate) return false
+
+        return when (reminderType) {
+            ReminderType.DAYS -> {
+                val diffDays = DateUtils.daysBetween(startDate, dateIso)
+                diffDays % reminderIntervalDays == 0
+            }
+            ReminderType.WEEKLY -> {
+                val diffDays = DateUtils.daysBetween(startDate, dateIso)
+                diffDays % 7 == 0
+            }
+            ReminderType.WEEKDAYS -> {
+                val cal = java.util.Calendar.getInstance()
+                val parts = dateIso.split("-")
+                if (parts.size != 3) return false
+                cal.set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt())
+                val calDow = cal.get(java.util.Calendar.DAY_OF_WEEK)
+                val isoDow = if (calDow == java.util.Calendar.SUNDAY) 7 else calDow - 1
+                reminderWeekdays.split(",")
+                    .mapNotNull { it.trim().toIntOrNull() }
+                    .contains(isoDow)
+            }
+            ReminderType.MONTHLY -> {
+                startDate.takeLast(2) == dateIso.takeLast(2)
+            }
+        }
+    }
+}

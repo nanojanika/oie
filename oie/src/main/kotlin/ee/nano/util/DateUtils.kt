@@ -56,6 +56,24 @@ object DateUtils {
         )
     }
 
+    fun daysBetween(iso1: String, iso2: String): Int {
+        val d1 = iso1.take(10).split("-")
+        val d2 = iso2.take(10).split("-")
+        if (d1.size != 3 || d2.size != 3) return 0
+        
+        val c1 = Calendar.getInstance().apply {
+            set(d1[0].toInt(), d1[1].toInt() - 1, d1[2].toInt(), 0, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val c2 = Calendar.getInstance().apply {
+            set(d2[0].toInt(), d2[1].toInt() - 1, d2[2].toInt(), 0, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        
+        val msDiff = c2.timeInMillis - c1.timeInMillis
+        return (msDiff / (24 * 60 * 60 * 1000L)).toInt()
+    }
+
     fun isoToApiFormat(iso: String): String {
         val parts = iso.split("-")
         return if (parts.size == 3) "${parts[2]}.${parts[1]}.${parts[0]}" else iso
