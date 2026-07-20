@@ -233,7 +233,7 @@ object MedicationReminderScheduler {
                 val dao     = db.diaryDao()
                 val profileStore = ee.nano.data.local.UserProfileStore(context)
                 val entries = dao.getActiveMedicationEntries()
-                val records = dao.getAllMedicationsOnce().associateBy { it.id }
+        val records = dao.getAllMedicationsUnfilteredOnce().associateBy { it.id }
                 entries.filter { it.reminderEnabled }.forEach { entry ->
                     val name = records[entry.medicationId]?.name ?: ""
                     val personName = profileStore.getPersonName(entry.targetUid)

@@ -60,6 +60,14 @@ class CorrelationViewModel(
         loadCorrelation()
     }
 
+    private var activeTargetUid: String? = null
+
+    fun setActiveTargetUid(uid: String?) {
+        if (activeTargetUid == uid) return
+        activeTargetUid = uid
+        loadCorrelation()
+    }
+
     init { loadCorrelation() }
 
     fun selectPreset(preset: DateRangePreset) {
@@ -110,15 +118,15 @@ class CorrelationViewModel(
                 val station  = profileStore.getSelectedStation()
                 val (startIso, endIso) = rangeToIso(range)
 
-                val ownEntries = if (showOwnData) dao.getEntriesInRange(startIso, endIso, null) else emptyList()
+                val ownEntries = if (showOwnData || activeTargetUid != null) dao.getEntriesInRange(startIso, endIso, activeTargetUid) else emptyList()
 
                 val childEntries = extraChildEntries.filter {
                     it.date in startIso..endIso
                 }
                 val entries = ownEntries + childEntries
 
-                val ownMarkedDates: Set<String> = if (showOwnData) try {
-                    dao.getMarkedDatesInRange(startIso, endIso, null).toSet()
+                val ownMarkedDates: Set<String> = if (showOwnData || activeTargetUid != null) try {
+                    dao.getMarkedDatesInRange(startIso, endIso, activeTargetUid).toSet()
                 } catch (_: Exception) { emptySet() } else emptySet()
                 val childMarkDates = extraChildSymptomMarks
                     .filter { it.date in startIso..endIso }
@@ -136,15 +144,15 @@ class CorrelationViewModel(
                 }
 
                 val symptoms      = dao.getAllSymptomsOnce()
-                val diarySymptoms = dao.getDiarySymptomsInRange(startIso, endIso, null)
+                val diarySymptoms = dao.getDiarySymptomsInRange(startIso, endIso, activeTargetUid)
                 val allergens     = dao.getAllergensInRange(startIso, endIso)
                 val oieData    = try { repo.getOieData(range, station) } catch (_: Exception) { emptyList() }
 
-                val localMedicationEntries = if (showOwnData) try {
-                    dao.getMedicationEntriesInRange(startIso, endIso)
+                val localMedicationEntries = if (showOwnData || activeTargetUid != null) try {
+                    dao.getMedicationEntriesInRange(startIso, endIso, activeTargetUid)
                 } catch (_: Exception) { emptyList() } else emptyList()
-                val localMedicationRecords = if (showOwnData) try {
-                    dao.getAllMedicationsOnce().associateBy { it.id }
+                val localMedicationRecords = if (showOwnData || activeTargetUid != null) try {
+                    dao.getAllMedicationsOnce(activeTargetUid).associateBy { it.id }
                 } catch (_: Exception) { emptyMap() } else emptyMap()
                 val localEntryIds    = localMedicationEntries.map { it.id }.toSet()
                 val localRecordIds   = localMedicationRecords.keys

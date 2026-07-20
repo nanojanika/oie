@@ -131,6 +131,15 @@ fun CorrelationSectionContent(
         dataViewModel?.setShowOwnData(showOwnData)
         
         val selectedContext by syncViewModel.selectedContext.collectAsState()
+        LaunchedEffect(selectedContext.activePerson) {
+            val uid = when (val target = selectedContext.activePerson) {
+                is ee.nano.domain.model.PersonTarget.LinkedChild -> target.uid
+                is ee.nano.domain.model.PersonTarget.ManagedDependent -> target.id
+                ee.nano.domain.model.PersonTarget.Self -> null
+            }
+            dataViewModel?.setActiveTargetUid(uid)
+        }
+
         LaunchedEffect(selectedContext.lastMeasuredDate) {
             dataViewModel?.setLastMeasuredDate(selectedContext.lastMeasuredDate)
         }

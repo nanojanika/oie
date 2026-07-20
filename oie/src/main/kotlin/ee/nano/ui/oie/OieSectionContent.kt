@@ -137,7 +137,7 @@ fun OieSectionContent(
         selectedChildUid != null -> {
             val childEntries = childrenMedEntries[selectedChildUid] ?: emptyList()
             val childRecords = (childrenMedRecords[selectedChildUid] ?: emptyList()).associateBy { it.id }
-            childEntries.mapNotNull { entry ->
+            val remotePeriods = childEntries.mapNotNull { entry ->
                 val record = childRecords[entry.medicationId] ?: return@mapNotNull null
                 MedicationPeriodDisplay(
                     medicationName = record.name,
@@ -147,11 +147,12 @@ fun OieSectionContent(
                     status         = entry.status
                 )
             }
+            (medicationPeriods + remotePeriods).distinctBy { it.startDate to it.medicationName }
         }
         selectedDepId != null -> {
             val depEntries = dependentMedEntries[selectedDepId] ?: emptyList()
             val depRecords = (dependentMedRecords[selectedDepId] ?: emptyList()).associateBy { it.id }
-            depEntries.mapNotNull { entry ->
+            val remotePeriods = depEntries.mapNotNull { entry ->
                 val record = depRecords[entry.medicationId] ?: return@mapNotNull null
                 MedicationPeriodDisplay(
                     medicationName = record.name,
@@ -161,14 +162,13 @@ fun OieSectionContent(
                     status         = entry.status
                 )
             }
+            (medicationPeriods + remotePeriods).distinctBy { it.startDate to it.medicationName }
         }
         !showOwnData -> emptyList()
         hasLinkedParents || isGuestSession -> {
-            val localKeys   = medicationPeriods.map { it.startDate to it.medicationName }.toSet()
             val recordsById = (allMedicationRecords + remoteOwnMedRecords).associateBy { it.id }
             val extraPeriods = remoteOwnMedEntries.mapNotNull { entry ->
                 val record = recordsById[entry.medicationId] ?: return@mapNotNull null
-                if ((entry.startDate to record.name) in localKeys) return@mapNotNull null
                 MedicationPeriodDisplay(
                     medicationName = record.name,
                     category       = record.category,
@@ -177,22 +177,35 @@ fun OieSectionContent(
                     status         = entry.status
                 )
             }
-            medicationPeriods + extraPeriods
+            (medicationPeriods + extraPeriods).distinctBy { it.startDate to it.medicationName }
         }
         else -> medicationPeriods
     }
 
     val effectiveMarkedDates: Set<String> = when {
         !showSymptoms            -> emptySet()
-        selectedChildUid != null -> childrenSymptomMarks[selectedChildUid]
-                                        ?.map { it.date }?.toSet() ?: emptySet()
-        selectedDepId    != null -> dependentSymptomMarks[selectedDepId]
-                                        ?.map { it.date }?.toSet() ?: emptySet()
+        selectedChildUid != null -> {
+            val remote = childrenSymptomMarks[selectedChildUid]?.map { it.date }?.toSet() ?: emptySet()
+            symptomMarked + remote
+        }
+        selectedDepId    != null -> {
+            val remote = dependentSymptomMarks[selectedDepId]?.map { it.date }?.toSet() ?: emptySet()
+            symptomMarked + remote
+        }
         !showOwnData             -> emptySet()
         else                     -> symptomMarked + remoteOwnDates
     }
 
     val headerExpanded by syncViewModel.oieHeaderExpanded.collectAsState()
+
+    LaunchedEffect(selectedContext.activePerson) {
+        val uid = when (val target = selectedContext.activePerson) {
+            is ee.nano.domain.model.PersonTarget.LinkedChild -> target.uid
+            is ee.nano.domain.model.PersonTarget.ManagedDependent -> target.id
+            ee.nano.domain.model.PersonTarget.Self -> null
+        }
+        viewModel.setActiveTargetUid(uid)
+    }
 
     LaunchedEffect(selectedContext.dateRange, selectedContext.useCustomRange, selectedContext.dateRangePreset) {
         val range = selectedContext.dateRange
