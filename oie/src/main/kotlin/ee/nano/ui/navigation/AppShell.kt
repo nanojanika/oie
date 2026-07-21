@@ -74,7 +74,7 @@ fun AppShell(forceOieTab: Boolean = false) {
     LaunchedEffect(Unit) {
         syncVm.monitoredSymptomIds.collect { ids ->
             oieVm.setMonitoredSymptomIds(ids)
-            analysisDataVm.setMonitoredSymptomIds(ids)
+            analysisDataVm.updateMonitoredSymptomIds(ids)
         }
     }
 
