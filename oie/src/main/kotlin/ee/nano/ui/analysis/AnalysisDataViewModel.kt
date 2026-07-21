@@ -51,7 +51,9 @@ data class AnalysisDataUiState(
     val zoomLevel: Float = 1.0f,
     val showMedications: Boolean = true,
     val medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
-    val showSumSeries: Boolean = true
+    val showSumSeries: Boolean = true,
+    val monitoredSymptomIds: Set<Long> = emptySet(),
+    val symptomIdsByDate: Map<String, List<Long>> = emptyMap()
 )
 
 enum class CsvExportAction {
@@ -127,7 +129,8 @@ class AnalysisDataViewModel(
 
     private val _uiState = MutableStateFlow(
         AnalysisDataUiState(
-            selectedStation = profileStore.getSelectedStation()
+            selectedStation = profileStore.getSelectedStation(),
+            monitoredSymptomIds = profileStore.getMonitoredSymptomIds()
         )
     )
     val uiState: StateFlow<AnalysisDataUiState> = _uiState.asStateFlow()
@@ -230,12 +233,12 @@ class AnalysisDataViewModel(
         }
     }
 
-    private val _monitoredSymptomIds = MutableStateFlow<Set<Long>>(emptySet())
-    val monitoredSymptomIds: StateFlow<Set<Long>> = _monitoredSymptomIds.asStateFlow()
+    private var currentMonitoredSymptomIds: Set<Long> = profileStore.getMonitoredSymptomIds()
 
-    fun setMonitoredSymptomIds(ids: Set<Long>) {
-        if (_monitoredSymptomIds.value == ids) return
-        _monitoredSymptomIds.value = ids
+    fun updateMonitoredSymptomIds(ids: Set<Long>) {
+        if (currentMonitoredSymptomIds == ids) return
+        currentMonitoredSymptomIds = ids
+        _uiState.value = _uiState.value.copy(monitoredSymptomIds = ids)
         fetchData()
     }
 
@@ -361,7 +364,7 @@ class AnalysisDataViewModel(
                 }
 
                 val shouldLoadLocalData = !isGuestMode && (showOwnData || activeTargetUid != null)
-                val symptomIds = _monitoredSymptomIds.value
+                val symptomIds = currentMonitoredSymptomIds
                 
                 val showQuickMarks = symptomIds.isEmpty() || -1L in symptomIds
                 val ownMarkedDates: Set<String> = if (shouldLoadLocalData && showQuickMarks) try {
@@ -509,7 +512,9 @@ class AnalysisDataViewModel(
                     symptomMarkedDates    = markedDates,
                     symptomSeverityByDate = severityByDate,
                     healthEventsByDate    = healthEventsByDate,
-                    medicationPeriods     = medicationPeriods
+                    medicationPeriods     = medicationPeriods,
+                    monitoredSymptomIds   = symptomIds,
+                    symptomIdsByDate      = combinedSymptomIdsByDate
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
@@ -527,7 +532,7 @@ class AnalysisDataViewModel(
     ): ExportCsvUseCase.Input {
         val enesetunneMarks = state.symptomMarkedDates
 
-        val activeSymptomIds = _monitoredSymptomIds.value
+        val activeSymptomIds = state.monitoredSymptomIds
 
         val symptomsByDate: Map<String, List<String>> = try {
             val symptomRecords  = dao.getAllSymptomsOnce().associateBy { it.id }

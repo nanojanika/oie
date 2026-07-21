@@ -129,7 +129,12 @@ fun CorrelationSectionContent(
 
         dataViewModel?.setExternalSymptomData(allExternalMarks, effectiveChildDataEntries, childAllergensByDate, childSymptomsByDate)
         dataViewModel?.setShowOwnData(showOwnData)
-        
+
+        val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsState()
+        LaunchedEffect(monitoredSymptomIds) {
+            dataViewModel?.updateMonitoredSymptomIds(monitoredSymptomIds)
+        }
+
         val selectedContext by syncViewModel.selectedContext.collectAsState()
         LaunchedEffect(selectedContext.activePerson) {
             val uid = when (val target = selectedContext.activePerson) {

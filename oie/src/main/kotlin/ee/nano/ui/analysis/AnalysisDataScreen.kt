@@ -122,7 +122,6 @@ fun AnalysisDataContent(
     val lang = LocalAppLanguage.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isTablet = rememberIsActualTablet()
-    val monitoredSymptomIds by viewModel.monitoredSymptomIds.collectAsState()
     val allSymptoms         by viewModel.allSymptoms.collectAsState()
     val selectedContext    by syncViewModel?.selectedContext?.collectAsState()
         ?: remember { mutableStateOf(null) }
@@ -293,13 +292,12 @@ fun AnalysisDataContent(
 
                 if (uiState.showSymptoms) {
                     MonitoredSymptomSelector(
-                        monitoredSymptomIds = monitoredSymptomIds,
+                        monitoredSymptomIds = uiState.monitoredSymptomIds,
                         allSymptoms = allSymptoms,
                         onToggleSymptom = { symptomId -> 
-                            val next = if (symptomId in monitoredSymptomIds) monitoredSymptomIds - symptomId else monitoredSymptomIds + symptomId
-                            viewModel.setMonitoredSymptomIds(next)
+                            syncViewModel?.toggleMonitoredSymptom(symptomId)
                         },
-                        onClearAll = { viewModel.setMonitoredSymptomIds(emptySet()) },
+                        onClearAll = { syncViewModel?.clearMonitoredSymptoms() },
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
@@ -313,6 +311,7 @@ fun AnalysisDataContent(
         ) {
             DataContentArea(
                 uiState      = uiState,
+                allSymptoms  = allSymptoms,
                 onRetry      = { viewModel.fetchData() },
                 onZoomChange = { viewModel.setZoom(it) },
                 isTablet     = isTablet
@@ -681,6 +680,7 @@ private fun IndicatorSelector(
 @Composable
 private fun DataContentArea(
     uiState:      AnalysisDataUiState,
+    allSymptoms:  List<ee.nano.domain.model.SymptomRecord>,
     onRetry:      () -> Unit,
     onZoomChange: (Float) -> Unit = {},
     isTablet:     Boolean         = false
@@ -773,6 +773,7 @@ private fun DataContentArea(
 
                 else -> AnalysisDataTable(
                     uiState = uiState,
+                    allSymptoms = allSymptoms,
                     isTablet = isTablet
                 )
             }
@@ -840,12 +841,16 @@ private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.Ap
 @Composable
 private fun AnalysisDataTable(
     uiState: AnalysisDataUiState,
+    allSymptoms: List<ee.nano.domain.model.SymptomRecord>,
     isTablet: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val selectedIndicators = OieIndicator.entries
         .filter { it.id in uiState.selectedIndicatorIds }
         .sortedBy { it.id }
+
+    val monitoredSymptomIds = uiState.monitoredSymptomIds.toList().sorted()
+    val symptomsById = allSymptoms.associateBy { it.id }
 
     val byDate = mutableMapOf<String, MutableMap<Int, Float>>()
     uiState.measurements.forEach { m ->
@@ -920,24 +925,66 @@ private fun AnalysisDataTable(
                     )
                 }
                 if (uiState.showSymptoms) {
-                    Row(
-                        modifier          = Modifier
-                            .padding(horizontal = cellPadding, vertical = cellPadding / 2)
-                            .width(dataCellWidth),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        SymptomMarkX(fontSize = cellFontSize)
-                        Spacer(Modifier.width(2.dp))
-                        Text(
-                            text       = AppStrings.get("csv.enesetunne_header", lang),
-                            style      = MaterialTheme.typography.bodySmall,
-                            fontSize   = cellFontSize,
-                            fontWeight = FontWeight.SemiBold,
-                            color      = MaterialTheme.colorScheme.onPrimaryContainer,
-                            maxLines   = 2,
-                            textAlign  = TextAlign.Center
+                    if (monitoredSymptomIds.isEmpty()) {
+                        Row(
+                            modifier          = Modifier
+                                .padding(horizontal = cellPadding, vertical = cellPadding / 2)
+                                .width(dataCellWidth),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            SymptomMarkX(fontSize = cellFontSize)
+                            Spacer(Modifier.width(2.dp))
+                            Text(
+                                text       = AppStrings.get("csv.enesetunne_header", lang),
+                                style      = MaterialTheme.typography.bodySmall,
+                                fontSize   = cellFontSize,
+                                fontWeight = FontWeight.SemiBold,
+                                color      = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines   = 2,
+                                textAlign  = TextAlign.Center
+                            )
+                        }
+                        StickyCell(
+                            text     = AppStrings.get("csv.symptoms_detail_header", lang),
+                            width    = dataCellWidth * 1.5f,
+                            isHeader = true,
+                            fontSize = cellFontSize,
+                            padding  = cellPadding
                         )
+                    } else {
+                        monitoredSymptomIds.forEach { id ->
+                            if (id == -1L) {
+                                Row(
+                                    modifier          = Modifier
+                                        .padding(horizontal = cellPadding, vertical = cellPadding / 2)
+                                        .width(dataCellWidth),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    SymptomMarkX(fontSize = cellFontSize)
+                                    Spacer(Modifier.width(2.dp))
+                                    Text(
+                                        text       = AppStrings.get("csv.enesetunne_header", lang),
+                                        style      = MaterialTheme.typography.bodySmall,
+                                        fontSize   = cellFontSize,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color      = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        maxLines   = 2,
+                                        textAlign  = TextAlign.Center
+                                    )
+                                }
+                            } else {
+                                val s = symptomsById[id]
+                                StickyCell(
+                                    text     = "${s?.icon ?: ""} ${AppStrings.translateSymptomName(s?.nameEt ?: "", lang)}",
+                                    width    = dataCellWidth,
+                                    isHeader = true,
+                                    fontSize = cellFontSize,
+                                    padding  = cellPadding
+                                )
+                            }
+                        }
                     }
                 }
                 if (uiState.showSymptoms) {
@@ -961,7 +1008,7 @@ private fun AnalysisDataTable(
                 .verticalScroll(rememberScrollState())
         ) { sortedDates.forEachIndexed { rowIdx, date ->
             val isForecastRow = uiState.measurements.any { it.measured.take(10) == date && it.isForecast }
-            val hasSym = uiState.showSymptoms && date in uiState.symptomMarkedDates
+            val hasSym = uiState.showSymptoms && (date in uiState.symptomMarkedDates || uiState.symptomIdsByDate[date]?.isNotEmpty() == true)
             val symptomSev: Int? = when {
                 !hasSym -> null
                 uiState.symptomSeverityByDate.containsKey(date) -> uiState.symptomSeverityByDate[date]
@@ -1061,29 +1108,66 @@ private fun AnalysisDataTable(
                         }
                     }
                 if (uiState.showSymptoms) {
-                    val isMarked = date in uiState.symptomMarkedDates
-                    val symptomText = if (isMarked) "❌" else "–"
-                    StickyCell(
-                        text     = symptomText,
-                        width    = dataCellWidth,
-                        color    = if (isMarked) Color(0xFFE53935) else null,
-                        isBold   = isMarked,
-                        fontSize = if (isMarked) (cellFontSize.value * 1.2f).sp else cellFontSize,
-                        padding  = cellPadding
-                    )
+                    if (monitoredSymptomIds.isEmpty()) {
+                        val isMarked = date in uiState.symptomMarkedDates
+                        val symptomText = if (isMarked) "❌" else "–"
+                        StickyCell(
+                            text     = symptomText,
+                            width    = dataCellWidth,
+                            color    = if (isMarked) Color(0xFFE53935) else null,
+                            isBold   = isMarked,
+                            fontSize = if (isMarked) (cellFontSize.value * 1.2f).sp else cellFontSize,
+                            padding  = cellPadding
+                        )
+                        val event = uiState.healthEventsByDate[date]
+                        val symptoms = event?.symptoms.orEmpty()
+                        val icons = symptoms.map { s -> s.split(" ").first() }
+                        val iconText = if (icons.isEmpty()) "–" else icons.joinToString(" ")
+                        StickyCell(
+                            text = iconText,
+                            width = dataCellWidth * 1.5f,
+                            color = if (icons.isNotEmpty()) MaterialTheme.colorScheme.tertiary else null,
+                            fontSize = (cellFontSize.value * 1.3f).sp,
+                            padding = cellPadding
+                        )
+                    } else {
+                        val presentIds = uiState.symptomIdsByDate[date].orEmpty()
+                        monitoredSymptomIds.forEach { id ->
+                            if (id == -1L) {
+                                val isMarked = date in uiState.symptomMarkedDates
+                                val symptomText = if (isMarked) "❌" else "–"
+                                StickyCell(
+                                    text     = symptomText,
+                                    width    = dataCellWidth,
+                                    color    = if (isMarked) Color(0xFFE53935) else null,
+                                    isBold   = isMarked,
+                                    fontSize = if (isMarked) (cellFontSize.value * 1.2f).sp else cellFontSize,
+                                    padding  = cellPadding
+                                )
+                            } else {
+                                val isPresent = id in presentIds
+                                val s = symptomsById[id]
+                                val text = if (isPresent) s?.icon ?: "✓" else "–"
+                                StickyCell(
+                                    text     = text,
+                                    width    = dataCellWidth,
+                                    isBold   = isPresent,
+                                    fontSize = (cellFontSize.value * 1.2f).sp,
+                                    padding  = cellPadding
+                                )
+                            }
+                        }
+                    }
                 }
                 if (uiState.showSymptoms) {
                     val event = uiState.healthEventsByDate[date]
-                    val symptoms = event?.symptoms.orEmpty()
-                    
-                    val icons = symptoms.map { s -> s.split(" ").first() }
-                    val iconText = if (icons.isEmpty()) "–" else icons.joinToString(" ")
-                    
+                    val allergens = event?.allergens.orEmpty()
+                    val iconText = if (allergens.isEmpty()) "–" else "🤧".repeat(allergens.size.coerceAtMost(3))
                     StickyCell(
                         text = iconText,
                         width = dataCellWidth * 1.5f,
-                        color = if (icons.isNotEmpty()) MaterialTheme.colorScheme.tertiary else null,
-                        fontSize = (cellFontSize.value * 1.3f).sp,
+                        color = if (allergens.isNotEmpty()) MaterialTheme.colorScheme.error else null,
+                        fontSize = (cellFontSize.value * 1.2f).sp,
                         padding = cellPadding
                     )
                 }
