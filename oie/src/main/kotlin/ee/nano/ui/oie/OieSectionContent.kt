@@ -152,6 +152,10 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
         viewModel.setActiveTargetUid(uid)
     }
 
+    LaunchedEffect(selectedContext.monitoredSymptomId) {
+        viewModel.setMonitoredSymptom(selectedContext.monitoredSymptomId)
+    }
+
     LaunchedEffect(selectedContext.dateRange, selectedContext.useCustomRange, selectedContext.dateRangePreset) {
         val range = selectedContext.dateRange
         if (selectedContext.useCustomRange) {

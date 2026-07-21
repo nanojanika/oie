@@ -36,7 +36,6 @@ fun MonitoredSymptomSelector(
     
     val lang = LocalAppLanguage.current
     var symptomMenuExpanded by remember { mutableStateOf(false) }
-    val selectedSymptom = allSymptoms.find { it.id == monitoredSymptomId }
 
     Row(
         modifier = modifier.padding(vertical = 2.dp),
@@ -55,19 +54,24 @@ fun MonitoredSymptomSelector(
                 onClick = { symptomMenuExpanded = true },
                 label = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        DynamicSymptomMarkIcon(symptom = selectedSymptom)
+                        val displaySymptom = allSymptoms.find { it.id == monitoredSymptomId }
+                        DynamicSymptomMarkIcon(symptom = displaySymptom)
                         Text(
-                            text = symptomDisplayName(symptom = selectedSymptom),
+                            text = when {
+                                monitoredSymptomId == null -> AppStrings.get("oie.all_symptoms", lang)
+                                monitoredSymptomId == -1L -> AppStrings.get("oie.wellbeing_default", lang)
+                                else -> displaySymptom?.let { AppStrings.translateSymptomName(it.nameEt, lang) } ?: ""
+                            },
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
                 },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = if (monitoredSymptomId != null)
+                    selectedContainerColor = if (monitoredSymptomId != null && monitoredSymptomId > 0)
                         MaterialTheme.colorScheme.tertiaryContainer
                     else
                         MaterialTheme.colorScheme.secondaryContainer,
-                    selectedLabelColor = if (monitoredSymptomId != null)
+                    selectedLabelColor = if (monitoredSymptomId != null && monitoredSymptomId > 0)
                         MaterialTheme.colorScheme.onTertiaryContainer
                     else
                         MaterialTheme.colorScheme.onSecondaryContainer
@@ -81,7 +85,7 @@ fun MonitoredSymptomSelector(
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             DynamicSymptomMarkIcon(symptom = null)
-                            Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall)
+                            Text(AppStrings.get("oie.all_symptoms", lang), style = MaterialTheme.typography.labelSmall)
                         }
                     },
                     onClick = {
@@ -90,6 +94,21 @@ fun MonitoredSymptomSelector(
                     }
                 )
                 HorizontalDivider()
+
+                DropdownMenuItem(
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            DynamicSymptomMarkIcon(symptom = null)
+                            Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall)
+                        }
+                    },
+                    onClick = {
+                        onSymptomSelected(-1L)
+                        symptomMenuExpanded = false
+                    }
+                )
+                HorizontalDivider()
+
                 allSymptoms.forEach { symptom ->
                     DropdownMenuItem(
                         text = {
