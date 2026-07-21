@@ -104,7 +104,7 @@ fun SettingsSectionContent(
     val coroutineScope = rememberCoroutineScope()
 
     var currentDefaultTab by remember { mutableStateOf(profile.resolvedDefaultTab) }
-    val monitoredSymptomId by syncViewModel.monitoredSymptomId.collectAsState()
+    val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsState()
 
     var showLinkDialog    by remember { mutableStateOf(false) }
     var linkCodeInput     by remember { mutableStateOf("") }
@@ -522,7 +522,7 @@ fun SettingsSectionContent(
                                 profileStore.setDefaultTab(tabKey)
                                 onDefaultTabChanged?.invoke(tabKey)
                                 if (tabKey != UserProfile.DEFAULT_TAB_ALLERGY) {
-                                    syncViewModel.setMonitoredSymptom(null)
+                                    syncViewModel.clearMonitoredSymptoms()
                                 }
                             }
                             .padding(vertical = 8.dp),
@@ -557,26 +557,19 @@ fun SettingsSectionContent(
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
                     )
                     Spacer(Modifier.height(4.dp))
-                    val isWellbeingSelected = monitoredSymptomId == null
+                    val isWellbeingSelected = -1L in monitoredSymptomIds
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { syncViewModel.setMonitoredSymptom(null) }
+                            .clickable { syncViewModel.toggleMonitoredSymptom(-1L) }
                             .padding(vertical = 6.dp, horizontal = 4.dp),
                         verticalAlignment     = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector        = if (isWellbeingSelected)
-                                Icons.Default.RadioButtonChecked
-                            else
-                                Icons.Default.RadioButtonUnchecked,
-                            contentDescription = null,
-                            tint               = if (isWellbeingSelected)
-                                MaterialTheme.colorScheme.primary
-                            else
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f),
-                            modifier           = Modifier.size(18.dp)
+                        androidx.compose.material3.Checkbox(
+                            checked = isWellbeingSelected,
+                            onCheckedChange = null,
+                            modifier = Modifier.size(18.dp)
                         )
                         SymptomMarkX()
                         Text(
@@ -589,26 +582,19 @@ fun SettingsSectionContent(
                         )
                     }
                     allSymptoms.forEach { symptom ->
-                        val isSelected = symptom.id == monitoredSymptomId
+                        val isSelected = symptom.id in monitoredSymptomIds
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { syncViewModel.setMonitoredSymptom(symptom.id) }
+                                .clickable { syncViewModel.toggleMonitoredSymptom(symptom.id) }
                                 .padding(vertical = 6.dp, horizontal = 4.dp),
                             verticalAlignment     = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector        = if (isSelected)
-                                    Icons.Default.RadioButtonChecked
-                                else
-                                    Icons.Default.RadioButtonUnchecked,
-                                contentDescription = null,
-                                tint               = if (isSelected)
-                                    MaterialTheme.colorScheme.primary
-                                else
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f),
-                                modifier           = Modifier.size(18.dp)
+                            androidx.compose.material3.Checkbox(
+                                checked = isSelected,
+                                onCheckedChange = null,
+                                modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 text  = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
@@ -620,7 +606,7 @@ fun SettingsSectionContent(
                             )
                         }
                     }
-                    if (monitoredSymptomId != null) {
+                    if (monitoredSymptomIds.isNotEmpty()) {
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text     = AppStrings.get("settings.allergy_symptom_info", lang),

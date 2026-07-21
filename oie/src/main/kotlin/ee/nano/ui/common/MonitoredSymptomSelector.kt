@@ -27,9 +27,10 @@ import ee.nano.util.LocalAppLanguage
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MonitoredSymptomSelector(
-    monitoredSymptomId: Long?,
+    monitoredSymptomIds: Set<Long>,
     allSymptoms: List<SymptomRecord>,
-    onSymptomSelected: (Long?) -> Unit,
+    onToggleSymptom: (Long) -> Unit,
+    onClearAll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (allSymptoms.isEmpty()) return
@@ -54,24 +55,27 @@ fun MonitoredSymptomSelector(
                 onClick = { symptomMenuExpanded = true },
                 label = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val displaySymptom = allSymptoms.find { it.id == monitoredSymptomId }
-                        DynamicSymptomMarkIcon(symptom = displaySymptom)
+                        DynamicSymptomMarkIcon(symptoms = monitoredSymptomIds, allSymptoms = allSymptoms)
                         Text(
                             text = when {
-                                monitoredSymptomId == null -> AppStrings.get("oie.all_symptoms", lang)
-                                monitoredSymptomId == -1L -> AppStrings.get("oie.wellbeing_default", lang)
-                                else -> displaySymptom?.let { AppStrings.translateSymptomName(it.nameEt, lang) } ?: ""
+                                monitoredSymptomIds.isEmpty() -> AppStrings.get("oie.all_symptoms", lang)
+                                monitoredSymptomIds.size == 1 && monitoredSymptomIds.contains(-1L) -> AppStrings.get("oie.wellbeing_default", lang)
+                                monitoredSymptomIds.size == 1 -> {
+                                    val id = monitoredSymptomIds.first()
+                                    allSymptoms.find { it.id == id }?.let { AppStrings.translateSymptomName(it.nameEt, lang) } ?: ""
+                                }
+                                else -> "${monitoredSymptomIds.size} ${if (lang == ee.nano.util.AppLanguage.EN) "selected" else "valitud"}"
                             },
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
                 },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = if (monitoredSymptomId != null && monitoredSymptomId > 0)
+                    selectedContainerColor = if (monitoredSymptomIds.any { it > 0 })
                         MaterialTheme.colorScheme.tertiaryContainer
                     else
                         MaterialTheme.colorScheme.secondaryContainer,
-                    selectedLabelColor = if (monitoredSymptomId != null && monitoredSymptomId > 0)
+                    selectedLabelColor = if (monitoredSymptomIds.any { it > 0 })
                         MaterialTheme.colorScheme.onTertiaryContainer
                     else
                         MaterialTheme.colorScheme.onSecondaryContainer
@@ -84,12 +88,13 @@ fun MonitoredSymptomSelector(
                 DropdownMenuItem(
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            DynamicSymptomMarkIcon(symptom = null)
+                            androidx.compose.material3.Checkbox(checked = monitoredSymptomIds.isEmpty(), onCheckedChange = null)
+                            SymptomMarkAll()
                             Text(AppStrings.get("oie.all_symptoms", lang), style = MaterialTheme.typography.labelSmall)
                         }
                     },
                     onClick = {
-                        onSymptomSelected(null)
+                        onClearAll()
                         symptomMenuExpanded = false
                     }
                 )
@@ -98,28 +103,29 @@ fun MonitoredSymptomSelector(
                 DropdownMenuItem(
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            DynamicSymptomMarkIcon(symptom = null)
+                            androidx.compose.material3.Checkbox(checked = -1L in monitoredSymptomIds, onCheckedChange = null)
+                            SymptomMarkX()
                             Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall)
                         }
                     },
                     onClick = {
-                        onSymptomSelected(-1L)
-                        symptomMenuExpanded = false
+                        onToggleSymptom(-1L)
                     }
                 )
                 HorizontalDivider()
 
                 allSymptoms.forEach { symptom ->
+                    val isSelected = symptom.id in monitoredSymptomIds
                     DropdownMenuItem(
                         text = {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                DynamicSymptomMarkIcon(symptom = symptom)
+                                androidx.compose.material3.Checkbox(checked = isSelected, onCheckedChange = null)
+                                Text(symptom.icon, style = MaterialTheme.typography.labelSmall)
                                 Text(AppStrings.translateSymptomName(symptom.nameEt, lang), style = MaterialTheme.typography.labelSmall)
                             }
                         },
                         onClick = {
-                            onSymptomSelected(symptom.id)
-                            symptomMenuExpanded = false
+                            onToggleSymptom(symptom.id)
                         }
                     )
                 }

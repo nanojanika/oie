@@ -124,8 +124,8 @@ class OieViewModelTest {
         override suspend fun deleteDiarySymptom(entryId: Long, symptomId: Long) {}
         override suspend fun deleteDiarySymptomsByEntry(entryId: Long) {}
         override suspend fun getDiarySymptomsInRange(start: String, end: String, targetUid: String?) = emptyList<ee.nano.domain.model.DiarySymptom>()
-        override suspend fun getDatesWithSymptomInRange(symptomId: Long, startDate: String, endDate: String, targetUid: String?) = emptyList<String>()
-        override suspend fun getEntriesWithSymptomInRange(symptomId: Long, startDate: String, endDate: String, targetUid: String?) = emptyList<ee.nano.domain.model.DiaryEntry>()
+        override suspend fun getDatesWithSymptomsInRange(symptomIds: List<Long>, startDate: String, endDate: String, targetUid: String?) = emptyList<String>()
+        override suspend fun getEntriesWithSymptomsInRange(symptomIds: List<Long>, startDate: String, endDate: String, targetUid: String?) = emptyList<ee.nano.domain.model.DiaryEntry>()
         override suspend fun insertAllergen(allergen: ee.nano.domain.model.AllergenEntry) = 0L
         override suspend fun deleteAllergen(allergen: ee.nano.domain.model.AllergenEntry) {}
         override suspend fun getAllergensForEntryOnce(entryId: Long) = emptyList<ee.nano.domain.model.AllergenEntry>()

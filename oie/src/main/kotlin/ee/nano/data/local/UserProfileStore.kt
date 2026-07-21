@@ -75,14 +75,17 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
     override fun getSelectedStation(): OieStation =
         OieStation.fromIdOrDefault(prefs.getInt(KEY_SELECTED_STATION, OieStation.DEFAULT.id))
 
-    fun getMonitoredSymptomId(): Long? =
-        prefs.getLong(KEY_MONITORED_SYMPTOM_ID, -1L).takeIf { it != -1L }
+    fun getMonitoredSymptomIds(): Set<Long> {
+        val s = prefs.getString(KEY_MONITORED_SYMPTOM_IDS, null) ?: return emptySet()
+        return s.split(",").mapNotNull { it.toLongOrNull() }.toSet()
+    }
 
-    fun setMonitoredSymptomId(id: Long?) {
-        prefs.edit().apply {
-            if (id != null) putLong(KEY_MONITORED_SYMPTOM_ID, id)
-            else remove(KEY_MONITORED_SYMPTOM_ID)
-        }.apply()
+    fun setMonitoredSymptomIds(ids: Set<Long>) {
+        if (ids.isEmpty()) {
+            prefs.edit().remove(KEY_MONITORED_SYMPTOM_IDS).apply()
+        } else {
+            prefs.edit().putString(KEY_MONITORED_SYMPTOM_IDS, ids.joinToString(",")).apply()
+        }
     }
 
     fun saveLinkedChildUids(uids: List<String>) {
@@ -111,10 +114,10 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
             ed.putString(KEY_BACKUP_DEFAULT_TAB,       profile.defaultTab)
             ed.putInt(KEY_BACKUP_SELECTED_STATION,     profile.selectedStation)
             ed.putString(KEY_BACKUP_LANGUAGE,          prefs.getString(KEY_LANGUAGE, "et") ?: "et")
-            if (prefs.contains(KEY_MONITORED_SYMPTOM_ID)) {
-                ed.putLong(KEY_BACKUP_MONITORED_SYMPTOM_ID, prefs.getLong(KEY_MONITORED_SYMPTOM_ID, -1L))
+            if (prefs.contains(KEY_MONITORED_SYMPTOM_IDS)) {
+                ed.putString(KEY_BACKUP_MONITORED_SYMPTOM_IDS, prefs.getString(KEY_MONITORED_SYMPTOM_IDS, ""))
             } else {
-                ed.remove(KEY_BACKUP_MONITORED_SYMPTOM_ID)
+                ed.remove(KEY_BACKUP_MONITORED_SYMPTOM_IDS)
             }
             ed.putBoolean(KEY_IS_GUEST_SESSION,        true)
         }.apply()
@@ -132,12 +135,12 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
             ed.putString(KEY_DEFAULT_TAB,     prefs.getString(KEY_BACKUP_DEFAULT_TAB, "") ?: "")
             ed.putInt(KEY_SELECTED_STATION,   prefs.getInt(KEY_BACKUP_SELECTED_STATION, OieStation.DEFAULT.id))
             ed.putString(KEY_LANGUAGE,        prefs.getString(KEY_BACKUP_LANGUAGE, "et") ?: "et")
-            if (prefs.contains(KEY_BACKUP_MONITORED_SYMPTOM_ID)) {
-                val monitoredSymptomId = prefs.getLong(KEY_BACKUP_MONITORED_SYMPTOM_ID, -1L)
-                if (monitoredSymptomId != -1L) ed.putLong(KEY_MONITORED_SYMPTOM_ID, monitoredSymptomId)
-                else ed.remove(KEY_MONITORED_SYMPTOM_ID)
+            if (prefs.contains(KEY_BACKUP_MONITORED_SYMPTOM_IDS)) {
+                val monitoredSymptomIds = prefs.getString(KEY_BACKUP_MONITORED_SYMPTOM_IDS, "")
+                if (!monitoredSymptomIds.isNullOrBlank()) ed.putString(KEY_MONITORED_SYMPTOM_IDS, monitoredSymptomIds)
+                else ed.remove(KEY_MONITORED_SYMPTOM_IDS)
             } else {
-                ed.remove(KEY_MONITORED_SYMPTOM_ID)
+                ed.remove(KEY_MONITORED_SYMPTOM_IDS)
             }
             ed.putBoolean(KEY_IS_GUEST_SESSION, false)
             clearBackupKeys(ed)
@@ -174,7 +177,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
             prefs.contains(KEY_BACKUP_DEFAULT_TAB) ||
             prefs.contains(KEY_BACKUP_SELECTED_STATION) ||
             prefs.contains(KEY_BACKUP_LANGUAGE) ||
-            prefs.contains(KEY_BACKUP_MONITORED_SYMPTOM_ID)
+            prefs.contains(KEY_BACKUP_MONITORED_SYMPTOM_IDS)
 
     private fun clearBackupKeys(ed: android.content.SharedPreferences.Editor) {
         ed.remove(KEY_BACKUP_NICKNAME)
@@ -185,7 +188,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         ed.remove(KEY_BACKUP_DEFAULT_TAB)
         ed.remove(KEY_BACKUP_SELECTED_STATION)
         ed.remove(KEY_BACKUP_LANGUAGE)
-        ed.remove(KEY_BACKUP_MONITORED_SYMPTOM_ID)
+        ed.remove(KEY_BACKUP_MONITORED_SYMPTOM_IDS)
     }
 
     private companion object {
@@ -199,7 +202,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         const val KEY_DEFAULT_TAB             = "default_tab"
         const val KEY_SELECTED_STATION        = "selected_station"
         const val KEY_LANGUAGE                = "language"
-        const val KEY_MONITORED_SYMPTOM_ID    = "monitored_symptom_id"
+        const val KEY_MONITORED_SYMPTOM_IDS   = "monitored_symptom_ids"
         const val KEY_IS_GUEST_SESSION        = "is_guest_session"
         const val KEY_BACKUP_NICKNAME         = "backup_nickname"
         const val KEY_BACKUP_AVATAR           = "backup_avatar"
@@ -209,6 +212,6 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         const val KEY_BACKUP_DEFAULT_TAB      = "backup_default_tab"
         const val KEY_BACKUP_SELECTED_STATION = "backup_selected_station"
         const val KEY_BACKUP_LANGUAGE         = "backup_language"
-        const val KEY_BACKUP_MONITORED_SYMPTOM_ID = "backup_monitored_symptom_id"
+        const val KEY_BACKUP_MONITORED_SYMPTOM_IDS = "backup_monitored_symptom_ids"
     }
 }

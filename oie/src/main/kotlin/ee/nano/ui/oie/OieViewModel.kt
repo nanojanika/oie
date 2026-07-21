@@ -126,12 +126,12 @@ class OieViewModel(
     private val _allMedicationRecords = MutableStateFlow<List<MedicationRecord>>(emptyList())
     val allMedicationRecords: StateFlow<List<MedicationRecord>> = _allMedicationRecords.asStateFlow()
 
-    private val _monitoredSymptomId = MutableStateFlow<Long?>(null)
-    val monitoredSymptomId: StateFlow<Long?> = _monitoredSymptomId.asStateFlow()
+    private val _monitoredSymptomIds = MutableStateFlow<Set<Long>>(emptySet())
+    val monitoredSymptomIds: StateFlow<Set<Long>> = _monitoredSymptomIds.asStateFlow()
 
-    fun setMonitoredSymptom(id: Long?) {
-        if (_monitoredSymptomId.value == id) return
-        _monitoredSymptomId.value = id
+    fun setMonitoredSymptomIds(ids: Set<Long>) {
+        if (_monitoredSymptomIds.value == ids) return
+        _monitoredSymptomIds.value = ids
         if (_showSymptoms.value) loadSymptomMarks()
     }
 
@@ -271,9 +271,9 @@ class OieViewModel(
         viewModelScope.launch {
             try {
                 val (startIso, endIso) = effectiveDateRange()
-                val symptomId = _monitoredSymptomId.value
+                val symptomIds = _monitoredSymptomIds.value
                 
-                val showQuickMarks = symptomId == null || symptomId == -1L
+                val showQuickMarks = symptomIds.isEmpty() || -1L in symptomIds
                 val localMarkedDates = if (showQuickMarks) {
                     dao.getMarkedDatesInRange(startIso, endIso, _activeTargetUid).toSet()
                 } else emptySet()
@@ -292,10 +292,11 @@ class OieViewModel(
                 val entries = dao.getEntriesInRange(startIso, endIso, _activeTargetUid)
                 val entryIdToDate = entries.associate { it.id to it.date }
                 
+                val specificIds = symptomIds.filter { it > 0 }
                 val filteredDiarySymptoms = when {
-                    symptomId == null -> diarySymptoms
-                    symptomId == -1L -> emptyList()
-                    else -> diarySymptoms.filter { it.symptomId == symptomId }
+                    symptomIds.isEmpty() -> diarySymptoms
+                    specificIds.isNotEmpty() -> diarySymptoms.filter { it.symptomId in specificIds }
+                    else -> emptyList()
                 }
 
                 val symptomsMap = filteredDiarySymptoms

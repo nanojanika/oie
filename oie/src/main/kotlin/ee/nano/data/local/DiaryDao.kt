@@ -90,21 +90,21 @@ interface DiaryDao {
     @Query("""
         SELECT DISTINCT de.date FROM diary_entries de
         INNER JOIN diary_symptoms ds ON ds.diary_entry_id = de.id
-        WHERE ds.symptom_id = :symptomId
+        WHERE ds.symptom_id IN (:symptomIds)
         AND de.date BETWEEN :startDate AND :endDate
         AND (de.target_uid = :targetUid OR (:targetUid IS NULL AND de.target_uid IS NULL))
     """)
-    suspend fun getDatesWithSymptomInRange(symptomId: Long, startDate: String, endDate: String, targetUid: String?): List<String>
+    suspend fun getDatesWithSymptomsInRange(symptomIds: List<Long>, startDate: String, endDate: String, targetUid: String?): List<String>
 
     @Query("""
         SELECT DISTINCT de.* FROM diary_entries de
         INNER JOIN diary_symptoms ds ON ds.diary_entry_id = de.id
-        WHERE ds.symptom_id = :symptomId
+        WHERE ds.symptom_id IN (:symptomIds)
         AND de.date BETWEEN :startDate AND :endDate
         AND (de.target_uid = :targetUid OR (:targetUid IS NULL AND de.target_uid IS NULL))
         ORDER BY de.date ASC
     """)
-    suspend fun getEntriesWithSymptomInRange(symptomId: Long, startDate: String, endDate: String, targetUid: String?): List<DiaryEntry>
+    suspend fun getEntriesWithSymptomsInRange(symptomIds: List<Long>, startDate: String, endDate: String, targetUid: String?): List<DiaryEntry>
 
     @Insert
     suspend fun insertAllergen(allergen: AllergenEntry): Long
