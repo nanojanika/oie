@@ -1,0 +1,181 @@
+package ee.nano.ui.oie
+
+import ee.nano.data.local.DiaryDao
+import ee.nano.domain.enum.OieStation
+import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.UserProfile
+import ee.nano.domain.repository.IOieRepository
+import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.util.AppLanguage
+import ee.nano.util.DateUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class OieViewModelTest {
+
+    private val testDispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @Test
+    fun `fetchOieData filters out placeholders after last real measurement`() = runTest {
+        val today = DateUtils.today()
+        val yesterday = DateUtils.daysAgo(1)
+        val dayBefore = DateUtils.daysAgo(2)
+        
+        val rawData = listOf(
+            OieMeasurement(measured = "${dayBefore} 01:00:00", value = "10", station = 23, indicator = 44),
+            OieMeasurement(measured = "${yesterday} 01:00:00", value = "Ei tuvastatud", station = 23, indicator = 44),
+            OieMeasurement(measured = "${today} 01:00:00", value = "Ei tuvastatud", station = 23, indicator = 44)
+        )
+        
+        val repository = FakeOieRepository(rawData)
+        val viewModel = OieViewModel(repository, FakeDiaryDao(), FakeUserProfileRepository())
+        
+        viewModel.fetchOieData()
+        advanceUntilIdle()
+        
+        val state = viewModel.uiState.value
+        assertTrue(state is OieUiState.Success)
+        state as OieUiState.Success
+        
+        assertEquals(1, state.measurements.size)
+        assertEquals(dayBefore, state.measurements[0].measured.take(10))
+        assertEquals(dayBefore, state.lastMeasuredDate)
+    }
+
+    @Test
+    fun `fetchOieData preserves historical zeros before last real measurement`() = runTest {
+        val day1 = "2026-07-10"
+        val day2 = "2026-07-11"
+        val day3 = "2026-07-12"
+        val day4 = "2026-07-13"
+        
+        val rawData = listOf(
+            OieMeasurement(measured = "${day1} 01:00:00", value = "10", station = 23, indicator = 44),
+            OieMeasurement(measured = "${day2} 01:00:00", value = "0", station = 23, indicator = 44),
+            OieMeasurement(measured = "${day3} 01:00:00", value = "5", station = 23, indicator = 44),
+            OieMeasurement(measured = "${day4} 01:00:00", value = "Ei tuvastatud", station = 23, indicator = 44)
+        )
+        
+        val repository = FakeOieRepository(rawData)
+        val viewModel = OieViewModel(repository, FakeDiaryDao(), FakeUserProfileRepository())
+        
+        viewModel.fetchOieData()
+        advanceUntilIdle()
+        
+        val state = viewModel.uiState.value as OieUiState.Success
+        
+        assertEquals(3, state.measurements.size)
+        assertEquals(listOf(day1, day2, day3), state.measurements.map { it.measured.take(10) })
+        assertEquals(day3, state.lastMeasuredDate)
+    }
+
+    private class FakeOieRepository(var data: List<OieMeasurement>) : IOieRepository {
+        override suspend fun getOieData(range: String, station: OieStation) = data
+        override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) = data
+        override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation) = data
+    }
+
+    private class FakeUserProfileRepository : IUserProfileRepository {
+        override fun get() = UserProfile(selectedStation = OieStation.TALLINN.id)
+        override fun save(profile: UserProfile) {}
+        override fun getLanguage() = AppLanguage.ET
+        override fun setLanguage(lang: AppLanguage) {}
+        override fun getSelectedStation() = OieStation.TALLINN
+        override fun setSelectedStation(stationId: Int) {}
+        override fun isSetupComplete() = true
+        override fun isGuestSession() = false
+        override fun setFirebaseUid(uid: String) {}
+        override fun backupForGuestSession() {}
+        override fun restoreFromBackup() {}
+    }
+
+    private class FakeDiaryDao : DiaryDao {
+        override suspend fun insertEntry(entry: ee.nano.domain.model.DiaryEntry) = 0L
+        override suspend fun updateEntry(entry: ee.nano.domain.model.DiaryEntry) {}
+        override suspend fun deleteEntry(entry: ee.nano.domain.model.DiaryEntry) {}
+        override suspend fun getEntriesForDate(date: String, targetUid: String?) = emptyList<ee.nano.domain.model.DiaryEntry>()
+        override suspend fun getDatesWithEntries(yearMonth: String, targetUid: String?) = emptyList<String>()
+        override suspend fun getEntriesInRange(startDate: String, endDate: String, targetUid: String?) = emptyList<ee.nano.domain.model.DiaryEntry>()
+        override suspend fun insertSymptom(symptom: ee.nano.domain.model.SymptomRecord) = 0L
+        override suspend fun updateSymptom(record: ee.nano.domain.model.SymptomRecord) {}
+        override suspend fun deleteSymptom(record: ee.nano.domain.model.SymptomRecord) {}
+        override suspend fun deleteDiarySymptomsBySymptomId(symptomId: Long) {}
+        override fun getAllSymptoms(): Flow<List<ee.nano.domain.model.SymptomRecord>> = flowOf(emptyList())
+        override suspend fun getAllSymptomsOnce() = emptyList<ee.nano.domain.model.SymptomRecord>()
+        override suspend fun insertDiarySymptom(ds: ee.nano.domain.model.DiarySymptom) {}
+        override suspend fun getDiarySymptomsForEntry(entryId: Long) = emptyList<ee.nano.domain.model.DiarySymptom>()
+        override suspend fun deleteDiarySymptom(entryId: Long, symptomId: Long) {}
+        override suspend fun deleteDiarySymptomsByEntry(entryId: Long) {}
+        override suspend fun getDiarySymptomsInRange(start: String, end: String, targetUid: String?) = emptyList<ee.nano.domain.model.DiarySymptom>()
+        override suspend fun getDatesWithSymptomInRange(symptomId: Long, startDate: String, endDate: String, targetUid: String?) = emptyList<String>()
+        override suspend fun getEntriesWithSymptomInRange(symptomId: Long, startDate: String, endDate: String, targetUid: String?) = emptyList<ee.nano.domain.model.DiaryEntry>()
+        override suspend fun insertAllergen(allergen: ee.nano.domain.model.AllergenEntry) = 0L
+        override suspend fun deleteAllergen(allergen: ee.nano.domain.model.AllergenEntry) {}
+        override suspend fun getAllergensForEntryOnce(entryId: Long) = emptyList<ee.nano.domain.model.AllergenEntry>()
+        override suspend fun deleteAllergensByEntry(entryId: Long) {}
+        override suspend fun getAllergensInRange(start: String, end: String) = emptyList<ee.nano.domain.model.AllergenEntry>()
+        override suspend fun insertQuickMark(mark: ee.nano.domain.model.QuickMark) = 0L
+        override suspend fun deleteQuickMark(mark: ee.nano.domain.model.QuickMark) {}
+        override suspend fun getQuickMarksForDate(date: String, targetUid: String?) = emptyList<ee.nano.domain.model.QuickMark>()
+        override suspend fun getQuickMarksForMonth(yearMonth: String, targetUid: String?) = emptyList<ee.nano.domain.model.QuickMark>()
+        override suspend fun getQuickMarksInRange(startDate: String, endDate: String, targetUid: String?) = emptyList<ee.nano.domain.model.QuickMark>()
+        override suspend fun insertCustomIcon(icon: ee.nano.domain.model.CustomIcon) = 0L
+        override fun getAllCustomIcons(): Flow<List<ee.nano.domain.model.CustomIcon>> = flowOf(emptyList())
+        override suspend fun getAllCustomIconsOnce() = emptyList<ee.nano.domain.model.CustomIcon>()
+        override suspend fun insertSymptomMark(mark: ee.nano.domain.model.SymptomMark) = 0L
+        override suspend fun deleteSymptomMark(mark: ee.nano.domain.model.SymptomMark) {}
+        override suspend fun updateSymptomMark(mark: ee.nano.domain.model.SymptomMark) {}
+        override suspend fun getSymptomMarkForDate(date: String, targetUid: String?) = null
+        override suspend fun getMarkedDatesForMonth(yearMonth: String, targetUid: String?) = emptyList<String>()
+        override suspend fun getSymptomMarksInRange(startDate: String, endDate: String, targetUid: String?) = emptyList<ee.nano.domain.model.SymptomMark>()
+        override suspend fun getMarkedDatesInRange(startDate: String, endDate: String, targetUid: String?) = emptyList<String>()
+        override suspend fun insertMedication(medication: ee.nano.domain.model.MedicationRecord) = 0L
+        override suspend fun updateMedication(medication: ee.nano.domain.model.MedicationRecord) {}
+        override suspend fun deleteMedication(medication: ee.nano.domain.model.MedicationRecord) {}
+        override fun getAllMedications(targetUid: String?): Flow<List<ee.nano.domain.model.MedicationRecord>> = flowOf(emptyList())
+        override suspend fun getAllMedicationsOnce(targetUid: String?) = emptyList<ee.nano.domain.model.MedicationRecord>()
+        override suspend fun getAllMedicationsUnfilteredOnce() = emptyList<ee.nano.domain.model.MedicationRecord>()
+        override suspend fun getMedicationByName(name: String, targetUid: String?) = null
+        override suspend fun insertMedicationEntry(entry: ee.nano.domain.model.MedicationEntry) = 0L
+        override suspend fun updateMedicationEntry(entry: ee.nano.domain.model.MedicationEntry) {}
+        override suspend fun deleteMedicationEntry(entry: ee.nano.domain.model.MedicationEntry) {}
+        override suspend fun getMedicationEntriesInRange(startDate: String, endDate: String, targetUid: String?) = emptyList<ee.nano.domain.model.MedicationEntry>()
+        override suspend fun getMedicationEntriesForDate(date: String, targetUid: String?) = emptyList<ee.nano.domain.model.MedicationEntry>()
+        override suspend fun getActiveMedicationEntries() = emptyList<ee.nano.domain.model.MedicationEntry>()
+        override suspend fun getMedicationEntriesForMonth(startDate: String, endDate: String) = emptyList<ee.nano.domain.model.MedicationEntry>()
+        override suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String) = emptyList<ee.nano.domain.model.MedicationEntry>()
+        override suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String) = emptyList<ee.nano.domain.model.MedicationEntry>()
+        override suspend fun deleteMedicationEntryById(id: Long) {}
+        override suspend fun getActiveMedicationEntriesOwn() = emptyList<ee.nano.domain.model.MedicationEntry>()
+        override suspend fun getActiveMedicationEntriesTarget(targetUid: String) = emptyList<ee.nano.domain.model.MedicationEntry>()
+        override suspend fun getAllMedicationEntriesOwn() = emptyList<ee.nano.domain.model.MedicationEntry>()
+        override suspend fun getAllMedicationEntriesTarget(targetUid: String) = emptyList<ee.nano.domain.model.MedicationEntry>()
+        override suspend fun insertMedicationTakenLog(log: ee.nano.domain.model.MedicationTakenLog) = 0L
+        override suspend fun deleteMedicationTakenLog(log: ee.nano.domain.model.MedicationTakenLog) {}
+        override suspend fun getMedicationTakenLogsForEntry(entryId: Long) = emptyList<ee.nano.domain.model.MedicationTakenLog>()
+        override suspend fun getMedicationTakenLogForDate(entryId: Long, date: String, targetUid: String?) = null
+        override suspend fun getMedicationTakenLogsForDate(date: String, targetUid: String?) = emptyList<ee.nano.domain.model.MedicationTakenLog>()
+        override suspend fun getMedicationTakenLogsInRange(startDate: String, endDate: String, targetUid: String?) = emptyList<ee.nano.domain.model.MedicationTakenLog>()
+        override suspend fun getMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?) = emptyList<ee.nano.domain.model.MedicationTakenLog>()
+        override suspend fun getMedicationEntry(id: Long) = null
+        override suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?) = null
+        override suspend fun updateMedicationStatus(id: Long, status: ee.nano.domain.enum.MedicationStatus) {}
+    }
+}

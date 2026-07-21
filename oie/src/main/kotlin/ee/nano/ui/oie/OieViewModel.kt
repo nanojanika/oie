@@ -18,8 +18,8 @@ import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.enum.SortMode
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
-import ee.nano.data.remote.OieRepository
-
+import ee.nano.domain.repository.IOieRepository
+import ee.nano.domain.repository.IUserProfileRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,9 +41,9 @@ sealed class OieUiState {
 }
 
 class OieViewModel(
-    private val repository:         OieRepository,
+    private val repository:         IOieRepository,
     private val dao:                DiaryDao,
-    private val profileStore:       UserProfileStore
+    private val profileStore:       IUserProfileRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<OieUiState>(OieUiState.Loading)
@@ -232,18 +232,23 @@ class OieViewModel(
                 val rawData = repository.getOieData(rangeStr, station)
 
                 val today = DateUtils.today()
+
                 val lastMeasuredIso = rawData
-                    .filter { 
-                        val isPlaceholder = it.value == "0" || it.value == "Ei tuvastatud"
-                        val date = it.measured.take(10)
-                        it.value.isNotBlank() && !(isPlaceholder && date >= today)
+                    .filter {
+                        val value = it.value.trim()
+                        value.isNotBlank() && value != "0" && value != "Ei tuvastatud"
                     }
                     .maxOfOrNull { it.measured.take(10) }
-                
-                val data = rawData.filterNot { 
-                    val isPlaceholder = it.value == "0" || it.value == "Ei tuvastatud" || it.value.isBlank()
-                    val date = it.measured.take(10)
-                    isPlaceholder && date >= today
+
+                val data = if (lastMeasuredIso != null) {
+                    rawData.filter { it.measured.take(10) <= lastMeasuredIso }
+                } else {
+                    rawData.filterNot {
+                        val value = it.value.trim()
+                        val isPlaceholder = value.isBlank() || value == "0" || value == "Ei tuvastatud"
+                        val date = it.measured.take(10)
+                        isPlaceholder && date >= today
+                    }
                 }
 
                 val stats   = computeStats(data)
