@@ -84,6 +84,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     val activeTab            by viewModel.activeTab.collectAsState()
     val showSymptoms         by viewModel.showSymptoms.collectAsState()
     val symptomMarkedDates   by viewModel.symptomMarkedDates.collectAsState()
+    val symptomsByDate       by viewModel.symptomsByDate.collectAsState()
     val showMedications      by viewModel.showMedications.collectAsState()
     val medicationPeriods    by viewModel.medicationPeriods.collectAsState()
     val selectedStation      by viewModel.selectedStation.collectAsState()
@@ -278,6 +279,7 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                             markedDates       = symptomMarkedDates,
                             medicationPeriods = if (showMedications) medicationPeriods else emptyList(),
                             monitoredSymptom  = monitoredSymptom,
+                            symptomsByDate    = symptomsByDate,
                             station           = selectedStation,
                             useCustomRange    = useCustomRange,
                             customStart       = customStartDate,
@@ -287,7 +289,8 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     ActiveTab.HISTORY -> OieHistoryView(
                         measurements      = state.measurements,
                         markedDates       = symptomMarkedDates,
-                        medicationPeriods = if (showMedications) medicationPeriods else emptyList()
+                        medicationPeriods = if (showMedications) medicationPeriods else emptyList(),
+                        symptomsByDate    = symptomsByDate
                     )
                 }
             }
@@ -302,6 +305,7 @@ fun CurrentTab(
     markedDates:       Set<String>   = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
     monitoredSymptom:  ee.nano.domain.model.SymptomRecord? = null,
+    symptomsByDate:    Map<String, List<String>> = emptyMap(),
     station:           OieStation = OieStation.DEFAULT,
     useCustomRange:    Boolean = false,
     customStart:       String? = null,
@@ -339,7 +343,7 @@ fun CurrentTab(
                     stats             = state.stats[indicatorId],
                     markedDates       = markedDates,
                     medicationPeriods = medicationPeriods,
-                    monitoredSymptom  = monitoredSymptom
+                    symptomsByDate    = symptomsByDate
                 )
             }
         }

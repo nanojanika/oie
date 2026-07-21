@@ -34,7 +34,8 @@ sealed class OieUiState {
         val stats: Map<Int, OieStats>,
         val sortedIndicatorIds: List<Int>,
         val station: OieStation,
-        val lastMeasuredDate: String?
+        val lastMeasuredDate: String?,
+        val symptomsByDate: Map<String, List<String>> = emptyMap()
     ) : OieUiState()
     data class Error(val message: String) : OieUiState()
 }
@@ -112,6 +113,9 @@ class OieViewModel(
 
     private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
     val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates
+
+    private val _symptomsByDate = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    val symptomsByDate: StateFlow<Map<String, List<String>>> = _symptomsByDate
 
     private val _showMedications = MutableStateFlow(false)
     val showMedications: StateFlow<Boolean> = _showMedications
@@ -256,24 +260,39 @@ class OieViewModel(
     private fun loadSymptomMarks() {
         if (_isGuestMode.value) {
             _symptomMarkedDates.value = emptySet()
+            _symptomsByDate.value = emptyMap()
             return
         }
         viewModelScope.launch {
             try {
                 val (startIso, endIso) = effectiveDateRange()
-                val symId = _monitoredSymptomId.value
-                val localDates = if (symId != null) {
-                    dao.getDatesWithSymptomInRange(symId, startIso, endIso, _activeTargetUid).toSet()
-                } else {
-                    dao.getMarkedDatesInRange(startIso, endIso, _activeTargetUid).toSet()
-                }
-                val externalDates = _externalSymptomMarks.value
+                
+                val localMarkedDates = dao.getMarkedDatesInRange(startIso, endIso, _activeTargetUid).toSet()
+                val externalMarkedDates = _externalSymptomMarks.value
                     .filter { it.date in startIso..endIso }
                     .map { it.date }
                     .toSet()
-                _symptomMarkedDates.value = localDates + externalDates
+                _symptomMarkedDates.value = localMarkedDates + externalMarkedDates
+
+                val symptomRecords = dao.getAllSymptomsOnce().associateBy { it.id }
+                val diarySymptoms = dao.getDiarySymptomsInRange(startIso, endIso, _activeTargetUid)
+                val entries = dao.getEntriesInRange(startIso, endIso, _activeTargetUid)
+                val entryIdToDate = entries.associate { it.id to it.date }
+                
+                val symptomsMap = diarySymptoms
+                    .mapNotNull { ds ->
+                        val date = entryIdToDate[ds.diaryEntryId] ?: return@mapNotNull null
+                        val record = symptomRecords[ds.symptomId] ?: return@mapNotNull null
+                        date to "${record.icon} ${record.nameEt}"
+                    }
+                    .groupBy({ it.first }, { it.second })
+                    .mapValues { it.value.distinct() }
+                
+                _symptomsByDate.value = symptomsMap
+
             } catch (_: Exception) {
                 _symptomMarkedDates.value = emptySet()
+                _symptomsByDate.value = emptyMap()
             }
         }
     }

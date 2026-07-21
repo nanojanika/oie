@@ -190,7 +190,7 @@ fun OieForecastSectionContent(
                             state = currentState,
                             lastMeasuredDate = selectedContext.lastMeasuredDate,
                             markedDates = forecastTrendMarkedDates,
-                            monitoredSymptom = monitoredSymptom
+                            symptomsByDate = emptyMap()
                         )
                     } else {
                         ValuesView(
@@ -297,7 +297,7 @@ private fun TrendsView(
     state: OieForecastUiState.Content,
     lastMeasuredDate: String?,
     markedDates: Set<String>,
-    monitoredSymptom: ee.nano.domain.model.SymptomRecord?
+    symptomsByDate: Map<String, List<String>> = emptyMap()
 ) {
     val lang = LocalAppLanguage.current
     val snapshot = state.snapshot
@@ -327,7 +327,7 @@ private fun TrendsView(
                     measurement = it,
                     stats = stats,
                     markedDates = markedDates,
-                    monitoredSymptom = monitoredSymptom,
+                    symptomsByDate = symptomsByDate,
                     timeLabelOverride = ""
                 )
             }

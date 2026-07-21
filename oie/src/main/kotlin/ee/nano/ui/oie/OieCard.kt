@@ -86,7 +86,7 @@ fun OieCard(
     stats:             OieStats? = null,
     markedDates:       Set<String>  = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
-    monitoredSymptom:  SymptomRecord? = null,
+    symptomsByDate:    Map<String, List<String>> = emptyMap(),
     timeLabelOverride: String? = null
 ) {
     val lang      = LocalAppLanguage.current
@@ -203,7 +203,7 @@ fun OieCard(
                     markedDates          = markedDates,
                     medicationPeriods    = medicationPeriods,
                     useSeverityColoring  = true,
-                    monitoredSymptom     = monitoredSymptom,
+                    symptomsByDate       = symptomsByDate,
                     modifier             = Modifier.fillMaxWidth().height(52.dp)
                 )
             }

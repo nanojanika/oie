@@ -376,6 +376,23 @@ fun AnalysisLineChart(
                                     }
 
                                     val badgeCenterY = 10.dp.toPx()
+                                    if (event != null && event.hasQuickMark) {
+                                        val xSize = 5.dp.toPx()
+                                        val yTop  = 4.dp.toPx()
+                                        drawLine(
+                                            color       = SymptomVerticalColor,
+                                            start       = Offset(x - xSize, yTop),
+                                            end         = Offset(x + xSize, yTop + xSize * 2),
+                                            strokeWidth = 2.5.dp.toPx()
+                                        )
+                                        drawLine(
+                                            color       = SymptomVerticalColor,
+                                            start       = Offset(x + xSize, yTop),
+                                            end         = Offset(x - xSize, yTop + xSize * 2),
+                                            strokeWidth = 2.5.dp.toPx()
+                                        )
+                                    }
+
                                     if (severity != null) {
                                         drawCircle(
                                             color  = severityColor(severity),
@@ -410,7 +427,6 @@ fun AnalysisLineChart(
                                             textAlign = android.graphics.Paint.Align.CENTER
                                             isAntiAlias = true
                                         }
-                                        val prefix = if (event.hasQuickMark) "✕" else ""
                                         val icons = mutableListOf<String>()
                                         if (event.hasAllergenEvent) icons.add(if (event.allergens.size > 1) "🤧+" else "🤧")
                                         event.symptoms.forEach { s ->
@@ -418,22 +434,7 @@ fun AnalysisLineChart(
                                             if (icon.isNotEmpty()) icons.add(icon)
                                         }
                                         val marker = icons.distinct().joinToString("")
-                                        drawContext.canvas.nativeCanvas.drawText("$prefix$marker", x, 12.dp.toPx(), iconPaint)
-                                    } else {
-                                        val sz  = 3.dp.toPx()
-                                        val top = 2.dp.toPx()
-                                        drawLine(
-                                            color       = SymptomMarkColor.copy(alpha = 0.80f),
-                                            start       = Offset(x - sz, top),
-                                            end         = Offset(x + sz, top + sz * 2),
-                                            strokeWidth = 1.5.dp.toPx()
-                                        )
-                                        drawLine(
-                                            color       = SymptomMarkColor.copy(alpha = 0.80f),
-                                            start       = Offset(x + sz, top),
-                                            end         = Offset(x - sz, top + sz * 2),
-                                            strokeWidth = 1.5.dp.toPx()
-                                        )
+                                        drawContext.canvas.nativeCanvas.drawText(marker, x, 12.dp.toPx(), iconPaint)
                                     }
                                 }
                             }
@@ -461,13 +462,29 @@ fun AnalysisLineChart(
                                                 strokeWidth = 1.dp.toPx(),
                                                 pathEffect  = dashEffect
                                             )
+                                            if (event != null && event.hasQuickMark) {
+                                                val xSize = 5.dp.toPx()
+                                                val yTop  = 4.dp.toPx()
+                                                drawLine(
+                                                    color       = SymptomVerticalColor,
+                                                    start       = Offset(x - xSize, yTop),
+                                                    end         = Offset(x + xSize, yTop + xSize * 2),
+                                                    strokeWidth = 2.5.dp.toPx()
+                                                )
+                                                drawLine(
+                                                    color       = SymptomVerticalColor,
+                                                    start       = Offset(x + xSize, yTop),
+                                                    end         = Offset(x - xSize, yTop + xSize * 2),
+                                                    strokeWidth = 2.5.dp.toPx()
+                                                )
+                                            }
+
                                             if (event != null && (event.hasAllergenEvent || event.symptoms.isNotEmpty())) {
                                                 val iconPaint = android.graphics.Paint().apply {
                                                     textSize = with(density) { 12.sp.toPx() }
                                                     textAlign = android.graphics.Paint.Align.CENTER
                                                     isAntiAlias = true
                                                 }
-                                                val prefix = if (event.hasQuickMark) "✕" else ""
                                                 val icons = mutableListOf<String>()
                                                 if (event.hasAllergenEvent) icons.add(if (event.allergens.size > 1) "🤧+" else "🤧")
                                                 event.symptoms.forEach { s ->
@@ -475,22 +492,7 @@ fun AnalysisLineChart(
                                                     if (icon.isNotEmpty()) icons.add(icon)
                                                 }
                                                 val marker = icons.distinct().joinToString("")
-                                                drawContext.canvas.nativeCanvas.drawText("$prefix$marker", x, 12.dp.toPx(), iconPaint)
-                                            } else {
-                                                val sz  = 3.dp.toPx()
-                                                val top = 2.dp.toPx()
-                                                drawLine(
-                                                    color       = SymptomMarkColor.copy(alpha = 0.80f),
-                                                    start       = Offset(x - sz, top),
-                                                    end         = Offset(x + sz, top + sz * 2),
-                                                    strokeWidth = 1.5.dp.toPx()
-                                                )
-                                                drawLine(
-                                                    color       = SymptomMarkColor.copy(alpha = 0.80f),
-                                                    start       = Offset(x + sz, top),
-                                                    end         = Offset(x - sz, top + sz * 2),
-                                                    strokeWidth = 1.5.dp.toPx()
-                                                )
+                                                drawContext.canvas.nativeCanvas.drawText(marker, x, 12.dp.toPx(), iconPaint)
                                             }
                                         }
                                     }
@@ -671,10 +673,10 @@ private fun LegendItem(
             label == symptomDisplayName(null) && !isFill && lineThicknessDp == null -> {
                 Text(
                     text       = "✕",
-                    style      = MaterialTheme.typography.labelMedium,
+                    style      = MaterialTheme.typography.titleSmall,
                     color      = color,
-                    fontWeight = FontWeight.Bold,
-                    fontSize   = 12.sp
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize   = 14.sp
                 )
             }
             lineThicknessDp != null -> {
