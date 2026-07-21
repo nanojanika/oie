@@ -17,7 +17,7 @@ fun SymptomMarkX(
     fontSize: TextUnit = MaterialTheme.typography.titleMedium.fontSize
 ) {
     Text(
-        text       = "✕",
+        text       = "❌",
         style      = MaterialTheme.typography.titleMedium,
         color      = SymptomMarkColor,
         fontWeight = FontWeight.ExtraBold,

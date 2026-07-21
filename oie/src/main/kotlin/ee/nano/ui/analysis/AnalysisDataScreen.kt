@@ -1058,7 +1058,7 @@ private fun AnalysisDataTable(
                     }
                 if (uiState.showSymptoms) {
                     val isMarked = date in uiState.symptomMarkedDates
-                    val symptomText = if (isMarked) "✕" else "–"
+                    val symptomText = if (isMarked) "❌" else "–"
                     StickyCell(
                         text     = symptomText,
                         width    = dataCellWidth,
@@ -1070,23 +1070,16 @@ private fun AnalysisDataTable(
                 }
                 if (uiState.showSymptoms) {
                     val event = uiState.healthEventsByDate[date]
-                    val allergens = event?.allergens.orEmpty()
-                    val symptoms  = event?.symptoms.orEmpty()
-                    val severity  = event?.symptomSeverity
-                    val items = mutableListOf<String>()
+                    val symptoms = event?.symptoms.orEmpty()
                     
-                    if (severity != null) {
-                        items.add("${AppStrings.get("oie.symptoms", lang)}: $severity/10")
-                    }
-                    items.addAll(allergens.distinctBy { it.name to it.severity }
-                        .map { "${it.name} (${it.severity}/5)" })
-                    items.addAll(symptoms)
+                    val icons = symptoms.map { s -> s.split(" ").first() }
+                    val iconText = if (icons.isEmpty()) "–" else icons.joinToString(" ")
                     
                     StickyCell(
-                        text = if (items.isEmpty()) "–" else items.joinToString("; "),
+                        text = iconText,
                         width = dataCellWidth * 1.5f,
-                        color = if (items.isNotEmpty()) MaterialTheme.colorScheme.tertiary else null,
-                        fontSize = cellFontSize,
+                        color = if (icons.isNotEmpty()) MaterialTheme.colorScheme.tertiary else null,
+                        fontSize = (cellFontSize.value * 1.3f).sp,
                         padding = cellPadding
                     )
                 }
