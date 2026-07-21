@@ -361,19 +361,28 @@ class AnalysisDataViewModel(
                 }
 
                 val shouldLoadLocalData = !isGuestMode && (showOwnData || activeTargetUid != null)
-                val ownMarkedDates: Set<String> = if (shouldLoadLocalData) try {
+                val symptomId = _monitoredSymptomId.value
+                
+                val showQuickMarks = symptomId == null || symptomId == -1L
+                val ownMarkedDates: Set<String> = if (shouldLoadLocalData && showQuickMarks) try {
                     dao.getMarkedDatesInRange(state.startDate, state.endDate, activeTargetUid).toSet()
                 } catch (_: Exception) {
                     emptySet()
                 } else emptySet()
-                val childMarkDates = externalSymptomMarks
-                    .filter { it.date in state.startDate..state.endDate }
-                    .map    { it.date }
-                    .toSet()
-                val ownRemoteMarkDates = ownRemoteSymptomMarks
-                    .filter { it.date in state.startDate..state.endDate }
-                    .map    { it.date }
-                    .toSet()
+                
+                val childMarkDates = if (showQuickMarks) {
+                    externalSymptomMarks
+                        .filter { it.date in state.startDate..state.endDate }
+                        .map    { it.date }
+                        .toSet()
+                } else emptySet()
+                
+                val ownRemoteMarkDates = if (showQuickMarks) {
+                    ownRemoteSymptomMarks
+                        .filter { it.date in state.startDate..state.endDate }
+                        .map    { it.date }
+                        .toSet()
+                } else emptySet()
                 val markedDates = ownMarkedDates + childMarkDates + ownRemoteMarkDates
 
                 val ownDiaryEntries: List<DiaryEntry> = if (shouldLoadLocalData) try {
@@ -381,14 +390,20 @@ class AnalysisDataViewModel(
                 } catch (_: Exception) {
                     emptyList()
                 } else emptyList()
+                
                 val childDiaryEntries = externalDiaryEntries
                     .filter { it.date in state.startDate..state.endDate }
+                
                 val diaryEntries = ownDiaryEntries + childDiaryEntries
-                val severityByDate: Map<String, Int> = diaryEntries
-                    .groupBy { it.date }
-                    .mapValues { (_, entries) -> entries.maxOf { it.overallSeverity } }
+                
+                val severityByDate: Map<String, Int> = if (symptomId == null) {
+                    diaryEntries.groupBy { it.date }.mapValues { (_, entries) -> entries.maxOf { it.overallSeverity } }
+                } else if (symptomId > 0) {
+                    val entriesWithSymptom = dao.getEntriesWithSymptomInRange(symptomId, state.startDate, state.endDate, activeTargetUid)
+                    entriesWithSymptom.groupBy { it.date }.mapValues { (_, entries) -> entries.maxOf { it.overallSeverity } }
+                } else emptyMap()
 
-                val localAllergensByDate: Map<String, List<AllergenEvent>> = if (shouldLoadLocalData) try {
+                val localAllergensByDate: Map<String, List<AllergenEvent>> = if (shouldLoadLocalData && (symptomId == null || symptomId == -1L)) try {
                     val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
                     dao.getAllergensInRange(state.startDate, state.endDate)
                         .mapNotNull { allergen ->
@@ -405,6 +420,7 @@ class AnalysisDataViewModel(
                     val diarySymptomsInRange = dao.getDiarySymptomsInRange(state.startDate, state.endDate, activeTargetUid)
                     val entryIdToDate   = ownDiaryEntries.associate { it.id to it.date }
                     diarySymptomsInRange
+                        .filter { symptomId == null || it.symptomId == symptomId }
                         .mapNotNull { ds ->
                             val date   = entryIdToDate[ds.diaryEntryId] ?: return@mapNotNull null
                             date to ds.symptomId

@@ -271,12 +271,20 @@ class OieViewModel(
         viewModelScope.launch {
             try {
                 val (startIso, endIso) = effectiveDateRange()
+                val symptomId = _monitoredSymptomId.value
                 
-                val localMarkedDates = dao.getMarkedDatesInRange(startIso, endIso, _activeTargetUid).toSet()
-                val externalMarkedDates = _externalSymptomMarks.value
-                    .filter { it.date in startIso..endIso }
-                    .map { it.date }
-                    .toSet()
+                val showQuickMarks = symptomId == null || symptomId == -1L
+                val localMarkedDates = if (showQuickMarks) {
+                    dao.getMarkedDatesInRange(startIso, endIso, _activeTargetUid).toSet()
+                } else emptySet()
+                
+                val externalMarkedDates = if (showQuickMarks) {
+                    _externalSymptomMarks.value
+                        .filter { it.date in startIso..endIso }
+                        .map { it.date }
+                        .toSet()
+                } else emptySet()
+                
                 _symptomMarkedDates.value = localMarkedDates + externalMarkedDates
 
                 val symptomRecords = dao.getAllSymptomsOnce().associateBy { it.id }
@@ -284,7 +292,13 @@ class OieViewModel(
                 val entries = dao.getEntriesInRange(startIso, endIso, _activeTargetUid)
                 val entryIdToDate = entries.associate { it.id to it.date }
                 
-                val symptomsMap = diarySymptoms
+                val filteredDiarySymptoms = when {
+                    symptomId == null -> diarySymptoms
+                    symptomId == -1L -> emptyList()
+                    else -> diarySymptoms.filter { it.symptomId == symptomId }
+                }
+
+                val symptomsMap = filteredDiarySymptoms
                     .mapNotNull { ds ->
                         val date = entryIdToDate[ds.diaryEntryId] ?: return@mapNotNull null
                         val record = symptomRecords[ds.symptomId] ?: return@mapNotNull null
