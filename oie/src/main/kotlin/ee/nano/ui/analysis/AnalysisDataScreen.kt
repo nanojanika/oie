@@ -1058,37 +1058,38 @@ private fun AnalysisDataTable(
                     }
                 if (uiState.showSymptoms) {
                     val isMarked = date in uiState.symptomMarkedDates
-                    val sev = uiState.symptomSeverityByDate[date]
-                    val symptomText = when {
-                        !isMarked   -> "–"
-                        sev != null -> "✕ ($sev/10)"
-                        else        -> "✕"
+                    val symptomText = if (isMarked) "✕" else "–"
+                    StickyCell(
+                        text     = symptomText,
+                        width    = dataCellWidth,
+                        color    = if (isMarked) Color(0xFFE53935) else null,
+                        isBold   = isMarked,
+                        fontSize = if (isMarked) (cellFontSize.value * 1.2f).sp else cellFontSize,
+                        padding  = cellPadding
+                    )
+                }
+                if (uiState.showSymptoms) {
+                    val event = uiState.healthEventsByDate[date]
+                    val allergens = event?.allergens.orEmpty()
+                    val symptoms  = event?.symptoms.orEmpty()
+                    val severity  = event?.symptomSeverity
+                    val items = mutableListOf<String>()
+                    
+                    if (severity != null) {
+                        items.add("${AppStrings.get("oie.symptoms", lang)}: $severity/10")
                     }
-                        StickyCell(
-                            text     = symptomText,
-                            width    = dataCellWidth,
-                            color    = if (isMarked) Color(0xFFE53935) else null,
-                            fontSize = cellFontSize,
-                            padding  = cellPadding
-                        )
-                    }
-                    if (uiState.showSymptoms) {
-                        val event = uiState.healthEventsByDate[date]
-                        val allergens = event?.allergens.orEmpty()
-                        val symptoms  = event?.symptoms.orEmpty()
-                        val items = mutableListOf<String>()
-                        items.addAll(allergens.distinctBy { it.name to it.severity }
-                            .map { "${it.name} (${it.severity}/5)" })
-                        items.addAll(symptoms)
-                        
-                        StickyCell(
-                            text = if (items.isEmpty()) "–" else items.joinToString("; "),
-                            width = dataCellWidth * 1.5f,
-                            color = if (items.isNotEmpty()) MaterialTheme.colorScheme.tertiary else null,
-                            fontSize = cellFontSize,
-                            padding = cellPadding
-                        )
-                    }
+                    items.addAll(allergens.distinctBy { it.name to it.severity }
+                        .map { "${it.name} (${it.severity}/5)" })
+                    items.addAll(symptoms)
+                    
+                    StickyCell(
+                        text = if (items.isEmpty()) "–" else items.joinToString("; "),
+                        width = dataCellWidth * 1.5f,
+                        color = if (items.isNotEmpty()) MaterialTheme.colorScheme.tertiary else null,
+                        fontSize = cellFontSize,
+                        padding = cellPadding
+                    )
+                }
                 }
             }
         } }

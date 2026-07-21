@@ -48,7 +48,8 @@ import androidx.compose.ui.unit.sp
 fun OieHistoryView(
     measurements:      List<OieMeasurement>,
     markedDates:       Set<String> = emptySet(),
-    medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
+    medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
+    symptomsByDate:    Map<String, List<String>> = emptyMap()
 ) {
     val lang = LocalAppLanguage.current
     val byDate = measurements
@@ -86,7 +87,8 @@ fun OieHistoryView(
                                 dateIso           = dateIso,
                                 readings          = readings,
                                 isMarked          = dateIso in markedDates,
-                                medicationPeriods = medicationPeriods
+                                medicationPeriods = medicationPeriods,
+                                symptoms          = symptomsByDate[dateIso] ?: emptyList()
                             )
                         }
                     }
@@ -99,7 +101,8 @@ fun OieHistoryView(
                     dateIso           = dateIso,
                     readings          = readings,
                     isMarked          = dateIso in markedDates,
-                    medicationPeriods = medicationPeriods
+                    medicationPeriods = medicationPeriods,
+                    symptoms          = symptomsByDate[dateIso] ?: emptyList()
                 )
             }
         }
@@ -114,7 +117,8 @@ private fun DayCard(
     dateIso:           String,
     readings:          List<OieMeasurement>,
     isMarked:          Boolean = false,
-    medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
+    medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
+    symptoms:          List<String> = emptyList()
 ) {
     val lang = LocalAppLanguage.current
     val displayDate   = DateUtils.formatDisplayDate(dateIso, lang)
@@ -159,6 +163,9 @@ private fun DayCard(
                     }
                     if (isMarked) {
                         SymptomXBadge()
+                    }
+                    if (symptoms.isNotEmpty()) {
+                        AllergySymptomsBadge(symptoms)
                     }
                     val activeMeds = medicationPeriods.filter { it.isActiveOnDate(dateIso) }
                     if (activeMeds.isNotEmpty()) {
@@ -287,10 +294,32 @@ private fun SymptomXBadge() {
     ) {
         Text(
             text     = "✕",
-            style    = MaterialTheme.typography.labelSmall,
+            style    = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.ExtraBold,
             color    = SymptomMarkColor,
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
+    }
+}
+
+@Composable
+private fun AllergySymptomsBadge(symptoms: List<String>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        symptoms.take(3).forEach { s ->
+            val icon = s.takeWhile { !it.isLetterOrDigit() && !it.isWhitespace() }.trim()
+            if (icon.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)
+                ) {
+                    Text(
+                        text = icon,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -299,7 +328,8 @@ private fun SymptomXBadge() {
 fun WeekOverviewCard(
     measurements:      List<OieMeasurement>,
     markedDates:       Set<String>   = emptySet(),
-    medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
+    medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
+    symptomsByDate:    Map<String, List<String>> = emptyMap()
 ) {
     val byDate = measurements
         .groupBy { it.measured.take(10) }
@@ -321,7 +351,8 @@ fun WeekOverviewCard(
                     dateIso           = dateIso,
                     readings          = readings,
                     isMarked          = dateIso in markedDates,
-                    medicationPeriods = medicationPeriods
+                    medicationPeriods = medicationPeriods,
+                    symptoms          = symptomsByDate[dateIso] ?: emptyList()
                 )
                 if (idx < byDate.size - 1) {
                     Box(
@@ -343,7 +374,8 @@ private fun WeekDayRow(
     dateIso:           String,
     readings:          List<OieMeasurement>,
     isMarked:          Boolean = false,
-    medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
+    medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
+    symptoms:          List<String> = emptyList()
 ) {
     val lang = LocalAppLanguage.current
     val displayDate   = DateUtils.formatDisplayDate(dateIso, lang)
@@ -380,6 +412,7 @@ private fun WeekDayRow(
                     )
                 }
                 if (isMarked) SymptomXBadge()
+                if (symptoms.isNotEmpty()) AllergySymptomsBadge(symptoms)
                 if (activeMeds.isNotEmpty()) MedicationDayBadge(activeMeds)
             }
             if (activeReadings.isNotEmpty()) {

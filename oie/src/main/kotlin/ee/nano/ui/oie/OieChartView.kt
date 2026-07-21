@@ -31,7 +31,7 @@ fun OieSparkline(
     markedDates:         Set<String>                = emptySet(),
     medicationPeriods:   List<MedicationPeriodDisplay> = emptyList(),
     useSeverityColoring: Boolean                    = true,
-    monitoredSymptom:    SymptomRecord?             = null,
+    symptomsByDate:      Map<String, List<String>>  = emptyMap(),
     modifier:            Modifier                   = Modifier
         .fillMaxWidth()
         .height(56.dp)
@@ -78,74 +78,86 @@ fun OieSparkline(
             }
         }
 
-        if (markedDates.isNotEmpty()) {
+        if (markedDates.isNotEmpty() || symptomsByDate.isNotEmpty()) {
             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
             dataPoints.forEachIndexed { i, dp ->
-                if (dp.date in markedDates) {
-                    val x = xOf(i)
+                val x = xOf(i)
+                val isMarked = dp.date in markedDates
+                val symptoms = symptomsByDate[dp.date] ?: emptyList()
+
+                if (isMarked || symptoms.isNotEmpty()) {
                     drawLine(
-                        color       = SymptomOverlayColor,
+                        color       = SymptomOverlayColor.copy(alpha = if (isMarked) 0.8f else 0.4f),
                         start       = Offset(x, 0f),
                         end         = Offset(x, h),
                         strokeWidth = 1.5.dp.toPx(),
                         pathEffect  = dashEffect
                     )
-                    if (monitoredSymptom != null) {
-                        drawContext.canvas.nativeCanvas.drawText(
-                            monitoredSymptom.icon,
-                            x,
-                            10.dp.toPx(),
-                            symptomPaint
-                        )
-                    } else {
-                        val xSize = 3.dp.toPx()
+
+                    symptoms.take(2).forEachIndexed { idx, s ->
+                        val icon = s.takeWhile { !it.isLetterOrDigit() && !it.isWhitespace() }.trim()
+                        if (icon.isNotEmpty()) {
+                            drawContext.canvas.nativeCanvas.drawText(
+                                icon,
+                                x,
+                                (10 + idx * 12).dp.toPx(),
+                                symptomPaint
+                            )
+                        }
+                    }
+
+                    if (isMarked) {
+                        val xSize = 4.dp.toPx()
                         val yTop  = 2.dp.toPx()
                         drawLine(
                             color       = SymptomOverlayColor,
                             start       = Offset(x - xSize, yTop),
                             end         = Offset(x + xSize, yTop + xSize * 2),
-                            strokeWidth = 1.5.dp.toPx()
+                            strokeWidth = 2.dp.toPx()
                         )
                         drawLine(
                             color       = SymptomOverlayColor,
                             start       = Offset(x + xSize, yTop),
                             end         = Offset(x - xSize, yTop + xSize * 2),
-                            strokeWidth = 1.5.dp.toPx()
+                            strokeWidth = 2.dp.toPx()
                         )
                     }
                 }
             }
         }
 
-        if (markedDates.isNotEmpty()) {
+        if (markedDates.isNotEmpty() || symptomsByDate.isNotEmpty()) {
             val dpDates = dataPoints.map { it.date }
             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
-            markedDates.forEach { md ->
-                if (md !in dpDates && dpDates.isNotEmpty()) {
-                    val first = dpDates.first()
-                    val last  = dpDates.last()
-                    if (md in first..last) {
-                        val leftIdx  = dpDates.indexOfLast  { it <= md }
-                        val rightIdx = dpDates.indexOfFirst { it >= md }
-                        if (leftIdx >= 0 && rightIdx >= 0 && leftIdx != rightIdx) {
-                            val daysLeft = daysBetween(dpDates[leftIdx], md)
-                            val daysSpan = daysBetween(dpDates[leftIdx], dpDates[rightIdx])
-                            val fraction = if (daysSpan > 0) daysLeft.toFloat() / daysSpan else 0.5f
-                            val x = xOf(leftIdx) + (xOf(rightIdx) - xOf(leftIdx)) * fraction
-                            drawLine(
-                                color       = SymptomOverlayColor,
-                                start       = Offset(x, 0f),
-                                end         = Offset(x, h),
-                                strokeWidth = 1.5.dp.toPx(),
-                                pathEffect  = dashEffect
-                            )
-                            if (monitoredSymptom != null) {
-                                drawContext.canvas.nativeCanvas.drawText(
-                                    monitoredSymptom.icon,
-                                    x,
-                                    10.dp.toPx(),
-                                    symptomPaint
-                                )
+            val allAffectedDates = (markedDates + symptomsByDate.keys).filter { it !in dpDates && dpDates.isNotEmpty() }
+            
+            allAffectedDates.forEach { md ->
+                val first = dpDates.first()
+                val last  = dpDates.last()
+                if (md in first..last) {
+                    val leftIdx  = dpDates.indexOfLast  { it <= md }
+                    val rightIdx = dpDates.indexOfFirst { it >= md }
+                    if (leftIdx >= 0 && rightIdx >= 0 && leftIdx != rightIdx) {
+                        val daysLeft = daysBetween(dpDates[leftIdx], md)
+                        val daysSpan = daysBetween(dpDates[leftIdx], dpDates[rightIdx])
+                        val fraction = if (daysSpan > 0) daysLeft.toFloat() / daysSpan else 0.5f
+                        val x = xOf(leftIdx) + (xOf(rightIdx) - xOf(leftIdx)) * fraction
+                        
+                        val isMarked = md in markedDates
+                        val symptoms = symptomsByDate[md] ?: emptyList()
+
+                        drawLine(
+                            color       = SymptomOverlayColor.copy(alpha = if (isMarked) 0.8f else 0.4f),
+                            start       = Offset(x, 0f),
+                            end         = Offset(x, h),
+                            strokeWidth = 1.5.dp.toPx(),
+                            pathEffect  = dashEffect
+                        )
+                        
+                        symptoms.take(1).forEach { s ->
+                            val icon = s.takeWhile { !it.isLetterOrDigit() && !it.isWhitespace() }.trim()
+                            if (icon.isNotEmpty()) {
+                                drawContext.canvas.nativeCanvas.drawText(icon, x, 10.dp.toPx(), symptomPaint)
                             }
                         }
                     }

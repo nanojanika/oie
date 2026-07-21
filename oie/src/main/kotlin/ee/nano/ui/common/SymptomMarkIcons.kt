@@ -14,13 +14,13 @@ import ee.nano.util.LocalAppLanguage
 @Composable
 fun SymptomMarkX(
     modifier: Modifier = Modifier,
-    fontSize: TextUnit = MaterialTheme.typography.labelMedium.fontSize
+    fontSize: TextUnit = MaterialTheme.typography.titleMedium.fontSize
 ) {
     Text(
         text       = "✕",
-        style      = MaterialTheme.typography.labelMedium,
+        style      = MaterialTheme.typography.titleMedium,
         color      = SymptomMarkColor,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.ExtraBold,
         fontSize   = fontSize,
         modifier   = modifier
     )
