@@ -122,8 +122,8 @@ fun AnalysisDataContent(
     val lang = LocalAppLanguage.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isTablet = rememberIsActualTablet()
-    val monitoredSymptomId by viewModel.monitoredSymptomId.collectAsState()
-    val allSymptoms        by viewModel.allSymptoms.collectAsState()
+    val monitoredSymptomIds by viewModel.monitoredSymptomIds.collectAsState()
+    val allSymptoms         by viewModel.allSymptoms.collectAsState()
     val selectedContext    by syncViewModel?.selectedContext?.collectAsState()
         ?: remember { mutableStateOf(null) }
     val activeProfile      by syncViewModel?.activeProfile?.collectAsState()
@@ -293,9 +293,13 @@ fun AnalysisDataContent(
 
                 if (uiState.showSymptoms) {
                     MonitoredSymptomSelector(
-                        monitoredSymptomId = monitoredSymptomId,
+                        monitoredSymptomIds = monitoredSymptomIds,
                         allSymptoms = allSymptoms,
-                        onSymptomSelected = { symptomId -> viewModel.setMonitoredSymptom(symptomId) },
+                        onToggleSymptom = { symptomId -> 
+                            val next = if (symptomId in monitoredSymptomIds) monitoredSymptomIds - symptomId else monitoredSymptomIds + symptomId
+                            viewModel.setMonitoredSymptomIds(next)
+                        },
+                        onClearAll = { viewModel.setMonitoredSymptomIds(emptySet()) },
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }

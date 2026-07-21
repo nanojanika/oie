@@ -1,10 +1,14 @@
 package ee.nano.ui.common
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.theme.SymptomMarkColor
@@ -27,20 +31,69 @@ fun SymptomMarkX(
 }
 
 @Composable
-fun DynamicSymptomMarkIcon(
-    symptom: SymptomRecord?,
+fun SymptomMarkAll(
     modifier: Modifier = Modifier,
-    fontSize: TextUnit = MaterialTheme.typography.labelMedium.fontSize
+    fontSize: TextUnit = MaterialTheme.typography.titleMedium.fontSize
 ) {
-    if (symptom == null) {
-        SymptomMarkX(modifier = modifier, fontSize = fontSize)
-    } else {
-        Text(
-            text     = symptom.icon,
-            style    = MaterialTheme.typography.labelMedium,
-            fontSize = fontSize,
-            modifier = modifier
-        )
+    Text(
+        text       = "🔘",
+        style      = MaterialTheme.typography.titleMedium,
+        fontSize   = fontSize,
+        modifier   = modifier
+    )
+}
+
+@Composable
+fun DynamicSymptomMarkIcon(
+    symptoms: Set<Long>?,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = MaterialTheme.typography.labelMedium.fontSize,
+    allSymptoms: List<SymptomRecord> = emptyList()
+) {
+    when {
+        symptoms == null || symptoms.isEmpty() -> {
+            SymptomMarkAll(modifier = modifier, fontSize = fontSize)
+        }
+        symptoms.size == 1 && symptoms.contains(-1L) -> {
+            SymptomMarkX(modifier = modifier, fontSize = fontSize)
+        }
+        symptoms.size == 1 -> {
+            val sId = symptoms.first()
+            val symptom = allSymptoms.find { it.id == sId }
+            if (symptom != null) {
+                Text(
+                    text     = symptom.icon,
+                    style    = MaterialTheme.typography.labelMedium,
+                    fontSize = fontSize,
+                    modifier = modifier
+                )
+            } else {
+                SymptomMarkX(modifier = modifier, fontSize = fontSize)
+            }
+        }
+        else -> {
+            val firstId = symptoms.find { it > 0 }
+            val firstSymptom = firstId?.let { id -> allSymptoms.find { it.id == id } }
+            if (firstSymptom != null) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(
+                        text     = firstSymptom.icon,
+                        style    = MaterialTheme.typography.labelMedium,
+                        fontSize = fontSize,
+                        modifier = modifier
+                    )
+                    Text(
+                        text = "+${symptoms.size - 1}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = (fontSize.value * 0.8f).sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 2.dp)
+                    )
+                }
+            } else {
+                 SymptomMarkAll(modifier = modifier, fontSize = fontSize)
+            }
+        }
     }
 }
 

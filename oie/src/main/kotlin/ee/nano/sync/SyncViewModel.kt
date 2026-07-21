@@ -74,7 +74,7 @@ class SyncViewModel(
             dateRange = DateRange(),
             dateRangePreset = DateRangePreset.DAYS_30,
             useCustomRange = false,
-            monitoredSymptomId = profileStore.getMonitoredSymptomId(),
+            monitoredSymptomIds = profileStore.getMonitoredSymptomIds(),
             forecastDateRange = DateRange.of(DateUtils.today(), DateUtils.daysAhead(FORECAST_HORIZON_DAYS - 1))
         )
     )
@@ -176,8 +176,8 @@ class SyncViewModel(
     val allSymptoms: StateFlow<List<SymptomRecord>> = dao.getAllSymptoms()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val _monitoredSymptomId = MutableStateFlow<Long?>(profileStore.getMonitoredSymptomId())
-    val monitoredSymptomId: StateFlow<Long?> = _monitoredSymptomId
+    private val _monitoredSymptomIds = MutableStateFlow<Set<Long>>(profileStore.getMonitoredSymptomIds())
+    val monitoredSymptomIds: StateFlow<Set<Long>> = _monitoredSymptomIds
 
     private val _forecastTrendMarkedDates = MutableStateFlow<Set<String>>(emptySet())
     val forecastTrendMarkedDates: StateFlow<Set<String>> = _forecastTrendMarkedDates.asStateFlow()
@@ -187,10 +187,19 @@ class SyncViewModel(
 
     private var forecastMarkOverlayRange: Pair<String, String>? = null
 
-    fun setMonitoredSymptom(id: Long?) {
-        _monitoredSymptomId.value = id
-        profileStore.setMonitoredSymptomId(id)
-        _selectedContext.value = _selectedContext.value.copy(monitoredSymptomId = id)
+    fun toggleMonitoredSymptom(id: Long) {
+        val current = _monitoredSymptomIds.value
+        val next = if (id in current) current - id else current + id
+        _monitoredSymptomIds.value = next
+        profileStore.setMonitoredSymptomIds(next)
+        _selectedContext.value = _selectedContext.value.copy(monitoredSymptomIds = next)
+        forecastMarkOverlayRange?.let { (start, end) -> loadForecastMarkOverlays(start, end) }
+    }
+
+    fun clearMonitoredSymptoms() {
+        _monitoredSymptomIds.value = emptySet()
+        profileStore.setMonitoredSymptomIds(emptySet())
+        _selectedContext.value = _selectedContext.value.copy(monitoredSymptomIds = emptySet())
         forecastMarkOverlayRange?.let { (start, end) -> loadForecastMarkOverlays(start, end) }
     }
 
@@ -209,7 +218,7 @@ class SyncViewModel(
 
         viewModelScope.launch {
             try {
-                val symptomId = _monitoredSymptomId.value
+                val symptomIds = _monitoredSymptomIds.value
                 val activePerson = _selectedContext.value.activePerson
                 
                 val trendDates: Set<String>
@@ -219,25 +228,32 @@ class SyncViewModel(
                     is PersonTarget.LinkedChild -> {
                         val uid = activePerson.uid
                         trendDates = when {
-                            symptomId == null -> {
+                            symptomIds.isEmpty() -> {
                                 val smDates = childrenSymptomMarks.value[uid]
                                     ?.filter { it.date in start..end }?.map { it.date }?.toSet() ?: emptySet()
                                 val deDates = childrenDiaryEntries.value[uid]
                                     ?.filter { it.date in start..end }?.map { it.date }?.toSet() ?: emptySet()
                                 smDates + deDates
                             }
-                            symptomId == -1L -> {
-                                childrenSymptomMarks.value[uid]
-                                    ?.filter { it.date in start..end }?.map { it.date }?.toSet() ?: emptySet()
-                            }
                             else -> {
-                                childrenDiaryDetails.value[uid]
-                                    ?.filter { it.entry.date in start..end && it.symptoms.any { s -> s.symptomId == symptomId } }
-                                    ?.map { it.entry.date }?.toSet() ?: emptySet()
+                                val smDates = if (-1L in symptomIds) {
+                                    childrenSymptomMarks.value[uid]
+                                        ?.filter { it.date in start..end }?.map { it.date }?.toSet() ?: emptySet()
+                                } else emptySet()
+                                
+                                val specificIds = symptomIds.filter { it > 0 }
+                                val deDates = if (specificIds.isNotEmpty()) {
+                                    childrenDiaryDetails.value[uid]
+                                        ?.filter { detail ->
+                                            detail.entry.date in start..end && detail.symptoms.any { s -> s.symptomId in specificIds }
+                                        }
+                                        ?.map { it.entry.date }?.toSet() ?: emptySet()
+                                } else emptySet()
+                                smDates + deDates
                             }
                         }
                         
-                        val qmIcons = if (symptomId == null || symptomId == -1L) {
+                        val qmIcons = if (symptomIds.isEmpty() || -1L in symptomIds) {
                             childrenQuickMarks.value[uid]
                                 ?.filter { it.date in start..end }
                                 ?.groupBy({ it.date }, { it.icon }) ?: emptyMap()
@@ -245,11 +261,11 @@ class SyncViewModel(
 
                         val deIcons = childrenDiaryDetails.value[uid]
                             ?.filter { detail ->
-                                detail.entry.date in start..end && (symptomId == null || detail.symptoms.any { it.symptomId == symptomId })
+                                detail.entry.date in start..end && (symptomIds.isEmpty() || detail.symptoms.any { it.symptomId in symptomIds })
                             }
                             ?.flatMap { detail -> 
                                 val icons = detail.symptoms
-                                    .filter { symptomId == null || it.symptomId == symptomId }
+                                    .filter { symptomIds.isEmpty() || it.symptomId in symptomIds }
                                     .mapNotNull { s -> allSymptoms.value.find { it.id == s.symptomId }?.icon }
                                 icons.map { detail.entry.date to it }
                             }
@@ -258,7 +274,7 @@ class SyncViewModel(
                     }
                     is PersonTarget.ManagedDependent -> {
                         val depId = activePerson.id
-                        trendDates = if (symptomId == null || symptomId == -1L) {
+                        trendDates = if (symptomIds.isEmpty() || -1L in symptomIds) {
                             dependentSymptomMarks.value[depId]
                                 ?.filter { it.date in start..end }?.map { it.date }?.toSet() ?: emptySet()
                         } else emptySet()
@@ -270,22 +286,29 @@ class SyncViewModel(
                         
                         if (isGuest || hasParents) {
                             trendDates = when {
-                                symptomId == null -> {
+                                symptomIds.isEmpty() -> {
                                     val smDates = remoteOwnSymptomMarks.value.filter { it.date in start..end }.map { it.date }.toSet()
                                     val deDates = remoteOwnDiaryEntries.value.filter { it.date in start..end }.map { it.date }.toSet()
                                     smDates + deDates
                                 }
-                                symptomId == -1L -> {
-                                    remoteOwnSymptomMarks.value.filter { it.date in start..end }.map { it.date }.toSet()
-                                }
                                 else -> {
-                                    remoteOwnDiaryDetails.value
-                                        .filter { it.entry.date in start..end && it.symptoms.any { s -> s.symptomId == symptomId } }
-                                        .map { it.entry.date }.toSet()
+                                    val smDates = if (-1L in symptomIds) {
+                                        remoteOwnSymptomMarks.value.filter { it.date in start..end }.map { it.date }.toSet()
+                                    } else emptySet()
+                                    
+                                    val specificIds = symptomIds.filter { it > 0 }
+                                    val deDates = if (specificIds.isNotEmpty()) {
+                                        remoteOwnDiaryDetails.value
+                                            .filter { detail ->
+                                                detail.entry.date in start..end && detail.symptoms.any { s -> s.symptomId in specificIds }
+                                            }
+                                            .map { it.entry.date }.toSet()
+                                    } else emptySet()
+                                    smDates + deDates
                                 }
                             }
                             
-                            val qmIcons = if (symptomId == null || symptomId == -1L) {
+                            val qmIcons = if (symptomIds.isEmpty() || -1L in symptomIds) {
                                 remoteOwnQuickMarks.value
                                     .filter { it.date in start..end }
                                     .groupBy({ it.date }, { it.icon })
@@ -293,11 +316,11 @@ class SyncViewModel(
 
                             val deIcons = remoteOwnDiaryDetails.value
                                 .filter { detail ->
-                                    detail.entry.date in start..end && (symptomId == null || detail.symptoms.any { it.symptomId == symptomId })
+                                    detail.entry.date in start..end && (symptomIds.isEmpty() || detail.symptoms.any { it.symptomId in symptomIds })
                                 }
                                 .flatMap { detail ->
                                     val icons = detail.symptoms
-                                        .filter { symptomId == null || it.symptomId == symptomId }
+                                        .filter { symptomIds.isEmpty() || it.symptomId in symptomIds }
                                         .mapNotNull { s -> allSymptoms.value.find { it.id == s.symptomId }?.icon }
                                     icons.map { detail.entry.date to it }
                                 }
@@ -305,23 +328,29 @@ class SyncViewModel(
                             mergedIcons = mergeIconMaps(deIcons, qmIcons)
                         } else {
                             trendDates = when {
-                                symptomId == null -> {
-                                    dao.getMarkedDatesInRange(start, end, null).toSet()
-                                }
-                                symptomId == -1L -> {
+                                symptomIds.isEmpty() -> {
                                     dao.getMarkedDatesInRange(start, end, null).toSet()
                                 }
                                 else -> {
-                                    dao.getDatesWithSymptomInRange(symptomId!!, start, end, null).toSet()
+                                    val smDates = if (-1L in symptomIds) {
+                                        dao.getMarkedDatesInRange(start, end, null).toSet()
+                                    } else emptySet()
+                                    
+                                    val specificIds = symptomIds.filter { it > 0 }
+                                    val deDates = if (specificIds.isNotEmpty()) {
+                                        dao.getDatesWithSymptomsInRange(specificIds, start, end, null).toSet()
+                                    } else emptySet()
+                                    
+                                    smDates + deDates
                                 }
                             }
 
                             val entriesById = dao.getEntriesInRange(start, end, null).associateBy { it.id }
                             val symptomsById = dao.getAllSymptomsOnce().associateBy { it.id }
 
-                            val symptomIconsByDate = if (symptomId == null || symptomId > 0) {
+                            val symptomIconsByDate = if (symptomIds.isEmpty() || symptomIds.any { it > 0 }) {
                                 dao.getDiarySymptomsInRange(start, end, null)
-                                    .filter { symptomId == null || it.symptomId == symptomId }
+                                    .filter { symptomIds.isEmpty() || it.symptomId in symptomIds }
                                     .mapNotNull { symptom ->
                                         val date = entriesById[symptom.diaryEntryId]?.date ?: return@mapNotNull null
                                         val icon = symptomsById[symptom.symptomId]?.icon ?: return@mapNotNull null
@@ -331,7 +360,7 @@ class SyncViewModel(
                                     .mapValues { (_, icons) -> icons.distinct() }
                             } else emptyMap()
 
-                            val quickMarkIconsByDate = if (symptomId == null || symptomId == -1L) {
+                            val quickMarkIconsByDate = if (symptomIds.isEmpty() || -1L in symptomIds) {
                                 dao.getQuickMarksInRange(start, end, null)
                                     .groupBy { it.date }
                                     .mapValues { (_, marks) -> marks.map { it.icon }.distinct() }

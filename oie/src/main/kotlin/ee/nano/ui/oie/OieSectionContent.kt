@@ -152,8 +152,8 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
         viewModel.setActiveTargetUid(uid)
     }
 
-    LaunchedEffect(selectedContext.monitoredSymptomId) {
-        viewModel.setMonitoredSymptom(selectedContext.monitoredSymptomId)
+    LaunchedEffect(selectedContext.monitoredSymptomIds) {
+        viewModel.setMonitoredSymptomIds(selectedContext.monitoredSymptomIds)
     }
 
     LaunchedEffect(selectedContext.dateRange, selectedContext.useCustomRange, selectedContext.dateRangePreset) {
@@ -242,11 +242,12 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
 
             if (showSymptoms) {
                 val allSymptoms by syncViewModel.allSymptoms.collectAsState()
-                val monitoredSymptomId by syncViewModel.monitoredSymptomId.collectAsState()
+                val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsState()
                 MonitoredSymptomSelector(
-                    monitoredSymptomId = monitoredSymptomId,
+                    monitoredSymptomIds = monitoredSymptomIds,
                     allSymptoms = allSymptoms,
-                    onSymptomSelected = { symptomId -> syncViewModel.setMonitoredSymptom(symptomId) },
+                    onToggleSymptom = { symptomId -> syncViewModel.toggleMonitoredSymptom(symptomId) },
+                    onClearAll = { syncViewModel.clearMonitoredSymptoms() },
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
@@ -275,14 +276,14 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                 is OieUiState.Success -> when (activeTab) {
                     ActiveTab.CURRENT -> {
                         val allSymptoms by syncViewModel.allSymptoms.collectAsState()
-                        val monitoredSymptomId by syncViewModel.monitoredSymptomId.collectAsState()
-                        val monitoredSymptom = allSymptoms.find { it.id == monitoredSymptomId }
+                        val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsState()
                         CurrentTab(
                             state             = state,
                             selectedPreset    = selectedPreset,
                             markedDates       = symptomMarkedDates,
                             medicationPeriods = if (showMedications) medicationPeriods else emptyList(),
-                            monitoredSymptom  = monitoredSymptom,
+                            monitoredSymptomIds = monitoredSymptomIds,
+                            allSymptoms       = allSymptoms,
                             symptomsByDate    = symptomsByDate,
                             station           = selectedStation,
                             useCustomRange    = useCustomRange,
@@ -308,7 +309,8 @@ fun CurrentTab(
     selectedPreset:    DateRangePreset,
     markedDates:       Set<String>   = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
-    monitoredSymptom:  ee.nano.domain.model.SymptomRecord? = null,
+    monitoredSymptomIds: Set<Long> = emptySet(),
+    allSymptoms:       List<ee.nano.domain.model.SymptomRecord> = emptyList(),
     symptomsByDate:    Map<String, List<String>> = emptyMap(),
     station:           OieStation = OieStation.DEFAULT,
     useCustomRange:    Boolean = false,

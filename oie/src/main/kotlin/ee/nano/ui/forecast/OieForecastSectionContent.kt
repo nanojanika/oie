@@ -88,10 +88,10 @@ fun OieForecastSectionContent(
     val activeTab by viewModel.activeTab.collectAsState()
     val selectedContext by syncViewModel.selectedContext.collectAsState()
     val allSymptoms by syncViewModel.allSymptoms.collectAsState()
-    val monitoredSymptomId by syncViewModel.monitoredSymptomId.collectAsState()
+    val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsState()
     val forecastTrendMarkedDates by syncViewModel.forecastTrendMarkedDates.collectAsState()
     val forecastMarkIconsByDate by syncViewModel.forecastMarkIconsByDate.collectAsState()
-    val monitoredSymptom = allSymptoms.find { it.id == monitoredSymptomId }
+    val monitoredSymptom = if (monitoredSymptomIds.size == 1) allSymptoms.find { it.id == monitoredSymptomIds.first() } else null
 
     val isLandscape = rememberIsLandscape()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -105,7 +105,7 @@ fun OieForecastSectionContent(
         viewModel.selectLocation(OieForecastLocation.fromStation(selectedContext.station))
     }
 
-    LaunchedEffect(state, monitoredSymptomId) {
+    LaunchedEffect(state, monitoredSymptomIds) {
         val content = state as? OieForecastUiState.Content
         val dates = content?.selectableDays?.map { it.date }.orEmpty()
         syncViewModel.loadForecastMarkOverlays(dates.firstOrNull(), dates.lastOrNull())

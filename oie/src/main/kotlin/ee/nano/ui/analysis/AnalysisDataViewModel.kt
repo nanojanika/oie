@@ -230,12 +230,12 @@ class AnalysisDataViewModel(
         }
     }
 
-    private val _monitoredSymptomId = MutableStateFlow<Long?>(null)
-    val monitoredSymptomId: StateFlow<Long?> = _monitoredSymptomId.asStateFlow()
+    private val _monitoredSymptomIds = MutableStateFlow<Set<Long>>(emptySet())
+    val monitoredSymptomIds: StateFlow<Set<Long>> = _monitoredSymptomIds.asStateFlow()
 
-    fun setMonitoredSymptom(id: Long?) {
-        if (_monitoredSymptomId.value == id) return
-        _monitoredSymptomId.value = id
+    fun setMonitoredSymptomIds(ids: Set<Long>) {
+        if (_monitoredSymptomIds.value == ids) return
+        _monitoredSymptomIds.value = ids
         fetchData()
     }
 
@@ -361,9 +361,9 @@ class AnalysisDataViewModel(
                 }
 
                 val shouldLoadLocalData = !isGuestMode && (showOwnData || activeTargetUid != null)
-                val symptomId = _monitoredSymptomId.value
+                val symptomIds = _monitoredSymptomIds.value
                 
-                val showQuickMarks = symptomId == null || symptomId == -1L
+                val showQuickMarks = symptomIds.isEmpty() || -1L in symptomIds
                 val ownMarkedDates: Set<String> = if (shouldLoadLocalData && showQuickMarks) try {
                     dao.getMarkedDatesInRange(state.startDate, state.endDate, activeTargetUid).toSet()
                 } catch (_: Exception) {
@@ -396,14 +396,17 @@ class AnalysisDataViewModel(
                 
                 val diaryEntries = ownDiaryEntries + childDiaryEntries
                 
-                val severityByDate: Map<String, Int> = if (symptomId == null) {
+                val specificIds = symptomIds.filter { it > 0 }
+                val severityByDate: Map<String, Int> = if (symptomIds.isEmpty()) {
                     diaryEntries.groupBy { it.date }.mapValues { (_, entries) -> entries.maxOf { it.overallSeverity } }
-                } else if (symptomId > 0) {
-                    val entriesWithSymptom = dao.getEntriesWithSymptomInRange(symptomId, state.startDate, state.endDate, activeTargetUid)
-                    entriesWithSymptom.groupBy { it.date }.mapValues { (_, entries) -> entries.maxOf { it.overallSeverity } }
+                } else if (specificIds.isNotEmpty()) {
+                    val entriesWithSymptoms = try {
+                        dao.getEntriesWithSymptomsInRange(specificIds, state.startDate, state.endDate, activeTargetUid)
+                    } catch (_: Exception) { emptyList() }
+                    entriesWithSymptoms.groupBy { it.date }.mapValues { (_, entries) -> entries.maxOf { it.overallSeverity } }
                 } else emptyMap()
 
-                val localAllergensByDate: Map<String, List<AllergenEvent>> = if (shouldLoadLocalData && (symptomId == null || symptomId == -1L)) try {
+                val localAllergensByDate: Map<String, List<AllergenEvent>> = if (shouldLoadLocalData && (symptomIds.isEmpty() || -1L in symptomIds)) try {
                     val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
                     dao.getAllergensInRange(state.startDate, state.endDate)
                         .mapNotNull { allergen ->
@@ -420,7 +423,7 @@ class AnalysisDataViewModel(
                     val diarySymptomsInRange = dao.getDiarySymptomsInRange(state.startDate, state.endDate, activeTargetUid)
                     val entryIdToDate   = ownDiaryEntries.associate { it.id to it.date }
                     diarySymptomsInRange
-                        .filter { symptomId == null || it.symptomId == symptomId }
+                        .filter { symptomIds.isEmpty() || it.symptomId in symptomIds }
                         .mapNotNull { ds ->
                             val date   = entryIdToDate[ds.diaryEntryId] ?: return@mapNotNull null
                             date to ds.symptomId
@@ -524,6 +527,8 @@ class AnalysisDataViewModel(
     ): ExportCsvUseCase.Input {
         val enesetunneMarks = state.symptomMarkedDates
 
+        val activeSymptomIds = _monitoredSymptomIds.value
+
         val symptomsByDate: Map<String, List<String>> = try {
             val symptomRecords  = dao.getAllSymptomsOnce().associateBy { it.id }
             val shouldLoadLocal = !isGuestMode && (showOwnData || activeTargetUid != null)
@@ -537,9 +542,12 @@ class AnalysisDataViewModel(
             
             val allSymptomIdsByDate = mergeSymptomIdsByDate(
                 diarySymptomsInRange.mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { it to ds.symptomId } }
+                    .filter { activeSymptomIds.isEmpty() || it.second in activeSymptomIds }
                     .groupBy({ it.first }, { it.second }),
-                externalSymptomIdsByDate.filterKeys { it in state.startDate..state.endDate },
+                externalSymptomIdsByDate.filterKeys { it in state.startDate..state.endDate }
+                    .mapValues { (_, ids) -> ids.filter { activeSymptomIds.isEmpty() || it in activeSymptomIds } },
                 ownRemoteSymptomIdsByDate.filterKeys { it in state.startDate..state.endDate }
+                    .mapValues { (_, ids) -> ids.filter { activeSymptomIds.isEmpty() || it in activeSymptomIds } }
             )
             
             allSymptomIdsByDate.mapValues { (_, ids) ->
