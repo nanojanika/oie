@@ -114,9 +114,30 @@ class CorrelationViewModel(
             _uiState.value = CorrelationUiState.Loading
             try {
                 val preset   = _selectedPreset.value
-                val range    = preset.toRange()
                 val station  = profileStore.getSelectedStation()
-                val (startIso, endIso) = rangeToIso(range)
+
+                val bufferedRange = preset.toRange(extraDays = 14)
+                val oieDataRaw = try { repo.getOieData(bufferedRange, station) } catch (_: Exception) { emptyList() }
+
+                val lastMeasuredIso = oieDataRaw
+                    .filter {
+                        val value = it.value.trim()
+                        value.isNotBlank() && value != "0" && value != "Ei tuvastatud"
+                    }
+                    .maxOfOrNull { it.measured.take(10) }
+
+                val (startIso, endIso) = when {
+                    lastMeasuredIso != null -> {
+                        val end = lastMeasuredIso
+                        val start = DateUtils.addDays(end, -(preset.days - 1))
+                        start to end
+                    }
+                    else -> {
+                        DateUtils.daysAgo(preset.days - 1) to DateUtils.today()
+                    }
+                }
+
+                val oieData = oieDataRaw.filter { it.measured.take(10) in startIso..endIso }
 
                 val ownEntries = if (showOwnData || activeTargetUid != null) dao.getEntriesInRange(startIso, endIso, activeTargetUid) else emptyList()
 
@@ -146,7 +167,6 @@ class CorrelationViewModel(
                 val symptoms      = dao.getAllSymptomsOnce()
                 val diarySymptoms = dao.getDiarySymptomsInRange(startIso, endIso, activeTargetUid)
                 val allergens     = dao.getAllergensInRange(startIso, endIso)
-                val oieData    = try { repo.getOieData(range, station) } catch (_: Exception) { emptyList() }
 
                 val localMedicationEntries = if (showOwnData || activeTargetUid != null) try {
                     dao.getMedicationEntriesInRange(startIso, endIso, activeTargetUid)

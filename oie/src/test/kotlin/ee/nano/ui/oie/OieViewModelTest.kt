@@ -89,6 +89,33 @@ class OieViewModelTest {
         assertEquals(day3, state.lastMeasuredDate)
     }
 
+    @Test
+    fun `fetchOieData snaps to last measured date for 7 days preset`() = runTest {
+        val today = DateUtils.today()
+        val lastMeasured = DateUtils.addDays(today, -5)
+        
+        val rawData = (0..20).map { offset ->
+            val date = DateUtils.addDays(today, -offset)
+            val value = if (date <= lastMeasured) "10" else "Ei tuvastatud"
+            OieMeasurement(measured = "${date} 01:00:00", value = value, station = 23, indicator = 44)
+        }
+        
+        val repository = FakeOieRepository(rawData)
+        val viewModel = OieViewModel(repository, FakeDiaryDao(), FakeUserProfileRepository())
+        
+        viewModel.selectPreset(ee.nano.domain.enum.DateRangePreset.DAYS_7)
+        advanceUntilIdle()
+        
+        val state = viewModel.uiState.value as OieUiState.Success
+        
+        assertEquals(7, state.measurements.size)
+        assertEquals(lastMeasured, state.measurements.maxOf { it.measured.take(10) })
+        
+        val expectedStart = DateUtils.addDays(lastMeasured, -6)
+        assertEquals(expectedStart, state.measurements.minOf { it.measured.take(10) })
+        assertEquals(lastMeasured, state.lastMeasuredDate)
+    }
+
     private class FakeOieRepository(var data: List<OieMeasurement>) : IOieRepository {
         override suspend fun getOieData(range: String, station: OieStation) = data
         override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) = data
