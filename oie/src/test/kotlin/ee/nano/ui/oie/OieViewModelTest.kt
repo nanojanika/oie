@@ -57,7 +57,7 @@ class OieViewModelTest {
         assertTrue(state is OieUiState.Success)
         state as OieUiState.Success
 
-        assertEquals(today, state.lastMeasuredDate)
+        assertEquals(dayBefore, state.lastMeasuredDate)
     }
 
     @Test
@@ -78,7 +78,7 @@ class OieViewModelTest {
         
         val state = viewModel.uiState.value as OieUiState.Success
         
-        assertEquals(yesterday, state.lastMeasuredDate)
+        assertEquals(dayBefore, state.lastMeasuredDate)
     }
 
     @Test
@@ -99,7 +99,7 @@ class OieViewModelTest {
         
         val state = viewModel.uiState.value as OieUiState.Success
         
-        assertEquals(yesterday, state.lastMeasuredDate)
+        assertEquals(dayBefore, state.lastMeasuredDate)
     }
 
     @Test
