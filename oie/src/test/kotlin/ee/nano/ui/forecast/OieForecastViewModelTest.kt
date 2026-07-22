@@ -194,11 +194,11 @@ class OieForecastViewModelTest {
     }
 
     @Test
-    fun `selectable days include three past days but exclude older days`() = runBlocking {
+    fun `selectable days include eight past days but exclude older days`() = runBlocking {
         val today = DateUtils.today()
         val yesterday = DateUtils.addDays(today, -1)
-        val threeDaysAgo = DateUtils.addDays(today, -3)
-        val fourDaysAgo = DateUtils.addDays(today, -4)
+        val eightDaysAgo = DateUtils.addDays(today, -8)
+        val nineDaysAgo = DateUtils.addDays(today, -9)
         val tomorrow = DateUtils.addDays(today, 1)
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(
@@ -206,8 +206,8 @@ class OieForecastViewModelTest {
                     days = listOf(
                         forecastDay(tomorrow),
                         forecastDay(yesterday),
-                        forecastDay(threeDaysAgo),
-                        forecastDay(fourDaysAgo),
+                        forecastDay(eightDaysAgo),
+                        forecastDay(nineDaysAgo),
                         forecastDay(today)
                     )
                 )
@@ -220,9 +220,9 @@ class OieForecastViewModelTest {
         val state = viewModel.uiState.value as OieForecastUiState.Content
         val dates = state.selectableDays.map { it.date }
         assertTrue("Yesterday should be included", yesterday in dates)
-        assertTrue("Three days ago should be included", threeDaysAgo in dates)
-        assertTrue("Four days ago should be excluded", fourDaysAgo !in dates)
-        assertEquals(listOf(threeDaysAgo, yesterday, today, tomorrow), dates)
+        assertTrue("Eight days ago should be included", eightDaysAgo in dates)
+        assertTrue("Nine days ago should be excluded", nineDaysAgo !in dates)
+        assertEquals(listOf(eightDaysAgo, yesterday, today, tomorrow), dates)
     }
 
     @Test

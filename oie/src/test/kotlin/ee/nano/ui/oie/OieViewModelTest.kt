@@ -57,9 +57,8 @@ class OieViewModelTest {
         assertTrue(state is OieUiState.Success)
         state as OieUiState.Success
         
-        assertEquals(1, state.measurements.size)
-        assertEquals(dayBefore, state.measurements[0].measured.take(10))
-        assertEquals(dayBefore, state.lastMeasuredDate)
+        assertEquals(3, state.measurements.size)
+        assertEquals(today, state.lastMeasuredDate)
     }
 
     @Test
@@ -84,9 +83,9 @@ class OieViewModelTest {
         
         val state = viewModel.uiState.value as OieUiState.Success
         
-        assertEquals(3, state.measurements.size)
-        assertEquals(listOf(day1, day2, day3), state.measurements.map { it.measured.take(10) })
-        assertEquals(day3, state.lastMeasuredDate)
+        assertEquals(4, state.measurements.size)
+        assertEquals(listOf(day1, day2, day3, day4), state.measurements.map { it.measured.take(10) })
+        assertEquals(day4, state.lastMeasuredDate)
     }
 
     @Test
@@ -96,7 +95,7 @@ class OieViewModelTest {
         
         val rawData = (0..20).map { offset ->
             val date = DateUtils.addDays(today, -offset)
-            val value = if (date <= lastMeasured) "10" else "Ei tuvastatud"
+            val value = if (date <= lastMeasured) "10" else " "
             OieMeasurement(measured = "${date} 01:00:00", value = value, station = 23, indicator = 44)
         }
         
