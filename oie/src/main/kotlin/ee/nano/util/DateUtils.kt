@@ -137,9 +137,7 @@ object DateUtils {
         if (iso.length < 10) return iso
         val p = iso.split("-")
         if (p.size < 3) return iso
-        val months = if (lang == AppLanguage.EN) englishMonths else estonianMonths
-        val monthName = months.getOrElse(p[1].toIntOrNull()?.minus(1) ?: -1) { p[1] }
-        return "${p[2].trimStart('0')}. $monthName ${p[0]}"
+        return "${p[2]}.${p[1]}.${p[0]}"
     }
 
     fun formatMonthLabel(year: Int, month: Int, lang: AppLanguage = AppLanguage.ET): String {
