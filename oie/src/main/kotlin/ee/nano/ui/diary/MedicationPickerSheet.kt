@@ -435,6 +435,108 @@ fun MedicationPickerSheet(
                         }
                     }
 
+                    if (!isSingleDay) {
+                        SectionLabel(AppStrings.get("med.picker.schedule", lang))
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text  = AppStrings.get("med.picker.frequency", lang),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
+                            )
+                            
+                            val reminderTypes = ReminderType.entries
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                reminderTypes.forEach { type ->
+                                    FilterChip(
+                                        selected = type == reminderType,
+                                        onClick  = { reminderType = type },
+                                        label    = { Text(type.label(lang), style = MaterialTheme.typography.labelSmall) }
+                                    )
+                                }
+                            }
+
+                            if (reminderType == ReminderType.DAYS) {
+                                val intervals = listOf(1, 2, 3, 7)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    intervals.forEach { n ->
+                                        val label = when {
+                                            n == 1 -> AppStrings.get("med.picker.freq_daily", lang)
+                                            n == 2 -> AppStrings.get("med.picker.freq_every_2nd", lang)
+                                            else -> AppStrings.get("med.picker.freq_every_n", lang).replace("{n}", n.toString())
+                                        }
+                                        FilterChip(
+                                            selected = reminderIntervalDays == n.toString(),
+                                            onClick = { reminderIntervalDays = n.toString() },
+                                            label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (reminderType == ReminderType.WEEKDAYS || reminderType == ReminderType.WEEKLY) {
+                                val weekdayLabels = AppStrings.weekdays(lang)
+                                Row(
+                                    modifier              = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    weekdayLabels.forEachIndexed { idx, label ->
+                                        val dayNum  = idx + 1
+                                        val selected = if (reminderType == ReminderType.WEEKLY) {
+                                            dayNum in reminderWeekdays
+                                        } else {
+                                            dayNum in reminderWeekdays
+                                        }
+                                        FilterChip(
+                                            selected = selected,
+                                            onClick  = {
+                                                reminderWeekdays = if (selected)
+                                                    reminderWeekdays - dayNum
+                                                else {
+                                                    if (reminderType == ReminderType.WEEKLY) setOf(dayNum)
+                                                    else reminderWeekdays + dayNum
+                                                }
+                                            },
+                                            label    = {
+                                                Text(label, style = MaterialTheme.typography.labelSmall)
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (reminderType == ReminderType.MONTHLY) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text  = AppStrings.get("med.picker.monthly_day", lang),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        val days = (1..31).toList()
+                                        days.forEach { d ->
+                                            FilterChip(
+                                                selected = reminderIntervalDays == d.toString(),
+                                                onClick  = { reminderIntervalDays = d.toString() },
+                                                label    = { Text(d.toString(), style = MaterialTheme.typography.labelSmall) },
+                                                modifier = Modifier.size(width = 44.dp, height = 32.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     SectionLabel(AppStrings.get("med.picker.reminder", lang))
                     Row(
                         modifier          = Modifier.fillMaxWidth(),
@@ -469,97 +571,44 @@ fun MedicationPickerSheet(
                             textStyle     = MaterialTheme.typography.bodySmall,
                             isError       = !reminderTime.matches(Regex("\\d{2}:\\d{2}"))
                         )
+                    }
 
-                        val reminderTypes = ReminderType.entries
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            reminderTypes.forEachIndexed { idx, type ->
-                                SegmentedButton(
-                                    selected = type == reminderType,
-                                    onClick  = { reminderType = type },
-                                    shape    = SegmentedButtonDefaults.itemShape(idx, reminderTypes.size),
-                                    icon     = {}
-                                ) {
-                                    Text(type.label(lang), style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                        }
-
-                        if (reminderType == ReminderType.DAYS) {
-                            val intervals = listOf(1, 2, 3, 7)
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                intervals.forEach { n ->
-                                    val label = when {
-                                        n == 1 -> if (lang == ee.nano.util.AppLanguage.EN) "Daily" else "Iga päev"
-                                        n == 2 -> if (lang == ee.nano.util.AppLanguage.EN) "Every 2nd day" else "Ülepäeviti"
-                                        else -> if (lang == ee.nano.util.AppLanguage.EN) "Every $n days" else "Iga $n päeva järel"
-                                    }
-                                    FilterChip(
-                                        selected = reminderIntervalDays == n.toString(),
-                                        onClick = { reminderIntervalDays = n.toString() },
-                                        label = { Text(label, style = MaterialTheme.typography.labelSmall) }
-                                    )
-                                }
-                            }
-                        }
-
-                        if (reminderType == ReminderType.WEEKDAYS) {
-                            val weekdayLabels = AppStrings.weekdays(lang)
-                            Row(
-                                modifier              = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                weekdayLabels.forEachIndexed { idx, label ->
-                                    val dayNum  = idx + 1
-                                    val selected = dayNum in reminderWeekdays
-                                    FilterChip(
-                                        selected = selected,
-                                        onClick  = {
-                                            reminderWeekdays = if (selected)
-                                                reminderWeekdays - dayNum
-                                            else
-                                                reminderWeekdays + dayNum
-                                        },
-                                        label    = {
-                                            Text(label, style = MaterialTheme.typography.labelSmall)
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                        }
-
-                        val atTime = AppStrings.get("med.picker.at_time", lang)
-                        val summaryText = when (reminderType) {
+                    val atTime = AppStrings.get("med.picker.at_time", lang)
+                    val summaryText = if (isSingleDay) {
+                         val timeStr = if (reminderEnabled) " $atTime $reminderTime" else ""
+                         "${AppStrings.get("med.picker.single_day", lang)}$timeStr"
+                    } else {
+                        val freqText = when (reminderType) {
                             ReminderType.DAYS -> {
                                 val n = reminderIntervalDays.toIntOrNull() ?: 1
-                                val prefix = when {
-                                    n == 1 -> if (lang == ee.nano.util.AppLanguage.EN) "Daily" else "Iga päev"
-                                    n == 2 -> if (lang == ee.nano.util.AppLanguage.EN) "Every 2nd day" else "Ülepäeviti"
-                                    lang == ee.nano.util.AppLanguage.EN -> "Every $n days"
-                                    else -> "Iga $n päeva järel"
+                                when {
+                                    n == 1 -> AppStrings.get("med.picker.freq_daily", lang)
+                                    n == 2 -> AppStrings.get("med.picker.freq_every_2nd", lang)
+                                    else -> AppStrings.get("med.picker.freq_every_n", lang).replace("{n}", n.toString())
                                 }
-                                "$prefix $atTime $reminderTime"
                             }
-                            ReminderType.WEEKLY   -> "${if (lang == ee.nano.util.AppLanguage.EN) "Weekly" else "Iga nädal"} $atTime $reminderTime"
-                            ReminderType.MONTHLY  -> "${if (lang == ee.nano.util.AppLanguage.EN) "Monthly" else "Iga kuu"} $atTime $reminderTime"
-                            ReminderType.WEEKDAYS -> {
+                            ReminderType.WEEKLY, ReminderType.WEEKDAYS -> {
                                 val labels = AppStrings.weekdays(lang)
                                 val sel = reminderWeekdays.sorted()
                                     .mapNotNull { labels.getOrNull(it - 1) }
                                     .joinToString(", ")
                                 if (sel.isEmpty()) AppStrings.get("med.picker.select_weekdays", lang)
-                                else "$sel $atTime $reminderTime"
+                                else sel
+                            }
+                            ReminderType.MONTHLY -> {
+                                val d = reminderIntervalDays.toIntOrNull() ?: 1
+                                "${AppStrings.get("med.picker.monthly_day", lang)} $d"
                             }
                         }
-                        Text(
-                            text  = summaryText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                        )
+                        val timeStr = if (reminderEnabled) " $atTime $reminderTime" else ""
+                        "$freqText$timeStr"
                     }
+
+                    Text(
+                        text  = summaryText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                    )
 
                     SectionLabel(AppStrings.get("med.picker.notes", lang))
                     OutlinedTextField(

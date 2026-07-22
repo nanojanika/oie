@@ -66,7 +66,8 @@ class MedicationEntryTest {
         val entry = MedicationEntry(
             medicationId = 1,
             startDate = "2026-07-15",
-            reminderType = ReminderType.MONTHLY
+            reminderType = ReminderType.MONTHLY,
+            reminderIntervalDays = 15
         )
         assertTrue(entry.isActiveOnDate("2026-07-15"))
         assertFalse(entry.isActiveOnDate("2026-07-16"))

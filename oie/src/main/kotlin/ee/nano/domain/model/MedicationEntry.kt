@@ -45,23 +45,27 @@ data class MedicationEntry(
                 val diffDays = DateUtils.daysBetween(startDate, dateIso)
                 diffDays % reminderIntervalDays == 0
             }
-            ReminderType.WEEKLY -> {
-                val diffDays = DateUtils.daysBetween(startDate, dateIso)
-                diffDays % 7 == 0
-            }
-            ReminderType.WEEKDAYS -> {
-                val cal = java.util.Calendar.getInstance()
-                val parts = dateIso.split("-")
-                if (parts.size != 3) return false
-                cal.set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt())
-                val calDow = cal.get(java.util.Calendar.DAY_OF_WEEK)
-                val isoDow = if (calDow == java.util.Calendar.SUNDAY) 7 else calDow - 1
-                reminderWeekdays.split(",")
+            ReminderType.WEEKLY, ReminderType.WEEKDAYS -> {
+                val dayList = reminderWeekdays.split(",")
                     .mapNotNull { it.trim().toIntOrNull() }
-                    .contains(isoDow)
+                
+                if (dayList.isEmpty() && reminderType == ReminderType.WEEKLY) {
+                    val diffDays = DateUtils.daysBetween(startDate, dateIso)
+                    diffDays % 7 == 0
+                } else {
+                    val cal = java.util.Calendar.getInstance()
+                    val parts = dateIso.split("-")
+                    if (parts.size != 3) return false
+                    cal.set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt())
+                    val calDow = cal.get(java.util.Calendar.DAY_OF_WEEK)
+                    val isoDow = if (calDow == java.util.Calendar.SUNDAY) 7 else calDow - 1
+                    dayList.contains(isoDow)
+                }
             }
             ReminderType.MONTHLY -> {
-                startDate.takeLast(2) == dateIso.takeLast(2)
+                val targetDay = if (reminderIntervalDays in 1..31) reminderIntervalDays else startDate.split("-").last().toInt()
+                val currentDay = dateIso.split("-").last().toInt()
+                currentDay == targetDay
             }
         }
     }
