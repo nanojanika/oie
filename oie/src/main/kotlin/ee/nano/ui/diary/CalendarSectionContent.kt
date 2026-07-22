@@ -543,6 +543,7 @@ fun CalendarSectionContent(
                         linkedChildren = linkedChildren,
                         dependents = dependents,
                         showPlace = true,
+                        showPeriod = false,
                         onExpandControls = { updateHeader(true) }
                     )
                 }
