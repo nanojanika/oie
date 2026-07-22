@@ -263,13 +263,11 @@ private fun SectionContent(
         )
         NavSection.ANALYSIS        -> CorrelationSectionContent(syncVm, analysisDataVm)
         NavSection.SETTINGS        -> {
-            val allSymptoms by calendarVm.allSymptoms.collectAsState()
             SettingsSectionContent(
                 syncViewModel       = syncVm,
                 onEditProfile       = onEditProfile,
                 onLanguageChanged   = onLanguageChanged,
-                onDefaultTabChanged = onDefaultTabChanged,
-                allSymptoms         = allSymptoms
+                onDefaultTabChanged = onDefaultTabChanged
             )
         }
     }

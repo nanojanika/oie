@@ -5,7 +5,7 @@ import ee.nano.domain.model.AVATAR_OPTIONS
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.LinkedParent
-import ee.nano.domain.model.SymptomRecord
+
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.ChildLinkPreview
 import ee.nano.sync.SyncViewModel
@@ -87,8 +87,7 @@ fun SettingsSectionContent(
     syncViewModel:       SyncViewModel,
     onEditProfile:       () -> Unit,
     onLanguageChanged:   ((AppLanguage) -> Unit)? = null,
-    onDefaultTabChanged: ((String) -> Unit)? = null,
-    allSymptoms:         List<SymptomRecord> = emptyList()
+    onDefaultTabChanged: ((String) -> Unit)? = null
 ) {
     val context        = LocalContext.current
     val profileStore   = remember { UserProfileStore(context) }
@@ -104,7 +103,7 @@ fun SettingsSectionContent(
     val coroutineScope = rememberCoroutineScope()
 
     var currentDefaultTab by remember { mutableStateOf(profile.resolvedDefaultTab) }
-    val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsState()
+
 
     var showLinkDialog    by remember { mutableStateOf(false) }
     var linkCodeInput     by remember { mutableStateOf("") }
@@ -521,9 +520,6 @@ fun SettingsSectionContent(
                                 currentDefaultTab = tabKey
                                 profileStore.setDefaultTab(tabKey)
                                 onDefaultTabChanged?.invoke(tabKey)
-                                if (tabKey != UserProfile.DEFAULT_TAB_ALLERGY) {
-                                    syncViewModel.clearMonitoredSymptoms()
-                                }
                             }
                             .padding(vertical = 8.dp),
                         verticalAlignment     = Alignment.CenterVertically,
@@ -545,74 +541,6 @@ fun SettingsSectionContent(
                             text  = tabLabel,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                if (currentDefaultTab == UserProfile.DEFAULT_TAB_ALLERGY && allSymptoms.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text  = AppStrings.get("settings.allergy_symptom_prompt", lang),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    val isWellbeingSelected = -1L in monitoredSymptomIds
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { syncViewModel.toggleMonitoredSymptom(-1L) }
-                            .padding(vertical = 6.dp, horizontal = 4.dp),
-                        verticalAlignment     = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        androidx.compose.material3.Checkbox(
-                            checked = isWellbeingSelected,
-                            onCheckedChange = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        SymptomMarkX()
-                        Text(
-                            text  = AppStrings.get("oie.wellbeing_default", lang),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (isWellbeingSelected)
-                                MaterialTheme.colorScheme.onSurface
-                            else
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-                        )
-                    }
-                    allSymptoms.forEach { symptom ->
-                        val isSelected = symptom.id in monitoredSymptomIds
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { syncViewModel.toggleMonitoredSymptom(symptom.id) }
-                                .padding(vertical = 6.dp, horizontal = 4.dp),
-                            verticalAlignment     = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            androidx.compose.material3.Checkbox(
-                                checked = isSelected,
-                                onCheckedChange = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text  = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (isSelected)
-                                    MaterialTheme.colorScheme.onSurface
-                                else
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-                            )
-                        }
-                    }
-                    if (monitoredSymptomIds.isNotEmpty()) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text     = AppStrings.get("settings.allergy_symptom_info", lang),
-                            style    = MaterialTheme.typography.bodySmall,
-                            color    = MaterialTheme.colorScheme.primary.copy(alpha = 0.80f),
-                            modifier = Modifier.padding(horizontal = 4.dp)
                         )
                     }
                 }
