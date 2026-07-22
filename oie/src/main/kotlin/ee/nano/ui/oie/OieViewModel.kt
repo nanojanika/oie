@@ -241,11 +241,8 @@ class OieViewModel(
                 val lastMeasuredIso = rawData
                     .filter {
                         val value = it.value.trim()
-                        
-                        val isNonMeasurement = value == "Ei tuvastatud" || 
-                                              value.isBlank() || 
-                                              (value.toFloatOrNull() ?: 0f) == 0f
-                        !isNonMeasurement
+
+                        value.isNotBlank()
                     }
                     .maxOfOrNull { it.measured.take(10) }
 
