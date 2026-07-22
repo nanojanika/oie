@@ -216,17 +216,22 @@ class OieViewModel(
         }
     }
 
+    private val _activeRangeStart = MutableStateFlow(DateUtils.today())
+    private val _activeRangeEnd = MutableStateFlow(DateUtils.today())
+
     fun fetchOieData() {
         viewModelScope.launch {
             _uiState.value = OieUiState.Loading
             try {
-                val rangeStr = if (_useCustomRange.value &&
+                val isPreset = !(_useCustomRange.value &&
                                _customStartDate.value != null &&
-                               _customEndDate.value != null) {
+                               _customEndDate.value != null)
+
+                val rangeStr = if (!isPreset) {
                     "${DateUtils.isoToApiFormat(_customStartDate.value!!)}," +
                     DateUtils.isoToApiFormat(_customEndDate.value!!)
                 } else {
-                    _selectedPreset.value.toRange()
+                    _selectedPreset.value.toRange(extraDays = 14)
                 }
                 val station = _selectedStation.value
                 val rawData = repository.getOieData(rangeStr, station)
@@ -240,20 +245,29 @@ class OieViewModel(
                     }
                     .maxOfOrNull { it.measured.take(10) }
 
-                val data = if (lastMeasuredIso != null) {
-                    rawData.filter { it.measured.take(10) <= lastMeasuredIso }
-                } else {
-                    rawData.filterNot {
-                        val value = it.value.trim()
-                        val isPlaceholder = value.isBlank() || value == "0" || value == "Ei tuvastatud"
-                        val date = it.measured.take(10)
-                        isPlaceholder && date >= today
+                val (effectiveStart, effectiveEnd) = when {
+                    !isPreset -> {
+                        _customStartDate.value!! to _customEndDate.value!!
+                    }
+                    lastMeasuredIso != null -> {
+                        val end = lastMeasuredIso
+                        val start = DateUtils.addDays(end, -(_selectedPreset.value.days - 1))
+                        start to end
+                    }
+                    else -> {
+                        DateUtils.daysAgo(_selectedPreset.value.days - 1) to today
                     }
                 }
+
+                _activeRangeStart.value = effectiveStart
+                _activeRangeEnd.value = effectiveEnd
+
+                val data = rawData.filter { it.measured.take(10) in effectiveStart..effectiveEnd }
 
                 val stats   = computeStats(data)
                 val sorted  = sortIndicators(stats, _sortMode.value)
                 _uiState.value = OieUiState.Success(data, stats, sorted, station, lastMeasuredIso)
+                
                 if (showSymptoms.value)    loadSymptomMarks()
                 if (_showMedications.value) loadMedicationPeriods()
             } catch (e: Exception) {
@@ -356,13 +370,7 @@ class OieViewModel(
     }
 
     private fun effectiveDateRange(): Pair<String, String> {
-        val start = _customStartDate.value
-        val end   = _customEndDate.value
-        return if (_useCustomRange.value && start != null && end != null) {
-            start to end
-        } else {
-            DateUtils.daysAgo(_selectedPreset.value.days) to DateUtils.today()
-        }
+        return _activeRangeStart.value to _activeRangeEnd.value
     }
 
     private fun computeStats(measurements: List<OieMeasurement>): Map<Int, OieStats> {

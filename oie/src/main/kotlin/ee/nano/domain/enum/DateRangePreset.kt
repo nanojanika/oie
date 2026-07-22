@@ -12,10 +12,10 @@ enum class DateRangePreset(val labelEt: String, val labelEn: String, val days: I
 
     fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 
-    fun toRange(): String {
+    fun toRange(extraDays: Int = 0): String {
         val fmt = SimpleDateFormat("dd.MM.yyyy", Locale.US)
         val end = Calendar.getInstance()
-        val start = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -days) }
+        val start = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -(days + extraDays)) }
         return "${fmt.format(start.time)},${fmt.format(end.time)}"
     }
 }
