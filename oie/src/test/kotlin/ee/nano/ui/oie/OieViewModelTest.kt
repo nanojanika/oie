@@ -57,12 +57,12 @@ class OieViewModelTest {
         assertTrue(state is OieUiState.Success)
         state as OieUiState.Success
         
-        assertEquals(2, state.measurements.size)
-        assertEquals(yesterday, state.lastMeasuredDate)
+        assertEquals(1, state.measurements.size)
+        assertEquals(dayBefore, state.lastMeasuredDate)
     }
 
     @Test
-    fun `fetchOieData preserves historical placeholders before today`() = runTest {
+    fun `fetchOieData ignores Ei tuvastatud even for past dates`() = runTest {
         val yesterday = DateUtils.daysAgo(1)
         val dayBefore = DateUtils.daysAgo(2)
         
@@ -79,7 +79,27 @@ class OieViewModelTest {
         
         val state = viewModel.uiState.value as OieUiState.Success
         
-        assertEquals(2, state.measurements.size)
+        assertEquals(dayBefore, state.lastMeasuredDate)
+    }
+
+    @Test
+    fun `fetchOieData treats 0 as measurement for past but placeholder for today`() = runTest {
+        val today = DateUtils.today()
+        val yesterday = DateUtils.daysAgo(1)
+        
+        val rawData = listOf(
+            OieMeasurement(measured = "${yesterday} 01:00:00", value = "0", station = 23, indicator = 44),
+            OieMeasurement(measured = "${today} 01:00:00", value = "0", station = 23, indicator = 44)
+        )
+        
+        val repository = FakeOieRepository(rawData)
+        val viewModel = OieViewModel(repository, FakeDiaryDao(), FakeUserProfileRepository())
+        
+        viewModel.fetchOieData()
+        advanceUntilIdle()
+        
+        val state = viewModel.uiState.value as OieUiState.Success
+        
         assertEquals(yesterday, state.lastMeasuredDate)
     }
 

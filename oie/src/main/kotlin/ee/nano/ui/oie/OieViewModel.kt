@@ -242,8 +242,13 @@ class OieViewModel(
                     .filter {
                         val value = it.value.trim()
                         val date = it.measured.take(10)
-                        val isPlaceholder = value == "0" || value == "Ei tuvastatud" || value.isBlank()
-                        if (date >= today) !isPlaceholder else value.isNotBlank()
+                        
+                        val isMissing = value == "Ei tuvastatud" || value.isBlank()
+                        if (isMissing) return@filter false
+                        
+                        if (value == "0" && date >= today) return@filter false
+                        
+                        true
                     }
                     .maxOfOrNull { it.measured.take(10) }
 
