@@ -83,13 +83,13 @@ class OieViewModelTest {
     }
 
     @Test
-    fun `fetchOieData treats 0 as measurement for past but placeholder for today`() = runTest {
-        val today = DateUtils.today()
+    fun `fetchOieData treats 0 as non-measurement for identifying latest day`() = runTest {
         val yesterday = DateUtils.daysAgo(1)
+        val dayBefore = DateUtils.daysAgo(2)
         
         val rawData = listOf(
-            OieMeasurement(measured = "${yesterday} 01:00:00", value = "0", station = 23, indicator = 44),
-            OieMeasurement(measured = "${today} 01:00:00", value = "0", station = 23, indicator = 44)
+            OieMeasurement(measured = "${dayBefore} 01:00:00", value = "10", station = 23, indicator = 44),
+            OieMeasurement(measured = "${yesterday} 01:00:00", value = "0", station = 23, indicator = 44)
         )
         
         val repository = FakeOieRepository(rawData)
@@ -100,7 +100,31 @@ class OieViewModelTest {
         
         val state = viewModel.uiState.value as OieUiState.Success
         
-        assertEquals(yesterday, state.lastMeasuredDate)
+        assertEquals(dayBefore, state.lastMeasuredDate)
+    }
+
+    @Test
+    fun `fetchOieData includes intermediate zero measurements`() = runTest {
+        val today = DateUtils.today()
+        val yesterday = DateUtils.daysAgo(1)
+        val dayBefore = DateUtils.daysAgo(2)
+
+        val rawData = listOf(
+            OieMeasurement(measured = "${dayBefore} 01:00:00", value = "10", station = 23, indicator = 44),
+            OieMeasurement(measured = "${yesterday} 01:00:00", value = "0", station = 23, indicator = 44),
+            OieMeasurement(measured = "${today} 01:00:00", value = "5", station = 23, indicator = 44)
+        )
+
+        val repository = FakeOieRepository(rawData)
+        val viewModel = OieViewModel(repository, FakeDiaryDao(), FakeUserProfileRepository())
+
+        viewModel.fetchOieData()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as OieUiState.Success
+
+        assertEquals(today, state.lastMeasuredDate)
+        assertEquals(3, state.measurements.groupBy { it.measured.take(10) }.size)
     }
 
     @Test
