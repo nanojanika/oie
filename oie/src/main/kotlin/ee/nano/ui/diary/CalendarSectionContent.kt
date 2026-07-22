@@ -1417,11 +1417,11 @@ fun MedicationListSection(
     val medMap = medications.associateBy { it.id }
 
     val sorted = entries.sortedWith(
-        compareBy { when (it.status) {
+        compareBy<MedicationEntry> { when (it.status) {
             MedicationStatus.ACTIVE    -> 0
             MedicationStatus.PLANNED   -> 1
             MedicationStatus.COMPLETED -> 2
-        } }
+        } }.thenByDescending { it.startDate }
     )
 
     var confirmDeleteEntry by remember { mutableStateOf<MedicationEntry?>(null) }

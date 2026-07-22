@@ -509,7 +509,7 @@ class AnalysisDataViewModel(
                         reminderIntervalDays = entry.reminderIntervalDays,
                         reminderWeekdays     = entry.reminderWeekdays
                     )
-                }
+                }.sortedByDescending { it.startDate }
 
                 _uiState.value = _uiState.value.copy(
                     isLoading             = false,
