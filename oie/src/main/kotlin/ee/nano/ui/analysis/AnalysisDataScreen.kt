@@ -754,6 +754,8 @@ private fun DataContentArea(
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         AnalysisLineChart(
                             series                = series,
+                            startDate             = uiState.startDate,
+                            endDate               = uiState.endDate,
                             markedDates           = if (uiState.showSymptoms) uiState.healthEventsByDate.keys else emptySet(),
                             symptomSeverityByDate = if (uiState.showSymptoms) uiState.symptomSeverityByDate else emptyMap(),
                             healthEventsByDate    = if (uiState.showSymptoms) uiState.healthEventsByDate else emptyMap(),
@@ -854,7 +856,7 @@ private fun AnalysisDataTable(
         val date = m.measured.take(10)
         byDate.getOrPut(date) { mutableMapOf() }[m.indicator] = m.value.toFloatOrNull() ?: 0f
     }
-    val sortedDates = (byDate.keys + if (uiState.showSymptoms) uiState.healthEventsByDate.keys else emptySet()).sorted()
+    val sortedDates = DateUtils.generateDateSequence(uiState.startDate, uiState.endDate).toList()
 
     val cellFontSize  = (12 * uiState.zoomLevel).coerceIn(10f, 20f).sp
     val cellPadding   = (4  * uiState.zoomLevel).coerceIn(3f, 10f).dp
