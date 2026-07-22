@@ -357,7 +357,7 @@ object AppStrings {
         "settings.share_with_parent" to mapOf(AppLanguage.ET to "Jaga vanemaga",         AppLanguage.EN to "Share with parent"),
         "settings.generate_code"     to mapOf(AppLanguage.ET to "Genereeri jagamiskood", AppLanguage.EN to "Generate sharing code"),
         "settings.share_code_btn"    to mapOf(AppLanguage.ET to "Jaga koodi vanemaga",   AppLanguage.EN to "Share code with parent"),
-        "settings.default_view"      to mapOf(AppLanguage.ET to "Vaikimisi vaade",       AppLanguage.EN to "Default view"),
+        "settings.default_view"      to mapOf(AppLanguage.ET to "Vali avavaade",       AppLanguage.EN to "Choose home view"),
         "settings.default_symptom"   to mapOf(AppLanguage.ET to "Enesetunde päevik",     AppLanguage.EN to "Well-being diary"),
         "settings.default_allergy"   to mapOf(AppLanguage.ET to "Allergia päevik",       AppLanguage.EN to "Allergy diary"),
         "settings.default_oie"    to mapOf(AppLanguage.ET to "Õietolm",               AppLanguage.EN to "Oie"),
@@ -704,14 +704,7 @@ object AppStrings {
         "datepicker.enter_date"    to mapOf(AppLanguage.ET to "Sisestatud kuupäev", AppLanguage.EN to "Entered date"),
         "datepicker.date_label"    to mapOf(AppLanguage.ET to "Kuupäev",          AppLanguage.EN to "Date"),
 
-        "settings.allergy_symptom_prompt" to mapOf(
-            AppLanguage.ET to "Vali allergiasümptom, mida jälgida",
-            AppLanguage.EN to "Choose an allergy symptom to monitor"
-        ),
-        "settings.allergy_symptom_info" to mapOf(
-            AppLanguage.ET to "Valitud sümptom asendab Enesetunnet kõigis vaadetes",
-            AppLanguage.EN to "Selected symptom replaces Well-being across all views"
-        ),
+
 
         "calendar.monitored_symptom_info" to mapOf(
             AppLanguage.ET to "Märgid pärinevad Allergia päevikust",
