@@ -7,6 +7,9 @@ import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.util.AppLanguage
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -104,6 +107,11 @@ class OieViewModelTest {
         override fun setFirebaseUid(uid: String) {}
         override fun backupForGuestSession() {}
         override fun restoreFromBackup() {}
+
+        private val _showSymptomsFlow = MutableStateFlow(true)
+        override val showSymptomsFlow: StateFlow<Boolean> = _showSymptomsFlow.asStateFlow()
+        override fun getShowSymptoms(): Boolean = _showSymptomsFlow.value
+        override fun setShowSymptoms(show: Boolean) { _showSymptomsFlow.value = show }
     }
 
     private class FakeDiaryDao : DiaryDao {

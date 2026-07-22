@@ -10,7 +10,8 @@ data class UserProfile(
     val firebaseUid: String? = null,
     val pairingCode: String? = null,
     val defaultTab: String = "",
-    val selectedStation: Int = OieStation.DEFAULT.id
+    val selectedStation: Int = OieStation.DEFAULT.id,
+    val showSymptoms: Boolean = true
 ) {
     val isParent: Boolean get() = role == ROLE_PARENT
     val isChild:  Boolean get() = role == ROLE_CHILD

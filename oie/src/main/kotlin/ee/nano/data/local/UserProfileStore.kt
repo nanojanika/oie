@@ -6,11 +6,17 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.util.AppLanguage
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 class UserProfileStore(context: Context) : IUserProfileRepository {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _showSymptomsFlow = MutableStateFlow(getShowSymptoms())
+    override val showSymptomsFlow: StateFlow<Boolean> = _showSymptomsFlow.asStateFlow()
 
     override fun get(): UserProfile = UserProfile(
         nickname         = prefs.getString(KEY_NICKNAME, "") ?: "",
@@ -19,7 +25,8 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         firebaseUid      = prefs.getString(KEY_FIREBASE_UID, null),
         pairingCode      = prefs.getString(KEY_PAIRING_CODE, null),
         defaultTab       = prefs.getString(KEY_DEFAULT_TAB, "") ?: "",
-        selectedStation  = prefs.getInt(KEY_SELECTED_STATION, OieStation.DEFAULT.id)
+        selectedStation  = prefs.getInt(KEY_SELECTED_STATION, OieStation.DEFAULT.id),
+        showSymptoms     = prefs.getBoolean(KEY_SHOW_SYMPTOMS, true)
     )
 
     override fun getLanguage(): AppLanguage =
@@ -40,7 +47,9 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         else ed.remove(KEY_PAIRING_CODE)
         ed.putString(KEY_DEFAULT_TAB, profile.defaultTab)
         ed.putInt(KEY_SELECTED_STATION, profile.selectedStation)
+        ed.putBoolean(KEY_SHOW_SYMPTOMS, profile.showSymptoms)
         ed.apply()
+        _showSymptomsFlow.value = profile.showSymptoms
     }
 
     override fun isSetupComplete(): Boolean =
@@ -74,6 +83,13 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
 
     override fun getSelectedStation(): OieStation =
         OieStation.fromIdOrDefault(prefs.getInt(KEY_SELECTED_STATION, OieStation.DEFAULT.id))
+
+    override fun getShowSymptoms(): Boolean = prefs.getBoolean(KEY_SHOW_SYMPTOMS, true)
+
+    override fun setShowSymptoms(show: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_SYMPTOMS, show).apply()
+        _showSymptomsFlow.value = show
+    }
 
     fun getMonitoredSymptomIds(): Set<Long> {
         val s = prefs.getString(KEY_MONITORED_SYMPTOM_IDS, null) ?: return emptySet()
@@ -113,6 +129,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
                 ed.remove(KEY_BACKUP_PAIRING_CODE)
             ed.putString(KEY_BACKUP_DEFAULT_TAB,       profile.defaultTab)
             ed.putInt(KEY_BACKUP_SELECTED_STATION,     profile.selectedStation)
+            ed.putBoolean(KEY_BACKUP_SHOW_SYMPTOMS,    profile.showSymptoms)
             ed.putString(KEY_BACKUP_LANGUAGE,          prefs.getString(KEY_LANGUAGE, "et") ?: "et")
             if (prefs.contains(KEY_MONITORED_SYMPTOM_IDS)) {
                 ed.putString(KEY_BACKUP_MONITORED_SYMPTOM_IDS, prefs.getString(KEY_MONITORED_SYMPTOM_IDS, ""))
@@ -134,6 +151,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
             if (backupCode != null) ed.putString(KEY_PAIRING_CODE, backupCode) else ed.remove(KEY_PAIRING_CODE)
             ed.putString(KEY_DEFAULT_TAB,     prefs.getString(KEY_BACKUP_DEFAULT_TAB, "") ?: "")
             ed.putInt(KEY_SELECTED_STATION,   prefs.getInt(KEY_BACKUP_SELECTED_STATION, OieStation.DEFAULT.id))
+            ed.putBoolean(KEY_SHOW_SYMPTOMS,  prefs.getBoolean(KEY_BACKUP_SHOW_SYMPTOMS, true))
             ed.putString(KEY_LANGUAGE,        prefs.getString(KEY_BACKUP_LANGUAGE, "et") ?: "et")
             if (prefs.contains(KEY_BACKUP_MONITORED_SYMPTOM_IDS)) {
                 val monitoredSymptomIds = prefs.getString(KEY_BACKUP_MONITORED_SYMPTOM_IDS, "")
@@ -176,6 +194,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
             prefs.contains(KEY_BACKUP_PAIRING_CODE) ||
             prefs.contains(KEY_BACKUP_DEFAULT_TAB) ||
             prefs.contains(KEY_BACKUP_SELECTED_STATION) ||
+            prefs.contains(KEY_BACKUP_SHOW_SYMPTOMS) ||
             prefs.contains(KEY_BACKUP_LANGUAGE) ||
             prefs.contains(KEY_BACKUP_MONITORED_SYMPTOM_IDS)
 
@@ -187,6 +206,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         ed.remove(KEY_BACKUP_PAIRING_CODE)
         ed.remove(KEY_BACKUP_DEFAULT_TAB)
         ed.remove(KEY_BACKUP_SELECTED_STATION)
+        ed.remove(KEY_BACKUP_SHOW_SYMPTOMS)
         ed.remove(KEY_BACKUP_LANGUAGE)
         ed.remove(KEY_BACKUP_MONITORED_SYMPTOM_IDS)
     }
@@ -201,6 +221,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         const val KEY_LINKED_CHILDREN         = "linked_children"
         const val KEY_DEFAULT_TAB             = "default_tab"
         const val KEY_SELECTED_STATION        = "selected_station"
+        const val KEY_SHOW_SYMPTOMS           = "show_symptoms"
         const val KEY_LANGUAGE                = "language"
         const val KEY_MONITORED_SYMPTOM_IDS   = "monitored_symptom_ids"
         const val KEY_IS_GUEST_SESSION        = "is_guest_session"
@@ -211,6 +232,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         const val KEY_BACKUP_PAIRING_CODE     = "backup_pairing_code"
         const val KEY_BACKUP_DEFAULT_TAB      = "backup_default_tab"
         const val KEY_BACKUP_SELECTED_STATION = "backup_selected_station"
+        const val KEY_BACKUP_SHOW_SYMPTOMS    = "backup_show_symptoms"
         const val KEY_BACKUP_LANGUAGE         = "backup_language"
         const val KEY_BACKUP_MONITORED_SYMPTOM_IDS = "backup_monitored_symptom_ids"
     }
