@@ -30,6 +30,6 @@ interface OieForecastApiService {
         @Query("domains") domains: String = "cams_europe",
         @Query("timezone") timezone: String = "Europe/Tallinn",
         @Query("forecast_days") forecastDays: Int = 4,
-        @Query("past_days") pastDays: Int = 3
+        @Query("past_days") pastDays: Int = 14
     ): OpenMeteoResponse
 }
