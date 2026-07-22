@@ -255,6 +255,17 @@ fun AnalysisDataContent(
                         )
                     )
 
+                    if (uiState.showSymptoms) {
+                        MonitoredSymptomSelector(
+                            monitoredSymptomIds = monitoredSymptomIds,
+                            allSymptoms = allSymptoms,
+                            onToggleSymptom = { symptomId -> 
+                                syncViewModel?.toggleMonitoredSymptom(symptomId)
+                            },
+                            onClearAll = { syncViewModel?.clearMonitoredSymptoms() }
+                        )
+                    }
+
                     FilterChip(
                         selected = uiState.showMedications,
                         onClick  = { viewModel.toggleShowMedications() },
@@ -282,18 +293,6 @@ fun AnalysisDataContent(
                             tint               = MaterialTheme.colorScheme.primary
                         )
                     }
-                }
-
-                if (uiState.showSymptoms) {
-                    MonitoredSymptomSelector(
-                        monitoredSymptomIds = monitoredSymptomIds,
-                        allSymptoms = allSymptoms,
-                        onToggleSymptom = { symptomId -> 
-                            syncViewModel?.toggleMonitoredSymptom(symptomId)
-                        },
-                        onClearAll = { syncViewModel?.clearMonitoredSymptoms() },
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
                 }
             }
         }
