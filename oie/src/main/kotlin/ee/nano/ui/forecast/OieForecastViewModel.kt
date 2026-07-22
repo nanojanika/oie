@@ -85,6 +85,10 @@ class OieForecastViewModel(
         val current = uiState.value
         if (current is OieForecastUiState.Content) {
             _uiState.value = current.snapshot.toUiState(current.selectedLocation)
+        } else if (current is OieForecastUiState.Unavailable || current is OieForecastUiState.Error) {
+            viewModelScope.launch {
+                loadLatestForecast(selectedLocation.locationId)
+            }
         }
     }
 
@@ -322,7 +326,7 @@ class OieForecastViewModel(
     }
 
     companion object {
-        private const val PAST_FORECAST_DAYS = 8
+        private const val PAST_FORECAST_DAYS = 14
         private const val MAX_FORECAST_DAYS = 15
         private val EXPECTED_VISIBLE_SPECIES_ORDER = listOf("ALDER", "BIRCH", "GRASS", "MUGWORT")
         private val EXPECTED_VISIBLE_SPECIES = EXPECTED_VISIBLE_SPECIES_ORDER.toSet()

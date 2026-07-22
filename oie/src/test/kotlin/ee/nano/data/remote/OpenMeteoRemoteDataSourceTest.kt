@@ -39,7 +39,7 @@ class OpenMeteoRemoteDataSourceTest {
         assertEquals("cams_europe", service.request?.domains)
         assertEquals("Europe/Tallinn", service.request?.timezone)
         assertEquals(4, service.request?.forecastDays)
-        assertEquals(3, service.request?.pastDays)
+        assertEquals(14, service.request?.pastDays)
 
         requireNotNull(snapshot)
         assertEquals("Open-Meteo/CAMS", snapshot.source)

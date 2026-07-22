@@ -242,7 +242,9 @@ class OieViewModel(
                     .filter {
                         val value = it.value.trim()
                         
-                        val isNonMeasurement = value == "Ei tuvastatud" || value.isBlank() || value == "0"
+                        val isNonMeasurement = value == "Ei tuvastatud" || 
+                                              value.isBlank() || 
+                                              (value.toFloatOrNull() ?: 0f) == 0f
                         !isNonMeasurement
                     }
                     .maxOfOrNull { it.measured.take(10) }
