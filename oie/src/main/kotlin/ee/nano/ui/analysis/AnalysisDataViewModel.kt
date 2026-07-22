@@ -52,7 +52,6 @@ data class AnalysisDataUiState(
     val showMedications: Boolean = true,
     val medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
     val showSumSeries: Boolean = true,
-    val monitoredSymptomIds: Set<Long> = emptySet(),
     val symptomIdsByDate: Map<String, List<Long>> = emptyMap()
 )
 
@@ -129,8 +128,7 @@ class AnalysisDataViewModel(
 
     private val _uiState = MutableStateFlow(
         AnalysisDataUiState(
-            selectedStation = profileStore.getSelectedStation(),
-            monitoredSymptomIds = profileStore.getMonitoredSymptomIds()
+            selectedStation = profileStore.getSelectedStation()
         )
     )
     val uiState: StateFlow<AnalysisDataUiState> = _uiState.asStateFlow()
@@ -220,7 +218,7 @@ class AnalysisDataViewModel(
     ) {
         val state = _uiState.value
         viewModelScope.launch {
-            val input = buildExportInput(state, lang, selectedPersonNames)
+            val input = buildExportInput(state, currentMonitoredSymptomIds, lang, selectedPersonNames)
             val csv = exportCsvUseCase(input, lang)
             val fileName = ExportCsvUseCase.suggestFileName(input.dateRange, input.people.map { it.displayName })
             val payload = CsvExportPayload(csv = csv, fileName = fileName)
@@ -238,7 +236,6 @@ class AnalysisDataViewModel(
     fun updateMonitoredSymptomIds(ids: Set<Long>) {
         if (currentMonitoredSymptomIds == ids) return
         currentMonitoredSymptomIds = ids
-        _uiState.value = _uiState.value.copy(monitoredSymptomIds = ids)
         fetchData()
     }
 
@@ -513,7 +510,6 @@ class AnalysisDataViewModel(
                     symptomSeverityByDate = severityByDate,
                     healthEventsByDate    = healthEventsByDate,
                     medicationPeriods     = medicationPeriods,
-                    monitoredSymptomIds   = symptomIds,
                     symptomIdsByDate      = combinedSymptomIdsByDate
                 )
             } catch (e: Exception) {
@@ -527,12 +523,13 @@ class AnalysisDataViewModel(
 
     private suspend fun buildExportInput(
         state: AnalysisDataUiState,
+        monitoredSymptomIds: Set<Long>,
         lang: AppLanguage,
         selectedPersonNames: List<String>
     ): ExportCsvUseCase.Input {
         val enesetunneMarks = state.symptomMarkedDates
 
-        val activeSymptomIds = state.monitoredSymptomIds
+        val activeSymptomIds = monitoredSymptomIds
 
         val symptomsByDate: Map<String, List<String>> = try {
             val symptomRecords  = dao.getAllSymptomsOnce().associateBy { it.id }

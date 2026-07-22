@@ -118,11 +118,12 @@ fun AnalysisDataContent(
     headerExpanded: Boolean = true
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val monitoredSymptomIds by syncViewModel?.monitoredSymptomIds?.collectAsState() ?: remember { mutableStateOf(emptySet()) }
     val context = LocalContext.current
     val lang = LocalAppLanguage.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isTablet = rememberIsActualTablet()
-    val allSymptoms         by viewModel.allSymptoms.collectAsState()
+    val allSymptoms by (syncViewModel?.allSymptoms?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
     val selectedContext    by syncViewModel?.selectedContext?.collectAsState()
         ?: remember { mutableStateOf(null) }
     val activeProfile      by syncViewModel?.activeProfile?.collectAsState()
@@ -248,13 +249,6 @@ fun AnalysisDataContent(
                         selected = uiState.showSymptoms,
                         onClick  = { viewModel.toggleShowSymptoms() },
                         label    = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelSmall) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Filled.Favorite,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                             selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
@@ -292,7 +286,7 @@ fun AnalysisDataContent(
 
                 if (uiState.showSymptoms) {
                     MonitoredSymptomSelector(
-                        monitoredSymptomIds = uiState.monitoredSymptomIds,
+                        monitoredSymptomIds = monitoredSymptomIds,
                         allSymptoms = allSymptoms,
                         onToggleSymptom = { symptomId -> 
                             syncViewModel?.toggleMonitoredSymptom(symptomId)
@@ -311,6 +305,7 @@ fun AnalysisDataContent(
         ) {
             DataContentArea(
                 uiState      = uiState,
+                monitoredSymptomIds = monitoredSymptomIds,
                 allSymptoms  = allSymptoms,
                 onRetry      = { viewModel.fetchData() },
                 onZoomChange = { viewModel.setZoom(it) },
@@ -680,6 +675,7 @@ private fun IndicatorSelector(
 @Composable
 private fun DataContentArea(
     uiState:      AnalysisDataUiState,
+    monitoredSymptomIds: Set<Long>,
     allSymptoms:  List<ee.nano.domain.model.SymptomRecord>,
     onRetry:      () -> Unit,
     onZoomChange: (Float) -> Unit = {},
@@ -773,6 +769,7 @@ private fun DataContentArea(
 
                 else -> AnalysisDataTable(
                     uiState = uiState,
+                    monitoredSymptomIds = monitoredSymptomIds,
                     allSymptoms = allSymptoms,
                     isTablet = isTablet
                 )
@@ -841,6 +838,7 @@ private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.Ap
 @Composable
 private fun AnalysisDataTable(
     uiState: AnalysisDataUiState,
+    monitoredSymptomIds: Set<Long>,
     allSymptoms: List<ee.nano.domain.model.SymptomRecord>,
     isTablet: Boolean = false
 ) {
@@ -849,7 +847,7 @@ private fun AnalysisDataTable(
         .filter { it.id in uiState.selectedIndicatorIds }
         .sortedBy { it.id }
 
-    val monitoredSymptomIds = uiState.monitoredSymptomIds.toList().sorted()
+    val monitoredSymptomIds = monitoredSymptomIds.toList().sorted()
     val symptomsById = allSymptoms.associateBy { it.id }
 
     val byDate = mutableMapOf<String, MutableMap<Int, Float>>()
