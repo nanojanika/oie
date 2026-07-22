@@ -139,6 +139,14 @@ class AnalysisDataViewModel(
     init {
         fetchData()
         loadAllSymptoms()
+
+        viewModelScope.launch {
+            profileStore.showSymptomsFlow.collect { enabled ->
+                if (_uiState.value.showSymptoms != enabled) {
+                    _uiState.value = _uiState.value.copy(showSymptoms = enabled)
+                }
+            }
+        }
     }
 
     fun setStation(station: OieStation) {
@@ -173,7 +181,7 @@ class AnalysisDataViewModel(
     }
 
     fun toggleShowSymptoms() {
-        _uiState.value = _uiState.value.copy(showSymptoms = !_uiState.value.showSymptoms)
+        profileStore.setShowSymptoms(!_uiState.value.showSymptoms)
     }
 
     fun toggleShowMedications() {

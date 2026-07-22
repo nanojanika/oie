@@ -16,4 +16,8 @@ interface IUserProfileRepository {
     fun setFirebaseUid(uid: String)
     fun backupForGuestSession()
     fun restoreFromBackup()
+
+    fun getShowSymptoms(): Boolean
+    fun setShowSymptoms(show: Boolean)
+    val showSymptomsFlow: kotlinx.coroutines.flow.StateFlow<Boolean>
 }

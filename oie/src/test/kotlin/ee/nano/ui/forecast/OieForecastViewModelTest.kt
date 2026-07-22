@@ -11,6 +11,9 @@ import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.model.UserProfile
 import ee.nano.util.AppLanguage
 import ee.nano.util.DateUtils
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -563,6 +566,11 @@ class OieForecastViewModelTest {
         override fun setFirebaseUid(uid: String) = Unit
         override fun backupForGuestSession() = Unit
         override fun restoreFromBackup() = Unit
+
+        private val _showSymptomsFlow = MutableStateFlow(true)
+        override val showSymptomsFlow: StateFlow<Boolean> = _showSymptomsFlow.asStateFlow()
+        override fun getShowSymptoms(): Boolean = _showSymptomsFlow.value
+        override fun setShowSymptoms(show: Boolean) { _showSymptomsFlow.value = show }
     }
 
     private fun forecastSnapshot(

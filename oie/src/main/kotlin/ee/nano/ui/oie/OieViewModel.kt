@@ -76,7 +76,7 @@ class OieViewModel(
 
     fun setExternalSymptomData(marks: List<SymptomMark>) {
         _externalSymptomMarks.value = marks
-        if (_showSymptoms.value) loadSymptomMarks()
+        if (showSymptoms.value) loadSymptomMarks()
     }
 
     fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>) {
@@ -91,7 +91,7 @@ class OieViewModel(
         if (_activeTargetUid == uid) return
         _activeTargetUid = uid
         loadAllMedicationRecords()
-        if (_showSymptoms.value)    loadSymptomMarks()
+        if (showSymptoms.value)    loadSymptomMarks()
         if (_showMedications.value) loadMedicationPeriods()
     }
 
@@ -104,12 +104,11 @@ class OieViewModel(
             _symptomMarkedDates.value = emptySet()
             _medicationPeriods.value  = emptyList()
         }
-        if (_showSymptoms.value)    loadSymptomMarks()
+        if (showSymptoms.value)    loadSymptomMarks()
         if (_showMedications.value) loadMedicationPeriods()
     }
 
-    private val _showSymptoms = MutableStateFlow(false)
-    val showSymptoms: StateFlow<Boolean> = _showSymptoms
+    val showSymptoms: StateFlow<Boolean> = profileStore.showSymptomsFlow
 
     private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
     val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates
@@ -132,7 +131,7 @@ class OieViewModel(
     fun setMonitoredSymptomIds(ids: Set<Long>) {
         if (_monitoredSymptomIds.value == ids) return
         _monitoredSymptomIds.value = ids
-        if (_showSymptoms.value) loadSymptomMarks()
+        if (showSymptoms.value) loadSymptomMarks()
     }
 
     private val _allSymptoms = MutableStateFlow<List<SymptomRecord>>(emptyList())
@@ -148,6 +147,13 @@ class OieViewModel(
         fetchOieData()
         loadAllMedicationRecords()
         loadAllSymptoms()
+
+        viewModelScope.launch {
+            showSymptoms.collect { enabled ->
+                if (enabled) loadSymptomMarks()
+                else _symptomMarkedDates.value = emptySet()
+            }
+        }
     }
 
     private fun loadAllMedicationRecords() {
@@ -197,13 +203,7 @@ class OieViewModel(
     }
 
     fun toggleShowSymptoms() {
-        val newValue = !_showSymptoms.value
-        _showSymptoms.value = newValue
-        if (newValue) {
-            loadSymptomMarks()
-        } else {
-            _symptomMarkedDates.value = emptySet()
-        }
+        profileStore.setShowSymptoms(!showSymptoms.value)
     }
 
     fun toggleShowMedications() {
@@ -254,7 +254,7 @@ class OieViewModel(
                 val stats   = computeStats(data)
                 val sorted  = sortIndicators(stats, _sortMode.value)
                 _uiState.value = OieUiState.Success(data, stats, sorted, station, lastMeasuredIso)
-                if (_showSymptoms.value)    loadSymptomMarks()
+                if (showSymptoms.value)    loadSymptomMarks()
                 if (_showMedications.value) loadMedicationPeriods()
             } catch (e: Exception) {
                 _uiState.value = OieUiState.Error(e.localizedMessage ?: "Tundmatu viga")
