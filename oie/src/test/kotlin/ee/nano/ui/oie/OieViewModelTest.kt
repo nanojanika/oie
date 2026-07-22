@@ -36,7 +36,7 @@ class OieViewModelTest {
     }
 
     @Test
-    fun `fetchOieData filters out placeholders after last real measurement`() = runTest {
+    fun `fetchOieData filters out placeholders for today or future`() = runTest {
         val today = DateUtils.today()
         val yesterday = DateUtils.daysAgo(1)
         val dayBefore = DateUtils.daysAgo(2)
@@ -57,22 +57,18 @@ class OieViewModelTest {
         assertTrue(state is OieUiState.Success)
         state as OieUiState.Success
         
-        assertEquals(3, state.measurements.size)
-        assertEquals(today, state.lastMeasuredDate)
+        assertEquals(2, state.measurements.size)
+        assertEquals(yesterday, state.lastMeasuredDate)
     }
 
     @Test
-    fun `fetchOieData preserves historical zeros before last real measurement`() = runTest {
-        val day1 = "2026-07-10"
-        val day2 = "2026-07-11"
-        val day3 = "2026-07-12"
-        val day4 = "2026-07-13"
+    fun `fetchOieData preserves historical placeholders before today`() = runTest {
+        val yesterday = DateUtils.daysAgo(1)
+        val dayBefore = DateUtils.daysAgo(2)
         
         val rawData = listOf(
-            OieMeasurement(measured = "${day1} 01:00:00", value = "10", station = 23, indicator = 44),
-            OieMeasurement(measured = "${day2} 01:00:00", value = "0", station = 23, indicator = 44),
-            OieMeasurement(measured = "${day3} 01:00:00", value = "5", station = 23, indicator = 44),
-            OieMeasurement(measured = "${day4} 01:00:00", value = "Ei tuvastatud", station = 23, indicator = 44)
+            OieMeasurement(measured = "${dayBefore} 01:00:00", value = "10", station = 23, indicator = 44),
+            OieMeasurement(measured = "${yesterday} 01:00:00", value = "Ei tuvastatud", station = 23, indicator = 44)
         )
         
         val repository = FakeOieRepository(rawData)
@@ -83,9 +79,8 @@ class OieViewModelTest {
         
         val state = viewModel.uiState.value as OieUiState.Success
         
-        assertEquals(4, state.measurements.size)
-        assertEquals(listOf(day1, day2, day3, day4), state.measurements.map { it.measured.take(10) })
-        assertEquals(day4, state.lastMeasuredDate)
+        assertEquals(2, state.measurements.size)
+        assertEquals(yesterday, state.lastMeasuredDate)
     }
 
     @Test

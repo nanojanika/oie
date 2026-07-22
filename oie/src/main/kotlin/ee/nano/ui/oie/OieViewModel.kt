@@ -239,7 +239,12 @@ class OieViewModel(
                 val today = DateUtils.today()
 
                 val lastMeasuredIso = rawData
-                    .filter { it.value.trim().isNotBlank() }
+                    .filter {
+                        val value = it.value.trim()
+                        val date = it.measured.take(10)
+                        val isPlaceholder = value == "0" || value == "Ei tuvastatud" || value.isBlank()
+                        if (date >= today) !isPlaceholder else value.isNotBlank()
+                    }
                     .maxOfOrNull { it.measured.take(10) }
 
                 val (effectiveStart, effectiveEnd) = when {

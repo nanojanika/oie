@@ -98,6 +98,8 @@ data class ChartSeries(
 @Composable
 fun AnalysisLineChart(
     series:                 List<ChartSeries>,
+    startDate:              String?                    = null,
+    endDate:                String?                    = null,
     markedDates:            Set<String>                = emptySet(),
     symptomSeverityByDate:  Map<String, Int>           = emptyMap(),
     healthEventsByDate:     Map<String, HealthEvent>   = emptyMap(),
@@ -114,8 +116,12 @@ fun AnalysisLineChart(
         return
     }
 
-    val allDates = activeSeries.flatMap { s -> s.points.map { it.first } }
-        .distinct().sorted()
+    val allDates = if (startDate != null && endDate != null) {
+        ee.nano.util.DateUtils.generateDateSequence(startDate, endDate).toList()
+    } else {
+        activeSeries.flatMap { s -> s.points.map { it.first } }
+            .distinct().sorted()
+    }
     if (allDates.isEmpty()) { EmptyChartPlaceholder(modifier); return }
 
     val maxValue = activeSeries.flatMap { s -> s.points.map { it.second } }.maxOrNull()
