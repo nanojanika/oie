@@ -109,6 +109,8 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
     val ownProfile           by syncViewModel.activeProfile.collectAsState()
     val isGuestSession       by syncViewModel.isGuestSession.collectAsState()
     val selectedContext      by syncViewModel.selectedContext.collectAsState()
+    val allSymptoms          by syncViewModel.allSymptoms.collectAsState()
+    val monitoredSymptomIds  by syncViewModel.monitoredSymptomIds.collectAsState()
 
     val isLandscape      = rememberIsLandscape()
     val selectedChildUid = selectedChildUids.firstOrNull()
@@ -229,6 +231,16 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                         selectedLabelColor     = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 )
+
+                if (showSymptoms) {
+                    MonitoredSymptomSelector(
+                        monitoredSymptomIds = monitoredSymptomIds,
+                        allSymptoms = allSymptoms,
+                        onToggleSymptom = { symptomId -> syncViewModel.toggleMonitoredSymptom(symptomId) },
+                        onClearAll = { syncViewModel.clearMonitoredSymptoms() }
+                    )
+                }
+
                 FilterChip(
                     selected = showMedications,
                     onClick  = { viewModel.toggleShowMedications() },
@@ -237,18 +249,6 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                         selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
                         selectedLabelColor     = MedicationBlue
                     )
-                )
-            }
-
-            if (showSymptoms) {
-                val allSymptoms by syncViewModel.allSymptoms.collectAsState()
-                val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsState()
-                MonitoredSymptomSelector(
-                    monitoredSymptomIds = monitoredSymptomIds,
-                    allSymptoms = allSymptoms,
-                    onToggleSymptom = { symptomId -> syncViewModel.toggleMonitoredSymptom(symptomId) },
-                    onClearAll = { syncViewModel.clearMonitoredSymptoms() },
-                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
 
@@ -275,8 +275,6 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                 is OieUiState.Error   -> ErrorState(state.message) { viewModel.fetchOieData() }
                 is OieUiState.Success -> when (activeTab) {
                     ActiveTab.CURRENT -> {
-                        val allSymptoms by syncViewModel.allSymptoms.collectAsState()
-                        val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsState()
                         CurrentTab(
                             state             = state,
                             selectedPreset    = selectedPreset,
