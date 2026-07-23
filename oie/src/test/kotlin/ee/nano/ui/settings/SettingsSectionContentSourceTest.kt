@@ -161,7 +161,6 @@ class SettingsSectionContentSourceTest {
             "settings.add_child",
             "settings.managed_persons",
             "settings.add_person",
-            "settings.language",
             "settings.default_view"
         )
 
