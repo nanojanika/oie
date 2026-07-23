@@ -429,9 +429,9 @@ fun AnalysisLineChart(
                                         
                                         val extraIcons = mutableListOf<String>()
                                         if (event?.hasAllergenEvent == true) extraIcons.add(if (event.allergens.size > 1) "🤧+" else "🤧")
-                                        event?.symptoms?.forEach { s ->
-                                            val icon = s.takeWhile { it.isSurrogate() || it.code < 128 || !it.isLetterOrDigit() }.trim()
-                                            if (icon.isNotEmpty()) extraIcons.add(icon)
+                                        event?.symptomIds?.forEach { id ->
+                                            val icon = allSymptoms.find { it.id == id }?.icon
+                                            if (!icon.isNullOrEmpty()) extraIcons.add(icon)
                                         }
                                         
                                         val iconPaint = android.graphics.Paint().apply {
@@ -443,7 +443,7 @@ fun AnalysisLineChart(
                                             drawContext.canvas.nativeCanvas.drawText(icon, x, badgeCenterY + (20 + idx * 14).dp.toPx(), iconPaint)
                                         }
 
-                                    } else if (event != null && (event.hasAllergenEvent || event.symptoms.isNotEmpty())) {
+                                    } else if (event != null && (event.hasAllergenEvent || event.symptomIds.isNotEmpty())) {
                                         val iconPaint = android.graphics.Paint().apply {
                                             textSize = with(density) { 10.sp.toPx() }
                                             textAlign = android.graphics.Paint.Align.CENTER
@@ -451,9 +451,9 @@ fun AnalysisLineChart(
                                         }
                                         val icons = mutableListOf<String>()
                                         if (event.hasAllergenEvent) icons.add(if (event.allergens.size > 1) "🤧+" else "🤧")
-                                        event.symptoms.forEach { s ->
-                                            val icon = s.takeWhile { !it.isLetterOrDigit() && !it.isWhitespace() }.trim()
-                                            if (icon.isNotEmpty()) icons.add(icon)
+                                        event.symptomIds.forEach { id ->
+                                            val icon = allSymptoms.find { it.id == id }?.icon
+                                            if (!icon.isNullOrEmpty()) icons.add(icon)
                                         }
                                         val marker = icons.distinct().joinToString("")
                                         drawContext.canvas.nativeCanvas.drawText(marker, x, 12.dp.toPx(), iconPaint)
@@ -514,7 +514,7 @@ fun AnalysisLineChart(
                                                 }
                                             }
 
-                                            if (event != null && (event.hasAllergenEvent || event.symptoms.isNotEmpty())) {
+                                            if (event != null && (event.hasAllergenEvent || event.symptomIds.isNotEmpty())) {
                                                 val iconPaint = android.graphics.Paint().apply {
                                                     textSize = with(density) { 12.sp.toPx() }
                                                     textAlign = android.graphics.Paint.Align.CENTER
@@ -522,9 +522,9 @@ fun AnalysisLineChart(
                                                 }
                                                 val icons = mutableListOf<String>()
                                                 if (event.hasAllergenEvent) icons.add(if (event.allergens.size > 1) "🤧+" else "🤧")
-                                                event.symptoms.forEach { s ->
-                                                    val icon = s.takeWhile { !it.isLetterOrDigit() && !it.isWhitespace() }.trim()
-                                                    if (icon.isNotEmpty()) icons.add(icon)
+                                                event.symptomIds.forEach { id ->
+                                                    val icon = allSymptoms.find { it.id == id }?.icon
+                                                    if (!icon.isNullOrEmpty()) icons.add(icon)
                                                 }
                                                 val marker = icons.distinct().joinToString("")
                                                 drawContext.canvas.nativeCanvas.drawText(marker, x, 12.dp.toPx(), iconPaint)
@@ -612,13 +612,15 @@ private fun ChartLegend(
     allSymptoms:       List<SymptomRecord> = emptyList()
 ) {
     val lang = LocalAppLanguage.current
-    val healthIcons = healthEventsByDate.values
+    val healthLegendItems = healthEventsByDate.values
         .flatMap { event ->
-            event.symptoms.map { s -> s.takeWhile { !it.isLetterOrDigit() && !it.isWhitespace() }.trim() } +
-            event.allergens.map { _ -> "🤧" }
+            event.symptomIds.mapNotNull { id ->
+                allSymptoms.find { it.id == id }?.let { s ->
+                    Pair(s.icon, AppStrings.translateSymptomName(s.nameEt, lang))
+                }
+            } + event.allergens.map { _ -> Pair("🤧", AppStrings.get("allergen.name_label", lang)) }
         }
-        .filter { it.isNotEmpty() }
-        .distinct()
+        .distinctBy { it.second }
         .take(10)
 
     val monitoredLabel: String
@@ -685,13 +687,8 @@ private fun ChartLegend(
                     label = monitoredLabel,
                     icon  = monitoredIcon
                 )
-                LegendItem(
-                    color = Color.Unspecified,
-                    label = "",
-                    icon = "🤧"
-                )
-                healthIcons.filter { it != "🤧" }.forEach { icon ->
-                    LegendItem(color = Color.Unspecified, label = "", icon = icon)
+                healthLegendItems.forEach { (icon, label) ->
+                    LegendItem(color = Color.Unspecified, label = label, icon = icon)
                 }
             }
             if (medicationPeriods.isNotEmpty()) {
