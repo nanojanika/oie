@@ -698,6 +698,7 @@ object AppStrings {
         "action.refresh"      to mapOf(AppLanguage.ET to "Uuenda",                 AppLanguage.EN to "Refresh"),
         "action.search"       to mapOf(AppLanguage.ET to "Otsi",                   AppLanguage.EN to "Search"),
         "action.remove"       to mapOf(AppLanguage.ET to "Eemalda",                AppLanguage.EN to "Remove"),
+        "action.change_language" to mapOf(AppLanguage.ET to "Muuda keelt", AppLanguage.EN to "Change language"),
 
         "diary.entry_for"       to mapOf(AppLanguage.ET to "Sisestus:",                               AppLanguage.EN to "Entry:"),
         "diary.data_for_person" to mapOf(AppLanguage.ET to "Andmed sisestatakse valitud isiku jaoks", AppLanguage.EN to "Data will be entered for the selected person"),

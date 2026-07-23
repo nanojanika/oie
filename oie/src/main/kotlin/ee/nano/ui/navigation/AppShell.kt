@@ -254,14 +254,16 @@ private fun SectionContent(
         NavSection.OIE          -> OieSectionContent(oieVm, syncVm, onLanguageChanged)
         NavSection.OIE_FORECAST -> OieForecastSectionContent(
             viewModel = forecastVm,
-            syncViewModel = syncVm
+            syncViewModel = syncVm,
+            onLanguageChanged = onLanguageChanged
         )
         NavSection.DIARY           -> CalendarSectionContent(
             viewModel     = calendarVm,
             syncViewModel = syncVm,
-            initialSubTab = diarySubTab
+            initialSubTab = diarySubTab,
+            onLanguageChanged = onLanguageChanged
         )
-        NavSection.ANALYSIS        -> CorrelationSectionContent(syncVm, analysisDataVm)
+        NavSection.ANALYSIS        -> CorrelationSectionContent(syncVm, analysisDataVm, onLanguageChanged)
         NavSection.SETTINGS        -> {
             SettingsSectionContent(
                 syncViewModel       = syncVm,

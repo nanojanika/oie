@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.WindowSizeClass
+import ee.nano.util.AppLanguage
 
 @Composable
 fun rememberIsLandscape(): Boolean =
@@ -49,6 +50,7 @@ fun rememberIsActualTablet(): Boolean {
 fun AdaptiveTopBar(
     title: String,
     isLandscape: Boolean,
+    onLanguageChanged: ((AppLanguage) -> Unit)? = null,
     centerContent: @Composable () -> Unit = {},
     actions: @Composable () -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null
@@ -72,7 +74,12 @@ fun AdaptiveTopBar(
             Box(modifier = Modifier.weight(1f)) {
                 centerContent()
             }
-            Row { actions() }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                actions()
+                if (onLanguageChanged != null) {
+                    LanguageSwitcher(onLanguageChanged = onLanguageChanged)
+                }
+            }
         }
     } else {
         TopAppBar(
@@ -93,7 +100,14 @@ fun AdaptiveTopBar(
                     }
                 }
             },
-            actions = { actions() },
+            actions = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    actions()
+                    if (onLanguageChanged != null) {
+                        LanguageSwitcher(onLanguageChanged = onLanguageChanged)
+                    }
+                }
+            },
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor         = MaterialTheme.colorScheme.surface,
                 scrolledContainerColor = MaterialTheme.colorScheme.surfaceVariant
