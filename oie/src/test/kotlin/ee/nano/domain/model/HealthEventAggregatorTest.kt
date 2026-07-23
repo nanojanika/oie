@@ -32,4 +32,16 @@ class HealthEventAggregatorTest {
         assertFalse(event.hasSymptomEvent)
         assertTrue(event.hasAllergenEvent)
     }
+
+    @Test
+    fun `build includes symptom ids`() {
+        val events = HealthEventAggregator.build(
+            quickMarkDates = emptySet(),
+            symptomSeverityByDate = emptyMap(),
+            allergensByDate = emptyMap(),
+            symptomIdsByDate = mapOf("2026-07-05" to listOf(101L, 102L))
+        )
+
+        assertEquals(listOf(101L, 102L), events.getValue("2026-07-05").symptomIds)
+    }
 }

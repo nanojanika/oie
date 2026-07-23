@@ -453,16 +453,11 @@ class AnalysisDataViewModel(
                     ownRemoteSymptomIdsByDate.filterKeys { it in state.startDate..state.endDate }
                 )
 
-                val symptomRecords = try { dao.getAllSymptomsOnce().associateBy { it.id } } catch (_: Exception) { emptyMap() }
-                val symptomsByDate = combinedSymptomIdsByDate.mapValues { (_, ids) ->
-                    ids.mapNotNull { id -> symptomRecords[id]?.let { "${it.icon} ${it.nameEt}" } }.distinct()
-                }
-
                 val healthEventsByDate = HealthEventAggregator.build(
                     quickMarkDates = markedDates,
                     symptomSeverityByDate = severityByDate,
                     allergensByDate = allergensByDate,
-                    symptomsByDate = symptomsByDate
+                    symptomIdsByDate = combinedSymptomIdsByDate
                 )
 
                 val localMedicationEntries = if (shouldLoadLocalData) {

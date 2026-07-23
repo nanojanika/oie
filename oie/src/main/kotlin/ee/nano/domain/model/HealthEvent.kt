@@ -9,10 +9,10 @@ data class HealthEvent(
     val date: String,
     val hasQuickMark: Boolean = false,
     val symptomSeverity: Int? = null,
-    val symptoms: List<String> = emptyList(),
+    val symptomIds: List<Long> = emptyList(),
     val allergens: List<AllergenEvent> = emptyList()
 ) {
-    val hasSymptomEvent: Boolean get() = hasQuickMark || symptomSeverity != null || symptoms.isNotEmpty()
+    val hasSymptomEvent: Boolean get() = hasQuickMark || symptomSeverity != null || symptomIds.isNotEmpty()
     val hasAllergenEvent: Boolean get() = allergens.isNotEmpty()
 }
 
@@ -21,15 +21,15 @@ object HealthEventAggregator {
         quickMarkDates: Set<String>,
         symptomSeverityByDate: Map<String, Int>,
         allergensByDate: Map<String, List<AllergenEvent>>,
-        symptomsByDate: Map<String, List<String>> = emptyMap()
+        symptomIdsByDate: Map<String, List<Long>> = emptyMap()
     ): Map<String, HealthEvent> {
-        val dates = quickMarkDates + symptomSeverityByDate.keys + allergensByDate.keys + symptomsByDate.keys
+        val dates = quickMarkDates + symptomSeverityByDate.keys + allergensByDate.keys + symptomIdsByDate.keys
         return dates.associateWith { date ->
             HealthEvent(
                 date = date,
                 hasQuickMark = date in quickMarkDates,
                 symptomSeverity = symptomSeverityByDate[date],
-                symptoms = symptomsByDate[date].orEmpty(),
+                symptomIds = symptomIdsByDate[date].orEmpty(),
                 allergens = allergensByDate[date].orEmpty()
             )
         }

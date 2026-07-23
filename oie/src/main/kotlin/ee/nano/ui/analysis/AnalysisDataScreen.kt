@@ -1121,8 +1121,8 @@ private fun AnalysisDataTable(
                             padding  = cellPadding
                         )
                         val event = uiState.healthEventsByDate[date]
-                        val symptoms = event?.symptoms.orEmpty()
-                        val icons = symptoms.map { s -> s.split(" ").first() }
+                        val symptomIds = event?.symptomIds.orEmpty()
+                        val icons = symptomIds.mapNotNull { id -> allSymptoms.find { it.id == id }?.icon }
                         val iconText = if (icons.isEmpty()) "–" else icons.joinToString(" ")
                         StickyCell(
                             text = iconText,
