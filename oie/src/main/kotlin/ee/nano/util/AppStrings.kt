@@ -628,7 +628,6 @@ object AppStrings {
 
         "symptom.add_new"      to mapOf(AppLanguage.ET to "+ Lisa sümptom",     AppLanguage.EN to "+ Add symptom"),
         "symptom.dialog_title" to mapOf(AppLanguage.ET to "Lisa uus sümptom",   AppLanguage.EN to "Add new symptom"),
-        "symptom.name_input"   to mapOf(AppLanguage.ET to "Nimi (eesti keeles)", AppLanguage.EN to "Name"),
         "symptom.icon_input"   to mapOf(AppLanguage.ET to "Ikoon (emoji)",       AppLanguage.EN to "Icon (emoji)"),
 
         "quickmark.add_title"    to mapOf(AppLanguage.ET to "Lisa kiirmärgis",   AppLanguage.EN to "Add quick mark"),

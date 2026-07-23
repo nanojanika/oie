@@ -524,7 +524,7 @@ internal fun SymptomCatalogEditDialog(
                 OutlinedTextField(
                     value         = name,
                     onValueChange = { name = it },
-                    label         = { Text(AppStrings.get("symptom.name_input", lang)) },
+                    label         = { Text(AppStrings.get("symptom.name_label", lang)) },
                     singleLine    = true,
                     modifier      = Modifier.fillMaxWidth()
                 )
