@@ -477,32 +477,6 @@ fun SettingsSectionContent(
             }
 
             Divider()
-            SectionLabel(AppStrings.get("settings.language", lang))
-            Row(
-                modifier              = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(AppLanguage.ET, AppLanguage.EN).forEach { langOption ->
-                    val label = AppStrings.get(
-                        if (langOption == AppLanguage.ET) "settings.lang.et" else "settings.lang.en",
-                        lang
-                    )
-                    androidx.compose.material3.FilterChip(
-                        selected = lang == langOption,
-                        onClick  = {
-                            profileStore.setLanguage(langOption)
-                            onLanguageChanged?.invoke(langOption)
-                        },
-                        label = { Text(label) },
-                        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    )
-                }
-            }
-
-            Divider()
             SectionLabel(AppStrings.get("settings.default_view", lang))
 
             val tabOptions = listOf(
