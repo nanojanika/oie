@@ -70,12 +70,17 @@ import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.theme.MedicationBlue
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
+fun OieSectionContent(
+    viewModel: OieViewModel,
+    syncViewModel: SyncViewModel,
+    onLanguageChanged: (AppLanguage) -> Unit
+) {
 
     val lang = LocalAppLanguage.current
 
@@ -200,7 +205,8 @@ fun OieSectionContent(viewModel: OieViewModel, syncViewModel: SyncViewModel) {
                     )
                 }
             },
-            scrollBehavior = scrollBehavior
+            scrollBehavior = scrollBehavior,
+            onLanguageChanged = onLanguageChanged
         )
 
         AnimatedVisibility(

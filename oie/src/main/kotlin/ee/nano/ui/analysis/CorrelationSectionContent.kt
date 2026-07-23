@@ -10,6 +10,7 @@ import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.diary.ChildFilterBar
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -55,8 +56,9 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CorrelationSectionContent(
-    syncViewModel:    SyncViewModel? = null,
-    dataViewModel:    AnalysisDataViewModel? = null
+    syncViewModel:       SyncViewModel? = null,
+    dataViewModel:       AnalysisDataViewModel? = null,
+    onLanguageChanged:   (AppLanguage) -> Unit
 ) {
     if (syncViewModel != null) {
         val selectedChildUids      by syncViewModel.selectedChildUids.collectAsState()
@@ -229,7 +231,8 @@ fun CorrelationSectionContent(
                     )
                 }
             },
-            scrollBehavior = scrollBehavior
+            scrollBehavior = scrollBehavior,
+            onLanguageChanged = onLanguageChanged
         )
 
         AnimatedVisibility(

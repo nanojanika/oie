@@ -9,7 +9,10 @@ import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.ChildLinkPreview
 import ee.nano.sync.SyncViewModel
+import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.SymptomMarkX
+import ee.nano.ui.common.rememberIsActualTablet
+import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.diary.SectionLabel
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -101,6 +104,9 @@ fun SettingsSectionContent(
     val isFirebase     by syncViewModel.isFirebaseAvailable.collectAsState()
     val lastError      by syncViewModel.lastError.collectAsState()
     val coroutineScope = rememberCoroutineScope()
+
+    val isLandscape    = rememberIsLandscape()
+    val isActualTablet = rememberIsActualTablet()
 
     var currentDefaultTab by remember { mutableStateOf(profile.resolvedDefaultTab) }
 
@@ -368,17 +374,10 @@ fun SettingsSectionContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
 
-        TopAppBar(
-            title = {
-                Text(
-                    text       = AppStrings.get("settings.title", lang),
-                    style      = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            )
+        AdaptiveTopBar(
+            title = AppStrings.get("settings.title", lang),
+            isLandscape = isLandscape && !isActualTablet,
+            onLanguageChanged = onLanguageChanged
         )
 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {

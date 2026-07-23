@@ -82,6 +82,7 @@ import java.util.Locale
 fun OieForecastSectionContent(
     viewModel: OieForecastViewModel,
     syncViewModel: SyncViewModel,
+    onLanguageChanged: (AppLanguage) -> Unit,
 ) {
     val lang = LocalAppLanguage.current
     val state by viewModel.uiState.collectAsState()
@@ -143,7 +144,8 @@ fun OieForecastSectionContent(
                     )
                 }
             },
-            scrollBehavior = scrollBehavior
+            scrollBehavior = scrollBehavior,
+            onLanguageChanged = onLanguageChanged
         )
 
         AnimatedVisibility(

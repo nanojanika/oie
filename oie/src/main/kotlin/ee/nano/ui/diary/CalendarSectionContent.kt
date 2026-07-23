@@ -26,6 +26,7 @@ import ee.nano.ui.theme.MedicationStripAlpha
 import ee.nano.ui.theme.MedicationTeal
 import ee.nano.ui.theme.SeverityHigh
 import ee.nano.ui.theme.SeverityLow
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
@@ -115,7 +116,8 @@ import androidx.compose.ui.unit.sp
 fun CalendarSectionContent(
     viewModel:     CalendarViewModel,
     syncViewModel: SyncViewModel? = null,
-    initialSubTab: DiarySubTab    = DiarySubTab.SYMPTOM
+    initialSubTab: DiarySubTab    = DiarySubTab.SYMPTOM,
+    onLanguageChanged: (AppLanguage) -> Unit
 ) {
     val calendarState by viewModel.calendarState.collectAsState()
     val selectedDay   by viewModel.selectedDay.collectAsState()
@@ -557,7 +559,8 @@ fun CalendarSectionContent(
                     )
                 }
             },
-            scrollBehavior = scrollBehavior
+            scrollBehavior = scrollBehavior,
+            onLanguageChanged = onLanguageChanged
         )
 
         TabRow(
