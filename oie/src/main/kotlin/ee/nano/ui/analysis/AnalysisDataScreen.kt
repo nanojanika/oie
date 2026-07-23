@@ -762,6 +762,8 @@ private fun DataContentArea(
                             zoomLevel             = uiState.zoomLevel,
                             showSymptoms          = uiState.showSymptoms,
                             medicationPeriods     = if (uiState.showMedications) uiState.medicationPeriods else emptyList(),
+                            monitoredSymptomIds   = monitoredSymptomIds,
+                            allSymptoms           = allSymptoms,
                             chartHeight           = chartHeight,
                             onZoomChange          = onZoomChange
                         )
