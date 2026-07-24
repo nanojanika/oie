@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -300,16 +301,20 @@ fun AnalysisDataContent(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 16.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.TopCenter
         ) {
-            DataContentArea(
-                uiState      = uiState,
-                monitoredSymptomIds = monitoredSymptomIds,
-                allSymptoms  = allSymptoms,
-                onRetry      = { viewModel.fetchData() },
-                onZoomChange = { viewModel.setZoom(it) },
-                isTablet     = isTablet
-            )
+            Box(modifier = Modifier.widthIn(max = 1200.dp)) {
+                DataContentArea(
+                    uiState      = uiState,
+                    monitoredSymptomIds = monitoredSymptomIds,
+                    allSymptoms  = allSymptoms,
+                    onRetry      = { viewModel.fetchData() },
+                    onZoomChange = { viewModel.setZoom(it) },
+                    isTablet     = isTablet
+                )
+            }
         }
 
         if (!isLandscape) {

@@ -40,6 +40,7 @@ import ee.nano.domain.model.UserProfile
 import ee.nano.data.local.UserProfileStore
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.analysis.AnalysisDataViewModel
+import ee.nano.ui.analysis.CorrelationViewModel
 import ee.nano.ui.analysis.CorrelationSectionContent
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
@@ -62,6 +63,7 @@ fun AppShell(forceOieTab: Boolean = false) {
     val forecastVm:     OieForecastViewModel = koinViewModel()
     val calendarVm:     CalendarViewModel       = koinViewModel()
     val analysisDataVm: AnalysisDataViewModel   = koinViewModel()
+    val correlationVm:  CorrelationViewModel    = koinViewModel()
     val syncVm:         SyncViewModel           = koinViewModel()
 
     val selectedContext by syncVm.selectedContext.collectAsState()
@@ -214,6 +216,7 @@ fun AppShell(forceOieTab: Boolean = false) {
                         forecastVm          = forecastVm,
                         calendarVm          = calendarVm,
                         analysisDataVm      = analysisDataVm,
+                        correlationVm       = correlationVm,
                         syncVm              = syncVm,
                         onEditProfile       = { showEditProfile = true },
                         currentLanguage     = currentLanguage,
@@ -244,6 +247,7 @@ private fun SectionContent(
     forecastVm:          OieForecastViewModel,
     calendarVm:          CalendarViewModel,
     analysisDataVm:      AnalysisDataViewModel,
+    correlationVm:       CorrelationViewModel,
     syncVm:              SyncViewModel,
     onEditProfile:       () -> Unit,
     currentLanguage:     AppLanguage,
@@ -263,7 +267,7 @@ private fun SectionContent(
             initialSubTab = diarySubTab,
             onLanguageChanged = onLanguageChanged
         )
-        NavSection.ANALYSIS        -> CorrelationSectionContent(syncVm, analysisDataVm, onLanguageChanged)
+        NavSection.ANALYSIS        -> CorrelationSectionContent(syncVm, analysisDataVm, correlationVm, onLanguageChanged)
         NavSection.SETTINGS        -> {
             SettingsSectionContent(
                 syncViewModel       = syncVm,
