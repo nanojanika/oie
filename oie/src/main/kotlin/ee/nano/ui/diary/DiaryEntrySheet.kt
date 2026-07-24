@@ -77,7 +77,6 @@ fun DiaryEntrySheet(
     var overallSeverity by remember { mutableStateOf((initialData.existingEntry?.overallSeverity ?: 5).toFloat()) }
     var notes           by remember { mutableStateOf(initialData.existingEntry?.notes ?: "") }
     var selectedSymptoms by remember { mutableStateOf(initialData.initialSelectedSymptoms) }
-    var allergens       by remember { mutableStateOf(initialData.initialAllergens) }
 
     var quickMarks      by remember { mutableStateOf(initialData.quickMarks) }
     var showMarkPicker  by remember { mutableStateOf(false) }
@@ -210,13 +209,6 @@ fun DiaryEntrySheet(
 
                     Divider()
 
-                    AllergenInput(
-                        allergens = allergens,
-                        onChange  = { allergens = it }
-                    )
-
-                    Divider()
-
                     MedicationsSection(activeMedications = initialData.activeMedications)
 
                     Divider()
@@ -284,7 +276,7 @@ fun DiaryEntrySheet(
                                     overallSeverity = overallSeverity.toInt(),
                                     notes           = notes,
                                     selectedSymptoms = selectedSymptoms,
-                                    allergens       = allergens
+                                    allergens       = initialData.initialAllergens
                                 )
                             }
                         ) { Text(AppStrings.get("entry.save", lang)) }
