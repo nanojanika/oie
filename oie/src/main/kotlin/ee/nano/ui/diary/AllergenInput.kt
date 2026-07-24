@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -44,13 +45,38 @@ fun AllergenInput(
     allergens: List<AllergenEntry>,
     onChange:  (List<AllergenEntry>) -> Unit
 ) {
+    val lang = LocalAppLanguage.current
+    var showInfo by remember { mutableStateOf(false) }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text       = "Muud allergeenid",
-            style      = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text       = AppStrings.get("allergen.title", lang),
+                style      = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+            )
+            IconButton(
+                onClick  = { showInfo = !showInfo },
+                modifier = Modifier.size(24.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = null,
+                    tint       = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                    modifier   = Modifier.size(16.dp)
+                )
+            }
+        }
+
+        androidx.compose.animation.AnimatedVisibility(visible = showInfo) {
+            Text(
+                text     = AppStrings.get("allergen.level_info", lang),
+                style    = MaterialTheme.typography.labelSmall,
+                color    = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
 
         allergens.forEachIndexed { index, allergen ->
             AllergenRow(
@@ -172,12 +198,5 @@ private fun AllergenRow(
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
             )
         }
-
-        Text(
-            text = AppStrings.get("allergen.level_info", lang),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
     }
 }
