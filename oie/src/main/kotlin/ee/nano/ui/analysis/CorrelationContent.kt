@@ -26,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -240,16 +241,21 @@ private fun IndicatorCorrelationRow(correlation: ee.nano.domain.analysis.Indicat
         }
         
         Text(
-            text = correlation.strength.displayName(lang),
+            text = correlation.overlapCount.toString(),
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = when (correlation.strength) {
-                CorrelationStrength.HIGH -> MaterialTheme.colorScheme.error
-                CorrelationStrength.MODERATE -> MaterialTheme.colorScheme.secondary
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            }
+            fontWeight = FontWeight.Bold,
+            color = colorForCount(correlation.overlapCount)
         )
     }
+}
+
+@Composable
+private fun colorForCount(count: Int): Color = when {
+    count == 0 -> MaterialTheme.colorScheme.onSurfaceVariant
+    count <= 2 -> ee.nano.ui.theme.SeverityLow
+    count <= 5 -> ee.nano.ui.theme.SeverityModerate
+    count <= 9 -> ee.nano.ui.theme.SeverityHigh
+    else       -> ee.nano.ui.theme.SeverityVeryHigh
 }
 
 @Composable
