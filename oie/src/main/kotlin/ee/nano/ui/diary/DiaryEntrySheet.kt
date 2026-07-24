@@ -6,11 +6,6 @@ import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.QuickMark
-import ee.nano.ui.theme.SeverityHigh
-import ee.nano.ui.theme.SeverityLow
-import ee.nano.ui.theme.SeverityModerate
-import ee.nano.ui.theme.SeverityNone
-import ee.nano.ui.theme.SeverityVeryHigh
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -192,26 +187,6 @@ fun DiaryEntrySheet(
                     Divider()
 
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text       = "📝 ${AppStrings.get("entry.title", lang)}: ${overallSeverity.toInt()}/5",
-                                style      = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
-                            )
-                        }
-                        Slider(
-                            value         = overallSeverity,
-                            onValueChange = { overallSeverity = it },
-                            valueRange    = 1f..5f,
-                            steps         = 3,
-                            modifier      = Modifier.fillMaxWidth(),
-                            colors        = SliderDefaults.colors(
-                                thumbColor       = overallSeverityColor(overallSeverity.toInt()),
-                                activeTrackColor = overallSeverityColor(overallSeverity.toInt())
-                            )
-                        )
-
                         SymptomPicker(
                             allSymptoms      = allSymptoms,
                             selectedSymptoms = selectedSymptoms,
@@ -457,12 +432,4 @@ internal fun SectionLabel(text: String) {
         fontWeight = FontWeight.SemiBold,
         color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
     )
-}
-
-private fun overallSeverityColor(severity: Int): Color = when (severity) {
-    1 -> SeverityLow
-    2 -> SeverityModerate
-    3 -> SeverityHigh
-    4, 5 -> SeverityVeryHigh
-    else -> SeverityNone
 }
