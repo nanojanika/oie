@@ -11,11 +11,20 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.SymptomRecord
 
-enum class CorrelationStrength(val labelEt: String) {
-    NONE("Puudub"),
-    LOW("Nõrk"),
-    MODERATE("Mõõdukas"),
-    HIGH("Tugev")
+enum class CorrelationStrength {
+    NONE,
+    LOW,
+    MODERATE,
+    HIGH;
+
+    fun displayName(lang: ee.nano.util.AppLanguage): String {
+        return when (this) {
+            NONE -> if (lang == ee.nano.util.AppLanguage.ET) "Puudub" else "None"
+            LOW -> if (lang == ee.nano.util.AppLanguage.ET) "Nõrk" else "Low"
+            MODERATE -> if (lang == ee.nano.util.AppLanguage.ET) "Mõõdukas" else "Moderate"
+            HIGH -> if (lang == ee.nano.util.AppLanguage.ET) "Tugev" else "Strong"
+        }
+    }
 }
 
 data class IndicatorCorrelation(
@@ -46,6 +55,7 @@ object CorrelationAnalyzer {
 
     fun analyze(
         entries:             List<DiaryEntry>,
+        symptomMarks:        List<String> = emptyList(),
         allDiarySymptoms:    List<DiarySymptom>,
         symptoms:            List<SymptomRecord>,
         allergens:           List<AllergenEntry>,
@@ -58,9 +68,9 @@ object CorrelationAnalyzer {
 
         val entriesByDate = entries.groupBy { it.date }
 
-        val symptomDates = entriesByDate
+        val symptomDates = (entriesByDate
             .filter { (_, dayEntries) -> dayEntries.any { it.overallSeverity >= 4 } }
-            .keys
+            .keys + symptomMarks).toSet()
 
         val oieByDate: Map<String, Map<Int, Float>> = oieMeasurements
             .groupBy { it.measured.take(10) }

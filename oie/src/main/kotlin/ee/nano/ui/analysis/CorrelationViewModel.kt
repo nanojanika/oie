@@ -268,6 +268,7 @@ class CorrelationViewModel(
 
                 val result = CorrelationAnalyzer.analyze(
                     entries            = entries,
+                    symptomMarks       = _symptomMarkedDates.value.toList(),
                     allDiarySymptoms   = diarySymptoms,
                     symptoms           = symptoms,
                     allergens          = allergens,
