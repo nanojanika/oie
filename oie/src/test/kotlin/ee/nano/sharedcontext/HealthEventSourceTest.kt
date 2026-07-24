@@ -36,7 +36,7 @@ class HealthEventSourceTest {
         assertTrue(chart.contains("healthEventsByDate:     Map<String, HealthEvent>"))
         assertTrue(chart.contains("if (event.hasAllergenEvent) icons.add(if (event.allergens.size > 1) \"🤧+\" else \"🤧\")"))
         assertTrue(chart.contains("if (event != null && event.hasQuickMark)"))
-        assertTrue(chart.contains("strokeWidth = 2.5.dp.toPx()"))
+        assertTrue(chart.contains("drawText(\"❌\", x"))
     }
 
     private fun sourceFile(relativePath: String): File {
