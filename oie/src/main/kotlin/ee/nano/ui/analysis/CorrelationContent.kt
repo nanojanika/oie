@@ -137,6 +137,25 @@ private fun CorrelationResultCard(result: CorrelationResult) {
                         items = result.allergenFrequency.map { "🤧" to it.first to it.third }
                     )
                 }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = AppStrings.get("analysis.logic_title", lang),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = AppStrings.get("analysis.logic_desc", lang),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }
@@ -173,6 +192,18 @@ private fun DominantTriggerHeader(result: CorrelationResult) {
                 }
             )
         }
+
+        Spacer(Modifier.height(8.dp))
+
+        val contextStr = AppStrings.get("analysis.symptom_context", lang)
+            .replace("{days}", result.totalSymptomDays.toString())
+            .replace("{total}", result.totalDays.toString())
+
+        Text(
+            text = contextStr,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+        )
     }
 }
 

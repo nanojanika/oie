@@ -755,6 +755,19 @@ object AppStrings {
         "catalog.predefined"          to mapOf(AppLanguage.ET to "Vaikimisi",                   AppLanguage.EN to "Predefined"),
         "catalog.no_medications"      to mapOf(AppLanguage.ET to "Ravimeid pole lisatud.",       AppLanguage.EN to "No medications added."),
         "catalog.no_symptoms"         to mapOf(AppLanguage.ET to "Sümptomeid pole lisatud.",     AppLanguage.EN to "No symptoms added."),
+
+        "analysis.symptom_context" to mapOf(
+            AppLanguage.ET to "Sümptomipäevi: {days} / {total}",
+            AppLanguage.EN to "Symptom days: {days} / {total}"
+        ),
+        "analysis.logic_title" to mapOf(
+            AppLanguage.ET to "Kuidas korrelatsiooni arvutatakse?",
+            AppLanguage.EN to "How is correlation calculated?"
+        ),
+        "analysis.logic_desc" to mapOf(
+            AppLanguage.ET to "Võrdleme õietolmu taset päevadel, mil märkisid sümptomeid (enesetunne, allergiad või sümptomid tugevusega ≥ 3), tasemega ülejäänud päevadel. Mida suurem on erinevus, seda tugevam on korrelatsioon.",
+            AppLanguage.EN to "We compare oie levels on days you recorded symptoms (well-being, allergies, or symptoms with severity ≥ 3) with levels on other days. The greater the difference, the stronger the correlation."
+        ),
     )
 
     fun weekdays(lang: AppLanguage): List<String> =

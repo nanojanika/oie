@@ -33,6 +33,7 @@ data class IndicatorCorrelation(
     val strength:    CorrelationStrength,
     val symptomDayAvg: Float,
     val nonSymptomDayAvg: Float,
+    val ratio: Float,
     val dataPoints: List<Pair<String, Float>>
 )
 
@@ -45,6 +46,7 @@ data class CorrelationResult(
     val timeOfDayPattern:      Map<TimeSlot, Int>,
     val totalEntries:          Int,
     val totalSymptomDays:      Int,
+    val totalDays:             Int = 0,
     val medicationPeriods:     List<MedicationPeriodDisplay> = emptyList(),
     val totalMedicationDays:   Int = 0
 )
@@ -67,10 +69,12 @@ object CorrelationAnalyzer {
         val symptomMap = symptoms.associateBy { it.id }
 
         val entriesByDate = entries.groupBy { it.date }
+        val allergenEntryIds = allergens.map { it.diaryEntryId }.toSet()
+        val allergenDates = entries.filter { it.id in allergenEntryIds }.map { it.date }.toSet()
 
         val symptomDates = (entriesByDate
-            .filter { (_, dayEntries) -> dayEntries.any { it.overallSeverity >= 4 } }
-            .keys + symptomMarks).toSet()
+            .filter { (_, dayEntries) -> dayEntries.any { it.overallSeverity >= 3 } }
+            .keys + symptomMarks + allergenDates).toSet()
 
         val oieByDate: Map<String, Map<Int, Float>> = oieMeasurements
             .groupBy { it.measured.take(10) }
@@ -110,9 +114,13 @@ object CorrelationAnalyzer {
                 strength         = strength,
                 symptomDayAvg    = sAvg,
                 nonSymptomDayAvg = nsAvg,
+                ratio            = ratio,
                 dataPoints       = dataPoints
             )
-        }.sortedByDescending { it.strength.ordinal }
+        }.sortedWith(
+            compareByDescending<IndicatorCorrelation> { it.strength.ordinal }
+                .thenByDescending { it.ratio }
+        )
 
         val dominant = indicatorCorrelations.firstOrNull { it.strength != CorrelationStrength.NONE }
 
@@ -141,6 +149,10 @@ object CorrelationAnalyzer {
             }
         }
 
+        val totalDays = if (startIso.isNotEmpty() && endIso.isNotEmpty()) {
+            DateUtils.generateDateSequence(startIso, endIso).count()
+        } else 0
+
         return CorrelationResult(
             indicatorCorrelations = indicatorCorrelations,
             dominantTrigger       = dominant?.indicator,
@@ -150,6 +162,7 @@ object CorrelationAnalyzer {
             timeOfDayPattern      = timePattern,
             totalEntries          = entries.size,
             totalSymptomDays      = symptomDates.size,
+            totalDays             = totalDays,
             medicationPeriods     = medicationPeriods,
             totalMedicationDays   = totalMedicationDays
         )

@@ -50,6 +50,56 @@ class CorrelationAnalyzerTest {
         assertNull(unknown.indicator)
     }
 
+    @Test
+    fun `overallSeverity 3 is counted as a symptom day`() {
+        val result = CorrelationAnalyzer.analyze(
+            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 3)),
+            allDiarySymptoms = emptyList(),
+            symptoms = emptyList(),
+            allergens = emptyList(),
+            oieMeasurements = listOf(measured("2026-06-01T10:00:00Z", "55", OieIndicator.BIRCH.id))
+        )
+        val birch = result.indicatorCorrelations.first { it.indicatorId == OieIndicator.BIRCH.id }
+        assertEquals(55f, birch.symptomDayAvg, 0.001f)
+        assertEquals(0f, birch.nonSymptomDayAvg, 0.001f)
+        assertEquals(1, result.totalSymptomDays)
+    }
+
+    @Test
+    fun `day with allergen entry is counted as a symptom day`() {
+        val entry = DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 0)
+        val result = CorrelationAnalyzer.analyze(
+            entries = listOf(entry),
+            allDiarySymptoms = emptyList(),
+            symptoms = emptyList(),
+            allergens = listOf(ee.nano.domain.model.AllergenEntry(id = 1, diaryEntryId = 1, name = "Peanut", category = ee.nano.domain.enum.AllergenCategory.FOOD)),
+            oieMeasurements = listOf(measured("2026-06-01T10:00:00Z", "30", OieIndicator.BIRCH.id))
+        )
+        assertEquals(1, result.totalSymptomDays)
+        val birch = result.indicatorCorrelations.first { it.indicatorId == OieIndicator.BIRCH.id }
+        assertEquals(30f, birch.symptomDayAvg, 0.001f)
+    }
+
+    @Test
+    fun `tie-breaking uses highest ratio`() {
+        val result = CorrelationAnalyzer.analyze(
+            entries = listOf(
+                DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 10),
+                DiaryEntry(id = 2, date = "2026-06-02", overallSeverity = 0)
+            ),
+            allDiarySymptoms = emptyList(),
+            symptoms = emptyList(),
+            allergens = emptyList(),
+            oieMeasurements = listOf(
+                measured("2026-06-01T10:00:00Z", "100", OieIndicator.BIRCH.id),
+                measured("2026-06-02T10:00:00Z", "50", OieIndicator.BIRCH.id),
+                measured("2026-06-01T10:00:00Z", "100", OieIndicator.GRASS.id),
+                measured("2026-06-02T10:00:00Z", "40", OieIndicator.GRASS.id)
+            )
+        )
+        assertEquals(OieIndicator.GRASS, result.dominantTrigger)
+    }
+
     private fun measured(dateTime: String, value: String, indicatorId: Int): OieMeasurement =
         OieMeasurement(
             measured = dateTime,
