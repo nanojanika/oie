@@ -139,9 +139,7 @@ object CorrelationAnalyzer {
             val symptomDays = dataPoints.filter { it.first in allergyDates }
             var overlapCount = 0
             symptomDays.forEach { (date, oieValue) ->
-                val severity = allergyDays[date] ?: 3
-                val threshold = getThreshold(severity)
-                if (oieValue >= threshold) overlapCount++
+                if (oieValue > 0f) overlapCount++
             }
 
             val overlapRatio = if (symptomDays.isEmpty()) 0f else overlapCount.toFloat() / symptomDays.size
