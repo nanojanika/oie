@@ -316,7 +316,8 @@ private fun TrendsView(
         item {
             ForecastBanner(
                 modelRun = lastMeasuredDate ?: snapshot.modelRunAt,
-                days = state.selectableDays
+                days = state.selectableDays,
+                showLegend = true
             )
         }
 
@@ -357,7 +358,8 @@ private fun ValuesView(
         item {
             ForecastBanner(
                 modelRun = lastMeasuredDate ?: state.snapshot.modelRunAt,
-                days = state.selectableDays
+                days = state.selectableDays,
+                showLegend = false
             )
         }
         items(state.selectableDays) { day ->
@@ -525,7 +527,8 @@ private fun ForecastIndicatorChip(species: ee.nano.domain.model.OieForecastSpeci
 @Composable
 private fun ForecastBanner(
     modelRun: String?,
-    days: List<OieForecastDay>
+    days: List<OieForecastDay>,
+    showLegend: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
     val formatted = modelRun?.let(::formatForecastDate)
@@ -551,21 +554,29 @@ private fun ForecastBanner(
                 Text("🔮", fontSize = emojiSize)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     val sourceText = AppStrings.get("forecast.source.modelForecast", lang)
-                    Text(
-                        text = AppStrings.get("legend.forecast.title", lang),
-                        style = if (isLandscape) MaterialTheme.typography.titleSmall
-                        else MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    if (showLegend) {
+                        Text(
+                            text = AppStrings.get("legend.forecast.title", lang),
+                            style = if (isLandscape) MaterialTheme.typography.titleSmall
+                            else MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Text(
                         text = if (formatted != null) {
                             "${AppStrings.get("forecast.source.latestMeasuredForModel", lang)} $formatted"
                         } else {
                             sourceText
                         },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                        style = if (!showLegend) {
+                            if (isLandscape) MaterialTheme.typography.titleSmall
+                            else MaterialTheme.typography.titleMedium
+                        } else {
+                            MaterialTheme.typography.bodySmall
+                        },
+                        fontWeight = if (!showLegend) FontWeight.Bold else FontWeight.Normal,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (!showLegend) 1.0f else 0.75f)
                     )
                 }
             }
@@ -579,49 +590,51 @@ private fun ForecastBanner(
                 )
             }
 
-            Spacer(Modifier.height(if (isLandscape) 10.dp else 14.dp))
+            if (showLegend) {
+                Spacer(Modifier.height(if (isLandscape) 10.dp else 14.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ForecastLegendSeverityItem(OieSeverity.LOW, AppStrings.get("legend.severity.low", lang))
-                    ForecastLegendSeverityItem(OieSeverity.MODERATE, AppStrings.get("legend.severity.moderate", lang))
-                    ForecastLegendSeverityItem(OieSeverity.HIGH, AppStrings.get("legend.severity.high", lang))
-                }
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ForecastLegendTrendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
-                    ForecastLegendTrendItem(OieTrend.DOWN, AppStrings.get("legend.trend.down", lang))
-                    ForecastLegendTrendItem(OieTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        val dashColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                        Canvas(modifier = Modifier.size(width = 24.dp, height = 4.dp)) {
-                            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-                            drawLine(
-                                color = dashColor,
-                                start = Offset(0f, size.height / 2f),
-                                end = Offset(size.width, size.height / 2f),
-                                strokeWidth = 2.dp.toPx(),
-                                cap = StrokeCap.Round,
-                                pathEffect = dashEffect
+                        ForecastLegendSeverityItem(OieSeverity.LOW, AppStrings.get("legend.severity.low", lang))
+                        ForecastLegendSeverityItem(OieSeverity.MODERATE, AppStrings.get("legend.severity.moderate", lang))
+                        ForecastLegendSeverityItem(OieSeverity.HIGH, AppStrings.get("legend.severity.high", lang))
+                    }
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ForecastLegendTrendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
+                        ForecastLegendTrendItem(OieTrend.DOWN, AppStrings.get("legend.trend.down", lang))
+                        ForecastLegendTrendItem(OieTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val dashColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            Canvas(modifier = Modifier.size(width = 24.dp, height = 4.dp)) {
+                                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                                drawLine(
+                                    color = dashColor,
+                                    start = Offset(0f, size.height / 2f),
+                                    end = Offset(size.width, size.height / 2f),
+                                    strokeWidth = 2.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                    pathEffect = dashEffect
+                                )
+                            }
+                            Text(
+                                text = AppStrings.get("forecast.label.forecasted", lang),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f)
                             )
                         }
-                        Text(
-                            text = AppStrings.get("forecast.label.forecasted", lang),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f)
-                        )
                     }
                 }
             }
