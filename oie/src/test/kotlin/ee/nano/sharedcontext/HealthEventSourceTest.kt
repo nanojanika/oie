@@ -25,7 +25,7 @@ class HealthEventSourceTest {
 
         assertTrue(section.contains("childrenDiaryDetails"))
         assertTrue(section.contains("remoteOwnDiaryDetails"))
-        assertTrue(section.contains("AllergenEvent(allergen.name, allergen.severity)"))
+        assertTrue(section.contains("AllergenEvent(allergen.name, allergen.severity, allergen.category)"))
         assertTrue(section.contains("dataViewModel?.setExternalSymptomData("))
     }
 

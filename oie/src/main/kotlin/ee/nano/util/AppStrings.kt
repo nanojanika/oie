@@ -564,6 +564,12 @@ object AppStrings {
         "analysis.export_group_health" to mapOf(AppLanguage.ET to "sümptomid ja allergeenid", AppLanguage.EN to "symptoms and allergens"),
         "analysis.export_group_med_periods" to mapOf(AppLanguage.ET to "ravimiperioodid", AppLanguage.EN to "medication periods"),
         "analysis.export_group_med_taken" to mapOf(AppLanguage.ET to "ravimi võtmise logid", AppLanguage.EN to "medication taken logs"),
+        "analysis.data_tab" to mapOf(AppLanguage.ET to "Andmed", AppLanguage.EN to "Data"),
+        "analysis.correlation_tab" to mapOf(AppLanguage.ET to "Korrelatsioon", AppLanguage.EN to "Correlation"),
+        "analysis.oie_impact" to mapOf(AppLanguage.ET to "Õietolmu mõju", AppLanguage.EN to "Oie impact"),
+        "analysis.dominant_trigger" to mapOf(AppLanguage.ET to "Peamine mõjutaja", AppLanguage.EN to "Dominant trigger"),
+        "analysis.strength" to mapOf(AppLanguage.ET to "Tugevus", AppLanguage.EN to "Strength"),
+        "analysis.none" to mapOf(AppLanguage.ET to "Puudub", AppLanguage.EN to "None"),
 
         "chart.symptom_day_mild"   to mapOf(AppLanguage.ET to "Sümptomipäev (kerge)", AppLanguage.EN to "Symptom day (mild)"),
         "chart.symptom_day_severe" to mapOf(AppLanguage.ET to "Sümptomipäev (tugev)", AppLanguage.EN to "Symptom day (severe)"),

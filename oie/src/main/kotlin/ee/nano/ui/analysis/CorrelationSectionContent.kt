@@ -36,6 +36,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -58,6 +60,7 @@ import androidx.compose.ui.unit.dp
 fun CorrelationSectionContent(
     syncViewModel:       SyncViewModel? = null,
     dataViewModel:       AnalysisDataViewModel? = null,
+    correlationViewModel: CorrelationViewModel? = null,
     onLanguageChanged:   (AppLanguage) -> Unit
 ) {
     if (syncViewModel != null) {
@@ -86,7 +89,7 @@ fun CorrelationSectionContent(
             .flatMap { uid -> childrenDiaryDetails[uid] ?: emptyList() }
             .flatMap { detail ->
                 detail.allergens.map { allergen ->
-                    detail.entry.date to AllergenEvent(allergen.name, allergen.severity)
+                    detail.entry.date to AllergenEvent(allergen.name, allergen.severity, allergen.category)
                 }
             }
             .groupBy({ it.first }, { it.second })
@@ -110,7 +113,7 @@ fun CorrelationSectionContent(
             remoteOwnDiaryDetails
                 .flatMap { detail ->
                     detail.allergens.map { allergen ->
-                        detail.entry.date to AllergenEvent(allergen.name, allergen.severity)
+                        detail.entry.date to AllergenEvent(allergen.name, allergen.severity, allergen.category)
                     }
                 }
                 .groupBy({ it.first }, { it.second })
@@ -130,7 +133,9 @@ fun CorrelationSectionContent(
         }
 
         dataViewModel?.setExternalSymptomData(allExternalMarks, effectiveChildDataEntries, childAllergensByDate, childSymptomsByDate)
+        correlationViewModel?.setExternalSymptomData(allExternalMarks, effectiveChildDataEntries, childAllergensByDate, childSymptomsByDate)
         dataViewModel?.setShowOwnData(showOwnData)
+        correlationViewModel?.setShowOwnData(showOwnData)
 
         val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsState()
         LaunchedEffect(monitoredSymptomIds) {
@@ -145,10 +150,12 @@ fun CorrelationSectionContent(
                 ee.nano.domain.model.PersonTarget.Self -> null
             }
             dataViewModel?.setActiveTargetUid(uid)
+            correlationViewModel?.setActiveTargetUid(uid)
         }
 
         LaunchedEffect(selectedContext.lastMeasuredDate) {
             dataViewModel?.setLastMeasuredDate(selectedContext.lastMeasuredDate)
+            correlationViewModel?.setLastMeasuredDate(selectedContext.lastMeasuredDate)
         }
 
         if (hasLinkedParents || isGuestSession) {
@@ -174,6 +181,7 @@ fun CorrelationSectionContent(
         }
         
         dataViewModel?.setExternalMedicationData(extMedEntries, extMedRecords)
+        correlationViewModel?.setExternalMedicationData(extMedEntries, extMedRecords)
 
         val sharedStartDate by syncViewModel.sharedStartDate.collectAsState()
         val sharedEndDate   by syncViewModel.sharedEndDate.collectAsState()
@@ -182,6 +190,7 @@ fun CorrelationSectionContent(
             val end   = sharedEndDate
             if (start != null && end != null) {
                 dataViewModel?.setDateRange(start, end)
+                correlationViewModel?.setDateRange(start, end)
             }
         }
     }
@@ -191,6 +200,7 @@ fun CorrelationSectionContent(
     val lang = LocalAppLanguage.current
 
     var localHeaderExpanded by rememberSaveable { mutableStateOf(false) }
+    var selectedTabIndex by rememberSaveable { mutableStateOf(0) }
     val headerExpanded = syncViewModel?.analysisHeaderExpanded?.collectAsState()?.value ?: localHeaderExpanded
 
     val updateHeader = { expanded: Boolean ->
@@ -249,25 +259,61 @@ fun CorrelationSectionContent(
             }
         }
 
+        SecondaryTabRow(
+            selectedTabIndex = selectedTabIndex,
+            containerColor = MaterialTheme.colorScheme.surface,
+            divider = {}
+        ) {
+            Tab(
+                selected = selectedTabIndex == 0,
+                onClick = { selectedTabIndex = 0 },
+                text = { Text(AppStrings.get("analysis.data_tab", lang)) }
+            )
+            Tab(
+                selected = selectedTabIndex == 1,
+                onClick = { selectedTabIndex = 1 },
+                text = { Text(AppStrings.get("analysis.correlation_tab", lang)) }
+            )
+        }
+
         Box(modifier = Modifier.weight(1f)) {
-            if (dataViewModel != null) {
-                AnalysisDataContent(
-                    viewModel     = dataViewModel,
-                    syncViewModel = syncViewModel,
-                    headerExpanded = headerExpanded
-                )
-            } else {
-                Box(
-                    modifier         = Modifier.fillMaxSize().padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text  = AppStrings.get("analysis.data_not_available", lang),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                    )
+            when (selectedTabIndex) {
+                0 -> {
+                    if (dataViewModel != null) {
+                        AnalysisDataContent(
+                            viewModel     = dataViewModel,
+                            syncViewModel = syncViewModel,
+                            headerExpanded = headerExpanded
+                        )
+                    } else {
+                        DataNotAvailablePlaceholder(lang)
+                    }
+                }
+                1 -> {
+                    if (correlationViewModel != null) {
+                        CorrelationContent(
+                            viewModel = correlationViewModel,
+                            onRetry = { correlationViewModel.loadCorrelation() }
+                        )
+                    } else {
+                        DataNotAvailablePlaceholder(lang)
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DataNotAvailablePlaceholder(lang: AppLanguage) {
+    Box(
+        modifier         = Modifier.fillMaxSize().padding(32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text  = AppStrings.get("analysis.data_not_available", lang),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+        )
     }
 }

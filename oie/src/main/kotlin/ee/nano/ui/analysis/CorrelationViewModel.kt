@@ -11,6 +11,9 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.AllergenEvent
+import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.enum.DateRangePreset
 
 import androidx.lifecycle.ViewModel
@@ -44,10 +47,14 @@ class CorrelationViewModel(
 
     private var extraChildEntries:      List<DiaryEntry>  = emptyList()
     private var extraChildSymptomMarks: List<SymptomMark> = emptyList()
+    private var extraChildAllergensByDate: Map<String, List<AllergenEvent>> = emptyMap()
+    private var extraChildSymptomIdsByDate: Map<String, List<Long>> = emptyMap()
 
     private var ownRemoteSymptomMarks:      List<SymptomMark>      = emptyList()
     private var ownRemoteMedicationEntries: List<MedicationEntry>  = emptyList()
     private var ownRemoteMedicationRecords: List<MedicationRecord> = emptyList()
+    private var ownRemoteAllergensByDate: Map<String, List<AllergenEvent>> = emptyMap()
+    private var ownRemoteSymptomIdsByDate: Map<String, List<Long>> = emptyMap()
 
     private var externalMedicationEntries: List<MedicationEntry>  = emptyList()
     private var externalMedicationRecords: List<MedicationRecord> = emptyList()
@@ -68,6 +75,23 @@ class CorrelationViewModel(
         loadCorrelation()
     }
 
+    private var lastMeasuredDate: String? = null
+    fun setLastMeasuredDate(date: String?) {
+        if (lastMeasuredDate == date) return
+        lastMeasuredDate = date
+        loadCorrelation()
+    }
+
+    private var startDate: String? = null
+    private var endDate:   String? = null
+
+    fun setDateRange(start: String, end: String) {
+        if (startDate == start && endDate == end) return
+        startDate = start
+        endDate   = end
+        loadCorrelation()
+    }
+
     init { loadCorrelation() }
 
     fun selectPreset(preset: DateRangePreset) {
@@ -75,27 +99,36 @@ class CorrelationViewModel(
         loadCorrelation()
     }
 
-    fun setChildEntries(entries: List<DiaryEntry>) {
-        extraChildEntries = entries
-        loadCorrelation()
-    }
-
-    fun setChildSymptomMarks(marks: List<SymptomMark>) {
-        extraChildSymptomMarks = marks
+    fun setExternalSymptomData(
+        marks:            List<SymptomMark>,
+        entries:          List<DiaryEntry>,
+        allergensByDate:  Map<String, List<AllergenEvent>>,
+        symptomIdsByDate: Map<String, List<Long>>
+    ) {
+        extraChildSymptomMarks     = marks
+        extraChildEntries          = entries
+        extraChildAllergensByDate  = allergensByDate
+        extraChildSymptomIdsByDate = symptomIdsByDate
         loadCorrelation()
     }
 
     fun setOwnRemoteData(
         marks:            List<SymptomMark>,
         medicationEntries: List<MedicationEntry>,
-        medicationRecords: List<MedicationRecord>
+        medicationRecords: List<MedicationRecord>,
+        allergensByDate:  Map<String, List<AllergenEvent>>,
+        symptomIdsByDate: Map<String, List<Long>>
     ) {
         if (marks == ownRemoteSymptomMarks &&
             medicationEntries == ownRemoteMedicationEntries &&
-            medicationRecords == ownRemoteMedicationRecords) return
+            medicationRecords == ownRemoteMedicationRecords &&
+            allergensByDate == ownRemoteAllergensByDate &&
+            symptomIdsByDate == ownRemoteSymptomIdsByDate) return
         ownRemoteSymptomMarks      = marks
         ownRemoteMedicationEntries = medicationEntries
         ownRemoteMedicationRecords = medicationRecords
+        ownRemoteAllergensByDate   = allergensByDate
+        ownRemoteSymptomIdsByDate  = symptomIdsByDate
         loadCorrelation()
     }
 
@@ -116,24 +149,35 @@ class CorrelationViewModel(
                 val preset   = _selectedPreset.value
                 val station  = profileStore.getSelectedStation()
 
-                val bufferedRange = preset.toRange(extraDays = 14)
+                val bufferedRange = if (startDate != null && endDate != null) {
+                    "${DateUtils.isoToApiFormat(DateUtils.addDays(startDate!!, -7))},${DateUtils.isoToApiFormat(DateUtils.addDays(endDate!!, 7))}"
+                } else {
+                    preset.toRange(extraDays = 14)
+                }
                 val oieDataRaw = try { repo.getOieData(bufferedRange, station) } catch (_: Exception) { emptyList() }
 
-                val lastMeasuredIso = oieDataRaw
-                    .filter {
-                        val value = it.value.trim()
-                        value.isNotBlank() && value != "0" && value != "Ei tuvastatud"
-                    }
-                    .maxOfOrNull { it.measured.take(10) }
-
                 val (startIso, endIso) = when {
-                    lastMeasuredIso != null -> {
-                        val end = lastMeasuredIso
+                    startDate != null && endDate != null -> startDate!! to endDate!!
+                    lastMeasuredDate != null -> {
+                        val end = lastMeasuredDate!!
                         val start = DateUtils.addDays(end, -(preset.days - 1))
                         start to end
                     }
                     else -> {
-                        DateUtils.daysAgo(preset.days - 1) to DateUtils.today()
+                        val latestInBuffered = oieDataRaw
+                            .filter {
+                                val value = it.value.trim()
+                                value.isNotBlank() && value != "0" && value != "Ei tuvastatud"
+                            }
+                            .maxOfOrNull { it.measured.take(10) }
+
+                        if (latestInBuffered != null) {
+                            val end = latestInBuffered
+                            val start = DateUtils.addDays(end, -(preset.days - 1))
+                            start to end
+                        } else {
+                            DateUtils.daysAgo(preset.days - 1) to DateUtils.today()
+                        }
                     }
                 }
 
@@ -165,8 +209,24 @@ class CorrelationViewModel(
                 }
 
                 val symptoms      = dao.getAllSymptomsOnce()
-                val diarySymptoms = dao.getDiarySymptomsInRange(startIso, endIso, activeTargetUid)
-                val allergens     = dao.getAllergensInRange(startIso, endIso)
+                val localDiarySymptoms = dao.getDiarySymptomsInRange(startIso, endIso, activeTargetUid)
+                val localAllergens     = dao.getAllergensInRange(startIso, endIso)
+
+                val extraChildSymptomList = extraChildSymptomIdsByDate.filterKeys { it in startIso..endIso }.flatMap { (_, ids) ->
+                    ids.map { id -> DiarySymptom(0L, id, 3) }
+                }
+                val ownRemoteSymptomList = ownRemoteSymptomIdsByDate.filterKeys { it in startIso..endIso }.flatMap { (_, ids) ->
+                    ids.map { id -> DiarySymptom(0L, id, 3) }
+                }
+                val diarySymptoms = localDiarySymptoms + extraChildSymptomList + ownRemoteSymptomList
+
+                val extraChildAllergenList = extraChildAllergensByDate.filterKeys { it in startIso..endIso }.flatMap { (_, events) ->
+                    events.map { e -> AllergenEntry(0L, 0L, e.name, e.category, e.severity) }
+                }
+                val ownRemoteAllergenList = ownRemoteAllergensByDate.filterKeys { it in startIso..endIso }.flatMap { (_, events) ->
+                    events.map { e -> AllergenEntry(0L, 0L, e.name, e.category, e.severity) }
+                }
+                val allergens = localAllergens + extraChildAllergenList + ownRemoteAllergenList
 
                 val localMedicationEntries = if (showOwnData || activeTargetUid != null) try {
                     dao.getMedicationEntriesInRange(startIso, endIso, activeTargetUid)

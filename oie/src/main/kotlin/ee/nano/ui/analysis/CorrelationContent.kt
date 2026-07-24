@@ -1,0 +1,243 @@
+package ee.nano.ui.analysis
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ee.nano.domain.analysis.CorrelationResult
+import ee.nano.domain.analysis.CorrelationStrength
+import ee.nano.domain.enum.AllergenCategory
+import ee.nano.domain.model.SymptomRecord
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
+
+@Composable
+fun CorrelationContent(
+    viewModel: CorrelationViewModel,
+    onRetry: () -> Unit
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    val lang = LocalAppLanguage.current
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        when (val state = uiState) {
+            is CorrelationUiState.Loading -> {
+                CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.Center),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            is CorrelationUiState.Error -> {
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = AppStrings.get("error.title", lang),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    TextButton(onClick = onRetry) {
+                        Text(AppStrings.get("error.retry", lang))
+                    }
+                }
+            }
+            is CorrelationUiState.Ready -> {
+                CorrelationResultCard(state.result)
+            }
+            else -> {
+                Text(
+                    text = AppStrings.get("analysis.no_data_period", lang),
+                    modifier = Modifier.align(Alignment.Center),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CorrelationResultCard(result: CorrelationResult) {
+    val lang = LocalAppLanguage.current
+    val scrollState = rememberScrollState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Card(
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                DominantTriggerHeader(result)
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                Text(
+                    text = AppStrings.get("analysis.oie_impact", lang),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                
+                result.indicatorCorrelations.forEach { correlation ->
+                    IndicatorCorrelationRow(correlation)
+                }
+
+                if (result.symptomFrequency.isNotEmpty()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    FrequencySection(
+                        title = AppStrings.get("oie.symptoms", lang),
+                        items = result.symptomFrequency.map { it.first.icon to AppStrings.translateSymptomName(it.first.nameEt, lang) to it.second }
+                    )
+                }
+
+                if (result.allergenFrequency.isNotEmpty()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    FrequencySection(
+                        title = AppStrings.get("analysis.allergens_header", lang),
+                        items = result.allergenFrequency.map { "🤧" to it.first to it.third }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DominantTriggerHeader(result: CorrelationResult) {
+    val lang = LocalAppLanguage.current
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = AppStrings.get("analysis.dominant_trigger", lang),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(4.dp))
+        val triggerName = result.dominantTrigger?.displayName(lang) ?: AppStrings.get("analysis.none", lang)
+        Text(
+            text = triggerName,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        if (result.dominantStrength != CorrelationStrength.NONE) {
+            Text(
+                text = "${AppStrings.get("analysis.strength", lang)}: ${result.dominantStrength.labelEt}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = when (result.dominantStrength) {
+                    CorrelationStrength.HIGH -> MaterialTheme.colorScheme.error
+                    CorrelationStrength.MODERATE -> MaterialTheme.colorScheme.secondary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun IndicatorCorrelationRow(correlation: ee.nano.domain.analysis.IndicatorCorrelation) {
+    val lang = LocalAppLanguage.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = correlation.indicator?.icon ?: "❓",
+                fontSize = 20.sp
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = correlation.indicator?.displayName(lang) ?: "Unknown",
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
+        
+        Text(
+            text = correlation.strength.labelEt,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = when (correlation.strength) {
+                CorrelationStrength.HIGH -> MaterialTheme.colorScheme.error
+                CorrelationStrength.MODERATE -> MaterialTheme.colorScheme.secondary
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+        )
+    }
+}
+
+@Composable
+private fun FrequencySection(
+    title: String,
+    items: List<Pair<Pair<String, String>, Int>>
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        items.take(5).forEach { (info, count) ->
+            val (icon, name) = info
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = icon, modifier = Modifier.size(24.dp), textAlign = TextAlign.Center)
+                    Spacer(Modifier.width(8.dp))
+                    Text(text = name, style = MaterialTheme.typography.bodyMedium)
+                }
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
