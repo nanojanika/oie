@@ -41,7 +41,8 @@ import ee.nano.util.LocalAppLanguage
 @Composable
 fun CorrelationContent(
     viewModel: CorrelationViewModel,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onOpenDiary: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val lang = LocalAppLanguage.current
@@ -73,13 +74,8 @@ fun CorrelationContent(
             is CorrelationUiState.Ready -> {
                 CorrelationResultCard(state.result)
             }
-            else -> {
-                Text(
-                    text = AppStrings.get("analysis.no_data_period", lang),
-                    modifier = Modifier.align(Alignment.Center),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                )
+            is CorrelationUiState.Empty -> {
+                CorrelationAnonymousContent(onOpenDiary = onOpenDiary)
             }
         }
     }

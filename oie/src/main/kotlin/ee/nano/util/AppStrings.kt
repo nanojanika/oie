@@ -756,6 +756,19 @@ object AppStrings {
             AppLanguage.ET to "Mõõdame, kui tihti langeb õietolmu tase kokku sinu sümptomitega. Nii allergia kui enesetunde puhul loeme kattuvaks päevi, kus õietolm ületab sinu tundlikkuse läve.",
             AppLanguage.EN to "We measure how often oie levels coincide with your symptoms. For both allergies and well-being, we count overlapping days where oie exceeds your sensitivity threshold."
         ),
+
+        "analysis.overlaps.title" to mapOf(
+            AppLanguage.ET to "Mis mõjutab sinu enesetunnet?",
+            AppLanguage.EN to "What affects your well-being?"
+        ),
+        "analysis.overlaps.description" to mapOf(
+            AppLanguage.ET to "Mõjude alt leiad peamised õietolmu liigid ja muud tegurid, mis võivad mõjutada sinu enesetunnet. Märgi päevikusse oma sümptomeid ja allergeene, et näha personaliseeritud analüüsi.",
+            AppLanguage.EN to "Under Impacts, you'll find the main types of oie and other factors that may affect your well-being. Mark your symptoms and allergens in the diary to see a personalized analysis."
+        ),
+        "analysis.overlaps.button.diary" to mapOf(
+            AppLanguage.ET to "Ava päevik",
+            AppLanguage.EN to "Open Diary"
+        ),
     )
 
     fun weekdays(lang: AppLanguage): List<String> =
