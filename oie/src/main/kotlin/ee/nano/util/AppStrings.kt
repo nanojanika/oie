@@ -202,6 +202,7 @@ object AppStrings {
         "legend.trend.down"  to mapOf(AppLanguage.ET to "Langev", AppLanguage.EN to "Falling"),
         "legend.trend.stable" to mapOf(AppLanguage.ET to "Stabiilne", AppLanguage.EN to "Stable"),
         "legend.forecast.title" to mapOf(AppLanguage.ET to "Prognoosi legend", AppLanguage.EN to "Forecast legend"),
+        "legend.oie.title" to mapOf(AppLanguage.ET to "Õietolmu legend", AppLanguage.EN to "Oie legend"),
         "legend.severity.low" to mapOf(AppLanguage.ET to "Madal (≤ 10 tk/m³)", AppLanguage.EN to "Low (≤ 10 grains/m³)"),
         "legend.severity.moderate" to mapOf(AppLanguage.ET to "Mõõdukas (10–30 tk/m³)", AppLanguage.EN to "Moderate (10–30 grains/m³)"),
         "legend.severity.high" to mapOf(AppLanguage.ET to "Kõrge (> 30 tk/m³)", AppLanguage.EN to "High (> 30 grains/m³)"),
