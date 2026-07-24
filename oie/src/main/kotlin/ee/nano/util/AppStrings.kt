@@ -81,8 +81,8 @@ object AppStrings {
         "forecast.freshness.state" to mapOf(AppLanguage.ET to "Värskus", AppLanguage.EN to "Freshness"),
         "forecast.species_info.title" to mapOf(AppLanguage.ET to "Info liigi kohta", AppLanguage.EN to "Species info"),
         "forecast.species_info.body" to mapOf(
-            AppLanguage.ET to "SILAMi prognoos kuvab ainult teatud õietolmu liike. Kõiki mõõdetud liike ei prognoosita.",
-            AppLanguage.EN to "SILAM forecast displays only specific oie species. Not all measured species have forecasts."
+            AppLanguage.ET to "SILAMi prognoos kuvab hetkel peamisi piirkondlikke allergeene: lepp, kask, kõrrelised ja puju. Neid liike kuvatakse, kuna nende kohta on mudelarvutusteks piisavalt andmeid. Kõiki mõõdetud liike ei prognoosita.",
+            AppLanguage.EN to "SILAM forecast currently displays primary regional allergens: alder, birch, grass, and mugwort. These are shown because sufficient data exists for model calculations. Not all measured species have forecasts."
         ),
         "forecast.card.updated" to mapOf(AppLanguage.ET to "Uuendatud: ", AppLanguage.EN to "Updated: "),
         "forecast.card.day" to mapOf(AppLanguage.ET to "Prognoosipäev: ", AppLanguage.EN to "Forecast day: "),
