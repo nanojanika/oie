@@ -81,21 +81,29 @@ fun SeasonBanner(
             
             Spacer(Modifier.height(if (isLandscape) 10.dp else 14.dp))
             
-            FlowRow(
-                modifier              = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
-                verticalArrangement   = Arrangement.spacedBy(8.dp)
-            ) {
-                OieSeverityLegendItem(OieSeverity.LOW,      "${OieSeverity.LOW.label(lang)} (< 10 $unit)")
-                OieSeverityLegendItem(OieSeverity.MODERATE, "${OieSeverity.MODERATE.label(lang)} (10–100 $unit)")
-                OieSeverityLegendItem(OieSeverity.HIGH,     "${OieSeverity.HIGH.label(lang)} (> 100 $unit)")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    modifier              = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
+                    verticalArrangement   = Arrangement.spacedBy(8.dp)
+                ) {
+                    OieSeverityLegendItem(OieSeverity.LOW,      "${OieSeverity.LOW.label(lang)} (< 10 $unit)")
+                    OieSeverityLegendItem(OieSeverity.MODERATE, "${OieSeverity.MODERATE.label(lang)} (10–100 $unit)")
+                    OieSeverityLegendItem(OieSeverity.HIGH,     "${OieSeverity.HIGH.label(lang)} (> 100 $unit)")
+                }
                 
-                TrendLegendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
-                TrendLegendItem(OieTrend.DOWN, AppStrings.get("legend.trend.down", lang))
-                TrendLegendItem(OieTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
-                
-                if (showForecastLegend) {
-                    ForecastLineLegendItem()
+                FlowRow(
+                    modifier              = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
+                    verticalArrangement   = Arrangement.spacedBy(8.dp)
+                ) {
+                    TrendLegendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
+                    TrendLegendItem(OieTrend.DOWN, AppStrings.get("legend.trend.down", lang))
+                    TrendLegendItem(OieTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
+                    
+                    if (showForecastLegend) {
+                        ForecastLineLegendItem()
+                    }
                 }
             }
         }
