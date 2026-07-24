@@ -314,7 +314,7 @@ private fun TrendsView(
         }
 
         item {
-            BasisBanner(
+            ForecastBanner(
                 modelRun = lastMeasuredDate ?: snapshot.modelRunAt,
                 days = state.selectableDays
             )
@@ -338,7 +338,7 @@ private fun TrendsView(
             item { PartialDataNote(state.partialSpeciesKeys) }
         }
 
-        item { ForecastAboutSection(lang) }
+        item { ForecastSpeciesInfoCard(lang) }
     }
 }
 
@@ -348,13 +348,14 @@ private fun ValuesView(
     lastMeasuredDate: String?,
     markIconsByDate: Map<String, List<String>>
 ) {
+    val lang = LocalAppLanguage.current
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            BasisBanner(
+            ForecastBanner(
                 modelRun = lastMeasuredDate ?: state.snapshot.modelRunAt,
                 days = state.selectableDays
             )
@@ -365,6 +366,12 @@ private fun ValuesView(
                 markIcons = markIconsByDate[day.date].orEmpty()
             )
         }
+
+        if (state.partialSpeciesKeys.isNotEmpty()) {
+            item { PartialDataNote(state.partialSpeciesKeys) }
+        }
+
+        item { ForecastSpeciesInfoCard(lang) }
     }
 }
 
@@ -514,50 +521,119 @@ private fun ForecastIndicatorChip(species: ee.nano.domain.model.OieForecastSpeci
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BasisBanner(
+private fun ForecastBanner(
     modelRun: String?,
     days: List<OieForecastDay>
 ) {
     val lang = LocalAppLanguage.current
     val formatted = modelRun?.let(::formatForecastDate)
     val periodText = forecastPeriodText(days, lang)
+    val isLandscape = rememberIsLandscape()
 
-    Surface(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
+        )
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                Icons.Outlined.Info,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                val sourceText = AppStrings.get("forecast.source.modelForecast", lang)
-                Text(
-                    text = if (formatted != null) {
-                        "${AppStrings.get("forecast.source.latestMeasuredForModel", lang)} $formatted"
-                    } else {
-                        sourceText
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.84f)
-                )
-                periodText?.let {
+        val vPad = if (isLandscape) 12.dp else 16.dp
+        val hPad = if (isLandscape) 16.dp else 20.dp
+        val emojiSize = if (isLandscape) 28.sp else 36.sp
+
+        Column(modifier = Modifier.padding(horizontal = hPad, vertical = vPad)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 12.dp else 16.dp)
+            ) {
+                Text("🔮", fontSize = emojiSize)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val sourceText = AppStrings.get("forecast.source.modelForecast", lang)
                     Text(
-                        text = it,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                        text = AppStrings.get("legend.forecast.title", lang),
+                        style = if (isLandscape) MaterialTheme.typography.titleSmall
+                        else MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = if (formatted != null) {
+                            "${AppStrings.get("forecast.source.latestMeasuredForModel", lang)} $formatted"
+                        } else {
+                            sourceText
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                     )
                 }
             }
+
+            periodText?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                )
+            }
+
+            Spacer(Modifier.height(if (isLandscape) 10.dp else 14.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ForecastLegendSeverityItem(OieSeverity.LOW, AppStrings.get("legend.severity.low", lang))
+                    ForecastLegendSeverityItem(OieSeverity.MODERATE, AppStrings.get("legend.severity.moderate", lang))
+                    ForecastLegendSeverityItem(OieSeverity.HIGH, AppStrings.get("legend.severity.high", lang))
+                }
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ForecastLegendTrendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
+                    ForecastLegendTrendItem(OieTrend.DOWN, AppStrings.get("legend.trend.down", lang))
+                    ForecastLegendTrendItem(OieTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val dashColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        Canvas(modifier = Modifier.size(width = 24.dp, height = 4.dp)) {
+                            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                            drawLine(
+                                color = dashColor,
+                                start = Offset(0f, size.height / 2f),
+                                end = Offset(size.width, size.height / 2f),
+                                strokeWidth = 2.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                pathEffect = dashEffect
+                            )
+                        }
+                        Text(
+                            text = AppStrings.get("forecast.label.forecasted", lang),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            val disclaimer = AppStrings.get("forecast.disclaimer", lang)
+            Text(
+                text = disclaimer,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                lineHeight = 14.sp
+            )
         }
     }
 }
@@ -578,22 +654,6 @@ private fun forecastPeriodText(days: List<OieForecastDay>, lang: AppLanguage): S
         AppStrings.get("forecast.trends.period_info", lang)
             .replace("{start}", DateUtils.isoToDisplay(start))
             .replace("{end}", DateUtils.isoToDisplay(end))
-    }
-}
-
-@Composable
-private fun ForecastAboutSection(lang: AppLanguage) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ForecastSpeciesInfoCard(lang)
-        ForecastLegend(lang)
-
-        val disclaimer = AppStrings.get("forecast.disclaimer", lang)
-        Text(
-            text = disclaimer,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
     }
 }
 
@@ -629,72 +689,6 @@ private fun ForecastSpeciesInfoCard(lang: AppLanguage) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
                 )
-            }
-        }
-    }
-}
-
-@Composable
-@OptIn(ExperimentalLayoutApi::class)
-private fun ForecastLegend(lang: AppLanguage) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = AppStrings.get("legend.forecast.title", lang),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val dashColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                Canvas(modifier = Modifier.size(width = 24.dp, height = 4.dp)) {
-                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-                    drawLine(
-                        color = dashColor,
-                        start = Offset(0f, size.height / 2f),
-                        end = Offset(size.width, size.height / 2f),
-                        strokeWidth = 2.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        pathEffect = dashEffect
-                    )
-                }
-                Text(
-                    text = AppStrings.get("forecast.label.forecasted", lang),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ForecastLegendSeverityItem(OieSeverity.LOW, AppStrings.get("legend.severity.low", lang))
-                ForecastLegendSeverityItem(OieSeverity.MODERATE, AppStrings.get("legend.severity.moderate", lang))
-                ForecastLegendSeverityItem(OieSeverity.HIGH, AppStrings.get("legend.severity.high", lang))
-            }
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ForecastLegendTrendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
-                ForecastLegendTrendItem(OieTrend.DOWN, AppStrings.get("legend.trend.down", lang))
-                ForecastLegendTrendItem(OieTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
             }
         }
     }
