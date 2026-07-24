@@ -80,7 +80,7 @@ val IndicatorSeriesColors: List<Color> = listOf(
     Color(0xFF29B6F6),
 )
 
-private val SymptomVerticalColor = Color.Black
+private val SymptomVerticalColor = SymptomMarkColor
 
 private fun severityColor(severity: Int): Color = when (severity) {
     in 0..3 -> Color(0xFF66BB6A)
@@ -398,20 +398,12 @@ fun AnalysisLineChart(
                                             }
                                             drawContext.canvas.nativeCanvas.drawText(monitoredIcon, x, badgeCenterY, iconPaint)
                                         } else {
-                                            val xSize = 5.dp.toPx()
-                                            val yTop  = 4.dp.toPx()
-                                            drawLine(
-                                                color       = SymptomVerticalColor,
-                                                start       = Offset(x - xSize, yTop),
-                                                end         = Offset(x + xSize, yTop + xSize * 2),
-                                                strokeWidth = 2.5.dp.toPx()
-                                            )
-                                            drawLine(
-                                                color       = SymptomVerticalColor,
-                                                start       = Offset(x + xSize, yTop),
-                                                end         = Offset(x - xSize, yTop + xSize * 2),
-                                                strokeWidth = 2.5.dp.toPx()
-                                            )
+                                            val iconPaint = android.graphics.Paint().apply {
+                                                textSize = with(density) { 12.sp.toPx() }
+                                                textAlign = android.graphics.Paint.Align.CENTER
+                                                isAntiAlias = true
+                                            }
+                                            drawContext.canvas.nativeCanvas.drawText("❌", x, badgeCenterY, iconPaint)
                                         }
                                     }
 
@@ -497,20 +489,12 @@ fun AnalysisLineChart(
                                                     }
                                                     drawContext.canvas.nativeCanvas.drawText(monitoredIcon, x, 12.dp.toPx(), iconPaint)
                                                 } else {
-                                                    val xSize = 5.dp.toPx()
-                                                    val yTop  = 4.dp.toPx()
-                                                    drawLine(
-                                                        color       = SymptomVerticalColor,
-                                                        start       = Offset(x - xSize, yTop),
-                                                        end         = Offset(x + xSize, yTop + xSize * 2),
-                                                        strokeWidth = 2.5.dp.toPx()
-                                                    )
-                                                    drawLine(
-                                                        color       = SymptomVerticalColor,
-                                                        start       = Offset(x + xSize, yTop),
-                                                        end         = Offset(x - xSize, yTop + xSize * 2),
-                                                        strokeWidth = 2.5.dp.toPx()
-                                                    )
+                                                    val iconPaint = android.graphics.Paint().apply {
+                                                        textSize = with(density) { 12.sp.toPx() }
+                                                        textAlign = android.graphics.Paint.Align.CENTER
+                                                        isAntiAlias = true
+                                                    }
+                                                    drawContext.canvas.nativeCanvas.drawText("❌", x, 12.dp.toPx(), iconPaint)
                                                 }
                                             }
 
@@ -729,7 +713,7 @@ private fun LegendItem(
             }
             label == symptomDisplayName(null) && !isFill && lineThicknessDp == null -> {
                 Text(
-                    text       = "✕",
+                    text       = "❌",
                     style      = MaterialTheme.typography.titleSmall,
                     color      = color,
                     fontWeight = FontWeight.ExtraBold,
