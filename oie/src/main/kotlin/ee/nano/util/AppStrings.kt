@@ -228,13 +228,6 @@ object AppStrings {
         "timeslot.night"    to mapOf(AppLanguage.ET to "Öö",        AppLanguage.EN to "Night"),
         "timeslot.hourly"   to mapOf(AppLanguage.ET to "Tund",      AppLanguage.EN to "Hour"),
 
-        "allergen.food"     to mapOf(AppLanguage.ET to "Toit",      AppLanguage.EN to "Food"),
-        "allergen.animal"   to mapOf(AppLanguage.ET to "Loom",      AppLanguage.EN to "Animal"),
-        "allergen.chemical" to mapOf(AppLanguage.ET to "Kemikaal",  AppLanguage.EN to "Chemical"),
-        "allergen.dust"     to mapOf(AppLanguage.ET to "Tolm",      AppLanguage.EN to "Dust"),
-        "allergen.mold"     to mapOf(AppLanguage.ET to "Hallitus",  AppLanguage.EN to "Mold"),
-        "allergen.other"    to mapOf(AppLanguage.ET to "Muu",       AppLanguage.EN to "Other"),
-
         "reminder.days"     to mapOf(AppLanguage.ET to "Iga N päeva",    AppLanguage.EN to "Every N days"),
         "reminder.weekly"   to mapOf(AppLanguage.ET to "Iga nädal",      AppLanguage.EN to "Weekly"),
         "reminder.monthly"  to mapOf(AppLanguage.ET to "Iga kuu",        AppLanguage.EN to "Monthly"),
@@ -491,16 +484,6 @@ object AppStrings {
         "symptom.name.inflammatory_nose" to mapOf(AppLanguage.ET to "Põletikuline nohu", AppLanguage.EN to "Inflammatory runny nose"),
         "symptom.name.nosebleed"         to mapOf(AppLanguage.ET to "Ninaverejooks",      AppLanguage.EN to "Nosebleed"),
         "symptom.name.fever"             to mapOf(AppLanguage.ET to "Palavik",           AppLanguage.EN to "Fever"),
-
-        "allergen.title"         to mapOf(AppLanguage.ET to "Muud allergeenid",   AppLanguage.EN to "Other allergens"),
-        "allergen.add"           to mapOf(AppLanguage.ET to "Lisa allergeen",      AppLanguage.EN to "Add allergen"),
-        "allergen.name_label"    to mapOf(AppLanguage.ET to "Allergeen",           AppLanguage.EN to "Allergen"),
-        "allergen.category_label" to mapOf(AppLanguage.ET to "Kategooria",        AppLanguage.EN to "Category"),
-        "allergen.severity_label" to mapOf(AppLanguage.ET to "Tugevus",           AppLanguage.EN to "Severity"),
-        "allergen.level_info"    to mapOf(
-            AppLanguage.ET to "Tase määrav, kui väikese õietolmu koguse juures loetakse päev kattuvaks. Tase 5 on kõige tundlikum.",
-            AppLanguage.EN to "Level determines the oie threshold for overlap. Level 5 is the most sensitive."
-        ),
 
         "analysis.title"         to mapOf(AppLanguage.ET to "Analüüs",            AppLanguage.EN to "Analysis"),
         "analysis.graph"         to mapOf(AppLanguage.ET to "Graafik",             AppLanguage.EN to "Graph"),
