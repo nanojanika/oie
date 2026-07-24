@@ -555,7 +555,7 @@ object AppStrings {
         "analysis.correlation_tab" to mapOf(AppLanguage.ET to "Korrelatsioon", AppLanguage.EN to "Correlation"),
         "analysis.trends_tab" to mapOf(AppLanguage.ET to "Trendid", AppLanguage.EN to "Trends"),
         "analysis.table_tab" to mapOf(AppLanguage.ET to "Tabel", AppLanguage.EN to "Table"),
-        "analysis.overlaps_tab" to mapOf(AppLanguage.ET to "Mõjutused", AppLanguage.EN to "Impacts"),
+        "analysis.overlaps_tab" to mapOf(AppLanguage.ET to "Mõjud", AppLanguage.EN to "Impacts"),
         "analysis.oie_impact" to mapOf(AppLanguage.ET to "Õietolmu mõju (Allergiad)", AppLanguage.EN to "Oie impact (Allergies)"),
         "analysis.wellbeing_impact" to mapOf(AppLanguage.ET to "Enesetunde mõju", AppLanguage.EN to "Well-being impact"),
         "analysis.dominant_trigger" to mapOf(AppLanguage.ET to "Peamine mõjutaja", AppLanguage.EN to "Dominant trigger"),
