@@ -321,14 +321,17 @@ fun CurrentTab(
     customStart:       String? = null,
     customEnd:         String? = null
 ) {
-    val hasTrendStats = state.sortedIndicatorIds.any { state.stats[it] != null }
-
     LazyColumn(
         modifier            = Modifier.fillMaxSize(),
         contentPadding      = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { SeasonBanner(station = station) }
+        item {
+            SeasonBanner(
+                station = station,
+                showForecastLegend = state.measurements.any { it.isForecast }
+            )
+        }
         item {
             PeriodStatsCard(
                 stats = state.stats,
@@ -358,105 +361,6 @@ fun CurrentTab(
             }
         }
 
-        if (hasTrendStats) {
-            item { TrendArrowLegend() }
-        }
-
-        if (state.measurements.any { it.isForecast }) {
-            item {
-                ForecastLineLegend()
-            }
-        }
-
         item { Spacer(Modifier.height(8.dp)) }
-    }
-}
-
-@Composable
-@OptIn(ExperimentalLayoutApi::class)
-private fun TrendArrowLegend() {
-    val lang = LocalAppLanguage.current
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = AppStrings.get("legend.trend.title", lang),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                TrendLegendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
-                TrendLegendItem(OieTrend.DOWN, AppStrings.get("legend.trend.down", lang))
-                TrendLegendItem(OieTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
-            }
-        }
-    }
-}
-
-@Composable
-private fun TrendLegendItem(trend: OieTrend, label: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        TrendArrow(trend = trend)
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun ForecastLineLegend() {
-    val lang = LocalAppLanguage.current
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        shape = MaterialTheme.shapes.small,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
-        )
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Canvas(modifier = Modifier.size(width = 24.dp, height = 4.dp)) {
-                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-                    drawLine(
-                        color = Color.Gray.copy(alpha = 0.6f),
-                        start = Offset(0f, size.height / 2f),
-                        end = Offset(size.width, size.height / 2f),
-                        strokeWidth = 2.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        pathEffect = dashEffect
-                    )
-                }
-                Text(
-                    text = AppStrings.get("forecast.label.forecasted", lang),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
     }
 }
