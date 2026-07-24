@@ -89,26 +89,6 @@ fun SymptomPicker(
                 fontWeight = FontWeight.SemiBold,
                 color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
             )
-            IconButton(
-                onClick  = { showInfo = !showInfo },
-                modifier = Modifier.size(24.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = null,
-                    tint       = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                    modifier   = Modifier.size(16.dp)
-                )
-            }
-        }
-
-        androidx.compose.animation.AnimatedVisibility(visible = showInfo) {
-            Text(
-                text     = AppStrings.get("allergen.level_info", lang),
-                style    = MaterialTheme.typography.labelSmall,
-                color    = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
         }
 
         FlowRow(
@@ -166,6 +146,17 @@ fun SymptomPicker(
             )
         }
 
+        if (selectedSymptoms.isNotEmpty()) {
+            androidx.compose.animation.AnimatedVisibility(visible = showInfo) {
+                Text(
+                    text     = AppStrings.get("allergen.level_info", lang),
+                    style    = MaterialTheme.typography.labelSmall,
+                    color    = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+            }
+        }
+
         selectedSymptoms.forEach { (sid, sev) ->
             val symptom = allSymptoms.find { it.id == sid } ?: return@forEach
             Row(
@@ -173,18 +164,34 @@ fun SymptomPicker(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text     = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
-                    style    = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(0.35f),
-                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
-                )
+                Row(
+                    modifier = Modifier.weight(0.4f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text     = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
+                        style    = MaterialTheme.typography.bodySmall,
+                        color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick  = { showInfo = !showInfo },
+                        modifier = Modifier.size(24.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = null,
+                            tint       = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                            modifier   = Modifier.size(14.dp)
+                        )
+                    }
+                }
                 Slider(
                     value         = sev.toFloat(),
                     onValueChange = { onToggle(sid, it.toInt().coerceIn(1, 5)) },
                     valueRange    = 1f..5f,
                     steps         = 3,
-                    modifier      = Modifier.weight(0.65f),
+                    modifier      = Modifier.weight(0.6f),
                     colors        = SliderDefaults.colors(
                         thumbColor       = MaterialTheme.colorScheme.primary,
                         activeTrackColor = MaterialTheme.colorScheme.primary

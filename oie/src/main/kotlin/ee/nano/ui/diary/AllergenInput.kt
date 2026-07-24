@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -46,7 +45,6 @@ fun AllergenInput(
     onChange:  (List<AllergenEntry>) -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    var showInfo by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -55,26 +53,6 @@ fun AllergenInput(
                 style      = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
-            )
-            IconButton(
-                onClick  = { showInfo = !showInfo },
-                modifier = Modifier.size(24.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = null,
-                    tint       = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                    modifier   = Modifier.size(16.dp)
-                )
-            }
-        }
-
-        androidx.compose.animation.AnimatedVisibility(visible = showInfo) {
-            Text(
-                text     = AppStrings.get("allergen.level_info", lang),
-                style    = MaterialTheme.typography.labelSmall,
-                color    = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(bottom = 4.dp)
             )
         }
 
