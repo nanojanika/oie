@@ -101,25 +101,33 @@ object CorrelationAnalyzer {
                 .mapNotNull { (date, iMap) -> iMap[id]?.let { date to it } }
                 .sortedBy { it.first }
 
-            val symptomDayValues    = dataPoints.filter { it.first in wellbeingDates }.map { it.second }
-            val nonSymptomDayValues = dataPoints.filter { it.first !in wellbeingDates }.map { it.second }
+            val symptomDays = dataPoints.filter { it.first in wellbeingDates }
+            var overlapCount = 0
+            symptomDays.forEach { (_, oieValue) ->
+                if (oieValue >= 1.0f) overlapCount++
+            }
 
+            val overlapRatio = if (symptomDays.isEmpty()) 0f else overlapCount.toFloat() / symptomDays.size
+
+            var strength = when {
+                symptomDays.isEmpty() -> CorrelationStrength.NONE
+                overlapRatio > 0.60f  -> CorrelationStrength.HIGH
+                overlapRatio > 0.30f  -> CorrelationStrength.MODERATE
+                overlapRatio > 0.10f  -> CorrelationStrength.LOW
+                else                  -> CorrelationStrength.NONE
+            }
+
+            val symptomDayValues    = symptomDays.map { it.second }
+            val nonSymptomDayValues = dataPoints.filter { it.first !in wellbeingDates }.map { it.second }
             val sAvg  = if (symptomDayValues.isEmpty())    0f else symptomDayValues.average().toFloat()
             val nsAvg = if (nonSymptomDayValues.isEmpty()) 0f else nonSymptomDayValues.average().toFloat()
 
-            val ratio = if (nsAvg < 0.5f) {
-                if (sAvg > 1f) 4f else 1f
-            } else sAvg / nsAvg
+            strength = boostStrength(strength, overlapRatio, sAvg)
 
-            val strength = when {
-                sAvg < 1f    -> CorrelationStrength.NONE
-                ratio < 1.2f -> CorrelationStrength.NONE
-                ratio < 1.8f -> CorrelationStrength.LOW
-                ratio < 2.5f -> CorrelationStrength.MODERATE
-                else         -> CorrelationStrength.HIGH
-            }
+            val sRatio = if (nsAvg < 0.5f) { if (sAvg > 1f) 4f else 1f } else sAvg / nsAvg
+            val finalRatio = (overlapRatio * 100f) + (sRatio / 100f)
 
-            IndicatorCorrelation(id, OieIndicator.fromId(id), strength, sAvg, nsAvg, ratio, dataPoints)
+            IndicatorCorrelation(id, OieIndicator.fromId(id), strength, sAvg, nsAvg, finalRatio, dataPoints)
         }.sortedWith(compareByDescending<IndicatorCorrelation> { it.strength.ordinal }.thenByDescending { it.ratio })
 
         val allergyImpacts = allIndicatorIds.map { id ->
@@ -137,7 +145,7 @@ object CorrelationAnalyzer {
 
             val overlapRatio = if (symptomDays.isEmpty()) 0f else overlapCount.toFloat() / symptomDays.size
             
-            val strength = when {
+            var strength = when {
                 symptomDays.isEmpty() -> CorrelationStrength.NONE
                 overlapRatio > 0.60f  -> CorrelationStrength.HIGH
                 overlapRatio > 0.30f  -> CorrelationStrength.MODERATE
@@ -149,8 +157,10 @@ object CorrelationAnalyzer {
             val nonSymptomDayValues = dataPoints.filter { it.first !in allergyDates }.map { it.second }
             val sAvg  = if (symptomDayValues.isEmpty())    0f else symptomDayValues.average().toFloat()
             val nsAvg = if (nonSymptomDayValues.isEmpty()) 0f else nonSymptomDayValues.average().toFloat()
-            val sRatio = if (nsAvg < 0.5f) { if (sAvg > 1f) 4f else 1f } else sAvg / nsAvg
 
+            strength = boostStrength(strength, overlapRatio, sAvg)
+
+            val sRatio = if (nsAvg < 0.5f) { if (sAvg > 1f) 4f else 1f } else sAvg / nsAvg
             val finalRatio = (overlapRatio * 100f) + (sRatio / 100f)
 
             IndicatorCorrelation(
@@ -210,6 +220,17 @@ object CorrelationAnalyzer {
             medicationPeriods     = medicationPeriods,
             totalMedicationDays   = totalMedicationDays
         )
+    }
+
+    private fun boostStrength(baseStrength: CorrelationStrength, overlapRatio: Float, sAvg: Float): CorrelationStrength {
+        if (overlapRatio > 0.4f && sAvg < 5.0f && baseStrength != CorrelationStrength.NONE) {
+            return when (baseStrength) {
+                CorrelationStrength.LOW -> CorrelationStrength.MODERATE
+                CorrelationStrength.MODERATE -> CorrelationStrength.HIGH
+                else -> baseStrength
+            }
+        }
+        return baseStrength
     }
 
     private fun getThreshold(severity: Int): Float = when (severity) {

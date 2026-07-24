@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -73,6 +74,7 @@ fun SymptomPicker(
     val lang = LocalAppLanguage.current
     var showAddDialog by remember { mutableStateOf(false) }
     var symptomToEdit by remember { mutableStateOf<SymptomRecord?>(null) }
+    var showInfo by remember { mutableStateOf(false) }
     val suggestedSymptomIcon = remember(allSymptoms) {
         val usedIcons = allSymptoms.map { it.icon }.toSet()
         SYMPTOM_EMOJIS.firstOrNull { it !in usedIcons }
@@ -80,12 +82,34 @@ fun SymptomPicker(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text       = AppStrings.get("symptom.title", lang),
-            style      = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text       = AppStrings.get("symptom.title", lang),
+                style      = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+            )
+            IconButton(
+                onClick  = { showInfo = !showInfo },
+                modifier = Modifier.size(24.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = null,
+                    tint       = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                    modifier   = Modifier.size(16.dp)
+                )
+            }
+        }
+
+        androidx.compose.animation.AnimatedVisibility(visible = showInfo) {
+            Text(
+                text     = AppStrings.get("allergen.level_info", lang),
+                style    = MaterialTheme.typography.labelSmall,
+                color    = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
 
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
