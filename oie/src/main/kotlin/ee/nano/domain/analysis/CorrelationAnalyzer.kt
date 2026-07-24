@@ -31,6 +31,7 @@ data class IndicatorCorrelation(
     val indicatorId: Int,
     val indicator:   OieIndicator?,
     val strength:    CorrelationStrength,
+    val overlapCount: Int,
     val symptomDayAvg: Float,
     val nonSymptomDayAvg: Float,
     val ratio: Float,
@@ -127,7 +128,7 @@ object CorrelationAnalyzer {
             val sRatio = if (nsAvg < 0.5f) { if (sAvg > 1f) 4f else 1f } else sAvg / nsAvg
             val finalRatio = (overlapRatio * 100f) + (sRatio / 100f)
 
-            IndicatorCorrelation(id, OieIndicator.fromId(id), strength, sAvg, nsAvg, finalRatio, dataPoints)
+            IndicatorCorrelation(id, OieIndicator.fromId(id), strength, overlapCount, sAvg, nsAvg, finalRatio, dataPoints)
         }.sortedWith(compareByDescending<IndicatorCorrelation> { it.strength.ordinal }.thenByDescending { it.ratio })
 
         val allergyImpacts = allIndicatorIds.map { id ->
@@ -167,6 +168,7 @@ object CorrelationAnalyzer {
                 indicatorId      = id,
                 indicator        = OieIndicator.fromId(id),
                 strength         = strength,
+                overlapCount     = overlapCount,
                 symptomDayAvg    = sAvg,
                 nonSymptomDayAvg = nsAvg,
                 ratio            = finalRatio,

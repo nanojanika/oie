@@ -191,40 +191,47 @@ fun DiaryEntrySheet(
 
                     Divider()
 
-                    SectionLabel("${AppStrings.get("entry.overall_severity", lang)}: ${overallSeverity.toInt()}/10")
-                    Slider(
-                        value         = overallSeverity,
-                        onValueChange = { overallSeverity = it },
-                        valueRange    = 0f..10f,
-                        steps         = 9,
-                        modifier      = Modifier.fillMaxWidth(),
-                        colors        = SliderDefaults.colors(
-                            thumbColor       = overallSeverityColor(overallSeverity.toInt()),
-                            activeTrackColor = overallSeverityColor(overallSeverity.toInt())
-                        )
-                    )
-
-                    Divider()
-
-                    SymptomPicker(
-                        allSymptoms      = allSymptoms,
-                        selectedSymptoms = selectedSymptoms,
-                        onToggle         = { sid, sev ->
-                            selectedSymptoms = if (sev == null)
-                                selectedSymptoms - sid
-                            else
-                                selectedSymptoms + (sid to sev)
-                        },
-                        onAddCustom = { name, icon ->
-                            viewModel.addCustomSymptom(name, icon)
-                        },
-                        onEditCustom = { record ->
-                            viewModel.updateSymptomRecord(record)
-                        },
-                        onDeleteCustom = { record ->
-                            viewModel.deleteSymptomRecord(record)
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text       = "📝 ${AppStrings.get("entry.title", lang)}: ${overallSeverity.toInt()}/5",
+                                style      = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                            )
                         }
-                    )
+                        Slider(
+                            value         = overallSeverity,
+                            onValueChange = { overallSeverity = it },
+                            valueRange    = 1f..5f,
+                            steps         = 3,
+                            modifier      = Modifier.fillMaxWidth(),
+                            colors        = SliderDefaults.colors(
+                                thumbColor       = overallSeverityColor(overallSeverity.toInt()),
+                                activeTrackColor = overallSeverityColor(overallSeverity.toInt())
+                            )
+                        )
+
+                        SymptomPicker(
+                            allSymptoms      = allSymptoms,
+                            selectedSymptoms = selectedSymptoms,
+                            onToggle         = { sid, sev ->
+                                selectedSymptoms = if (sev == null)
+                                    selectedSymptoms - sid
+                                else
+                                    selectedSymptoms + (sid to sev)
+                            },
+                            onAddCustom = { name, icon ->
+                                viewModel.addCustomSymptom(name, icon)
+                            },
+                            onEditCustom = { record ->
+                                viewModel.updateSymptomRecord(record)
+                            },
+                            onDeleteCustom = { record ->
+                                viewModel.deleteSymptomRecord(record)
+                            }
+                        )
+                    }
 
                     Divider()
 
@@ -452,10 +459,10 @@ internal fun SectionLabel(text: String) {
     )
 }
 
-private fun overallSeverityColor(severity: Int): Color = when {
-    severity <= 0 -> SeverityNone
-    severity <= 3 -> SeverityLow
-    severity <= 6 -> SeverityModerate
-    severity <= 8 -> SeverityHigh
-    else          -> SeverityVeryHigh
+private fun overallSeverityColor(severity: Int): Color = when (severity) {
+    1 -> SeverityLow
+    2 -> SeverityModerate
+    3 -> SeverityHigh
+    4, 5 -> SeverityVeryHigh
+    else -> SeverityNone
 }
