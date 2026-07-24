@@ -28,11 +28,11 @@ class CorrelationAnalyzerTest {
             )
         )
 
-        val birch = result.indicatorCorrelations.first { it.indicatorId == OieIndicator.BIRCH.id }
+        val birch = result.allergyImpacts.first { it.indicatorId == OieIndicator.BIRCH.id }
         assertEquals(OieIndicator.BIRCH, birch.indicator)
         assertEquals(40f, birch.symptomDayAvg, 0.001f)
         assertEquals(4f, birch.nonSymptomDayAvg, 0.001f)
-        assertTrue(result.indicatorCorrelations.none { it.indicatorId == 0 })
+        assertTrue(result.allergyImpacts.none { it.indicatorId == 0 })
     }
 
     @Test
@@ -45,7 +45,7 @@ class CorrelationAnalyzerTest {
             oieMeasurements = listOf(measured("2026-06-01T10:00:00Z", "55", 999))
         )
 
-        val unknown = result.indicatorCorrelations.single()
+        val unknown = result.allergyImpacts.single()
         assertEquals(999, unknown.indicatorId)
         assertNull(unknown.indicator)
     }
@@ -59,7 +59,7 @@ class CorrelationAnalyzerTest {
             allergens = emptyList(),
             oieMeasurements = listOf(measured("2026-06-01T10:00:00Z", "55", OieIndicator.BIRCH.id))
         )
-        val birch = result.indicatorCorrelations.first { it.indicatorId == OieIndicator.BIRCH.id }
+        val birch = result.allergyImpacts.first { it.indicatorId == OieIndicator.BIRCH.id }
         assertEquals(55f, birch.symptomDayAvg, 0.001f)
         assertEquals(0f, birch.nonSymptomDayAvg, 0.001f)
         assertEquals(1, result.totalSymptomDays)
@@ -76,7 +76,7 @@ class CorrelationAnalyzerTest {
             oieMeasurements = listOf(measured("2026-06-01T10:00:00Z", "30", OieIndicator.BIRCH.id))
         )
         assertEquals(1, result.totalSymptomDays)
-        val birch = result.indicatorCorrelations.first { it.indicatorId == OieIndicator.BIRCH.id }
+        val birch = result.allergyImpacts.first { it.indicatorId == OieIndicator.BIRCH.id }
         assertEquals(30f, birch.symptomDayAvg, 0.001f)
     }
 

@@ -38,7 +38,8 @@ data class IndicatorCorrelation(
 )
 
 data class CorrelationResult(
-    val indicatorCorrelations: List<IndicatorCorrelation>,
+    val wellbeingCorrelations: List<IndicatorCorrelation>,
+    val allergyImpacts:        List<IndicatorCorrelation>,
     val dominantTrigger:       OieIndicator?,
     val dominantStrength:      CorrelationStrength,
     val symptomFrequency:      List<Pair<SymptomRecord, Int>>,
@@ -68,13 +69,23 @@ object CorrelationAnalyzer {
     ): CorrelationResult {
         val symptomMap = symptoms.associateBy { it.id }
 
-        val entriesByDate = entries.groupBy { it.date }
-        val allergenEntryIds = allergens.map { it.diaryEntryId }.toSet()
-        val allergenDates = entries.filter { it.id in allergenEntryIds }.map { it.date }.toSet()
+        val wellbeingDates = symptomMarks.toSet()
 
-        val symptomDates = (entriesByDate
-            .filter { (_, dayEntries) -> dayEntries.any { it.overallSeverity >= 3 } }
-            .keys + symptomMarks + allergenDates).toSet()
+        val diarySymptomSeverities = allDiarySymptoms.groupBy { it.diaryEntryId }
+            .mapValues { (_, sList) -> sList.maxOfOrNull { it.severity } ?: 3 }
+        val allergenSeverities = allergens.groupBy { it.diaryEntryId }
+            .mapValues { (_, aList) -> aList.maxOfOrNull { it.severity } ?: 3 }
+
+        val allergyDays = entries.mapNotNull { entry ->
+            val sSev = diarySymptomSeverities[entry.id] ?: 0
+            val aSev = allergenSeverities[entry.id] ?: 0
+            val oSev = if (entry.overallSeverity >= 3) (entry.overallSeverity / 2).coerceIn(1, 5) else 0
+            
+            val maxSev = maxOf(sSev, aSev, oSev)
+            if (maxSev > 0) entry.date to maxSev else null
+        }.toMap()
+
+        val allergyDates = allergyDays.keys
 
         val oieByDate: Map<String, Map<Int, Float>> = oieMeasurements
             .groupBy { it.measured.take(10) }
@@ -85,13 +96,13 @@ object CorrelationAnalyzer {
 
         val allIndicatorIds = oieMeasurements.map { it.indicator }.toSet()
 
-        val indicatorCorrelations = allIndicatorIds.map { id ->
+        val wellbeingCorrelations = allIndicatorIds.map { id ->
             val dataPoints = oieByDate.entries
                 .mapNotNull { (date, iMap) -> iMap[id]?.let { date to it } }
                 .sortedBy { it.first }
 
-            val symptomDayValues    = dataPoints.filter { it.first in symptomDates }.map { it.second }
-            val nonSymptomDayValues = dataPoints.filter { it.first !in symptomDates }.map { it.second }
+            val symptomDayValues    = dataPoints.filter { it.first in wellbeingDates }.map { it.second }
+            val nonSymptomDayValues = dataPoints.filter { it.first !in wellbeingDates }.map { it.second }
 
             val sAvg  = if (symptomDayValues.isEmpty())    0f else symptomDayValues.average().toFloat()
             val nsAvg = if (nonSymptomDayValues.isEmpty()) 0f else nonSymptomDayValues.average().toFloat()
@@ -101,12 +112,46 @@ object CorrelationAnalyzer {
             } else sAvg / nsAvg
 
             val strength = when {
-                sAvg < 1f   -> CorrelationStrength.NONE
+                sAvg < 1f    -> CorrelationStrength.NONE
                 ratio < 1.2f -> CorrelationStrength.NONE
                 ratio < 1.8f -> CorrelationStrength.LOW
                 ratio < 2.5f -> CorrelationStrength.MODERATE
                 else         -> CorrelationStrength.HIGH
             }
+
+            IndicatorCorrelation(id, OieIndicator.fromId(id), strength, sAvg, nsAvg, ratio, dataPoints)
+        }.sortedWith(compareByDescending<IndicatorCorrelation> { it.strength.ordinal }.thenByDescending { it.ratio })
+
+        val allergyImpacts = allIndicatorIds.map { id ->
+            val dataPoints = oieByDate.entries
+                .mapNotNull { (date, iMap) -> iMap[id]?.let { date to it } }
+                .sortedBy { it.first }
+
+            val symptomDays = dataPoints.filter { it.first in allergyDates }
+            var overlapCount = 0
+            symptomDays.forEach { (date, oieValue) ->
+                val severity = allergyDays[date] ?: 3
+                val threshold = getThreshold(severity)
+                if (oieValue >= threshold) overlapCount++
+            }
+
+            val overlapRatio = if (symptomDays.isEmpty()) 0f else overlapCount.toFloat() / symptomDays.size
+            
+            val strength = when {
+                symptomDays.isEmpty() -> CorrelationStrength.NONE
+                overlapRatio > 0.60f  -> CorrelationStrength.HIGH
+                overlapRatio > 0.30f  -> CorrelationStrength.MODERATE
+                overlapRatio > 0.10f  -> CorrelationStrength.LOW
+                else                  -> CorrelationStrength.NONE
+            }
+
+            val symptomDayValues    = symptomDays.map { it.second }
+            val nonSymptomDayValues = dataPoints.filter { it.first !in allergyDates }.map { it.second }
+            val sAvg  = if (symptomDayValues.isEmpty())    0f else symptomDayValues.average().toFloat()
+            val nsAvg = if (nonSymptomDayValues.isEmpty()) 0f else nonSymptomDayValues.average().toFloat()
+            val sRatio = if (nsAvg < 0.5f) { if (sAvg > 1f) 4f else 1f } else sAvg / nsAvg
+
+            val finalRatio = (overlapRatio * 100f) + (sRatio / 100f)
 
             IndicatorCorrelation(
                 indicatorId      = id,
@@ -114,15 +159,13 @@ object CorrelationAnalyzer {
                 strength         = strength,
                 symptomDayAvg    = sAvg,
                 nonSymptomDayAvg = nsAvg,
-                ratio            = ratio,
+                ratio            = finalRatio,
                 dataPoints       = dataPoints
             )
-        }.sortedWith(
-            compareByDescending<IndicatorCorrelation> { it.strength.ordinal }
-                .thenByDescending { it.ratio }
-        )
+        }.sortedWith(compareByDescending<IndicatorCorrelation> { it.strength.ordinal }.thenByDescending { it.ratio })
 
-        val dominant = indicatorCorrelations.firstOrNull { it.strength != CorrelationStrength.NONE }
+        val dominant = allergyImpacts.firstOrNull { it.strength != CorrelationStrength.NONE }
+            ?: wellbeingCorrelations.firstOrNull { it.strength != CorrelationStrength.NONE }
 
         val symptomCountMap = mutableMapOf<Long, Int>()
         allDiarySymptoms.forEach { ds -> symptomCountMap[ds.symptomId] = (symptomCountMap[ds.symptomId] ?: 0) + 1 }
@@ -154,17 +197,27 @@ object CorrelationAnalyzer {
         } else 0
 
         return CorrelationResult(
-            indicatorCorrelations = indicatorCorrelations,
+            wellbeingCorrelations = wellbeingCorrelations,
+            allergyImpacts        = allergyImpacts,
             dominantTrigger       = dominant?.indicator,
             dominantStrength      = dominant?.strength ?: CorrelationStrength.NONE,
             symptomFrequency      = symptomFrequency,
             allergenFrequency     = allergenFrequency,
             timeOfDayPattern      = timePattern,
             totalEntries          = entries.size,
-            totalSymptomDays      = symptomDates.size,
+            totalSymptomDays      = (wellbeingDates + allergyDates).size,
             totalDays             = totalDays,
             medicationPeriods     = medicationPeriods,
             totalMedicationDays   = totalMedicationDays
         )
+    }
+
+    private fun getThreshold(severity: Int): Float = when (severity) {
+        5 -> 1.0f
+        4 -> 5.0f
+        3 -> 20.0f
+        2 -> 50.0f
+        1 -> 100.0f
+        else -> 20.0f
     }
 }

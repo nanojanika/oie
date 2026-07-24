@@ -497,6 +497,10 @@ object AppStrings {
         "allergen.name_label"    to mapOf(AppLanguage.ET to "Allergeen",           AppLanguage.EN to "Allergen"),
         "allergen.category_label" to mapOf(AppLanguage.ET to "Kategooria",        AppLanguage.EN to "Category"),
         "allergen.severity_label" to mapOf(AppLanguage.ET to "Tugevus",           AppLanguage.EN to "Severity"),
+        "allergen.level_info"    to mapOf(
+            AppLanguage.ET to "Tase määrav, kui väikese õietolmu koguse juures loetakse päev kattuvaks. Tase 5 on kõige tundlikum.",
+            AppLanguage.EN to "Level determines the oie threshold for overlap. Level 5 is the most sensitive."
+        ),
 
         "analysis.title"         to mapOf(AppLanguage.ET to "Analüüs",            AppLanguage.EN to "Analysis"),
         "analysis.graph"         to mapOf(AppLanguage.ET to "Graafik",             AppLanguage.EN to "Graph"),
@@ -568,8 +572,9 @@ object AppStrings {
         "analysis.correlation_tab" to mapOf(AppLanguage.ET to "Korrelatsioon", AppLanguage.EN to "Correlation"),
         "analysis.trends_tab" to mapOf(AppLanguage.ET to "Trendid", AppLanguage.EN to "Trends"),
         "analysis.table_tab" to mapOf(AppLanguage.ET to "Tabel", AppLanguage.EN to "Table"),
-        "analysis.overlaps_tab" to mapOf(AppLanguage.ET to "Kattuvused", AppLanguage.EN to "Overlaps"),
-        "analysis.oie_impact" to mapOf(AppLanguage.ET to "Õietolmu mõju", AppLanguage.EN to "Oie impact"),
+        "analysis.overlaps_tab" to mapOf(AppLanguage.ET to "Mõjutused", AppLanguage.EN to "Impacts"),
+        "analysis.oie_impact" to mapOf(AppLanguage.ET to "Õietolmu mõju (Allergiad)", AppLanguage.EN to "Oie impact (Allergies)"),
+        "analysis.wellbeing_impact" to mapOf(AppLanguage.ET to "Enesetunde mõju", AppLanguage.EN to "Well-being impact"),
         "analysis.dominant_trigger" to mapOf(AppLanguage.ET to "Peamine mõjutaja", AppLanguage.EN to "Dominant trigger"),
         "analysis.strength" to mapOf(AppLanguage.ET to "Tugevus", AppLanguage.EN to "Strength"),
         "analysis.none" to mapOf(AppLanguage.ET to "Puudub", AppLanguage.EN to "None"),
@@ -765,8 +770,8 @@ object AppStrings {
             AppLanguage.EN to "How is correlation calculated?"
         ),
         "analysis.logic_desc" to mapOf(
-            AppLanguage.ET to "Võrdleme õietolmu taset päevadel, mil märkisid sümptomeid (enesetunne, allergiad või sümptomid tugevusega ≥ 3), tasemega ülejäänud päevadel. Mida suurem on erinevus, seda tugevam on korrelatsioon.",
-            AppLanguage.EN to "We compare oie levels on days you recorded symptoms (well-being, allergies, or symptoms with severity ≥ 3) with levels on other days. The greater the difference, the stronger the correlation."
+            AppLanguage.ET to "Mõõdame, kui tihti langeb kõrge õietolmu tase kokku sinu sümptomitega. Allergia puhul loeme kattuvaks päevi, kus õietolm ületab sinu tundlikkuse läve. Enesetunde puhul võrdleme keskmist õietolmu taset sümptomitega ja sümptomiteta päevadel.",
+            AppLanguage.EN to "We measure how often high oie levels coincide with your symptoms. For allergies, we count overlapping days where oie exceeds your sensitivity threshold. For well-being, we compare average oie levels on symptom vs non-symptom days."
         ),
     )
 

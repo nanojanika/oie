@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -171,5 +172,12 @@ private fun AllergenRow(
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
             )
         }
+
+        Text(
+            text = AppStrings.get("allergen.level_info", lang),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
     }
 }
