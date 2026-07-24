@@ -118,7 +118,19 @@ private fun CorrelationResultCard(result: CorrelationResult) {
                     fontWeight = FontWeight.Bold
                 )
                 
-                result.indicatorCorrelations.forEach { correlation ->
+                result.allergyImpacts.forEach { correlation ->
+                    IndicatorCorrelationRow(correlation)
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                Text(
+                    text = AppStrings.get("analysis.wellbeing_impact", lang),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                result.wellbeingCorrelations.forEach { correlation ->
                     IndicatorCorrelationRow(correlation)
                 }
 

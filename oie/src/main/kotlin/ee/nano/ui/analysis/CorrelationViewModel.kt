@@ -212,19 +212,25 @@ class CorrelationViewModel(
                 val localDiarySymptoms = dao.getDiarySymptomsInRange(startIso, endIso, activeTargetUid)
                 val localAllergens     = dao.getAllergensInRange(startIso, endIso)
 
-                val extraChildSymptomList = extraChildSymptomIdsByDate.filterKeys { it in startIso..endIso }.flatMap { (_, ids) ->
-                    ids.map { id -> DiarySymptom(0L, id, 3) }
+                val dateToIdMap = entries.associateBy { it.date }
+
+                val extraChildSymptomList = extraChildSymptomIdsByDate.filterKeys { it in startIso..endIso }.flatMap { (date, ids) ->
+                    val entryId = dateToIdMap[date]?.id ?: 0L
+                    ids.map { id -> DiarySymptom(entryId, id, 3) }
                 }
-                val ownRemoteSymptomList = ownRemoteSymptomIdsByDate.filterKeys { it in startIso..endIso }.flatMap { (_, ids) ->
-                    ids.map { id -> DiarySymptom(0L, id, 3) }
+                val ownRemoteSymptomList = ownRemoteSymptomIdsByDate.filterKeys { it in startIso..endIso }.flatMap { (date, ids) ->
+                    val entryId = dateToIdMap[date]?.id ?: 0L
+                    ids.map { id -> DiarySymptom(entryId, id, 3) }
                 }
                 val diarySymptoms = localDiarySymptoms + extraChildSymptomList + ownRemoteSymptomList
 
-                val extraChildAllergenList = extraChildAllergensByDate.filterKeys { it in startIso..endIso }.flatMap { (_, events) ->
-                    events.map { e -> AllergenEntry(0L, 0L, e.name, e.category, e.severity) }
+                val extraChildAllergenList = extraChildAllergensByDate.filterKeys { it in startIso..endIso }.flatMap { (date, events) ->
+                    val entryId = dateToIdMap[date]?.id ?: 0L
+                    events.map { e -> AllergenEntry(0L, entryId, e.name, e.category, e.severity) }
                 }
-                val ownRemoteAllergenList = ownRemoteAllergensByDate.filterKeys { it in startIso..endIso }.flatMap { (_, events) ->
-                    events.map { e -> AllergenEntry(0L, 0L, e.name, e.category, e.severity) }
+                val ownRemoteAllergenList = ownRemoteAllergensByDate.filterKeys { it in startIso..endIso }.flatMap { (date, events) ->
+                    val entryId = dateToIdMap[date]?.id ?: 0L
+                    events.map { e -> AllergenEntry(0L, entryId, e.name, e.category, e.severity) }
                 }
                 val allergens = localAllergens + extraChildAllergenList + ownRemoteAllergenList
 
