@@ -231,7 +231,8 @@ fun AppShell(forceOieTab: Boolean = false) {
                                 else                            -> NavSection.DIARY  to DiarySubTab.SYMPTOM
                             }
                             diarySubTabName = subTab.name
-                        }
+                        },
+                        onOpenDiary = { activeSectionName = NavSection.DIARY.name }
                     )
                 }
             }
@@ -252,7 +253,8 @@ private fun SectionContent(
     onEditProfile:       () -> Unit,
     currentLanguage:     AppLanguage,
     onLanguageChanged:   (AppLanguage) -> Unit,
-    onDefaultTabChanged: (String) -> Unit
+    onDefaultTabChanged: (String) -> Unit,
+    onOpenDiary:         () -> Unit
 ) {
     when (activeSection) {
         NavSection.OIE          -> OieSectionContent(oieVm, syncVm, onLanguageChanged)
@@ -267,7 +269,7 @@ private fun SectionContent(
             initialSubTab = diarySubTab,
             onLanguageChanged = onLanguageChanged
         )
-        NavSection.ANALYSIS        -> CorrelationSectionContent(syncVm, analysisDataVm, correlationVm, onLanguageChanged)
+        NavSection.ANALYSIS        -> CorrelationSectionContent(syncVm, analysisDataVm, correlationVm, onLanguageChanged, onOpenDiary)
         NavSection.SETTINGS        -> {
             SettingsSectionContent(
                 syncViewModel       = syncVm,

@@ -62,7 +62,8 @@ fun CorrelationSectionContent(
     syncViewModel:       SyncViewModel? = null,
     dataViewModel:       AnalysisDataViewModel? = null,
     correlationViewModel: CorrelationViewModel? = null,
-    onLanguageChanged:   (AppLanguage) -> Unit
+    onLanguageChanged:   (AppLanguage) -> Unit,
+    onOpenDiary: () -> Unit
 ) {
     if (syncViewModel != null) {
         val selectedChildUids      by syncViewModel.selectedChildUids.collectAsState()
@@ -312,7 +313,8 @@ fun CorrelationSectionContent(
                     if (correlationViewModel != null) {
                         CorrelationContent(
                             viewModel = correlationViewModel,
-                            onRetry = { correlationViewModel.loadCorrelation() }
+                            onRetry = { correlationViewModel.loadCorrelation() },
+                            onOpenDiary = onOpenDiary
                         )
                     } else {
                         DataNotAvailablePlaceholder(lang)
