@@ -303,7 +303,6 @@ private fun TrendsView(
 ) {
     val lang = LocalAppLanguage.current
     val snapshot = state.snapshot
-    val disclaimer = AppStrings.get("forecast.disclaimer", lang)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -339,15 +338,7 @@ private fun TrendsView(
             item { PartialDataNote(state.partialSpeciesKeys) }
         }
 
-        item { ForecastHelpSection(lang) }
-
-        item {
-            Text(
-                text = disclaimer,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        item { ForecastAboutSection(lang) }
     }
 }
 
@@ -374,7 +365,6 @@ private fun ValuesView(
                 markIcons = markIconsByDate[day.date].orEmpty()
             )
         }
-        item { ForecastHelpSection(LocalAppLanguage.current) }
     }
 }
 
@@ -592,10 +582,18 @@ private fun forecastPeriodText(days: List<OieForecastDay>, lang: AppLanguage): S
 }
 
 @Composable
-private fun ForecastHelpSection(lang: AppLanguage) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun ForecastAboutSection(lang: AppLanguage) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ForecastSpeciesInfoCard(lang)
         ForecastLegend(lang)
+
+        val disclaimer = AppStrings.get("forecast.disclaimer", lang)
+        Text(
+            text = disclaimer,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
     }
 }
 
