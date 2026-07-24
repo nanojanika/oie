@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis
 
 import ee.nano.sync.SyncViewModel
+import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
@@ -267,12 +268,17 @@ fun CorrelationSectionContent(
             Tab(
                 selected = selectedTabIndex == 0,
                 onClick = { selectedTabIndex = 0 },
-                text = { Text(AppStrings.get("analysis.data_tab", lang)) }
+                text = { Text(AppStrings.get("analysis.trends_tab", lang)) }
             )
             Tab(
                 selected = selectedTabIndex == 1,
                 onClick = { selectedTabIndex = 1 },
-                text = { Text(AppStrings.get("analysis.correlation_tab", lang)) }
+                text = { Text(AppStrings.get("analysis.table_tab", lang)) }
+            )
+            Tab(
+                selected = selectedTabIndex == 2,
+                onClick = { selectedTabIndex = 2 },
+                text = { Text(AppStrings.get("analysis.overlaps_tab", lang)) }
             )
         }
 
@@ -283,13 +289,26 @@ fun CorrelationSectionContent(
                         AnalysisDataContent(
                             viewModel     = dataViewModel,
                             syncViewModel = syncViewModel,
-                            headerExpanded = headerExpanded
+                            headerExpanded = headerExpanded,
+                            forcedViewMode = AnalysisViewMode.GRAPH
                         )
                     } else {
                         DataNotAvailablePlaceholder(lang)
                     }
                 }
                 1 -> {
+                    if (dataViewModel != null) {
+                        AnalysisDataContent(
+                            viewModel     = dataViewModel,
+                            syncViewModel = syncViewModel,
+                            headerExpanded = headerExpanded,
+                            forcedViewMode = AnalysisViewMode.TABLE
+                        )
+                    } else {
+                        DataNotAvailablePlaceholder(lang)
+                    }
+                }
+                2 -> {
                     if (correlationViewModel != null) {
                         CorrelationContent(
                             viewModel = correlationViewModel,

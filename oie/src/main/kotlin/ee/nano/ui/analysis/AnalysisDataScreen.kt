@@ -116,9 +116,11 @@ import androidx.compose.ui.text.style.TextOverflow
 fun AnalysisDataContent(
     viewModel:    AnalysisDataViewModel,
     syncViewModel: SyncViewModel? = null,
-    headerExpanded: Boolean = true
+    headerExpanded: Boolean = true,
+    forcedViewMode: AnalysisViewMode? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val viewMode = forcedViewMode ?: uiState.viewMode
     val monitoredSymptomIds by syncViewModel?.monitoredSymptomIds?.collectAsState() ?: remember { mutableStateOf(emptySet()) }
     val context = LocalContext.current
     val lang = LocalAppLanguage.current
@@ -231,19 +233,21 @@ fun AnalysisDataContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    SingleChoiceSegmentedButtonRow {
-                        SegmentedButton(
-                            selected = uiState.viewMode == AnalysisViewMode.GRAPH,
-                            onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
-                            shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                            icon     = {}
-                        ) { Icon(Icons.Filled.ShowChart, AppStrings.get("analysis.graph", lang), Modifier.size(16.dp)) }
-                        SegmentedButton(
-                            selected = uiState.viewMode == AnalysisViewMode.TABLE,
-                            onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
-                            shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                            icon     = {}
-                        ) { Icon(Icons.Filled.BarChart, AppStrings.get("analysis.table", lang), Modifier.size(16.dp)) }
+                    if (forcedViewMode == null) {
+                        SingleChoiceSegmentedButtonRow {
+                            SegmentedButton(
+                                selected = uiState.viewMode == AnalysisViewMode.GRAPH,
+                                onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
+                                shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                                icon     = {}
+                            ) { Icon(Icons.Filled.ShowChart, AppStrings.get("analysis.graph", lang), Modifier.size(16.dp)) }
+                            SegmentedButton(
+                                selected = uiState.viewMode == AnalysisViewMode.TABLE,
+                                onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
+                                shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                                icon     = {}
+                            ) { Icon(Icons.Filled.BarChart, AppStrings.get("analysis.table", lang), Modifier.size(16.dp)) }
+                        }
                     }
 
                     FilterChip(
@@ -303,11 +307,12 @@ fun AnalysisDataContent(
                 .weight(1f)
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.TopCenter
+            contentAlignment = Alignment.Center
         ) {
             Box(modifier = Modifier.widthIn(max = 1200.dp)) {
                 DataContentArea(
                     uiState      = uiState,
+                    viewMode     = viewMode,
                     monitoredSymptomIds = monitoredSymptomIds,
                     allSymptoms  = allSymptoms,
                     onRetry      = { viewModel.fetchData() },
@@ -679,6 +684,7 @@ private fun IndicatorSelector(
 @Composable
 private fun DataContentArea(
     uiState:      AnalysisDataUiState,
+    viewMode:     AnalysisViewMode,
     monitoredSymptomIds: Set<Long>,
     allSymptoms:  List<ee.nano.domain.model.SymptomRecord>,
     onRetry:      () -> Unit,
@@ -694,12 +700,14 @@ private fun DataContentArea(
         else                         -> 220.dp
     }
     Card(
-        modifier  = Modifier.fillMaxSize(),
+        modifier  = Modifier
+            .widthIn(max = 1200.dp)
+            .wrapContentSize(),
         shape     = MaterialTheme.shapes.medium,
         colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Box(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+        Box(modifier = Modifier.wrapContentSize().padding(12.dp)) {
             when {
                 uiState.isLoading -> Box(
                     modifier         = Modifier
@@ -754,7 +762,7 @@ private fun DataContentArea(
                     }
                 }
 
-                uiState.viewMode == AnalysisViewMode.GRAPH -> {
+                viewMode == AnalysisViewMode.GRAPH -> {
                     val series = buildChartSeries(uiState, lang)
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         AnalysisLineChart(

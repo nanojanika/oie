@@ -125,7 +125,7 @@ private fun CorrelationResultCard(result: CorrelationResult) {
                 if (result.symptomFrequency.isNotEmpty()) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     FrequencySection(
-                        title = AppStrings.get("oie.symptoms", lang),
+                        title = "${AppStrings.get("oie.symptoms", lang)} & ${AppStrings.get("analysis.quick_mark_header", lang).removePrefix("✕ ")}",
                         items = result.symptomFrequency.map { it.first.icon to AppStrings.translateSymptomName(it.first.nameEt, lang) to it.second }
                     )
                 }
@@ -164,7 +164,7 @@ private fun DominantTriggerHeader(result: CorrelationResult) {
         )
         if (result.dominantStrength != CorrelationStrength.NONE) {
             Text(
-                text = "${AppStrings.get("analysis.strength", lang)}: ${result.dominantStrength.labelEt}",
+                text = "${AppStrings.get("analysis.strength", lang)}: ${result.dominantStrength.displayName(lang)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = when (result.dominantStrength) {
                     CorrelationStrength.HIGH -> MaterialTheme.colorScheme.error
@@ -197,7 +197,7 @@ private fun IndicatorCorrelationRow(correlation: ee.nano.domain.analysis.Indicat
         }
         
         Text(
-            text = correlation.strength.labelEt,
+            text = correlation.strength.displayName(lang),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
             color = when (correlation.strength) {
