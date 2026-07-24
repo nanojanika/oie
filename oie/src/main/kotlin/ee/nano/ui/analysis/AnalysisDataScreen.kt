@@ -309,7 +309,7 @@ fun AnalysisDataContent(
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center
         ) {
-            Box(modifier = Modifier.widthIn(max = 1200.dp)) {
+            Box(modifier = Modifier.fillMaxSize().widthIn(max = 1200.dp)) {
                 DataContentArea(
                     uiState      = uiState,
                     viewMode     = viewMode,
@@ -702,12 +702,12 @@ private fun DataContentArea(
     Card(
         modifier  = Modifier
             .widthIn(max = 1200.dp)
-            .wrapContentSize(),
+            .fillMaxSize(),
         shape     = MaterialTheme.shapes.medium,
         colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Box(modifier = Modifier.wrapContentSize().padding(12.dp)) {
+        Box(modifier = Modifier.fillMaxSize().padding(12.dp)) {
             when {
                 uiState.isLoading -> Box(
                     modifier         = Modifier

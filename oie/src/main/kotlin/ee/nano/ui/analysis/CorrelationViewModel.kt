@@ -203,7 +203,7 @@ class CorrelationViewModel(
                     .toSet()
                 _symptomMarkedDates.value = ownMarkedDates + childMarkDates + ownRemoteMarkDates
 
-                if (entries.isEmpty()) {
+                if (entries.isEmpty() && _symptomMarkedDates.value.isEmpty()) {
                     _uiState.value = CorrelationUiState.Empty
                     return@launch
                 }
