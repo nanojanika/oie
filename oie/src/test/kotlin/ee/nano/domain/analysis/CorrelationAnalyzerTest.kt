@@ -100,6 +100,26 @@ class CorrelationAnalyzerTest {
         assertEquals(OieIndicator.GRASS, result.dominantTrigger)
     }
 
+    @Test
+    fun `allergyImpact_countsDaysWithAnyOie`() {
+        val result = CorrelationAnalyzer.analyze(
+            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 3)),
+            allDiarySymptoms = emptyList(),
+            symptoms = emptyList(),
+            allergens = emptyList(),
+            oieMeasurements = listOf(
+                measured("2026-06-01T10:00:00Z", "1", OieIndicator.BIRCH.id),
+                measured("2026-06-01T10:00:00Z", "0", OieIndicator.GRASS.id)
+            )
+        )
+
+        val birch = result.allergyImpacts.first { it.indicator == OieIndicator.BIRCH }
+        assertEquals("Birch should have 1 overlap day for a value of 1", 1, birch.overlapCount)
+
+        val grass = result.allergyImpacts.first { it.indicator == OieIndicator.GRASS }
+        assertEquals("Grass should have 0 overlap days for a value of 0", 0, grass.overlapCount)
+    }
+
     private fun measured(dateTime: String, value: String, indicatorId: Int): OieMeasurement =
         OieMeasurement(
             measured = dateTime,
