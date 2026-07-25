@@ -21,13 +21,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Pending
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -57,14 +61,40 @@ import androidx.compose.ui.unit.sp
 fun SetupScreen(
     existingProfile: UserProfile? = null,
     onCancel: (() -> Unit)? = null,
+    roleChangePending: Boolean = false,
+    onRequestRoleChange: (() -> Unit)? = null,
     onComplete: (UserProfile) -> Unit
 ) {
     val isEditMode = existingProfile != null
     val lang = LocalAppLanguage.current
 
-    var nickname  by remember { mutableStateOf(existingProfile?.nickname ?: "") }
-    var avatar    by remember { mutableStateOf(existingProfile?.avatar ?: AVATAR_OPTIONS.first()) }
-    var role      by remember { mutableStateOf(existingProfile?.role ?: UserProfile.ROLE_CHILD) }
+    var nickname by remember { mutableStateOf(existingProfile?.nickname ?: "") }
+    var avatar by remember { mutableStateOf(existingProfile?.avatar ?: AVATAR_OPTIONS.first()) }
+    var role by remember { mutableStateOf(existingProfile?.role ?: UserProfile.ROLE_CHILD) }
+    var showRoleChangeDialog by remember { mutableStateOf(false) }
+
+    if (showRoleChangeDialog) {
+        AlertDialog(
+            onDismissRequest = { showRoleChangeDialog = false },
+            title = { Text(AppStrings.get("settings.role.change_title", lang)) },
+            text = { Text(AppStrings.get("settings.role.change_body", lang)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRequestRoleChange?.invoke()
+                        showRoleChangeDialog = false
+                    }
+                ) {
+                    Text(AppStrings.get("settings.role.send_request_btn", lang))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRoleChangeDialog = false }) {
+                    Text(AppStrings.get("action.cancel", lang))
+                }
+            }
+        )
+    }
 
     BackHandler(enabled = onCancel != null) { onCancel?.invoke() }
 
@@ -190,6 +220,25 @@ fun SetupScreen(
                 }
 
                 Spacer(Modifier.height(8.dp))
+
+                if (isEditMode && existingProfile?.isChild == true) {
+                    Button(
+                        onClick = { showRoleChangeDialog = true },
+                        enabled = !roleChangePending,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondary
+                        )
+                    ) {
+                        if (roleChangePending) {
+                            Icon(Icons.Default.Pending, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(AppStrings.get("settings.role.pending", lang))
+                        } else {
+                            Text(AppStrings.get("settings.role.change_btn", lang))
+                        }
+                    }
+                }
 
                 Button(
                     onClick  = {
