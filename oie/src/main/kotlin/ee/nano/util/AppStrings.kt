@@ -555,8 +555,8 @@ object AppStrings {
         "analysis.correlation_tab" to mapOf(AppLanguage.ET to "Korrelatsioon", AppLanguage.EN to "Correlation"),
         "analysis.trends_tab" to mapOf(AppLanguage.ET to "Trendid", AppLanguage.EN to "Trends"),
         "analysis.table_tab" to mapOf(AppLanguage.ET to "Tabel", AppLanguage.EN to "Table"),
-        "analysis.overlaps_tab" to mapOf(AppLanguage.ET to "Mõjud", AppLanguage.EN to "Impacts"),
-        "analysis.oie_impact" to mapOf(AppLanguage.ET to "Õietolmuga seotud sümptomid", AppLanguage.EN to "Oie-related symptoms"),
+        "analysis.overlaps_tab" to mapOf(AppLanguage.ET to "Kattuvused", AppLanguage.EN to "Overlaps"),
+        "analysis.oie_impact" to mapOf(AppLanguage.ET to "Sümptomid õietolmu päevadel", AppLanguage.EN to "Symptoms on oie days"),
         "analysis.wellbeing_impact" to mapOf(AppLanguage.ET to "Enesetunde seos", AppLanguage.EN to "Well-being correlation"),
         "analysis.dominant_trigger" to mapOf(AppLanguage.ET to "Peamine seos", AppLanguage.EN to "Main correlation"),
         "analysis.strength" to mapOf(AppLanguage.ET to "Tugevus", AppLanguage.EN to "Strength"),
@@ -745,8 +745,8 @@ object AppStrings {
         "catalog.no_symptoms"         to mapOf(AppLanguage.ET to "Sümptomeid pole lisatud.",     AppLanguage.EN to "No symptoms added."),
 
         "analysis.symptom_context" to mapOf(
-            AppLanguage.ET to "Sümptomipäevi: {days} / {total}",
-            AppLanguage.EN to "Symptom days: {days} / {total}"
+            AppLanguage.ET to "Sümptomitega päevi: {days} / {total}",
+            AppLanguage.EN to "Days with symptoms: {days} / {total}"
         ),
         "analysis.logic_title" to mapOf(
             AppLanguage.ET to "Kuidas seoseid leitakse?",
@@ -762,8 +762,8 @@ object AppStrings {
             AppLanguage.EN to "What affects your well-being?"
         ),
         "analysis.overlaps.description" to mapOf(
-            AppLanguage.ET to "Mõjude alt leiad peamised õietolmu liigid ja muud tegurid, mis võivad mõjutada sinu enesetunnet. Märgi päevikusse oma sümptomeid ja allergeene, et näha personaliseeritud analüüsi.",
-            AppLanguage.EN to "Under Impacts, you'll find the main types of oie and other factors that may affect your well-being. Mark your symptoms and allergens in the diary to see a personalized analysis."
+            AppLanguage.ET to "Kattuvuste alt leiad peamised õietolmu liigid ja muud tegurid, mis võivad mõjutada sinu enesetunnet. Märgi päevikusse oma sümptomeid ja allergeene, et näha personaliseeritud analüüsi.",
+            AppLanguage.EN to "Under Overlaps, you'll find the main types of oie and other factors that may affect your well-being. Mark your symptoms and allergens in the diary to see a personalized analysis."
         ),
         "analysis.overlaps.button.diary" to mapOf(
             AppLanguage.ET to "Ava päevik",
