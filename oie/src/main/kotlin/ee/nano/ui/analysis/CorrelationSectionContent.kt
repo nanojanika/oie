@@ -269,29 +269,28 @@ fun CorrelationSectionContent(
             Tab(
                 selected = selectedTabIndex == 0,
                 onClick = { selectedTabIndex = 0 },
-                text = { Text(AppStrings.get("analysis.trends_tab", lang)) }
+                text = { Text(AppStrings.get("analysis.overlaps_tab", lang)) }
             )
             Tab(
                 selected = selectedTabIndex == 1,
                 onClick = { selectedTabIndex = 1 },
-                text = { Text(AppStrings.get("analysis.table_tab", lang)) }
+                text = { Text(AppStrings.get("analysis.trends_tab", lang)) }
             )
             Tab(
                 selected = selectedTabIndex == 2,
                 onClick = { selectedTabIndex = 2 },
-                text = { Text(AppStrings.get("analysis.overlaps_tab", lang)) }
+                text = { Text(AppStrings.get("analysis.table_tab", lang)) }
             )
         }
 
         Box(modifier = Modifier.weight(1f)) {
             when (selectedTabIndex) {
                 0 -> {
-                    if (dataViewModel != null) {
-                        AnalysisDataContent(
-                            viewModel     = dataViewModel,
-                            syncViewModel = syncViewModel,
-                            headerExpanded = headerExpanded,
-                            forcedViewMode = AnalysisViewMode.GRAPH
+                    if (correlationViewModel != null) {
+                        CorrelationContent(
+                            viewModel = correlationViewModel,
+                            onRetry = { correlationViewModel.loadCorrelation() },
+                            onOpenDiary = onOpenDiary
                         )
                     } else {
                         DataNotAvailablePlaceholder(lang)
@@ -303,18 +302,19 @@ fun CorrelationSectionContent(
                             viewModel     = dataViewModel,
                             syncViewModel = syncViewModel,
                             headerExpanded = headerExpanded,
-                            forcedViewMode = AnalysisViewMode.TABLE
+                            forcedViewMode = AnalysisViewMode.GRAPH
                         )
                     } else {
                         DataNotAvailablePlaceholder(lang)
                     }
                 }
                 2 -> {
-                    if (correlationViewModel != null) {
-                        CorrelationContent(
-                            viewModel = correlationViewModel,
-                            onRetry = { correlationViewModel.loadCorrelation() },
-                            onOpenDiary = onOpenDiary
+                    if (dataViewModel != null) {
+                        AnalysisDataContent(
+                            viewModel     = dataViewModel,
+                            syncViewModel = syncViewModel,
+                            headerExpanded = headerExpanded,
+                            forcedViewMode = AnalysisViewMode.TABLE
                         )
                     } else {
                         DataNotAvailablePlaceholder(lang)

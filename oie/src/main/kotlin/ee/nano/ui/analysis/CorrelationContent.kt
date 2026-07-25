@@ -134,11 +134,21 @@ private fun CorrelationResultCard(result: CorrelationResult) {
                     IndicatorCorrelationRow(correlation)
                 }
 
-                if (result.symptomFrequency.isNotEmpty()) {
+                if (result.symptomFrequency.isNotEmpty() || result.wellbeingCount > 0) {
+                    val wellbeingItem = if (result.wellbeingCount > 0) {
+                        ("❌" to AppStrings.get("oie.wellbeing_default", lang)) to result.wellbeingCount
+                    } else null
+
+                    val symptomItems = result.symptomFrequency.map {
+                        (it.first.icon to AppStrings.translateSymptomName(it.first.nameEt, lang)) to it.second
+                    }
+
+                    val allItems = (listOfNotNull(wellbeingItem) + symptomItems).sortedByDescending { it.second }
+
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     FrequencySection(
                         title = "${AppStrings.get("oie.symptoms", lang)} & ${AppStrings.get("analysis.quick_mark_header", lang).removePrefix("✕ ")}",
-                        items = result.symptomFrequency.map { it.first.icon to AppStrings.translateSymptomName(it.first.nameEt, lang) to it.second }
+                        items = allItems
                     )
                 }
 

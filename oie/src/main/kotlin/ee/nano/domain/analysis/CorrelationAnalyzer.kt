@@ -51,7 +51,8 @@ data class CorrelationResult(
     val totalSymptomDays:      Int,
     val totalDays:             Int = 0,
     val medicationPeriods:     List<MedicationPeriodDisplay> = emptyList(),
-    val totalMedicationDays:   Int = 0
+    val totalMedicationDays:   Int = 0,
+    val wellbeingCount:        Int = 0
 )
 
 
@@ -231,7 +232,8 @@ object CorrelationAnalyzer {
             totalSymptomDays      = (wellbeingDates + allergyDates).size,
             totalDays             = totalDays,
             medicationPeriods     = medicationPeriods,
-            totalMedicationDays   = totalMedicationDays
+            totalMedicationDays   = totalMedicationDays,
+            wellbeingCount        = wellbeingDates.size
         )
     }
 
