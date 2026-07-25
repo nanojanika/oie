@@ -141,14 +141,13 @@ private fun CorrelationResultCard(result: CorrelationResult) {
 
                     val symptomItems = result.symptomFrequency.map {
                         (it.first.icon to AppStrings.translateSymptomName(it.first.nameEt, lang)) to it.second
-                    }
-
-                    val allItems = (listOfNotNull(wellbeingItem) + symptomItems).sortedByDescending { it.second }
+                    }.sortedByDescending { it.second }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     FrequencySection(
                         title = "${AppStrings.get("oie.symptoms", lang)} & ${AppStrings.get("analysis.quick_mark_header", lang).removePrefix("✕ ")}",
-                        items = allItems
+                        wellbeingItem = wellbeingItem,
+                        symptomItems = symptomItems
                     )
                 }
 
@@ -325,7 +324,8 @@ private fun colorForCount(count: Int): Color = when {
 @Composable
 private fun FrequencySection(
     title: String,
-    items: List<Pair<Pair<String, String>, Int>>
+    wellbeingItem: Pair<Pair<String, String>, Int>?,
+    symptomItems: List<Pair<Pair<String, String>, Int>>
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -333,24 +333,41 @@ private fun FrequencySection(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
-        items.take(5).forEach { (info, count) ->
-            val (icon, name) = info
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = icon, modifier = Modifier.size(24.dp), textAlign = TextAlign.Center)
-                    Spacer(Modifier.width(8.dp))
-                    Text(text = name, style = MaterialTheme.typography.bodyMedium)
-                }
-                Text(
-                    text = count.toString(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold
+
+        if (wellbeingItem != null) {
+            val (info, count) = wellbeingItem
+            FrequencyRow(info.first, info.second, count)
+            if (symptomItems.isNotEmpty()) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 4.dp, horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 0.5.dp
                 )
             }
         }
+
+        symptomItems.take(if (wellbeingItem != null) 4 else 5).forEach { (info, count) ->
+            FrequencyRow(info.first, info.second, count)
+        }
+    }
+}
+
+@Composable
+private fun FrequencyRow(icon: String, name: String, count: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text = icon, modifier = Modifier.size(24.dp), textAlign = TextAlign.Center)
+            Spacer(Modifier.width(8.dp))
+            Text(text = name, style = MaterialTheme.typography.bodyMedium)
+        }
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
