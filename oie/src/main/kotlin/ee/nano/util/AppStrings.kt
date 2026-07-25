@@ -753,8 +753,8 @@ object AppStrings {
             AppLanguage.EN to "How are potential interactions identified?"
         ),
         "analysis.logic_desc" to mapOf(
-            AppLanguage.ET to "Analüüsime, kui tihti õietolmu tase ja teie sümptomid kattuvad. Kattuvaks loetakse päevad, mil õietolm ületab teie tundlikkuse läve.",
-            AppLanguage.EN to "We analyze how often oie levels and your symptoms overlap. Overlapping days are counted when oie exceeds your sensitivity threshold."
+            AppLanguage.ET to "Märgitud sümptomeid on võrreldud õietolmu tasemetega ning esile on toodud kattuvustega päevad. Kattuvused võivad viidata võimalikele seostele, kuid ei tõenda, et sümptomid olid põhjustatud õietolmust.",
+            AppLanguage.EN to "Recorded symptoms have been compared with oie levels, and days where they overlap are highlighted. These overlaps may help to identify possible relationships, but they do not confirm that oie caused your symptoms."
         ),
 
         "analysis.overlaps.title" to mapOf(
