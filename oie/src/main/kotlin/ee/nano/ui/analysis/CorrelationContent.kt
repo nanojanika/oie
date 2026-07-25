@@ -1,10 +1,9 @@
 package ee.nano.ui.analysis
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -220,7 +219,6 @@ private fun DominantTriggerHeader(result: CorrelationResult) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OieImpactRow(correlation: ee.nano.domain.analysis.IndicatorCorrelation) {
     val lang = LocalAppLanguage.current
@@ -250,10 +248,12 @@ private fun OieImpactRow(correlation: ee.nano.domain.analysis.IndicatorCorrelati
         }
         if (correlation.symptomFrequencies.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 correlation.symptomFrequencies.forEach { (symptom, count) ->
                     Card(
