@@ -114,9 +114,9 @@ private fun CorrelationResultCard(result: CorrelationResult) {
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                
+
                 result.allergyImpacts.forEach { correlation ->
-                    IndicatorCorrelationRow(correlation)
+                    OieImpactRow(correlation)
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -136,14 +136,6 @@ private fun CorrelationResultCard(result: CorrelationResult) {
                     FrequencySection(
                         title = "${AppStrings.get("oie.symptoms", lang)} & ${AppStrings.get("analysis.quick_mark_header", lang).removePrefix("✕ ")}",
                         items = result.symptomFrequency.map { it.first.icon to AppStrings.translateSymptomName(it.first.nameEt, lang) to it.second }
-                    )
-                }
-
-                if (result.allergenFrequency.isNotEmpty()) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    FrequencySection(
-                        title = AppStrings.get("analysis.allergens_header", lang),
-                        items = result.allergenFrequency.map { "🤧" to it.first to it.third }
                     )
                 }
 
@@ -217,6 +209,60 @@ private fun DominantTriggerHeader(result: CorrelationResult) {
 }
 
 @Composable
+private fun OieImpactRow(correlation: ee.nano.domain.analysis.IndicatorCorrelation) {
+    val lang = LocalAppLanguage.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = correlation.indicator?.icon ?: "❓",
+                    fontSize = 20.sp
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = correlation.indicator?.displayName(lang) ?: "Unknown",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+            Text(
+                text = correlation.overlapCount.toString(),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = colorForCount(correlation.overlapCount)
+            )
+        }
+        if (correlation.symptomFrequencies.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                correlation.symptomFrequencies.forEach { (symptom, count) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = symptom.icon,
+                            fontSize = 16.sp
+                        )
+                        Spacer(Modifier.width(2.dp))
+                        Text(
+                            text = "x$count",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun IndicatorCorrelationRow(correlation: ee.nano.domain.analysis.IndicatorCorrelation) {
     val lang = LocalAppLanguage.current
     Row(
@@ -235,7 +281,6 @@ private fun IndicatorCorrelationRow(correlation: ee.nano.domain.analysis.Indicat
                 style = MaterialTheme.typography.bodyLarge
             )
         }
-        
         Text(
             text = correlation.overlapCount.toString(),
             style = MaterialTheme.typography.bodyMedium,

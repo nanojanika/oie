@@ -749,12 +749,12 @@ object AppStrings {
             AppLanguage.EN to "Symptom days: {days} / {total}"
         ),
         "analysis.logic_title" to mapOf(
-            AppLanguage.ET to "Kuidas mõjutusi arvestatakse?",
-            AppLanguage.EN to "How are impacts calculated?"
+            AppLanguage.ET to "Kuidas seoseid leitakse?",
+            AppLanguage.EN to "How are potential interactions identified?"
         ),
         "analysis.logic_desc" to mapOf(
-            AppLanguage.ET to "Mõõdame, kui tihti langeb õietolmu tase kokku sinu sümptomitega. Nii allergia kui enesetunde puhul loeme kattuvaks päevi, kus õietolm ületab sinu tundlikkuse läve.",
-            AppLanguage.EN to "We measure how often oie levels coincide with your symptoms. For both allergies and well-being, we count overlapping days where oie exceeds your sensitivity threshold."
+            AppLanguage.ET to "Analüüsime, kui tihti õietolmu tase ja teie sümptomid kattuvad. Kattuvaks loetakse päevad, mil õietolm ületab teie tundlikkuse läve.",
+            AppLanguage.EN to "We analyze how often oie levels and your symptoms overlap. Overlapping days are counted when oie exceeds your sensitivity threshold."
         ),
 
         "analysis.overlaps.title" to mapOf(
