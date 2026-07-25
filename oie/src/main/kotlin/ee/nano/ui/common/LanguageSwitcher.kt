@@ -2,7 +2,9 @@ package ee.nano.ui.common
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.DropdownMenu
@@ -15,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,31 +46,35 @@ fun LanguageSwitcher(
         ) {
             DropdownMenuItem(
                 text = { 
-                    Text(
-                        text = AppStrings.get("settings.lang.et", currentLanguage),
-                        fontSize = 24.sp
-                    ) 
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = AppStrings.get("settings.lang.et", currentLanguage),
+                            fontSize = 32.sp
+                        )
+                    }
                 },
                 onClick = {
                     onLanguageChanged(AppLanguage.ET)
                     showMenu = false
                 },
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                modifier = Modifier.height(36.dp)
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.width(64.dp).height(48.dp)
             )
             DropdownMenuItem(
                 text = { 
-                    Text(
-                        text = AppStrings.get("settings.lang.en", currentLanguage),
-                        fontSize = 24.sp
-                    ) 
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = AppStrings.get("settings.lang.en", currentLanguage),
+                            fontSize = 32.sp
+                        )
+                    }
                 },
                 onClick = {
                     onLanguageChanged(AppLanguage.EN)
                     showMenu = false
                 },
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                modifier = Modifier.height(36.dp)
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.width(64.dp).height(48.dp)
             )
         }
     }
