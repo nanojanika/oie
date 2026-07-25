@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.sp
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -38,14 +39,24 @@ fun LanguageSwitcher(
             onDismissRequest = { showMenu = false }
         ) {
             DropdownMenuItem(
-                text = { Text(AppStrings.get("settings.lang.et", currentLanguage)) },
+                text = { 
+                    Text(
+                        text = AppStrings.get("settings.lang.et", currentLanguage),
+                        fontSize = 24.sp
+                    ) 
+                },
                 onClick = {
                     onLanguageChanged(AppLanguage.ET)
                     showMenu = false
                 }
             )
             DropdownMenuItem(
-                text = { Text(AppStrings.get("settings.lang.en", currentLanguage)) },
+                text = { 
+                    Text(
+                        text = AppStrings.get("settings.lang.en", currentLanguage),
+                        fontSize = 24.sp
+                    ) 
+                },
                 onClick = {
                     onLanguageChanged(AppLanguage.EN)
                     showMenu = false
