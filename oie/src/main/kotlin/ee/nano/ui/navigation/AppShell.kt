@@ -124,9 +124,12 @@ fun AppShell(forceOieTab: Boolean = false) {
         BackHandler { showEditProfile = false }
         val currentProfile = profileStore.get()
         val setupComplete  = currentProfile.nickname.isNotBlank()
+        val roleChangePending by syncVm.roleChangePending.collectAsState()
         SetupScreen(
             existingProfile = if (setupComplete) currentProfile else null,
-            onCancel        = if (setupComplete) { { showEditProfile = false } } else null
+            onCancel        = if (setupComplete) { { showEditProfile = false } } else null,
+            roleChangePending = roleChangePending,
+            onRequestRoleChange = { syncVm.requestRoleChange() }
         ) { updated ->
             syncVm.saveProfile(updated)
             showEditProfile = false

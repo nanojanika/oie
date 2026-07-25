@@ -697,6 +697,36 @@ object AppStrings {
         "action.remove"       to mapOf(AppLanguage.ET to "Eemalda",                AppLanguage.EN to "Remove"),
         "action.change_language" to mapOf(AppLanguage.ET to "Muuda keelt", AppLanguage.EN to "Change language"),
 
+        "settings.role.change_btn"     to mapOf(AppLanguage.ET to "Muuda rolli vanemaks", AppLanguage.EN to "Change role to Parent"),
+        "settings.role.request_sent"   to mapOf(AppLanguage.ET to "Taotlus saadetud",      AppLanguage.EN to "Request sent"),
+        "settings.role.pending"        to mapOf(AppLanguage.ET to "Ootab kinnitust",       AppLanguage.EN to "Pending approval"),
+        "settings.role.request_title"  to mapOf(AppLanguage.ET to "Rolli muutmise taotlus", AppLanguage.EN to "Role change request"),
+        "settings.role.request_body"   to mapOf(
+            AppLanguage.ET to "{name} soovib muuta oma rolli vanemaks. See eemaldab teievahelise seose.",
+            AppLanguage.EN to "{name} wants to change their role to Parent. This will remove the link between you."
+        ),
+        "settings.role.approve"        to mapOf(AppLanguage.ET to "Kinnita",               AppLanguage.EN to "Approve"),
+        "settings.role.deny"           to mapOf(AppLanguage.ET to "Lükka tagasi",           AppLanguage.EN to "Deny"),
+        "settings.role.success"        to mapOf(AppLanguage.ET to "Roll muudetud!",         AppLanguage.EN to "Role changed!"),
+        "settings.role.change_title" to mapOf(AppLanguage.ET to "Hakka lapsevanemaks?", AppLanguage.EN to "Become a Parent?"),
+        "settings.role.change_body" to mapOf(AppLanguage.ET to "Sinu vanemale saadetakse kinnitamiseks päring. Kui see kinnitatakse, saad hallata oma peregruppi.", AppLanguage.EN to "A request will be sent to your parent for approval. If approved, you will be able to manage your own family group."),
+        "settings.role.send_request_btn" to mapOf(AppLanguage.ET to "Saada päring", AppLanguage.EN to "Send Request"),
+
+        "settings.account.delete_btn"  to mapOf(AppLanguage.ET to "Kustuta konto",          AppLanguage.EN to "Delete account"),
+        "settings.account.delete_title" to mapOf(AppLanguage.ET to "Kustuta konto?",         AppLanguage.EN to "Delete account?"),
+        "settings.account.delete_body" to mapOf(
+            AppLanguage.ET to "See kustutab kõik sinu andmed Firestore'ist ja logib sind välja. Tegevus on tagasipööramatu.",
+            AppLanguage.EN to "This will delete all your data from Firestore and sign you out. This action is irreversible."
+        ),
+        "settings.account.delete_confirm" to mapOf(AppLanguage.ET to "Kustuta lõplikult",    AppLanguage.EN to "Delete permanently"),
+        "settings.account.blocked_by_children" to mapOf(
+            AppLanguage.ET to "Kontot ei saa kustutada, kuna sul on seotud lapsi. Eemalda seosed kõigepealt.",
+            AppLanguage.EN to "Account cannot be deleted because you have linked children. Remove links first."
+        ),
+
+        "notif.role_request_title" to mapOf(AppLanguage.ET to "Uus rolli taotlus",          AppLanguage.EN to "New role request"),
+        "notif.role_request_body"  to mapOf(AppLanguage.ET to "{name} soovib saada vanemaks.", AppLanguage.EN to "{name} wants to become a parent."),
+
         "diary.entry_for"       to mapOf(AppLanguage.ET to "Sisestus:",                               AppLanguage.EN to "Entry:"),
         "diary.data_for_person" to mapOf(AppLanguage.ET to "Andmed sisestatakse valitud isiku jaoks", AppLanguage.EN to "Data will be entered for the selected person"),
 

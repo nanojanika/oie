@@ -50,8 +50,10 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Pending
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -100,6 +102,8 @@ fun SettingsSectionContent(
     val pairingCode    by syncViewModel.pairingCode.collectAsState()
     val linkedChildren    by syncViewModel.linkedChildren.collectAsState()
     val linkedParentsList by syncViewModel.linkedParentsList.collectAsState()
+    val roleChangeRequests by syncViewModel.roleChangeRequests.collectAsState()
+    val roleChangePending  by syncViewModel.roleChangePending.collectAsState()
     val dependents        by syncViewModel.dependents.collectAsState()
     val isFirebase     by syncViewModel.isFirebaseAvailable.collectAsState()
     val lastError      by syncViewModel.lastError.collectAsState()
@@ -120,6 +124,8 @@ fun SettingsSectionContent(
     var depNicknameInput       by remember { mutableStateOf("") }
     var depAvatarInput         by remember { mutableStateOf(AVATAR_OPTIONS.first()) }
     var editingDependent       by remember { mutableStateOf<DependentPerson?>(null) }
+
+    var showDeleteAccountDialog by remember { mutableStateOf(false) }
 
     if (showLinkDialog) {
         AlertDialog(
@@ -639,10 +645,24 @@ fun SettingsSectionContent(
                         )
                     }
                 }
-            }
+
+Spacer(Modifier.height(8.dp))
+}
 
 
-            if (profile.isParent) {
+if (profile.isParent) {
+                if (roleChangeRequests.isNotEmpty()) {
+                    SectionLabel(AppStrings.get("settings.role.request_title", lang))
+                    roleChangeRequests.forEach { req ->
+                        RoleChangeRequestCard(
+                            request = req,
+                            onApprove = { syncViewModel.approveRoleChange(req.uid) },
+                            onDeny = { syncViewModel.denyRoleChange(req.uid) }
+                        )
+                    }
+                    Divider(Modifier.padding(vertical = 8.dp))
+                }
+
                 SectionLabel(AppStrings.get("settings.my_children", lang))
 
                 OutlinedButton(
@@ -752,8 +772,102 @@ fun SettingsSectionContent(
                 )
             }
 
+            Spacer(Modifier.height(16.dp))
+
+            if (profile.nickname.isNotBlank()) {
+                val isBlocked = profile.isParent && linkedChildren.isNotEmpty()
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    if (isBlocked) {
+                        Text(
+                            text = AppStrings.get("settings.account.blocked_by_children", lang),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { showDeleteAccountDialog = true },
+                        enabled = !isBlocked && isFirebase,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(AppStrings.get("settings.account.delete_btn", lang))
+                    }
+                }
+            }
+
             Spacer(Modifier.height(8.dp))
         }
+        }
+    }
+
+    if (showDeleteAccountDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAccountDialog = false },
+            title = { Text(AppStrings.get("settings.account.delete_title", lang)) },
+            text = { Text(AppStrings.get("settings.account.delete_body", lang)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteAccountDialog = false
+                        syncViewModel.deleteAccount()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text(AppStrings.get("settings.account.delete_confirm", lang))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteAccountDialog = false }) {
+                    Text(AppStrings.get("action.cancel", lang))
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun RoleChangeRequestCard(
+    request: ee.nano.sync.RoleChangeRequest,
+    onApprove: () -> Unit,
+    onDeny: () -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        )
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(request.avatar, fontSize = 24.sp)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = AppStrings.get("settings.role.request_body", lang).replace("{name}", request.nickname),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = onDeny) {
+                    Text(AppStrings.get("settings.role.deny", lang), color = MaterialTheme.colorScheme.error)
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = onApprove) {
+                    Text(AppStrings.get("settings.role.approve", lang))
+                }
+            }
         }
     }
 }
