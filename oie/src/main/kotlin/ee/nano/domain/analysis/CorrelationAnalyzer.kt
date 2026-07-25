@@ -35,7 +35,8 @@ data class IndicatorCorrelation(
     val symptomDayAvg: Float,
     val nonSymptomDayAvg: Float,
     val ratio: Float,
-    val dataPoints: List<Pair<String, Float>>
+    val dataPoints: List<Pair<String, Float>>,
+    val symptomFrequencies: List<Pair<SymptomRecord, Int>> = emptyList()
 )
 
 data class CorrelationResult(
@@ -81,12 +82,15 @@ object CorrelationAnalyzer {
             val sSev = diarySymptomSeverities[entry.id] ?: 0
             val aSev = allergenSeverities[entry.id] ?: 0
             val oSev = if (entry.overallSeverity >= 3) (entry.overallSeverity / 2).coerceIn(1, 5) else 0
-            
+
             val maxSev = maxOf(sSev, aSev, oSev)
             if (maxSev > 0) entry.date to maxSev else null
         }.toMap()
 
         val allergyDates = allergyDays.keys
+
+        val symptomsByDate = entries.filter { it.date in allergyDates }
+            .associate { entry -> entry.date to allDiarySymptoms.filter { it.diaryEntryId == entry.id } }
 
         val oieByDate: Map<String, Map<Int, Float>> = oieMeasurements
             .groupBy { it.measured.take(10) }
@@ -140,7 +144,7 @@ object CorrelationAnalyzer {
             val overlapCount = symptomDays.count { (_, oieValue) -> oieValue > 0f }
 
             val overlapRatio = if (symptomDays.isEmpty()) 0f else overlapCount.toFloat() / symptomDays.size
-            
+
             var strength = when {
                 symptomDays.isEmpty() -> CorrelationStrength.NONE
                 overlapRatio > 0.60f  -> CorrelationStrength.HIGH
@@ -159,6 +163,17 @@ object CorrelationAnalyzer {
             val sRatio = if (nsAvg < 0.5f) { if (sAvg > 1f) 4f else 1f } else sAvg / nsAvg
             val finalRatio = (overlapRatio * 100f) + (sRatio / 100f)
 
+            val symptomFrequenciesOnOieDays = symptomDays
+                .filter { (_, oieValue) -> oieValue > 0f }
+                .flatMap { (date, _) -> symptomsByDate[date] ?: emptyList() }
+                .groupingBy { it.symptomId }
+                .eachCount()
+                .mapNotNull { (symptomId, count) ->
+                    symptomMap[symptomId]?.let { it to count }
+                }
+                .sortedByDescending { it.second }
+
+
             IndicatorCorrelation(
                 indicatorId      = id,
                 indicator        = OieIndicator.fromId(id),
@@ -167,7 +182,8 @@ object CorrelationAnalyzer {
                 symptomDayAvg    = sAvg,
                 nonSymptomDayAvg = nsAvg,
                 ratio            = finalRatio,
-                dataPoints       = dataPoints
+                dataPoints       = dataPoints,
+                symptomFrequencies = symptomFrequenciesOnOieDays
             )
         }.sortedWith(compareByDescending<IndicatorCorrelation> { it.strength.ordinal }.thenByDescending { it.ratio })
 
