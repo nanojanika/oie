@@ -3,6 +3,8 @@ package ee.nano.ui.analysis
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -208,6 +211,7 @@ private fun DominantTriggerHeader(result: CorrelationResult) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OieImpactRow(correlation: ee.nano.domain.analysis.IndicatorCorrelation) {
     val lang = LocalAppLanguage.current
@@ -236,25 +240,34 @@ private fun OieImpactRow(correlation: ee.nano.domain.analysis.IndicatorCorrelati
             )
         }
         if (correlation.symptomFrequencies.isNotEmpty()) {
-            Spacer(Modifier.height(4.dp))
-            Row(
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 correlation.symptomFrequencies.forEach { (symptom, count) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = symptom.icon,
-                            fontSize = 16.sp
+                    Card(
+                        shape = RoundedCornerShape(8.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
                         )
-                        Spacer(Modifier.width(2.dp))
-                        Text(
-                            text = "x$count",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.width(8.dp))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = symptom.icon,
+                                fontSize = 16.sp
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "x$count",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
                     }
                 }
             }
