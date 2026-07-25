@@ -1,6 +1,8 @@
 package ee.nano.ui.common
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.DropdownMenu
@@ -14,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -48,7 +51,9 @@ fun LanguageSwitcher(
                 onClick = {
                     onLanguageChanged(AppLanguage.ET)
                     showMenu = false
-                }
+                },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                modifier = Modifier.height(36.dp)
             )
             DropdownMenuItem(
                 text = { 
@@ -60,7 +65,9 @@ fun LanguageSwitcher(
                 onClick = {
                     onLanguageChanged(AppLanguage.EN)
                     showMenu = false
-                }
+                },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                modifier = Modifier.height(36.dp)
             )
         }
     }

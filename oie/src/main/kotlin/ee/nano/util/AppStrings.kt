@@ -368,7 +368,7 @@ object AppStrings {
         "settings.linked_parents"    to mapOf(AppLanguage.ET to "Vanemad, kes näevad mu andmeid", AppLanguage.EN to "Parents who see my data"),
         "settings.no_linked_parents" to mapOf(AppLanguage.ET to "Ühtegi vanemat pole veel seotud.", AppLanguage.EN to "No parents linked yet."),
         "settings.linked_parent_label" to mapOf(AppLanguage.ET to "Vanem",                      AppLanguage.EN to "Parent"),
-        "settings.language"          to mapOf(AppLanguage.ET to "Keel / Language",       AppLanguage.EN to "Language / Keel"),
+        "settings.language"          to mapOf(AppLanguage.ET to "Vaikimisi keel / Default language", AppLanguage.EN to "Default language / Vaikimisi keel"),
         "settings.lang.et"           to mapOf(AppLanguage.ET to "🇪🇪",                 AppLanguage.EN to "🇪🇪"),
         "settings.lang.en"           to mapOf(AppLanguage.ET to "🇬🇧",               AppLanguage.EN to "🇬🇧"),
         "settings.attribution"       to mapOf(AppLanguage.ET to "Andmed päritolu: ohuseire.ee/oie", AppLanguage.EN to "Data source: ohuseire.ee/oie"),
