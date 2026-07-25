@@ -521,6 +521,47 @@ fun SettingsSectionContent(
 
             Divider()
 
+            SectionLabel(AppStrings.get("settings.language", lang))
+
+            val langOptions = listOf(
+                AppLanguage.ET to AppStrings.get("settings.lang.et", lang),
+                AppLanguage.EN to AppStrings.get("settings.lang.en", lang)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                langOptions.forEach { (langKey, langLabel) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onLanguageChanged?.invoke(langKey)
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment     = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector        = if (lang == langKey)
+                                Icons.Default.RadioButtonChecked
+                            else
+                                Icons.Default.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint               = if (lang == langKey)
+                                MaterialTheme.colorScheme.primary
+                            else
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                            modifier           = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text  = langLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+
+            Divider()
+
             if (profile.isChild) {
                 SectionLabel(AppStrings.get("settings.share_with_parent", lang))
 

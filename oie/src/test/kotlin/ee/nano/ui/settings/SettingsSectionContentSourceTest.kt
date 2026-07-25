@@ -161,7 +161,8 @@ class SettingsSectionContentSourceTest {
             "settings.add_child",
             "settings.managed_persons",
             "settings.add_person",
-            "settings.default_view"
+            "settings.default_view",
+            "settings.language"
         )
 
         requiredKeys.forEach { key ->
