@@ -535,7 +535,7 @@ fun SettingsSectionContent(
                             .clickable {
                                 onLanguageChanged?.invoke(langKey)
                             }
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = 4.dp),
                         verticalAlignment     = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -553,7 +553,7 @@ fun SettingsSectionContent(
                         )
                         Text(
                             text  = langLabel,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 24.sp),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
