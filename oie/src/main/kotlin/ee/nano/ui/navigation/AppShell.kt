@@ -120,26 +120,30 @@ fun AppShell(forceOieTab: Boolean = false) {
     val isActualTablet   = rememberIsActualTablet()
     val isTabletLandscape = isLandscape && isActualTablet
 
-    if (showEditProfile) {
-        BackHandler { showEditProfile = false }
-        val currentProfile = profileStore.get()
-        val setupComplete  = currentProfile.nickname.isNotBlank()
-        val roleChangePending by syncVm.roleChangePending.collectAsState()
-        SetupScreen(
-            existingProfile = if (setupComplete) currentProfile else null,
-            onCancel        = if (setupComplete) { { showEditProfile = false } } else null,
-            roleChangePending = roleChangePending,
-            onRequestRoleChange = { syncVm.requestRoleChange() }
-        ) { updated ->
-            syncVm.saveProfile(updated)
-            showEditProfile = false
-        }
-        return
-    }
-
     CompositionLocalProvider(LocalAppLanguage provides currentLanguage) {
         val lang = LocalAppLanguage.current
-        Scaffold(
+
+        if (showEditProfile) {
+            BackHandler { showEditProfile = false }
+            val currentProfile = profileStore.get()
+            val setupComplete  = currentProfile.nickname.isNotBlank()
+            val roleChangePending by syncVm.roleChangePending.collectAsState()
+            val linkedChildren by syncVm.linkedChildren.collectAsState()
+            val isDeleteBlocked = currentProfile.isParent && linkedChildren.isNotEmpty()
+
+            SetupScreen(
+                existingProfile = if (setupComplete) currentProfile else null,
+                onCancel        = if (setupComplete) { { showEditProfile = false } } else null,
+                roleChangePending = roleChangePending,
+                onRequestRoleChange = { syncVm.requestRoleChange() },
+                onDeleteAccount = { syncVm.deleteAccount() },
+                isDeleteAccountBlocked = isDeleteBlocked
+            ) { updated ->
+                syncVm.saveProfile(updated)
+                showEditProfile = false
+            }
+        } else {
+            Scaffold(
             bottomBar = {
                 if (!isTabletLandscape) {
                     NavigationBar(modifier = if (isLandscape) Modifier.height(40.dp) else Modifier.height(104.dp)) {
@@ -241,6 +245,7 @@ fun AppShell(forceOieTab: Boolean = false) {
             }
         }
     }
+}
 }
 
 @Composable

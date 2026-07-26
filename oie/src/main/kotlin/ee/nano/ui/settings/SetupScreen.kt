@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Pending
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -38,6 +39,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,6 +65,8 @@ fun SetupScreen(
     onCancel: (() -> Unit)? = null,
     roleChangePending: Boolean = false,
     onRequestRoleChange: (() -> Unit)? = null,
+    onDeleteAccount: (() -> Unit)? = null,
+    isDeleteAccountBlocked: Boolean = false,
     onComplete: (UserProfile) -> Unit
 ) {
     val isEditMode = existingProfile != null
@@ -72,6 +76,7 @@ fun SetupScreen(
     var avatar by remember { mutableStateOf(existingProfile?.avatar ?: AVATAR_OPTIONS.first()) }
     var role by remember { mutableStateOf(existingProfile?.role ?: UserProfile.ROLE_CHILD) }
     var showRoleChangeDialog by remember { mutableStateOf(false) }
+    var showDeleteAccountDialog by remember { mutableStateOf(false) }
 
     if (showRoleChangeDialog) {
         AlertDialog(
@@ -90,6 +95,32 @@ fun SetupScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showRoleChangeDialog = false }) {
+                    Text(AppStrings.get("action.cancel", lang))
+                }
+            }
+        )
+    }
+
+    if (showDeleteAccountDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAccountDialog = false },
+            title = { Text(AppStrings.get("settings.account.delete_title", lang)) },
+            text = { Text(AppStrings.get("settings.account.delete_body", lang)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteAccountDialog = false
+                        onDeleteAccount?.invoke()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text(AppStrings.get("settings.account.delete_confirm", lang))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteAccountDialog = false }) {
                     Text(AppStrings.get("action.cancel", lang))
                 }
             }
@@ -236,6 +267,32 @@ fun SetupScreen(
                             Text(AppStrings.get("settings.role.pending", lang))
                         } else {
                             Text(AppStrings.get("settings.role.change_btn", lang))
+                        }
+                    }
+                }
+
+                if (isEditMode && existingProfile?.isParent == true) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        if (isDeleteAccountBlocked) {
+                            Text(
+                                text = AppStrings.get("settings.account.blocked_by_children", lang),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { showDeleteAccountDialog = true },
+                            enabled = !isDeleteAccountBlocked,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(AppStrings.get("settings.account.delete_btn", lang))
                         }
                     }
                 }
