@@ -49,7 +49,8 @@ class SyncViewModel(
     val syncService: SyncService = SyncService(
         context      = application,
         scope        = viewModelScope,
-        profileStore = profileStore
+        profileStore = profileStore,
+        dao          = dao
     )
 
     val isGuestSession: StateFlow<Boolean> = syncService.isGuestSession
@@ -579,7 +580,28 @@ class SyncViewModel(
             return false
         }
         viewModelScope.launch {
-            syncService.deleteAccount()
+            val success = syncService.deleteAccount()
+            if (success) {
+                val newProfile = profileStore.get()
+                _profile.value = newProfile
+                
+                _monitoredSymptomIds.value = profileStore.getMonitoredSymptomIds()
+                _selectedChildUids.value = emptySet()
+                _selectedDependentIds.value = emptySet()
+                _showOwnData.value = true
+                _sharedStartDate.value = null
+                _sharedEndDate.value = null
+                
+                _selectedContext.value = SelectedAppContext(
+                    activePerson = PersonTarget.Self,
+                    station = OieStation.fromIdOrDefault(newProfile.selectedStation),
+                    dateRange = DateRange(),
+                    dateRangePreset = DateRangePreset.DAYS_30,
+                    useCustomRange = false,
+                    monitoredSymptomIds = _monitoredSymptomIds.value,
+                    forecastDateRange = DateRange.of(DateUtils.today(), DateUtils.daysAhead(FORECAST_HORIZON_DAYS - 1))
+                )
+            }
         }
         return true
     }

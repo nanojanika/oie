@@ -204,7 +204,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
                 try {
                     val profileStore = UserProfileStore(context)
-                    val syncService = SyncService(context, CoroutineScope(Dispatchers.IO), profileStore)
+                    val syncService = SyncService(context, CoroutineScope(Dispatchers.IO), profileStore, dao)
                     val currentUid  = syncService.currentUid.value
                     if (currentUid != null) {
                         val log = MedicationTakenLog(

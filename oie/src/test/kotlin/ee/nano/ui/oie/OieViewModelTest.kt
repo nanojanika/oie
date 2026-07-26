@@ -265,5 +265,14 @@ class OieViewModelTest {
         override suspend fun getMedicationEntry(id: Long) = null
         override suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?) = null
         override suspend fun updateMedicationStatus(id: Long, status: ee.nano.domain.enum.MedicationStatus) {}
+
+        override suspend fun deleteAllDiaryEntries() {}
+        override suspend fun deleteAllQuickMarks() {}
+        override suspend fun deleteAllSymptomMarks() {}
+        override suspend fun deleteAllMedicationEntries() {}
+        override suspend fun deleteAllMedicationTakenLogs() {}
+        override suspend fun deleteAllCustomIcons() {}
+        override suspend fun deleteCustomSymptomRecords() {}
+        override suspend fun deleteCustomMedicationRecords() {}
     }
 }
