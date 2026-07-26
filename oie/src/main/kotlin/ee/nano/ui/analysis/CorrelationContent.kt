@@ -5,6 +5,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -106,7 +108,7 @@ private fun CorrelationResultCard(result: CorrelationResult) {
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 DominantTriggerHeader(result)
@@ -221,58 +223,58 @@ private fun DominantTriggerHeader(result: CorrelationResult) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OieSymptomRow(correlation: ee.nano.domain.analysis.IndicatorCorrelation) {
     val lang = LocalAppLanguage.current
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(vertical = 6.dp)
     ) {
-        Text(
-            text = correlation.indicator?.icon ?: "❓",
-            fontSize = 20.sp
-        )
-        Spacer(Modifier.width(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = correlation.indicator?.icon ?: "❓",
+                    fontSize = 20.sp
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = correlation.indicator?.displayName(lang) ?: "Unknown",
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
-        Text(
-            text = correlation.indicator?.displayName(lang) ?: "Unknown",
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false)
-        )
-        Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(8.dp))
 
-        Text(
-            text = correlation.overlapCount.toString(),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = colorForCount(correlation.overlapCount)
-        )
+            Text(
+                text = correlation.overlapCount.toString(),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = colorForCount(correlation.overlapCount)
+            )
+        }
 
         if (correlation.symptomFrequencies.isNotEmpty()) {
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "-",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-            )
-            Spacer(Modifier.width(8.dp))
-
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 correlation.symptomFrequencies.forEach { (symptom, count) ->
                     Row(
                         modifier = Modifier
                             .background(
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
                                 shape = RoundedCornerShape(8.dp)
                             )
                             .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -299,11 +301,16 @@ private fun OieSymptomRow(correlation: ee.nano.domain.analysis.IndicatorCorrelat
 private fun IndicatorCorrelationRow(correlation: ee.nano.domain.analysis.IndicatorCorrelation) {
     val lang = LocalAppLanguage.current
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
                 text = correlation.indicator?.icon ?: "❓",
                 fontSize = 20.sp
@@ -311,9 +318,12 @@ private fun IndicatorCorrelationRow(correlation: ee.nano.domain.analysis.Indicat
             Spacer(Modifier.width(8.dp))
             Text(
                 text = correlation.indicator?.displayName(lang) ?: "Unknown",
-                style = MaterialTheme.typography.bodyLarge
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
+        Spacer(Modifier.width(8.dp))
         Text(
             text = correlation.overlapCount.toString(),
             style = MaterialTheme.typography.bodyMedium,
