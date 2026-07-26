@@ -129,14 +129,19 @@ fun AppShell(forceOieTab: Boolean = false) {
             val setupComplete  = currentProfile.nickname.isNotBlank()
             val roleChangePending by syncVm.roleChangePending.collectAsState()
             val linkedChildren by syncVm.linkedChildren.collectAsState()
-            val isDeleteBlocked = currentProfile.isParent && linkedChildren.isNotEmpty()
+            val dependents     by syncVm.dependents.collectAsState()
+            val isDeleteBlocked = currentProfile.isParent && (linkedChildren.isNotEmpty() || dependents.isNotEmpty())
 
             SetupScreen(
                 existingProfile = if (setupComplete) currentProfile else null,
                 onCancel        = if (setupComplete) { { showEditProfile = false } } else null,
                 roleChangePending = roleChangePending,
                 onRequestRoleChange = { syncVm.requestRoleChange() },
-                onDeleteAccount = { syncVm.deleteAccount() },
+                onDeleteAccount = {
+                    if (syncVm.deleteAccount()) {
+                        showEditProfile = false
+                    }
+                },
                 isDeleteAccountBlocked = isDeleteBlocked
             ) { updated ->
                 syncVm.saveProfile(updated)

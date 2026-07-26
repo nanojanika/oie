@@ -1127,6 +1127,19 @@ class SyncService(
             
             batch.delete(dbInstance.collection("roleChangeRequests").document(uid))
             
+            val dependentsSnap = dbInstance.collection("users").document(uid).collection("dependents").get().await()
+            dependentsSnap.documents.forEach { depDoc ->
+                val depId = depDoc.id
+                val depCollections = listOf("symptomMarks", "medicationEntries", "medicationRecords", "medicationTakenLogs")
+                depCollections.forEach { coll ->
+                    val marksSnap = dbInstance.collection("marks").document(uid)
+                        .collection("dependents").document(depId)
+                        .collection(coll).get().await()
+                    marksSnap.documents.forEach { batch.delete(it.reference) }
+                }
+                batch.delete(depDoc.reference)
+            }
+
             val collections = listOf("quickMarks", "symptomMarks", "diaryEntries", "medicationEntries", "medicationRecords", "medicationTakenLogs")
             collections.forEach { coll ->
                 val snap = dbInstance.collection("marks").document(uid).collection(coll).get().await()

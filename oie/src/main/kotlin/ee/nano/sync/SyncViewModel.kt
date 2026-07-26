@@ -576,7 +576,7 @@ class SyncViewModel(
     }
 
     fun deleteAccount(): Boolean {
-        if (profile.value.isParent && linkedChildren.value.isNotEmpty()) {
+        if (profile.value.isParent && (linkedChildren.value.isNotEmpty() || dependents.value.isNotEmpty())) {
             return false
         }
         viewModelScope.launch {
