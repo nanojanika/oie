@@ -284,11 +284,11 @@ fun OieSectionContent(
                         CurrentTab(
                             state             = state,
                             selectedPreset    = selectedPreset,
-                            markedDates       = symptomMarkedDates,
+                            markedDates       = if (showSymptoms) symptomMarkedDates else emptySet(),
                             medicationPeriods = if (showMedications) medicationPeriods else emptyList(),
                             monitoredSymptomIds = monitoredSymptomIds,
                             allSymptoms       = allSymptoms,
-                            symptomsByDate    = symptomsByDate,
+                            symptomsByDate    = if (showSymptoms) symptomsByDate else emptyMap(),
                             station           = selectedStation,
                             useCustomRange    = useCustomRange,
                             customStart       = customStartDate,
@@ -297,9 +297,9 @@ fun OieSectionContent(
                     }
                     ActiveTab.HISTORY -> OieHistoryView(
                         measurements      = state.measurements,
-                        markedDates       = symptomMarkedDates,
+                        markedDates       = if (showSymptoms) symptomMarkedDates else emptySet(),
                         medicationPeriods = if (showMedications) medicationPeriods else emptyList(),
-                        symptomsByDate    = symptomsByDate
+                        symptomsByDate    = if (showSymptoms) symptomsByDate else emptyMap()
                     )
                 }
             }

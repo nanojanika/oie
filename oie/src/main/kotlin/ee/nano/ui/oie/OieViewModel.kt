@@ -150,8 +150,12 @@ class OieViewModel(
 
         viewModelScope.launch {
             showSymptoms.collect { enabled ->
-                if (enabled) loadSymptomMarks()
-                else _symptomMarkedDates.value = emptySet()
+                if (enabled) {
+                    loadSymptomMarks()
+                } else {
+                    _symptomMarkedDates.value = emptySet()
+                    _symptomsByDate.value = emptyMap()
+                }
             }
         }
     }

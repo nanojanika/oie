@@ -153,6 +153,22 @@ class OieViewModelTest {
         assertEquals(lastMeasured, state.lastMeasuredDate)
     }
 
+    @Test
+    fun `toggleShowSymptoms to false clears symptomsByDate`() = runTest {
+        val repository = FakeOieRepository(emptyList())
+        val userProfileRepository = FakeUserProfileRepository()
+        val viewModel = OieViewModel(repository, FakeDiaryDao(), userProfileRepository)
+
+        assertTrue(viewModel.showSymptoms.value)
+
+        viewModel.toggleShowSymptoms()
+        advanceUntilIdle()
+
+        assertEquals(false, viewModel.showSymptoms.value)
+        assertTrue(viewModel.symptomMarkedDates.value.isEmpty())
+        assertTrue(viewModel.symptomsByDate.value.isEmpty())
+    }
+
     private class FakeOieRepository(var data: List<OieMeasurement>) : IOieRepository {
         override suspend fun getOieData(range: String, station: OieStation) = data
         override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) = data
