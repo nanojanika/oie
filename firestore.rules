@@ -23,6 +23,8 @@ service cloud.firestore {
 
     match /users/{uid}/{document=**} {
       allow read, write: if isSignedIn() && isOwner(uid);
+
+      allow update, delete: if isSignedIn() && isLinkedParent(uid);
     }
 
     match /users/{childUid}/profile/{doc} {
@@ -31,6 +33,16 @@ service cloud.firestore {
 
     match /users/{childUid}/linkedParents/{parentUid} {
       allow write: if isSignedIn() && request.auth.uid == parentUid;
+      allow delete: if isSignedIn();
+    }
+
+    match /users/{childUid}/linkedChildren/{otherUid} {
+      allow delete: if isSignedIn();
+    }
+
+    match /roleChangeRequests/{uid} {
+      allow read, create, delete: if isSignedIn() && isOwner(uid);
+      allow read, delete: if isSignedIn() && isLinkedParent(uid);
     }
 
     match /marks/{uid}/{document=**} {

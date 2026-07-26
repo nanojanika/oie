@@ -1197,8 +1197,13 @@ class SyncService(
                 }
                 
                 scope.launch {
-                    val req = dbInstance.collection("roleChangeRequests").document(uid).get().await()
-                    _roleChangePending.value = req.exists()
+                    try {
+                        val req = dbInstance.collection("roleChangeRequests").document(uid).get().await()
+                        _roleChangePending.value = req.exists()
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to check roleChangePending: ${e.message}")
+                        _roleChangePending.value = false
+                    }
                 }
             }
     }
