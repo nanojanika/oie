@@ -91,6 +91,12 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         _showSymptomsFlow.value = show
     }
 
+    fun clearProfile() {
+        val lang = prefs.getString(KEY_LANGUAGE, "et") ?: "et"
+        prefs.edit().clear().putString(KEY_LANGUAGE, lang).apply()
+        _showSymptomsFlow.value = true
+    }
+
     fun getMonitoredSymptomIds(): Set<Long> {
         val s = prefs.getString(KEY_MONITORED_SYMPTOM_IDS, null) ?: return emptySet()
         return s.split(",").mapNotNull { it.toLongOrNull() }.toSet()

@@ -115,6 +115,10 @@ class SyncViewModel(
 
     val childrenMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = syncService.childrenMedicationTakenLogs
 
+    val roleChangeRequests: StateFlow<List<RoleChangeRequest>> = syncService.roleChangeRequests
+
+    val roleChangePending: StateFlow<Boolean> = syncService.roleChangePending
+
     val dependentMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = syncService.dependentMedicationEntries
 
     val dependentMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = syncService.dependentMedicationRecords
@@ -556,6 +560,28 @@ class SyncViewModel(
 
     fun unlinkParent(uid: String) {
         syncService.unlinkParent(uid)
+    }
+
+    fun requestRoleChange() {
+        syncService.requestRoleChange()
+    }
+
+    fun approveRoleChange(childUid: String) {
+        syncService.approveRoleChange(childUid)
+    }
+
+    fun denyRoleChange(childUid: String) {
+        syncService.denyRoleChange(childUid)
+    }
+
+    fun deleteAccount(): Boolean {
+        if (profile.value.isParent && linkedChildren.value.isNotEmpty()) {
+            return false
+        }
+        viewModelScope.launch {
+            syncService.deleteAccount()
+        }
+        return true
     }
 
     fun clearLastError() = syncService.clearLastError()

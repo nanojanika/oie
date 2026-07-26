@@ -11,6 +11,8 @@ import ee.nano.data.remote.toMedicationRecord
 import ee.nano.data.remote.toMedicationTakenLog
 import ee.nano.data.remote.toQuickMark
 import ee.nano.data.remote.toDiaryEntryWithDetails
+import ee.nano.util.AppStrings
+import ee.nano.util.AppLanguage
 
 import android.content.Context
 import android.util.Log
@@ -30,6 +32,13 @@ data class ChildLinkPreview(
     val nickname: String,
     val avatar: String,
     val isAlreadyLinked: Boolean
+)
+
+data class RoleChangeRequest(
+    val uid: String,
+    val nickname: String,
+    val avatar: String,
+    val timestamp: Long
 )
 
 class SyncService(
@@ -110,6 +119,12 @@ class SyncService(
     private val _dependentMedicationTakenLogs = MutableStateFlow<Map<String, List<MedicationTakenLog>>>(emptyMap())
     val dependentMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = _dependentMedicationTakenLogs
 
+    private val _roleChangeRequests = MutableStateFlow<List<RoleChangeRequest>>(emptyList())
+    val roleChangeRequests: StateFlow<List<RoleChangeRequest>> = _roleChangeRequests
+
+    private val _roleChangePending = MutableStateFlow(false)
+    val roleChangePending: StateFlow<Boolean> = _roleChangePending
+
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError
 
@@ -127,6 +142,8 @@ class SyncService(
     private val dependentListeners = mutableMapOf<String, ListenerRegistration>()
     private var dependentsListener: ListenerRegistration? = null
     private var linkedParentsListener: ListenerRegistration? = null
+    private var roleChangeRequestsListener: ListenerRegistration? = null
+    private var ownProfileListener: ListenerRegistration? = null
     private val ownRemoteListeners = mutableMapOf<String, ListenerRegistration>()
 
     init {
@@ -249,6 +266,8 @@ class SyncService(
         listenToLinkedChildren(uid)
         listenToDependents(uid)
         listenToLinkedParents(uid)
+        listenToRoleChangeRequests(uid)
+        listenToOwnProfile(uid)
     }
 
     private fun clearRemoteDataFlows() {
@@ -262,6 +281,8 @@ class SyncService(
         _childrenMedicationTakenLogs.value = emptyMap()
         _hasLinkedParents.value = false
         _linkedParentsList.value = emptyList()
+        _roleChangeRequests.value = emptyList()
+        _roleChangePending.value = false
         clearOwnRemoteDataFlows()
         _dependents.value = emptyList()
         _dependentSymptomMarks.value = emptyMap()
@@ -1020,6 +1041,191 @@ class SyncService(
         ownRemoteListeners["$ownUid:de"] = deListener
     }
 
+    fun requestRoleChange() {
+        val uid = _currentUid.value ?: return
+        val dbInstance = db ?: return
+        val profile = profileStore.get()
+        scope.launch {
+            try {
+                dbInstance.collection("roleChangeRequests").document(uid)
+                    .set(mapOf(
+                        "nickname" to profile.nickname,
+                        "avatar" to profile.avatar,
+                        "timestamp" to System.currentTimeMillis()
+                    ))
+                    .await()
+                _roleChangePending.value = true
+            } catch (e: Exception) {
+                Log.w(TAG, "Role change request failed: ${e.message}")
+            }
+        }
+    }
+
+    fun approveRoleChange(childUid: String) {
+        val parentUid = _currentUid.value ?: return
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                val batch = dbInstance.batch()
+                
+                val childProfileRef = dbInstance.collection("users").document(childUid)
+                    .collection("profile").document("data")
+                batch.update(childProfileRef, "role", UserProfile.ROLE_PARENT)
+                
+                batch.delete(dbInstance.collection("roleChangeRequests").document(childUid))
+                
+                batch.delete(dbInstance.collection("users").document(parentUid).collection("linkedChildren").document(childUid))
+                batch.delete(dbInstance.collection("users").document(childUid).collection("linkedParents").document(parentUid))
+                
+                val otherParentsSnap = dbInstance.collection("users").document(childUid)
+                    .collection("linkedParents").get().await()
+                otherParentsSnap.documents.forEach { doc ->
+                    if (doc.id != parentUid) {
+                        batch.delete(doc.reference)
+                        batch.delete(dbInstance.collection("users").document(doc.id).collection("linkedChildren").document(childUid))
+                    }
+                }
+                
+                batch.commit().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Approve role change failed: ${e.message}")
+            }
+        }
+    }
+
+    fun denyRoleChange(childUid: String) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("roleChangeRequests").document(childUid).delete().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Deny role change failed: ${e.message}")
+            }
+        }
+    }
+
+    suspend fun deleteAccount(): Boolean {
+        val uid = _currentUid.value ?: return false
+        val dbInstance = db ?: return false
+        return try {
+            val batch = dbInstance.batch()
+            
+            batch.delete(dbInstance.collection("users").document(uid).collection("profile").document("data"))
+            
+            val linkedChildrenSnap = dbInstance.collection("users").document(uid).collection("linkedChildren").get().await()
+            linkedChildrenSnap.documents.forEach { doc ->
+                batch.delete(doc.reference)
+                batch.delete(dbInstance.collection("users").document(doc.id).collection("linkedParents").document(uid))
+            }
+            
+            val linkedParentsSnap = dbInstance.collection("users").document(uid).collection("linkedParents").get().await()
+            linkedParentsSnap.documents.forEach { doc ->
+                batch.delete(doc.reference)
+                batch.delete(dbInstance.collection("users").document(doc.id).collection("linkedChildren").document(uid))
+            }
+            
+            batch.delete(dbInstance.collection("roleChangeRequests").document(uid))
+            
+            val collections = listOf("quickMarks", "symptomMarks", "diaryEntries", "medicationEntries", "medicationRecords", "medicationTakenLogs")
+            collections.forEach { coll ->
+                val snap = dbInstance.collection("marks").document(uid).collection(coll).get().await()
+                snap.documents.forEach { batch.delete(it.reference) }
+            }
+            
+            batch.commit().await()
+            
+            profileStore.clearProfile()
+            signOutAndRestore()
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Delete account failed: ${e.message}")
+            false
+        }
+    }
+
+    private fun listenToRoleChangeRequests(uid: String) {
+        roleChangeRequestsListener?.remove()
+        val dbInstance = db ?: return
+        
+        roleChangeRequestsListener = dbInstance.collection("roleChangeRequests")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "roleChangeRequests: $err"); return@addSnapshotListener }
+                if (snap == null) return@addSnapshotListener
+                
+                val childrenIds = _linkedChildren.value.map { it.uid }.toSet()
+                val requests = snap.documents
+                    .filter { it.id in childrenIds }
+                    .map { doc ->
+                        RoleChangeRequest(
+                            uid = doc.id,
+                            nickname = doc.getString("nickname") ?: "Laps",
+                            avatar = doc.getString("avatar") ?: "🦊",
+                            timestamp = doc.getLong("timestamp") ?: 0L
+                        )
+                    }
+                
+                val oldIds = _roleChangeRequests.value.map { it.uid }.toSet()
+                requests.forEach { req ->
+                    if (req.uid !in oldIds) {
+                        showRoleRequestNotification(req)
+                    }
+                }
+                
+                _roleChangeRequests.value = requests
+            }
+    }
+
+    private fun listenToOwnProfile(uid: String) {
+        ownProfileListener?.remove()
+        val dbInstance = db ?: return
+        
+        ownProfileListener = dbInstance.collection("users").document(uid)
+            .collection("profile").document("data")
+            .addSnapshotListener { doc, err ->
+                if (err != null) { Log.w(TAG, "ownProfileListener: $err"); return@addSnapshotListener }
+                if (doc == null || !doc.exists()) return@addSnapshotListener
+                
+                val remoteRole = doc.getString("role") ?: return@addSnapshotListener
+                val localProfile = profileStore.get()
+                
+                if (remoteRole != localProfile.role) {
+                    val updated = localProfile.copy(role = remoteRole)
+                    profileStore.save(updated)
+                    if (remoteRole == UserProfile.ROLE_PARENT) {
+                        _roleChangePending.value = false
+                    }
+                }
+                
+                scope.launch {
+                    val req = dbInstance.collection("roleChangeRequests").document(uid).get().await()
+                    _roleChangePending.value = req.exists()
+                }
+            }
+    }
+
+    private fun showRoleRequestNotification(req: RoleChangeRequest) {
+        val lang = profileStore.getLanguage()
+        val titleStr = AppStrings.get("notif.role_request_title", lang)
+        val bodyStr = AppStrings.get("notif.role_request_body", lang).replace("{name}", req.nickname)
+        
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val channelId = "role_changes"
+        
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val channel = android.app.NotificationChannel(channelId, "Role Changes", android.app.NotificationManager.IMPORTANCE_DEFAULT)
+            notificationManager.createNotificationChannel(channel)
+        }
+        
+        val builder = androidx.core.app.NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(titleStr)
+            .setContentText(bodyStr)
+            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            
+        notificationManager.notify(req.uid.hashCode(), builder.build())
+    }
+
     fun createDependent(parentUid: String, nickname: String, avatar: String) {
         val dbInstance = db ?: return
         val id = java.util.UUID.randomUUID().toString()
@@ -1210,6 +1416,10 @@ class SyncService(
         dependentListeners.clear()
         linkedParentsListener?.remove()
         linkedParentsListener = null
+        roleChangeRequestsListener?.remove()
+        roleChangeRequestsListener = null
+        ownProfileListener?.remove()
+        ownProfileListener = null
         removeOwnRemoteDataListeners()
     }
 
