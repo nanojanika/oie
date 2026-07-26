@@ -25,6 +25,7 @@ class SyncServiceRoleTest {
 
     private val context = mockk<Context>(relaxed = true)
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
+    private val dao = mockk<ee.nano.data.local.DiaryDao>(relaxed = true)
     private val testScope = TestScope(UnconfinedTestDispatcher())
     
     private lateinit var syncService: SyncService
@@ -39,7 +40,7 @@ class SyncServiceRoleTest {
         every { FirebaseAuth.getInstance() } returns auth
         every { FirebaseFirestore.getInstance() } returns db
         
-        syncService = SyncService(context, testScope, profileStore)
+        syncService = SyncService(context, testScope, profileStore, dao)
     }
 
     @Test

@@ -44,7 +44,8 @@ data class RoleChangeRequest(
 class SyncService(
     private val context: Context,
     private val scope:   CoroutineScope,
-    private val profileStore: UserProfileStore
+    private val profileStore: UserProfileStore,
+    private val dao: ee.nano.data.local.DiaryDao
 ) {
 
     private val _isAvailable = MutableStateFlow(false)
@@ -1134,6 +1135,7 @@ class SyncService(
             
             batch.commit().await()
             
+            dao.clearAllUserData()
             profileStore.clearProfile()
             signOutAndRestore()
             true

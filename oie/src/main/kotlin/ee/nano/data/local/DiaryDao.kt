@@ -288,4 +288,40 @@ interface DiaryDao {
 
     @Query("UPDATE medication_entries SET status = :status WHERE id = :id")
     suspend fun updateMedicationStatus(id: Long, status: MedicationStatus)
+
+    @Transaction
+    suspend fun clearAllUserData() {
+        deleteAllDiaryEntries()
+        deleteAllQuickMarks()
+        deleteAllSymptomMarks()
+        deleteAllMedicationEntries()
+        deleteAllMedicationTakenLogs()
+        deleteAllCustomIcons()
+        deleteCustomSymptomRecords()
+        deleteCustomMedicationRecords()
+    }
+
+    @Query("DELETE FROM diary_entries")
+    suspend fun deleteAllDiaryEntries()
+
+    @Query("DELETE FROM quick_marks")
+    suspend fun deleteAllQuickMarks()
+
+    @Query("DELETE FROM symptom_marks")
+    suspend fun deleteAllSymptomMarks()
+
+    @Query("DELETE FROM medication_entries")
+    suspend fun deleteAllMedicationEntries()
+
+    @Query("DELETE FROM medication_taken_log")
+    suspend fun deleteAllMedicationTakenLogs()
+
+    @Query("DELETE FROM custom_icons")
+    suspend fun deleteAllCustomIcons()
+
+    @Query("DELETE FROM symptom_records WHERE is_custom = 1")
+    suspend fun deleteCustomSymptomRecords()
+
+    @Query("DELETE FROM medication_records WHERE is_custom = 1")
+    suspend fun deleteCustomMedicationRecords()
 }
