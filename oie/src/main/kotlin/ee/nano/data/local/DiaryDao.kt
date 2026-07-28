@@ -289,6 +289,25 @@ interface DiaryDao {
     @Query("UPDATE medication_entries SET status = :status WHERE id = :id")
     suspend fun updateMedicationStatus(id: Long, status: MedicationStatus)
 
+    @Query("SELECT id FROM medication_entries WHERE status != 'COMPLETED' AND end_date IS NOT NULL AND end_date < :today")
+    suspend fun getEntriesToComplete(today: String): List<Long>
+
+    @Query("UPDATE medication_entries SET status = 'COMPLETED' WHERE id IN (:ids)")
+    suspend fun markEntriesCompleted(ids: List<Long>)
+
+    @Query("UPDATE medication_entries SET status = 'ACTIVE' WHERE status = 'PLANNED' AND start_date <= :today AND (end_date IS NULL OR end_date >= :today)")
+    suspend fun activatePlannedEntries(today: String)
+
+    @Transaction
+    suspend fun syncMedicationStatuses(today: String): List<Long> {
+        val toComplete = getEntriesToComplete(today)
+        if (toComplete.isNotEmpty()) {
+            markEntriesCompleted(toComplete)
+        }
+        activatePlannedEntries(today)
+        return toComplete
+    }
+
     @Transaction
     suspend fun clearAllUserData() {
         deleteAllDiaryEntries()
