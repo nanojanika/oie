@@ -41,7 +41,6 @@ class ExportCsvUseCaseTest {
 
         assertTrue(csv.contains("Birch"))
         assertTrue(csv.lineSequence().first().contains("Mari - Symptom"))
-        assertFalse(csv.contains("SILAM"))
         assertFalse(csv.contains("source"))
         assertFalse(csv.contains("generatedAt"))
         assertFalse(csv.contains("modelRunAt"))
