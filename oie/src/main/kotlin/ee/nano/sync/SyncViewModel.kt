@@ -579,28 +579,32 @@ class SyncViewModel(
         if (profile.value.isParent && (linkedChildren.value.isNotEmpty() || dependents.value.isNotEmpty())) {
             return false
         }
+
+        val emptyProfile = UserProfile()
+        _profile.value = emptyProfile
+        _monitoredSymptomIds.value = emptySet()
+        _selectedChildUids.value = emptySet()
+        _selectedDependentIds.value = emptySet()
+        _showOwnData.value = true
+        _sharedStartDate.value = null
+        _sharedEndDate.value = null
+        _forecastTrendMarkedDates.value = emptySet()
+        _forecastMarkIconsByDate.value = emptyMap()
+        
+        _selectedContext.value = SelectedAppContext(
+            activePerson = PersonTarget.Self,
+            station = OieStation.fromIdOrDefault(emptyProfile.selectedStation),
+            dateRange = DateRange(),
+            dateRangePreset = DateRangePreset.DAYS_30,
+            useCustomRange = false,
+            monitoredSymptomIds = emptySet(),
+            forecastDateRange = DateRange.of(DateUtils.today(), DateUtils.daysAhead(FORECAST_HORIZON_DAYS - 1))
+        )
+
         viewModelScope.launch {
             val success = syncService.deleteAccount()
             if (success) {
-                val newProfile = profileStore.get()
-                _profile.value = newProfile
-                
-                _monitoredSymptomIds.value = profileStore.getMonitoredSymptomIds()
-                _selectedChildUids.value = emptySet()
-                _selectedDependentIds.value = emptySet()
-                _showOwnData.value = true
-                _sharedStartDate.value = null
-                _sharedEndDate.value = null
-                
-                _selectedContext.value = SelectedAppContext(
-                    activePerson = PersonTarget.Self,
-                    station = OieStation.fromIdOrDefault(newProfile.selectedStation),
-                    dateRange = DateRange(),
-                    dateRangePreset = DateRangePreset.DAYS_30,
-                    useCustomRange = false,
-                    monitoredSymptomIds = _monitoredSymptomIds.value,
-                    forecastDateRange = DateRange.of(DateUtils.today(), DateUtils.daysAhead(FORECAST_HORIZON_DAYS - 1))
-                )
+                _profile.value = profileStore.get()
             }
         }
         return true
