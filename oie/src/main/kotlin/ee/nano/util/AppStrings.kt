@@ -33,18 +33,18 @@ object AppStrings {
         "forecast.state.retry" to mapOf(AppLanguage.ET to "Proovi prognoosi uuesti", AppLanguage.EN to "Retry forecast"),
         "forecast.empty.title" to mapOf(AppLanguage.ET to "Prognoos pole veel saadaval", AppLanguage.EN to "Forecast is not available yet"),
         "forecast.empty.body" to mapOf(
-            AppLanguage.ET to "SILAMi prognoos ei ole selle asukoha või päeva jaoks saadaval. Mõõdetud õietolmuandmed on vaates Õietolm.",
-            AppLanguage.EN to "The SILAM forecast is not available for this location or day. Measured oie data remains available in Oie."
+            AppLanguage.ET to "Õietolmu prognoos ei ole selle asukoha või päeva jaoks saadaval. Mõõdetud õietolmuandmed on vaates Õietolm.",
+            AppLanguage.EN to "The oie forecast is not available for this location or day. Measured oie data remains available in Oie."
         ),
-        "forecast.source.pending" to mapOf(AppLanguage.ET to "Prognoositud: SILAM", AppLanguage.EN to "Forecast: SILAM"),
-        "forecast.source.silam" to mapOf(AppLanguage.ET to "SILAMi mudelprognoos", AppLanguage.EN to "SILAM model forecast"),
+        "forecast.source.provider" to mapOf(AppLanguage.ET to "Allikas: Open-Meteo", AppLanguage.EN to "Source: Open-Meteo"),
+        "forecast.source.model" to mapOf(AppLanguage.ET to "Open-Meteo prognoos", AppLanguage.EN to "Open-Meteo forecast"),
         "forecast.source.modelForecast" to mapOf(
-            AppLanguage.ET to "SILAMi mudelprognoosiks kasutatakse viimati mõõdetud andmeid.",
-            AppLanguage.EN to "SILAM model forecast uses the last measured data."
+            AppLanguage.ET to "Prognoosi arvutamiseks kasutatakse viimati mõõdetud andmeid.",
+            AppLanguage.EN to "The forecast is calculated using the last measured data."
         ),
         "forecast.source.latestMeasuredForModel" to mapOf(
-            AppLanguage.ET to "SILAMi mudelprognoosiks viimati mõõdetud andmed:",
-            AppLanguage.EN to "Last measured data for SILAM model forecast:"
+            AppLanguage.ET to "Prognoosi arvutamiseks kasutatud viimased mõõdetud andmed:",
+            AppLanguage.EN to "Last measured data used for forecast:"
         ),
         "forecast.label.forecasted" to mapOf(AppLanguage.ET to "prognoositud", AppLanguage.EN to "forecast"),
         "forecast.retry" to mapOf(AppLanguage.ET to "Proovi prognoosi uuesti", AppLanguage.EN to "Retry forecast"),
@@ -81,8 +81,8 @@ object AppStrings {
         "forecast.freshness.state" to mapOf(AppLanguage.ET to "Värskus", AppLanguage.EN to "Freshness"),
         "forecast.species_info.title" to mapOf(AppLanguage.ET to "Info liigi kohta", AppLanguage.EN to "Species info"),
         "forecast.species_info.body" to mapOf(
-            AppLanguage.ET to "SILAMi prognoos kuvab hetkel peamisi piirkondlikke allergeene: lepp, kask, kõrrelised ja puju. Neid liike kuvatakse, kuna nende kohta on mudelarvutusteks piisavalt andmeid. Kõiki mõõdetud liike ei prognoosita.",
-            AppLanguage.EN to "SILAM forecast currently displays primary regional allergens: alder, birch, grass, and mugwort. These are shown because sufficient data exists for model calculations. Not all measured species have forecasts."
+            AppLanguage.ET to "Open-Meteo prognoos kuvab hetkel peamisi piirkondlikke allergeene: lepp, kask, kõrrelised ja puju. Neid liike kuvatakse, kuna Open-Meteo mudelil on piisavalt andmeid nende prognoosimiseks. Kõiki mõõdetud liike ei prognoosita.",
+            AppLanguage.EN to "The Open-Meteo forecast currently displays primary regional allergens: alder, birch, grass, and mugwort. These are shown because the Open-Meteo model has sufficient data for their forecasts. Not all measured species have forecasts."
         ),
         "forecast.card.updated" to mapOf(AppLanguage.ET to "Uuendatud: ", AppLanguage.EN to "Updated: "),
         "forecast.card.day" to mapOf(AppLanguage.ET to "Prognoosipäev: ", AppLanguage.EN to "Forecast day: "),
@@ -91,8 +91,8 @@ object AppStrings {
             AppLanguage.EN to "The forecast covers today and future days. Past dates cannot be selected."
         ),
         "forecast.date.horizon_info" to mapOf(
-            AppLanguage.ET to "Prognoos algab valitud asukohas mõõdetud andmetele järgnevast päevast. Kui SILAM annab vähem päevi, kuvatakse ainult saadaval päevad.",
-            AppLanguage.EN to "The forecast starts after the last measured day for the selected location. If SILAM provides fewer days, only available days are shown."
+            AppLanguage.ET to "Prognoos algab valitud asukohas mõõdetud andmetele järgnevast päevast. Kui Open-Meteo prognoos näitavad vähem päevi, kuvatakse ainult saadaval päevad.",
+            AppLanguage.EN to "The forecast starts after the last measured day for the selected location. If the Open-Meteo forecast provides fewer days, only available days are shown."
         ),
         "forecast.preset.2days" to mapOf(AppLanguage.ET to "2 päeva", AppLanguage.EN to "2 days"),
         "forecast.preset.4days" to mapOf(AppLanguage.ET to "4 päeva", AppLanguage.EN to "4 days"),
@@ -142,20 +142,20 @@ object AppStrings {
         ),
         "forecast.error.generic" to mapOf(AppLanguage.ET to "Prognoosi laadimine ebaõnnestus.", AppLanguage.EN to "Failed to load forecast data."),
         "error.troubleshoot" to mapOf(
-            AppLanguage.ET to "Kontrolli internetiühendust ja proovi uuesti. Prognoos laaditakse SILAMi mudelandmetest.",
-            AppLanguage.EN to "Check your internet connection and try again. Forecast data loads from SILAM model data."
+            AppLanguage.ET to "Kontrolli internetiühendust ja proovi uuesti. Prognoosi andmed laaditakse Open-Meteo teenusest.",
+            AppLanguage.EN to "Check your internet connection and try again. Forecast data loads from the Open-Meteo service."
         ),
         "forecast.disclaimer" to mapOf(
-            AppLanguage.ET to "Prognoos põhineb SILAMi mudelil ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
-            AppLanguage.EN to "Forecasts are based on the SILAM model and do not replace measured oie data or medical advice."
+            AppLanguage.ET to "Prognoos pärineb Open-Meteo teenusest, see on mudelarvutus ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
+            AppLanguage.EN to "Forecasts are provided by Open-Meteo. They are based on model calculations and do not replace measured oie data or medical advice."
         ),
         "forecast.disclaimer.et" to mapOf(
-            AppLanguage.ET to "Prognoos põhineb SILAMi mudelil ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
-            AppLanguage.EN to "Prognoos põhineb SILAMi mudelil ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu."
+            AppLanguage.ET to "Prognoos pärineb Open-Meteo teenusest, see on mudelarvutus ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
+            AppLanguage.EN to "Prognoos pärineb Open-Meteo teenusest, see on mudelarvutus ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu."
         ),
         "forecast.disclaimer.en" to mapOf(
-            AppLanguage.ET to "Forecasts are based on the SILAM model and do not replace measured oie data or medical advice.",
-            AppLanguage.EN to "Forecasts are based on the SILAM model and do not replace measured oie data or medical advice."
+            AppLanguage.ET to "Forecasts are provided by Open-Meteo. They are based on model calculations and do not replace measured oie data or medical advice.",
+            AppLanguage.EN to "Forecasts are provided by Open-Meteo. They are based on model calculations and do not replace measured oie data or medical advice."
         ),
         "forecast.risk.none" to mapOf(AppLanguage.ET to "Puudub", AppLanguage.EN to "None"),
         "forecast.risk.low" to mapOf(AppLanguage.ET to "Madal", AppLanguage.EN to "Low"),
@@ -187,7 +187,7 @@ object AppStrings {
         "forecast.accessibility.unavailable" to mapOf(AppLanguage.ET to "Prognoos pole saadaval", AppLanguage.EN to "Forecast unavailable"),
         "forecast.accessibility.locationSelector" to mapOf(AppLanguage.ET to "Prognoosi linna valik", AppLanguage.EN to "Forecast city selector"),
         "forecast.accessibility.daySelector" to mapOf(AppLanguage.ET to "Prognoosi päeva valik", AppLanguage.EN to "Forecast day selector"),
-        "forecast.accessibility.modelNote" to mapOf(AppLanguage.ET to "SILAMi mudelprognoos", AppLanguage.EN to "SILAM model forecast"),
+        "forecast.accessibility.modelNote" to mapOf(AppLanguage.ET to "Open-Meteo prognoos", AppLanguage.EN to "Open-Meteo forecast"),
 
         "tab.trends"   to mapOf(AppLanguage.ET to "Trendid",   AppLanguage.EN to "Trends"),
         "tab.values"   to mapOf(AppLanguage.ET to "Väärtused", AppLanguage.EN to "Values"),

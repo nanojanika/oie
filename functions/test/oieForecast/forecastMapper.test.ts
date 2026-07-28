@@ -62,7 +62,7 @@ test("buildSnapshotForLocation aggregates hourly values to daily maximum by Tall
   );
 
   assert.equal(snapshot.location.locationId, "tallinn");
-  assert.equal(snapshot.source, "SILAM");
+  assert.equal(snapshot.source, "Open-Meteo");
   assert.equal(snapshot.runId, "forecast-20260622T090000");
   assert.deepEqual(snapshot.days.map((day) => day.date), ["2026-06-22", "2026-06-23"]);
 

@@ -18,7 +18,7 @@ async function manualRun() {
       credential: cert(serviceAccount)
     });
 
-    console.log("🚀 Starting manual SILAM forecast import to production Firestore...");
+    console.log("🚀 Starting manual Open-Meteo/CAMS forecast import to production Firestore...");
 
     const result = await runOieForecastImport({
       fetchImpl: fetch,
