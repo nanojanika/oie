@@ -271,9 +271,9 @@ fun SetupScreen(
                     }
                 }
 
-                if (isEditMode && existingProfile?.isParent == true) {
+                if (isEditMode) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                        if (isDeleteAccountBlocked) {
+                        if (existingProfile?.isParent == true && isDeleteAccountBlocked) {
                             Text(
                                 text = AppStrings.get("settings.account.blocked_by_children", lang),
                                 style = MaterialTheme.typography.bodySmall,

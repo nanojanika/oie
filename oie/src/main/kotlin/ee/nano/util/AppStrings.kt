@@ -715,8 +715,8 @@ object AppStrings {
         "settings.account.delete_btn"  to mapOf(AppLanguage.ET to "Kustuta konto",          AppLanguage.EN to "Delete account"),
         "settings.account.delete_title" to mapOf(AppLanguage.ET to "Kustuta konto?",         AppLanguage.EN to "Delete account?"),
         "settings.account.delete_body" to mapOf(
-            AppLanguage.ET to "See kustutab kõik sinu andmed Firestore'ist ja logib sind välja. Tegevus on tagasipööramatu.",
-            AppLanguage.EN to "This will delete all your data from Firestore and sign you out. This action is irreversible."
+            AppLanguage.ET to "See kustutab jäädavalt kõik sinu andmed ja logib sind välja. Seda tegevust ei saa tagasi võtta.",
+            AppLanguage.EN to "This will permanently delete all your data and sign you out. This action cannot be undone."
         ),
         "settings.account.delete_confirm" to mapOf(AppLanguage.ET to "Kustuta lõplikult",    AppLanguage.EN to "Delete permanently"),
         "settings.account.blocked_by_children" to mapOf(

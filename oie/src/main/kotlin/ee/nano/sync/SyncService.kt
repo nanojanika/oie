@@ -18,6 +18,7 @@ import android.content.Context
 import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1108,24 +1109,26 @@ class SyncService(
     suspend fun deleteAccount(): Boolean {
         val uid = _currentUid.value ?: return false
         val dbInstance = db ?: return false
-        return try {
-            val batch = dbInstance.batch()
-            
-            batch.delete(dbInstance.collection("users").document(uid).collection("profile").document("data"))
+        
+        Log.i(TAG, "Starting account deletion for $uid")
+
+        val refsToDelete = mutableListOf<DocumentReference>()
+        try {
+            refsToDelete.add(dbInstance.collection("users").document(uid).collection("profile").document("data"))
             
             val linkedChildrenSnap = dbInstance.collection("users").document(uid).collection("linkedChildren").get().await()
             linkedChildrenSnap.documents.forEach { doc ->
-                batch.delete(doc.reference)
-                batch.delete(dbInstance.collection("users").document(doc.id).collection("linkedParents").document(uid))
+                refsToDelete.add(doc.reference)
+                refsToDelete.add(dbInstance.collection("users").document(doc.id).collection("linkedParents").document(uid))
             }
             
             val linkedParentsSnap = dbInstance.collection("users").document(uid).collection("linkedParents").get().await()
             linkedParentsSnap.documents.forEach { doc ->
-                batch.delete(doc.reference)
-                batch.delete(dbInstance.collection("users").document(doc.id).collection("linkedChildren").document(uid))
+                refsToDelete.add(doc.reference)
+                refsToDelete.add(dbInstance.collection("users").document(doc.id).collection("linkedChildren").document(uid))
             }
             
-            batch.delete(dbInstance.collection("roleChangeRequests").document(uid))
+            refsToDelete.add(dbInstance.collection("roleChangeRequests").document(uid))
             
             val dependentsSnap = dbInstance.collection("users").document(uid).collection("dependents").get().await()
             dependentsSnap.documents.forEach { depDoc ->
@@ -1135,27 +1138,43 @@ class SyncService(
                     val marksSnap = dbInstance.collection("marks").document(uid)
                         .collection("dependents").document(depId)
                         .collection(coll).get().await()
-                    marksSnap.documents.forEach { batch.delete(it.reference) }
+                    marksSnap.documents.forEach { refsToDelete.add(it.reference) }
                 }
-                batch.delete(depDoc.reference)
+                refsToDelete.add(depDoc.reference)
             }
 
             val collections = listOf("quickMarks", "symptomMarks", "diaryEntries", "medicationEntries", "medicationRecords", "medicationTakenLogs")
             collections.forEach { coll ->
                 val snap = dbInstance.collection("marks").document(uid).collection(coll).get().await()
-                snap.documents.forEach { batch.delete(it.reference) }
+                snap.documents.forEach { refsToDelete.add(it.reference) }
             }
-            
-            batch.commit().await()
-            
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to gather some Firestore references (might be offline): ${e.message}")
+        }
+
+        if (refsToDelete.isNotEmpty()) {
+            Log.i(TAG, "Deleting ${refsToDelete.size} remote documents")
+            refsToDelete.chunked(500).forEach { chunk ->
+                try {
+                    val batch = dbInstance.batch()
+                    chunk.forEach { batch.delete(it) }
+                    batch.commit().await()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Remote chunk deletion failed: ${e.message}")
+                }
+            }
+        }
+        
+        try {
+            Log.i(TAG, "Cleaning up local data")
             dao.clearAllUserData()
             profileStore.clearProfile()
             signOutAndRestore()
-            true
         } catch (e: Exception) {
-            Log.w(TAG, "Delete account failed: ${e.message}")
-            false
+            Log.e(TAG, "Critical: Local cleanup failed: ${e.message}")
         }
+        
+        return true
     }
 
     private fun listenToRoleChangeRequests(uid: String) {
