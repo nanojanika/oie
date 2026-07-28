@@ -9,11 +9,11 @@ class AppStringsTest {
     @Test
     fun `forecast disclaimer text is exact in Estonian and English`() {
         assertEquals(
-            "Prognoos põhineb SILAMi mudelil ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
+            "Prognoos pärineb Open-Meteo teenusest, see on mudelarvutus ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
             AppStrings.get("forecast.disclaimer", AppLanguage.ET)
         )
         assertEquals(
-            "Forecasts are based on the SILAM model and do not replace measured oie data or medical advice.",
+            "Forecasts are provided by Open-Meteo. They are based on model calculations and do not replace measured oie data or medical advice.",
             AppStrings.get("forecast.disclaimer", AppLanguage.EN)
         )
     }
@@ -21,11 +21,11 @@ class AppStringsTest {
     @Test
     fun `forecast source latest measured text is exact in Estonian and English`() {
         assertEquals(
-            "SILAMi mudelprognoosiks viimati mõõdetud andmed:",
+            "Prognoosi arvutamiseks kasutatud viimased mõõdetud andmed:",
             AppStrings.get("forecast.source.latestMeasuredForModel", AppLanguage.ET)
         )
         assertEquals(
-            "Last measured data for SILAM model forecast:",
+            "Last measured data used for forecast:",
             AppStrings.get("forecast.source.latestMeasuredForModel", AppLanguage.EN)
         )
     }
