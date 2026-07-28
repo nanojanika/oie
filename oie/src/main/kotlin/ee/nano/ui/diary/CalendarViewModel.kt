@@ -888,6 +888,16 @@ class CalendarViewModel(
             }
             val oieForMonth = oieCache[cacheKey] ?: emptyList()
 
+            if (!_isGuestMode) {
+                val newlyCompletedIds = try {
+                    dao.syncMedicationStatuses(DateUtils.today())
+                } catch (_: Exception) { emptyList() }
+                
+                newlyCompletedIds.forEach { id ->
+                    MedicationReminderScheduler.cancelReminder(application, id)
+                }
+            }
+
             val datesWithEntries: Set<String>
             val quickMarksByDate: Map<String, List<String>>
             val symptomDates:     Set<String>
