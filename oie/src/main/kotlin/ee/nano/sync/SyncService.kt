@@ -146,6 +146,7 @@ class SyncService(
     private var linkedParentsListener: ListenerRegistration? = null
     private var roleChangeRequestsListener: ListenerRegistration? = null
     private var ownProfileListener: ListenerRegistration? = null
+    private var pairingCodeListener: ListenerRegistration? = null
     private val ownRemoteListeners = mutableMapOf<String, ListenerRegistration>()
 
     init {
@@ -680,6 +681,20 @@ class SyncService(
             _lastError.value = "Koodi genereerimine ebaõnnestus: ${e.message}"
             null
         }
+    }
+
+    fun listenToPairingCodeDeletion(code: String, onDeleted: () -> Unit) {
+        pairingCodeListener?.remove()
+        val dbInstance = db ?: return
+        pairingCodeListener = dbInstance.collection("pairingCodes").document(code)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) return@addSnapshotListener
+                if (snapshot != null && !snapshot.exists()) {
+                    onDeleted()
+                    pairingCodeListener?.remove()
+                    pairingCodeListener = null
+                }
+            }
     }
 
     suspend fun previewChildByCode(code: String): ChildLinkPreview? {
@@ -1443,6 +1458,8 @@ class SyncService(
     }
 
     fun dispose() {
+        pairingCodeListener?.remove()
+        pairingCodeListener = null
         linkedChildrenListener?.remove()
         linkedChildrenListener = null
         linkedChildProfileListeners.values.forEach { it.remove() }

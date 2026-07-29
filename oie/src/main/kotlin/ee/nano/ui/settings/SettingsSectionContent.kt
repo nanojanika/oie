@@ -100,6 +100,7 @@ fun SettingsSectionContent(
     val uriHandler     = LocalUriHandler.current
     val profile        by syncViewModel.activeProfile.collectAsState()
     val pairingCode    by syncViewModel.pairingCode.collectAsState()
+    val pairingStatus by syncViewModel.pairingStatus.collectAsState()
     val linkedChildren    by syncViewModel.linkedChildren.collectAsState()
     val linkedParentsList by syncViewModel.linkedParentsList.collectAsState()
     val roleChangeRequests by syncViewModel.roleChangeRequests.collectAsState()
@@ -576,6 +577,7 @@ fun SettingsSectionContent(
                     if (existingCode != null) {
                         PairingCodeCard(
                             code      = existingCode,
+                            status    = pairingStatus,
                             onCopy    = { copyToClipboard(context, existingCode) },
                             onRefresh = { syncViewModel.generatePairingCode() }
                         )
@@ -818,6 +820,7 @@ private fun RoleChangeRequestCard(
 @Composable
 private fun PairingCodeCard(
     code:      String,
+    status:    SyncViewModel.PairingStatus,
     onCopy:    () -> Unit,
     onRefresh: () -> Unit
 ) {
@@ -826,7 +829,12 @@ private fun PairingCodeCard(
         modifier = Modifier.fillMaxWidth(),
         shape    = MaterialTheme.shapes.medium,
         colors   = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
+            containerColor = when (status) {
+                SyncViewModel.PairingStatus.SUCCESS -> MaterialTheme.colorScheme.primaryContainer
+                SyncViewModel.PairingStatus.FAILED,
+                SyncViewModel.PairingStatus.EXPIRED -> MaterialTheme.colorScheme.errorContainer
+                else -> MaterialTheme.colorScheme.secondaryContainer
+            }
         )
     ) {
         Column(
@@ -834,31 +842,72 @@ private fun PairingCodeCard(
             horizontalAlignment   = Alignment.CenterHorizontally,
             verticalArrangement   = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text       = AppStrings.get("settings.sharing_code_label", lang),
-                style      = MaterialTheme.typography.labelMedium,
-                color      = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.65f)
-            )
-            Text(
-                text       = code,
-                style      = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                color      = MaterialTheme.colorScheme.onSecondaryContainer,
-                letterSpacing = 4.sp
-            )
-            Text(
-                text  = AppStrings.get("settings.sharing_code_desc", lang),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.65f),
-                textAlign = TextAlign.Center
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onCopy) {
-                    Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(AppStrings.get("settings.copy_code", lang))
+            when (status) {
+                SyncViewModel.PairingStatus.SUCCESS -> {
+                    Text("🎉", fontSize = 32.sp)
+                    Text(
+                        text = AppStrings.get("settings.pairing_success", lang),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 }
-                TextButton(onClick = onRefresh) { Text(AppStrings.get("settings.refresh_code", lang)) }
+                SyncViewModel.PairingStatus.FAILED -> {
+                    Text("⚠️", fontSize = 32.sp)
+                    Text(
+                        text = AppStrings.get("settings.pairing_failed", lang),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Button(
+                        onClick = onRefresh,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Text(AppStrings.get("settings.pairing_generate_new", lang))
+                    }
+                }
+                SyncViewModel.PairingStatus.EXPIRED -> {
+                    Text("⏰", fontSize = 32.sp)
+                    Text(
+                        text = AppStrings.get("settings.pairing_expired", lang),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                    Button(onClick = onRefresh) {
+                        Text(AppStrings.get("settings.pairing_generate_new", lang))
+                    }
+                }
+                else -> {
+                    Text(
+                        text       = AppStrings.get("settings.sharing_code_label", lang),
+                        style      = MaterialTheme.typography.labelMedium,
+                        color      = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.65f)
+                    )
+                    Text(
+                        text       = code,
+                        style      = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
+                        color      = MaterialTheme.colorScheme.onSecondaryContainer,
+                        letterSpacing = 4.sp
+                    )
+                    Text(
+                        text  = AppStrings.get("settings.sharing_code_desc", lang),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.65f),
+                        textAlign = TextAlign.Center
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onCopy) {
+                            Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(AppStrings.get("settings.copy_code", lang))
+                        }
+                        TextButton(onClick = onRefresh) { Text(AppStrings.get("settings.refresh_code", lang)) }
+                    }
+                }
             }
         }
     }
