@@ -28,7 +28,7 @@ fun DocumentSnapshot.toSymptomMark(): SymptomMark? {
     val id        = id.toLongOrNull() ?: getLong("id") ?: return null
     val date      = getString("date") ?: return null
     val notes     = getString("notes") ?: ""
-    val createdAt = getTimestamp("createdAt")?.toDate()?.time ?: getLong("createdAt") ?: System.currentTimeMillis()
+    val createdAt = getSafeTimestamp("createdAt")
     return SymptomMark(id = id, date = date, notes = notes, createdAt = createdAt)
 }
 
@@ -40,7 +40,7 @@ fun DocumentSnapshot.toMedicationEntry(): MedicationEntry? {
     val statusStr           = getString("status") ?: MedicationStatus.ACTIVE.name
     val status              = runCatching { MedicationStatus.valueOf(statusStr) }.getOrDefault(MedicationStatus.ACTIVE)
     val notes               = getString("notes") ?: ""
-    val createdAt           = getTimestamp("createdAt")?.toDate()?.time ?: getLong("createdAt") ?: System.currentTimeMillis()
+    val createdAt           = getSafeTimestamp("createdAt")
     val reminderEnabled     = getBoolean("reminderEnabled") ?: false
     val reminderIntervalDays = getLong("reminderIntervalDays")?.toInt() ?: 1
     val reminderTime        = getString("reminderTime") ?: "08:00"
@@ -74,7 +74,7 @@ fun DocumentSnapshot.toMedicationRecord(): MedicationRecord? {
     val icon        = getString("icon") ?: ""
     val isCustom    = getBoolean("isCustom") ?: false
     val targetUid   = getString("targetUid")
-    val createdAt   = getTimestamp("createdAt")?.toDate()?.time ?: getLong("createdAt") ?: System.currentTimeMillis()
+    val createdAt   = getSafeTimestamp("createdAt")
     return MedicationRecord(
         id        = id,
         name      = name,
@@ -91,7 +91,7 @@ fun DocumentSnapshot.toMedicationTakenLog(): MedicationTakenLog? {
     val id                = id.toLongOrNull() ?: getLong("id") ?: return null
     val medicationEntryId = getLong("medicationEntryId") ?: return null
     val date              = getString("date") ?: return null
-    val takenAt           = getTimestamp("takenAt")?.toDate()?.time ?: getLong("takenAt") ?: System.currentTimeMillis()
+    val takenAt           = getSafeTimestamp("takenAt")
     val takenByUid        = getString("takenByUid")
     return MedicationTakenLog(
         id                = id,
@@ -109,7 +109,7 @@ fun DocumentSnapshot.toQuickMark(): QuickMark? {
     val timeSlot  = runCatching { TimeSlot.valueOf(timeSlotStr) }.getOrDefault(TimeSlot.FULL_DAY)
     val hour      = getLong("hour")?.toInt()
     val icon      = getString("icon") ?: return null
-    val createdAt = getTimestamp("createdAt")?.toDate()?.time ?: getLong("createdAt") ?: System.currentTimeMillis()
+    val createdAt = getSafeTimestamp("createdAt")
     return QuickMark(id = id, date = date, timeSlot = timeSlot, hour = hour, icon = icon, createdAt = createdAt)
 }
 
@@ -150,12 +150,7 @@ fun diaryEntryWithDetailsFromFirestore(
     val hour            = data["hour"].asLongOrNull()?.toInt()
     val overallSeverity = data["overallSeverity"].asLongOrNull()?.toInt() ?: 5
     val notes           = data["notes"] as? String ?: ""
-    val createdAtRaw    = data["createdAt"]
-    val createdAt       = when (createdAtRaw) {
-        is Timestamp -> createdAtRaw.toDate().time
-        is Long -> createdAtRaw
-        else -> System.currentTimeMillis()
-    }
+    val createdAt = data["createdAt"].asLongOrNull() ?: System.currentTimeMillis()
     val entry = DiaryEntry(
         id              = id,
         date            = date,
@@ -198,6 +193,15 @@ fun DocumentSnapshot.toDiaryEntry(): DiaryEntry? {
     return toDiaryEntryWithDetails()?.entry
 }
 
+fun DocumentSnapshot.getSafeTimestamp(field: String): Long {
+    val value = get(field)
+    return when (value) {
+        is Timestamp -> value.toDate().time
+        is Number -> value.toLong()
+        else -> System.currentTimeMillis()
+    }
+}
+
 fun DocumentSnapshot.toLinkedChild(colorIndex: Int): LinkedChild {
     val uid      = id
     val nickname = getString("nickname") ?: ""
@@ -213,6 +217,7 @@ fun DocumentSnapshot.toDependentPerson(colorIndex: Int): DependentPerson {
 }
 
 private fun Any?.asLongOrNull(): Long? = when (this) {
+    is Timestamp -> toDate().time
     is Long -> this
     is Int -> toLong()
     is Double -> toLong()

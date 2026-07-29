@@ -5,8 +5,10 @@ import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
+import com.google.firebase.firestore.FieldValue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FirestoreMappersTest {
@@ -41,7 +43,7 @@ class FirestoreMappersTest {
         assertEquals(9, data["hour"])
         assertEquals(7, data["overallSeverity"])
         assertEquals("itchy eyes", data["notes"])
-        assertEquals(1234L, data["createdAt"])
+        assertEquals(FieldValue.serverTimestamp(), data["createdAt"])
 
         val symptomMaps = data["symptoms"] as List<*>
         assertEquals(1, symptomMaps.size)

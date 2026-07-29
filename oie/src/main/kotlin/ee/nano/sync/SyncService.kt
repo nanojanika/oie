@@ -11,6 +11,7 @@ import ee.nano.data.remote.toMedicationRecord
 import ee.nano.data.remote.toMedicationTakenLog
 import ee.nano.data.remote.toQuickMark
 import ee.nano.data.remote.toDiaryEntryWithDetails
+import ee.nano.data.remote.getSafeTimestamp
 import ee.nano.util.AppStrings
 import ee.nano.util.AppLanguage
 
@@ -162,6 +163,8 @@ class SyncService(
 
     private var auth: FirebaseAuth? = null
     private var db:   FirebaseFirestore? = null
+
+    private val listenerLock = Any()
     private val childListeners = mutableMapOf<String, ListenerRegistration>()
     private val linkedChildProfileListeners = mutableMapOf<String, ListenerRegistration>()
     private var linkedChildrenListener: ListenerRegistration? = null
@@ -334,8 +337,10 @@ class SyncService(
     }
 
     private fun removeOwnRemoteDataListeners() {
-        ownRemoteListeners.values.forEach { it.remove() }
-        ownRemoteListeners.clear()
+        synchronized(listenerLock) {
+            ownRemoteListeners.values.toList().forEach { it.remove() }
+            ownRemoteListeners.clear()
+        }
     }
 
     private suspend fun signInAnonymously() {
@@ -854,20 +859,22 @@ class SyncService(
                 Log.w(TAG, "Unlink child failed: ${e.message}")
             }
         }
-        childListeners[childUid]?.remove()
-        childListeners.remove(childUid)
-        childListeners["$childUid:sm"]?.remove()
-        childListeners.remove("$childUid:sm")
-        childListeners["$childUid:me"]?.remove()
-        childListeners.remove("$childUid:me")
-        childListeners["$childUid:mr"]?.remove()
-        childListeners.remove("$childUid:mr")
-        childListeners["$childUid:tl"]?.remove()
-        childListeners.remove("$childUid:tl")
-        childListeners["$childUid:de"]?.remove()
-        childListeners.remove("$childUid:de")
-        linkedChildProfileListeners[childUid]?.remove()
-        linkedChildProfileListeners.remove(childUid)
+        synchronized(listenerLock) {
+            childListeners[childUid]?.remove()
+            childListeners.remove(childUid)
+            childListeners["$childUid:sm"]?.remove()
+            childListeners.remove("$childUid:sm")
+            childListeners["$childUid:me"]?.remove()
+            childListeners.remove("$childUid:me")
+            childListeners["$childUid:mr"]?.remove()
+            childListeners.remove("$childUid:mr")
+            childListeners["$childUid:tl"]?.remove()
+            childListeners.remove("$childUid:tl")
+            childListeners["$childUid:de"]?.remove()
+            childListeners.remove("$childUid:de")
+            linkedChildProfileListeners[childUid]?.remove()
+            linkedChildProfileListeners.remove(childUid)
+        }
         _linkedChildren.value              = _linkedChildren.value.filter { it.uid != childUid }
         _childrenQuickMarks.value          = _childrenQuickMarks.value - childUid
         _childrenDiaryEntries.value        = _childrenDiaryEntries.value - childUid
@@ -919,12 +926,14 @@ class SyncService(
                     )
                 }
                 val childIds = children.map { it.uid }.toSet()
-                linkedChildProfileListeners.keys.toList()
-                    .filter { it !in childIds }
-                    .forEach { removedUid ->
-                        linkedChildProfileListeners.remove(removedUid)?.remove()
-                        accountDeletionListeners.remove(removedUid)?.remove()
-                    }
+                synchronized(listenerLock) {
+                    linkedChildProfileListeners.keys.toList()
+                        .filter { it !in childIds }
+                        .forEach { removedUid ->
+                            linkedChildProfileListeners.remove(removedUid)?.remove()
+                            accountDeletionListeners.remove(removedUid)?.remove()
+                        }
+                }
                 _linkedChildren.value = children
                 children.forEach {
                     listenToChildMarks(it.uid)
@@ -936,9 +945,11 @@ class SyncService(
 
     private fun listenToLinkedChildProfile(childUid: String) {
         val dbInstance = db ?: return
-        if (linkedChildProfileListeners.containsKey(childUid)) return
+        synchronized(listenerLock) {
+            if (linkedChildProfileListeners.containsKey(childUid)) return
+        }
 
-        linkedChildProfileListeners[childUid] = dbInstance.collection("users").document(childUid)
+        val registration = dbInstance.collection("users").document(childUid)
             .collection("profile").document("data")
             .addSnapshotListener { doc, err ->
                 if (err != null) { Log.w(TAG, "linkedChildProfile $childUid: $err"); return@addSnapshotListener }
@@ -950,11 +961,17 @@ class SyncService(
                     if (child.uid == childUid) child.copy(nickname = nickname, avatar = avatar, isInactive = isInactive) else child
                 }
             }
+        
+        synchronized(listenerLock) {
+            linkedChildProfileListeners[childUid] = registration
+        }
     }
 
     private fun listenToChildMarks(childUid: String) {
         val dbInstance = db ?: return
-        if (childListeners.containsKey(childUid)) return
+        synchronized(listenerLock) {
+            if (childListeners.containsKey(childUid)) return
+        }
 
         val qmListener = dbInstance.collection("marks").document(childUid)
             .collection("quickMarks")
@@ -1005,12 +1022,14 @@ class SyncService(
                 _childrenDiaryEntries.value = _childrenDiaryEntries.value + (childUid to details.map { it.entry })
             }
 
-        childListeners[childUid] = qmListener
-        childListeners["$childUid:sm"] = smListener
-        childListeners["$childUid:me"] = meListener
-        childListeners["$childUid:mr"] = mrListener
-        childListeners["$childUid:tl"] = tlListener
-        childListeners["$childUid:de"] = deListener
+        synchronized(listenerLock) {
+            childListeners[childUid] = qmListener
+            childListeners["$childUid:sm"] = smListener
+            childListeners["$childUid:me"] = meListener
+            childListeners["$childUid:mr"] = mrListener
+            childListeners["$childUid:tl"] = tlListener
+            childListeners["$childUid:de"] = deListener
+        }
     }
 
     private fun listenToLinkedParents(ownUid: String) {
@@ -1041,7 +1060,9 @@ class SyncService(
 
     private fun listenToOwnRemoteData(ownUid: String) {
         val dbInstance = db ?: return
-        if (ownRemoteListeners.containsKey("$ownUid:sm")) return
+        synchronized(listenerLock) {
+            if (ownRemoteListeners.containsKey("$ownUid:sm")) return
+        }
 
         val smListener = dbInstance.collection("marks").document(ownUid)
             .collection("symptomMarks")
@@ -1087,12 +1108,14 @@ class SyncService(
                 _remoteOwnDiaryEntries.value = details.map { it.entry }
             }
 
-        ownRemoteListeners["$ownUid:sm"] = smListener
-        ownRemoteListeners["$ownUid:me"] = meListener
-        ownRemoteListeners["$ownUid:mr"] = mrListener
-        ownRemoteListeners["$ownUid:tl"] = tlListener
-        ownRemoteListeners["$ownUid:qm"] = qmListener
-        ownRemoteListeners["$ownUid:de"] = deListener
+        synchronized(listenerLock) {
+            ownRemoteListeners["$ownUid:sm"] = smListener
+            ownRemoteListeners["$ownUid:me"] = meListener
+            ownRemoteListeners["$ownUid:mr"] = mrListener
+            ownRemoteListeners["$ownUid:tl"] = tlListener
+            ownRemoteListeners["$ownUid:qm"] = qmListener
+            ownRemoteListeners["$ownUid:de"] = deListener
+        }
     }
 
     fun requestRoleChange() {
@@ -1263,9 +1286,11 @@ class SyncService(
 
     private fun listenToAccountDeletionRequest(childUid: String) {
         val dbInstance = db ?: return
-        if (accountDeletionListeners.containsKey(childUid)) return
+        synchronized(listenerLock) {
+            if (accountDeletionListeners.containsKey(childUid)) return
+        }
         
-        accountDeletionListeners[childUid] = dbInstance.collection("accountDeletionRequests").document(childUid)
+        val registration = dbInstance.collection("accountDeletionRequests").document(childUid)
             .addSnapshotListener { doc, err ->
                 if (err != null) { Log.w(TAG, "accountDeletionRequest $childUid: $err"); return@addSnapshotListener }
                 
@@ -1273,12 +1298,7 @@ class SyncService(
                 val existingIndex = currentRequests.indexOfFirst { it.uid == childUid }
                 
                 if (doc != null && doc.exists()) {
-                    val timestampVal = doc.get("timestamp")
-                    val timestampLong = when (timestampVal) {
-                        is com.google.firebase.Timestamp -> timestampVal.toDate().time
-                        is Number -> timestampVal.toLong()
-                        else -> 0L
-                    }
+                    val timestampLong = doc.getSafeTimestamp("timestamp")
                     val req = AccountDeletionRequest(
                         uid = doc.id,
                         nickname = doc.getString("nickname") ?: "Laps",
@@ -1299,6 +1319,10 @@ class SyncService(
                 }
                 _accountDeletionRequests.value = currentRequests
             }
+        
+        synchronized(listenerLock) {
+            accountDeletionListeners[childUid] = registration
+        }
     }
 
     private fun listenToMessages(uid: String) {
@@ -1569,14 +1593,16 @@ class SyncService(
                 Log.w(TAG, "deleteDependent failed: ${e.message}")
             }
         }
-        dependentListeners[dependentId]?.remove()
-        dependentListeners.remove(dependentId)
-        dependentListeners["$dependentId:me"]?.remove()
-        dependentListeners.remove("$dependentId:me")
-        dependentListeners["$dependentId:mr"]?.remove()
-        dependentListeners.remove("$dependentId:mr")
-        dependentListeners["$dependentId:tl"]?.remove()
-        dependentListeners.remove("$dependentId:tl")
+        synchronized(listenerLock) {
+            dependentListeners[dependentId]?.remove()
+            dependentListeners.remove(dependentId)
+            dependentListeners["$dependentId:me"]?.remove()
+            dependentListeners.remove("$dependentId:me")
+            dependentListeners["$dependentId:mr"]?.remove()
+            dependentListeners.remove("$dependentId:mr")
+            dependentListeners["$dependentId:tl"]?.remove()
+            dependentListeners.remove("$dependentId:tl")
+        }
         _dependents.value             = _dependents.value.filter { it.id != dependentId }
         _dependentSymptomMarks.value  = _dependentSymptomMarks.value - dependentId
         _dependentMedicationEntries.value = _dependentMedicationEntries.value - dependentId
@@ -1643,7 +1669,9 @@ class SyncService(
 
     private fun listenToDependentMarks(parentUid: String, dependentId: String) {
         val dbInstance = db ?: return
-        if (dependentListeners.containsKey(dependentId)) return
+        synchronized(listenerLock) {
+            if (dependentListeners.containsKey(dependentId)) return
+        }
 
         val smListener = dbInstance
             .collection("marks").document(parentUid)
@@ -1654,7 +1682,6 @@ class SyncService(
                 val marks = snap?.documents?.mapNotNull { it.toSymptomMark() } ?: emptyList()
                 _dependentSymptomMarks.value = _dependentSymptomMarks.value + (dependentId to marks)
             }
-        dependentListeners[dependentId] = smListener
 
         val meListener = dbInstance
             .collection("marks").document(parentUid)
@@ -1665,7 +1692,6 @@ class SyncService(
                 val entries = snap?.documents?.mapNotNull { it.toMedicationEntry() } ?: emptyList()
                 _dependentMedicationEntries.value = _dependentMedicationEntries.value + (dependentId to entries)
             }
-        dependentListeners["$dependentId:me"] = meListener
 
         val mrListener = dbInstance
             .collection("marks").document(parentUid)
@@ -1676,7 +1702,6 @@ class SyncService(
                 val records = snap?.documents?.mapNotNull { it.toMedicationRecord() } ?: emptyList()
                 _dependentMedicationRecords.value = _dependentMedicationRecords.value + (dependentId to records)
             }
-        dependentListeners["$dependentId:mr"] = mrListener
 
         val tlListener = dbInstance
             .collection("marks").document(parentUid)
@@ -1687,7 +1712,13 @@ class SyncService(
                 val logs = snap?.documents?.mapNotNull { it.toMedicationTakenLog() } ?: emptyList()
                 _dependentMedicationTakenLogs.value = _dependentMedicationTakenLogs.value + (dependentId to logs)
             }
-        dependentListeners["$dependentId:tl"] = tlListener
+        
+        synchronized(listenerLock) {
+            dependentListeners[dependentId] = smListener
+            dependentListeners["$dependentId:me"] = meListener
+            dependentListeners["$dependentId:mr"] = mrListener
+            dependentListeners["$dependentId:tl"] = tlListener
+        }
     }
 
     fun dispose() {
@@ -1695,20 +1726,32 @@ class SyncService(
         pairingCodeListener = null
         linkedChildrenListener?.remove()
         linkedChildrenListener = null
-        linkedChildProfileListeners.values.forEach { it.remove() }
-        linkedChildProfileListeners.clear()
-        childListeners.values.forEach { it.remove() }
-        childListeners.clear()
+        
+        synchronized(listenerLock) {
+            linkedChildProfileListeners.values.toList().forEach { it.remove() }
+            linkedChildProfileListeners.clear()
+            childListeners.values.toList().forEach { it.remove() }
+            childListeners.clear()
+        }
+        
         dependentsListener?.remove()
         dependentsListener = null
-        dependentListeners.values.forEach { it.remove() }
-        dependentListeners.clear()
+        
+        synchronized(listenerLock) {
+            dependentListeners.values.toList().forEach { it.remove() }
+            dependentListeners.clear()
+        }
+        
         linkedParentsListener?.remove()
         linkedParentsListener = null
         roleChangeRequestsListener?.remove()
         roleChangeRequestsListener = null
-        accountDeletionListeners.values.forEach { it.remove() }
-        accountDeletionListeners.clear()
+        
+        synchronized(listenerLock) {
+            accountDeletionListeners.values.toList().forEach { it.remove() }
+            accountDeletionListeners.clear()
+        }
+        
         messagesListener?.remove()
         messagesListener = null
         ownProfileListener?.remove()
