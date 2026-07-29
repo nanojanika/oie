@@ -108,6 +108,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -131,6 +133,10 @@ fun CalendarSectionContent(
     val takenEntryIdsToday      by viewModel.takenEntryIdsToday.collectAsState()
 
     var activeSubTab   by rememberSaveable { mutableStateOf(initialSubTab) }
+
+    var showMedicationPicker    by rememberSaveable { mutableStateOf(false) }
+    var editingEntryId          by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedDateForEntry    by rememberSaveable { mutableStateOf<String?>(null) }
 
     var localHeaderExpanded by rememberSaveable { mutableStateOf(false) }
     val headerExpanded = syncViewModel?.diaryHeaderExpanded?.collectAsState()?.value ?: localHeaderExpanded
@@ -738,9 +744,6 @@ fun CalendarSectionContent(
                 }
 
                 DiarySubTab.MEDICATION -> {
-                    var showMedicationPicker    by rememberSaveable { mutableStateOf(false) }
-                    var editingEntryId          by rememberSaveable { mutableStateOf<Long?>(null) }
-                    var selectedDateForEntry    by rememberSaveable { mutableStateOf<String?>(null) }
                     var showDayMedicationsDialog by rememberSaveable { mutableStateOf(false) }
                     var selectedDateStr         by rememberSaveable { mutableStateOf<String?>(null) }
                     var showManageTakenLogs     by rememberSaveable { mutableStateOf(false) }
@@ -949,49 +952,59 @@ fun CalendarSectionContent(
                          }
 
                         if (showMedicationPicker) {
-                            MedicationPickerSheet(
-                                medications    = mergedMedications,
-                                initialEntry   = editingEntry,
-                                initialDate    = selectedDateForEntry,
-                                onSave         = { entry ->
-                                    val taggedEntry = entry.copy(targetUid = activeTargetUid)
-                                    if (editingEntry != null) {
-                                        if (editingEntry.id in localEntryIds) {
-                                            viewModel.updateMedicationEntry(taggedEntry)
+                            Dialog(
+                                onDismissRequest = {
+                                    showMedicationPicker = false
+                                    editingEntryId = null
+                                    selectedDateForEntry = null
+                                },
+                                properties = DialogProperties(usePlatformDefaultWidth = false)
+                            ) {
+                                MedicationPickerSheet(
+                                    medications    = mergedMedications,
+                                    initialEntry   = editingEntry,
+                                    initialDate    = selectedDateForEntry,
+                                    targetPersonName = activeTargetName ?: activeProfile.nickname,
+                                    onSave         = { entry ->
+                                        val taggedEntry = entry.copy(targetUid = activeTargetUid)
+                                        if (editingEntry != null) {
+                                            if (editingEntry.id in localEntryIds) {
+                                                viewModel.updateMedicationEntry(taggedEntry)
+                                            } else {
+                                                val firestoreEntry = entry.copy(
+                                                    id = editingEntry.id,
+                                                    targetUid = editingEntry.targetUid
+                                                )
+                                                val record = mergedMedications.firstOrNull { it.id == firestoreEntry.medicationId }
+                                                syncViewModel?.uploadMedicationEntry(firestoreEntry, activeTargetUid, record)
+                                            }
                                         } else {
-                                            val firestoreEntry = entry.copy(
-                                                id = editingEntry.id,
-                                                targetUid = editingEntry.targetUid
-                                            )
-                                            val record = mergedMedications.firstOrNull { it.id == firestoreEntry.medicationId }
-                                            syncViewModel?.uploadMedicationEntry(firestoreEntry, activeTargetUid, record)
+                                            viewModel.insertMedicationEntry(taggedEntry)
                                         }
-                                    } else {
-                                        viewModel.insertMedicationEntry(taggedEntry)
+                                        showMedicationPicker = false
+                                        editingEntryId = null
+                                        selectedDateForEntry = null
+                                    },
+                                    onDelete       = { entry ->
+                                        if (entry.id in localEntryIds) {
+                                            viewModel.deleteMedicationEntry(entry)
+                                        } else {
+                                            syncViewModel?.deleteMedicationEntryRemote(entry.id, entry.targetUid ?: activeTargetUid)
+                                            viewModel.deleteMedicationEntryLocal(entry.id)
+                                        }
+                                        showMedicationPicker = false
+                                        editingEntryId = null
+                                    },
+                                    onAddCustomMedication = { medication ->
+                                        viewModel.insertMedicationRecord(medication)
+                                    },
+                                    onDismiss      = {
+                                        showMedicationPicker = false
+                                        editingEntryId = null
+                                        selectedDateForEntry = null
                                     }
-                                    showMedicationPicker = false
-                                    editingEntryId = null
-                                    selectedDateForEntry = null
-                                },
-                                onDelete       = { entry ->
-                                    if (entry.id in localEntryIds) {
-                                        viewModel.deleteMedicationEntry(entry)
-                                    } else {
-                                        syncViewModel?.deleteMedicationEntryRemote(entry.id, entry.targetUid ?: activeTargetUid)
-                                        viewModel.deleteMedicationEntryLocal(entry.id)
-                                    }
-                                    showMedicationPicker = false
-                                    editingEntryId = null
-                                },
-                                onAddCustomMedication = { medication ->
-                                    viewModel.insertMedicationRecord(medication)
-                                },
-                                onDismiss      = {
-                                    showMedicationPicker = false
-                                    editingEntryId = null
-                                    selectedDateForEntry = null
-                                }
-                            )
+                                )
+                            }
                         }
 
                         if (showDayMedicationsDialog && selectedDateStr != null) {

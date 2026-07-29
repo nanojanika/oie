@@ -96,6 +96,7 @@ fun MedicationPickerSheet(
     medications:          List<MedicationRecord>,
     initialEntry:         MedicationEntry?  = null,
     initialDate:          String?           = null,
+    targetPersonName:     String?           = null,
     onSave:               (MedicationEntry) -> Unit,
     onDelete:             ((MedicationEntry) -> Unit)? = null,
     onAddCustomMedication: (MedicationRecord) -> Unit,
@@ -251,20 +252,38 @@ fun MedicationPickerSheet(
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Default.Close, contentDescription = AppStrings.get("action.close", lang))
                         }
-                        Text(
-                        text       = if (initialEntry != null) AppStrings.get("med.picker.edit_title", lang) else AppStrings.get("med.picker.add_title", lang),
-                        style      = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                        )
+                        Column {
+                            Text(
+                                text       = if (initialEntry != null) AppStrings.get("med.picker.edit_title", lang) else AppStrings.get("med.picker.add_title", lang),
+                                style      = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            targetPersonName?.let {
+                                Text(
+                                    text  = "${AppStrings.get("diary.entry_for", lang)} $it",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                                )
+                            }
+                        }
                     }
                 } else {
                     TopAppBar(
                         title = {
-                            Text(
-                                text       = if (initialEntry != null) AppStrings.get("med.picker.edit_title", lang) else AppStrings.get("med.picker.add_title", lang),
-                                style      = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Column {
+                                Text(
+                                    text       = if (initialEntry != null) AppStrings.get("med.picker.edit_title", lang) else AppStrings.get("med.picker.add_title", lang),
+                                    style      = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                targetPersonName?.let {
+                                    Text(
+                                        text  = "${AppStrings.get("diary.entry_for", lang)} $it",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                                    )
+                                }
+                            }
                         },
                         navigationIcon = {
                             IconButton(onClick = onDismiss) {
