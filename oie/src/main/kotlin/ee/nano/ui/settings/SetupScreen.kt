@@ -66,7 +66,9 @@ fun SetupScreen(
     roleChangePending: Boolean = false,
     onRequestRoleChange: (() -> Unit)? = null,
     onDeleteAccount: (() -> Unit)? = null,
+    onRequestAccountDeletion: (() -> Unit)? = null,
     isDeleteAccountBlocked: Boolean = false,
+    hasLinkedParents: Boolean = false,
     onComplete: (UserProfile) -> Unit
 ) {
     val isEditMode = existingProfile != null
@@ -77,6 +79,7 @@ fun SetupScreen(
     var role by remember { mutableStateOf(existingProfile?.role ?: UserProfile.ROLE_CHILD) }
     var showRoleChangeDialog by remember { mutableStateOf(false) }
     var showDeleteAccountDialog by remember { mutableStateOf(false) }
+    var showRequestDeletionDialog by remember { mutableStateOf(false) }
 
     if (showRoleChangeDialog) {
         AlertDialog(
@@ -101,11 +104,34 @@ fun SetupScreen(
         )
     }
 
+    if (showRequestDeletionDialog) {
+        AlertDialog(
+            onDismissRequest = { showRequestDeletionDialog = false },
+            title = { Text(AppStrings.get("settings.account.disconnect_confirm_title", lang)) },
+            text = { Text(AppStrings.get("settings.account.disconnect_confirm_body", lang)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRequestAccountDeletion?.invoke()
+                        showRequestDeletionDialog = false
+                    }
+                ) {
+                    Text(AppStrings.get("settings.account.disconnect_btn", lang))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRequestDeletionDialog = false }) {
+                    Text(AppStrings.get("action.cancel", lang))
+                }
+            }
+        )
+    }
+
     if (showDeleteAccountDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteAccountDialog = false },
-            title = { Text(AppStrings.get("settings.account.delete_title", lang)) },
-            text = { Text(AppStrings.get("settings.account.delete_body", lang)) },
+            title = { Text(if (existingProfile?.isInactive == true) AppStrings.get("settings.account.delete_approved_title", lang) else AppStrings.get("settings.account.delete_title", lang)) },
+            text = { Text(if (existingProfile?.isInactive == true) AppStrings.get("settings.account.delete_approved_body", lang) else AppStrings.get("settings.account.delete_body", lang)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -282,9 +308,30 @@ fun SetupScreen(
                                 modifier = Modifier.padding(bottom = 8.dp)
                             )
                         }
+                        
+                        val isChildWithParents = existingProfile?.isChild == true && hasLinkedParents
+                        val isInactive = existingProfile?.isInactive == true
+                        val isPending = existingProfile?.pendingDeletion == true
+
+                        if (isChildWithParents && isPending && !isInactive) {
+                            Text(
+                                text = AppStrings.get("settings.account.delete_pending_approval", lang),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                        }
+
                         OutlinedButton(
-                            onClick = { showDeleteAccountDialog = true },
-                            enabled = !isDeleteAccountBlocked,
+                            onClick = {
+                                if (isChildWithParents && !isInactive) {
+                                    showRequestDeletionDialog = true
+                                } else {
+                                    showDeleteAccountDialog = true
+                                }
+                            },
+                            enabled = !isDeleteAccountBlocked && !(isChildWithParents && isPending && !isInactive),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             ),
@@ -292,7 +339,13 @@ fun SetupScreen(
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text(AppStrings.get("settings.account.delete_btn", lang))
+                            Text(
+                                when {
+                                    isInactive -> AppStrings.get("settings.account.delete_confirm", lang)
+                                    isChildWithParents -> AppStrings.get("settings.account.disconnect_btn", lang)
+                                    else -> AppStrings.get("settings.account.delete_btn", lang)
+                                }
+                            )
                         }
                     }
                 }

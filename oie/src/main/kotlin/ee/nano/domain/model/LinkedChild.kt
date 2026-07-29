@@ -8,7 +8,8 @@ data class LinkedChild(
     val uid: String,
     val nickname: String,
     val avatar: String,
-    val colorIndex: Int
+    val colorIndex: Int,
+    val isInactive: Boolean = false
 ) {
     val color: Color get() = CHILD_PALETTE.getOrElse(colorIndex) { CHILD_PALETTE[0] }
 }

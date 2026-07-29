@@ -10,6 +10,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.UserProfile
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
@@ -69,6 +70,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Pending
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -138,7 +140,10 @@ fun CalendarSectionContent(
         else localHeaderExpanded = expanded
     }
 
-    val isSymptomTabReadOnly = false
+    val activeProfile by syncViewModel?.activeProfile?.collectAsState() ?: remember { mutableStateOf(UserProfile()) }
+    val isInactive = activeProfile.isInactive
+
+    val isSymptomTabReadOnly = isInactive
 
     val selectedChildUid = syncViewModel?.let { svm ->
         val selectedUids by svm.selectedChildUids.collectAsState()
@@ -584,6 +589,26 @@ fun CalendarSectionContent(
             }
         }
 
+        if (isInactive) {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Default.Pending, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                    Text(
+                        text = AppStrings.get("settings.account.inactive_msg", lang),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
+        }
+
         AnimatedVisibility(
             visible = headerExpanded,
             enter   = expandVertically() + fadeIn(),
@@ -693,6 +718,7 @@ fun CalendarSectionContent(
 	                                onPrev           = { viewModel.navigateMonth(-1) },
 	                                onNext           = { viewModel.navigateMonth(1) },
 	                                onDayTap         = { dateStr ->
+                                        if (isInactive) return@CalendarGrid
 	                                    viewModel.selectDay(
 	                                        dateStr                 = dateStr,
 	                                        remoteDiaryDetails     = activeRemoteDiaryDetails,
@@ -801,6 +827,7 @@ fun CalendarSectionContent(
                                             onPrev          = { viewModel.navigateMonth(-1) },
                                             onNext          = { viewModel.navigateMonth(1) },
                                             onDayTap        = { dateStr ->
+                                                if (isInactive) return@MedicationCalendarGrid
                                                 val entriesOnDay = mergedEntries.filter { entry ->
                                                     entry.isActiveOnDate(dateStr)
                                                 }
@@ -822,6 +849,7 @@ fun CalendarSectionContent(
                                             entries        = mergedEntries,
                                             medications    = mergedMedications,
                                             onEdit         = { entry ->
+                                                if (isInactive) return@MedicationListSection
                                                 if (entry.id in localEntryIds) {
                                                     editingEntryId = entry.id
                                                     selectedDateForEntry = null
@@ -833,6 +861,7 @@ fun CalendarSectionContent(
                                                 }
                                             },
                                             onDelete       = { entry ->
+                                                if (isInactive) return@MedicationListSection
                                                 if (entry.id in localEntryIds) {
                                                     viewModel.deleteMedicationEntry(entry)
                                                 } else {
@@ -841,12 +870,15 @@ fun CalendarSectionContent(
                                                 }
                                             },
                                             onAdd          = {
-                                                editingEntryId = null
-                                                selectedDateForEntry = null
-                                                showMedicationPicker = true
+                                                if (!isInactive) {
+                                                    editingEntryId = null
+                                                    selectedDateForEntry = null
+                                                    showMedicationPicker = true
+                                                }
                                             },
                                             takenToday     = mergedTakenIds,
                                             onMarkTaken    = { entryId ->
+                                                if (isInactive) return@MedicationListSection
                                                 if (entryId in localEntryIds) {
                                                     viewModel.markMedicationTakenToday(entryId)
                                                 } else if (selectedChildUid != null) {
@@ -865,6 +897,7 @@ fun CalendarSectionContent(
                                                 }
                                             },
                                             onUnmarkTaken  = { entryId ->
+                                                if (isInactive) return@MedicationListSection
                                                 if (entryId in localEntryIds) {
                                                     viewModel.unmarkMedicationTakenToday(entryId)
                                                 } else if (selectedChildUid != null) {

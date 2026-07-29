@@ -123,6 +123,35 @@ fun AppShell(forceOieTab: Boolean = false) {
     CompositionLocalProvider(LocalAppLanguage provides currentLanguage) {
         val lang = LocalAppLanguage.current
 
+        val systemMessages by syncVm.systemMessages.collectAsState()
+        systemMessages.firstOrNull()?.let { sysMsg ->
+            val msgTitle: String = when (sysMsg.type) {
+                "removal" -> ee.nano.util.AppStrings.get("settings.account.parent_removed_title", lang)
+                "delete_approved" -> ee.nano.util.AppStrings.get("settings.account.delete_approved_title", lang)
+                else -> ""
+            }
+            val msgBody: String = when (sysMsg.type) {
+                "removal" -> ee.nano.util.AppStrings.get("settings.account.parent_removed_body", lang)
+                "delete_approved" -> ee.nano.util.AppStrings.get("settings.account.delete_approved_body", lang)
+                else -> ""
+            }
+
+            if (msgTitle.isNotEmpty()) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { syncVm.deleteMessage(sysMsg.id) },
+                    title = { Text(msgTitle) },
+                    text = { Text(msgBody) },
+                    confirmButton = {
+                        androidx.compose.material3.Button(onClick = { syncVm.deleteMessage(sysMsg.id) }) {
+                            Text(ee.nano.util.AppStrings.get("action.ok", lang))
+                        }
+                    }
+                )
+            } else {
+                syncVm.deleteMessage(sysMsg.id)
+            }
+        }
+
         if (showEditProfile) {
             BackHandler { showEditProfile = false }
             val currentProfile = profileStore.get()
@@ -130,6 +159,7 @@ fun AppShell(forceOieTab: Boolean = false) {
             val roleChangePending by syncVm.roleChangePending.collectAsState()
             val linkedChildren by syncVm.linkedChildren.collectAsState()
             val dependents     by syncVm.dependents.collectAsState()
+            val hasLinkedParents by syncVm.hasLinkedParents.collectAsState()
             val isDeleteBlocked = currentProfile.isParent && (linkedChildren.isNotEmpty() || dependents.isNotEmpty())
 
             SetupScreen(
@@ -142,7 +172,9 @@ fun AppShell(forceOieTab: Boolean = false) {
                         showEditProfile = false
                     }
                 },
-                isDeleteAccountBlocked = isDeleteBlocked
+                onRequestAccountDeletion = { syncVm.requestAccountDeletion() },
+                isDeleteAccountBlocked = isDeleteBlocked,
+                hasLinkedParents = hasLinkedParents
             ) { updated ->
                 syncVm.saveProfile(updated)
                 showEditProfile = false
