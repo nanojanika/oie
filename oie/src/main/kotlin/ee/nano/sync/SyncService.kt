@@ -919,7 +919,7 @@ class SyncService(
                     )
                 }
                 val childIds = children.map { it.uid }.toSet()
-                linkedChildProfileListeners.keys
+                linkedChildProfileListeners.keys.toList()
                     .filter { it !in childIds }
                     .forEach { removedUid ->
                         linkedChildProfileListeners.remove(removedUid)?.remove()
@@ -1273,11 +1273,17 @@ class SyncService(
                 val existingIndex = currentRequests.indexOfFirst { it.uid == childUid }
                 
                 if (doc != null && doc.exists()) {
+                    val timestampVal = doc.get("timestamp")
+                    val timestampLong = when (timestampVal) {
+                        is com.google.firebase.Timestamp -> timestampVal.toDate().time
+                        is Number -> timestampVal.toLong()
+                        else -> 0L
+                    }
                     val req = AccountDeletionRequest(
                         uid = doc.id,
                         nickname = doc.getString("nickname") ?: "Laps",
                         avatar = doc.getString("avatar") ?: "🦊",
-                        timestamp = doc.getTimestamp("timestamp")?.toDate()?.time ?: doc.getLong("timestamp") ?: 0L
+                        timestamp = timestampLong
                     )
                     
                     if (existingIndex >= 0) {
