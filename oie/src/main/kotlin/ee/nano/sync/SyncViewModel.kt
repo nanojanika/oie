@@ -27,6 +27,8 @@ import ee.nano.util.DateUtils
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -530,6 +532,13 @@ class SyncViewModel(
         syncService.deleteDependentSymptomMark(parentUid, dependentId, markId)
     }
 
+    enum class PairingStatus { IDLE, GENERATED, SUCCESS, FAILED, EXPIRED }
+
+    private val _pairingStatus = MutableStateFlow(PairingStatus.IDLE)
+    val pairingStatus: StateFlow<PairingStatus> = _pairingStatus.asStateFlow()
+
+    private var pairingTimeoutJob: Job? = null
+
     private val _pairingCode = MutableStateFlow<String?>(null)
     val pairingCode: StateFlow<String?> = _pairingCode
 
@@ -537,6 +546,25 @@ class SyncViewModel(
         viewModelScope.launch {
             val code = syncService.generatePairingCode()
             _pairingCode.value = code
+            if (code != null) {
+                _pairingStatus.value = PairingStatus.GENERATED
+                syncService.listenToPairingCodeDeletion(code) {
+                    if (_pairingStatus.value == PairingStatus.GENERATED) {
+                        _pairingStatus.value = PairingStatus.FAILED
+                    }
+                }
+                startPairingTimeout()
+            }
+        }
+    }
+
+    private fun startPairingTimeout() {
+        pairingTimeoutJob?.cancel()
+        pairingTimeoutJob = viewModelScope.launch {
+            delay(10 * 60 * 1000)
+            if (_pairingStatus.value == PairingStatus.GENERATED) {
+                _pairingStatus.value = PairingStatus.EXPIRED
+            }
         }
     }
 
@@ -749,6 +777,15 @@ class SyncViewModel(
 
     init {
         reminderSyncManager.start()
+
+        viewModelScope.launch {
+            linkedParentsList.collect { parents ->
+                if (_pairingStatus.value == PairingStatus.GENERATED && parents.isNotEmpty()) {
+                    _pairingStatus.value = PairingStatus.SUCCESS
+                    pairingTimeoutJob?.cancel()
+                }
+            }
+        }
 
         viewModelScope.launch {
             linkedChildren.collect { children ->
