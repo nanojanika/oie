@@ -120,6 +120,10 @@ class SyncViewModel(
 
     val roleChangeRequests: StateFlow<List<RoleChangeRequest>> = syncService.roleChangeRequests
 
+    val accountDeletionRequests: StateFlow<List<AccountDeletionRequest>> = syncService.accountDeletionRequests
+
+    val systemMessages: StateFlow<List<SystemMessage>> = syncService.systemMessages
+
     val roleChangePending: StateFlow<Boolean> = syncService.roleChangePending
 
     val dependentMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = syncService.dependentMedicationEntries
@@ -508,6 +512,7 @@ class SyncViewModel(
     }
 
     fun toggleDependentSymptomMark(dependentId: String, dateStr: String) {
+        if (profile.value.isInactive) return
         val parentUid = syncService.currentUid.value ?: return
         val existing  = dependentSymptomMarks.value[dependentId]?.find { it.date == dateStr }
         if (existing != null) {
@@ -523,11 +528,13 @@ class SyncViewModel(
     }
 
     fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark) {
+        if (profile.value.isInactive) return
         val parentUid = syncService.currentUid.value ?: return
         syncService.uploadDependentSymptomMark(parentUid, dependentId, mark)
     }
 
     fun deleteDependentSymptomMark(dependentId: String, markId: Long) {
+        if (profile.value.isInactive) return
         val parentUid = syncService.currentUid.value ?: return
         syncService.deleteDependentSymptomMark(parentUid, dependentId, markId)
     }
@@ -603,8 +610,30 @@ class SyncViewModel(
         syncService.denyRoleChange(childUid)
     }
 
+    fun requestAccountDeletion() {
+        syncService.requestAccountDeletion()
+    }
+
+    fun approveAccountDeletion(childUid: String) {
+        syncService.approveAccountDeletion(childUid)
+    }
+
+    fun denyAccountDeletion(childUid: String) {
+        syncService.denyAccountDeletion(childUid)
+    }
+
+    fun deleteMessage(messageId: String) {
+        syncService.deleteMessage(messageId)
+    }
+
     fun deleteAccount(): Boolean {
-        if (profile.value.isParent && (linkedChildren.value.isNotEmpty() || dependents.value.isNotEmpty())) {
+        val currentProfile = profile.value
+        
+        if (currentProfile.isParent && (linkedChildren.value.isNotEmpty() || dependents.value.isNotEmpty())) {
+            return false
+        }
+
+        if (currentProfile.isChild && hasLinkedParents.value && !currentProfile.isInactive) {
             return false
         }
 
@@ -672,6 +701,7 @@ class SyncViewModel(
         }
 
     fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?) {
+        if (profile.value.isInactive) return
         val currentUid = syncService.currentUid.value ?: return
         val targetUid  = uid.ifBlank { currentUid }
         if (insertedMark != null) {
@@ -682,11 +712,13 @@ class SyncViewModel(
     }
 
     fun uploadQuickMark(mark: QuickMark, targetUid: String? = null) {
+        if (profile.value.isInactive) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.uploadQuickMark(uid, mark)
     }
 
     fun deleteQuickMarkRemote(markId: Long, targetUid: String? = null) {
+        if (profile.value.isInactive) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.deleteQuickMarkRemote(uid, markId)
     }
@@ -697,41 +729,49 @@ class SyncViewModel(
         allergens: List<AllergenEntry>,
         targetUid: String? = null
     ) {
+        if (profile.value.isInactive) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.uploadDiaryEntryFull(uid, entry, symptoms, allergens)
     }
 
     fun deleteDiaryEntryRemote(entryId: Long, targetUid: String? = null) {
+        if (profile.value.isInactive) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.deleteDiaryEntryRemote(uid, entryId)
     }
 
     fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String? = null, record: MedicationRecord? = null) {
+        if (profile.value.isInactive) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.uploadMedicationEntry(uid, entry, record)
     }
 
     fun deleteMedicationEntryRemote(entryId: Long, targetUid: String? = null) {
+        if (profile.value.isInactive) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.deleteMedicationEntryRemote(uid, entryId)
     }
 
     fun uploadMedicationRecord(record: MedicationRecord, targetUid: String? = null) {
+        if (profile.value.isInactive) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.uploadMedicationRecord(uid, record)
     }
 
     fun deleteMedicationRecordRemote(recordId: Long, targetUid: String? = null) {
+        if (profile.value.isInactive) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.deleteMedicationRecordRemote(uid, recordId)
     }
 
     fun uploadMedicationTakenLog(log: MedicationTakenLog, targetUid: String? = null) {
+        if (profile.value.isInactive) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.uploadMedicationTakenLog(uid, log)
     }
 
     fun deleteMedicationTakenLogRemote(logId: Long, targetUid: String? = null) {
+        if (profile.value.isInactive) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.deleteMedicationTakenLogRemote(uid, logId)
     }
@@ -743,10 +783,12 @@ class SyncViewModel(
     }
 
     fun updateChildSymptomMark(childUid: String, mark: SymptomMark) {
+        if (profile.value.isInactive) return
         syncService.uploadSymptomMark(childUid, mark)
     }
 
     fun toggleChildSymptomMark(childUid: String, dateStr: String) {
+        if (profile.value.isInactive) return
         val existingMark = childrenSymptomMarks.value[childUid]
             ?.find { it.date == dateStr }
         if (existingMark != null) {

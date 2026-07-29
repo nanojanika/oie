@@ -14,6 +14,10 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/users/$(childUid)/linkedParents/$(request.auth.uid));
     }
 
+    function isChildActive(childUid) {
+      return get(/databases/$(database)/documents/users/$(childUid)/profile/data).data.isInactive != true;
+    }
+
     match /pairingCodes/{code} {
       allow read: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
@@ -23,8 +27,15 @@ service cloud.firestore {
 
     match /users/{uid}/{document=**} {
       allow read, write: if isSignedIn() && isOwner(uid);
+    }
 
-      allow update, delete: if isSignedIn() && isLinkedParent(uid);
+    match /users/{childUid}/profile/data {
+      allow read, update: if isSignedIn() && isLinkedParent(childUid);
+    }
+
+    match /users/{parentUid}/linkedChildren/{childUid} {
+      allow read, update, delete: if isSignedIn() && isOwner(parentUid);
+      allow delete: if isSignedIn() && request.auth.uid == childUid;
     }
 
     match /users/{childUid}/profile/{doc} {
@@ -33,7 +44,7 @@ service cloud.firestore {
 
     match /users/{childUid}/linkedParents/{parentUid} {
       allow write: if isSignedIn() && request.auth.uid == parentUid;
-      allow delete: if isSignedIn();
+      allow delete: if isSignedIn() && (isOwner(childUid) || request.auth.uid == parentUid);
     }
 
     match /users/{childUid}/linkedChildren/{otherUid} {
@@ -45,6 +56,16 @@ service cloud.firestore {
       allow read, delete: if isSignedIn() && isLinkedParent(uid);
     }
 
+    match /accountDeletionRequests/{uid} {
+      allow read, create, delete: if isSignedIn() && isOwner(uid);
+      allow read, delete: if isSignedIn() && isLinkedParent(uid);
+    }
+
+    match /users/{uid}/messages/{messageId} {
+      allow read, delete: if isSignedIn() && isOwner(uid);
+      allow create: if isSignedIn() && isLinkedParent(uid);
+    }
+
     match /marks/{uid}/{document=**} {
       allow read, write: if isSignedIn() && isOwner(uid);
 
@@ -52,23 +73,23 @@ service cloud.firestore {
     }
 
     match /marks/{childUid}/symptomMarks/{markId} {
-      allow write: if isSignedIn() && isLinkedParent(childUid);
+      allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
     }
 
     match /marks/{childUid}/diaryEntries/{entryId} {
-      allow write: if isSignedIn() && isLinkedParent(childUid);
+      allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
     }
 
     match /marks/{childUid}/medicationEntries/{entryId} {
-      allow write: if isSignedIn() && isLinkedParent(childUid);
+      allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
     }
 
     match /marks/{childUid}/medicationRecords/{recordId} {
-      allow write: if isSignedIn() && isLinkedParent(childUid);
+      allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
     }
 
     match /marks/{childUid}/medicationTakenLogs/{logId} {
-      allow write: if isSignedIn() && isLinkedParent(childUid);
+      allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
     }
 
     match /oieForecasts/{locationId} {

@@ -104,6 +104,7 @@ fun SettingsSectionContent(
     val linkedChildren    by syncViewModel.linkedChildren.collectAsState()
     val linkedParentsList by syncViewModel.linkedParentsList.collectAsState()
     val roleChangeRequests by syncViewModel.roleChangeRequests.collectAsState()
+    val accountDeletionRequests by syncViewModel.accountDeletionRequests.collectAsState()
     val roleChangePending  by syncViewModel.roleChangePending.collectAsState()
     val dependents        by syncViewModel.dependents.collectAsState()
     val isFirebase     by syncViewModel.isFirebaseAvailable.collectAsState()
@@ -651,14 +652,26 @@ Spacer(Modifier.height(8.dp))
 
 
 if (profile.isParent) {
-                if (roleChangeRequests.isNotEmpty()) {
-                    SectionLabel(AppStrings.get("settings.role.request_title", lang))
-                    roleChangeRequests.forEach { req ->
-                        RoleChangeRequestCard(
-                            request = req,
-                            onApprove = { syncViewModel.approveRoleChange(req.uid) },
-                            onDeny = { syncViewModel.denyRoleChange(req.uid) }
-                        )
+                if (roleChangeRequests.isNotEmpty() || accountDeletionRequests.isNotEmpty()) {
+                    if (roleChangeRequests.isNotEmpty()) {
+                        SectionLabel(AppStrings.get("settings.role.request_title", lang))
+                        roleChangeRequests.forEach { req ->
+                            RoleChangeRequestCard(
+                                request = req,
+                                onApprove = { syncViewModel.approveRoleChange(req.uid) },
+                                onDeny = { syncViewModel.denyRoleChange(req.uid) }
+                            )
+                        }
+                    }
+                    if (accountDeletionRequests.isNotEmpty()) {
+                        SectionLabel(AppStrings.get("settings.account.delete_title", lang))
+                        accountDeletionRequests.forEach { req ->
+                            AccountDeletionRequestCard(
+                                request = req,
+                                onApprove = { syncViewModel.approveAccountDeletion(req.uid) },
+                                onDeny = { syncViewModel.denyAccountDeletion(req.uid) }
+                            )
+                        }
                     }
                     Divider(Modifier.padding(vertical = 8.dp))
                 }
@@ -788,7 +801,7 @@ private fun RoleChangeRequestCard(
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
         )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -810,6 +823,48 @@ private fun RoleChangeRequestCard(
                 }
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = onApprove) {
+                    Text(AppStrings.get("settings.role.approve", lang))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountDeletionRequestCard(
+    request: ee.nano.sync.AccountDeletionRequest,
+    onApprove: () -> Unit,
+    onDeny: () -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+        )
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(request.avatar, fontSize = 24.sp)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = AppStrings.get("notif.delete_request_body", lang).replace("{name}", request.nickname),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = onDeny) {
+                    Text(AppStrings.get("action.cancel", lang))
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = onApprove,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
                     Text(AppStrings.get("settings.role.approve", lang))
                 }
             }
@@ -958,6 +1013,7 @@ private fun LinkedChildRow(
     child:    LinkedChild,
     onUnlink: () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     Row(
         modifier              = Modifier
             .fillMaxWidth()
@@ -970,12 +1026,21 @@ private fun LinkedChildRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(child.avatar, fontSize = 28.sp)
-            Text(
-                text  = child.nickname,
-                style = MaterialTheme.typography.bodyLarge
-            )
+            Column {
+                Text(
+                    text  = child.nickname,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (child.isInactive) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface
+                )
+                if (child.isInactive) {
+                    Text(
+                        text = AppStrings.get("settings.account.inactive_status", lang),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            }
         }
-        val lang = LocalAppLanguage.current
         IconButton(onClick = onUnlink) {
             Icon(
                 Icons.Default.Delete,

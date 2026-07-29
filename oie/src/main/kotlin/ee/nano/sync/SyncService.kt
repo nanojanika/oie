@@ -16,16 +16,21 @@ import ee.nano.util.AppLanguage
 
 import android.content.Context
 import android.util.Log
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.FieldValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.util.Locale
+import kotlin.math.absoluteValue
 
 data class ChildLinkPreview(
     val code: String,
@@ -40,6 +45,19 @@ data class RoleChangeRequest(
     val nickname: String,
     val avatar: String,
     val timestamp: Long
+)
+
+data class AccountDeletionRequest(
+    val uid: String,
+    val nickname: String,
+    val avatar: String,
+    val timestamp: Long
+)
+
+data class SystemMessage(
+    val id: String,
+    val type: String,
+    val payload: Map<String, Any> = emptyMap()
 )
 
 class SyncService(
@@ -124,6 +142,12 @@ class SyncService(
     private val _roleChangeRequests = MutableStateFlow<List<RoleChangeRequest>>(emptyList())
     val roleChangeRequests: StateFlow<List<RoleChangeRequest>> = _roleChangeRequests
 
+    private val _accountDeletionRequests = MutableStateFlow<List<AccountDeletionRequest>>(emptyList())
+    val accountDeletionRequests: StateFlow<List<AccountDeletionRequest>> = _accountDeletionRequests
+
+    private val _systemMessages = MutableStateFlow<List<SystemMessage>>(emptyList())
+    val systemMessages: StateFlow<List<SystemMessage>> = _systemMessages
+
     private val _roleChangePending = MutableStateFlow(false)
     val roleChangePending: StateFlow<Boolean> = _roleChangePending
 
@@ -145,6 +169,8 @@ class SyncService(
     private var dependentsListener: ListenerRegistration? = null
     private var linkedParentsListener: ListenerRegistration? = null
     private var roleChangeRequestsListener: ListenerRegistration? = null
+    private val accountDeletionListeners = mutableMapOf<String, ListenerRegistration>()
+    private var messagesListener: ListenerRegistration? = null
     private var ownProfileListener: ListenerRegistration? = null
     private var pairingCodeListener: ListenerRegistration? = null
     private val ownRemoteListeners = mutableMapOf<String, ListenerRegistration>()
@@ -270,6 +296,7 @@ class SyncService(
         listenToDependents(uid)
         listenToLinkedParents(uid)
         listenToRoleChangeRequests(uid)
+        listenToMessages(uid)
         listenToOwnProfile(uid)
     }
 
@@ -285,6 +312,8 @@ class SyncService(
         _hasLinkedParents.value = false
         _linkedParentsList.value = emptyList()
         _roleChangeRequests.value = emptyList()
+        _accountDeletionRequests.value = emptyList()
+        _systemMessages.value = emptyList()
         _roleChangePending.value = false
         clearOwnRemoteDataFlows()
         _dependents.value = emptyList()
@@ -378,7 +407,7 @@ class SyncService(
                         "timeSlot"  to mark.timeSlot.name,
                         "hour"      to mark.hour,
                         "icon"      to mark.icon,
-                        "createdAt" to mark.createdAt
+                        "createdAt" to FieldValue.serverTimestamp()
                     ))
                     .await()
             } catch (e: Exception) {
@@ -410,7 +439,7 @@ class SyncService(
                     .set(mapOf(
                         "date"      to mark.date,
                         "notes"     to mark.notes,
-                        "createdAt" to mark.createdAt
+                        "createdAt" to FieldValue.serverTimestamp()
                     ))
                     .await()
             } catch (e: Exception) {
@@ -446,7 +475,7 @@ class SyncService(
                         "icon"      to record.icon,
                         "isCustom"  to record.isCustom,
                         "targetUid" to record.targetUid,
-                        "createdAt" to record.createdAt
+                        "createdAt" to FieldValue.serverTimestamp()
                     ))
                     .await()
             } catch (e: Exception) {
@@ -489,7 +518,7 @@ class SyncService(
                         "endDate"             to entry.endDate,
                         "status"              to entry.status.name,
                         "notes"               to entry.notes,
-                        "createdAt"           to entry.createdAt,
+                        "createdAt"           to FieldValue.serverTimestamp(),
                         "reminderEnabled"     to entry.reminderEnabled,
                         "reminderIntervalDays" to entry.reminderIntervalDays,
                         "reminderTime"        to entry.reminderTime,
@@ -510,7 +539,7 @@ class SyncService(
                                 "icon"      to record.icon,
                                 "isCustom"  to record.isCustom,
                                 "targetUid" to record.targetUid,
-                                "createdAt" to record.createdAt
+                                "createdAt" to FieldValue.serverTimestamp()
                             )).await()
                         }
                     } catch (e: Exception) {
@@ -560,7 +589,7 @@ class SyncService(
                     .set(mapOf(
                         "medicationEntryId" to log.medicationEntryId,
                         "date"              to log.date,
-                        "takenAt"           to log.takenAt,
+                        "takenAt"           to FieldValue.serverTimestamp(),
                         "takenByUid"        to log.takenByUid
                     ))
                     .await()
@@ -794,11 +823,7 @@ class SyncService(
     private fun upsertLinkedChild(preview: ChildLinkPreview): LinkedChild {
         val current = _linkedChildren.value
         val existingIndex = current.indexOfFirst { it.uid == preview.childUid }
-        val colorIndex = if (existingIndex >= 0) {
-            current[existingIndex].colorIndex
-        } else {
-            current.size % CHILD_PALETTE.size
-        }
+        val colorIndex = preview.childUid.hashCode().absoluteValue % CHILD_PALETTE.size
         val child = LinkedChild(preview.childUid, preview.nickname, preview.avatar, colorIndex)
         _linkedChildren.value = if (existingIndex >= 0) {
             current.toMutableList().also { it[existingIndex] = child }
@@ -813,10 +838,18 @@ class SyncService(
         val parentUid  = _currentUid.value ?: return
         scope.launch {
             try {
-                dbInstance.collection("users").document(parentUid)
-                    .collection("linkedChildren").document(childUid)
-                    .delete()
-                    .await()
+                val batch = dbInstance.batch()
+
+                batch.delete(dbInstance.collection("users").document(parentUid).collection("linkedChildren").document(childUid))
+                batch.delete(dbInstance.collection("users").document(childUid).collection("linkedParents").document(parentUid))
+
+                val msgRef = dbInstance.collection("users").document(childUid).collection("messages").document()
+                batch.set(msgRef, mapOf(
+                    "type" to "removal",
+                    "timestamp" to FieldValue.serverTimestamp()
+                ))
+
+                batch.commit().await()
             } catch (e: Exception) {
                 Log.w(TAG, "Unlink child failed: ${e.message}")
             }
@@ -850,10 +883,10 @@ class SyncService(
         val ownUid = _currentUid.value ?: return
         scope.launch {
             try {
-                dbInstance.collection("users").document(ownUid)
-                    .collection("linkedParents").document(parentUid)
-                    .delete()
-                    .await()
+                val batch = dbInstance.batch()
+                batch.delete(dbInstance.collection("users").document(ownUid).collection("linkedParents").document(parentUid))
+                batch.delete(dbInstance.collection("users").document(parentUid).collection("linkedChildren").document(ownUid))
+                batch.commit().await()
             } catch (e: Exception) {
                 Log.w(TAG, "Unlink parent failed: ${e.message}")
                 _lastError.value = "Vanema eemaldamine ebaõnnestus: ${e.message}"
@@ -876,12 +909,13 @@ class SyncService(
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "linkedChildren: $err"); return@addSnapshotListener }
                 if (snap == null) return@addSnapshotListener
-                val children = snap.documents.mapIndexed { idx, doc ->
+                val children = snap.documents.map { doc ->
                     LinkedChild(
                         uid        = doc.id,
                         nickname   = doc.getString("nickname") ?: "Laps",
                         avatar     = doc.getString("avatar")   ?: "🦊",
-                        colorIndex = idx % CHILD_PALETTE.size
+                        colorIndex = doc.id.hashCode().absoluteValue % CHILD_PALETTE.size,
+                        isInactive = doc.getBoolean("isInactive") ?: false
                     )
                 }
                 val childIds = children.map { it.uid }.toSet()
@@ -889,11 +923,13 @@ class SyncService(
                     .filter { it !in childIds }
                     .forEach { removedUid ->
                         linkedChildProfileListeners.remove(removedUid)?.remove()
+                        accountDeletionListeners.remove(removedUid)?.remove()
                     }
                 _linkedChildren.value = children
                 children.forEach {
                     listenToChildMarks(it.uid)
                     listenToLinkedChildProfile(it.uid)
+                    listenToAccountDeletionRequest(it.uid)
                 }
             }
     }
@@ -909,8 +945,9 @@ class SyncService(
                 if (doc == null || !doc.exists()) return@addSnapshotListener
                 val nickname = doc.getString("nickname") ?: return@addSnapshotListener
                 val avatar   = doc.getString("avatar")   ?: "🦊"
+                val isInactive = doc.getBoolean("isInactive") ?: false
                 _linkedChildren.value = _linkedChildren.value.map { child ->
-                    if (child.uid == childUid) child.copy(nickname = nickname, avatar = avatar) else child
+                    if (child.uid == childUid) child.copy(nickname = nickname, avatar = avatar, isInactive = isInactive) else child
                 }
             }
     }
@@ -1068,7 +1105,7 @@ class SyncService(
                     .set(mapOf(
                         "nickname" to profile.nickname,
                         "avatar" to profile.avatar,
-                        "timestamp" to System.currentTimeMillis()
+                        "timestamp" to FieldValue.serverTimestamp()
                     ))
                     .await()
                 _roleChangePending.value = true
@@ -1216,12 +1253,89 @@ class SyncService(
                 val oldIds = _roleChangeRequests.value.map { it.uid }.toSet()
                 requests.forEach { req ->
                     if (req.uid !in oldIds) {
-                        showRoleRequestNotification(req)
+                        showSystemNotification("role_request", req.nickname)
                     }
                 }
                 
                 _roleChangeRequests.value = requests
             }
+    }
+
+    private fun listenToAccountDeletionRequest(childUid: String) {
+        val dbInstance = db ?: return
+        if (accountDeletionListeners.containsKey(childUid)) return
+        
+        accountDeletionListeners[childUid] = dbInstance.collection("accountDeletionRequests").document(childUid)
+            .addSnapshotListener { doc, err ->
+                if (err != null) { Log.w(TAG, "accountDeletionRequest $childUid: $err"); return@addSnapshotListener }
+                
+                val currentRequests = _accountDeletionRequests.value.toMutableList()
+                val existingIndex = currentRequests.indexOfFirst { it.uid == childUid }
+                
+                if (doc != null && doc.exists()) {
+                    val req = AccountDeletionRequest(
+                        uid = doc.id,
+                        nickname = doc.getString("nickname") ?: "Laps",
+                        avatar = doc.getString("avatar") ?: "🦊",
+                        timestamp = doc.getTimestamp("timestamp")?.toDate()?.time ?: doc.getLong("timestamp") ?: 0L
+                    )
+                    
+                    if (existingIndex >= 0) {
+                        currentRequests[existingIndex] = req
+                    } else {
+                        currentRequests.add(req)
+                        showSystemNotification("delete_request", req.nickname)
+                    }
+                } else {
+                    if (existingIndex >= 0) {
+                        currentRequests.removeAt(existingIndex)
+                    }
+                }
+                _accountDeletionRequests.value = currentRequests
+            }
+    }
+
+    private fun listenToMessages(uid: String) {
+        messagesListener?.remove()
+        val dbInstance = db ?: return
+        
+        messagesListener = dbInstance.collection("users").document(uid)
+            .collection("messages")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "messages: $err"); return@addSnapshotListener }
+                if (snap == null) return@addSnapshotListener
+                
+                val messages = snap.documents.map { doc ->
+                    SystemMessage(
+                        id = doc.id,
+                        type = doc.getString("type") ?: "unknown",
+                        payload = doc.data?.filterKeys { it != "type" } ?: emptyMap()
+                    )
+                }
+                
+                val oldIds = _systemMessages.value.map { it.id }.toSet()
+                messages.forEach { msg ->
+                    if (msg.id !in oldIds) {
+                        showSystemNotification(msg.type)
+                        deleteMessage(msg.id)
+                    }
+                }
+                
+                _systemMessages.value = messages
+            }
+    }
+
+    fun deleteMessage(messageId: String) {
+        val uid = _currentUid.value ?: return
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                dbInstance.collection("users").document(uid)
+                    .collection("messages").document(messageId).delete().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Delete message failed: ${e.message}")
+            }
+        }
     }
 
     private fun listenToOwnProfile(uid: String) {
@@ -1234,39 +1348,144 @@ class SyncService(
                 if (err != null) { Log.w(TAG, "ownProfileListener: $err"); return@addSnapshotListener }
                 if (doc == null || !doc.exists()) return@addSnapshotListener
                 
-                val remoteRole = doc.getString("role") ?: return@addSnapshotListener
+                val remoteRole = doc.getString("role") ?: UserProfile.ROLE_CHILD
+                val isInactive = doc.getBoolean("isInactive") ?: false
+                val pendingDeletion = doc.getBoolean("pendingDeletion") ?: false
+                
                 val localProfile = profileStore.get()
                 
-                if (remoteRole != localProfile.role) {
-                    val updated = localProfile.copy(role = remoteRole)
+                if (remoteRole != localProfile.role || isInactive != localProfile.isInactive || pendingDeletion != localProfile.pendingDeletion) {
+                    val updated = localProfile.copy(
+                        role = remoteRole,
+                        isInactive = isInactive,
+                        pendingDeletion = pendingDeletion
+                    )
                     profileStore.save(updated)
                     if (remoteRole == UserProfile.ROLE_PARENT) {
-                        _roleChangePending.value = false
-                    }
-                }
-                
-                scope.launch {
-                    try {
-                        val req = dbInstance.collection("roleChangeRequests").document(uid).get().await()
-                        _roleChangePending.value = req.exists()
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Failed to check roleChangePending: ${e.message}")
                         _roleChangePending.value = false
                     }
                 }
             }
     }
 
-    private fun showRoleRequestNotification(req: RoleChangeRequest) {
+    fun requestAccountDeletion() {
+        val uid = _currentUid.value ?: return
+        val dbInstance = db ?: return
+        val profile = profileStore.get()
+        scope.launch {
+            try {
+                val batch = dbInstance.batch()
+                
+                val profileRef = dbInstance.collection("users").document(uid)
+                    .collection("profile").document("data")
+                batch.update(profileRef, "pendingDeletion", true)
+                
+                val reqRef = dbInstance.collection("accountDeletionRequests").document(uid)
+                batch.set(reqRef, mapOf(
+                    "nickname" to profile.nickname,
+                    "avatar" to profile.avatar,
+                    "timestamp" to FieldValue.serverTimestamp()
+                ))
+                
+                batch.commit().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Account deletion request failed: ${e.message}")
+            }
+        }
+    }
+
+    fun approveAccountDeletion(childUid: String) {
+        val parentUid = _currentUid.value ?: return
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                val parentsSnap = dbInstance.collection("users").document(childUid)
+                    .collection("linkedParents").get().await()
+                val parentUids = parentsSnap.documents.map { it.id }
+
+                val batch = dbInstance.batch()
+                
+                val childProfileRef = dbInstance.collection("users").document(childUid)
+                    .collection("profile").document("data")
+                batch.update(childProfileRef, mapOf(
+                    "isInactive" to true,
+                    "pendingDeletion" to true
+                ))
+                
+                parentUids.forEach { pUid ->
+                    val linkRef = dbInstance.collection("users").document(pUid)
+                        .collection("linkedChildren").document(childUid)
+                    batch.update(linkRef, "isInactive", true)
+                }
+
+                batch.delete(dbInstance.collection("accountDeletionRequests").document(childUid))
+                
+                val msgRef = dbInstance.collection("users").document(childUid).collection("messages").document()
+                batch.set(msgRef, mapOf(
+                    "type" to "delete_approved",
+                    "timestamp" to FieldValue.serverTimestamp()
+                ))
+
+                parentUids.filter { it != parentUid }.forEach { pUid ->
+                    val pMsgRef = dbInstance.collection("users").document(pUid).collection("messages").document()
+                    batch.set(pMsgRef, mapOf(
+                        "type" to "child_deletion_approved",
+                        "childUid" to childUid,
+                        "timestamp" to FieldValue.serverTimestamp()
+                    ))
+                }
+                
+                batch.commit().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Approve account deletion failed: ${e.message}")
+            }
+        }
+    }
+
+    fun denyAccountDeletion(childUid: String) {
+        val dbInstance = db ?: return
+        scope.launch {
+            try {
+                val batch = dbInstance.batch()
+                val childProfileRef = dbInstance.collection("users").document(childUid)
+                    .collection("profile").document("data")
+                batch.update(childProfileRef, "pendingDeletion", false)
+                
+                batch.delete(dbInstance.collection("accountDeletionRequests").document(childUid))
+                
+                batch.commit().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Deny account deletion failed: ${e.message}")
+            }
+        }
+    }
+
+    private fun showSystemNotification(type: String, name: String = "") {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            val permission = Manifest.permission.POST_NOTIFICATIONS
+            if (ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
+                return
+            }
+        }
+
         val lang = profileStore.getLanguage()
-        val titleStr = AppStrings.get("notif.role_request_title", lang)
-        val bodyStr = AppStrings.get("notif.role_request_body", lang).replace("{name}", req.nickname)
+        val (titleKey, bodyKey) = when(type) {
+            "role_request" -> "notif.role_request_title" to "notif.role_request_body"
+            "delete_request" -> "notif.delete_request_title" to "notif.delete_request_body"
+            "delete_approved" -> "notif.delete_approved_title" to "notif.delete_approved_body"
+            "child_deletion_approved" -> "notif.child_deletion_title" to "notif.child_deletion_body"
+            "removal" -> "notif.removal_title" to "notif.removal_body"
+            else -> return
+        }
+        
+        val titleStr = AppStrings.get(titleKey, lang)
+        val bodyStr = AppStrings.get(bodyKey, lang).replace("{name}", name)
         
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
-        val channelId = "role_changes"
+        val channelId = "system_changes"
         
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            val channel = android.app.NotificationChannel(channelId, "Role Changes", android.app.NotificationManager.IMPORTANCE_DEFAULT)
+            val channel = android.app.NotificationChannel(channelId, "System Changes", android.app.NotificationManager.IMPORTANCE_DEFAULT)
             notificationManager.createNotificationChannel(channel)
         }
         
@@ -1277,7 +1496,15 @@ class SyncService(
             .setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             
-        notificationManager.notify(req.uid.hashCode(), builder.build())
+        val notifId = when(type) {
+            "role_request" -> 1001
+            "delete_request" -> 1002
+            "delete_approved" -> 1003
+            "child_deletion_approved" -> 1004
+            "removal" -> 1005
+            else -> type.hashCode()
+        }
+        notificationManager.notify(notifId, builder.build())
     }
 
     fun createDependent(parentUid: String, nickname: String, avatar: String) {
@@ -1362,7 +1589,7 @@ class SyncService(
                     .set(mapOf(
                         "date"      to mark.date,
                         "notes"     to mark.notes,
-                        "createdAt" to mark.createdAt
+                        "createdAt" to FieldValue.serverTimestamp()
                     ))
                     .await()
             } catch (e: Exception) {
@@ -1395,12 +1622,12 @@ class SyncService(
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "dependents: $err"); return@addSnapshotListener }
                 if (snap == null) return@addSnapshotListener
-                val deps = snap.documents.mapIndexed { idx, doc ->
+                val deps = snap.documents.map { doc ->
                     DependentPerson(
                         id         = doc.id,
                         nickname   = doc.getString("nickname") ?: "Isik",
                         avatar     = doc.getString("avatar")   ?: "👤",
-                        colorIndex = idx % DEPENDENT_PALETTE.size
+                        colorIndex = doc.id.hashCode().absoluteValue % DEPENDENT_PALETTE.size
                     )
                 }
                 _dependents.value = deps
@@ -1474,6 +1701,10 @@ class SyncService(
         linkedParentsListener = null
         roleChangeRequestsListener?.remove()
         roleChangeRequestsListener = null
+        accountDeletionListeners.values.forEach { it.remove() }
+        accountDeletionListeners.clear()
+        messagesListener?.remove()
+        messagesListener = null
         ownProfileListener?.remove()
         ownProfileListener = null
         removeOwnRemoteDataListeners()

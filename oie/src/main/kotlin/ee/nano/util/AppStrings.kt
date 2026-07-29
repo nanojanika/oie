@@ -727,9 +727,61 @@ object AppStrings {
             AppLanguage.ET to "Kontot ei saa kustutada, kuna sul on seotud lapsi. Eemalda seosed kõigepealt.",
             AppLanguage.EN to "Account cannot be deleted because you have linked children. Remove links first."
         ),
+        "settings.account.delete_request_sent" to mapOf(
+            AppLanguage.ET to "Kustutamise päring saadetud vanemale.",
+            AppLanguage.EN to "Deletion request sent to parent."
+        ),
+        "settings.account.delete_pending_approval" to mapOf(
+            AppLanguage.ET to "Konto kustutamine ootab vanema kinnitust.",
+            AppLanguage.EN to "Account deletion pending parent approval."
+        ),
+        "settings.account.delete_approved_title" to mapOf(
+            AppLanguage.ET to "Kustutamine kinnitatud",
+            AppLanguage.EN to "Deletion approved"
+        ),
+        "settings.account.delete_approved_body" to mapOf(
+            AppLanguage.ET to "Sinu vanem on konto kustutamise kinnitanud. Võid nüüd konto lõplikult kustutada.",
+            AppLanguage.EN to "Your parent has approved the account deletion. You can now delete your account permanently."
+        ),
+        "settings.account.parent_removed_title" to mapOf(
+            AppLanguage.ET to "Seos eemaldatud",
+            AppLanguage.EN to "Link removed"
+        ),
+        "settings.account.parent_removed_body" to mapOf(
+            AppLanguage.ET to "Vanem on sinuga seotud konto eemaldanud.",
+            AppLanguage.EN to "A parent has removed the link to your account."
+        ),
+        "settings.account.inactive_status" to mapOf(
+            AppLanguage.ET to "Konto on deaktiveeritud",
+            AppLanguage.EN to "Account is deactivated"
+        ),
+        "settings.account.inactive_msg" to mapOf(
+            AppLanguage.ET to "See konto on ootel ja andmete muutmine pole lubatud.",
+            AppLanguage.EN to "This account is inactive and data modification is not allowed."
+        ),
+        "settings.account.disconnect_confirm_title" to mapOf(
+            AppLanguage.ET to "Katkesta seos?",
+            AppLanguage.EN to "Disconnect?"
+        ),
+        "settings.account.disconnect_confirm_body" to mapOf(
+            AppLanguage.ET to "Konto kustutamiseks pead esmalt seose vanemaga katkestama. Kas saata päring?",
+            AppLanguage.EN to "To delete your account, you must first disconnect from your parent. Send request?"
+        ),
+        "settings.account.disconnect_btn" to mapOf(
+            AppLanguage.ET to "Saada päring",
+            AppLanguage.EN to "Send request"
+        ),
 
         "notif.role_request_title" to mapOf(AppLanguage.ET to "Uus rolli taotlus",          AppLanguage.EN to "New role request"),
         "notif.role_request_body"  to mapOf(AppLanguage.ET to "{name} soovib saada vanemaks.", AppLanguage.EN to "{name} wants to become a parent."),
+        "notif.delete_request_title" to mapOf(AppLanguage.ET to "Konto kustutamise päring", AppLanguage.EN to "Account deletion request"),
+        "notif.delete_request_body"  to mapOf(AppLanguage.ET to "{name} soovib oma konto kustutada.", AppLanguage.EN to "{name} wants to delete their account."),
+        "notif.delete_approved_title" to mapOf(AppLanguage.ET to "Kustutamine kinnitatud", AppLanguage.EN to "Deletion approved"),
+        "notif.delete_approved_body"  to mapOf(AppLanguage.ET to "Sinu konto kustutamise päring on kinnitatud.", AppLanguage.EN to "Your account deletion request has been approved."),
+        "notif.child_deletion_title" to mapOf(AppLanguage.ET to "Lapse konto kustutamine", AppLanguage.EN to "Child account deletion"),
+        "notif.child_deletion_body"  to mapOf(AppLanguage.ET to "Lapse {name} konto kustutamine on kinnitatud.", AppLanguage.EN to "Child {name}'s account deletion has been approved."),
+        "notif.removal_title" to mapOf(AppLanguage.ET to "Seos eemaldatud", AppLanguage.EN to "Link removed"),
+        "notif.removal_body"  to mapOf(AppLanguage.ET to "Vanem eemaldas seose sinu kontoga.", AppLanguage.EN to "Parent removed the link to your account."),
 
         "diary.entry_for"       to mapOf(AppLanguage.ET to "Sisestus:",                               AppLanguage.EN to "Entry:"),
         "diary.data_for_person" to mapOf(AppLanguage.ET to "Andmed sisestatakse valitud isiku jaoks", AppLanguage.EN to "Data will be entered for the selected person"),

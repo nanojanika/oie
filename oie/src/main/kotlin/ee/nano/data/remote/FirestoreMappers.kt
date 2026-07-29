@@ -1,5 +1,6 @@
 package ee.nano.data.remote
 
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.MedicationCategory
@@ -27,7 +28,7 @@ fun DocumentSnapshot.toSymptomMark(): SymptomMark? {
     val id        = id.toLongOrNull() ?: getLong("id") ?: return null
     val date      = getString("date") ?: return null
     val notes     = getString("notes") ?: ""
-    val createdAt = getLong("createdAt") ?: System.currentTimeMillis()
+    val createdAt = getTimestamp("createdAt")?.toDate()?.time ?: getLong("createdAt") ?: System.currentTimeMillis()
     return SymptomMark(id = id, date = date, notes = notes, createdAt = createdAt)
 }
 
@@ -39,7 +40,7 @@ fun DocumentSnapshot.toMedicationEntry(): MedicationEntry? {
     val statusStr           = getString("status") ?: MedicationStatus.ACTIVE.name
     val status              = runCatching { MedicationStatus.valueOf(statusStr) }.getOrDefault(MedicationStatus.ACTIVE)
     val notes               = getString("notes") ?: ""
-    val createdAt           = getLong("createdAt") ?: System.currentTimeMillis()
+    val createdAt           = getTimestamp("createdAt")?.toDate()?.time ?: getLong("createdAt") ?: System.currentTimeMillis()
     val reminderEnabled     = getBoolean("reminderEnabled") ?: false
     val reminderIntervalDays = getLong("reminderIntervalDays")?.toInt() ?: 1
     val reminderTime        = getString("reminderTime") ?: "08:00"
@@ -73,7 +74,7 @@ fun DocumentSnapshot.toMedicationRecord(): MedicationRecord? {
     val icon        = getString("icon") ?: ""
     val isCustom    = getBoolean("isCustom") ?: false
     val targetUid   = getString("targetUid")
-    val createdAt   = getLong("createdAt") ?: System.currentTimeMillis()
+    val createdAt   = getTimestamp("createdAt")?.toDate()?.time ?: getLong("createdAt") ?: System.currentTimeMillis()
     return MedicationRecord(
         id        = id,
         name      = name,
@@ -90,7 +91,7 @@ fun DocumentSnapshot.toMedicationTakenLog(): MedicationTakenLog? {
     val id                = id.toLongOrNull() ?: getLong("id") ?: return null
     val medicationEntryId = getLong("medicationEntryId") ?: return null
     val date              = getString("date") ?: return null
-    val takenAt           = getLong("takenAt") ?: System.currentTimeMillis()
+    val takenAt           = getTimestamp("takenAt")?.toDate()?.time ?: getLong("takenAt") ?: System.currentTimeMillis()
     val takenByUid        = getString("takenByUid")
     return MedicationTakenLog(
         id                = id,
@@ -108,7 +109,7 @@ fun DocumentSnapshot.toQuickMark(): QuickMark? {
     val timeSlot  = runCatching { TimeSlot.valueOf(timeSlotStr) }.getOrDefault(TimeSlot.FULL_DAY)
     val hour      = getLong("hour")?.toInt()
     val icon      = getString("icon") ?: return null
-    val createdAt = getLong("createdAt") ?: System.currentTimeMillis()
+    val createdAt = getTimestamp("createdAt")?.toDate()?.time ?: getLong("createdAt") ?: System.currentTimeMillis()
     return QuickMark(id = id, date = date, timeSlot = timeSlot, hour = hour, icon = icon, createdAt = createdAt)
 }
 
@@ -122,7 +123,7 @@ fun diaryEntryToFirestore(
     "hour"            to entry.hour,
     "overallSeverity" to entry.overallSeverity,
     "notes"           to entry.notes,
-    "createdAt"       to entry.createdAt,
+    "createdAt"       to com.google.firebase.firestore.FieldValue.serverTimestamp(),
     "symptoms"        to symptoms.map { symptom ->
         mapOf(
             "symptomId" to symptom.symptomId,
@@ -149,7 +150,12 @@ fun diaryEntryWithDetailsFromFirestore(
     val hour            = data["hour"].asLongOrNull()?.toInt()
     val overallSeverity = data["overallSeverity"].asLongOrNull()?.toInt() ?: 5
     val notes           = data["notes"] as? String ?: ""
-    val createdAt       = data["createdAt"].asLongOrNull() ?: System.currentTimeMillis()
+    val createdAtRaw    = data["createdAt"]
+    val createdAt       = when (createdAtRaw) {
+        is Timestamp -> createdAtRaw.toDate().time
+        is Long -> createdAtRaw
+        else -> System.currentTimeMillis()
+    }
     val entry = DiaryEntry(
         id              = id,
         date            = date,

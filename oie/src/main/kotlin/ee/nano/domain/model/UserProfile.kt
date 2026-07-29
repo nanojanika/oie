@@ -11,7 +11,9 @@ data class UserProfile(
     val pairingCode: String? = null,
     val defaultTab: String = "",
     val selectedStation: Int = OieStation.DEFAULT.id,
-    val showSymptoms: Boolean = true
+    val showSymptoms: Boolean = true,
+    val isInactive: Boolean = false,
+    val pendingDeletion: Boolean = false
 ) {
     val isParent: Boolean get() = role == ROLE_PARENT
     val isChild:  Boolean get() = role == ROLE_CHILD
