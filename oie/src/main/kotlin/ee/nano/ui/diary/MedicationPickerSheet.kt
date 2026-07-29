@@ -252,10 +252,11 @@ fun MedicationPickerSheet(
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Default.Close, contentDescription = AppStrings.get("action.close", lang))
                         }
+                        Spacer(Modifier.width(8.dp))
                         Column {
                             Text(
                                 text       = if (initialEntry != null) AppStrings.get("med.picker.edit_title", lang) else AppStrings.get("med.picker.add_title", lang),
-                                style      = MaterialTheme.typography.titleSmall,
+                                style      = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             targetPersonName?.let {

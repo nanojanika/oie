@@ -976,7 +976,9 @@ fun CalendarSectionContent(
                                                     targetUid = editingEntry.targetUid
                                                 )
                                                 val record = mergedMedications.firstOrNull { it.id == firestoreEntry.medicationId }
-                                                syncViewModel?.uploadMedicationEntry(firestoreEntry, activeTargetUid, record)
+                                                if (record != null) {
+                                                    syncViewModel?.uploadMedicationEntry(firestoreEntry, activeTargetUid, record)
+                                                }
                                             }
                                         } else {
                                             viewModel.insertMedicationEntry(taggedEntry)
@@ -994,6 +996,7 @@ fun CalendarSectionContent(
                                         }
                                         showMedicationPicker = false
                                         editingEntryId = null
+                                        selectedDateForEntry = null
                                     },
                                     onAddCustomMedication = { medication ->
                                         viewModel.insertMedicationRecord(medication)
