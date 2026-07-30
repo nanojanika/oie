@@ -708,6 +708,14 @@ class SyncViewModel(
             childrenDiaryEntries.value[uid] ?: emptyList()
         }
 
+    fun hasChildData(childUid: String): Boolean {
+        val hasDiary = childrenDiaryEntries.value[childUid]?.isNotEmpty() == true
+        val hasMarks = childrenSymptomMarks.value[childUid]?.isNotEmpty() == true
+        val hasQuick = childrenQuickMarks.value[childUid]?.isNotEmpty() == true
+        val hasMeds  = childrenMedicationEntries.value[childUid]?.isNotEmpty() == true
+        return hasDiary || hasMarks || hasQuick || hasMeds
+    }
+
     fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?) {
         if (profile.value.isInactive) return
         val currentUid = syncService.currentUid.value ?: return

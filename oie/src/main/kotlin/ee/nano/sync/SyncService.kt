@@ -844,9 +844,16 @@ class SyncService(
         val parentUid  = _currentUid.value ?: return
         scope.launch {
             try {
-                val batch = dbInstance.batch()
+                dbInstance.collection("users").document(parentUid)
+                    .collection("linkedChildren").document(childUid)
+                    .delete().await()
+                Log.d(TAG, "Parent-side link to $childUid deleted")
+            } catch (e: Exception) {
+                Log.w(TAG, "Parent-side unlink failed: ${e.message}")
+            }
 
-                batch.delete(dbInstance.collection("users").document(parentUid).collection("linkedChildren").document(childUid))
+            try {
+                val batch = dbInstance.batch()
                 batch.delete(dbInstance.collection("users").document(childUid).collection("linkedParents").document(parentUid))
 
                 val msgRef = dbInstance.collection("users").document(childUid).collection("messages").document()
@@ -854,10 +861,10 @@ class SyncService(
                     "type" to "removal",
                     "timestamp" to FieldValue.serverTimestamp()
                 ))
-
                 batch.commit().await()
+                Log.d(TAG, "Child-side link cleanup for $childUid successful")
             } catch (e: Exception) {
-                Log.w(TAG, "Unlink child failed: ${e.message}")
+                Log.w(TAG, "Child-side unlink cleanup failed (non-critical): ${e.message}")
             }
         }
         synchronized(listenerLock) {
