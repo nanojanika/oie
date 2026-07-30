@@ -158,6 +158,7 @@ fun AppShell(forceOieTab: Boolean = false) {
             val setupComplete  = currentProfile.nickname.isNotBlank()
             val roleChangePending by syncVm.roleChangePending.collectAsState()
             val hasLinkedParents by syncVm.hasLinkedParents.collectAsState()
+            val hasOwnRemoteData by syncVm.hasOwnRemoteData.collectAsState()
 
             SetupScreen(
                 existingProfile = if (setupComplete) currentProfile else null,
@@ -170,7 +171,8 @@ fun AppShell(forceOieTab: Boolean = false) {
                     }
                 },
                 onRequestAccountDeletion = { syncVm.requestAccountDeletion() },
-                hasLinkedParents = hasLinkedParents
+                hasLinkedParents = hasLinkedParents,
+                hasOwnRemoteData = hasOwnRemoteData
             ) { updated ->
                 syncVm.saveProfile(updated)
                 showEditProfile = false

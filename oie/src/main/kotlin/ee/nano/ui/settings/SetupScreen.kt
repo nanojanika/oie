@@ -68,6 +68,7 @@ fun SetupScreen(
     onDeleteAccount: (() -> Unit)? = null,
     onRequestAccountDeletion: (() -> Unit)? = null,
     hasLinkedParents: Boolean = false,
+    hasOwnRemoteData: Boolean = false,
     onComplete: (UserProfile) -> Unit
 ) {
     val isEditMode = existingProfile != null
@@ -302,7 +303,7 @@ fun SetupScreen(
                         val isInactive = existingProfile?.isInactive == true
                         val isPending = existingProfile?.pendingDeletion == true
 
-                        if (isChildWithParents && isPending && !isInactive) {
+                        if (isChildWithParents && isPending && !isInactive && hasOwnRemoteData) {
                             Text(
                                 text = AppStrings.get("settings.account.delete_pending_approval", lang),
                                 style = MaterialTheme.typography.bodySmall,
@@ -314,13 +315,13 @@ fun SetupScreen(
 
                         OutlinedButton(
                             onClick = {
-                                if (isChildWithParents && !isInactive) {
+                                if (isChildWithParents && !isInactive && hasOwnRemoteData) {
                                     showRequestDeletionDialog = true
                                 } else {
                                     showDeleteAccountDialog = true
                                 }
                             },
-                            enabled = !(isChildWithParents && isPending && !isInactive),
+                            enabled = !(isChildWithParents && isPending && !isInactive && hasOwnRemoteData),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             ),
@@ -329,7 +330,7 @@ fun SetupScreen(
                             Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                if (isInactive) AppStrings.get("settings.account.delete_confirm", lang)
+                                if (isInactive || (isChildWithParents && !hasOwnRemoteData)) AppStrings.get("settings.account.delete_confirm", lang)
                                 else AppStrings.get("settings.account.delete_btn", lang)
                             )
                         }
