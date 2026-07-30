@@ -893,29 +893,6 @@ class SyncService(
         _childrenMedicationTakenLogs.value = _childrenMedicationTakenLogs.value - childUid
     }
 
-    fun unlinkParent(parentUid: String) {
-        val dbInstance = db ?: return
-        val ownUid = _currentUid.value ?: return
-        scope.launch {
-            try {
-                val batch = dbInstance.batch()
-                batch.delete(dbInstance.collection("users").document(ownUid).collection("linkedParents").document(parentUid))
-                batch.delete(dbInstance.collection("users").document(parentUid).collection("linkedChildren").document(ownUid))
-                batch.commit().await()
-            } catch (e: Exception) {
-                Log.w(TAG, "Unlink parent failed: ${e.message}")
-                _lastError.value = "Vanema eemaldamine ebaõnnestus: ${e.message}"
-            }
-        }
-        _linkedParentsList.value = _linkedParentsList.value.filter { it.uid != parentUid }
-        val hasParents = _linkedParentsList.value.isNotEmpty()
-        _hasLinkedParents.value = hasParents
-        if (!hasParents && !_isGuestSession.value) {
-            removeOwnRemoteDataListeners()
-            clearOwnRemoteDataFlows()
-        }
-    }
-
     private fun listenToLinkedChildren(parentUid: String) {
         linkedChildrenListener?.remove()
         val dbInstance = db ?: return
