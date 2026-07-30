@@ -893,36 +893,6 @@ class SyncService(
         _childrenMedicationTakenLogs.value = _childrenMedicationTakenLogs.value - childUid
     }
 
-    fun unlinkParent(parentUid: String) {
-        val dbInstance = db ?: return
-        val childUid   = _currentUid.value ?: return
-        scope.launch {
-            try {
-                dbInstance.collection("users").document(childUid)
-                    .collection("linkedParents").document(parentUid)
-                    .delete().await()
-                Log.d(TAG, "Child-side link to $parentUid deleted")
-            } catch (e: Exception) {
-                Log.w(TAG, "Child-side unlink failed: ${e.message}")
-            }
-
-            try {
-                dbInstance.collection("users").document(parentUid)
-                    .collection("linkedChildren").document(childUid)
-                    .delete().await()
-                Log.d(TAG, "Parent-side link cleanup for $childUid successful")
-            } catch (e: Exception) {
-                Log.w(TAG, "Parent-side unlink cleanup failed (non-critical): ${e.message}")
-            }
-        }
-        _linkedParentsList.value = _linkedParentsList.value.filter { it.uid != parentUid }
-        if (_linkedParentsList.value.isEmpty()) {
-            _hasLinkedParents.value = false
-            removeOwnRemoteDataListeners()
-            clearOwnRemoteDataFlows()
-        }
-    }
-
     private fun listenToLinkedChildren(parentUid: String) {
         linkedChildrenListener?.remove()
         val dbInstance = db ?: return
