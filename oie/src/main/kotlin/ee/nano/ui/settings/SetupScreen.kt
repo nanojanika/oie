@@ -107,7 +107,7 @@ fun SetupScreen(
     if (showRequestDeletionDialog) {
         AlertDialog(
             onDismissRequest = { showRequestDeletionDialog = false },
-            title = { Text(AppStrings.get("settings.account.disconnect_confirm_title", lang)) },
+            title = { Text(AppStrings.get("settings.account.delete_title", lang)) },
             text = { Text(AppStrings.get("settings.account.disconnect_confirm_body", lang)) },
             confirmButton = {
                 Button(
@@ -340,11 +340,8 @@ fun SetupScreen(
                             Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                when {
-                                    isInactive -> AppStrings.get("settings.account.delete_confirm", lang)
-                                    isChildWithParents -> AppStrings.get("settings.account.disconnect_btn", lang)
-                                    else -> AppStrings.get("settings.account.delete_btn", lang)
-                                }
+                                if (isInactive) AppStrings.get("settings.account.delete_confirm", lang)
+                                else AppStrings.get("settings.account.delete_btn", lang)
                             )
                         }
                     }
