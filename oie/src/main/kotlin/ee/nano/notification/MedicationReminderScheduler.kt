@@ -179,7 +179,14 @@ object MedicationReminderScheduler {
     }
 
     fun cancelReminder(context: Context, entryId: Long) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        try {
+            val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            notifManager.cancel(entryId.toInt())
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to dismiss notification for $entryId: ${e.message}")
+        }
+
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent  = Intent(context, MedicationReminderReceiver::class.java)
         val pending = PendingIntent.getBroadcast(
             context,
@@ -187,8 +194,8 @@ object MedicationReminderScheduler {
             intent,
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         ) ?: return
-        alarmManager.cancel(pending)
-        Log.d(TAG, "Cancelled reminder for entry $entryId")
+        am.cancel(pending)
+        Log.d(TAG, "Cancelled reminder and dismissed notification for entry $entryId")
     }
 
     fun snoozeReminder(
@@ -223,6 +230,28 @@ object MedicationReminderScheduler {
             alarmManager.setExact(AlarmManager.RTC_WAKEUP, trigger, pending)
         }
         Log.d(TAG, "Snoozed reminder for entry $entryId for $minutes mins")
+    }
+
+    fun cancelAndScheduleNext(
+        context: Context,
+        entry: MedicationEntry,
+        medicationName: String,
+        personName: String? = null
+    ) {
+        cancelReminder(context, entry.id)
+        
+        val timeParts = entry.reminderTime.split(":")
+        val hour      = timeParts.getOrNull(0)?.toIntOrNull() ?: 8
+        val minute    = timeParts.getOrNull(1)?.toIntOrNull() ?: 0
+        
+        val todayTrigger = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE,      minute)
+            set(Calendar.SECOND,      0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        
+        scheduleNextReminder(context, entry, medicationName, todayTrigger, personName)
     }
 
     fun rescheduleAllReminders(context: Context) {

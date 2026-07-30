@@ -6,7 +6,9 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.sync.SyncViewModel
 import kotlinx.coroutines.CoroutineScope
+import ee.nano.util.DateUtils
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class ReminderSyncManager(
@@ -49,6 +51,56 @@ class ReminderSyncManager(
                     val records = allDepRecords[depId]?.associateBy { it.id } ?: emptyMap()
                     val depNickname = dependents[depId]?.nickname
                     syncReminders(entries, records, depNickname)
+                }
+            }
+        }
+
+        scope.launch {
+            combine(
+                syncViewModel.remoteOwnMedicationTakenLogs,
+                syncViewModel.childrenMedicationTakenLogs,
+                syncViewModel.dependentMedicationTakenLogs
+            ) { remoteOwn, childrenMap, dependentMap ->
+                val allLogs = remoteOwn + 
+                             childrenMap.values.flatten() + 
+                             dependentMap.values.flatten()
+                allLogs.filter { it.date == DateUtils.today() }
+            }.collectLatest { todayLogs ->
+                if (todayLogs.isEmpty()) return@collectLatest
+                
+                val allEntries = syncViewModel.remoteOwnMedicationEntries.value +
+                                syncViewModel.childrenMedicationEntries.value.values.flatten() +
+                                syncViewModel.dependentMedicationEntries.value.values.flatten()
+                
+                val allRecords = syncViewModel.remoteOwnMedicationRecords.value +
+                                syncViewModel.childrenMedicationRecords.value.values.flatten() +
+                                syncViewModel.dependentMedicationRecords.value.values.flatten()
+                
+                val entryMap = allEntries.associateBy { it.id }
+                val recordMap = allRecords.associateBy { it.id }
+                
+                val linkedChildren = syncViewModel.linkedChildren.value.associateBy { it.uid }
+                val dependents = syncViewModel.dependents.value.associateBy { it.id }
+
+                todayLogs.forEach { log ->
+                    val remoteEntry = entryMap[log.medicationEntryId]
+                    val entry = remoteEntry ?: syncViewModel.getLocalMedicationEntry(log.medicationEntryId)
+                    
+                    if (entry == null || !entry.reminderEnabled) return@forEach
+                    
+                    val medName = recordMap[entry.medicationId]?.name 
+                                 ?: syncViewModel.getLocalMedicationRecord(entry.medicationId)?.name
+                                 ?: ""
+                    
+                    val personName = when {
+                        entry.targetUid == null -> syncViewModel.activeProfile.value.nickname
+                        linkedChildren.containsKey(entry.targetUid) -> linkedChildren[entry.targetUid]?.nickname
+                        dependents.containsKey(entry.targetUid) -> dependents[entry.targetUid]?.nickname
+                        else -> null
+                    }
+                    
+                    MedicationReminderScheduler.cancelAndScheduleNext(context, entry, medName, personName)
+                    Log.d(TAG, "Dismissed synced reminder for ${personName ?: "self"}: $medName (marked as taken today)")
                 }
             }
         }
