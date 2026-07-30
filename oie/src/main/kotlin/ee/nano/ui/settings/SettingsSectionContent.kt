@@ -123,6 +123,7 @@ fun SettingsSectionContent(
     var pendingExistingChildLink by remember { mutableStateOf<ChildLinkPreview?>(null) }
     
     var childToUnlink by remember { mutableStateOf<LinkedChild?>(null) }
+    var parentToUnlink by remember { mutableStateOf<LinkedParent?>(null) }
 
     var showAddDependentDialog by remember { mutableStateOf(false) }
     var depNicknameInput       by remember { mutableStateOf("") }
@@ -267,6 +268,35 @@ fun SettingsSectionContent(
             },
             dismissButton = {
                 TextButton(onClick = { childToUnlink = null }) {
+                    Text(AppStrings.get("action.cancel", lang))
+                }
+            }
+        )
+    }
+
+    parentToUnlink?.let { parent ->
+        AlertDialog(
+            onDismissRequest = { parentToUnlink = null },
+            title = { Text(AppStrings.get("settings.unlink_parent_title", lang)) },
+            text = {
+                Text(
+                    AppStrings.get("settings.unlink_parent_body", lang)
+                        .replace("{name}", "${parent.avatar} ${parent.nickname}")
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        syncViewModel.unlinkParent(parent.uid)
+                        parentToUnlink = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(AppStrings.get("settings.unlink_child_confirm", lang))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { parentToUnlink = null }) {
                     Text(AppStrings.get("action.cancel", lang))
                 }
             }
@@ -686,7 +716,8 @@ fun SettingsSectionContent(
                 } else {
                     linkedParentsList.forEach { parent ->
                         LinkedParentRow(
-                            parent = parent
+                            parent = parent,
+                            onUnlink = { parentToUnlink = parent }
                         )
                     }
                 }
@@ -1014,7 +1045,8 @@ private fun PairingCodeCard(
 
 @Composable
 private fun LinkedParentRow(
-    parent: LinkedParent
+    parent: LinkedParent,
+    onUnlink: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     Row(
@@ -1040,6 +1072,13 @@ private fun LinkedParentRow(
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f)
                 )
             }
+        }
+        IconButton(onClick = onUnlink) {
+            Icon(
+                Icons.Default.Delete,
+                contentDescription = AppStrings.get("settings.remove", lang),
+                tint = MaterialTheme.colorScheme.error
+            )
         }
     }
 }
