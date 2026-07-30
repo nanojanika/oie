@@ -192,6 +192,9 @@ interface DiaryDao {
     @Query("SELECT * FROM medication_records WHERE name = :name AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) LIMIT 1")
     suspend fun getMedicationByName(name: String, targetUid: String?): MedicationRecord?
 
+    @Query("SELECT * FROM medication_records WHERE id = :id")
+    suspend fun getMedicationRecord(id: Long): MedicationRecord?
+
     @Insert
     suspend fun insertMedicationEntry(entry: MedicationEntry): Long
 

@@ -241,6 +241,7 @@ class OieViewModelTest {
         override suspend fun getAllMedicationsOnce(targetUid: String?) = emptyList<ee.nano.domain.model.MedicationRecord>()
         override suspend fun getAllMedicationsUnfilteredOnce() = emptyList<ee.nano.domain.model.MedicationRecord>()
         override suspend fun getMedicationByName(name: String, targetUid: String?) = null
+        override suspend fun getMedicationRecord(id: Long): ee.nano.domain.model.MedicationRecord? = null
         override suspend fun insertMedicationEntry(entry: ee.nano.domain.model.MedicationEntry) = 0L
         override suspend fun updateMedicationEntry(entry: ee.nano.domain.model.MedicationEntry) {}
         override suspend fun deleteMedicationEntry(entry: ee.nano.domain.model.MedicationEntry) {}
