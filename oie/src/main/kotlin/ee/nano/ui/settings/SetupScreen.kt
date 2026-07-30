@@ -67,7 +67,6 @@ fun SetupScreen(
     onRequestRoleChange: (() -> Unit)? = null,
     onDeleteAccount: (() -> Unit)? = null,
     onRequestAccountDeletion: (() -> Unit)? = null,
-    isDeleteAccountBlocked: Boolean = false,
     hasLinkedParents: Boolean = false,
     onComplete: (UserProfile) -> Unit
 ) {
@@ -299,16 +298,6 @@ fun SetupScreen(
 
                 if (isEditMode) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                        if (existingProfile?.isParent == true && isDeleteAccountBlocked) {
-                            Text(
-                                text = AppStrings.get("settings.account.blocked_by_children", lang),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(bottom = 8.dp)
-                            )
-                        }
-                        
                         val isChildWithParents = existingProfile?.isChild == true && hasLinkedParents
                         val isInactive = existingProfile?.isInactive == true
                         val isPending = existingProfile?.pendingDeletion == true
@@ -331,7 +320,7 @@ fun SetupScreen(
                                     showDeleteAccountDialog = true
                                 }
                             },
-                            enabled = !isDeleteAccountBlocked && !(isChildWithParents && isPending && !isInactive),
+                            enabled = !(isChildWithParents && isPending && !isInactive),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             ),

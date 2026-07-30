@@ -629,10 +629,6 @@ class SyncViewModel(
     fun deleteAccount(): Boolean {
         val currentProfile = profile.value
         
-        if (currentProfile.isParent && (linkedChildren.value.isNotEmpty() || dependents.value.isNotEmpty())) {
-            return false
-        }
-
         if (currentProfile.isChild && hasLinkedParents.value && !currentProfile.isInactive) {
             return false
         }
