@@ -1346,7 +1346,12 @@ class SyncService(
                 val oldIds = _systemMessages.value.map { it.id }.toSet()
                 messages.forEach { msg ->
                     if (msg.id !in oldIds) {
-                        showSystemNotification(msg.type)
+                        val name = when (msg.type) {
+                            "delete_request" -> msg.payload["childNickname"] as? String ?: ""
+                            "child_deletion_approved" -> msg.payload["childNickname"] as? String ?: ""
+                            else -> ""
+                        }
+                        showSystemNotification(msg.type, name)
                         deleteMessage(msg.id)
                     }
                 }
@@ -1405,18 +1410,30 @@ class SyncService(
         scope.launch {
             try {
                 val batch = dbInstance.batch()
-                
+
                 val profileRef = dbInstance.collection("users").document(uid)
                     .collection("profile").document("data")
                 batch.update(profileRef, "pendingDeletion", true)
-                
+
                 val reqRef = dbInstance.collection("accountDeletionRequests").document(uid)
                 batch.set(reqRef, mapOf(
                     "nickname" to profile.nickname,
                     "avatar" to profile.avatar,
                     "timestamp" to FieldValue.serverTimestamp()
                 ))
-                
+
+                val parentsSnap = dbInstance.collection("users").document(uid)
+                    .collection("linkedParents").get().await()
+                parentsSnap.documents.forEach { parentDoc ->
+                    val pMsgRef = dbInstance.collection("users").document(parentDoc.id).collection("messages").document()
+                    batch.set(pMsgRef, mapOf(
+                        "type" to "delete_request",
+                        "childUid" to uid,
+                        "childNickname" to profile.nickname,
+                        "timestamp" to FieldValue.serverTimestamp()
+                    ))
+                }
+
                 batch.commit().await()
             } catch (e: Exception) {
                 Log.w(TAG, "Account deletion request failed: ${e.message}")
@@ -1427,6 +1444,7 @@ class SyncService(
     fun approveAccountDeletion(childUid: String) {
         val parentUid = _currentUid.value ?: return
         val dbInstance = db ?: return
+        val childNickname = linkedChildren.value.find { it.uid == childUid }?.nickname
         scope.launch {
             try {
                 val parentsSnap = dbInstance.collection("users").document(childUid)
@@ -1461,6 +1479,7 @@ class SyncService(
                     batch.set(pMsgRef, mapOf(
                         "type" to "child_deletion_approved",
                         "childUid" to childUid,
+                        "childNickname" to (childNickname ?: "Laps"),
                         "timestamp" to FieldValue.serverTimestamp()
                     ))
                 }
@@ -1480,9 +1499,9 @@ class SyncService(
                 val childProfileRef = dbInstance.collection("users").document(childUid)
                     .collection("profile").document("data")
                 batch.update(childProfileRef, "pendingDeletion", false)
-                
+
                 batch.delete(dbInstance.collection("accountDeletionRequests").document(childUid))
-                
+
                 batch.commit().await()
             } catch (e: Exception) {
                 Log.w(TAG, "Deny account deletion failed: ${e.message}")

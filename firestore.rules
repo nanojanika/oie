@@ -64,6 +64,7 @@ service cloud.firestore {
     match /users/{uid}/messages/{messageId} {
       allow read, delete: if isSignedIn() && isOwner(uid);
       allow create: if isSignedIn() && isLinkedParent(uid);
+      allow create: if isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)/linkedParents/$(uid));
     }
 
     match /marks/{uid}/{document=**} {

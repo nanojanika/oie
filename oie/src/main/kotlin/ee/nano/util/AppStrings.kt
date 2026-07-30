@@ -739,6 +739,18 @@ object AppStrings {
             AppLanguage.ET to "Kustutamine kinnitatud",
             AppLanguage.EN to "Deletion approved"
         ),
+        "settings.unlink_child_title" to mapOf(
+            AppLanguage.ET to "Eemalda laps?",
+            AppLanguage.EN to "Remove child?"
+        ),
+        "settings.unlink_child_body" to mapOf(
+            AppLanguage.ET to "Kas soovid eemaldada seose kasutajaga {name}? See ei kustuta tema kontot, kuid te ei näe enam üksteise andmeid.",
+            AppLanguage.EN to "Do you want to remove the link with {name}? This will not delete their account, but you will no longer see each other's data."
+        ),
+        "settings.unlink_child_confirm" to mapOf(
+            AppLanguage.ET to "Eemalda seos",
+            AppLanguage.EN to "Remove link"
+        ),
         "settings.account.delete_approved_body" to mapOf(
             AppLanguage.ET to "Sinu vanem on konto kustutamise kinnitanud. Võid nüüd konto lõplikult kustutada.",
             AppLanguage.EN to "Your parent has approved the account deletion. You can now delete your account permanently."
