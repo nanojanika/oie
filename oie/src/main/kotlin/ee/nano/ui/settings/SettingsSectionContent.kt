@@ -121,6 +121,8 @@ fun SettingsSectionContent(
     var linkCodeInput     by remember { mutableStateOf("") }
     var linkingInProgress by remember { mutableStateOf(false) }
     var pendingExistingChildLink by remember { mutableStateOf<ChildLinkPreview?>(null) }
+    
+    var childToUnlink by remember { mutableStateOf<LinkedChild?>(null) }
 
     var showAddDependentDialog by remember { mutableStateOf(false) }
     var depNicknameInput       by remember { mutableStateOf("") }
@@ -222,6 +224,35 @@ fun SettingsSectionContent(
             },
             dismissButton = {
                 TextButton(onClick = { pendingExistingChildLink = null }) {
+                    Text(AppStrings.get("action.cancel", lang))
+                }
+            }
+        )
+    }
+
+    childToUnlink?.let { child ->
+        AlertDialog(
+            onDismissRequest = { childToUnlink = null },
+            title = { Text(AppStrings.get("settings.unlink_child_title", lang)) },
+            text = {
+                Text(
+                    AppStrings.get("settings.unlink_child_body", lang)
+                        .replace("{name}", "${child.avatar} ${child.nickname}")
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        syncViewModel.unlinkChild(child.uid)
+                        childToUnlink = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(AppStrings.get("settings.unlink_child_confirm", lang))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { childToUnlink = null }) {
                     Text(AppStrings.get("action.cancel", lang))
                 }
             }
@@ -699,7 +730,7 @@ if (profile.isParent) {
                     linkedChildren.forEach { child ->
                         LinkedChildRow(
                             child    = child,
-                            onUnlink = { syncViewModel.unlinkChild(child.uid) }
+                            onUnlink = { childToUnlink = child }
                         )
                     }
                 }

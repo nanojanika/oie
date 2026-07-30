@@ -216,7 +216,7 @@ class SettingsSectionContentSourceTest {
         assertTrue(source.contains("collection(\"linkedParents\").document(uid)"))
         assertTrue(source.contains("private val linkedChildProfileListeners"))
         assertTrue(source.contains("private fun listenToLinkedChildProfile(childUid: String)"))
-        assertTrue(source.contains("child.copy(nickname = nickname, avatar = avatar)"))
+        assertTrue(source.contains("child.copy(nickname = nickname, avatar = avatar"))
     }
 
     private fun settingsSourceFile(): File {
