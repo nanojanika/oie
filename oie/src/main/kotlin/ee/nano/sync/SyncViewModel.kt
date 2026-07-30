@@ -605,10 +605,6 @@ class SyncViewModel(
         }
     }
 
-    fun unlinkParent(uid: String) {
-        syncService.unlinkParent(uid)
-    }
-
     fun requestRoleChange() {
         syncService.requestRoleChange()
     }
