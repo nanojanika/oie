@@ -157,10 +157,7 @@ fun AppShell(forceOieTab: Boolean = false) {
             val currentProfile = profileStore.get()
             val setupComplete  = currentProfile.nickname.isNotBlank()
             val roleChangePending by syncVm.roleChangePending.collectAsState()
-            val linkedChildren by syncVm.linkedChildren.collectAsState()
-            val dependents     by syncVm.dependents.collectAsState()
             val hasLinkedParents by syncVm.hasLinkedParents.collectAsState()
-            val isDeleteBlocked = currentProfile.isParent && (linkedChildren.isNotEmpty() || dependents.isNotEmpty())
 
             SetupScreen(
                 existingProfile = if (setupComplete) currentProfile else null,
@@ -173,7 +170,6 @@ fun AppShell(forceOieTab: Boolean = false) {
                     }
                 },
                 onRequestAccountDeletion = { syncVm.requestAccountDeletion() },
-                isDeleteAccountBlocked = isDeleteBlocked,
                 hasLinkedParents = hasLinkedParents
             ) { updated ->
                 syncVm.saveProfile(updated)
