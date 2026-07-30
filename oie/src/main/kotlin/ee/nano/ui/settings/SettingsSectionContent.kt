@@ -686,8 +686,7 @@ fun SettingsSectionContent(
                 } else {
                     linkedParentsList.forEach { parent ->
                         LinkedParentRow(
-                            parent = parent,
-                            onUnlink = { syncViewModel.unlinkParent(parent.uid) }
+                            parent = parent
                         )
                     }
                 }
@@ -1015,8 +1014,7 @@ private fun PairingCodeCard(
 
 @Composable
 private fun LinkedParentRow(
-    parent: LinkedParent,
-    onUnlink: () -> Unit
+    parent: LinkedParent
 ) {
     val lang = LocalAppLanguage.current
     Row(
@@ -1042,13 +1040,6 @@ private fun LinkedParentRow(
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f)
                 )
             }
-        }
-        IconButton(onClick = onUnlink) {
-            Icon(
-                Icons.Default.Delete,
-                contentDescription = AppStrings.get("settings.remove", lang),
-                tint = MaterialTheme.colorScheme.error
-            )
         }
     }
 }
