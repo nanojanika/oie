@@ -231,13 +231,24 @@ fun SettingsSectionContent(
     }
 
     childToUnlink?.let { child ->
+        val hasData = syncViewModel.hasChildData(child.uid)
         AlertDialog(
             onDismissRequest = { childToUnlink = null },
-            title = { Text(AppStrings.get("settings.unlink_child_title", lang)) },
+            title = {
+                Text(
+                    if (hasData) AppStrings.get("settings.unlink_child_title", lang)
+                    else AppStrings.get("action.delete", lang) + " " + AppStrings.get("setup.role.child", lang).lowercase() + "?"
+                )
+            },
             text = {
                 Text(
-                    AppStrings.get("settings.unlink_child_body", lang)
-                        .replace("{name}", "${child.avatar} ${child.nickname}")
+                    if (hasData) {
+                        AppStrings.get("settings.unlink_child_body", lang)
+                            .replace("{name}", "${child.avatar} ${child.nickname}")
+                    } else {
+                        if (lang == AppLanguage.ET) "Kas soovid kustutada lapse ${child.avatar} ${child.nickname}? Kuna tal andmeid pole, eemaldatakse ta nimekirjast kohe."
+                        else "Do you want to delete child ${child.avatar} ${child.nickname}? Since they have no data, they will be removed from the list immediately."
+                    }
                 )
             },
             confirmButton = {
@@ -248,7 +259,10 @@ fun SettingsSectionContent(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text(AppStrings.get("settings.unlink_child_confirm", lang))
+                    Text(
+                        if (hasData) AppStrings.get("settings.unlink_child_confirm", lang)
+                        else AppStrings.get("action.delete", lang)
+                    )
                 }
             },
             dismissButton = {
