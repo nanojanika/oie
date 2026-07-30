@@ -25,6 +25,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -1413,7 +1414,7 @@ class SyncService(
 
                 val profileRef = dbInstance.collection("users").document(uid)
                     .collection("profile").document("data")
-                batch.update(profileRef, "pendingDeletion", true)
+                batch.set(profileRef, mapOf("pendingDeletion" to true), SetOptions.merge())
 
                 val reqRef = dbInstance.collection("accountDeletionRequests").document(uid)
                 batch.set(reqRef, mapOf(
@@ -1455,10 +1456,10 @@ class SyncService(
                 
                 val childProfileRef = dbInstance.collection("users").document(childUid)
                     .collection("profile").document("data")
-                batch.update(childProfileRef, mapOf(
+                batch.set(childProfileRef, mapOf(
                     "isInactive" to true,
                     "pendingDeletion" to true
-                ))
+                ), SetOptions.merge())
                 
                 parentUids.forEach { pUid ->
                     val linkRef = dbInstance.collection("users").document(pUid)

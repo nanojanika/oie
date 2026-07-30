@@ -112,6 +112,17 @@ class SyncViewModel(
 
     val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>> = syncService.remoteOwnDiaryDetails
 
+    val hasOwnRemoteData: StateFlow<Boolean> = combine(
+        remoteOwnSymptomMarks,
+        remoteOwnQuickMarks,
+        remoteOwnDiaryEntries,
+        remoteOwnMedicationEntries,
+        remoteOwnMedicationRecords,
+        remoteOwnMedicationTakenLogs
+    ) { flows ->
+        flows.any { (it as? List<*>)?.isNotEmpty() == true }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
     val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = syncService.childrenMedicationEntries
 
     val childrenMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = syncService.childrenMedicationRecords
@@ -628,8 +639,9 @@ class SyncViewModel(
 
     fun deleteAccount(): Boolean {
         val currentProfile = profile.value
+        val hasData = hasOwnRemoteData.value
         
-        if (currentProfile.isChild && hasLinkedParents.value && !currentProfile.isInactive) {
+        if (currentProfile.isChild && hasLinkedParents.value && !currentProfile.isInactive && hasData) {
             return false
         }
 
