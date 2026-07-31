@@ -561,10 +561,11 @@ object AppStrings {
         "analysis.table_tab" to mapOf(AppLanguage.ET to "Tabel", AppLanguage.EN to "Table"),
         "analysis.overlaps_tab" to mapOf(AppLanguage.ET to "Kattuvused", AppLanguage.EN to "Overlaps"),
         "analysis.oie_impact" to mapOf(AppLanguage.ET to "Sümptomid õietolmu päevadel", AppLanguage.EN to "Symptoms on oie days"),
-        "analysis.wellbeing_impact" to mapOf(AppLanguage.ET to "Enesetunde seos", AppLanguage.EN to "Well-being correlation"),
+        "analysis.wellbeing_impact" to mapOf(AppLanguage.ET to "Enesetunne õietolmu päevadel", AppLanguage.EN to "Well-being on oie days"),
         "analysis.dominant_trigger" to mapOf(AppLanguage.ET to "Peamine seos", AppLanguage.EN to "Main correlation"),
         "analysis.strength" to mapOf(AppLanguage.ET to "Tugevus", AppLanguage.EN to "Strength"),
         "analysis.none" to mapOf(AppLanguage.ET to "Puudub", AppLanguage.EN to "None"),
+        "analysis.symptoms_and_wellbeing" to mapOf(AppLanguage.ET to "Sümptomid ja enesetunne", AppLanguage.EN to "Symptoms and well-being"),
 
         "chart.symptom_day_mild"   to mapOf(AppLanguage.ET to "Sümptomipäev (kerge)", AppLanguage.EN to "Symptom day (mild)"),
         "chart.symptom_day_severe" to mapOf(AppLanguage.ET to "Sümptomipäev (tugev)", AppLanguage.EN to "Symptom day (severe)"),
@@ -576,7 +577,7 @@ object AppStrings {
         "calendar.legend.diary_entry" to mapOf(AppLanguage.ET to "Päevikusissekanne",  AppLanguage.EN to "Diary entry"),
         "calendar.legend.oie_low"  to mapOf(AppLanguage.ET to "Madal õietolm",      AppLanguage.EN to "Low oie"),
         "calendar.legend.oie"      to mapOf(AppLanguage.ET to "Õietolm",            AppLanguage.EN to "Oie"),
-        "calendar.symptom_day_legend" to mapOf(AppLanguage.ET to "Enesetunne märge",    AppLanguage.EN to "Well-being mark"),
+        "calendar.symptom_day_legend" to mapOf(AppLanguage.ET to "Enesetunde märge",    AppLanguage.EN to "Well-being mark"),
         "calendar.med_active_legend"  to mapOf(AppLanguage.ET to "Ravim (aktiivne)",   AppLanguage.EN to "Medication (active)"),
         "calendar.med_planned_legend" to mapOf(AppLanguage.ET to "Ravim (planeeritud)", AppLanguage.EN to "Medication (planned)"),
 

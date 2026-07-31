@@ -148,7 +148,7 @@ private fun CorrelationResultCard(result: CorrelationResult) {
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     FrequencySection(
-                        title = "${AppStrings.get("oie.symptoms", lang)} & ${AppStrings.get("analysis.quick_mark_header", lang).removePrefix("✕ ")}",
+                        title = AppStrings.get("analysis.symptoms_and_wellbeing", lang),
                         wellbeingItem = wellbeingItem,
                         symptomItems = symptomItems
                     )
