@@ -131,7 +131,7 @@ object CorrelationAnalyzer {
             strength = boostStrength(strength, overlapRatio, sAvg)
 
             val sRatio = if (nsAvg < 0.5f) { if (sAvg > 1f) 4f else 1f } else sAvg / nsAvg
-            val finalRatio = (overlapRatio * 100f) + (sRatio / 100f)
+            val finalRatio = (overlapRatio * 1000f) + (overlapCount.toFloat()) + (sRatio / 100f)
 
             IndicatorCorrelation(id, OieIndicator.fromId(id), strength, overlapCount, sAvg, nsAvg, finalRatio, dataPoints)
         }.sortedWith(compareByDescending<IndicatorCorrelation> { it.strength.ordinal }.thenByDescending { it.ratio })
@@ -162,7 +162,7 @@ object CorrelationAnalyzer {
             strength = boostStrength(strength, overlapRatio, sAvg)
 
             val sRatio = if (nsAvg < 0.5f) { if (sAvg > 1f) 4f else 1f } else sAvg / nsAvg
-            val finalRatio = (overlapRatio * 100f) + (sRatio / 100f)
+            val finalRatio = (overlapRatio * 1000f) + (overlapCount.toFloat()) + (sRatio / 100f)
 
             val symptomFrequenciesOnOieDays = symptomDays
                 .filter { (_, oieValue) -> oieValue > 0f }
