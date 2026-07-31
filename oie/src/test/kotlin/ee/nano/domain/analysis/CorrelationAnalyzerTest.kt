@@ -81,6 +81,55 @@ class CorrelationAnalyzerTest {
     }
 
     @Test
+    fun `user scenario tie-breaking 5 symptom days and 1 wellbeing day`() {
+        val dates = (1..5).map { "2026-06-%02d".format(it) }
+        val wbDate = "2026-06-10"
+        
+        val entries = dates.mapIndexed { i, d -> DiaryEntry(id = i.toLong() + 1, date = d, overallSeverity = 8) }
+        
+        val result = CorrelationAnalyzer.analyze(
+            entries = entries,
+            symptomMarks = listOf(wbDate),
+            allDiarySymptoms = emptyList(),
+            symptoms = emptyList(),
+            allergens = emptyList(),
+            oieMeasurements = listOf(
+                OieIndicator.BIRCH.id, OieIndicator.GRASS.id
+            ).flatMap { id ->
+                (dates + wbDate).map { d -> measured("${d}T10:00:00Z", "100", id) }
+            }
+        )
+        
+        assertEquals(2, result.dominantTriggers.size)
+        assertTrue(result.dominantTriggers.contains(OieIndicator.BIRCH))
+        assertTrue(result.dominantTriggers.contains(OieIndicator.GRASS))
+        assertEquals(5, result.dominantCount)
+    }
+
+    @Test
+    fun `tie-breaking includes multiple triggers with same count and strength`() {
+        val result = CorrelationAnalyzer.analyze(
+            entries = listOf(
+                DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 10),
+                DiaryEntry(id = 2, date = "2026-06-02", overallSeverity = 10)
+            ),
+            allDiarySymptoms = emptyList(),
+            symptoms = emptyList(),
+            allergens = emptyList(),
+            oieMeasurements = listOf(
+                measured("2026-06-01T10:00:00Z", "100", OieIndicator.BIRCH.id),
+                measured("2026-06-02T10:00:00Z", "100", OieIndicator.BIRCH.id),
+                measured("2026-06-01T10:00:00Z", "1000", OieIndicator.GRASS.id),
+                measured("2026-06-02T10:00:00Z", "1000", OieIndicator.GRASS.id)
+            )
+        )
+        assertEquals(2, result.dominantTriggers.size)
+        assertTrue(result.dominantTriggers.contains(OieIndicator.BIRCH))
+        assertTrue(result.dominantTriggers.contains(OieIndicator.GRASS))
+        assertEquals(2, result.dominantCount)
+    }
+
+    @Test
     fun `tie-breaking uses highest count then highest ratio`() {
         val result = CorrelationAnalyzer.analyze(
             entries = listOf(
