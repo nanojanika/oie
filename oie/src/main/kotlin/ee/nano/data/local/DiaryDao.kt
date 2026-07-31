@@ -42,6 +42,25 @@ interface DiaryDao {
     @Query("SELECT * FROM diary_entries WHERE date BETWEEN :startDate AND :endDate AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) ORDER BY date ASC")
     suspend fun getEntriesInRange(startDate: String, endDate: String, targetUid: String?): List<DiaryEntry>
 
+    @Transaction
+    suspend fun hasAnyDiaryData(targetUid: String?): Boolean {
+        val entryCount = getEntryCount(targetUid)
+        if (entryCount > 0) return true
+        val markCount = getSymptomMarkCount(targetUid)
+        if (markCount > 0) return true
+        val quickMarkCount = getQuickMarkCount(targetUid)
+        return quickMarkCount > 0
+    }
+
+    @Query("SELECT COUNT(*) FROM diary_entries WHERE (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL))")
+    suspend fun getEntryCount(targetUid: String?): Int
+
+    @Query("SELECT COUNT(*) FROM symptom_marks WHERE (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL))")
+    suspend fun getSymptomMarkCount(targetUid: String?): Int
+
+    @Query("SELECT COUNT(*) FROM quick_marks WHERE (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL))")
+    suspend fun getQuickMarkCount(targetUid: String?): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSymptom(symptom: SymptomRecord): Long
 

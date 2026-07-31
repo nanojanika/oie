@@ -81,7 +81,10 @@ fun CorrelationContent(
                 CorrelationResultCard(state.result)
             }
             is CorrelationUiState.Empty -> {
-                CorrelationAnonymousContent(onOpenDiary = onOpenDiary)
+                CorrelationAnonymousContent(
+                    hasAnyDataOverall = state.hasAnyDataOverall,
+                    onOpenDiary = onOpenDiary
+                )
             }
         }
     }
@@ -137,6 +140,10 @@ private fun CorrelationResultCard(result: CorrelationResult) {
                     IndicatorCorrelationRow(correlation)
                 }
 
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                ColorLegend()
+
                 if (result.symptomFrequency.isNotEmpty() || result.wellbeingCount > 0) {
                     val wellbeingItem = if (result.wellbeingCount > 0) {
                         ("❌" to AppStrings.get("oie.wellbeing_default", lang)) to result.wellbeingCount
@@ -190,24 +197,19 @@ private fun DominantTriggerHeader(result: CorrelationResult) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(4.dp))
-        val triggerName = result.dominantTrigger?.displayName(lang) ?: AppStrings.get("analysis.none", lang)
+        val triggers = result.dominantTriggers
+        val triggerText = if (triggers.isEmpty()) {
+            AppStrings.get("analysis.none", lang)
+        } else {
+            triggers.joinToString(", ") { it.displayName(lang) }
+        }
         Text(
-            text = triggerName,
+            text = triggerText,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center
         )
-        if (result.dominantStrength != CorrelationStrength.NONE) {
-            Text(
-                text = "${AppStrings.get("analysis.strength", lang)}: ${result.dominantStrength.displayName(lang)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = when (result.dominantStrength) {
-                    CorrelationStrength.HIGH -> MaterialTheme.colorScheme.error
-                    CorrelationStrength.MODERATE -> MaterialTheme.colorScheme.secondary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-        }
 
         Spacer(Modifier.height(8.dp))
 
@@ -340,6 +342,58 @@ private fun colorForCount(count: Int): Color = when {
     count <= 5 -> ee.nano.ui.theme.SeverityModerate
     count <= 9 -> ee.nano.ui.theme.SeverityHigh
     else       -> ee.nano.ui.theme.SeverityVeryHigh
+}
+
+@Composable
+private fun ColorLegend() {
+    val lang = LocalAppLanguage.current
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = AppStrings.get("analysis.color_legend.title", lang),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = AppStrings.get("analysis.color_legend.desc", lang),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            LegendItem(ee.nano.ui.theme.SeverityLow, AppStrings.get("analysis.color_legend.low", lang))
+            LegendItem(ee.nano.ui.theme.SeverityModerate, AppStrings.get("analysis.color_legend.mod", lang))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            LegendItem(ee.nano.ui.theme.SeverityHigh, AppStrings.get("analysis.color_legend.high", lang))
+            LegendItem(ee.nano.ui.theme.SeverityVeryHigh, AppStrings.get("analysis.color_legend.very_high", lang))
+        }
+    }
+}
+
+@Composable
+private fun LegendItem(color: Color, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(12.dp)
+                .background(color, RoundedCornerShape(2.dp))
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 @Composable
