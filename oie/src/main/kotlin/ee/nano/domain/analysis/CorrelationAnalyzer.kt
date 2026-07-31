@@ -209,7 +209,10 @@ object CorrelationAnalyzer {
             ).firstOrNull()
 
         val dominantTriggers = if (bestStats == null) emptyList() else {
-            indicatorStats.filter { it.value.first == bestStats }
+            indicatorStats.filter { 
+                it.value.first.first == bestStats.first &&
+                it.value.first.second == bestStats.second
+            }
                 .mapNotNull { it.value.second }
         }
         val dominantCount = bestStats?.first ?: 0
