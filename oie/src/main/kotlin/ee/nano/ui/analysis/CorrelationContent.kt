@@ -198,10 +198,18 @@ private fun DominantTriggerHeader(result: CorrelationResult) {
         )
         Spacer(Modifier.height(4.dp))
         val triggers = result.dominantTriggers
-        val triggerText = if (triggers.isEmpty()) {
-            AppStrings.get("analysis.none", lang)
-        } else {
-            triggers.joinToString(", ") { it.displayName(lang) }
+        val triggerText = when {
+            triggers.isEmpty() -> AppStrings.get("analysis.none", lang)
+            result.dominantCount == 1 && triggers.size > 3 -> {
+                val several = AppStrings.get("analysis.several_factors", lang)
+                val days = AppStrings.get("analysis.day_count", lang).replace("{count}", "1")
+                "$several ($days)"
+            }
+            else -> {
+                val names = triggers.joinToString(", ") { it.displayName(lang) }
+                val days = AppStrings.get("analysis.day_count", lang).replace("{count}", result.dominantCount.toString())
+                "$names ($days)"
+            }
         }
         Text(
             text = triggerText,
