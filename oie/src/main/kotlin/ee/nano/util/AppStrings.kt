@@ -563,6 +563,8 @@ object AppStrings {
         "analysis.oie_impact" to mapOf(AppLanguage.ET to "Sümptomid õietolmu päevadel", AppLanguage.EN to "Symptoms on oie days"),
         "analysis.wellbeing_impact" to mapOf(AppLanguage.ET to "Enesetunne õietolmu päevadel", AppLanguage.EN to "Well-being on oie days"),
         "analysis.dominant_trigger" to mapOf(AppLanguage.ET to "Peamine seos", AppLanguage.EN to "Main correlation"),
+        "analysis.several_factors" to mapOf(AppLanguage.ET to "Mitmed tegurid", AppLanguage.EN to "Several factors"),
+        "analysis.day_count" to mapOf(AppLanguage.ET to "{count} päeva", AppLanguage.EN to "{count} days"),
         "analysis.strength" to mapOf(AppLanguage.ET to "Tugevus", AppLanguage.EN to "Strength"),
         "analysis.none" to mapOf(AppLanguage.ET to "Puudub", AppLanguage.EN to "None"),
         "analysis.symptoms_and_wellbeing" to mapOf(AppLanguage.ET to "Sümptomid ja enesetunne", AppLanguage.EN to "Symptoms and well-being"),

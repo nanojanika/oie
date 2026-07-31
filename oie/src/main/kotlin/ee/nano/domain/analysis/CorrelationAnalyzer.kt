@@ -44,6 +44,7 @@ data class CorrelationResult(
     val allergyImpacts:        List<IndicatorCorrelation>,
     val dominantTriggers:      List<OieIndicator>,
     val dominantStrength:      CorrelationStrength,
+    val dominantCount:         Int = 0,
     val symptomFrequency:      List<Pair<SymptomRecord, Int>>,
     val allergenFrequency:     List<Triple<String, AllergenCategory, Int>>,
     val timeOfDayPattern:      Map<TimeSlot, Int>,
@@ -190,15 +191,29 @@ object CorrelationAnalyzer {
 
         val allImpacts = (allergyImpacts + wellbeingCorrelations)
             .filter { it.strength != CorrelationStrength.NONE }
-            .sortedWith(compareByDescending<IndicatorCorrelation> { it.strength.ordinal }.thenByDescending { it.ratio })
 
-        val best = allImpacts.firstOrNull()
-        val dominantTriggers = if (best == null) emptyList() else {
-            allImpacts.filter { 
-                it.strength == best.strength && 
-                Math.abs(it.ratio - best.ratio) < 0.001f 
-            }.mapNotNull { it.indicator }
+        val indicatorStats = allImpacts.groupBy { it.indicatorId }
+            .mapValues { (_, correlations) ->
+                val maxOverlap = correlations.maxOf { it.overlapCount }
+                val maxStrength = correlations.maxOf { it.strength.ordinal }
+                val maxRatio = correlations.maxOf { it.ratio }
+                val indicator = correlations.first().indicator
+                Triple(maxOverlap, maxStrength, maxRatio) to indicator
+            }
+
+        val bestStats = indicatorStats.values.map { it.first }
+            .sortedWith(
+                compareByDescending<Triple<Int, Int, Float>> { it.first }
+                    .thenByDescending { it.second }
+                    .thenByDescending { it.third }
+            ).firstOrNull()
+
+        val dominantTriggers = if (bestStats == null) emptyList() else {
+            indicatorStats.filter { it.value.first == bestStats }
+                .mapNotNull { it.value.second }
         }
+        val dominantCount = bestStats?.first ?: 0
+        val dominantStrength = if (bestStats != null) CorrelationStrength.values()[bestStats.second] else CorrelationStrength.NONE
 
         val symptomCountMap = mutableMapOf<Long, Int>()
         allDiarySymptoms.forEach { ds -> symptomCountMap[ds.symptomId] = (symptomCountMap[ds.symptomId] ?: 0) + 1 }
@@ -233,7 +248,8 @@ object CorrelationAnalyzer {
             wellbeingCorrelations = wellbeingCorrelations,
             allergyImpacts        = allergyImpacts,
             dominantTriggers      = dominantTriggers,
-            dominantStrength      = best?.strength ?: CorrelationStrength.NONE,
+            dominantStrength      = dominantStrength,
+            dominantCount         = dominantCount,
             symptomFrequency      = symptomFrequency,
             allergenFrequency     = allergenFrequency,
             timeOfDayPattern      = timePattern,
