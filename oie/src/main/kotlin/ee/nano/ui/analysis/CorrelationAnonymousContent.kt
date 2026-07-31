@@ -19,9 +19,13 @@ import ee.nano.util.LocalAppLanguage
 
 @Composable
 fun CorrelationAnonymousContent(
+    hasAnyDataOverall: Boolean,
     onOpenDiary: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
+    val titleKey = if (hasAnyDataOverall) "analysis.overlaps.no_data_period.title" else "analysis.overlaps.title"
+    val descKey  = if (hasAnyDataOverall) "analysis.overlaps.no_data_period.description" else "analysis.overlaps.description"
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -30,18 +34,18 @@ fun CorrelationAnonymousContent(
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = "🤔",
+            text = if (hasAnyDataOverall) "📅" else "🤔",
             style = MaterialTheme.typography.displayLarge
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = AppStrings.get("analysis.overlaps.title", lang),
+            text = AppStrings.get(titleKey, lang),
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = AppStrings.get("analysis.overlaps.description", lang),
+            text = AppStrings.get(descKey, lang),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)

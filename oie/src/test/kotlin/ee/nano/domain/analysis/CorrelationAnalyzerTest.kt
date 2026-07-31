@@ -97,7 +97,7 @@ class CorrelationAnalyzerTest {
                 measured("2026-06-02T10:00:00Z", "40", OieIndicator.GRASS.id)
             )
         )
-        assertEquals(OieIndicator.GRASS, result.dominantTrigger)
+        assertTrue(result.dominantTriggers.contains(OieIndicator.GRASS))
     }
 
     @Test

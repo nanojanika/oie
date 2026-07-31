@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 sealed class CorrelationUiState {
-    object Empty   : CorrelationUiState()
+    data class Empty(val hasAnyDataOverall: Boolean) : CorrelationUiState()
     object Loading : CorrelationUiState()
     data class Ready(val result: CorrelationResult, val preset: DateRangePreset) : CorrelationUiState()
     data class Error(val message: String) : CorrelationUiState()
@@ -204,7 +204,8 @@ class CorrelationViewModel(
                 _symptomMarkedDates.value = ownMarkedDates + childMarkDates + ownRemoteMarkDates
 
                 if (entries.isEmpty() && _symptomMarkedDates.value.isEmpty()) {
-                    _uiState.value = CorrelationUiState.Empty
+                    val hasAny = dao.hasAnyDiaryData(activeTargetUid)
+                    _uiState.value = CorrelationUiState.Empty(hasAny)
                     return@launch
                 }
 

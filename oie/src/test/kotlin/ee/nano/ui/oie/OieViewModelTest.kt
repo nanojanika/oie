@@ -195,6 +195,11 @@ class OieViewModelTest {
     }
 
     private class FakeDiaryDao : DiaryDao {
+        override suspend fun hasAnyDiaryData(targetUid: String?) = false
+        override suspend fun getEntryCount(targetUid: String?) = 0
+        override suspend fun getSymptomMarkCount(targetUid: String?) = 0
+        override suspend fun getQuickMarkCount(targetUid: String?) = 0
+
         override suspend fun insertEntry(entry: ee.nano.domain.model.DiaryEntry) = 0L
         override suspend fun updateEntry(entry: ee.nano.domain.model.DiaryEntry) {}
         override suspend fun deleteEntry(entry: ee.nano.domain.model.DiaryEntry) {}

@@ -566,6 +566,15 @@ object AppStrings {
         "analysis.strength" to mapOf(AppLanguage.ET to "Tugevus", AppLanguage.EN to "Strength"),
         "analysis.none" to mapOf(AppLanguage.ET to "Puudub", AppLanguage.EN to "None"),
         "analysis.symptoms_and_wellbeing" to mapOf(AppLanguage.ET to "Sümptomid ja enesetunne", AppLanguage.EN to "Symptoms and well-being"),
+        "analysis.color_legend.title" to mapOf(AppLanguage.ET to "Värvide tähendus", AppLanguage.EN to "Meaning of colors"),
+        "analysis.color_legend.desc"  to mapOf(
+            AppLanguage.ET to "Numbrid näitavad, mitmel päeval langesid kokku sinu sümptomid ja õietolm. Värv muutub vastavalt sagedusele:",
+            AppLanguage.EN to "Numbers show on how many days your symptoms and oie overlapped. The color changes based on frequency:"
+        ),
+        "analysis.color_legend.low"   to mapOf(AppLanguage.ET to "1–2 päeva (madal)", AppLanguage.EN to "1–2 days (low)"),
+        "analysis.color_legend.mod"   to mapOf(AppLanguage.ET to "3–5 päeva (keskmine)", AppLanguage.EN to "3–5 days (moderate)"),
+        "analysis.color_legend.high"  to mapOf(AppLanguage.ET to "6–9 päeva (kõrge)", AppLanguage.EN to "6–9 days (high)"),
+        "analysis.color_legend.very_high" to mapOf(AppLanguage.ET to "10+ päeva (väga kõrge)", AppLanguage.EN to "10+ days (very high)"),
 
         "chart.symptom_day_mild"   to mapOf(AppLanguage.ET to "Sümptomipäev (kerge)", AppLanguage.EN to "Symptom day (mild)"),
         "chart.symptom_day_severe" to mapOf(AppLanguage.ET to "Sümptomipäev (tugev)", AppLanguage.EN to "Symptom day (severe)"),
@@ -863,6 +872,14 @@ object AppStrings {
         "analysis.overlaps.description" to mapOf(
             AppLanguage.ET to "Kattuvuste alt leiad peamised õietolmu liigid ja muud tegurid, mis võivad mõjutada sinu enesetunnet. Märgi päevikusse oma sümptomeid ja allergeene, et näha personaliseeritud analüüsi.",
             AppLanguage.EN to "Under Overlaps, you'll find the main types of oie and other factors that may affect your well-being. Mark your symptoms and allergens in the diary to see a personalized analysis."
+        ),
+        "analysis.overlaps.no_data_period.title" to mapOf(
+            AppLanguage.ET to "Perioodil puuduvad andmed",
+            AppLanguage.EN to "No data in period"
+        ),
+        "analysis.overlaps.no_data_period.description" to mapOf(
+            AppLanguage.ET to "Sellel ajavahemikul ei ole sümptomeid ega enesetunde märkeid lisatud. Vali teine periood või lisa andmeid päevikusse.",
+            AppLanguage.EN to "No symptoms or well-being marks have been added for this time interval. Choose another period or add data to the diary."
         ),
         "analysis.overlaps.button.diary" to mapOf(
             AppLanguage.ET to "Ava päevik",

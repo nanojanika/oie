@@ -42,7 +42,7 @@ data class IndicatorCorrelation(
 data class CorrelationResult(
     val wellbeingCorrelations: List<IndicatorCorrelation>,
     val allergyImpacts:        List<IndicatorCorrelation>,
-    val dominantTrigger:       OieIndicator?,
+    val dominantTriggers:      List<OieIndicator>,
     val dominantStrength:      CorrelationStrength,
     val symptomFrequency:      List<Pair<SymptomRecord, Int>>,
     val allergenFrequency:     List<Triple<String, AllergenCategory, Int>>,
@@ -188,8 +188,17 @@ object CorrelationAnalyzer {
             )
         }.sortedWith(compareByDescending<IndicatorCorrelation> { it.strength.ordinal }.thenByDescending { it.ratio })
 
-        val dominant = allergyImpacts.firstOrNull { it.strength != CorrelationStrength.NONE }
-            ?: wellbeingCorrelations.firstOrNull { it.strength != CorrelationStrength.NONE }
+        val allImpacts = (allergyImpacts + wellbeingCorrelations)
+            .filter { it.strength != CorrelationStrength.NONE }
+            .sortedWith(compareByDescending<IndicatorCorrelation> { it.strength.ordinal }.thenByDescending { it.ratio })
+
+        val best = allImpacts.firstOrNull()
+        val dominantTriggers = if (best == null) emptyList() else {
+            allImpacts.filter { 
+                it.strength == best.strength && 
+                Math.abs(it.ratio - best.ratio) < 0.001f 
+            }.mapNotNull { it.indicator }
+        }
 
         val symptomCountMap = mutableMapOf<Long, Int>()
         allDiarySymptoms.forEach { ds -> symptomCountMap[ds.symptomId] = (symptomCountMap[ds.symptomId] ?: 0) + 1 }
@@ -223,8 +232,8 @@ object CorrelationAnalyzer {
         return CorrelationResult(
             wellbeingCorrelations = wellbeingCorrelations,
             allergyImpacts        = allergyImpacts,
-            dominantTrigger       = dominant?.indicator,
-            dominantStrength      = dominant?.strength ?: CorrelationStrength.NONE,
+            dominantTriggers      = dominantTriggers,
+            dominantStrength      = best?.strength ?: CorrelationStrength.NONE,
             symptomFrequency      = symptomFrequency,
             allergenFrequency     = allergenFrequency,
             timeOfDayPattern      = timePattern,
