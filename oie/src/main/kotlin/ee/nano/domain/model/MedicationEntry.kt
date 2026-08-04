@@ -34,7 +34,8 @@ data class MedicationEntry(
     @ColumnInfo(name = "reminder_time")          val reminderTime: String = "08:00",
     @ColumnInfo(name = "target_uid")             val targetUid: String? = null,
     @ColumnInfo(name = "reminder_type")          val reminderType: ReminderType = ReminderType.DAYS,
-    @ColumnInfo(name = "reminder_weekdays")      val reminderWeekdays: String = ""
+    @ColumnInfo(name = "reminder_weekdays")      val reminderWeekdays: String = "",
+    @ColumnInfo(name = "remote_id")              val remoteId: Long? = null
 ) {
     fun isActiveOnDate(dateIso: String): Boolean {
         if (dateIso < startDate) return false

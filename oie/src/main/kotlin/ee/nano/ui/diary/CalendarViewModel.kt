@@ -470,12 +470,16 @@ class CalendarViewModel(
         viewModelScope.launch {
             val existing = dao.getMedicationTakenLogForDate(entryId, date, _activeTargetUid)
             if (existing == null) {
-                val log = MedicationTakenLog(medicationEntryId = entryId, date = date, takenByUid = _activeTargetUid)
-                val id  = dao.insertMedicationTakenLog(log)
-                val inserted = log.copy(id = id)
-                onMedicationTakenToggled?.invoke(inserted, null)
-
                 val entry = dao.getMedicationEntry(entryId)
+                val medicationEntryIdForUpload = entry?.remoteId ?: entryId
+                val log = MedicationTakenLog(medicationEntryId = medicationEntryIdForUpload, date = date, takenByUid = _activeTargetUid)
+                
+                val roomLog = log.copy(medicationEntryId = entryId)
+                val id  = dao.insertMedicationTakenLog(roomLog)
+                
+                val syncLog = log.copy(id = id)
+                onMedicationTakenToggled?.invoke(syncLog, null)
+
                 if (entry != null && entry.startDate == entry.endDate) {
                     dao.updateMedicationStatus(entryId, MedicationStatus.COMPLETED)
                     loadCalendar()
@@ -533,8 +537,8 @@ class CalendarViewModel(
                     refreshAllMedicationEntries()
                     return@launch
                 }
-                val insertedId = dao.insertMedicationEntry(entry.copy(id = 0))
-                val localEntry = entry.copy(id = insertedId)
+                val insertedId = dao.insertMedicationEntry(entry.copy(id = 0, remoteId = entry.id))
+                val localEntry = entry.copy(id = insertedId, remoteId = entry.id)
                 if (localEntry.reminderEnabled && localEntry.status == MedicationStatus.ACTIVE) {
                     val name = dao.getAllMedicationsOnce(_activeTargetUid).find { it.id == localEntry.medicationId }?.name ?: ""
                     if (name.isNotEmpty()) {

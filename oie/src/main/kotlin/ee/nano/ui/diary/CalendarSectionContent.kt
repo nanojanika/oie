@@ -760,10 +760,14 @@ fun CalendarSectionContent(
                     val remoteTakenIds: Set<Long> = (
                         remoteOwnMedicationTakenLogs
                             .filter { it.date == today }
-                            .map { it.medicationEntryId } +
+                            .map { log -> 
+                                mergedEntries.find { it.remoteId == log.medicationEntryId }?.id ?: log.medicationEntryId 
+                            } +
                         childMedicationTakenLogs
                             .filter { it.date == today }
-                            .map { it.medicationEntryId }
+                            .map { log -> 
+                                mergedEntries.find { it.remoteId == log.medicationEntryId }?.id ?: log.medicationEntryId 
+                            }
                     ).toSet()
                     val mergedTakenIds: Set<Long> = if (showOwnData) {
                         takenEntryIdsToday + remoteTakenIds
@@ -797,8 +801,12 @@ fun CalendarSectionContent(
                     val dialogTakenEntryIds: Set<Long> = selectedDateStr?.let { dialogDate ->
                         val localIds  = takenLogsForDialog.map { it.medicationEntryId }.toSet()
                         val remoteIds = (
-                            remoteOwnMedicationTakenLogs.filter { it.date == dialogDate }.map { it.medicationEntryId } +
-                            childMedicationTakenLogs.filter { it.date == dialogDate }.map { it.medicationEntryId }
+                            remoteOwnMedicationTakenLogs.filter { it.date == dialogDate }.map { log ->
+                                mergedEntries.find { it.remoteId == log.medicationEntryId }?.id ?: log.medicationEntryId
+                            } +
+                            childMedicationTakenLogs.filter { it.date == dialogDate }.map { log ->
+                                mergedEntries.find { it.remoteId == log.medicationEntryId }?.id ?: log.medicationEntryId
+                            }
                         ).toSet()
                         localIds + remoteIds
                     } ?: emptySet()
@@ -2073,15 +2081,18 @@ private fun MedicationTakenLogManagementOverlay(
     var takenLogs by remember { mutableStateOf(emptyList<MedicationTakenLog>()) }
     androidx.compose.runtime.LaunchedEffect(
         selectedEntryId, monthStart, reloadTrigger,
-        childMedicationTakenLogs, remoteOwnMedicationTakenLogs
+        childMedicationTakenLogs, remoteOwnMedicationTakenLogs, manageableEntries
     ) {
         val entryId = selectedEntryId
         if (entryId != null) {
+            val entry = manageableEntries.find { it.id == entryId }
+            val rId   = entry?.remoteId
+            
             takenLogs = if (entryId in localEntryIds) {
                 viewModel.loadTakenLogsForEntryInRange(entryId, monthStart, monthEnd)
             } else {
                 (childMedicationTakenLogs + remoteOwnMedicationTakenLogs)
-                    .filter { it.medicationEntryId == entryId && it.date >= monthStart && it.date <= monthEnd }
+                    .filter { (it.medicationEntryId == entryId || (rId != null && it.medicationEntryId == rId)) && it.date >= monthStart && it.date <= monthEnd }
             }
         } else {
             takenLogs = emptyList()
@@ -2371,6 +2382,9 @@ private fun MedicationTakenLogManagementOverlay(
                                             )
                                             .clickable {
                                                 val entryId = selectedEntryId ?: return@clickable
+                                                val entry   = manageableEntries.find { it.id == entryId }
+                                                val rId     = entry?.remoteId
+                                                
                                                 if (entryId in localEntryIds) {
                                                     if (isTaken) viewModel.unmarkMedicationTakenForDate(entryId, day.dateStr)
                                                     else         viewModel.markMedicationTakenForDate(entryId, day.dateStr)
@@ -2378,12 +2392,12 @@ private fun MedicationTakenLogManagementOverlay(
                                                     val target = selectedChildUid ?: activeTargetUid
                                                     if (isTaken) {
                                                         val log = (childMedicationTakenLogs + remoteOwnMedicationTakenLogs)
-                                                            .find { it.medicationEntryId == entryId && it.date == day.dateStr }
+                                                            .find { (it.medicationEntryId == entryId || (rId != null && it.medicationEntryId == rId)) && it.date == day.dateStr }
                                                         if (log != null) syncViewModel.deleteMedicationTakenLogRemote(log.id, target)
                                                     } else {
                                                         val log = MedicationTakenLog(
                                                             id                = System.currentTimeMillis(),
-                                                            medicationEntryId = entryId,
+                                                            medicationEntryId = rId ?: entryId,
                                                             date              = day.dateStr,
                                                             takenByUid        = syncViewModel.currentUid.value
                                                         )
