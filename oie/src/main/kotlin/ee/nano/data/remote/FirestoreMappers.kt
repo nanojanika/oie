@@ -61,7 +61,8 @@ fun DocumentSnapshot.toMedicationEntry(): MedicationEntry? {
         reminderTime        = reminderTime,
         targetUid           = targetUid,
         reminderType        = reminderType,
-        reminderWeekdays    = reminderWeekdays
+        reminderWeekdays    = reminderWeekdays,
+        remoteId            = id
     )
 }
 

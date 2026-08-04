@@ -56,6 +56,7 @@ class SyncViewModel(
     )
 
     suspend fun getLocalMedicationEntry(id: Long): MedicationEntry? = dao.getMedicationEntry(id)
+    suspend fun getLocalMedicationEntryByRemoteId(remoteId: Long): MedicationEntry? = dao.getMedicationEntryByRemoteId(remoteId)
     suspend fun getLocalMedicationRecord(id: Long): MedicationRecord? = dao.getMedicationRecord(id)
 
     val isGuestSession: StateFlow<Boolean> = syncService.isGuestSession

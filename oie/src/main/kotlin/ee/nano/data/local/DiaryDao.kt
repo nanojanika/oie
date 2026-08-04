@@ -308,6 +308,9 @@ interface DiaryDao {
     @Query("SELECT * FROM medication_entries WHERE medication_id = :medicationId AND start_date = :startDate AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) LIMIT 1")
     suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?): MedicationEntry?
 
+    @Query("SELECT * FROM medication_entries WHERE remote_id = :remoteId LIMIT 1")
+    suspend fun getMedicationEntryByRemoteId(remoteId: Long): MedicationEntry?
+
     @Query("UPDATE medication_entries SET status = :status WHERE id = :id")
     suspend fun updateMedicationStatus(id: Long, status: MedicationStatus)
 

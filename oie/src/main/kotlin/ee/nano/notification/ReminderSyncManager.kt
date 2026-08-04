@@ -84,7 +84,9 @@ class ReminderSyncManager(
 
                 todayLogs.forEach { log ->
                     val remoteEntry = entryMap[log.medicationEntryId]
-                    val entry = remoteEntry ?: syncViewModel.getLocalMedicationEntry(log.medicationEntryId)
+                    val entry = remoteEntry 
+                               ?: syncViewModel.getLocalMedicationEntry(log.medicationEntryId)
+                               ?: syncViewModel.getLocalMedicationEntryByRemoteId(log.medicationEntryId)
                     
                     if (entry == null || !entry.reminderEnabled) return@forEach
                     
