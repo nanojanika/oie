@@ -324,12 +324,13 @@ fun AnalysisDataContent(
 
         if (!isLandscape) {
             ActionBar(
+                onExport    = openExportSheet,
+                modifier    = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                 zoomLevel   = uiState.zoomLevel,
                 onZoomIn    = { viewModel.zoomIn() },
                 onZoomOut   = { viewModel.zoomOut() },
                 onZoomReset = { viewModel.resetZoom() },
-                onExport    = openExportSheet,
-                modifier    = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                showZoomControls = viewMode == AnalysisViewMode.GRAPH
             )
         }
     }
@@ -873,8 +874,8 @@ private fun AnalysisDataTable(
     }
     val sortedDates = DateUtils.generateDateSequence(uiState.startDate, uiState.endDate).toList()
 
-    val cellFontSize  = (12 * uiState.zoomLevel).coerceIn(10f, 20f).sp
-    val cellPadding   = (4  * uiState.zoomLevel).coerceIn(3f, 10f).dp
+    val cellFontSize  = if (isTablet) 14.sp else 12.sp
+    val cellPadding   = if (isTablet) 6.dp else 4.dp
     val dateColWidth  = if (isTablet) 96.dp  else 72.dp
     val dataCellWidth = if (isTablet) 100.dp else 80.dp
     val rowMinHeight  = if (isTablet) 48.dp  else 0.dp
@@ -1237,12 +1238,13 @@ private fun StickyCell(
 
 @Composable
 private fun ActionBar(
-    zoomLevel:   Float,
-    onZoomIn:    () -> Unit,
-    onZoomOut:   () -> Unit,
-    onZoomReset: () -> Unit,
     onExport:    () -> Unit,
-    modifier:    Modifier = Modifier
+    modifier:    Modifier = Modifier,
+    zoomLevel:   Float = 1.0f,
+    onZoomIn:    () -> Unit = {},
+    onZoomOut:   () -> Unit = {},
+    onZoomReset: () -> Unit = {},
+    showZoomControls: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
     Row(
@@ -1250,33 +1252,37 @@ private fun ActionBar(
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(
-            verticalAlignment     = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            IconButton(onClick = onZoomOut, enabled = zoomLevel > 1f) {
-                Icon(
-                    Icons.Filled.ZoomOut,
-                    contentDescription = AppStrings.get("analysis.zoom_out", lang),
-                    tint = if (zoomLevel > 1f) MaterialTheme.colorScheme.primary
-                           else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                )
+        if (showZoomControls) {
+            Row(
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                IconButton(onClick = onZoomOut, enabled = zoomLevel > 1f) {
+                    Icon(
+                        Icons.Filled.ZoomOut,
+                        contentDescription = AppStrings.get("analysis.zoom_out", lang),
+                        tint = if (zoomLevel > 1f) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                    )
+                }
+                TextButton(onClick = onZoomReset) {
+                    Text(
+                        "×${"%.1f".format(zoomLevel)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                    )
+                }
+                IconButton(onClick = onZoomIn, enabled = zoomLevel < 4f) {
+                    Icon(
+                        Icons.Filled.ZoomIn,
+                        contentDescription = AppStrings.get("analysis.zoom_in", lang),
+                        tint = if (zoomLevel < 4f) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                    )
+                }
             }
-            TextButton(onClick = onZoomReset) {
-                Text(
-                    "×${"%.1f".format(zoomLevel)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-                )
-            }
-            IconButton(onClick = onZoomIn, enabled = zoomLevel < 4f) {
-                Icon(
-                    Icons.Filled.ZoomIn,
-                    contentDescription = AppStrings.get("analysis.zoom_in", lang),
-                    tint = if (zoomLevel < 4f) MaterialTheme.colorScheme.primary
-                           else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                )
-            }
+        } else {
+            Spacer(Modifier.weight(1f))
         }
 
         Button(
