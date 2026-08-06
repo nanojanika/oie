@@ -58,7 +58,11 @@ import ee.nano.util.LocalAppLanguage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppShell(forceOieTab: Boolean = false) {
+fun AppShell(
+    forceOieTab: Boolean = false,
+    gotoDiaryMed: Boolean = false,
+    initialTargetUid: String? = null
+) {
     val oieVm:       OieViewModel         = koinViewModel()
     val forecastVm:     OieForecastViewModel = koinViewModel()
     val calendarVm:     CalendarViewModel       = koinViewModel()
@@ -113,6 +117,14 @@ fun AppShell(forceOieTab: Boolean = false) {
     var activeSectionName by rememberSaveable { mutableStateOf(initialSectionName) }
     var diarySubTabName   by rememberSaveable { mutableStateOf(initialSubTabName) }
     var showEditProfile   by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(gotoDiaryMed, initialTargetUid) {
+        if (gotoDiaryMed) {
+            activeSectionName = NavSection.DIARY.name
+            diarySubTabName = DiarySubTab.MEDICATION.name
+            syncVm.selectExclusivePerson(initialTargetUid)
+        }
+    }
 
     val activeSection = NavSection.valueOf(activeSectionName)
     val diarySubTab   = DiarySubTab.valueOf(diarySubTabName)
