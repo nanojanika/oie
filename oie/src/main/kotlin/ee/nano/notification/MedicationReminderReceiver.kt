@@ -74,10 +74,15 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
         val appLaunchPending = context.packageManager
             .getLaunchIntentForPackage(context.packageName)
+            ?.apply {
+                putExtra(EXTRA_GOTO_DIARY_MED, true)
+                putExtra(EXTRA_TARGET_UID, targetUid)
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
             ?.let { launchIntent ->
                 PendingIntent.getActivity(
-                    context, 0, launchIntent,
-                    PendingIntent.FLAG_IMMUTABLE
+                    context, entryId.toInt(), launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
             }
 
@@ -258,6 +263,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         const val EXTRA_TARGET_UID = "targetUid"
         const val EXTRA_TARGET_NAME = "targetName"
         const val EXTRA_IS_SNOOZE   = "isSnooze"
+        const val EXTRA_GOTO_DIARY_MED = "gotoDiaryMed"
         
         const val EXTRA_REMINDER_TYPE = "reminderType"
         const val EXTRA_REMINDER_TIME = "reminderTime"
