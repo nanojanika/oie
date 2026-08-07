@@ -78,7 +78,7 @@ class SyncViewModel(
         SelectedAppContext(
             activePerson = PersonTarget.Self,
             station = profileStore.getSelectedStation(),
-            dateRange = DateRange(),
+            dateRange = DateRange.of(DateUtils.daysAgo(29), DateUtils.today()),
             dateRangePreset = DateRangePreset.DAYS_30,
             useCustomRange = false,
             monitoredSymptomIds = profileStore.getMonitoredSymptomIds(),
@@ -156,10 +156,10 @@ class SyncViewModel(
     private val _showOwnData = MutableStateFlow(true)
     val showOwnData: StateFlow<Boolean> = _showOwnData
 
-    private val _sharedStartDate = MutableStateFlow<String?>(null)
+    private val _sharedStartDate = MutableStateFlow<String?>(DateUtils.daysAgo(29))
     val sharedStartDate: StateFlow<String?> = _sharedStartDate
 
-    private val _sharedEndDate = MutableStateFlow<String?>(null)
+    private val _sharedEndDate = MutableStateFlow<String?>(DateUtils.today())
     val sharedEndDate: StateFlow<String?> = _sharedEndDate
 
     fun setSharedDateRange(start: String, end: String, useCustom: Boolean = true) {

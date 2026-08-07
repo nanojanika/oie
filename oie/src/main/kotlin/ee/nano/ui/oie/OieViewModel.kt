@@ -170,6 +170,7 @@ class OieViewModel(
     }
 
     fun selectPreset(preset: DateRangePreset) {
+        if (!_useCustomRange.value && _selectedPreset.value == preset && _uiState.value !is OieUiState.Loading) return
         _useCustomRange.value = false
         _customStartDate.value = null
         _customEndDate.value = null
@@ -179,6 +180,7 @@ class OieViewModel(
 
     fun setCustomDateRange(start: String, end: String) {
         val range = DateRange.of(start, end)
+        if (_useCustomRange.value && _customStartDate.value == range.startIso && _customEndDate.value == range.endIso) return
         _customStartDate.value = range.startIso
         _customEndDate.value   = range.endIso
         _useCustomRange.value  = true

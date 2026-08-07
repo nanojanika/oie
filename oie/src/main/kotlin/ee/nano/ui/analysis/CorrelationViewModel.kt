@@ -82,8 +82,8 @@ class CorrelationViewModel(
         loadCorrelation()
     }
 
-    private var startDate: String? = null
-    private var endDate:   String? = null
+    private var startDate: String? = DateUtils.daysAgo(29)
+    private var endDate:   String? = DateUtils.today()
 
     fun setDateRange(start: String, end: String) {
         if (startDate == start && endDate == end) return
