@@ -41,7 +41,7 @@ data class AnalysisDataUiState(
     val measurements: List<OieMeasurement> = emptyList(),
     val selectedStation: OieStation = OieStation.DEFAULT,
     val selectedIndicatorIds: Set<Int> = OieIndicator.values().map { it.id }.toSet(),
-    val startDate: String = DateUtils.daysAgo(13),
+    val startDate: String = DateUtils.daysAgo(29),
     val endDate: String = DateUtils.today(),
     val viewMode: AnalysisViewMode = AnalysisViewMode.GRAPH,
     val showSymptoms: Boolean = true,
@@ -169,9 +169,13 @@ class AnalysisDataViewModel(
 
     fun setDateRange(start: String, end: String) {
         val range = DateRange.of(start, end)
+        val newStart = range.startIso ?: start
+        val newEnd = range.endIso ?: end
+        if (newStart == _uiState.value.startDate && newEnd == _uiState.value.endDate) return
+
         _uiState.value = _uiState.value.copy(
-            startDate = range.startIso ?: start,
-            endDate = range.endIso ?: end
+            startDate = newStart,
+            endDate = newEnd
         )
         fetchData()
     }
