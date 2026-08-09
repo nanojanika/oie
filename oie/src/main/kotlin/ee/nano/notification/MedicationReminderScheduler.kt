@@ -135,6 +135,21 @@ object MedicationReminderScheduler {
         triggerAtMillis:  Long,
         personName:       String? = null
     ) {
+        val endDate = entry.endDate
+        if (endDate != null) {
+            val parts = endDate.split("-")
+            if (parts.size == 3) {
+                val endCal = Calendar.getInstance().apply {
+                    set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt(), 23, 59, 59)
+                    set(Calendar.MILLISECOND, 999)
+                }
+                if (triggerAtMillis > endCal.timeInMillis) {
+                    Log.d(TAG, "Not scheduling reminder for entry ${entry.id}: past end date $endDate")
+                    return
+                }
+            }
+        }
+
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, MedicationReminderReceiver::class.java).apply {
             putExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID,   entry.id)
