@@ -26,24 +26,37 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
+import ee.nano.domain.model.DateRange
 import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
+import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SeasonBanner(
     station: OieStation = OieStation.DEFAULT,
-    showForecastLegend: Boolean = false
+    showForecastLegend: Boolean = false,
+    lastMeasuredDate: String? = null,
+    dateRange: DateRange? = null,
+    showLegend: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
     val unit = AppStrings.get("season.unit", lang)
     val uriHandler = LocalUriHandler.current
     val isLandscape = rememberIsLandscape()
-    
+
+    val formattedLastMeasured = lastMeasuredDate?.let { date ->
+        val iso = date.take(10)
+        if (iso.length == 10) DateUtils.isoToDisplay(iso) else date
+    }
+    val periodText = oiePeriodText(dateRange, lang)
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -55,58 +68,94 @@ fun SeasonBanner(
     ) {
         val vPad  = if (isLandscape) 12.dp else 16.dp
         val hPad  = if (isLandscape) 16.dp else 20.dp
-        val emoji = if (isLandscape) 28 else 36
+        val emojiSize = if (isLandscape) 28.sp else 36.sp
 
         Column(modifier = Modifier.padding(horizontal = hPad, vertical = vPad)) {
             Row(
                 verticalAlignment     = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 12.dp else 16.dp)
             ) {
-                Text("🌸", style = MaterialTheme.typography.headlineMedium.copy(fontSize = emoji.toFloat().let { androidx.compose.ui.unit.TextUnit(it, androidx.compose.ui.unit.TextUnitType.Sp) }))
+                Text("🌸", fontSize = emojiSize)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (showLegend) {
+                        Text(
+                            text       = AppStrings.get("legend.oie.title", lang),
+                            style      = if (isLandscape) MaterialTheme.typography.titleSmall
+                                         else MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color      = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Text(
-                        text       = AppStrings.get("legend.oie.title", lang),
-                        style      = if (isLandscape) MaterialTheme.typography.titleSmall
-                                     else MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color      = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text  = "Ohuseire.ee  •  ${station.name(lang)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                        text  = if (formattedLastMeasured != null) {
+                            "${AppStrings.get("oie.source.latestMeasured", lang)} $formattedLastMeasured"
+                        } else {
+                            "Ohuseire.ee  •  ${station.name(lang)}"
+                        },
+                        style = if (!showLegend) {
+                            if (isLandscape) MaterialTheme.typography.titleSmall
+                            else MaterialTheme.typography.titleMedium
+                        } else {
+                            MaterialTheme.typography.bodySmall
+                        },
+                        fontWeight = if (!showLegend) FontWeight.Bold else FontWeight.Normal,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (!showLegend) 1.0f else 0.75f)
                     )
                 }
             }
+
+            periodText?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                )
+            }
             
-            Spacer(Modifier.height(if (isLandscape) 10.dp else 14.dp))
-            
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FlowRow(
-                    modifier              = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
-                    verticalArrangement   = Arrangement.spacedBy(8.dp)
-                ) {
-                    OieSeverityLegendItem(OieSeverity.LOW,      "${OieSeverity.LOW.label(lang)} (< 10 $unit)")
-                    OieSeverityLegendItem(OieSeverity.MODERATE, "${OieSeverity.MODERATE.label(lang)} (10–100 $unit)")
-                    OieSeverityLegendItem(OieSeverity.HIGH,     "${OieSeverity.HIGH.label(lang)} (> 100 $unit)")
-                }
+            if (showLegend) {
+                Spacer(Modifier.height(if (isLandscape) 10.dp else 14.dp))
                 
-                FlowRow(
-                    modifier              = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
-                    verticalArrangement   = Arrangement.spacedBy(8.dp)
-                ) {
-                    TrendLegendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
-                    TrendLegendItem(OieTrend.DOWN, AppStrings.get("legend.trend.down", lang))
-                    TrendLegendItem(OieTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
+                        verticalArrangement   = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OieSeverityLegendItem(OieSeverity.LOW,      "${OieSeverity.LOW.label(lang)} (< 10 $unit)")
+                        OieSeverityLegendItem(OieSeverity.MODERATE, "${OieSeverity.MODERATE.label(lang)} (10–100 $unit)")
+                        OieSeverityLegendItem(OieSeverity.HIGH,     "${OieSeverity.HIGH.label(lang)} (> 100 $unit)")
+                    }
                     
-                    if (showForecastLegend) {
-                        ForecastLineLegendItem()
+                    FlowRow(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
+                        verticalArrangement   = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TrendLegendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
+                        TrendLegendItem(OieTrend.DOWN, AppStrings.get("legend.trend.down", lang))
+                        TrendLegendItem(OieTrend.STABLE, AppStrings.get("legend.trend.stable", lang))
+                        
+                        if (showForecastLegend) {
+                            ForecastLineLegendItem()
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+private fun oiePeriodText(dateRange: DateRange?, lang: AppLanguage): String? {
+    val start = dateRange?.startIso ?: return null
+    val end = dateRange.endIso ?: return null
+    return if (start == end) {
+        AppStrings.get("oie.trends.single_period_info", lang)
+            .replace("{date}", DateUtils.isoToDisplay(start))
+    } else {
+        AppStrings.get("oie.trends.period_info", lang)
+            .replace("{start}", DateUtils.isoToDisplay(start))
+            .replace("{end}", DateUtils.isoToDisplay(end))
     }
 }
 

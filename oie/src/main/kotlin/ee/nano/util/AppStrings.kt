@@ -298,6 +298,18 @@ object AppStrings {
         "oie.symptoms"        to mapOf(AppLanguage.ET to "Sümptomid",         AppLanguage.EN to "Symptoms"),
         "oie.medications"     to mapOf(AppLanguage.ET to "💊 Ravimid",        AppLanguage.EN to "💊 Medications"),
         "oie.data_source"     to mapOf(AppLanguage.ET to "Andmed: ohuseire.ee", AppLanguage.EN to "Data: ohuseire.ee"),
+        "oie.source.latestMeasured" to mapOf(
+            AppLanguage.ET to "Viimased mõõdetud andmed:",
+            AppLanguage.EN to "Latest measured data:"
+        ),
+        "oie.trends.period_info" to mapOf(
+            AppLanguage.ET to "Kuvatakse perioodiks {start} - {end}.",
+            AppLanguage.EN to "Shown for period {start} - {end}."
+        ),
+        "oie.trends.single_period_info" to mapOf(
+            AppLanguage.ET to "Kuvatakse {date}.",
+            AppLanguage.EN to "Shown for {date}."
+        ),
         "oie.mine"            to mapOf(AppLanguage.ET to "Minu",               AppLanguage.EN to "Mine"),
 
         "loading"       to mapOf(AppLanguage.ET to "Laen andmeid…",                  AppLanguage.EN to "Loading data…"),
