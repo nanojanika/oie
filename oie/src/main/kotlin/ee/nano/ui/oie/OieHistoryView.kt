@@ -2,6 +2,7 @@ package ee.nano.ui.oie
 
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.ui.common.rememberIsActualTablet
@@ -49,7 +50,9 @@ fun OieHistoryView(
     measurements:      List<OieMeasurement>,
     markedDates:       Set<String> = emptySet(),
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
-    symptomsByDate:    Map<String, List<String>> = emptyMap()
+    symptomsByDate:    Map<String, List<String>> = emptyMap(),
+    lastMeasuredDate:  String? = null,
+    dateRange:         DateRange? = null
 ) {
     val lang = LocalAppLanguage.current
     val byDate = measurements
@@ -64,6 +67,14 @@ fun OieHistoryView(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        item {
+            SeasonBanner(
+                lastMeasuredDate = lastMeasuredDate,
+                dateRange = dateRange,
+                showLegend = false
+            )
+        }
+
         item {
             Text(
                 text  = AppStrings.get("history.daily_readings", lang),

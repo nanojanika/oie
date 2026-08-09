@@ -58,6 +58,7 @@ import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
+import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
@@ -292,14 +293,18 @@ fun OieSectionContent(
                             station           = selectedStation,
                             useCustomRange    = useCustomRange,
                             customStart       = customStartDate,
-                            customEnd         = customEndDate
+                            customEnd         = customEndDate,
+                            lastMeasuredDate  = selectedContext.lastMeasuredDate,
+                            dateRange         = selectedContext.dateRange
                         )
                     }
                     ActiveTab.HISTORY -> OieHistoryView(
                         measurements      = state.measurements,
                         markedDates       = if (showSymptoms) symptomMarkedDates else emptySet(),
                         medicationPeriods = if (showMedications) medicationPeriods else emptyList(),
-                        symptomsByDate    = if (showSymptoms) symptomsByDate else emptyMap()
+                        symptomsByDate    = if (showSymptoms) symptomsByDate else emptyMap(),
+                        lastMeasuredDate  = selectedContext.lastMeasuredDate,
+                        dateRange         = selectedContext.dateRange
                     )
                 }
             }
@@ -319,7 +324,9 @@ fun CurrentTab(
     station:           OieStation = OieStation.DEFAULT,
     useCustomRange:    Boolean = false,
     customStart:       String? = null,
-    customEnd:         String? = null
+    customEnd:         String? = null,
+    lastMeasuredDate:  String? = null,
+    dateRange:         DateRange? = null
 ) {
     LazyColumn(
         modifier            = Modifier.fillMaxSize(),
@@ -329,7 +336,9 @@ fun CurrentTab(
         item {
             SeasonBanner(
                 station = station,
-                showForecastLegend = state.measurements.any { it.isForecast }
+                showForecastLegend = state.measurements.any { it.isForecast },
+                lastMeasuredDate = lastMeasuredDate,
+                dateRange = dateRange
             )
         }
         item {
