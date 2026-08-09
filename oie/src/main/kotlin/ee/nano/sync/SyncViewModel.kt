@@ -27,6 +27,8 @@ import ee.nano.util.DateUtils
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_CHILD
+import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_DEPENDENT
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -513,8 +515,8 @@ class SyncViewModel(
             else -> {}
         }
         
-        val isChild = childMatch || profileStore.getPersonType(uid) == ee.nano.domain.repository.IUserProfileRepository.TYPE_CHILD
-        val isDep   = depMatch   || profileStore.getPersonType(uid) == ee.nano.domain.repository.IUserProfileRepository.TYPE_DEPENDENT
+        val isChild = childMatch || profileStore.getPersonType(uid) == TYPE_CHILD
+        val isDep   = depMatch   || profileStore.getPersonType(uid) == TYPE_DEPENDENT
 
         when {
             isChild -> setActivePerson(PersonTarget.LinkedChild(uid))
@@ -865,7 +867,7 @@ class SyncViewModel(
             linkedChildren.collect { children ->
                 children.forEach { 
                     profileStore.savePersonName(it.uid, it.nickname)
-                    profileStore.savePersonType(it.uid, ee.nano.domain.repository.IUserProfileRepository.TYPE_CHILD)
+                    profileStore.savePersonType(it.uid, TYPE_CHILD)
                 }
             }
         }
@@ -873,7 +875,7 @@ class SyncViewModel(
             dependents.collect { deps ->
                 deps.forEach { 
                     profileStore.savePersonName(it.id, it.nickname)
-                    profileStore.savePersonType(it.id, ee.nano.domain.repository.IUserProfileRepository.TYPE_DEPENDENT)
+                    profileStore.savePersonType(it.id, TYPE_DEPENDENT)
                 }
             }
         }
