@@ -504,27 +504,15 @@ class SyncViewModel(
     }
 
     fun selectExclusivePerson(uid: String?) {
-        if (uid == null) {
-            setActivePerson(PersonTarget.Self)
-            return
+        val target = when {
+            uid == null -> PersonTarget.Self
+            linkedChildren.value.any { it.uid == uid } || 
+                    profileStore.getPersonType(uid) == TYPE_CHILD -> PersonTarget.LinkedChild(uid)
+            dependents.value.any { it.id == uid } || 
+                    profileStore.getPersonType(uid) == TYPE_DEPENDENT -> PersonTarget.ManagedDependent(uid)
+            else -> PersonTarget.Self
         }
-
-        val childMatch = linkedChildren.value.any { it.uid == uid }
-        val depMatch   = dependents.value.any { it.id == uid }
-
-        when {
-            childMatch -> setActivePerson(PersonTarget.Self)
-            else -> {}
-        }
-        
-        val isChild = childMatch || profileStore.getPersonType(uid) == TYPE_CHILD
-        val isDep   = depMatch   || profileStore.getPersonType(uid) == TYPE_DEPENDENT
-
-        when {
-            isChild -> setActivePerson(PersonTarget.LinkedChild(uid))
-            isDep   -> setActivePerson(PersonTarget.ManagedDependent(uid))
-            else    -> setActivePerson(PersonTarget.Self)
-        }
+        setActivePerson(target)
     }
 
     fun createDependent(nickname: String, avatar: String) {
