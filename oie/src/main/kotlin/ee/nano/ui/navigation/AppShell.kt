@@ -61,7 +61,8 @@ import ee.nano.util.LocalAppLanguage
 fun AppShell(
     forceOieTab: Boolean = false,
     gotoDiaryMed: Boolean = false,
-    initialTargetUid: String? = null
+    initialTargetUid: String? = null,
+    reminderEntryId: Long = -1L
 ) {
     val oieVm:       OieViewModel         = koinViewModel()
     val forecastVm:     OieForecastViewModel = koinViewModel()
@@ -118,7 +119,7 @@ fun AppShell(
     var diarySubTabName   by rememberSaveable { mutableStateOf(initialSubTabName) }
     var showEditProfile   by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(gotoDiaryMed, initialTargetUid) {
+    LaunchedEffect(gotoDiaryMed, initialTargetUid, reminderEntryId) {
         if (gotoDiaryMed) {
             activeSectionName = NavSection.DIARY.name
             diarySubTabName = DiarySubTab.MEDICATION.name

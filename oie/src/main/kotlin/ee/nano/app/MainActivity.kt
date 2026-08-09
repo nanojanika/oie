@@ -60,10 +60,12 @@ fun AppRoot(intent: Intent? = null) {
 
     val gotoDiaryMed = intent?.getBooleanExtra(MedicationReminderReceiver.EXTRA_GOTO_DIARY_MED, false) ?: false
     val targetUid    = intent?.getStringExtra(MedicationReminderReceiver.EXTRA_TARGET_UID)
+    val entryId      = intent?.getLongExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, -1L) ?: -1L
 
     AppShell(
         forceOieTab = !setupDone,
         gotoDiaryMed   = gotoDiaryMed,
-        initialTargetUid = targetUid
+        initialTargetUid = targetUid,
+        reminderEntryId = entryId
     )
 }

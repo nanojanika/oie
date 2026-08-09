@@ -77,6 +77,14 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         return prefs.getString("person_name_$uid", null)
     }
 
+    override fun savePersonType(uid: String, type: String) {
+        prefs.edit().putString("person_type_$uid", type).apply()
+    }
+
+    override fun getPersonType(uid: String): String? {
+        return prefs.getString("person_type_$uid", null)
+    }
+
     override fun setSelectedStation(stationId: Int) {
         prefs.edit().putInt(KEY_SELECTED_STATION, stationId).apply()
     }

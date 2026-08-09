@@ -500,10 +500,26 @@ class SyncViewModel(
     }
 
     fun selectExclusivePerson(uid: String?) {
+        if (uid == null) {
+            setActivePerson(PersonTarget.Self)
+            return
+        }
+
+        val childMatch = linkedChildren.value.any { it.uid == uid }
+        val depMatch   = dependents.value.any { it.id == uid }
+
         when {
-            uid == null -> setActivePerson(PersonTarget.Self)
-            linkedChildren.value.any { it.uid == uid } -> setActivePerson(PersonTarget.LinkedChild(uid))
-            dependents.value.any { it.id == uid } -> setActivePerson(PersonTarget.ManagedDependent(uid))
+            childMatch -> setActivePerson(PersonTarget.Self)
+            else -> {}
+        }
+        
+        val isChild = childMatch || profileStore.getPersonType(uid) == ee.nano.domain.repository.IUserProfileRepository.TYPE_CHILD
+        val isDep   = depMatch   || profileStore.getPersonType(uid) == ee.nano.domain.repository.IUserProfileRepository.TYPE_DEPENDENT
+
+        when {
+            isChild -> setActivePerson(PersonTarget.LinkedChild(uid))
+            isDep   -> setActivePerson(PersonTarget.ManagedDependent(uid))
+            else    -> setActivePerson(PersonTarget.Self)
         }
     }
 
@@ -847,12 +863,18 @@ class SyncViewModel(
 
         viewModelScope.launch {
             linkedChildren.collect { children ->
-                children.forEach { profileStore.savePersonName(it.uid, it.nickname) }
+                children.forEach { 
+                    profileStore.savePersonName(it.uid, it.nickname)
+                    profileStore.savePersonType(it.uid, ee.nano.domain.repository.IUserProfileRepository.TYPE_CHILD)
+                }
             }
         }
         viewModelScope.launch {
             dependents.collect { deps ->
-                deps.forEach { profileStore.savePersonName(it.id, it.nickname) }
+                deps.forEach { 
+                    profileStore.savePersonName(it.id, it.nickname)
+                    profileStore.savePersonType(it.id, ee.nano.domain.repository.IUserProfileRepository.TYPE_DEPENDENT)
+                }
             }
         }
     }
