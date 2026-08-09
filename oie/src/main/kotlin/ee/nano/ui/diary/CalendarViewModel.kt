@@ -26,6 +26,7 @@ import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -183,6 +184,19 @@ class CalendarViewModel(
         currentMonth = cal.get(Calendar.MONTH) + 1
         loadCalendar()
         viewModelScope.launch { refreshTakenToday() }
+
+        viewModelScope.launch {
+            var lastDate = DateUtils.today()
+            while (true) {
+                delay(60_000L)
+                val today = DateUtils.today()
+                if (today != lastDate) {
+                    lastDate = today
+                    loadCalendar()
+                    refreshTakenToday()
+                }
+            }
+        }
     }
 
     fun navigateMonth(delta: Int) {
