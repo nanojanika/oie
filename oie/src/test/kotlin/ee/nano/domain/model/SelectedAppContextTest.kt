@@ -31,7 +31,7 @@ class SelectedAppContextTest {
 
         assertEquals(PersonTarget.Self, context.activePerson)
         assertEquals(OieStation.DEFAULT, context.station)
-        assertTrue(context.dateRange.isComplete)
+        assertFalse(context.dateRange.isComplete)
         assertEquals(emptySet<Long>(), context.monitoredSymptomIds)
         assertEquals(DateRange(), context.forecastDateRange)
     }

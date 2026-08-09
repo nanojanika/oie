@@ -20,4 +20,12 @@ interface IUserProfileRepository {
     fun getShowSymptoms(): Boolean
     fun setShowSymptoms(show: Boolean)
     val showSymptomsFlow: kotlinx.coroutines.flow.StateFlow<Boolean>
+
+    fun savePersonType(uid: String, type: String)
+    fun getPersonType(uid: String): String?
+
+    companion object {
+        const val TYPE_CHILD     = "child"
+        const val TYPE_DEPENDENT = "dependent"
+    }
 }

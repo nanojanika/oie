@@ -77,6 +77,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             ?.apply {
                 putExtra(EXTRA_GOTO_DIARY_MED, true)
                 putExtra(EXTRA_TARGET_UID, targetUid)
+                putExtra(EXTRA_ENTRY_ID, entryId)
                 addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
             ?.let { launchIntent ->

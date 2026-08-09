@@ -571,6 +571,10 @@ class OieForecastViewModelTest {
         override val showSymptomsFlow: StateFlow<Boolean> = _showSymptomsFlow.asStateFlow()
         override fun getShowSymptoms(): Boolean = _showSymptomsFlow.value
         override fun setShowSymptoms(show: Boolean) { _showSymptomsFlow.value = show }
+
+        private val personTypes = mutableMapOf<String, String>()
+        override fun savePersonType(uid: String, type: String) { personTypes[uid] = type }
+        override fun getPersonType(uid: String): String? = personTypes[uid]
     }
 
     private fun forecastSnapshot(
