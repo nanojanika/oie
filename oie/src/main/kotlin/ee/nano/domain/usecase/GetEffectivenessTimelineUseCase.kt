@@ -1,0 +1,104 @@
+package ee.nano.domain.usecase
+
+import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.enum.OieStation
+import ee.nano.domain.model.DailyEffectiveness
+import ee.nano.domain.model.Result
+import ee.nano.domain.repository.IDiaryRepository
+import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.domain.repository.IOieRepository
+import ee.nano.util.DateUtils
+
+class GetEffectivenessTimelineUseCase(
+    private val oieRepository:     IOieRepository,
+    private val diaryRepository:      IDiaryRepository,
+    private val medicationRepository: IMedicationRepository
+) {
+
+    suspend operator fun invoke(
+        startDate: String,
+        endDate:   String,
+        targetUid: String? = null,
+        station:   OieStation = OieStation.DEFAULT
+    ): Result<List<DailyEffectiveness>> = try {
+        val apiRange = "${DateUtils.isoToApiFormat(startDate)},${DateUtils.isoToApiFormat(endDate)}"
+
+        val oieData = oieRepository.getOieData(apiRange, station)
+        val diaryEntries = diaryRepository.getEntriesInRange(startDate, endDate, targetUid)
+        val symptomMarks = diaryRepository.getSymptomMarksInRange(startDate, endDate, targetUid)
+        val medicationLogs = medicationRepository.getMedicationTakenLogsInRange(startDate, endDate, targetUid)
+        
+        val allSymptoms = diaryRepository.getAllSymptomsOnce().associateBy { it.id }
+        val diarySymptoms = diaryRepository.getDiarySymptomsInRange(startDate, endDate, targetUid)
+        val allMedications = medicationRepository.getAllMedicationsUnfilteredOnce().associateBy { it.id }
+        val medicationEntries = medicationRepository.getMedicationEntriesInRange(startDate, endDate, targetUid).associateBy { it.id }
+
+        val oieByDate = oieData.groupBy { it.measured.take(10) }
+        val diaryByDate = diaryEntries.groupBy { it.date }
+        val marksByDate = symptomMarks.associateBy { it.date }
+        val logsByDate = medicationLogs.groupBy { it.date }
+        
+        val symptomsByEntryId = diarySymptoms.groupBy { it.diaryEntryId }
+
+        val timeline = DateUtils.generateDateSequence(startDate, endDate).map { date ->
+            val dayMeasurements = oieByDate[date] ?: emptyList()
+            val dominant = dayMeasurements.maxWithOrNull(oieComparator)
+            
+            val severity = dominant?.let { OieSeverity.fromValue(it.value) } ?: OieSeverity.NONE
+            val indicator = dominant?.let { OieIndicator.fromId(it.indicator) }
+
+            val dayDiaryEntries = diaryByDate[date] ?: emptyList()
+            val hasDiarySymptoms = dayDiaryEntries.any { it.overallSeverity > 0 }
+            val hasMark = marksByDate.containsKey(date)
+            
+            val daySymptoms = dayDiaryEntries.flatMap { entry ->
+                symptomsByEntryId[entry.id]?.mapNotNull { allSymptoms[it.symptomId]?.nameEt } ?: emptyList()
+            }.distinct()
+            
+            val dayLogs = logsByDate[date] ?: emptyList()
+            val dayMedications = dayLogs.mapNotNull { log ->
+                val entry = medicationEntries[log.medicationEntryId]
+                allMedications[entry?.medicationId]?.name
+            }.distinct()
+            
+            DailyEffectiveness(
+                date = date,
+                dominantOie = indicator,
+                oieSeverity = severity,
+                hasSymptoms = hasDiarySymptoms || hasMark || daySymptoms.isNotEmpty(),
+                symptoms = daySymptoms,
+                takenMedication = dayLogs.isNotEmpty(),
+                medications = dayMedications
+            )
+        }.toList()
+
+        Result.Success(timeline)
+    } catch (e: Exception) {
+        Result.Error("Failed to fetch effectiveness timeline", e)
+    }
+
+    private val oieComparator = Comparator<ee.nano.domain.model.OieMeasurement> { p1, p2 ->
+        val v1 = p1.value.toFloatOrNull() ?: 0f
+        val v2 = p2.value.toFloatOrNull() ?: 0f
+        
+        if (v1 != v2) return@Comparator v1.compareTo(v2)
+        
+        val i1 = OieIndicator.fromId(p1.indicator)
+        val i2 = OieIndicator.fromId(p2.indicator)
+        
+        val pr1 = indicatorToPriority(i1)
+        val pr2 = indicatorToPriority(i2)
+        
+        if (pr1 != pr2) return@Comparator pr1.compareTo(pr2)
+        
+        p1.indicator.compareTo(p2.indicator)
+    }
+
+    private fun indicatorToPriority(indicator: OieIndicator?): Int = when (indicator) {
+        OieIndicator.BIRCH, OieIndicator.ALDER, OieIndicator.HAZEL, OieIndicator.JUNIPER -> 3
+        OieIndicator.GRASS -> 2
+        OieIndicator.MUGWORT, OieIndicator.GOOSEFOOT -> 1
+        else -> 0
+    }
+}
