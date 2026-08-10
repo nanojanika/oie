@@ -2,33 +2,19 @@ package ee.nano.sync
 
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
-import ee.nano.domain.model.SymptomRecord
-import ee.nano.data.remote.DiaryEntryWithDetails
-import ee.nano.domain.model.AllergenEntry
-import ee.nano.domain.model.DateRange
-import ee.nano.domain.model.DependentPerson
-import ee.nano.domain.model.DiaryEntry
-import ee.nano.domain.model.DiarySymptom
-import ee.nano.domain.model.LinkedChild
-import ee.nano.domain.model.LinkedParent
-import ee.nano.domain.model.MedicationEntry
-import ee.nano.domain.model.MedicationRecord
-import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.PersonTarget
-import ee.nano.domain.model.QuickMark
-import ee.nano.domain.model.SelectedAppContext
-import ee.nano.domain.model.SymptomMark
-import ee.nano.domain.model.UserProfile
+import ee.nano.domain.model.*
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.DateRangePreset
+import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_CHILD
+import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_DEPENDENT
 import ee.nano.notification.ReminderSyncManager
 import ee.nano.util.DateUtils
 
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_CHILD
-import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_DEPENDENT
+import ee.nano.data.remote.DiaryEntryWithDetails
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -44,11 +30,14 @@ import kotlinx.coroutines.launch
 class SyncViewModel(
     private val profileStore: UserProfileStore,
     private val dao:          DiaryDao,
+    private val contextRepo:  ISelectedContextRepository,
     private val application:  Application
 ) : ViewModel() {
 
     private val _profile = MutableStateFlow(profileStore.get())
     val profile: StateFlow<UserProfile> = _profile
+    
+    val selectedContext: StateFlow<SelectedAppContext> = contextRepo.selectedContext
 
     val syncService: SyncService = SyncService(
         context      = application,
@@ -77,19 +66,6 @@ class SyncViewModel(
 
     private val _authSignOutRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val authSignOutRequest: SharedFlow<Unit> = _authSignOutRequest
-
-    private val _selectedContext = MutableStateFlow(
-        SelectedAppContext(
-            activePerson = PersonTarget.Self,
-            station = profileStore.getSelectedStation(),
-            dateRange = DateRange.of(DateUtils.daysAgo(29), DateUtils.today()),
-            dateRangePreset = DateRangePreset.DAYS_30,
-            useCustomRange = false,
-            monitoredSymptomIds = profileStore.getMonitoredSymptomIds(),
-            forecastDateRange = DateRange.of(DateUtils.today(), DateUtils.daysAhead(FORECAST_HORIZON_DAYS - 1))
-        )
-    )
-    val selectedContext: StateFlow<SelectedAppContext> = _selectedContext.asStateFlow()
 
     val isFirebaseAvailable:  StateFlow<Boolean>                        = syncService.isAvailable
     val currentUid:           StateFlow<String?>                        = syncService.currentUid
@@ -172,25 +148,25 @@ class SyncViewModel(
         val normalizedEnd = range.endIso ?: end
         _sharedStartDate.value = normalizedStart
         _sharedEndDate.value   = normalizedEnd
-        _selectedContext.value = _selectedContext.value.copy(
+        contextRepo.updateContext(selectedContext.value.copy(
             dateRange = range,
             useCustomRange = useCustom
-        )
+        ))
     }
 
     fun setDateRangePreset(preset: DateRangePreset) {
         val newRange = DateRange.of(DateUtils.daysAgo(preset.days - 1), DateUtils.today())
         _sharedStartDate.value = newRange.startIso
         _sharedEndDate.value   = newRange.endIso
-        _selectedContext.value = _selectedContext.value.copy(
+        contextRepo.updateContext(selectedContext.value.copy(
             dateRangePreset = preset,
             useCustomRange = false,
             dateRange = newRange
-        )
+        ))
     }
 
     fun setForecastDateRange(start: String, end: String) {
-        val minDate = _selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()
+        val minDate = selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()
         val safeStart = if (start < minDate) minDate else start
         val maxEnd = DateUtils.addDays(safeStart, FORECAST_HORIZON_DAYS - 1)
         val safeEnd = when {
@@ -198,9 +174,9 @@ class SyncViewModel(
             end > maxEnd -> maxEnd
             else -> end
         }
-        _selectedContext.value = _selectedContext.value.copy(
+        contextRepo.updateContext(selectedContext.value.copy(
             forecastDateRange = DateRange.of(safeStart, safeEnd)
-        )
+        ))
     }
 
     val allSymptoms: StateFlow<List<SymptomRecord>> = dao.getAllSymptoms()
@@ -222,14 +198,14 @@ class SyncViewModel(
         val next = if (id in current) current - id else current + id
         _monitoredSymptomIds.value = next
         profileStore.setMonitoredSymptomIds(next)
-        _selectedContext.value = _selectedContext.value.copy(monitoredSymptomIds = next)
+        contextRepo.updateContext(selectedContext.value.copy(monitoredSymptomIds = next))
         forecastMarkOverlayRange?.let { (start, end) -> loadForecastMarkOverlays(start, end) }
     }
 
     fun clearMonitoredSymptoms() {
         _monitoredSymptomIds.value = emptySet()
         profileStore.setMonitoredSymptomIds(emptySet())
-        _selectedContext.value = _selectedContext.value.copy(monitoredSymptomIds = emptySet())
+        contextRepo.updateContext(selectedContext.value.copy(monitoredSymptomIds = emptySet()))
         forecastMarkOverlayRange?.let { (start, end) -> loadForecastMarkOverlays(start, end) }
     }
 
@@ -249,7 +225,7 @@ class SyncViewModel(
         viewModelScope.launch {
             try {
                 val symptomIds = _monitoredSymptomIds.value
-                val activePerson = _selectedContext.value.activePerson
+                val activePerson = selectedContext.value.activePerson
                 
                 val trendDates: Set<String>
                 val mergedIcons: Map<String, List<String>>
@@ -428,15 +404,15 @@ class SyncViewModel(
 
     fun setLastMeasuredDate(
         date: String?,
-        station: OieStation = _selectedContext.value.station
+        station: OieStation = selectedContext.value.station
     ): Boolean {
-        if (_selectedContext.value.station != station) return false
-        if (_selectedContext.value.lastMeasuredDate == date) return true
-        _selectedContext.value = _selectedContext.value.copy(lastMeasuredDate = date)
+        if (selectedContext.value.station != station) return false
+        if (selectedContext.value.lastMeasuredDate == date) return true
+        contextRepo.updateContext(selectedContext.value.copy(lastMeasuredDate = date))
         
         if (date != null) {
             val nextDay = DateUtils.nextDay(date)
-            val currentRange = _selectedContext.value.forecastDateRange
+            val currentRange = selectedContext.value.forecastDateRange
             
             val start = currentRange.startIso
             if (start != nextDay) {
@@ -448,16 +424,16 @@ class SyncViewModel(
     }
 
     fun setSelectedStation(station: OieStation) {
-        if (_selectedContext.value.station == station) return
+        if (selectedContext.value.station == station) return
         profileStore.setSelectedStation(station.id)
-        _selectedContext.value = _selectedContext.value.copy(
+        contextRepo.updateContext(selectedContext.value.copy(
             station = station,
             lastMeasuredDate = null
-        )
+        ))
     }
 
     fun toggleOwnData() {
-        if (_selectedContext.value.activePerson == PersonTarget.Self) {
+        if (selectedContext.value.activePerson == PersonTarget.Self) {
             _showOwnData.value = true
         } else {
             setActivePerson(PersonTarget.Self)
@@ -466,7 +442,7 @@ class SyncViewModel(
 
     fun toggleChildSelection(uid: String) {
         val target = PersonTarget.LinkedChild(uid)
-        setActivePerson(if (_selectedContext.value.activePerson == target) PersonTarget.Self else target)
+        setActivePerson(if (selectedContext.value.activePerson == target) PersonTarget.Self else target)
     }
 
     fun selectAllChildren() {
@@ -479,7 +455,7 @@ class SyncViewModel(
 
     fun toggleDependentSelection(id: String) {
         val target = PersonTarget.ManagedDependent(id)
-        setActivePerson(if (_selectedContext.value.activePerson == target) PersonTarget.Self else target)
+        setActivePerson(if (selectedContext.value.activePerson == target) PersonTarget.Self else target)
     }
 
     fun setActivePerson(target: PersonTarget) {
@@ -500,7 +476,7 @@ class SyncViewModel(
                 _showOwnData.value = false
             }
         }
-        _selectedContext.value = _selectedContext.value.copy(activePerson = target)
+        contextRepo.updateContext(selectedContext.value.copy(activePerson = target))
     }
 
     fun selectExclusivePerson(uid: String?) {
@@ -529,7 +505,7 @@ class SyncViewModel(
         val parentUid = syncService.currentUid.value ?: return
         syncService.deleteDependent(parentUid, id)
         _selectedDependentIds.value = _selectedDependentIds.value - id
-        if (_selectedContext.value.activePerson == PersonTarget.ManagedDependent(id)) {
+        if (selectedContext.value.activePerson == PersonTarget.ManagedDependent(id)) {
             setActivePerson(PersonTarget.Self)
         }
     }
@@ -612,7 +588,7 @@ class SyncViewModel(
 
     fun unlinkChild(uid: String) {
         syncService.unlinkChild(uid)
-        if (_selectedContext.value.activePerson == PersonTarget.LinkedChild(uid)) {
+        if (selectedContext.value.activePerson == PersonTarget.LinkedChild(uid)) {
             setActivePerson(PersonTarget.Self)
         }
     }
@@ -664,7 +640,7 @@ class SyncViewModel(
         _forecastTrendMarkedDates.value = emptySet()
         _forecastMarkIconsByDate.value = emptyMap()
         
-        _selectedContext.value = SelectedAppContext(
+        contextRepo.updateContext(SelectedAppContext(
             activePerson = PersonTarget.Self,
             station = OieStation.fromIdOrDefault(emptyProfile.selectedStation),
             dateRange = DateRange(),
@@ -672,7 +648,7 @@ class SyncViewModel(
             useCustomRange = false,
             monitoredSymptomIds = emptySet(),
             forecastDateRange = DateRange.of(DateUtils.today(), DateUtils.daysAhead(FORECAST_HORIZON_DAYS - 1))
-        )
+        ))
 
         viewModelScope.launch {
             val success = syncService.deleteAccount()

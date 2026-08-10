@@ -1,0 +1,35 @@
+package ee.nano.data.repository
+
+import ee.nano.domain.enum.DateRangePreset
+import ee.nano.domain.enum.OieStation
+import ee.nano.domain.model.DateRange
+import ee.nano.domain.model.PersonTarget
+import ee.nano.domain.model.SelectedAppContext
+import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.util.DateUtils
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+class SelectedContextRepositoryImpl(
+    private val profileStore: IUserProfileRepository
+) : ISelectedContextRepository {
+
+    private val _selectedContext = MutableStateFlow(
+        SelectedAppContext(
+            activePerson = PersonTarget.Self,
+            station = profileStore.getSelectedStation(),
+            dateRange = DateRange.of(DateUtils.daysAgo(29), DateUtils.today()),
+            dateRangePreset = DateRangePreset.DAYS_30,
+            useCustomRange = false,
+            monitoredSymptomIds = emptySet()
+        )
+    )
+
+    override val selectedContext: StateFlow<SelectedAppContext> = _selectedContext.asStateFlow()
+
+    override fun updateContext(context: SelectedAppContext) {
+        _selectedContext.value = context
+    }
+}

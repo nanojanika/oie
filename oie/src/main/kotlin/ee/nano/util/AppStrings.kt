@@ -84,6 +84,10 @@ object AppStrings {
             AppLanguage.ET to "Open-Meteo prognoos kuvab hetkel peamisi piirkondlikke allergeene: lepp, kask, kõrrelised ja puju. Neid liike kuvatakse, kuna Open-Meteo mudelil on piisavalt andmeid nende prognoosimiseks. Kõiki mõõdetud liike ei prognoosita.",
             AppLanguage.EN to "The Open-Meteo forecast currently displays primary regional allergens: alder, birch, grass, and mugwort. These are shown because the Open-Meteo model has sufficient data for their forecasts. Not all measured species have forecasts."
         ),
+
+        "timeline.error" to mapOf(AppLanguage.ET to "Viga andmete laadimisel", AppLanguage.EN to "Error loading data"),
+        "timeline.retry" to mapOf(AppLanguage.ET to "Proovi uuesti", AppLanguage.EN to "Try again"),
+        "timeline.empty" to mapOf(AppLanguage.ET to "Andmed puuduvad valitud vahemikus", AppLanguage.EN to "No data for selected range"),
         "forecast.card.updated" to mapOf(AppLanguage.ET to "Uuendatud: ", AppLanguage.EN to "Updated: "),
         "forecast.card.day" to mapOf(AppLanguage.ET to "Prognoosipäev: ", AppLanguage.EN to "Forecast day: "),
         "forecast.date.future_only" to mapOf(
