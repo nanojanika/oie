@@ -25,8 +25,9 @@ enum class OieSeverity(
             return when {
                 v <= 0f  -> NONE
                 v <= 10f -> LOW
-                v <= 30f -> MODERATE
-                v <= 100f -> HIGH
+                v <= 14f -> MODERATE
+                v <= 30f -> HIGH
+                v <= 100f -> VERY_HIGH
                 else     -> VERY_HIGH
             }
         }
