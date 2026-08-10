@@ -78,6 +78,24 @@ class AppStringsTest {
     }
 
     @Test
+    fun `timeline accessibility keys exist in both languages`() {
+        val keys = listOf(
+            "timeline.oie.none",
+            "timeline.oie.unknown",
+            "timeline.symptoms.recorded",
+            "timeline.symptoms.none",
+            "timeline.medication.taken",
+            "timeline.medication.not_taken",
+            "timeline.accessibility"
+        )
+
+        keys.forEach { key ->
+            assertNotEquals(key, AppStrings.get(key, AppLanguage.ET))
+            assertNotEquals(key, AppStrings.get(key, AppLanguage.EN))
+        }
+    }
+
+    @Test
     fun `predefined medication names are corrected and localized`() {
         assertEquals(
             "Loratadiin (Claritin)",
