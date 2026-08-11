@@ -39,4 +39,18 @@ class DateUtilsTest {
     fun `nextDay accepts full timestamps`() {
         assertEquals("2026-07-03", DateUtils.nextDay("2026-07-02 01:00:00"))
     }
+
+    @Test
+    fun `formatFullDate handles Estonian and English long dates`() {
+        val iso = "2026-08-11T14:49:51"
+        assertEquals("11. august 2026", DateUtils.formatFullDate(iso, AppLanguage.ET))
+        assertEquals("11. August 2026", DateUtils.formatFullDate(iso, AppLanguage.EN))
+    }
+
+    @Test
+    fun `formatFullDate returns original string on invalid format`() {
+        assertEquals("invalid", DateUtils.formatFullDate("invalid"))
+        assertEquals("2026-13-11", DateUtils.formatFullDate("2026-13-11"))
+        assertEquals("2026-08", DateUtils.formatFullDate("2026-08"))
+    }
 }
