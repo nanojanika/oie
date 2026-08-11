@@ -1,0 +1,219 @@
+package ee.nano.notification
+
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.ReminderType
+import ee.nano.domain.model.MedicationEntry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Calendar
+import java.util.TimeZone
+
+class MedicationReminderRegressionTest {
+
+    @Test
+    fun `initial scheduling waits for future start and DAYS cadence`() {
+        val future = entry(startDate = "2026-08-15", reminderTime = "09:30")
+        assertEquals(
+            millis("2026-08-15", 9, 30),
+            MedicationReminderScheduler.nextValidOccurrence(future, millis("2026-08-11", 12, 0))
+        )
+
+        val alternateDays = entry(startDate = "2026-08-10", interval = 2, reminderTime = "08:00")
+        assertEquals(
+            millis("2026-08-12", 8, 0),
+            MedicationReminderScheduler.nextValidOccurrence(alternateDays, millis("2026-08-11", 9, 0))
+        )
+    }
+
+    @Test
+    fun `weekly and weekday scheduling use valid recurrence dates`() {
+        val weekly = entry(startDate = "2026-08-05", type = ReminderType.WEEKLY)
+        assertEquals(
+            millis("2026-08-12", 8, 0),
+            MedicationReminderScheduler.nextValidOccurrence(weekly, millis("2026-08-06", 8, 0))
+        )
+
+        val weekdays = entry(
+            startDate = "2026-08-01",
+            type = ReminderType.WEEKDAYS,
+            weekdays = "1,3,5"
+        )
+        assertEquals(
+            millis("2026-08-12", 8, 0),
+            MedicationReminderScheduler.nextValidOccurrence(weekdays, millis("2026-08-11", 9, 0))
+        )
+    }
+
+    @Test
+    fun `empty weekday fallback advances safely and monthly skips missing day`() {
+        val emptyWeekdays = entry(startDate = "2026-08-01", type = ReminderType.WEEKDAYS, weekdays = "bad")
+        assertEquals(
+            millis("2026-08-12", 8, 0),
+            MedicationReminderScheduler.nextValidOccurrence(emptyWeekdays, millis("2026-08-11", 9, 0))
+        )
+
+        val monthly = entry(
+            startDate = "2026-01-31",
+            type = ReminderType.MONTHLY,
+            interval = 31
+        )
+        assertEquals(
+            millis("2026-05-31", 8, 0),
+            MedicationReminderScheduler.nextValidOccurrence(monthly, millis("2026-04-01", 0, 0))
+        )
+    }
+
+    @Test
+    fun `ended course has no next occurrence`() {
+        val ended = entry(startDate = "2026-08-01", endDate = "2026-08-10")
+        assertNull(MedicationReminderScheduler.nextValidOccurrence(ended, millis("2026-08-11", 0, 0)))
+    }
+
+    @Test
+    fun `DAYS cadence stays anchored across Tallinn daylight saving change`() {
+        val original = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Europe/Tallinn"))
+            val alternateDays = entry(startDate = "2026-03-28", interval = 2)
+            assertEquals(
+                millis("2026-03-30", 8, 0),
+                MedicationReminderScheduler.nextValidOccurrence(
+                    alternateDays,
+                    millis("2026-03-29", 9, 0)
+                )
+            )
+        } finally {
+            TimeZone.setDefault(original)
+        }
+    }
+
+    @Test
+    fun `validation failure and missing local row deliver payload and preserve recurrence`() {
+        assertEquals(
+            ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = true),
+            decideReminderDelivery(ReminderValidation.Unavailable, isSnooze = false, today = "2026-08-11")
+        )
+        assertEquals(
+            ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = true),
+            decideReminderDelivery(
+                ReminderValidation.Available(entry = null, takenToday = false),
+                isSnooze = false,
+                today = "2026-08-11"
+            )
+        )
+    }
+
+    @Test
+    fun `taken and invalid dates suppress while preserving or ending recurrence`() {
+        val dueEntry = entry(startDate = "2026-08-01")
+        val taken = decideReminderDelivery(
+            ReminderValidation.Available(dueEntry, takenToday = true),
+            isSnooze = false,
+            today = "2026-08-11"
+        )
+        assertFalse(taken.displayNotification)
+        assertTrue(taken.advanceRecurrence)
+
+        val offCadence = decideReminderDelivery(
+            ReminderValidation.Available(entry(startDate = "2026-08-10", interval = 2), takenToday = false),
+            isSnooze = false,
+            today = "2026-08-11"
+        )
+        assertFalse(offCadence.displayNotification)
+        assertTrue(offCadence.advanceRecurrence)
+
+        val beforeStart = decideReminderDelivery(
+            ReminderValidation.Available(entry(startDate = "2026-08-15"), takenToday = false),
+            isSnooze = false,
+            today = "2026-08-11"
+        )
+        assertFalse(beforeStart.displayNotification)
+        assertTrue(beforeStart.advanceRecurrence)
+
+        val ended = decideReminderDelivery(
+            ReminderValidation.Available(entry(startDate = "2026-08-01", endDate = "2026-08-10"), false),
+            isSnooze = false,
+            today = "2026-08-11"
+        )
+        assertFalse(ended.displayNotification)
+        assertFalse(ended.advanceRecurrence)
+
+        val completed = decideReminderDelivery(
+            ReminderValidation.Available(entry(startDate = "2026-08-01", status = MedicationStatus.COMPLETED), false),
+            isSnooze = false,
+            today = "2026-08-11"
+        )
+        assertFalse(completed.displayNotification)
+        assertFalse(completed.advanceRecurrence)
+    }
+
+    @Test
+    fun `snooze keeps existing taken behavior without advancing normal recurrence`() {
+        val untaken = decideReminderDelivery(
+            ReminderValidation.Available(entry(startDate = "2026-08-01"), false),
+            isSnooze = true,
+            today = "2026-08-11"
+        )
+        assertTrue(untaken.displayNotification)
+        assertFalse(untaken.advanceRecurrence)
+
+        val taken = decideReminderDelivery(
+            ReminderValidation.Available(entry(startDate = "2026-08-01"), true),
+            isSnooze = true,
+            today = "2026-08-11"
+        )
+        assertFalse(taken.displayNotification)
+        assertFalse(taken.advanceRecurrence)
+    }
+
+    @Test
+    fun `self child and dependent identities do not collide`() {
+        val self = MedicationReminderIdentity.id(null, 42L, MedicationReminderIdentity.Purpose.ALARM)
+        val child = MedicationReminderIdentity.id("child-uid", 42L, MedicationReminderIdentity.Purpose.ALARM)
+        val dependent = MedicationReminderIdentity.id("dependent-id", 42L, MedicationReminderIdentity.Purpose.ALARM)
+        assertNotEquals(self, child)
+        assertNotEquals(self, dependent)
+        assertNotEquals(child, dependent)
+        assertNotEquals(
+            child,
+            MedicationReminderIdentity.id("child-uid", 42L, MedicationReminderIdentity.Purpose.SNOOZE)
+        )
+        assertEquals(
+            child,
+            MedicationReminderIdentity.id("child-uid", 42L, MedicationReminderIdentity.Purpose.ALARM)
+        )
+    }
+
+    private fun entry(
+        startDate: String,
+        endDate: String? = null,
+        type: ReminderType = ReminderType.DAYS,
+        interval: Int = 1,
+        weekdays: String = "",
+        reminderTime: String = "08:00",
+        status: MedicationStatus = MedicationStatus.ACTIVE
+    ) = MedicationEntry(
+        id = 42L,
+        medicationId = 7L,
+        startDate = startDate,
+        endDate = endDate,
+        status = status,
+        reminderEnabled = true,
+        reminderType = type,
+        reminderIntervalDays = interval,
+        reminderWeekdays = weekdays,
+        reminderTime = reminderTime
+    )
+
+    private fun millis(date: String, hour: Int, minute: Int): Long {
+        val parts = date.split("-").map(String::toInt)
+        return Calendar.getInstance().apply {
+            clear()
+            set(parts[0], parts[1] - 1, parts[2], hour, minute, 0)
+        }.timeInMillis
+    }
+}
