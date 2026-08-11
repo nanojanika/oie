@@ -17,6 +17,10 @@ import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
+import androidx.compose.ui.tooling.preview.Preview
+import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieSeverity
+
 @Composable
 fun EffectivenessTimeline(
     uiState: EffectivenessTimelineUiState,
@@ -64,7 +68,10 @@ fun EffectivenessTimeline(
                             items = uiState.timeline,
                             key = { it.date }
                         ) { day ->
-                            PlaceholderTimelineColumn(day, onDayClick)
+                            TimelineColumn(
+                                dayData = day,
+                                onClick = { onDayClick(day) }
+                            )
                         }
                     }
                 }
@@ -73,29 +80,23 @@ fun EffectivenessTimeline(
     }
 }
 
+@Preview(showBackground = true)
 @Composable
-fun PlaceholderTimelineColumn(
-    day: DailyEffectiveness,
-    onClick: (DailyEffectiveness) -> Unit
-) {
-    val dayLabel = day.date.substringAfterLast('-', day.date).take(2)
-
-    Column(
-        modifier = Modifier
-            .width(60.dp)
-            .fillMaxHeight()
-            .clickable { onClick(day) },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(text = dayLabel, style = MaterialTheme.typography.labelSmall)
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .padding(4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(text = if (day.hasSymptoms) "⚠️" else "✅")
-        }
+fun EffectivenessTimelinePreview() {
+    MaterialTheme {
+        val sampleDay = DailyEffectiveness(
+            date = "2026-08-10",
+            dominantOie = OieIndicator.BIRCH,
+            oieSeverity = OieSeverity.HIGH,
+            hasSymptoms = true,
+            symptoms = listOf("sneezing"),
+            takenMedication = true,
+            medications = listOf("Cetirizine")
+        )
+        EffectivenessTimeline(
+            uiState = EffectivenessTimelineUiState.Success(listOf(sampleDay)),
+            onRetry = {},
+            onDayClick = {}
+        )
     }
 }
