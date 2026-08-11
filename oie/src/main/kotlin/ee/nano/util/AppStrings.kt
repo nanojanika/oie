@@ -593,6 +593,22 @@ object AppStrings {
         "analysis.day_count" to mapOf(AppLanguage.ET to "{count} päeva", AppLanguage.EN to "{count} days"),
         "analysis.strength" to mapOf(AppLanguage.ET to "Tugevus", AppLanguage.EN to "Strength"),
         "analysis.none" to mapOf(AppLanguage.ET to "Puudub", AppLanguage.EN to "None"),
+        "analysis.dominant_trigger_format" to mapOf(
+            AppLanguage.ET to "{label}: {value}",
+            AppLanguage.EN to "{label}: {value}"
+        ),
+        "analysis.no_symptoms_logged" to mapOf(
+            AppLanguage.ET to "Sümptomeid pole märgitud",
+            AppLanguage.EN to "No symptoms logged"
+        ),
+        "analysis.no_medication_logged" to mapOf(
+            AppLanguage.ET to "Ravimeid pole märgitud",
+            AppLanguage.EN to "No medication logged"
+        ),
+        "analysis.disclaimer" to mapOf(
+            AppLanguage.ET to "Tulemused on personaalseks jälgimiseks",
+            AppLanguage.EN to "Results are for personal tracking"
+        ),
         "analysis.symptoms_and_wellbeing" to mapOf(AppLanguage.ET to "Sümptomid ja enesetunne", AppLanguage.EN to "Symptoms and well-being"),
         "analysis.color_legend.title" to mapOf(AppLanguage.ET to "Värvide tähendus", AppLanguage.EN to "Meaning of colors"),
         "analysis.color_legend.desc"  to mapOf(

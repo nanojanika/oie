@@ -133,6 +133,20 @@ object DateUtils {
         "July", "August", "September", "October", "November", "December"
     )
 
+    fun formatFullDate(iso: String, lang: AppLanguage = AppLanguage.ET): String {
+        if (iso.length < 10) return iso
+        val datePart = iso.substring(0, 10)
+        val parts = datePart.split("-")
+        if (parts.size != 3) return iso
+        val year  = parts[0].toIntOrNull() ?: return iso
+        val month = parts[1].toIntOrNull() ?: return iso
+        val day   = parts[2].toIntOrNull() ?: return iso
+        if (month !in 1..12) return iso
+        val months = if (lang == AppLanguage.EN) englishMonths else estonianMonths
+        val monthName = months.getOrElse(month - 1) { month.toString() }
+        return "$day. $monthName $year"
+    }
+
     fun formatDisplayDate(iso: String, lang: AppLanguage = AppLanguage.ET): String {
         if (iso.length < 10) return iso
         val p = iso.split("-")
