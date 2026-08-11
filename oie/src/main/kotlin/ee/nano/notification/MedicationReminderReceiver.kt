@@ -2,6 +2,8 @@ package ee.nano.notification
 
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.sync.SyncService
@@ -31,158 +33,141 @@ class MedicationReminderReceiver : BroadcastReceiver() {
     }
 
     private fun handleAlarm(context: Context, intent: Intent) {
-        val entryId = intent.getLongExtra(EXTRA_ENTRY_ID, -1L)
-        if (entryId < 0) return
+        val payload = ReminderPayload.from(intent) ?: return
 
         val pendingResult = goAsync()
         val scope = CoroutineScope(Dispatchers.IO)
         scope.launch {
             try {
-                val db = DiaryDatabase.getInstance(context)
-                val dao = db.diaryDao()
                 val today = ee.nano.util.DateUtils.today()
+                val validation = validateLocally(context, payload, today)
+                val decision = decideReminderDelivery(validation, payload.isSnooze, today)
 
-                val entry = dao.getMedicationEntry(entryId)
-                val targetUid = entry?.targetUid
-                val takenLog = dao.getMedicationTakenLogForDate(entryId, today, targetUid)
-
-                if (takenLog != null) {
-                    Log.d(TAG, "Medication $entryId already taken today ($today), skipping notification.")
-                    if (!intent.getBooleanExtra(EXTRA_IS_SNOOZE, false)) {
-                        val triggerMs = intent.getLongExtra(EXTRA_TRIGGER_MS, System.currentTimeMillis())
-                        val medName = intent.getStringExtra(EXTRA_MED_NAME) ?: ""
-                        val targetName = intent.getStringExtra(EXTRA_TARGET_NAME)
-                        if (entry != null) {
-                            MedicationReminderScheduler.scheduleNextReminder(context, entry, medName, triggerMs, targetName)
-                        }
-                    }
-                    return@launch
-                }
-
-                if (entry != null && !entry.isActiveOnDate(today) && !intent.getBooleanExtra(EXTRA_IS_SNOOZE, false)) {
-                    Log.d(TAG, "Medication $entryId not active on $today, skipping notification.")
-                    return@launch
-                }
-
-                val lang = if (context.resources.configuration.locales[0].language == "en") AppLanguage.EN else AppLanguage.ET
-                val medName = intent.getStringExtra(EXTRA_MED_NAME) ?: AppStrings.get("notif.med_default_name", lang)
-                val notes = intent.getStringExtra(EXTRA_NOTES) ?: ""
-                val triggerMs = intent.getLongExtra(EXTRA_TRIGGER_MS, System.currentTimeMillis())
-                val targetName = intent.getStringExtra(EXTRA_TARGET_NAME)
-                val isSnooze = intent.getBooleanExtra(EXTRA_IS_SNOOZE, false)
-
-                val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                ensureChannel(notifManager, lang)
-
-                val takenIntent = Intent(context, MedicationReminderReceiver::class.java).apply {
-                    action = ACTION_TAKEN
-                    putExtra(EXTRA_ENTRY_ID, entryId)
-                    putExtra(EXTRA_TARGET_UID, targetUid)
-                }
-                val takenPending = PendingIntent.getBroadcast(
-                    context,
-                    (entryId + 10_000).toInt(),
-                    takenIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-
-                val dismissIntent = Intent(context, MedicationReminderReceiver::class.java).apply {
-                    action = ACTION_DISMISSED
-                    putExtra(EXTRA_ENTRY_ID, entryId)
-                    putExtra(EXTRA_MED_NAME, medName)
-                    putExtra(EXTRA_NOTES, notes)
-                    putExtra(EXTRA_TARGET_UID, targetUid)
-                    putExtra(EXTRA_TARGET_NAME, targetName)
-                }
-                val dismissPending = PendingIntent.getBroadcast(
-                    context,
-                    (entryId + 20_000).toInt(),
-                    dismissIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-
-                val appLaunchPending = context.packageManager
-                    .getLaunchIntentForPackage(context.packageName)
-                    ?.apply {
-                        putExtra(EXTRA_GOTO_DIARY_MED, true)
-                        putExtra(EXTRA_TARGET_UID, targetUid)
-                        putExtra(EXTRA_ENTRY_ID, entryId)
-                        addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    }
-                    ?.let { launchIntent ->
-                        PendingIntent.getActivity(
-                            context, entryId.toInt(), launchIntent,
-                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                if (decision.advanceRecurrence) {
+                    try {
+                        val validatedEntry = (validation as? ReminderValidation.Available)?.entry
+                        val schedulingEntry = validatedEntry?.copy(
+                            id = payload.entryId,
+                            targetUid = payload.targetUid,
+                            remoteId = payload.remoteId
                         )
+                            ?: payload.toMedicationEntry(today)
+                        MedicationReminderScheduler.scheduleNextReminder(
+                            context,
+                            schedulingEntry,
+                            payload.medicationName,
+                            payload.triggerMillis,
+                            payload.targetName
+                        )
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to advance reminder ${payload.entryId}: ${e.message}")
                     }
+                }
 
-                val bodyText = notes.ifBlank { ee.nano.util.AppStrings.get("notif.med_body_default", lang) }
-                val displayMedName = ee.nano.util.AppStrings.translateMedicationName(medName, lang)
-
-                val titleText = if (targetName != null) {
-                    "$targetName: $displayMedName"
+                if (decision.displayNotification) {
+                    showNotification(context, payload)
                 } else {
-                    displayMedName
-                }
-
-                val notification = androidx.core.app.NotificationCompat.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                    .setContentTitle(titleText)
-                    .setContentText(bodyText)
-                    .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(bodyText))
-                    .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
-                    .setCategory(androidx.core.app.NotificationCompat.CATEGORY_REMINDER)
-                    .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC)
-                    .setDefaults(androidx.core.app.NotificationCompat.DEFAULT_ALL)
-                    .setAutoCancel(true)
-                    .setDeleteIntent(dismissPending)
-                    .apply { if (appLaunchPending != null) setContentIntent(appLaunchPending) }
-                    .addAction(
-                        android.R.drawable.checkbox_on_background,
-                        ee.nano.util.AppStrings.get("notif.med_taken_btn", lang),
-                        takenPending
-                    )
-                    .build()
-
-                notifManager.notify(entryId.toInt(), notification)
-                Log.d(TAG, "Notification shown for entry $entryId (isSnooze=$isSnooze)")
-
-                if (!isSnooze) {
-                    val reminderTypeStr = intent.getStringExtra(EXTRA_REMINDER_TYPE)
-                    val reminderTime = intent.getStringExtra(EXTRA_REMINDER_TIME) ?: "08:00"
-                    val intervalDays = intent.getIntExtra(EXTRA_INTERVAL_DAYS, 1)
-                    val weekdays = intent.getStringExtra(EXTRA_WEEKDAYS) ?: ""
-                    val medicationId = intent.getLongExtra(EXTRA_MEDICATION_ID, -1L)
-
-                    if (reminderTypeStr != null && medicationId >= 0) {
-                        val type = ee.nano.domain.enum.ReminderType.valueOf(reminderTypeStr)
-                        val entryForNext = MedicationEntry(
-                            id = entryId,
-                            medicationId = medicationId,
-                            startDate = "",
-                            reminderEnabled = true,
-                            reminderTime = reminderTime,
-                            reminderIntervalDays = intervalDays,
-                            reminderType = type,
-                            reminderWeekdays = weekdays,
-                            targetUid = targetUid,
-                            notes = notes
-                        )
-                        MedicationReminderScheduler.scheduleNextReminder(context, entryForNext, medName, triggerMs, targetName)
-                    } else {
-                        if (entry != null) {
-                            val records = dao.getAllMedicationsUnfilteredOnce().associateBy { it.id }
-                            val name = records[entry.medicationId]?.name ?: medName
-                            MedicationReminderScheduler.scheduleNextReminder(context, entry, name, triggerMs, targetName)
-                        }
-                    }
+                    Log.d(TAG, "Suppressed reminder ${payload.entryId}; advance=${decision.advanceRecurrence}")
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "handleAlarm failed: ${e.message}")
+                Log.w(TAG, "Failed to display reminder ${payload.entryId}: ${e.message}")
             } finally {
                 pendingResult.finish()
             }
         }
+    }
+
+    private suspend fun validateLocally(
+        context: Context,
+        payload: ReminderPayload,
+        today: String
+    ): ReminderValidation = try {
+        val dao = DiaryDatabase.getInstance(context).diaryDao()
+        val localEntry = if (payload.remoteId != null) {
+            dao.getMedicationEntryByRemoteIdAndTarget(payload.remoteId, payload.targetUid)
+        } else {
+            dao.getMedicationEntry(payload.entryId)
+                ?.takeIf { sameTarget(it.targetUid, payload.targetUid) }
+        }
+        val taken = localEntry?.let {
+            dao.getMedicationTakenLogForDate(it.id, today, payload.targetUid) != null
+        } ?: false
+        ReminderValidation.Available(localEntry, taken)
+    } catch (e: Exception) {
+        Log.w(TAG, "Local validation unavailable for ${payload.entryId}; delivering payload: ${e.message}")
+        ReminderValidation.Unavailable
+    }
+
+    private fun showNotification(context: Context, payload: ReminderPayload) {
+        val lang = if (context.resources.configuration.locales[0].language == "en") AppLanguage.EN else AppLanguage.ET
+        val medName = payload.medicationName.ifBlank { AppStrings.get("notif.med_default_name", lang) }
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        ensureChannel(manager, lang)
+
+        val takenPending = PendingIntent.getBroadcast(
+            context,
+            MedicationReminderIdentity.id(payload.targetUid, payload.entryId, MedicationReminderIdentity.Purpose.TAKEN_ACTION),
+            Intent(context, MedicationReminderReceiver::class.java).apply {
+                action = ACTION_TAKEN
+                putExtra(EXTRA_ENTRY_ID, payload.entryId)
+                putExtra(EXTRA_TARGET_UID, payload.targetUid)
+                payload.remoteId?.let { putExtra(EXTRA_REMOTE_ID, it) }
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val dismissPending = PendingIntent.getBroadcast(
+            context,
+            MedicationReminderIdentity.id(payload.targetUid, payload.entryId, MedicationReminderIdentity.Purpose.DISMISS_ACTION),
+            Intent(context, MedicationReminderReceiver::class.java).apply {
+                action = ACTION_DISMISSED
+                putExtra(EXTRA_ENTRY_ID, payload.entryId)
+                putExtra(EXTRA_MED_NAME, medName)
+                putExtra(EXTRA_NOTES, payload.notes)
+                putExtra(EXTRA_TARGET_UID, payload.targetUid)
+                putExtra(EXTRA_TARGET_NAME, payload.targetName)
+                payload.remoteId?.let { putExtra(EXTRA_REMOTE_ID, it) }
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val appLaunchPending = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?.apply {
+                putExtra(EXTRA_GOTO_DIARY_MED, true)
+                putExtra(EXTRA_TARGET_UID, payload.targetUid)
+                putExtra(EXTRA_ENTRY_ID, payload.entryId)
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            ?.let {
+                PendingIntent.getActivity(
+                    context,
+                    MedicationReminderIdentity.id(payload.targetUid, payload.entryId, MedicationReminderIdentity.Purpose.CONTENT_ACTION),
+                    it,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
+
+        val body = payload.notes.ifBlank { AppStrings.get("notif.med_body_default", lang) }
+        val displayName = AppStrings.translateMedicationName(medName, lang)
+        val title = payload.targetName?.let { "$it: $displayName" } ?: displayName
+        val notification = androidx.core.app.NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
+            .setCategory(androidx.core.app.NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC)
+            .setDefaults(androidx.core.app.NotificationCompat.DEFAULT_ALL)
+            .setAutoCancel(true)
+            .setDeleteIntent(dismissPending)
+            .apply { if (appLaunchPending != null) setContentIntent(appLaunchPending) }
+            .addAction(android.R.drawable.checkbox_on_background, AppStrings.get("notif.med_taken_btn", lang), takenPending)
+            .build()
+
+        manager.notify(
+            MedicationReminderIdentity.id(payload.targetUid, payload.entryId, MedicationReminderIdentity.Purpose.NOTIFICATION),
+            notification
+        )
+        Log.d(TAG, "Notification shown for entry ${payload.entryId} (isSnooze=${payload.isSnooze})")
     }
 
     private fun handleDismissed(context: Context, intent: Intent) {
@@ -193,18 +178,35 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         val targetName = intent.getStringExtra(EXTRA_TARGET_NAME)
         if (entryId < 0) return
 
-        MedicationReminderScheduler.snoozeReminder(context, entryId, medName, notes, targetUid, targetName, minutes = 20)
+        val remoteId = intent.takeIf { it.hasExtra(EXTRA_REMOTE_ID) }
+            ?.getLongExtra(EXTRA_REMOTE_ID, -1L)
+            ?.takeIf { it >= 0L }
+        MedicationReminderScheduler.snoozeReminder(
+            context,
+            entryId,
+            medName,
+            notes,
+            targetUid,
+            targetName,
+            remoteId,
+            minutes = 20
+        )
     }
 
     private fun handleTaken(context: Context, intent: Intent) {
         val entryId   = intent.getLongExtra(EXTRA_ENTRY_ID, -1L)
         val targetUid = intent.getStringExtra(EXTRA_TARGET_UID)
+        val remoteId = intent.takeIf { it.hasExtra(EXTRA_REMOTE_ID) }
+            ?.getLongExtra(EXTRA_REMOTE_ID, -1L)
+            ?.takeIf { it >= 0L }
         if (entryId < 0) return
 
         val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        notifManager.cancel(entryId.toInt())
+        notifManager.cancel(
+            MedicationReminderIdentity.id(targetUid, entryId, MedicationReminderIdentity.Purpose.NOTIFICATION)
+        )
 
-        MedicationReminderScheduler.cancelReminder(context, entryId)
+        MedicationReminderScheduler.cancelSnoozeReminder(context, entryId, targetUid)
 
         val scope = CoroutineScope(Dispatchers.IO)
         scope.launch {
@@ -219,19 +221,29 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                     )
                 }
 
-                val entry = dao.getMedicationEntry(entryId)
-                val targetUid = entry?.targetUid
-                val existing = dao.getMedicationTakenLogForDate(entryId, today, targetUid)
-                var logId = existing?.id ?: 0L
-                if (existing == null) {
-                    val log = MedicationTakenLog(medicationEntryId = entryId, date = today, takenByUid = targetUid)
+                val trustedEntry = if (remoteId != null) {
+                    dao.getMedicationEntryByRemoteIdAndTarget(remoteId, targetUid)
+                } else {
+                    dao.getMedicationEntry(entryId)
+                        ?.takeIf { sameTarget(it.targetUid, targetUid) }
+                }
+                val existing = trustedEntry?.let {
+                    dao.getMedicationTakenLogForDate(it.id, today, targetUid)
+                }
+                var logId = existing?.id ?: System.currentTimeMillis()
+                if (existing == null && trustedEntry != null) {
+                    val log = MedicationTakenLog(
+                        medicationEntryId = trustedEntry.id,
+                        date = today,
+                        takenByUid = targetUid
+                    )
                     logId = dao.insertMedicationTakenLog(log)
-                    Log.d(TAG, "Marked entry $entryId as taken for $today (local)")
+                    Log.d(TAG, "Marked entry ${trustedEntry.id} as taken for $today (local)")
                 }
 
-                if (entry != null && entry.startDate == entry.endDate) {
-                    dao.updateMedicationStatus(entryId, ee.nano.domain.enum.MedicationStatus.COMPLETED)
-                    Log.d(TAG, "Single-day medication $entryId marked as COMPLETED")
+                if (trustedEntry != null && trustedEntry.startDate == trustedEntry.endDate) {
+                    dao.updateMedicationStatus(trustedEntry.id, ee.nano.domain.enum.MedicationStatus.COMPLETED)
+                    Log.d(TAG, "Single-day medication ${trustedEntry.id} marked as COMPLETED")
                 }
 
                 try {
@@ -241,7 +253,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                     if (currentUid != null) {
                         val log = MedicationTakenLog(
                             id                = logId,
-                            medicationEntryId = entryId,
+                            medicationEntryId = remoteId ?: entryId,
                             date              = today,
                             takenByUid        = currentUid
                         )
@@ -297,5 +309,109 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         const val EXTRA_INTERVAL_DAYS = "intervalDays"
         const val EXTRA_WEEKDAYS      = "weekdays"
         const val EXTRA_MEDICATION_ID = "medicationId"
+        const val EXTRA_START_DATE    = "startDate"
+        const val EXTRA_END_DATE      = "endDate"
+        const val EXTRA_REMOTE_ID     = "remoteId"
+    }
+}
+
+internal sealed interface ReminderValidation {
+    data object Unavailable : ReminderValidation
+    data class Available(val entry: MedicationEntry?, val takenToday: Boolean) : ReminderValidation
+}
+
+internal data class ReminderDeliveryDecision(
+    val displayNotification: Boolean,
+    val advanceRecurrence: Boolean
+)
+
+internal fun decideReminderDelivery(
+    validation: ReminderValidation,
+    isSnooze: Boolean,
+    today: String
+): ReminderDeliveryDecision {
+    if (validation is ReminderValidation.Unavailable) {
+        return ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = !isSnooze)
+    }
+    validation as ReminderValidation.Available
+    if (validation.takenToday) {
+        return ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = !isSnooze)
+    }
+    if (isSnooze) return ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = false)
+
+    val entry = validation.entry
+        ?: return ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = true)
+    if (entry.status == MedicationStatus.COMPLETED) {
+        return ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = false)
+    }
+    if (!MedicationReminderScheduler.isValidOccurrenceDate(entry, today)) {
+        val courseEnded = entry.endDate?.let { today > it } == true
+        return ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = !courseEnded)
+    }
+    return ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = true)
+}
+
+private fun sameTarget(first: String?, second: String?): Boolean =
+    first.orEmpty() == second.orEmpty()
+
+private data class ReminderPayload(
+    val entryId: Long,
+    val medicationId: Long,
+    val medicationName: String,
+    val notes: String,
+    val triggerMillis: Long,
+    val targetUid: String?,
+    val targetName: String?,
+    val isSnooze: Boolean,
+    val reminderType: ReminderType,
+    val reminderTime: String,
+    val intervalDays: Int,
+    val weekdays: String,
+    val startDate: String?,
+    val endDate: String?,
+    val remoteId: Long?
+) {
+    fun toMedicationEntry(fallbackStartDate: String) = MedicationEntry(
+        id = entryId,
+        medicationId = medicationId,
+        startDate = startDate?.takeIf { it.isNotBlank() } ?: fallbackStartDate,
+        endDate = endDate,
+        reminderEnabled = true,
+        reminderTime = reminderTime,
+        reminderIntervalDays = intervalDays,
+        reminderType = reminderType,
+        reminderWeekdays = weekdays,
+        targetUid = targetUid,
+        notes = notes,
+        remoteId = remoteId
+    )
+
+    companion object {
+        fun from(intent: Intent): ReminderPayload? {
+            val entryId = intent.getLongExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, -1L)
+            if (entryId < 0) return null
+            val reminderType = intent.getStringExtra(MedicationReminderReceiver.EXTRA_REMINDER_TYPE)
+                ?.let { runCatching { ReminderType.valueOf(it) }.getOrNull() }
+                ?: ReminderType.DAYS
+            return ReminderPayload(
+                entryId = entryId,
+                medicationId = intent.getLongExtra(MedicationReminderReceiver.EXTRA_MEDICATION_ID, -1L),
+                medicationName = intent.getStringExtra(MedicationReminderReceiver.EXTRA_MED_NAME).orEmpty(),
+                notes = intent.getStringExtra(MedicationReminderReceiver.EXTRA_NOTES).orEmpty(),
+                triggerMillis = intent.getLongExtra(MedicationReminderReceiver.EXTRA_TRIGGER_MS, System.currentTimeMillis()),
+                targetUid = intent.getStringExtra(MedicationReminderReceiver.EXTRA_TARGET_UID),
+                targetName = intent.getStringExtra(MedicationReminderReceiver.EXTRA_TARGET_NAME),
+                isSnooze = intent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_SNOOZE, false),
+                reminderType = reminderType,
+                reminderTime = intent.getStringExtra(MedicationReminderReceiver.EXTRA_REMINDER_TIME) ?: "08:00",
+                intervalDays = intent.getIntExtra(MedicationReminderReceiver.EXTRA_INTERVAL_DAYS, 1),
+                weekdays = intent.getStringExtra(MedicationReminderReceiver.EXTRA_WEEKDAYS).orEmpty(),
+                startDate = intent.getStringExtra(MedicationReminderReceiver.EXTRA_START_DATE),
+                endDate = intent.getStringExtra(MedicationReminderReceiver.EXTRA_END_DATE),
+                remoteId = intent.takeIf { it.hasExtra(MedicationReminderReceiver.EXTRA_REMOTE_ID) }
+                    ?.getLongExtra(MedicationReminderReceiver.EXTRA_REMOTE_ID, -1L)
+                    ?.takeIf { it >= 0L }
+            )
+        }
     }
 }
