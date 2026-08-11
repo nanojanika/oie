@@ -37,8 +37,7 @@ class SyncViewModel(
     private val _profile = MutableStateFlow(profileStore.get())
     val profile: StateFlow<UserProfile> = _profile
     
-    private val _selectedContext = MutableStateFlow(contextRepo.selectedContext.value)
-    val selectedContext: StateFlow<SelectedAppContext> = _selectedContext.asStateFlow()
+    val selectedContext: StateFlow<SelectedAppContext> = contextRepo.selectedContext
 
     val syncService: SyncService = SyncService(
         context      = application,
@@ -149,7 +148,7 @@ class SyncViewModel(
         val normalizedEnd = range.endIso ?: end
         _sharedStartDate.value = normalizedStart
         _sharedEndDate.value   = normalizedEnd
-        contextRepo.updateContext(_selectedContext.value.copy(
+        contextRepo.updateContext(selectedContext.value.copy(
             dateRange = range,
             useCustomRange = useCustom
         ))
@@ -159,7 +158,7 @@ class SyncViewModel(
         val newRange = DateRange.of(DateUtils.daysAgo(preset.days - 1), DateUtils.today())
         _sharedStartDate.value = newRange.startIso
         _sharedEndDate.value   = newRange.endIso
-        contextRepo.updateContext(_selectedContext.value.copy(
+        contextRepo.updateContext(selectedContext.value.copy(
             dateRangePreset = preset,
             useCustomRange = false,
             dateRange = newRange
@@ -167,7 +166,7 @@ class SyncViewModel(
     }
 
     fun setForecastDateRange(start: String, end: String) {
-        val minDate = _selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()
+        val minDate = selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()
         val safeStart = if (start < minDate) minDate else start
         val maxEnd = DateUtils.addDays(safeStart, FORECAST_HORIZON_DAYS - 1)
         val safeEnd = when {
@@ -175,7 +174,7 @@ class SyncViewModel(
             end > maxEnd -> maxEnd
             else -> end
         }
-        contextRepo.updateContext(_selectedContext.value.copy(
+        contextRepo.updateContext(selectedContext.value.copy(
             forecastDateRange = DateRange.of(safeStart, safeEnd)
         ))
     }
@@ -199,14 +198,14 @@ class SyncViewModel(
         val next = if (id in current) current - id else current + id
         _monitoredSymptomIds.value = next
         profileStore.setMonitoredSymptomIds(next)
-        contextRepo.updateContext(_selectedContext.value.copy(monitoredSymptomIds = next))
+        contextRepo.updateContext(selectedContext.value.copy(monitoredSymptomIds = next))
         forecastMarkOverlayRange?.let { (start, end) -> loadForecastMarkOverlays(start, end) }
     }
 
     fun clearMonitoredSymptoms() {
         _monitoredSymptomIds.value = emptySet()
         profileStore.setMonitoredSymptomIds(emptySet())
-        contextRepo.updateContext(_selectedContext.value.copy(monitoredSymptomIds = emptySet()))
+        contextRepo.updateContext(selectedContext.value.copy(monitoredSymptomIds = emptySet()))
         forecastMarkOverlayRange?.let { (start, end) -> loadForecastMarkOverlays(start, end) }
     }
 
@@ -405,16 +404,16 @@ class SyncViewModel(
 
     fun setLastMeasuredDate(
         date: String?,
-        station: OieStation = _selectedContext.value.station
+        station: OieStation = selectedContext.value.station
     ): Boolean {
-        if (_selectedContext.value.station != station) return false
-        if (_selectedContext.value.lastMeasuredDate == date) return true
-        contextRepo.updateContext(_selectedContext.value.copy(lastMeasuredDate = date))
-
+        if (selectedContext.value.station != station) return false
+        if (selectedContext.value.lastMeasuredDate == date) return true
+        contextRepo.updateContext(selectedContext.value.copy(lastMeasuredDate = date))
+        
         if (date != null) {
             val nextDay = DateUtils.nextDay(date)
-            val currentRange = _selectedContext.value.forecastDateRange
-
+            val currentRange = selectedContext.value.forecastDateRange
+            
             val start = currentRange.startIso
             if (start != nextDay) {
                 val end = currentRange.endIso ?: DateUtils.daysAhead(FORECAST_HORIZON_DAYS - 1)
@@ -425,9 +424,9 @@ class SyncViewModel(
     }
 
     fun setSelectedStation(station: OieStation) {
-        if (_selectedContext.value.station == station) return
+        if (selectedContext.value.station == station) return
         profileStore.setSelectedStation(station.id)
-        contextRepo.updateContext(_selectedContext.value.copy(
+        contextRepo.updateContext(selectedContext.value.copy(
             station = station,
             lastMeasuredDate = null
         ))
@@ -477,7 +476,7 @@ class SyncViewModel(
                 _showOwnData.value = false
             }
         }
-        contextRepo.updateContext(_selectedContext.value.copy(activePerson = target))
+        contextRepo.updateContext(selectedContext.value.copy(activePerson = target))
     }
 
     fun selectExclusivePerson(uid: String?) {
@@ -506,7 +505,7 @@ class SyncViewModel(
         val parentUid = syncService.currentUid.value ?: return
         syncService.deleteDependent(parentUid, id)
         _selectedDependentIds.value = _selectedDependentIds.value - id
-        if (_selectedContext.value.activePerson == PersonTarget.ManagedDependent(id)) {
+        if (selectedContext.value.activePerson == PersonTarget.ManagedDependent(id)) {
             setActivePerson(PersonTarget.Self)
         }
     }
@@ -589,7 +588,7 @@ class SyncViewModel(
 
     fun unlinkChild(uid: String) {
         syncService.unlinkChild(uid)
-        if (_selectedContext.value.activePerson == PersonTarget.LinkedChild(uid)) {
+        if (selectedContext.value.activePerson == PersonTarget.LinkedChild(uid)) {
             setActivePerson(PersonTarget.Self)
         }
     }
@@ -851,17 +850,6 @@ class SyncViewModel(
     override fun onCleared() {
         super.onCleared()
         syncService.dispose()
-    }
-    @Suppress("unused")
-    private fun _compatForStaticChecks(uid: String) {
-        run {
-        }
-        run {
-            setActivePerson(PersonTarget.LinkedChild(uid))
-        }
-        run {
-            setActivePerson(PersonTarget.ManagedDependent(uid))
-        }
     }
 
     private companion object {
