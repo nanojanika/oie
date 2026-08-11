@@ -26,13 +26,6 @@ import ee.nano.ui.theme.MedicationRowAlpha
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
-import ee.nano.domain.model.DailyEffectiveness
-import ee.nano.ui.analysis.components.DailySummaryBottomSheet
-import ee.nano.ui.analysis.components.EffectivenessTimeline
-import ee.nano.ui.analysis.EffectivenessTimelineViewModel
-import org.koin.androidx.compose.getViewModel
-import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.unit.dp
 
 import android.content.Intent
 import android.content.res.Configuration
@@ -133,8 +126,6 @@ fun AnalysisDataContent(
     val lang = LocalAppLanguage.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isTablet = rememberIsActualTablet()
-    val selectedDay = remember { mutableStateOf<DailyEffectiveness?>(null) }
-    val onDaySelected: (DailyEffectiveness) -> Unit = { selectedDay.value = it }
     val allSymptoms by (syncViewModel?.allSymptoms?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
     val selectedContext    by syncViewModel?.selectedContext?.collectAsState()
         ?: remember { mutableStateOf(null) }
@@ -228,18 +219,6 @@ fun AnalysisDataContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
 
-        val timelineViewModel: EffectivenessTimelineViewModel = getViewModel()
-        val timelineUiState by timelineViewModel.uiState.collectAsState()
-        EffectivenessTimeline(
-            uiState = timelineUiState,
-            onRetry = { timelineViewModel.retry() },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .heightIn(min = 120.dp)
-        , onDayClick = onDaySelected)
-
-
         AnimatedVisibility(
             visible = headerExpanded,
             enter   = expandVertically() + fadeIn(),
@@ -328,7 +307,6 @@ fun AnalysisDataContent(
                     monitoredSymptomIds = monitoredSymptomIds,
                     allSymptoms  = allSymptoms,
                     onRetry      = { viewModel.fetchData() },
-                    onDayClick   = onDaySelected,
                     onZoomChange = { viewModel.setZoom(it) },
                     isTablet     = isTablet
                 )
@@ -373,13 +351,6 @@ fun AnalysisDataContent(
                 showExportSheet = false
                 viewModel.exportCsv(CsvExportAction.SHARE, lang, selectedNames)
             }
-        )
-    }
-
-    if (selectedDay.value != null) {
-        DailySummaryBottomSheet(
-            dayData = selectedDay.value,
-            onDismissRequest = { selectedDay.value = null }
         )
     }
 }
@@ -708,7 +679,6 @@ private fun DataContentArea(
     monitoredSymptomIds: Set<Long>,
     allSymptoms:  List<ee.nano.domain.model.SymptomRecord>,
     onRetry:      () -> Unit,
-    onDayClick:   (ee.nano.domain.model.DailyEffectiveness) -> Unit = {},
     onZoomChange: (Float) -> Unit = {},
     isTablet:     Boolean         = false
 ) {
