@@ -27,10 +27,19 @@ import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 
+import ee.nano.domain.model.DailyEffectiveness
+import ee.nano.ui.analysis.components.DailySummaryBottomSheet
+import ee.nano.ui.analysis.components.EffectivenessTimeline
+import ee.nano.ui.analysis.EffectivenessTimelineViewModel
+import org.koin.androidx.compose.koinViewModel
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.unit.dp
+
 import android.content.Intent
 import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -126,6 +135,8 @@ fun AnalysisDataContent(
     val lang = LocalAppLanguage.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isTablet = rememberIsActualTablet()
+    val selectedDay = remember { mutableStateOf<DailyEffectiveness?>(null) }
+    val onDaySelected: (DailyEffectiveness) -> Unit = { selectedDay.value = it }
     val allSymptoms by (syncViewModel?.allSymptoms?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
     val selectedContext    by syncViewModel?.selectedContext?.collectAsState()
         ?: remember { mutableStateOf(null) }
@@ -219,6 +230,19 @@ fun AnalysisDataContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
 
+        val timelineViewModel: EffectivenessTimelineViewModel = koinViewModel()
+        val timelineUiState by timelineViewModel.uiState.collectAsState()
+        EffectivenessTimeline(
+            uiState = timelineUiState,
+            onRetry = { timelineViewModel.retry() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .heightIn(min = 120.dp),
+            onDayClick = onDaySelected
+        )
+
+
         AnimatedVisibility(
             visible = headerExpanded,
             enter   = expandVertically() + fadeIn(),
@@ -307,6 +331,7 @@ fun AnalysisDataContent(
                     monitoredSymptomIds = monitoredSymptomIds,
                     allSymptoms  = allSymptoms,
                     onRetry      = { viewModel.fetchData() },
+                    onDayClick   = onDaySelected,
                     onZoomChange = { viewModel.setZoom(it) },
                     isTablet     = isTablet
                 )
@@ -351,6 +376,13 @@ fun AnalysisDataContent(
                 showExportSheet = false
                 viewModel.exportCsv(CsvExportAction.SHARE, lang, selectedNames)
             }
+        )
+    }
+
+    if (selectedDay.value != null) {
+        DailySummaryBottomSheet(
+            dayData = selectedDay.value,
+            onDismissRequest = { selectedDay.value = null }
         )
     }
 }
@@ -679,6 +711,7 @@ private fun DataContentArea(
     monitoredSymptomIds: Set<Long>,
     allSymptoms:  List<ee.nano.domain.model.SymptomRecord>,
     onRetry:      () -> Unit,
+    onDayClick:   (ee.nano.domain.model.DailyEffectiveness) -> Unit = {},
     onZoomChange: (Float) -> Unit = {},
     isTablet:     Boolean         = false
 ) {
@@ -778,6 +811,7 @@ private fun DataContentArea(
                     uiState = uiState,
                     monitoredSymptomIds = monitoredSymptomIds,
                     allSymptoms = allSymptoms,
+                    onDayClick = onDayClick,
                     isTablet = isTablet
                 )
             }
@@ -847,6 +881,7 @@ private fun AnalysisDataTable(
     uiState: AnalysisDataUiState,
     monitoredSymptomIds: Set<Long>,
     allSymptoms: List<ee.nano.domain.model.SymptomRecord>,
+    onDayClick: (DailyEffectiveness) -> Unit = {},
     isTablet: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
@@ -1037,7 +1072,25 @@ private fun AnalysisDataTable(
                 modifier          = Modifier
                     .fillMaxWidth()
                     .heightIn(min = rowMinHeight)
-                    .background(rowBg),
+                    .background(rowBg)
+                    .clickable {
+                        val hasSym = uiState.showSymptoms && (date in uiState.symptomMarkedDates || uiState.symptomIdsByDate[date]?.isNotEmpty() == true)
+                        val hasMed = uiState.showMedications && uiState.medicationPeriods.any { it.isActiveOnDate(date) }
+                        
+                        val dominant = uiState.measurements
+                            .filter { it.measured.take(10) == date }
+                            .maxByOrNull { it.value.replace(',', '.').toFloatOrNull() ?: 0f }
+                        
+                        onDayClick(DailyEffectiveness(
+                            date = date,
+                            dominantOie = dominant?.let { ee.nano.domain.enum.OieIndicator.fromId(it.indicator) },
+                            oieSeverity = dominant?.let { OieSeverity.fromValue(it.value.replace(',', '.')) } ?: OieSeverity.NONE,
+                            hasSymptoms = hasSym,
+                            symptoms = uiState.symptomIdsByDate[date]?.mapNotNull { id -> allSymptoms.find { it.id == id }?.nameEt } ?: emptyList(),
+                            takenMedication = hasMed,
+                            medications = uiState.medicationPeriods.filter { it.isActiveOnDate(date) }.map { it.medicationName }
+                        ))
+                    },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 StickyCell(
