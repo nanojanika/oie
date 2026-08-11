@@ -53,11 +53,11 @@ class CalendarViewModelTest {
         Dispatchers.resetMain()
     }
 
-    @Test
+    @Test(timeout = 30_000)
     fun `loadCalendar triggers medication status sync`() {
         val viewModel = CalendarViewModel(dao, oieRepo, application)
 
-        testDispatcher.scheduler.advanceUntilIdle()
+        testDispatcher.scheduler.runCurrent()
 
         coVerify { dao.syncMedicationStatuses(DateUtils.today()) }
     }
