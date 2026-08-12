@@ -5,12 +5,15 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.notification.MedicationReminderReceiver
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 
 import android.Manifest
+import android.app.NotificationManager
+import android.content.Context
 import android.os.Build
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -78,6 +81,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import java.util.Calendar
 
@@ -88,6 +92,20 @@ private fun todayIso(): String {
         c.get(Calendar.MONTH) + 1,
         c.get(Calendar.DAY_OF_MONTH)
     )
+}
+
+internal fun reminderEnabledForSave(
+    requested: Boolean,
+    notificationsAvailable: Boolean,
+    isPastCourse: Boolean
+): Boolean = requested && notificationsAvailable && !isPastCourse
+
+private fun medicationNotificationsAvailable(context: Context): Boolean {
+    if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+    val manager = context.getSystemService(NotificationManager::class.java) ?: return false
+    val channel = manager.getNotificationChannel(MedicationReminderReceiver.CHANNEL_ID)
+    return channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -163,7 +181,7 @@ fun MedicationPickerSheet(
     val context = LocalContext.current
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { _ ->  }
+    ) { granted -> reminderEnabled = granted }
 
     val isoStart_c = DateUtils.displayToIso(startDate) ?: ""
     val isoEnd_c   = if (isSingleDay) isoStart_c else endDate?.let { DateUtils.displayToIso(it) }
@@ -572,13 +590,16 @@ fun MedicationPickerSheet(
                             )
                             Switch(
                                 checked         = reminderEnabled,
-                                onCheckedChange = { 
-                                    reminderEnabled = it 
-                                    if (it && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                onCheckedChange = { enabled ->
+                                    if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) 
                                             != PackageManager.PERMISSION_GRANTED) {
                                             notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            reminderEnabled = medicationNotificationsAvailable(context)
                                         }
+                                    } else {
+                                        reminderEnabled = enabled
                                     }
                                 }
                             )
@@ -677,6 +698,7 @@ fun MedicationPickerSheet(
                         Button(
                             onClick = {
                                 if (selectedMedicationId != 0L && isoStart_c.isNotEmpty()) {
+                                    val notificationsAvailable = medicationNotificationsAvailable(context)
                                     val entry = MedicationEntry(
                                         id                   = initialEntry?.id ?: 0L,
                                         medicationId         = selectedMedicationId,
@@ -684,7 +706,11 @@ fun MedicationPickerSheet(
                                         endDate              = isoEnd_c,
                                         status               = status,
                                         notes                = dosage,
-                                        reminderEnabled      = reminderEnabled && !isPastCourse,
+                                        reminderEnabled      = reminderEnabledForSave(
+                                            requested = reminderEnabled,
+                                            notificationsAvailable = notificationsAvailable,
+                                            isPastCourse = isPastCourse
+                                        ),
                                         reminderIntervalDays = reminderIntervalDays.toIntOrNull()?.coerceAtLeast(1) ?: 1,
                                         reminderTime         = reminderTime.takeIf {
                                             it.matches(Regex("\\d{2}:\\d{2}"))
