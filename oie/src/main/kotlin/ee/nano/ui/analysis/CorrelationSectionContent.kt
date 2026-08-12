@@ -274,12 +274,12 @@ fun CorrelationSectionContent(
             Tab(
                 selected = selectedTabIndex == 1,
                 onClick = { selectedTabIndex = 1 },
-                text = { Text(AppStrings.get("analysis.trends_tab", lang)) }
+                text = { Text(AppStrings.get("analysis.table_tab", lang)) }
             )
             Tab(
                 selected = selectedTabIndex == 2,
                 onClick = { selectedTabIndex = 2 },
-                text = { Text(AppStrings.get("analysis.table_tab", lang)) }
+                text = { Text(AppStrings.get("analysis.trends_tab", lang)) }
             )
         }
 
@@ -302,7 +302,7 @@ fun CorrelationSectionContent(
                             viewModel     = dataViewModel,
                             syncViewModel = syncViewModel,
                             headerExpanded = headerExpanded,
-                            forcedViewMode = AnalysisViewMode.GRAPH
+                            forcedViewMode = AnalysisViewMode.TABLE
                         )
                     } else {
                         DataNotAvailablePlaceholder(lang)
@@ -314,7 +314,7 @@ fun CorrelationSectionContent(
                             viewModel     = dataViewModel,
                             syncViewModel = syncViewModel,
                             headerExpanded = headerExpanded,
-                            forcedViewMode = AnalysisViewMode.TABLE
+                            forcedViewMode = AnalysisViewMode.GRAPH
                         )
                     } else {
                         DataNotAvailablePlaceholder(lang)
