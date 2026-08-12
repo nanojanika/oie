@@ -269,7 +269,7 @@ private fun OieSymptomRow(correlation: ee.nano.domain.analysis.IndicatorCorrelat
                 text = correlation.overlapCount.toString(),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
-                color = colorForCount(correlation.overlapCount)
+                color = colorForAverage(correlation.overlapCount, correlation.symptomDayAvg)
             )
         }
 
@@ -338,18 +338,18 @@ private fun IndicatorCorrelationRow(correlation: ee.nano.domain.analysis.Indicat
             text = correlation.overlapCount.toString(),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
-            color = colorForCount(correlation.overlapCount)
+            color = colorForAverage(correlation.overlapCount, correlation.symptomDayAvg)
         )
     }
 }
 
 @Composable
-private fun colorForCount(count: Int): Color = when {
-    count == 0 -> MaterialTheme.colorScheme.onSurfaceVariant
-    count <= 2 -> ee.nano.ui.theme.SeverityLow
-    count <= 5 -> ee.nano.ui.theme.SeverityModerate
-    count <= 9 -> ee.nano.ui.theme.SeverityHigh
-    else       -> ee.nano.ui.theme.SeverityVeryHigh
+private fun colorForAverage(overlapCount: Int, avg: Float): Color = when {
+    overlapCount == 0 -> MaterialTheme.colorScheme.onSurfaceVariant
+    avg <= 10f  -> ee.nano.ui.theme.SeverityLow
+    avg <= 100f -> ee.nano.ui.theme.SeverityModerate
+    avg <= 500f -> ee.nano.ui.theme.SeverityHigh
+    else        -> ee.nano.ui.theme.SeverityVeryHigh
 }
 
 @Composable

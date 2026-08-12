@@ -612,13 +612,13 @@ object AppStrings {
         "analysis.symptoms_and_wellbeing" to mapOf(AppLanguage.ET to "Sümptomid ja enesetunne", AppLanguage.EN to "Symptoms and well-being"),
         "analysis.color_legend.title" to mapOf(AppLanguage.ET to "Värvide tähendus", AppLanguage.EN to "Meaning of colors"),
         "analysis.color_legend.desc"  to mapOf(
-            AppLanguage.ET to "Numbrid näitavad, mitmel päeval langesid kokku sinu sümptomid ja õietolm. Värv muutub vastavalt sagedusele:",
-            AppLanguage.EN to "Numbers show on how many days your symptoms and oie overlapped. The color changes based on frequency:"
+            AppLanguage.ET to "Numbrid näitavad, mitmel päeval langesid kokku sümptomid ja õietolm. Värv väljendab õietolmu keskmist kontsentratsiooni neil päevil:",
+            AppLanguage.EN to "Numbers show on how many days symptoms and oie overlapped. The color represents the average oie concentration on those days:"
         ),
-        "analysis.color_legend.low"   to mapOf(AppLanguage.ET to "1–2 päeva (madal)", AppLanguage.EN to "1–2 days (low)"),
-        "analysis.color_legend.mod"   to mapOf(AppLanguage.ET to "3–5 päeva (keskmine)", AppLanguage.EN to "3–5 days (moderate)"),
-        "analysis.color_legend.high"  to mapOf(AppLanguage.ET to "6–9 päeva (kõrge)", AppLanguage.EN to "6–9 days (high)"),
-        "analysis.color_legend.very_high" to mapOf(AppLanguage.ET to "10+ päeva (väga kõrge)", AppLanguage.EN to "10+ days (very high)"),
+        "analysis.color_legend.low"   to mapOf(AppLanguage.ET to "Madal kontsentratsioon (kuni 10 tk/m³)", AppLanguage.EN to "Low concentration (up to 10 grains/m³)"),
+        "analysis.color_legend.mod"   to mapOf(AppLanguage.ET to "Mõõdukas kontsentratsioon (10–100 tk/m³)", AppLanguage.EN to "Moderate concentration (10–100 grains/m³)"),
+        "analysis.color_legend.high"  to mapOf(AppLanguage.ET to "Kõrge kontsentratsioon (100–500 tk/m³)", AppLanguage.EN to "High concentration (100–500 grains/m³)"),
+        "analysis.color_legend.very_high" to mapOf(AppLanguage.ET to "Väga kõrge kontsentratsioon (> 500 tk/m³)", AppLanguage.EN to "Very high concentration (> 500 grains/m³)"),
 
         "chart.symptom_day_mild"   to mapOf(AppLanguage.ET to "Sümptomipäev (kerge)", AppLanguage.EN to "Symptom day (mild)"),
         "chart.symptom_day_severe" to mapOf(AppLanguage.ET to "Sümptomipäev (tugev)", AppLanguage.EN to "Symptom day (severe)"),
