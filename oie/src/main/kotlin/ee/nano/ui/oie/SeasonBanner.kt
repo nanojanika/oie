@@ -31,6 +31,7 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.DateRange
+import ee.nano.domain.model.OieMeasurement
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -44,6 +45,7 @@ fun SeasonBanner(
     showForecastLegend: Boolean = false,
     lastMeasuredDate: String? = null,
     dateRange: DateRange? = null,
+    measurements: List<OieMeasurement> = emptyList(),
     showLegend: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
@@ -55,7 +57,7 @@ fun SeasonBanner(
         val iso = date.take(10)
         if (iso.length == 10) DateUtils.isoToDisplay(iso) else date
     }
-    val periodText = oiePeriodText(dateRange, lang)
+    val periodText = oiePeriodText(dateRange, measurements, lang)
 
     Card(
         modifier = Modifier
@@ -146,9 +148,11 @@ fun SeasonBanner(
     }
 }
 
-private fun oiePeriodText(dateRange: DateRange?, lang: AppLanguage): String? {
-    val start = dateRange?.startIso ?: return null
-    val end = dateRange.endIso ?: return null
+private fun oiePeriodText(dateRange: DateRange?, measurements: List<OieMeasurement>, lang: AppLanguage): String? {
+    val dates = measurements.map { it.measured.take(10) }.filter { it.length == 10 }.sorted()
+    val start = if (dates.isNotEmpty()) dates.first() else dateRange?.startIso ?: return null
+    val end = if (dates.isNotEmpty()) dates.last() else dateRange?.endIso ?: return null
+    
     return if (start == end) {
         AppStrings.get("oie.trends.single_period_info", lang)
             .replace("{date}", DateUtils.isoToDisplay(start))

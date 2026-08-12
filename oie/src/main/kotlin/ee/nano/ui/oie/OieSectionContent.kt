@@ -338,7 +338,8 @@ fun CurrentTab(
                 station = station,
                 showForecastLegend = state.measurements.any { it.isForecast },
                 lastMeasuredDate = lastMeasuredDate,
-                dateRange = dateRange
+                dateRange = dateRange,
+                measurements = state.measurements
             )
         }
         item {

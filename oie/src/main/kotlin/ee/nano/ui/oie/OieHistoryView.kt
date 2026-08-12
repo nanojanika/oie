@@ -71,6 +71,7 @@ fun OieHistoryView(
             SeasonBanner(
                 lastMeasuredDate = lastMeasuredDate,
                 dateRange = dateRange,
+                measurements = measurements,
                 showLegend = false
             )
         }
