@@ -165,6 +165,11 @@ fun MedicationPickerSheet(
         ActivityResultContracts.RequestPermission()
     ) { _ ->  }
 
+    val isoStart_c = DateUtils.displayToIso(startDate) ?: ""
+    val isoEnd_c   = if (isSingleDay) isoStart_c else endDate?.let { DateUtils.displayToIso(it) }
+    val today_c    = todayIso()
+    val isPastCourse = isoEnd_c != null && isoEnd_c < today_c
+
     if (showCustomMedicationDialog) {
         AddCustomMedicationDialog(
             onSave    = { med ->
@@ -423,13 +428,9 @@ fun MedicationPickerSheet(
 
                     SectionLabel(AppStrings.get("med.picker.status", lang))
                     val statuses = MedicationStatus.values()
-                    val isoStart = DateUtils.displayToIso(startDate) ?: ""
-                    val isoEnd   = if (isSingleDay) isoStart else endDate?.let { DateUtils.displayToIso(it) }
-                    val today    = todayIso()
-
                     val forcedStatus = when {
-                        isoEnd != null && isoEnd < today -> MedicationStatus.COMPLETED
-                        isoStart > today -> MedicationStatus.PLANNED
+                        isPastCourse -> MedicationStatus.COMPLETED
+                        isoStart_c > today_c -> MedicationStatus.PLANNED
                         else -> null
                     }
                     if (forcedStatus != null && status != forcedStatus) {
@@ -455,7 +456,7 @@ fun MedicationPickerSheet(
                         }
                     }
 
-                    if (!isSingleDay) {
+                    if (!isSingleDay && !isPastCourse) {
                         SectionLabel(AppStrings.get("med.picker.schedule", lang))
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
@@ -557,78 +558,80 @@ fun MedicationPickerSheet(
                         }
                     }
 
-                    SectionLabel(AppStrings.get("med.picker.reminder", lang))
-                    Row(
-                        modifier          = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text  = AppStrings.get("med.picker.enable_reminder", lang),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
-                        )
-                        Switch(
-                            checked         = reminderEnabled,
-                            onCheckedChange = { 
-                                reminderEnabled = it 
-                                if (it && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) 
-                                        != PackageManager.PERMISSION_GRANTED) {
-                                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    if (!isPastCourse) {
+                        SectionLabel(AppStrings.get("med.picker.reminder", lang))
+                        Row(
+                            modifier          = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text  = AppStrings.get("med.picker.enable_reminder", lang),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f)
+                            )
+                            Switch(
+                                checked         = reminderEnabled,
+                                onCheckedChange = { 
+                                    reminderEnabled = it 
+                                    if (it && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) 
+                                            != PackageManager.PERMISSION_GRANTED) {
+                                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
                                     }
                                 }
-                            }
-                        )
-                    }
-                    if (reminderEnabled) {
-                        OutlinedTextField(
-                            value         = reminderTime,
-                            onValueChange = { reminderTime = it },
-                            label         = { Text(AppStrings.get("med.picker.time_label", lang)) },
-                            modifier      = Modifier.fillMaxWidth(),
-                            singleLine    = true,
-                            textStyle     = MaterialTheme.typography.bodySmall,
-                            isError       = !reminderTime.matches(Regex("\\d{2}:\\d{2}"))
-                        )
-                    }
+                            )
+                        }
+                        if (reminderEnabled) {
+                            OutlinedTextField(
+                                value         = reminderTime,
+                                onValueChange = { reminderTime = it },
+                                label         = { Text(AppStrings.get("med.picker.time_label", lang)) },
+                                modifier      = Modifier.fillMaxWidth(),
+                                singleLine    = true,
+                                textStyle     = MaterialTheme.typography.bodySmall,
+                                isError       = !reminderTime.matches(Regex("\\d{2}:\\d{2}"))
+                            )
+                        }
 
-                    val atTime = AppStrings.get("med.picker.at_time", lang)
-                    val summaryText = if (isSingleDay) {
-                         val timeStr = if (reminderEnabled) " $atTime $reminderTime" else ""
-                         "${AppStrings.get("med.picker.single_day", lang)}$timeStr"
-                    } else {
-                        val freqText = when (reminderType) {
-                            ReminderType.DAYS -> {
-                                val n = reminderIntervalDays.toIntOrNull() ?: 1
-                                when {
-                                    n == 1 -> AppStrings.get("med.picker.freq_daily", lang)
-                                    n == 2 -> AppStrings.get("med.picker.freq_every_2nd", lang)
-                                    else -> AppStrings.get("med.picker.freq_every_n", lang).replace("{n}", n.toString())
+                        val atTime = AppStrings.get("med.picker.at_time", lang)
+                        val summaryText = if (isSingleDay) {
+                             val timeStr = if (reminderEnabled) " $atTime $reminderTime" else ""
+                             "${AppStrings.get("med.picker.single_day", lang)}$timeStr"
+                        } else {
+                            val freqText = when (reminderType) {
+                                ReminderType.DAYS -> {
+                                    val n = reminderIntervalDays.toIntOrNull() ?: 1
+                                    when {
+                                        n == 1 -> AppStrings.get("med.picker.freq_daily", lang)
+                                        n == 2 -> AppStrings.get("med.picker.freq_every_2nd", lang)
+                                        else -> AppStrings.get("med.picker.freq_every_n", lang).replace("{n}", n.toString())
+                                    }
+                                }
+                                ReminderType.WEEKLY, ReminderType.WEEKDAYS -> {
+                                    val labels = AppStrings.weekdays(lang)
+                                    val sel = reminderWeekdays.sorted()
+                                        .mapNotNull { labels.getOrNull(it - 1) }
+                                        .joinToString(", ")
+                                    if (sel.isEmpty()) AppStrings.get("med.picker.select_weekdays", lang)
+                                    else sel
+                                }
+                                ReminderType.MONTHLY -> {
+                                    val d = reminderIntervalDays.toIntOrNull() ?: 1
+                                    "${AppStrings.get("med.picker.monthly_day", lang)} $d"
                                 }
                             }
-                            ReminderType.WEEKLY, ReminderType.WEEKDAYS -> {
-                                val labels = AppStrings.weekdays(lang)
-                                val sel = reminderWeekdays.sorted()
-                                    .mapNotNull { labels.getOrNull(it - 1) }
-                                    .joinToString(", ")
-                                if (sel.isEmpty()) AppStrings.get("med.picker.select_weekdays", lang)
-                                else sel
-                            }
-                            ReminderType.MONTHLY -> {
-                                val d = reminderIntervalDays.toIntOrNull() ?: 1
-                                "${AppStrings.get("med.picker.monthly_day", lang)} $d"
-                            }
+                            val timeStr = if (reminderEnabled) " $atTime $reminderTime" else ""
+                            "$freqText$timeStr"
                         }
-                        val timeStr = if (reminderEnabled) " $atTime $reminderTime" else ""
-                        "$freqText$timeStr"
-                    }
 
-                    Text(
-                        text  = summaryText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                    )
+                        Text(
+                            text  = summaryText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        )
+                    }
 
                     SectionLabel(AppStrings.get("med.picker.notes", lang))
                     OutlinedTextField(
@@ -673,18 +676,15 @@ fun MedicationPickerSheet(
                         Spacer(Modifier.weight(1f))
                         Button(
                             onClick = {
-                                val isoStart = DateUtils.displayToIso(startDate)
-                                if (selectedMedicationId != 0L && isoStart != null) {
-                                    val isoEnd = if (isSingleDay) isoStart
-                                                 else endDate?.let { DateUtils.displayToIso(it) }
+                                if (selectedMedicationId != 0L && isoStart_c.isNotEmpty()) {
                                     val entry = MedicationEntry(
                                         id                   = initialEntry?.id ?: 0L,
                                         medicationId         = selectedMedicationId,
-                                        startDate            = isoStart,
-                                        endDate              = isoEnd,
+                                        startDate            = isoStart_c,
+                                        endDate              = isoEnd_c,
                                         status               = status,
                                         notes                = dosage,
-                                        reminderEnabled      = reminderEnabled,
+                                        reminderEnabled      = reminderEnabled && !isPastCourse,
                                         reminderIntervalDays = reminderIntervalDays.toIntOrNull()?.coerceAtLeast(1) ?: 1,
                                         reminderTime         = reminderTime.takeIf {
                                             it.matches(Regex("\\d{2}:\\d{2}"))
