@@ -314,7 +314,7 @@ fun AnalysisDataContent(
         }
 
         ActionBar(
-            onExport    = openExportSheet,
+            onExport    = if (viewMode == AnalysisViewMode.TABLE) openExportSheet else null,
             modifier    = Modifier.padding(horizontal = 16.dp, vertical = if (isLandscape) 0.dp else 2.dp),
             zoomLevel   = uiState.zoomLevel,
             onZoomIn    = { viewModel.zoomIn() },
@@ -1228,8 +1228,8 @@ private fun StickyCell(
 
 @Composable
 private fun ActionBar(
-    onExport:    () -> Unit,
     modifier:    Modifier = Modifier,
+    onExport:    (() -> Unit)? = null,
     zoomLevel:   Float = 1.0f,
     onZoomIn:    () -> Unit = {},
     onZoomOut:   () -> Unit = {},
@@ -1289,30 +1289,32 @@ private fun ActionBar(
             Spacer(Modifier.weight(1f))
         }
 
-        if (isLandscape) {
-            IconButton(
-                onClick = onExport,
-                modifier = Modifier.size(32.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Download,
-                    contentDescription = AppStrings.get("analysis.csv_export", lang),
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-        } else {
-            Button(
-                onClick = onExport,
-                colors  = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor   = MaterialTheme.colorScheme.onSecondaryContainer
-                ),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-            ) {
-                Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("CSV", style = MaterialTheme.typography.labelMedium)
+        if (onExport != null) {
+            if (isLandscape) {
+                IconButton(
+                    onClick = onExport,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Download,
+                        contentDescription = AppStrings.get("analysis.csv_export", lang),
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            } else {
+                Button(
+                    onClick = onExport,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("CSV", style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
     }
