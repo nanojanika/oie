@@ -24,6 +24,7 @@ import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
+import ee.nano.sync.SyncViewModel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -226,11 +227,12 @@ class AnalysisDataViewModel(
     fun exportCsv(
         action: CsvExportAction,
         lang: AppLanguage = AppLanguage.ET,
-        selectedPersonNames: List<String> = listOf(AppStrings.get("child_filter.own", lang))
+        selectedKeys: Set<String> = setOf("self"),
+        syncViewModel: SyncViewModel? = null
     ) {
         val state = _uiState.value
         viewModelScope.launch {
-            val input = buildExportInput(state, currentMonitoredSymptomIds, lang, selectedPersonNames)
+            val input = buildExportInput(state, currentMonitoredSymptomIds, lang, selectedKeys, syncViewModel)
             val csv = exportCsvUseCase(input, lang)
             val fileName = ExportCsvUseCase.suggestFileName(input.dateRange, input.people.map { it.displayName })
             val payload = CsvExportPayload(csv = csv, fileName = fileName)
@@ -532,57 +534,12 @@ class AnalysisDataViewModel(
         state: AnalysisDataUiState,
         monitoredSymptomIds: Set<Long>,
         lang: AppLanguage,
-        selectedPersonNames: List<String>
+        selectedKeys: Set<String>,
+        syncViewModel: SyncViewModel?
     ): ExportCsvUseCase.Input {
-        val enesetunneMarks = state.symptomMarkedDates
-
-        val activeSymptomIds = monitoredSymptomIds
-
-        val symptomsByDate: Map<String, List<String>> = try {
-            val symptomRecords  = dao.getAllSymptomsOnce().associateBy { it.id }
-            val shouldLoadLocal = !isGuestMode && (showOwnData || activeTargetUid != null)
-            val diarySymptomsInRange = if (shouldLoadLocal) {
-                dao.getDiarySymptomsInRange(state.startDate, state.endDate, activeTargetUid)
-            } else emptyList()
-            val entriesInRange  = if (shouldLoadLocal) {
-                dao.getEntriesInRange(state.startDate, state.endDate, activeTargetUid)
-            } else emptyList()
-            val entryIdToDate   = entriesInRange.associate { it.id to it.date }
-            
-            val allSymptomIdsByDate = mergeSymptomIdsByDate(
-                diarySymptomsInRange.mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { it to ds.symptomId } }
-                    .filter { activeSymptomIds.isEmpty() || it.second in activeSymptomIds }
-                    .groupBy({ it.first }, { it.second }),
-                externalSymptomIdsByDate.filterKeys { it in state.startDate..state.endDate }
-                    .mapValues { (_, ids) -> ids.filter { activeSymptomIds.isEmpty() || it in activeSymptomIds } },
-                ownRemoteSymptomIdsByDate.filterKeys { it in state.startDate..state.endDate }
-                    .mapValues { (_, ids) -> ids.filter { activeSymptomIds.isEmpty() || it in activeSymptomIds } }
-            )
-            
-            allSymptomIdsByDate.mapValues { (_, ids) ->
-                ids.mapNotNull { id -> 
-                    symptomRecords[id]?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
-                }.distinct()
-            }
-        } catch (_: Exception) { emptyMap() }
-
-        val medicationTakenFacts = loadMedicationTakenFacts(state.startDate, state.endDate)
-        val activePersonName = selectedPersonNames.firstOrNull()?.ifBlank { null }
-            ?: AppStrings.get("child_filter.own", lang)
-        val activePerson = PersonExportBlock(
-            displayName = activePersonName,
-            symptomMarkedDates = state.symptomMarkedDates,
-            symptomSeverityByDate = state.symptomSeverityByDate,
-            enesetunneMarkedDates = enesetunneMarks,
-            symptomsByDate = symptomsByDate,
-            allergensByDate = state.healthEventsByDate.mapValues { (_, event) -> event.allergens },
-            medicationPeriods = state.medicationPeriods,
-            medicationTakenLogs = medicationTakenFacts
-        )
-        val additionalPeople = selectedPersonNames.drop(1)
-            .distinct()
-            .map { PersonExportBlock(displayName = it) }
-        val people = listOf(activePerson) + additionalPeople
+        val people = selectedKeys.map { key ->
+            buildPersonExportBlock(key, state, monitoredSymptomIds, lang, syncViewModel)
+        }
 
         return ExportCsvUseCase.Input(
             measurements = state.measurements,
@@ -590,25 +547,251 @@ class AnalysisDataViewModel(
             symptomMarkedDates = state.symptomMarkedDates,
             symptomSeverityByDate = state.symptomSeverityByDate,
             medicationPeriods = state.medicationPeriods,
-            enesetunneMarkedDates = enesetunneMarks,
-            symptomsByDate = symptomsByDate,
+            enesetunneMarkedDates = state.symptomMarkedDates,
+            symptomsByDate = emptyMap(),
             enesetunneHeaderOverride = null,
             dateRange = DateRange.of(state.startDate, state.endDate),
             stationName = state.selectedStation.name(lang),
             people = people,
-            defaultPersonName = activePersonName
+            defaultPersonName = AppStrings.get("child_filter.own", lang)
         )
     }
 
-    private suspend fun loadMedicationTakenFacts(startDate: String, endDate: String): List<MedicationTakenFact> {
+    private suspend fun buildPersonExportBlock(
+        key: String,
+        state: AnalysisDataUiState,
+        monitoredSymptomIds: Set<Long>,
+        lang: AppLanguage,
+        syncViewModel: SyncViewModel?
+    ): PersonExportBlock {
+        val activeSymptomIds = monitoredSymptomIds
+        return when {
+            key == "self" -> {
+                val symptomRecords = dao.getAllSymptomsOnce().associateBy { it.id }
+                val shouldLoadLocal = !isGuestMode
+                val localMarks = if (shouldLoadLocal) {
+                    dao.getMarkedDatesInRange(state.startDate, state.endDate, null).toSet()
+                } else emptySet()
+                val remoteOwnMarks = syncViewModel?.remoteOwnSymptomMarks?.value
+                    ?.filter { it.date in state.startDate..state.endDate }?.map { it.date }?.toSet() ?: emptySet()
+                val combinedMarks = localMarks + remoteOwnMarks
+
+                val localDiaryEntries = if (shouldLoadLocal) {
+                    dao.getEntriesInRange(state.startDate, state.endDate, null)
+                } else emptyList()
+                val remoteOwnDiaryEntries = syncViewModel?.remoteOwnDiaryEntries?.value
+                    ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
+                val diaryEntries = localDiaryEntries + remoteOwnDiaryEntries
+                
+                val severityByDate = if (activeSymptomIds.isEmpty()) {
+                    diaryEntries.groupBy { it.date }.mapValues { (_, es) -> es.maxOf { it.overallSeverity } }
+                } else {
+                    val specificIds = activeSymptomIds.filter { it > 0 }
+                    val localEntriesWithSymptoms = if (shouldLoadLocal && specificIds.isNotEmpty()) {
+                        dao.getEntriesWithSymptomsInRange(specificIds, state.startDate, state.endDate, null)
+                    } else emptyList()
+                    val remoteEntriesWithSymptoms = syncViewModel?.remoteOwnDiaryDetails?.value
+                        ?.filter { d -> d.entry.date in state.startDate..state.endDate && d.symptoms.any { it.symptomId in specificIds } }
+                        ?.map { it.entry } ?: emptyList()
+                    (localEntriesWithSymptoms + remoteEntriesWithSymptoms).groupBy { it.date }.mapValues { (_, es) -> es.maxOf { it.overallSeverity } }
+                }
+
+                val localDiarySymptoms = if (shouldLoadLocal) {
+                    dao.getDiarySymptomsInRange(state.startDate, state.endDate, null)
+                } else emptyList()
+                val entryIdToDate = localDiaryEntries.associate { it.id to it.date }
+                val localSymptomIdsByDate = localDiarySymptoms
+                    .mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { it to ds.symptomId } }
+                    .filter { activeSymptomIds.isEmpty() || it.second in activeSymptomIds }
+                    .groupBy({ it.first }, { it.second })
+                
+                val remoteOwnSymptomIdsByDate = syncViewModel?.remoteOwnDiaryDetails?.value
+                    ?.filter { it.entry.date in state.startDate..state.endDate }
+                    ?.associate { d -> d.entry.date to d.symptoms.map { it.symptomId }.filter { activeSymptomIds.isEmpty() || it in activeSymptomIds } }
+                    ?: emptyMap()
+                
+                val combinedSymptomIdsByDate = (localSymptomIdsByDate.keys + remoteOwnSymptomIdsByDate.keys).associateWith { date ->
+                    (localSymptomIdsByDate[date].orEmpty() + remoteOwnSymptomIdsByDate[date].orEmpty()).distinct()
+                }
+
+                val symptomsByDateLabel = combinedSymptomIdsByDate.mapValues { (_, ids) ->
+                    ids.mapNotNull { id -> 
+                        symptomRecords[id]?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
+                    }.distinct()
+                }
+
+                val localAllergens = if (shouldLoadLocal) {
+                    dao.getAllergensInRange(state.startDate, state.endDate)
+                        .mapNotNull { a -> entryIdToDate[a.diaryEntryId]?.let { it to AllergenEvent(a.name, a.severity) } }
+                        .groupBy({ it.first }, { it.second })
+                } else emptyMap()
+                val remoteAllergens = syncViewModel?.remoteOwnDiaryDetails?.value
+                    ?.filter { it.entry.date in state.startDate..state.endDate }
+                    ?.associate { d -> d.entry.date to d.allergens.map { AllergenEvent(it.name, it.severity) } }
+                    ?: emptyMap()
+                val combinedAllergens = (localAllergens.keys + remoteAllergens.keys).associateWith { date ->
+                    (localAllergens[date].orEmpty() + remoteAllergens[date].orEmpty())
+                }
+
+                val localMedEntries = if (shouldLoadLocal) {
+                    dao.getMedicationEntriesInRange(state.startDate, state.endDate, null)
+                } else emptyList()
+                val localMedRecords = if (shouldLoadLocal) {
+                    dao.getAllMedicationsOnce(null).associateBy { it.id }
+                } else emptyMap()
+                val remoteMedEntries = syncViewModel?.remoteOwnMedicationEntries?.value
+                    ?.filter { it.startDate <= state.endDate && (it.endDate == null || it.endDate >= state.startDate) } ?: emptyList()
+                val remoteMedRecords = syncViewModel?.remoteOwnMedicationRecords?.value?.associateBy { it.id } ?: emptyMap()
+                
+                val allMedEntries = localMedEntries + remoteMedEntries
+                val allMedRecords = localMedRecords + remoteMedRecords
+                val medPeriods = allMedEntries.mapNotNull { entry ->
+                    val record = allMedRecords[entry.medicationId] ?: return@mapNotNull null
+                    MedicationPeriodDisplay(
+                        medicationName = record.name,
+                        category = record.category,
+                        startDate = entry.startDate,
+                        endDate = entry.endDate,
+                        status = entry.status,
+                        reminderType = entry.reminderType,
+                        reminderIntervalDays = entry.reminderIntervalDays,
+                        reminderWeekdays = entry.reminderWeekdays
+                    )
+                }
+
+                val medTaken = loadMedicationTakenFacts(state.startDate, state.endDate, null)
+                val remoteMedTaken = syncViewModel?.remoteOwnMedicationTakenLogs?.value
+                    ?.filter { it.date in state.startDate..state.endDate }
+                    ?.mapNotNull { log ->
+                        val entry = allMedEntries.find { it.id == log.medicationEntryId } ?: return@mapNotNull null
+                        val record = allMedRecords[entry.medicationId] ?: return@mapNotNull null
+                        MedicationTakenFact(date = log.date, medicationName = record.name, takenByUid = log.takenByUid)
+                    } ?: emptyList()
+
+                PersonExportBlock(
+                    displayName = syncViewModel?.activeProfile?.value?.avatar?.let { "$it ${syncViewModel.activeProfile.value.nickname}" }
+                        ?: AppStrings.get("child_filter.own", lang),
+                    symptomMarkedDates = combinedMarks,
+                    symptomSeverityByDate = severityByDate,
+                    enesetunneMarkedDates = combinedMarks,
+                    symptomsByDate = symptomsByDateLabel,
+                    allergensByDate = combinedAllergens,
+                    medicationPeriods = medPeriods,
+                    medicationTakenLogs = medTaken + remoteMedTaken
+                )
+            }
+            key.startsWith("child:") -> {
+                val uid = key.removePrefix("child:")
+                val records = dao.getAllSymptomsOnce().associateBy { it.id }
+                val marks = syncViewModel?.childrenSymptomMarks?.value?.get(uid)
+                    ?.filter { it.date in state.startDate..state.endDate }
+                    ?.map { it.date }?.toSet() ?: emptySet()
+                
+                val details = syncViewModel?.childrenDiaryDetails?.value?.get(uid)
+                    ?.filter { it.entry.date in state.startDate..state.endDate } ?: emptyList()
+                
+                val severity = details.associate { it.entry.date to it.entry.overallSeverity }
+                
+                val symptomsByDate = details.associate { detail ->
+                    detail.entry.date to detail.symptoms
+                        .filter { activeSymptomIds.isEmpty() || it.symptomId in activeSymptomIds }
+                        .mapNotNull { s -> 
+                            records[s.symptomId]?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
+                        }.distinct()
+                }
+
+                val allergens = details.associate { detail ->
+                    detail.entry.date to detail.allergens.map { AllergenEvent(it.name, it.severity) }
+                }
+
+                val medEntries = syncViewModel?.childrenMedicationEntries?.value?.get(uid)
+                    ?.filter { it.startDate <= state.endDate && (it.endDate == null || it.endDate >= state.startDate) } ?: emptyList()
+                val medRecords = syncViewModel?.childrenMedicationRecords?.value?.get(uid)?.associateBy { it.id } ?: emptyMap()
+                val medPeriods = medEntries.mapNotNull { entry ->
+                    val record = medRecords[entry.medicationId] ?: return@mapNotNull null
+                    MedicationPeriodDisplay(
+                        medicationName = record.name,
+                        category = record.category,
+                        startDate = entry.startDate,
+                        endDate = entry.endDate,
+                        status = entry.status,
+                        reminderType = entry.reminderType,
+                        reminderIntervalDays = entry.reminderIntervalDays,
+                        reminderWeekdays = entry.reminderWeekdays
+                    )
+                }
+
+                val takenLogs = syncViewModel?.childrenMedicationTakenLogs?.value?.get(uid)
+                    ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
+                val medTaken = takenLogs.mapNotNull { log ->
+                    val entry = medEntries.find { it.id == log.medicationEntryId } ?: return@mapNotNull null
+                    val record = medRecords[entry.medicationId] ?: return@mapNotNull null
+                    MedicationTakenFact(date = log.date, medicationName = record.name, takenByUid = log.takenByUid)
+                }
+
+                PersonExportBlock(
+                    displayName = syncViewModel?.getPersonName(uid) ?: uid,
+                    symptomMarkedDates = marks,
+                    symptomSeverityByDate = severity,
+                    enesetunneMarkedDates = marks,
+                    symptomsByDate = symptomsByDate,
+                    allergensByDate = allergens,
+                    medicationPeriods = medPeriods,
+                    medicationTakenLogs = medTaken
+                )
+            }
+            key.startsWith("dependent:") -> {
+                val id = key.removePrefix("dependent:")
+                val marks = syncViewModel?.dependentSymptomMarks?.value?.get(id)
+                    ?.filter { it.date in state.startDate..state.endDate }
+                    ?.map { it.date }?.toSet() ?: emptySet()
+                
+                val medEntries = syncViewModel?.dependentMedicationEntries?.value?.get(id)
+                    ?.filter { it.startDate <= state.endDate && (it.endDate == null || it.endDate >= state.startDate) } ?: emptyList()
+                val medRecords = syncViewModel?.dependentMedicationRecords?.value?.get(id)?.associateBy { it.id } ?: emptyMap()
+                val medPeriods = medEntries.mapNotNull { entry ->
+                    val record = medRecords[entry.medicationId] ?: return@mapNotNull null
+                    MedicationPeriodDisplay(
+                        medicationName = record.name,
+                        category = record.category,
+                        startDate = entry.startDate,
+                        endDate = entry.endDate,
+                        status = entry.status,
+                        reminderType = entry.reminderType,
+                        reminderIntervalDays = entry.reminderIntervalDays,
+                        reminderWeekdays = entry.reminderWeekdays
+                    )
+                }
+
+                val takenLogs = syncViewModel?.dependentMedicationTakenLogs?.value?.get(id)
+                    ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
+                val medTaken = takenLogs.mapNotNull { log ->
+                    val entry = medEntries.find { it.id == log.medicationEntryId } ?: return@mapNotNull null
+                    val record = medRecords[entry.medicationId] ?: return@mapNotNull null
+                    MedicationTakenFact(date = log.date, medicationName = record.name, takenByUid = log.takenByUid)
+                }
+
+                PersonExportBlock(
+                    displayName = syncViewModel?.getPersonName(id) ?: id,
+                    symptomMarkedDates = marks,
+                    enesetunneMarkedDates = marks,
+                    medicationPeriods = medPeriods,
+                    medicationTakenLogs = medTaken
+                )
+            }
+            else -> PersonExportBlock(displayName = key)
+        }
+    }
+
+    private suspend fun loadMedicationTakenFacts(startDate: String, endDate: String, targetUid: String?): List<MedicationTakenFact> {
         val entries = try {
-            dao.getMedicationEntriesInRange(startDate, endDate, activeTargetUid).associateBy { it.id }
+            dao.getMedicationEntriesInRange(startDate, endDate, targetUid).associateBy { it.id }
         } catch (_: Exception) { emptyMap() }
         val records = try {
-            dao.getAllMedicationsOnce(activeTargetUid).associateBy { it.id }
+            dao.getAllMedicationsOnce(targetUid).associateBy { it.id }
         } catch (_: Exception) { emptyMap() }
         return try {
-            dao.getMedicationTakenLogsInRange(startDate, endDate, activeTargetUid).mapNotNull { log ->
+            dao.getMedicationTakenLogsInRange(startDate, endDate, targetUid).mapNotNull { log ->
                 val entry = entries[log.medicationEntryId] ?: return@mapNotNull null
                 val record = records[entry.medicationId] ?: return@mapNotNull null
                 MedicationTakenFact(

@@ -345,11 +345,11 @@ fun AnalysisDataContent(
             onDismiss = { showExportSheet = false },
             onSave = {
                 showExportSheet = false
-                viewModel.exportCsv(CsvExportAction.SAVE, lang, selectedNames)
+                viewModel.exportCsv(CsvExportAction.SAVE, lang, selectedExportPersonKeys, syncViewModel)
             },
             onShare = {
                 showExportSheet = false
-                viewModel.exportCsv(CsvExportAction.SHARE, lang, selectedNames)
+                viewModel.exportCsv(CsvExportAction.SHARE, lang, selectedExportPersonKeys, syncViewModel)
             }
         )
     }
