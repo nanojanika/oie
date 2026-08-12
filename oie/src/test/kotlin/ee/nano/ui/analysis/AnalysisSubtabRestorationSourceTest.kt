@@ -13,8 +13,8 @@ class AnalysisSubtabRestorationSourceTest {
             "src/main/kotlin/ee/nano/ui/analysis/CorrelationSectionContent.kt"
         ).readText()
 
-        val trendsBranch = section.substringAfter("1 -> {").substringBefore("2 -> {")
-        val tableBranch = section.substringAfter("2 -> {")
+        val trendsBranch = section.substringAfter("2 -> {").substringBefore("}")
+        val tableBranch = section.substringAfter("1 -> {").substringBefore("2 -> {")
 
         assertTrue(trendsBranch.contains("forcedViewMode = AnalysisViewMode.GRAPH"))
         assertFalse(trendsBranch.contains("forcedViewMode = AnalysisViewMode.TABLE"))
