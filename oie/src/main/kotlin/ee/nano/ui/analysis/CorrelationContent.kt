@@ -379,7 +379,6 @@ private fun ColorLegend() {
             LegendItem(ee.nano.ui.theme.SeverityLow, AppStrings.get("analysis.color_legend.low", lang))
             LegendItem(ee.nano.ui.theme.SeverityModerate, AppStrings.get("analysis.color_legend.mod", lang))
             LegendItem(ee.nano.ui.theme.SeverityHigh, AppStrings.get("analysis.color_legend.high", lang))
-            LegendItem(ee.nano.ui.theme.SeverityVeryHigh, AppStrings.get("analysis.color_legend.very_high", lang))
         }
     }
 }
