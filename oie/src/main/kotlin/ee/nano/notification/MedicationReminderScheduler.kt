@@ -27,7 +27,7 @@ object MedicationReminderScheduler {
         personName: String? = null
     ) {
         if (!entry.reminderEnabled) return
-        val trigger = nextValidOccurrence(entry, System.currentTimeMillis() + SCHEDULE_BUFFER_MS)
+        val trigger = initialValidOccurrence(entry, System.currentTimeMillis())
             ?: return
         setAlarm(context, entry, medicationName, trigger, personName)
     }
@@ -41,13 +41,28 @@ object MedicationReminderScheduler {
     ) {
         if (!entry.reminderEnabled) return
 
-        val nextTrigger = nextValidOccurrence(
+        val nextTrigger = nextValidOccurrenceAfterTrigger(
             entry,
-            maxOf(prevTriggerMillis + SCHEDULE_BUFFER_MS, System.currentTimeMillis() + SCHEDULE_BUFFER_MS)
+            prevTriggerMillis,
+            System.currentTimeMillis()
         )
             ?: return
         setAlarm(context, entry, medicationName, nextTrigger, personName)
     }
+
+    internal fun initialValidOccurrence(entry: MedicationEntry, nowMillis: Long): Long? {
+        if (nowMillis == Long.MAX_VALUE) return null
+        return nextValidOccurrence(entry, nowMillis + 1L)
+    }
+
+    internal fun nextValidOccurrenceAfterTrigger(
+        entry: MedicationEntry,
+        prevTriggerMillis: Long,
+        nowMillis: Long
+    ): Long? = nextValidOccurrence(
+        entry,
+        maxOf(prevTriggerMillis + SCHEDULE_BUFFER_MS, nowMillis + SCHEDULE_BUFFER_MS)
+    )
 
     internal fun nextValidOccurrence(entry: MedicationEntry, notBeforeMillis: Long): Long? {
         val timeParts = entry.reminderTime.split(":")
