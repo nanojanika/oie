@@ -617,8 +617,7 @@ object AppStrings {
         ),
         "analysis.color_legend.low"   to mapOf(AppLanguage.ET to "Madal kontsentratsioon (kuni 10 tk/m³)", AppLanguage.EN to "Low concentration (up to 10 grains/m³)"),
         "analysis.color_legend.mod"   to mapOf(AppLanguage.ET to "Mõõdukas kontsentratsioon (10–100 tk/m³)", AppLanguage.EN to "Moderate concentration (10–100 grains/m³)"),
-        "analysis.color_legend.high"  to mapOf(AppLanguage.ET to "Kõrge kontsentratsioon (100–500 tk/m³)", AppLanguage.EN to "High concentration (100–500 grains/m³)"),
-        "analysis.color_legend.very_high" to mapOf(AppLanguage.ET to "Väga kõrge kontsentratsioon (> 500 tk/m³)", AppLanguage.EN to "Very high concentration (> 500 grains/m³)"),
+        "analysis.color_legend.high"  to mapOf(AppLanguage.ET to "Kõrge kontsentratsioon (> 100 tk/m³)", AppLanguage.EN to "High concentration (> 100 grains/m³)"),
 
         "chart.symptom_day_mild"   to mapOf(AppLanguage.ET to "Sümptomipäev (kerge)", AppLanguage.EN to "Symptom day (mild)"),
         "chart.symptom_day_severe" to mapOf(AppLanguage.ET to "Sümptomipäev (tugev)", AppLanguage.EN to "Symptom day (severe)"),

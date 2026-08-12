@@ -135,7 +135,11 @@ object CorrelationAnalyzer {
             val finalRatio = (overlapRatio * 1000f) + (overlapCount.toFloat()) + (sRatio / 100f)
 
             IndicatorCorrelation(id, OieIndicator.fromId(id), strength, overlapCount, sAvg, nsAvg, finalRatio, dataPoints)
-        }.sortedWith(compareByDescending<IndicatorCorrelation> { it.strength.ordinal }.thenByDescending { it.ratio })
+        }.sortedWith(
+            compareByDescending<IndicatorCorrelation> { it.overlapCount }
+                .thenByDescending { it.symptomDayAvg }
+                .thenByDescending { it.ratio }
+        )
 
         val allergyImpacts = allIndicatorIds.map { id ->
             val dataPoints = oieByDate.entries
@@ -187,7 +191,11 @@ object CorrelationAnalyzer {
                 dataPoints       = dataPoints,
                 symptomFrequencies = symptomFrequenciesOnOieDays
             )
-        }.sortedWith(compareByDescending<IndicatorCorrelation> { it.strength.ordinal }.thenByDescending { it.ratio })
+        }.sortedWith(
+            compareByDescending<IndicatorCorrelation> { it.overlapCount }
+                .thenByDescending { it.symptomDayAvg }
+                .thenByDescending { it.ratio }
+        )
 
         val allImpacts = (allergyImpacts + wellbeingCorrelations)
             .filter { it.strength != CorrelationStrength.NONE }
