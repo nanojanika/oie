@@ -96,6 +96,87 @@ class MedicationReminderRegressionTest {
     }
 
     @Test
+    fun `initial scheduling accepts a next-minute occurrence for an ongoing course`() {
+        val ongoing = entry(
+            startDate = "2026-08-01",
+            endDate = "2026-08-20",
+            reminderTime = "09:30"
+        )
+
+        assertEquals(
+            millis("2026-08-12", 9, 30),
+            MedicationReminderScheduler.initialValidOccurrence(
+                ongoing,
+                millis("2026-08-12", 9, 29, second = 30)
+            )
+        )
+    }
+
+    @Test
+    fun `course ending today accepts one millisecond before its reminder`() {
+        val endingToday = entry(
+            startDate = "2026-08-01",
+            endDate = "2026-08-12",
+            reminderTime = "09:30"
+        )
+
+        assertEquals(
+            millis("2026-08-12", 9, 30),
+            MedicationReminderScheduler.initialValidOccurrence(
+                endingToday,
+                millis("2026-08-12", 9, 29, second = 59, millisecond = 999)
+            )
+        )
+    }
+
+    @Test
+    fun `course ending today rejects equal and passed reminder times`() {
+        val endingToday = entry(
+            startDate = "2026-08-01",
+            endDate = "2026-08-12",
+            reminderTime = "09:30"
+        )
+
+        assertNull(
+            MedicationReminderScheduler.initialValidOccurrence(
+                endingToday,
+                millis("2026-08-12", 9, 30)
+            )
+        )
+        assertNull(
+            MedicationReminderScheduler.initialValidOccurrence(
+                endingToday,
+                millis("2026-08-12", 9, 30, second = 1)
+            )
+        )
+    }
+
+    @Test
+    fun `initial scheduling has no future instant after maximum timestamp`() {
+        assertNull(
+            MedicationReminderScheduler.initialValidOccurrence(
+                entry(startDate = "2026-08-01"),
+                Long.MAX_VALUE
+            )
+        )
+    }
+
+    @Test
+    fun `recurrence advancement keeps the established exclusive buffer`() {
+        val daily = entry(startDate = "2026-08-01", reminderTime = "09:30")
+        val firedAt = millis("2026-08-12", 9, 30)
+
+        assertEquals(
+            millis("2026-08-13", 9, 30),
+            MedicationReminderScheduler.nextValidOccurrenceAfterTrigger(
+                daily,
+                prevTriggerMillis = firedAt,
+                nowMillis = firedAt
+            )
+        )
+    }
+
+    @Test
     fun `weekly and weekday scheduling use valid recurrence dates`() {
         val weekly = entry(startDate = "2026-08-05", type = ReminderType.WEEKLY)
         assertEquals(
@@ -275,11 +356,18 @@ class MedicationReminderRegressionTest {
         reminderTime = reminderTime
     )
 
-    private fun millis(date: String, hour: Int, minute: Int): Long {
+    private fun millis(
+        date: String,
+        hour: Int,
+        minute: Int,
+        second: Int = 0,
+        millisecond: Int = 0
+    ): Long {
         val parts = date.split("-").map(String::toInt)
         return Calendar.getInstance().apply {
             clear()
-            set(parts[0], parts[1] - 1, parts[2], hour, minute, 0)
+            set(parts[0], parts[1] - 1, parts[2], hour, minute, second)
+            set(Calendar.MILLISECOND, millisecond)
         }.timeInMillis
     }
 }
