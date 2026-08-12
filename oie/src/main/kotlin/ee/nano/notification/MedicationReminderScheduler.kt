@@ -316,24 +316,29 @@ object MedicationReminderScheduler {
     }
 
     fun rescheduleAllReminders(context: Context) {
-        val scope = CoroutineScope(Dispatchers.IO)
-        scope.launch {
+        CoroutineScope(Dispatchers.IO).launch {
             try {
-                val db      = DiaryDatabase.getInstance(context)
-                val dao     = db.diaryDao()
-                val profileStore = ee.nano.data.local.UserProfileStore(context)
-                val entries = dao.getActiveMedicationEntries()
-        val records = dao.getAllMedicationsUnfilteredOnce().associateBy { it.id }
-                entries.filter { it.reminderEnabled }.forEach { entry ->
-                    val name = records[entry.medicationId]?.name ?: ""
-                    val personName = profileStore.getPersonName(entry.targetUid)
-                    scheduleReminder(context, entry, name, personName)
-                }
-                Log.d(TAG, "Re-scheduled ${entries.count { it.reminderEnabled }} reminders")
+                rescheduleAllRemindersAndAwait(context.applicationContext)
             } catch (e: Exception) {
                 Log.w(TAG, "rescheduleAllReminders failed: ${e.message}")
             }
         }
+    }
+
+    suspend fun rescheduleAllRemindersAndAwait(context: Context) {
+        val appContext = context.applicationContext
+        val dao = DiaryDatabase.getInstance(appContext).diaryDao()
+        val profileStore = ee.nano.data.local.UserProfileStore(appContext)
+        val entries = dao.getActiveMedicationEntries()
+        val records = dao.getAllMedicationsUnfilteredOnce().associateBy { it.id }
+        val enabledEntries = entries.filter { it.reminderEnabled }
+
+        enabledEntries.forEach { entry ->
+            val name = records[entry.medicationId]?.name ?: ""
+            val personName = profileStore.getPersonName(entry.targetUid)
+            scheduleReminder(appContext, entry, name, personName)
+        }
+        Log.d(TAG, "Re-scheduled ${enabledEntries.size} reminders")
     }
 
     private const val SCHEDULE_BUFFER_MS = 60_000L

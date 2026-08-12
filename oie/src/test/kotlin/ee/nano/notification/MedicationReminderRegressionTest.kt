@@ -3,6 +3,11 @@ package ee.nano.notification
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.ui.diary.reminderEnabledForSave
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -13,6 +18,67 @@ import java.util.Calendar
 import java.util.TimeZone
 
 class MedicationReminderRegressionTest {
+
+    @Test
+    fun `denied notification permission cannot persist an enabled reminder`() {
+        assertFalse(
+            reminderEnabledForSave(
+                requested = true,
+                notificationsAvailable = false,
+                isPastCourse = false
+            )
+        )
+        assertTrue(
+            reminderEnabledForSave(
+                requested = true,
+                notificationsAvailable = true,
+                isPastCourse = false
+            )
+        )
+        assertFalse(
+            reminderEnabledForSave(
+                requested = true,
+                notificationsAvailable = true,
+                isPastCourse = true
+            )
+        )
+    }
+
+    @Test
+    fun `boot completion waits for reminder restoration`() = runTest {
+        val restorationGate = CompletableDeferred<Unit>()
+        var receiverFinished = false
+        val job = launch {
+            completeBootRescheduling(
+                reschedule = { restorationGate.await() },
+                onFailure = { throw AssertionError("Unexpected failure", it) },
+                finish = { receiverFinished = true }
+            )
+        }
+
+        yield()
+        assertFalse(receiverFinished)
+
+        restorationGate.complete(Unit)
+        job.join()
+        assertTrue(receiverFinished)
+    }
+
+    @Test
+    fun `boot completion is released when restoration fails`() = runTest {
+        val failure = IllegalStateException("Room unavailable")
+        var reportedFailure: Throwable? = null
+        var receiverFinished = false
+
+        completeBootRescheduling(
+            reschedule = { throw failure },
+            onFailure = { reportedFailure = it },
+            finish = { receiverFinished = true }
+        )
+
+        assertEquals(failure, reportedFailure)
+        assertTrue(receiverFinished)
+    }
 
     @Test
     fun `initial scheduling waits for future start and DAYS cadence`() {

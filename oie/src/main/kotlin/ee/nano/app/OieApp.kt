@@ -36,9 +36,12 @@ class OieApp : Application() {
                     NotificationChannel(
                         MedicationReminderReceiver.CHANNEL_ID,
                         "Ravimi meeldetuletused",
-                        NotificationManager.IMPORTANCE_DEFAULT
+                        NotificationManager.IMPORTANCE_HIGH
                     ).apply {
                         description = "Meeldetuletused planeeritud ravimite võtmiseks"
+                        enableLights(true)
+                        enableVibration(true)
+                        lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                     }
                 )
             }
