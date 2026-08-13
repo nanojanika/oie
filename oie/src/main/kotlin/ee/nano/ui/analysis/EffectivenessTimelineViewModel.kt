@@ -3,6 +3,7 @@ package ee.nano.ui.analysis
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.model.*
+import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.repository.ISelectedContextRepository
 import kotlinx.coroutines.Job
@@ -29,6 +30,9 @@ class EffectivenessTimelineViewModel(
     private val _selectedDay = MutableStateFlow<DailyEffectiveness?>(null)
     val selectedDay: StateFlow<DailyEffectiveness?> = _selectedDay.asStateFlow()
 
+    private val _selectedEvidence = MutableStateFlow<SelectedComparisonEvidence?>(null)
+    val selectedEvidence: StateFlow<SelectedComparisonEvidence?> = _selectedEvidence.asStateFlow()
+
     private var observationJob: Job? = null
 
     init {
@@ -40,6 +44,7 @@ class EffectivenessTimelineViewModel(
         observationJob = viewModelScope.launch {
             contextRepo.selectedContext.collectLatest { context ->
                 _selectedDay.value = null
+                _selectedEvidence.value = null
                 val range = context.dateRange
                 
                 if (!range.isComplete) {
@@ -71,5 +76,30 @@ class EffectivenessTimelineViewModel(
 
     fun selectDay(day: DailyEffectiveness?) {
         _selectedDay.value = day
+    }
+
+    fun selectEvidence(indicator: OieIndicator, cohort: MedicationCohort) {
+        val currentSelection = _selectedEvidence.value
+        if (currentSelection?.indicator == indicator && currentSelection.cohort == cohort) {
+            _selectedEvidence.value = null
+            return
+        }
+
+        val analysis = (_uiState.value as? EffectivenessTimelineUiState.Success)?.analysis ?: return
+        val comparison = analysis.oieComparisons.firstOrNull { it.indicator == indicator } ?: return
+        val stats = when (cohort) {
+            MedicationCohort.MEDICATION -> comparison.evidence.medicationStats
+            MedicationCohort.NON_MEDICATION -> comparison.evidence.nonMedicationStats
+        }
+        _selectedEvidence.value = SelectedComparisonEvidence(
+            indicator = indicator,
+            cohort = cohort,
+            exposedDates = stats.exposedDates.toSet(),
+            overlapDates = stats.overlapDates.toSet()
+        )
+    }
+
+    fun clearEvidenceSelection() {
+        _selectedEvidence.value = null
     }
 }

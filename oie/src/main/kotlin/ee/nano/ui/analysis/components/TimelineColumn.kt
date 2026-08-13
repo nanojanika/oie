@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -13,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -22,6 +24,9 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.DailyEffectiveness
+import ee.nano.domain.model.MedicationCohort
+import ee.nano.ui.analysis.ComparisonEvidenceType
+import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -31,10 +36,12 @@ fun TimelineColumn(
     dayData: DailyEffectiveness,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selectedEvidence: SelectedComparisonEvidence? = null,
 ) {
     val lang = LocalAppLanguage.current
     val severityLabel = dayData.oieSeverity.label(lang)
-    val accessibilityLabel = timelineAccessibilityLabel(dayData, lang)
+    val accessibilityLabel = timelineAccessibilityLabel(dayData, lang, selectedEvidence)
+    val contributionType = selectedEvidence?.contributionType(dayData.date)
 
     Column(
         modifier = modifier
@@ -52,6 +59,23 @@ fun TimelineColumn(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        Box(modifier = Modifier.size(12.dp), contentAlignment = Alignment.Center) {
+            when (contributionType) {
+                ComparisonEvidenceType.SYMPTOM_OVERLAP -> Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+                ComparisonEvidenceType.EXPOSURE_ONLY -> Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                )
+                null -> Unit
+            }
+        }
 
         val backgroundColor = when (dayData.oieSeverity) {
             OieSeverity.LOW -> MaterialTheme.colorScheme.surfaceContainerLow
@@ -120,6 +144,7 @@ fun TimelineColumn(
 internal fun timelineAccessibilityLabel(
     dayData: DailyEffectiveness,
     lang: AppLanguage,
+    selectedEvidence: SelectedComparisonEvidence? = null,
 ): String {
     val oieDescription = when {
         dayData.dominantOie != null -> dayData.dominantOie.displayName(lang)
@@ -135,12 +160,31 @@ internal fun timelineAccessibilityLabel(
         lang
     )
 
-    return AppStrings.get("timeline.accessibility", lang)
+    val dayDescription = AppStrings.get("timeline.accessibility", lang)
         .replace("{date}", dayData.date)
         .replace("{oie}", oieDescription)
         .replace("{severity}", dayData.oieSeverity.label(lang))
         .replace("{symptoms}", symptomDescription)
         .replace("{medication}", medicationDescription)
+
+    val evidenceType = selectedEvidence?.contributionType(dayData.date) ?: return dayDescription
+    val cohort = AppStrings.get(
+        if (selectedEvidence.cohort == MedicationCohort.MEDICATION) {
+            "analysis.effectiveness.medication_day"
+        } else {
+            "analysis.effectiveness.non_medication_day"
+        },
+        lang
+    )
+    val contribution = AppStrings.get(
+        if (evidenceType == ComparisonEvidenceType.SYMPTOM_OVERLAP) {
+            "analysis.effectiveness.evidence.symptom_overlap"
+        } else {
+            "analysis.effectiveness.evidence.exposure_only"
+        },
+        lang
+    )
+    return "$dayDescription. ${selectedEvidence.indicator.displayName(lang)}, $cohort, $contribution"
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFFFFFFF)

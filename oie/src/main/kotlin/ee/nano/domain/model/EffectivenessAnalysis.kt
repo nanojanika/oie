@@ -34,7 +34,9 @@ data class MedicationCohortStats(
     val cohort: MedicationCohort,
     val numerator: Int,
     val denominator: Int,
-    val rate: Float
+    val rate: Float,
+    val exposedDates: Set<String> = emptySet(),
+    val overlapDates: Set<String> = emptySet()
 )
 
 enum class MedicationCohort {

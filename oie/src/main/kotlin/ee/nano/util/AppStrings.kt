@@ -1013,6 +1013,42 @@ object AppStrings {
             AppLanguage.ET to "Vali pikem ajavahemik või lisa andmeid, et näha seoseid ravimite ja sümptomite vahel.",
             AppLanguage.EN to "Select a longer period or add more data to see associations between medication and symptoms."
         ),
+        "analysis.effectiveness.legend.title" to mapOf(
+            AppLanguage.ET to "Esiletõstetud päevad",
+            AppLanguage.EN to "Highlighted days"
+        ),
+        "analysis.effectiveness.legend.overlap" to mapOf(
+            AppLanguage.ET to "Sümptomitega kokkupuude",
+            AppLanguage.EN to "Exposure with symptoms"
+        ),
+        "analysis.effectiveness.legend.exposure" to mapOf(
+            AppLanguage.ET to "Ilma sümptomiteta kokkupuude",
+            AppLanguage.EN to "Exposure without symptoms"
+        ),
+        "analysis.effectiveness.action.clear" to mapOf(
+            AppLanguage.ET to "Tühista valik",
+            AppLanguage.EN to "Clear selection"
+        ),
+        "analysis.effectiveness.selection.selected" to mapOf(
+            AppLanguage.ET to "valitud",
+            AppLanguage.EN to "selected"
+        ),
+        "analysis.effectiveness.selection.not_selected" to mapOf(
+            AppLanguage.ET to "valimata",
+            AppLanguage.EN to "not selected"
+        ),
+        "analysis.effectiveness.evidence.symptom_overlap" to mapOf(
+            AppLanguage.ET to "sümptomitega kokkupuude",
+            AppLanguage.EN to "symptom overlap"
+        ),
+        "analysis.effectiveness.evidence.exposure_only" to mapOf(
+            AppLanguage.ET to "kokkupuude ilma sümptomiteta",
+            AppLanguage.EN to "exposure without symptoms"
+        ),
+        "analysis.effectiveness.selected_oie" to mapOf(
+            AppLanguage.ET to "Valitud õietolmu tõend",
+            AppLanguage.EN to "Selected oie evidence"
+        ),
     )
 
     fun weekdays(lang: AppLanguage): List<String> =

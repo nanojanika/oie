@@ -4,6 +4,7 @@ import ee.nano.domain.model.*
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.enum.OieIndicator
 import io.mockk.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,6 +38,11 @@ class EffectivenessTimelineViewModelTest {
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
+        selectedContextFlow.value = SelectedAppContext(
+            activePerson = PersonTarget.Self,
+            station = OieStation.DEFAULT,
+            dateRange = DateRange.of("2026-06-01", "2026-06-02")
+        )
         every { contextRepo.selectedContext } returns selectedContextFlow
         coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(EffectivenessAnalysis(emptyList(), emptyList()))
     }
@@ -119,6 +125,73 @@ class EffectivenessTimelineViewModelTest {
         runCurrent()
         
         assertNull(viewModel.selectedDay.value)
+    }
+
+    @Test
+    fun `selects replaces and toggles comparison evidence without reloading`() = runTest {
+        val birchMedication = MedicationCohortStats(
+            MedicationCohort.MEDICATION,
+            numerator = 1,
+            denominator = 2,
+            rate = 0.5f,
+            exposedDates = setOf("2026-06-01", "2026-06-02"),
+            overlapDates = setOf("2026-06-01")
+        )
+        val birchNonMedication = MedicationCohortStats(
+            MedicationCohort.NON_MEDICATION,
+            numerator = 0,
+            denominator = 1,
+            rate = 0f,
+            exposedDates = setOf("2026-06-03"),
+            overlapDates = emptySet()
+        )
+        val analysis = EffectivenessAnalysis(
+            timeline = emptyList(),
+            oieComparisons = listOf(
+                OieComparison(
+                    OieIndicator.BIRCH,
+                    ComparisonEvidence.Insufficient(birchMedication, birchNonMedication)
+                )
+            )
+        )
+        coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(analysis)
+        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        advanceUntilIdle()
+
+        viewModel.selectEvidence(OieIndicator.BIRCH, MedicationCohort.MEDICATION)
+        assertEquals(setOf("2026-06-01", "2026-06-02"), viewModel.selectedEvidence.value?.exposedDates)
+
+        viewModel.selectEvidence(OieIndicator.BIRCH, MedicationCohort.NON_MEDICATION)
+        assertEquals(setOf("2026-06-03"), viewModel.selectedEvidence.value?.exposedDates)
+
+        viewModel.selectEvidence(OieIndicator.BIRCH, MedicationCohort.NON_MEDICATION)
+        assertNull(viewModel.selectedEvidence.value)
+        coVerify(exactly = 1) { useCase(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `clears comparison evidence before loading a changed context`() = runTest {
+        val stats = MedicationCohortStats(
+            MedicationCohort.MEDICATION,
+            1,
+            1,
+            1f,
+            setOf("2026-06-01"),
+            setOf("2026-06-01")
+        )
+        val analysis = EffectivenessAnalysis(
+            emptyList(),
+            listOf(OieComparison(OieIndicator.BIRCH, ComparisonEvidence.Insufficient(stats, stats.copy(cohort = MedicationCohort.NON_MEDICATION))))
+        )
+        coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(analysis)
+        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        advanceUntilIdle()
+        viewModel.selectEvidence(OieIndicator.BIRCH, MedicationCohort.MEDICATION)
+
+        selectedContextFlow.value = selectedContextFlow.value.copy(station = OieStation.TARTU)
+        runCurrent()
+
+        assertNull(viewModel.selectedEvidence.value)
     }
 
     @Test

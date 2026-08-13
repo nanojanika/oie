@@ -42,7 +42,9 @@ import androidx.compose.ui.unit.sp
 import ee.nano.domain.analysis.CorrelationResult
 import ee.nano.domain.analysis.CorrelationStrength
 import ee.nano.domain.enum.AllergenCategory
+import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.DailyEffectiveness
+import ee.nano.domain.model.MedicationCohort
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.analysis.components.DailySummaryBottomSheet
 import ee.nano.ui.analysis.components.EffectivenessTimeline
@@ -65,6 +67,8 @@ fun CorrelationContent(
     val timelineState by (timelineViewModel?.uiState?.collectAsState()
         ?: remember { mutableStateOf(EffectivenessTimelineUiState.Error("Timeline unavailable")) })
     val selectedTimelineDay by (timelineViewModel?.selectedDay?.collectAsState()
+        ?: remember { mutableStateOf(null) })
+    val selectedEvidence by (timelineViewModel?.selectedEvidence?.collectAsState()
         ?: remember { mutableStateOf(null) })
 
     val lang = LocalAppLanguage.current
@@ -97,8 +101,11 @@ fun CorrelationContent(
                 CorrelationResultCard(
                     result = state.result,
                     timelineState = timelineState,
+                    selectedEvidence = selectedEvidence,
                     onTimelineRetry = { timelineViewModel?.retry() },
-                    onTimelineDayClick = { timelineViewModel?.selectDay(it) }
+                    onTimelineDayClick = { timelineViewModel?.selectDay(it) },
+                    onSelectEvidence = { indicator, cohort -> timelineViewModel?.selectEvidence(indicator, cohort) },
+                    onClearEvidence = { timelineViewModel?.clearEvidenceSelection() }
                 )
             }
             is CorrelationUiState.Empty -> {
@@ -113,6 +120,7 @@ fun CorrelationContent(
             @OptIn(ExperimentalMaterial3Api::class)
             DailySummaryBottomSheet(
                 dayData = selectedTimelineDay,
+                selectedEvidence = selectedEvidence,
                 onDismissRequest = { timelineViewModel?.selectDay(null) }
             )
         }
@@ -123,8 +131,11 @@ fun CorrelationContent(
 private fun CorrelationResultCard(
     result: CorrelationResult,
     timelineState: EffectivenessTimelineUiState,
+    selectedEvidence: SelectedComparisonEvidence?,
     onTimelineRetry: () -> Unit,
-    onTimelineDayClick: (DailyEffectiveness) -> Unit
+    onTimelineDayClick: (DailyEffectiveness) -> Unit,
+    onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit,
+    onClearEvidence: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val scrollState = rememberScrollState()
@@ -219,6 +230,9 @@ private fun CorrelationResultCard(
 
         MedicationComparisonOverview(
             uiState = timelineState,
+            selectedEvidence = selectedEvidence,
+            onSelectEvidence = onSelectEvidence,
+            onClearSelection = onClearEvidence,
             onRetry = onTimelineRetry,
             modifier = Modifier
                 .widthIn(max = 600.dp)
@@ -239,6 +253,7 @@ private fun CorrelationResultCard(
 
             EffectivenessTimeline(
                 uiState = timelineState,
+                selectedEvidence = selectedEvidence,
                 onRetry = onTimelineRetry,
                 onDayClick = onTimelineDayClick,
                 modifier = Modifier

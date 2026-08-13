@@ -1,6 +1,10 @@
 package ee.nano.ui.analysis
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -157,5 +161,64 @@ class MedicationComparisonOverviewTest {
         }
 
         composeTestRule.onNodeWithText("Mõõdetud kokkupuutepäevi pole").assertIsDisplayed()
+    }
+
+    @Test
+    fun selectionCanBeReplacedToggledAndCleared() {
+        val medStats = MedicationCohortStats(
+            MedicationCohort.MEDICATION,
+            1,
+            2,
+            0.5f,
+            setOf("2026-06-01", "2026-06-02"),
+            setOf("2026-06-01")
+        )
+        val nonMedStats = MedicationCohortStats(
+            MedicationCohort.NON_MEDICATION,
+            0,
+            1,
+            0f,
+            setOf("2026-06-03"),
+            emptySet()
+        )
+        val analysis = EffectivenessAnalysis(
+            emptyList(),
+            listOf(OieComparison(OieIndicator.BIRCH, ComparisonEvidence.Insufficient(medStats, nonMedStats)))
+        )
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
+                var selected by remember { mutableStateOf<SelectedComparisonEvidence?>(null) }
+                MedicationComparisonOverview(
+                    uiState = EffectivenessTimelineUiState.Success(analysis),
+                    selectedEvidence = selected,
+                    onSelectEvidence = { indicator, cohort ->
+                        selected = if (selected?.indicator == indicator && selected?.cohort == cohort) {
+                            null
+                        } else {
+                            val stats = if (cohort == MedicationCohort.MEDICATION) medStats else nonMedStats
+                            SelectedComparisonEvidence(indicator, cohort, stats.exposedDates, stats.overlapDates)
+                        }
+                    },
+                    onClearSelection = { selected = null },
+                    onRetry = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("Birch, With medication: 2/3, not selected").performClick()
+        composeTestRule.onNodeWithContentDescription("Birch, With medication: 2/3, selected").assertIsSelected()
+        composeTestRule.onNodeWithText("Highlighted days").assertIsDisplayed()
+
+        composeTestRule.onNodeWithContentDescription("Birch, With medication: 2/3, selected").performClick()
+        composeTestRule.onNodeWithText("Highlighted days").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Birch, With medication: 2/3, not selected").performClick()
+
+        composeTestRule.onNodeWithContentDescription("Birch, Without medication: 1/3, not selected").performClick()
+        composeTestRule.onNodeWithContentDescription("Birch, With medication: 2/3, not selected").assertIsNotSelected()
+        composeTestRule.onNodeWithContentDescription("Birch, Without medication: 1/3, selected").assertIsSelected()
+
+        composeTestRule.onNodeWithText("Clear selection").performClick()
+        composeTestRule.onNodeWithText("Highlighted days").assertDoesNotExist()
     }
 }
