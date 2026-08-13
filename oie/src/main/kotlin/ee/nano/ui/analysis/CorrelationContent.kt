@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,18 +41,32 @@ import androidx.compose.ui.unit.sp
 import ee.nano.domain.analysis.CorrelationResult
 import ee.nano.domain.analysis.CorrelationStrength
 import ee.nano.domain.enum.AllergenCategory
+import ee.nano.domain.model.DailyEffectiveness
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.ui.analysis.components.DailySummaryBottomSheet
+import ee.nano.ui.analysis.components.EffectivenessTimeline
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CorrelationContent(
     viewModel: CorrelationViewModel,
+    timelineViewModel: EffectivenessTimelineViewModel? = null,
     onRetry: () -> Unit,
     onOpenDiary: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val timelineState by (timelineViewModel?.uiState?.collectAsState() 
+        ?: remember { mutableStateOf(EffectivenessTimelineUiState.Loading) })
     val lang = LocalAppLanguage.current
+
+    var selectedTimelineDay by remember { mutableStateOf<DailyEffectiveness?>(null) }
+    val sheetState = rememberModalBottomSheetState()
 
     Box(modifier = Modifier.fillMaxSize()) {
         when (val state = uiState) {
@@ -78,7 +93,12 @@ fun CorrelationContent(
                 }
             }
             is CorrelationUiState.Ready -> {
-                CorrelationResultCard(state.result)
+                CorrelationResultCard(
+                    result = state.result,
+                    timelineState = timelineState,
+                    onTimelineRetry = { timelineViewModel?.retry() },
+                    onTimelineDayClick = { selectedTimelineDay = it }
+                )
             }
             is CorrelationUiState.Empty -> {
                 CorrelationAnonymousContent(
@@ -87,11 +107,24 @@ fun CorrelationContent(
                 )
             }
         }
+
+        if (selectedTimelineDay != null) {
+            DailySummaryBottomSheet(
+                dayData = selectedTimelineDay,
+                onDismissRequest = { selectedTimelineDay = null },
+                sheetState = sheetState
+            )
+        }
     }
 }
 
 @Composable
-private fun CorrelationResultCard(result: CorrelationResult) {
+private fun CorrelationResultCard(
+    result: CorrelationResult,
+    timelineState: EffectivenessTimelineUiState,
+    onTimelineRetry: () -> Unit,
+    onTimelineDayClick: (DailyEffectiveness) -> Unit
+) {
     val lang = LocalAppLanguage.current
     val scrollState = rememberScrollState()
 
@@ -160,6 +193,23 @@ private fun CorrelationResultCard(result: CorrelationResult) {
                         symptomItems = symptomItems
                     )
                 }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                Text(
+                    text = AppStrings.get("analysis.recorded_patterns_timeline", lang),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                EffectivenessTimeline(
+                    uiState = timelineState,
+                    onRetry = onTimelineRetry,
+                    onDayClick = onTimelineDayClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp)
+                )
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 

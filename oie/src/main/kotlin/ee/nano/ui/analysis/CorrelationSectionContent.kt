@@ -5,6 +5,8 @@ import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.ui.analysis.components.DailySummaryBottomSheet
+import ee.nano.ui.analysis.components.EffectivenessTimeline
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
@@ -29,6 +31,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -41,6 +45,7 @@ import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -62,6 +67,7 @@ fun CorrelationSectionContent(
     syncViewModel:       SyncViewModel? = null,
     dataViewModel:       AnalysisDataViewModel? = null,
     correlationViewModel: CorrelationViewModel? = null,
+    timelineViewModel:   EffectivenessTimelineViewModel? = null,
     onLanguageChanged:   (AppLanguage) -> Unit,
     onOpenDiary: () -> Unit
 ) {
@@ -289,6 +295,7 @@ fun CorrelationSectionContent(
                     if (correlationViewModel != null) {
                         CorrelationContent(
                             viewModel = correlationViewModel,
+                            timelineViewModel = timelineViewModel,
                             onRetry = { correlationViewModel.loadCorrelation() },
                             onOpenDiary = onOpenDiary
                         )
