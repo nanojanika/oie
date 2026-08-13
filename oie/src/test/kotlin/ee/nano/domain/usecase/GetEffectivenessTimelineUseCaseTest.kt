@@ -142,13 +142,45 @@ class GetEffectivenessTimelineUseCaseTest {
         
         assertEquals(2, comparable.medicationStats.numerator)
         assertEquals(4, comparable.medicationStats.denominator)
-        assertEquals(0.5f, comparable.medicationStats.rate)
+        assertEquals(0.5f, comparable.medicationStats.rate, 0.001f)
         
         assertEquals(3, comparable.nonMedicationStats.numerator)
         assertEquals(6, comparable.nonMedicationStats.denominator)
-        assertEquals(0.5f, comparable.nonMedicationStats.rate)
+        assertEquals(0.5f, comparable.nonMedicationStats.rate, 0.001f)
         
-        assertEquals(0, comparable.differencePercentagePoints)
+        assertEquals(0f, comparable.difference, 0.001f)
+    }
+
+    @Test
+    fun `calculates precise unrounded difference`() = runBlocking {
+        val start = "2026-06-01"
+        val end = "2026-06-06"
+        
+        val measurements = (1..6).map { i ->
+            OieMeasurement(
+                measured = "2026-06-%02d".format(i),
+                value = "10.0",
+                station = 1,
+                indicator = OieIndicator.BIRCH.id
+            )
+        }
+        
+        val medicationLogs = (1..3).map { i -> MedicationTakenLog(medicationEntryId = 1, date = "2026-06-%02d".format(i)) }
+        val marks = listOf(SymptomMark(date = "2026-06-01"))
+        
+        val nonMedMarks = listOf(SymptomMark(date = "2026-06-04"), SymptomMark(date = "2026-06-05"))
+        
+        coEvery { oieRepository.getOieData(any(), any()) } returns measurements
+        coEvery { diaryRepository.getEntriesInRange(any(), any(), any()) } returns emptyList()
+        coEvery { diaryRepository.getSymptomMarksInRange(any(), any(), any()) } returns (marks + nonMedMarks)
+        coEvery { medicationRepository.getMedicationTakenLogsInRange(any(), any(), any()) } returns medicationLogs
+
+        val result = useCase(start, end)
+        val analysis = (result as Result.Success).data
+        val birchComparison = analysis.oieComparisons.find { it.indicator == OieIndicator.BIRCH }
+        val comparable = birchComparison!!.evidence as ComparisonEvidence.Comparable
+        
+        assertEquals(-0.3333f, comparable.difference, 0.0001f)
     }
 
     @Test

@@ -9,14 +9,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.runtime.*
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import ee.nano.domain.model.*
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
-import kotlin.math.roundToInt
+import ee.nano.util.RoundingUtils
+import kotlin.math.abs
 
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 
 @Composable
 fun MedicationComparisonOverview(
@@ -25,12 +35,35 @@ fun MedicationComparisonOverview(
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
+    var showThresholdDialog by remember { mutableStateOf(false) }
+
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = AppStrings.get("analysis.effectiveness.title", lang),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = AppStrings.get("analysis.effectiveness.title", lang),
+                style = MaterialTheme.typography.titleMedium
+            )
+            IconButton(
+                onClick = { showThresholdDialog = true },
+                modifier = Modifier
+                    .size(48.dp)
+                    .semantics {
+                        contentDescription = AppStrings.get("analysis.effectiveness.info_cd", lang)
+                        role = Role.Button
+                    }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
         
         when (uiState) {
             is EffectivenessTimelineUiState.Loading -> {
@@ -64,6 +97,55 @@ fun MedicationComparisonOverview(
         }
         
         Spacer(modifier = Modifier.height(8.dp))
+
+        if (showThresholdDialog) {
+            ThresholdInfoDialog(onDismiss = { showThresholdDialog = false })
+        }
+    }
+}
+
+@Composable
+fun ThresholdInfoDialog(onDismiss: () -> Unit) {
+    val lang = LocalAppLanguage.current
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = true)
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+                .semantics {
+                    contentDescription = AppStrings.get("analysis.effectiveness.threshold_dialog.title", lang)
+                },
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(24.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = AppStrings.get("analysis.effectiveness.threshold_dialog.title", lang),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = AppStrings.get("analysis.effectiveness.threshold_dialog.body", lang),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text(AppStrings.get("action.ok", lang))
+                }
+            }
+        }
     }
 }
 
@@ -123,7 +205,8 @@ private fun CohortRow(
     }
     
     val accessibilityText = if (isComparable) {
-        "$label: ${(stats.rate * 100).roundToInt()}%, ${stats.numerator}/${stats.denominator}"
+        val roundedRate = RoundingUtils.roundToWholePercentage(stats.rate)
+        "$label: $roundedRate%, ${stats.numerator}/${stats.denominator}"
     } else {
         val capped = stats.denominator.coerceAtMost(MIN_EXPOSURE_DAYS)
         "$label: $capped/$MIN_EXPOSURE_DAYS"
@@ -145,11 +228,22 @@ private fun CohortRow(
         )
         
         if (isComparable) {
-            Text(
-                text = "${(stats.rate * 100).roundToInt()}%",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold
-            )
+            val roundedRate = RoundingUtils.roundToWholePercentage(stats.rate)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "$roundedRate%",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = AppStrings.get("analysis.effectiveness.count_format", lang)
+                        .replace("{numerator}", stats.numerator.toString())
+                        .replace("{denominator}", stats.denominator.toString()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         } else {
             val capped = stats.denominator.coerceAtMost(MIN_EXPOSURE_DAYS)
             Text(
@@ -168,31 +262,87 @@ private fun ResultArea(evidence: ComparisonEvidence) {
     val lang = LocalAppLanguage.current
     when (evidence) {
         is ComparisonEvidence.Comparable -> {
-            val diff = evidence.differencePercentagePoints
-            val text = when {
-                diff > 0 -> AppStrings.get("analysis.effectiveness.diff_less", lang).replace("{value}", diff.toString())
-                diff < 0 -> AppStrings.get("analysis.effectiveness.diff_more", lang).replace("{value}", (-diff).toString())
-                else -> AppStrings.get("analysis.effectiveness.diff_same", lang)
+            val diff = evidence.difference
+            val roundedDiff = RoundingUtils.roundToWholePercentagePoints(diff)
+            
+            val sign = when {
+                roundedDiff > 0 -> "+"
+                roundedDiff < 0 -> "−"
+                else -> ""
             }
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (diff >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-            )
+            
+            val diffText = AppStrings.get("analysis.effectiveness.diff_format", lang)
+                .replace("{sign}", sign)
+                .replace("{value}", abs(roundedDiff).toString())
+            
+            val interpretation = AppStrings.get("analysis.effectiveness.interpretation.association", lang)
+            val disclaimer = AppStrings.get("analysis.effectiveness.interpretation.disclaimer", lang)
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = diffText,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics {
+                        val spokenSign = when {
+                            roundedDiff > 0 -> "positive"
+                            roundedDiff < 0 -> "negative"
+                            else -> "zero"
+                        }
+                        contentDescription = "$spokenSign ${abs(roundedDiff)} percentage points"
+                    }
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = interpretation,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = disclaimer,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
+            }
         }
         is ComparisonEvidence.Insufficient -> {
-            val hasExposure = evidence.medicationStats.denominator > 0 || evidence.nonMedicationStats.denominator > 0
-            val label = if (hasExposure) {
-                AppStrings.get("analysis.effectiveness.insufficient_data", lang)
-            } else {
-                AppStrings.get("analysis.effectiveness.no_exposure_days", lang)
+            val medicationExposed = evidence.medicationStats.denominator
+            val nonMedicationExposed = evidence.nonMedicationStats.denominator
+            
+            val hasExposure = medicationExposed > 0 || nonMedicationExposed > 0
+            
+            Column(modifier = Modifier.fillMaxWidth()) {
+                val label = if (hasExposure) {
+                    AppStrings.get("analysis.effectiveness.insufficient_status", lang)
+                } else {
+                    AppStrings.get("analysis.effectiveness.no_exposure", lang)
+                }
+                
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                
+                if (hasExposure) {
+                    val medCapped = medicationExposed.coerceAtMost(MIN_EXPOSURE_DAYS)
+                    val nonMedCapped = nonMedicationExposed.coerceAtMost(MIN_EXPOSURE_DAYS)
+                    
+                    val medLabel = AppStrings.get("analysis.effectiveness.medication_day", lang)
+                    val nonMedLabel = AppStrings.get("analysis.effectiveness.non_medication_day", lang)
+                    
+                    val progressText = "${medLabel}: $medCapped/$MIN_EXPOSURE_DAYS · ${nonMedLabel}: $nonMedCapped/$MIN_EXPOSURE_DAYS"
+                    
+                    Text(
+                        text = progressText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                    )
+                }
             }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-            )
         }
     }
 }

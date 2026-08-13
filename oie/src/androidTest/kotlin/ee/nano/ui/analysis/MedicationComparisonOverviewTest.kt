@@ -1,13 +1,16 @@
 package ee.nano.ui.analysis
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.*
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.ui.analysis.components.MedicationComparisonOverview
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,22 +31,79 @@ class MedicationComparisonOverviewTest {
                     evidence = ComparisonEvidence.Comparable(
                         medicationStats = MedicationCohortStats(MedicationCohort.MEDICATION, 1, 4, 0.25f),
                         nonMedicationStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, 2, 4, 0.5f),
-                        differencePercentagePoints = 25
+                        difference = -0.25f
                     )
                 )
             )
         )
 
         composeTestRule.setContent {
-            MedicationComparisonOverview(
-                uiState = EffectivenessTimelineUiState.Success(analysis),
-                onRetry = {}
-            )
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
+                MedicationComparisonOverview(
+                    uiState = EffectivenessTimelineUiState.Success(analysis),
+                    onRetry = {}
+                )
+            }
         }
 
         composeTestRule.onNodeWithText("25%").assertIsDisplayed()
         composeTestRule.onNodeWithText("50%").assertIsDisplayed()
-        composeTestRule.onNodeWithText("25% vähem sümptomeid").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1 / 4").assertIsDisplayed()
+        composeTestRule.onNodeWithText("2 / 4").assertIsDisplayed()
+        composeTestRule.onNodeWithText("−25 pp").assertIsDisplayed()
+        composeTestRule.onNodeWithText("tihti langes kokku märgitud sümptomitega").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsHalfUpRoundingInUI() {
+        val analysis = EffectivenessAnalysis(
+            timeline = emptyList(),
+            oieComparisons = listOf(
+                OieComparison(
+                    indicator = OieIndicator.BIRCH,
+                    evidence = ComparisonEvidence.Comparable(
+                        medicationStats = MedicationCohortStats(MedicationCohort.MEDICATION, 1, 3, 0.3333f),
+                        nonMedicationStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, 2, 3, 0.6666f),
+                        difference = -0.3333f
+                    )
+                )
+            )
+        )
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
+                MedicationComparisonOverview(
+                    uiState = EffectivenessTimelineUiState.Success(analysis),
+                    onRetry = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("33%").assertIsDisplayed()
+        composeTestRule.onNodeWithText("67%").assertIsDisplayed()
+        composeTestRule.onNodeWithText("−33 pp").assertIsDisplayed()
+    }
+
+    @Test
+    fun thresholdDialogOpensAndCloses() {
+        val analysis = EffectivenessAnalysis(timeline = emptyList(), oieComparisons = emptyList())
+        val etTitle = AppStrings.get("analysis.effectiveness.threshold_dialog.title", AppLanguage.ET)
+        val infoCd = AppStrings.get("analysis.effectiveness.info_cd", AppLanguage.ET)
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
+                MedicationComparisonOverview(
+                    uiState = EffectivenessTimelineUiState.Success(analysis),
+                    onRetry = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription(infoCd).performClick()
+        composeTestRule.onNodeWithText(etTitle).assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("OK").performClick()
+        composeTestRule.onNodeWithText(etTitle).assertDoesNotExist()
     }
 
     @Test
@@ -62,15 +122,16 @@ class MedicationComparisonOverviewTest {
         )
 
         composeTestRule.setContent {
-            MedicationComparisonOverview(
-                uiState = EffectivenessTimelineUiState.Success(analysis),
-                onRetry = {}
-            )
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
+                MedicationComparisonOverview(
+                    uiState = EffectivenessTimelineUiState.Success(analysis),
+                    onRetry = {}
+                )
+            }
         }
 
-        composeTestRule.onNodeWithText("2/3 päeva").assertIsDisplayed()
-        composeTestRule.onNodeWithText("0/3 päeva").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Andmeid on vähe").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Võrdluseks pole veel piisavalt andmeid").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Ravimiga: 2/3 · Ravimita: 0/3").assertIsDisplayed()
     }
 
     @Test
