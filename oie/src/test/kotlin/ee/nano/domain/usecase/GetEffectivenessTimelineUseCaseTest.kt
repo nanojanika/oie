@@ -145,10 +145,57 @@ class GetEffectivenessTimelineUseCaseTest {
         assertEquals(2, comparable.medicationStats.numerator)
         assertEquals(4, comparable.medicationStats.denominator)
         assertEquals(0.5f, comparable.medicationStats.rate, 0.001f)
+        assertEquals(setOf("2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04"), comparable.medicationStats.exposedDates)
+        assertEquals(setOf("2026-06-01", "2026-06-02"), comparable.medicationStats.overlapDates)
         
         assertEquals(3, comparable.nonMedicationStats.numerator)
         assertEquals(6, comparable.nonMedicationStats.denominator)
         assertEquals(0.5f, comparable.nonMedicationStats.rate, 0.001f)
+        assertEquals((5..10).map { "2026-06-%02d".format(it) }.toSet(), comparable.nonMedicationStats.exposedDates)
+        assertEquals((5..7).map { "2026-06-%02d".format(it) }.toSet(), comparable.nonMedicationStats.overlapDates)
+    }
+
+    @Test
+    fun `preserves non-dominant oie as exposure and supporting comparison date`() = runBlocking {
+        val date = "2026-06-01"
+        coEvery { oieRepository.getOieData(any(), any()) } returns listOf(
+            OieMeasurement(measured = date, value = "20.0", station = 1, indicator = OieIndicator.BIRCH.id),
+            OieMeasurement(measured = date, value = "5.0", station = 1, indicator = OieIndicator.GRASS.id)
+        )
+        mockEvidence(marks = listOf(SymptomMark(date = date)))
+
+        val analysis = (useCase(date, date, PersonTarget.Self) as Result.Success).data
+
+        assertEquals(OieIndicator.BIRCH, analysis.timeline.single().dominantOie)
+        assertEquals(
+            mapOf(OieIndicator.BIRCH to 20f, OieIndicator.GRASS to 5f),
+            analysis.timeline.single().oieMeasurements
+        )
+        val grassStats = analysis.oieComparisons.single { it.indicator == OieIndicator.GRASS }
+            .evidence.nonMedicationStats
+        assertEquals(setOf(date), grassStats.exposedDates)
+        assertEquals(setOf(date), grassStats.overlapDates)
+    }
+
+    @Test
+    fun `uses positive finite duplicate measurement regardless of source order`() = runBlocking {
+        val date = "2026-06-01"
+        coEvery { oieRepository.getOieData(any(), any()) } returns listOf(
+            OieMeasurement(measured = date, value = "0", station = 1, indicator = OieIndicator.GRASS.id),
+            OieMeasurement(measured = date, value = "invalid", station = 1, indicator = OieIndicator.GRASS.id),
+            OieMeasurement(measured = date, value = "5.0", station = 1, indicator = OieIndicator.GRASS.id),
+            OieMeasurement(measured = date, value = "Infinity", station = 1, indicator = OieIndicator.GRASS.id)
+        )
+        mockEvidence()
+
+        val analysis = (useCase(date, date, PersonTarget.Self) as Result.Success).data
+
+        assertEquals(5f, analysis.timeline.single().oieMeasurements[OieIndicator.GRASS])
+        assertEquals(
+            setOf(date),
+            analysis.oieComparisons.single { it.indicator == OieIndicator.GRASS }
+                .evidence.nonMedicationStats.exposedDates
+        )
     }
 
     @Test

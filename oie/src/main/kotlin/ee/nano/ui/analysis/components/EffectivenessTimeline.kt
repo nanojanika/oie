@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.DailyEffectiveness
 import ee.nano.domain.model.EffectivenessAnalysis
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
+import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -25,6 +26,7 @@ import ee.nano.domain.enum.OieSeverity
 @Composable
 fun EffectivenessTimeline(
     uiState: EffectivenessTimelineUiState,
+    selectedEvidence: SelectedComparisonEvidence? = null,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onDayClick: (DailyEffectiveness) -> Unit = {}
@@ -71,6 +73,7 @@ fun EffectivenessTimeline(
                         ) { day ->
                             TimelineColumn(
                                 dayData = day,
+                                selectedEvidence = selectedEvidence,
                                 onClick = { onDayClick(day) }
                             )
                         }
@@ -98,6 +101,7 @@ fun EffectivenessTimelinePreview() {
             uiState = EffectivenessTimelineUiState.Success(
                 EffectivenessAnalysis(listOf(sampleDay), emptyList())
             ),
+            selectedEvidence = null,
             onRetry = {},
             onDayClick = {}
         )

@@ -55,6 +55,18 @@ class GetEffectivenessTimelineUseCase(
             val timeline = DateUtils.generateDateSequence(start, end).map { date ->
                 val dayMeasurements = oieByDate[date] ?: emptyList()
                 val dominant = dayMeasurements.maxWithOrNull(oieComparator)
+                val validMeasurements = dayMeasurements
+                    .asSequence()
+                    .filterNot { it.isForecast }
+                    .mapNotNull { measurement ->
+                        val indicator = OieIndicator.fromId(measurement.indicator) ?: return@mapNotNull null
+                        val value = measurement.value.replace(',', '.').toFloatOrNull()
+                            ?.takeIf { it.isFinite() && it > 0f }
+                            ?: return@mapNotNull null
+                        indicator to value
+                    }
+                    .groupBy({ it.first }, { it.second })
+                    .mapValues { (_, values) -> values.max() }
                 
                 val severity = dominant?.let { OieSeverity.fromValue(it.value.replace(',', '.')) } ?: OieSeverity.NONE
                 val indicator = dominant?.let { OieIndicator.fromId(it.indicator) }
@@ -83,40 +95,53 @@ class GetEffectivenessTimelineUseCase(
                     hasSymptoms = hasDiarySymptoms || hasMark || hasAssociations,
                     symptoms = daySymptoms,
                     takenMedication = dayLogs.isNotEmpty(),
-                    medications = dayMedications
+                    medications = dayMedications,
+                    oieMeasurements = validMeasurements
                 )
             }.toList()
 
             val oieComparisons = OieIndicator.entries.mapNotNull { indicator ->
-                var medExposed = 0
-                var medSymptom = 0
-                var nonMedExposed = 0
-                var nonMedSymptom = 0
+                val medExposedDates = mutableSetOf<String>()
+                val medOverlapDates = mutableSetOf<String>()
+                val nonMedExposedDates = mutableSetOf<String>()
+                val nonMedOverlapDates = mutableSetOf<String>()
                 
                 timeline.forEach { daily ->
-                    val measurements = oieByDate[daily.date] ?: emptyList()
-                    val measurement = measurements.find { 
-                        OieIndicator.fromId(it.indicator) == indicator && !it.isForecast
-                    }
-                    
-                    val value = measurement?.value?.replace(',', '.')?.toFloatOrNull() ?: 0f
-                    
-                    if (value > 0f) {
+                    if (indicator in daily.oieMeasurements) {
                         if (daily.takenMedication) {
-                            medExposed++
-                            if (daily.hasSymptoms) medSymptom++
+                            medExposedDates += daily.date
+                            if (daily.hasSymptoms) medOverlapDates += daily.date
                         } else {
-                            nonMedExposed++
-                            if (daily.hasSymptoms) nonMedSymptom++
+                            nonMedExposedDates += daily.date
+                            if (daily.hasSymptoms) nonMedOverlapDates += daily.date
                         }
                     }
                 }
+
+                val medExposed = medExposedDates.size
+                val medSymptom = medOverlapDates.size
+                val nonMedExposed = nonMedExposedDates.size
+                val nonMedSymptom = nonMedOverlapDates.size
                 
                 val medRate = if (medExposed > 0) medSymptom.toFloat() / medExposed else 0f
                 val nonMedRate = if (nonMedExposed > 0) nonMedSymptom.toFloat() / nonMedExposed else 0f
                 
-                val medStats = MedicationCohortStats(MedicationCohort.MEDICATION, medSymptom, medExposed, medRate)
-                val nonMedStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, nonMedSymptom, nonMedExposed, nonMedRate)
+                val medStats = MedicationCohortStats(
+                    MedicationCohort.MEDICATION,
+                    medSymptom,
+                    medExposed,
+                    medRate,
+                    medExposedDates,
+                    medOverlapDates
+                )
+                val nonMedStats = MedicationCohortStats(
+                    MedicationCohort.NON_MEDICATION,
+                    nonMedSymptom,
+                    nonMedExposed,
+                    nonMedRate,
+                    nonMedExposedDates,
+                    nonMedOverlapDates
+                )
                 
                 val evidenceComp = if (medExposed >= MIN_EXPOSURE_DAYS && nonMedExposed >= MIN_EXPOSURE_DAYS) {
                     val diff = medRate - nonMedRate

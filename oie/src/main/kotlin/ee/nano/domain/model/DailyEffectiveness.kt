@@ -10,5 +10,6 @@ data class DailyEffectiveness(
     val hasSymptoms: Boolean,
     val symptoms: List<String>,
     val takenMedication: Boolean,
-    val medications: List<String>
+    val medications: List<String>,
+    val oieMeasurements: Map<OieIndicator, Float> = emptyMap()
 )

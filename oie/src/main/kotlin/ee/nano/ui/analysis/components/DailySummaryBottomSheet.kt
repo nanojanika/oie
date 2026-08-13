@@ -19,6 +19,9 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.DailyEffectiveness
 import ee.nano.ui.oie.SeverityBadge
+import ee.nano.domain.model.MedicationCohort
+import ee.nano.ui.analysis.ComparisonEvidenceType
+import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -29,6 +32,7 @@ import ee.nano.util.LocalAppLanguage
 fun DailySummaryBottomSheet(
     dayData: DailyEffectiveness?,
     onDismissRequest: () -> Unit,
+    selectedEvidence: SelectedComparisonEvidence? = null,
     sheetState: SheetState = rememberModalBottomSheetState()
 ) {
     val lang = LocalAppLanguage.current
@@ -46,7 +50,7 @@ fun DailySummaryBottomSheet(
                 Text(text = AppStrings.get("analysis.no_data", lang))
             }
         } else {
-            DailySummaryContent(dayData = dayData, lang = lang)
+            DailySummaryContent(dayData = dayData, selectedEvidence = selectedEvidence, lang = lang)
         }
     }
 }
@@ -54,6 +58,7 @@ fun DailySummaryBottomSheet(
 @Composable
 private fun DailySummaryContent(
     dayData: DailyEffectiveness,
+    selectedEvidence: SelectedComparisonEvidence? = null,
     lang: AppLanguage
 ) {
     Column(
@@ -90,6 +95,16 @@ private fun DailySummaryContent(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
+        selectedEvidence?.contributionType(dayData.date)?.let { contributionType ->
+            SelectedOieEvidenceRow(
+                selectedEvidence = selectedEvidence,
+                contributionType = contributionType,
+                measurement = dayData.oieMeasurements[selectedEvidence.indicator],
+                lang = lang
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        }
+
         SummarySection(
             title = AppStrings.get("oie.symptoms", lang),
             items = dayData.symptoms,
@@ -125,6 +140,50 @@ private fun DailySummaryContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun SelectedOieEvidenceRow(
+    selectedEvidence: SelectedComparisonEvidence,
+    contributionType: ComparisonEvidenceType,
+    measurement: Float?,
+    lang: AppLanguage
+) {
+    val cohort = AppStrings.get(
+        if (selectedEvidence.cohort == MedicationCohort.MEDICATION) {
+            "analysis.effectiveness.medication_day"
+        } else {
+            "analysis.effectiveness.non_medication_day"
+        },
+        lang
+    )
+    val contribution = AppStrings.get(
+        if (contributionType == ComparisonEvidenceType.SYMPTOM_OVERLAP) {
+            "analysis.effectiveness.evidence.symptom_overlap"
+        } else {
+            "analysis.effectiveness.evidence.exposure_only"
+        },
+        lang
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = AppStrings.get("analysis.effectiveness.selected_oie", lang),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = buildString {
+                append(selectedEvidence.indicator.displayName(lang))
+                measurement?.let {
+                    val formatted = if (it % 1f == 0f) it.toInt().toString() else it.toString()
+                    append(" · $formatted ${AppStrings.get("season.unit", lang)}")
+                }
+                append(" · $cohort · $contribution")
+            },
+            style = MaterialTheme.typography.bodyLarge
         )
     }
 }

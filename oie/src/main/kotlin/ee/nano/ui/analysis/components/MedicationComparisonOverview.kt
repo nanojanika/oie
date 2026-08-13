@@ -1,6 +1,10 @@
 package ee.nano.ui.analysis.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -12,13 +16,18 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.runtime.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ee.nano.util.AppLanguage
 import ee.nano.domain.model.*
+import ee.nano.domain.enum.OieIndicator
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
+import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.util.RoundingUtils
@@ -28,11 +37,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 
 @Composable
 fun MedicationComparisonOverview(
     uiState: EffectivenessTimelineUiState,
+    selectedEvidence: SelectedComparisonEvidence? = null,
+    onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit = { _, _ -> },
+    onClearSelection: () -> Unit = {},
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -65,6 +78,13 @@ fun MedicationComparisonOverview(
                     modifier = Modifier.size(20.dp)
                 )
             }
+        }
+
+        if (selectedEvidence != null) {
+            EvidenceSelectionLegend(
+                onClear = onClearSelection,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
         }
         
         when (uiState) {
@@ -103,6 +123,8 @@ fun MedicationComparisonOverview(
                     uiState.analysis.oieComparisons.forEach { comparison ->
                         OieComparisonCard(
                             comparison = comparison,
+                            selectedEvidence = selectedEvidence,
+                            onSelectEvidence = onSelectEvidence,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                         )
                     }
@@ -115,6 +137,83 @@ fun MedicationComparisonOverview(
         if (showThresholdDialog) {
             ThresholdInfoDialog(onDismiss = { showThresholdDialog = false })
         }
+    }
+}
+
+@Composable
+private fun EvidenceSelectionLegend(
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val lang = LocalAppLanguage.current
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = AppStrings.get("analysis.effectiveness.legend.title", lang),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                TextButton(
+                    onClick = onClear,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .heightIn(min = 48.dp)
+                        .semantics {
+                        role = Role.Button
+                    }
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = AppStrings.get("analysis.effectiveness.action.clear", lang),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            LegendItem(
+                isOverlap = true,
+                label = AppStrings.get("analysis.effectiveness.legend.overlap", lang)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            LegendItem(
+                isOverlap = false,
+                label = AppStrings.get("analysis.effectiveness.legend.exposure", lang)
+            )
+        }
+    }
+}
+
+@Composable
+private fun LegendItem(isOverlap: Boolean, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(12.dp)
+                .then(
+                    if (isOverlap) {
+                        Modifier.background(MaterialTheme.colorScheme.primary, CircleShape)
+                    } else {
+                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                    }
+                )
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSecondaryContainer
+        )
     }
 }
 
@@ -192,6 +291,8 @@ private fun EmptyState(lang: AppLanguage) {
 @Composable
 fun OieComparisonCard(
     comparison: OieComparison,
+    selectedEvidence: SelectedComparisonEvidence?,
+    onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
@@ -216,15 +317,23 @@ fun OieComparisonCard(
             Spacer(modifier = Modifier.height(16.dp))
             
             CohortRow(
+                indicator = comparison.indicator,
                 stats = comparison.evidence.medicationStats,
-                isComparable = comparison.evidence is ComparisonEvidence.Comparable
+                isComparable = comparison.evidence is ComparisonEvidence.Comparable,
+                isSelected = selectedEvidence?.indicator == comparison.indicator &&
+                             selectedEvidence.cohort == MedicationCohort.MEDICATION,
+                onSelect = { onSelectEvidence(comparison.indicator, MedicationCohort.MEDICATION) }
             )
             
             Spacer(modifier = Modifier.height(10.dp))
             
             CohortRow(
+                indicator = comparison.indicator,
                 stats = comparison.evidence.nonMedicationStats,
-                isComparable = comparison.evidence is ComparisonEvidence.Comparable
+                isComparable = comparison.evidence is ComparisonEvidence.Comparable,
+                isSelected = selectedEvidence?.indicator == comparison.indicator &&
+                             selectedEvidence.cohort == MedicationCohort.NON_MEDICATION,
+                onSelect = { onSelectEvidence(comparison.indicator, MedicationCohort.NON_MEDICATION) }
             )
             
             Spacer(modifier = Modifier.height(16.dp))
@@ -235,8 +344,11 @@ fun OieComparisonCard(
 
 @Composable
 private fun CohortRow(
+    indicator: OieIndicator,
     stats: MedicationCohortStats,
-    isComparable: Boolean
+    isComparable: Boolean,
+    isSelected: Boolean,
+    onSelect: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val label = when (stats.cohort) {
@@ -244,32 +356,55 @@ private fun CohortRow(
         MedicationCohort.NON_MEDICATION -> AppStrings.get("analysis.effectiveness.non_medication_day", lang)
     }
     
+    val selectionDescription = AppStrings.get(
+        if (isSelected) "analysis.effectiveness.selection.selected" else "analysis.effectiveness.selection.not_selected",
+        lang
+    )
     val accessibilityText = if (isComparable) {
         val roundedRate = RoundingUtils.roundToWholePercentage(stats.rate)
-        "$label: $roundedRate%, ${stats.numerator}/${stats.denominator}"
+        "${indicator.displayName(lang)}, $label: $roundedRate%, ${stats.numerator}/${stats.denominator}, $selectionDescription"
     } else {
         val capped = stats.denominator.coerceAtMost(MIN_EXPOSURE_DAYS)
-        "$label: $capped/$MIN_EXPOSURE_DAYS"
+        "${indicator.displayName(lang)}, $label: $capped/$MIN_EXPOSURE_DAYS, $selectionDescription"
     }
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+            .clickable { onSelect() }
+            .heightIn(min = 48.dp)
+            .padding(vertical = 8.dp, horizontal = 4.dp)
             .semantics(mergeDescendants = true) {
                 contentDescription = accessibilityText
+                selected = isSelected
+                role = Role.Button
             },
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
+
+        if (isSelected) {
+            Text(
+                text = AppStrings.get("analysis.effectiveness.selection.selected", lang),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
         
         if (isComparable) {
             val roundedRate = RoundingUtils.roundToWholePercentage(stats.rate)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
                     text = "$roundedRate%",
                     style = MaterialTheme.typography.bodyMedium,
