@@ -41,6 +41,7 @@ import ee.nano.data.local.UserProfileStore
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.analysis.CorrelationViewModel
+import ee.nano.ui.analysis.EffectivenessTimelineViewModel
 import ee.nano.ui.analysis.CorrelationSectionContent
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
@@ -69,6 +70,7 @@ fun AppShell(
     val calendarVm:     CalendarViewModel       = koinViewModel()
     val analysisDataVm: AnalysisDataViewModel   = koinViewModel()
     val correlationVm:  CorrelationViewModel    = koinViewModel()
+    val timelineVm:     EffectivenessTimelineViewModel = koinViewModel()
     val syncVm:         SyncViewModel           = koinViewModel()
 
     val selectedContext by syncVm.selectedContext.collectAsState()
@@ -272,6 +274,7 @@ fun AppShell(
                         calendarVm          = calendarVm,
                         analysisDataVm      = analysisDataVm,
                         correlationVm       = correlationVm,
+                        timelineVm          = timelineVm,
                         syncVm              = syncVm,
                         onEditProfile       = { showEditProfile = true },
                         currentLanguage     = currentLanguage,
@@ -305,6 +308,7 @@ private fun SectionContent(
     calendarVm:          CalendarViewModel,
     analysisDataVm:      AnalysisDataViewModel,
     correlationVm:       CorrelationViewModel,
+    timelineVm:          EffectivenessTimelineViewModel,
     syncVm:              SyncViewModel,
     onEditProfile:       () -> Unit,
     currentLanguage:     AppLanguage,
@@ -325,7 +329,7 @@ private fun SectionContent(
             initialSubTab = diarySubTab,
             onLanguageChanged = onLanguageChanged
         )
-        NavSection.ANALYSIS        -> CorrelationSectionContent(syncVm, analysisDataVm, correlationVm, onLanguageChanged, onOpenDiary)
+        NavSection.ANALYSIS        -> CorrelationSectionContent(syncVm, analysisDataVm, correlationVm, timelineVm, onLanguageChanged, onOpenDiary)
         NavSection.SETTINGS        -> {
             SettingsSectionContent(
                 syncViewModel       = syncVm,
