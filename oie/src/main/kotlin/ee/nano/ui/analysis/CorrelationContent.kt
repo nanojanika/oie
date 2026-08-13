@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -52,7 +53,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CorrelationContent(
     viewModel: CorrelationViewModel,
@@ -61,12 +61,12 @@ fun CorrelationContent(
     onOpenDiary: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val timelineState by (timelineViewModel?.uiState?.collectAsState() 
-        ?: remember { mutableStateOf(EffectivenessTimelineUiState.Loading) })
-    val lang = LocalAppLanguage.current
+    val timelineState by (timelineViewModel?.uiState?.collectAsState()
+        ?: remember { mutableStateOf(EffectivenessTimelineUiState.Error("Timeline unavailable")) })
+    val selectedTimelineDay by (timelineViewModel?.selectedDay?.collectAsState()
+        ?: remember { mutableStateOf(null) })
 
-    var selectedTimelineDay by remember { mutableStateOf<DailyEffectiveness?>(null) }
-    val sheetState = rememberModalBottomSheetState()
+    val lang = LocalAppLanguage.current
 
     Box(modifier = Modifier.fillMaxSize()) {
         when (val state = uiState) {
@@ -97,7 +97,7 @@ fun CorrelationContent(
                     result = state.result,
                     timelineState = timelineState,
                     onTimelineRetry = { timelineViewModel?.retry() },
-                    onTimelineDayClick = { selectedTimelineDay = it }
+                    onTimelineDayClick = { timelineViewModel?.selectDay(it) }
                 )
             }
             is CorrelationUiState.Empty -> {
@@ -109,10 +109,10 @@ fun CorrelationContent(
         }
 
         if (selectedTimelineDay != null) {
+            @OptIn(ExperimentalMaterial3Api::class)
             DailySummaryBottomSheet(
                 dayData = selectedTimelineDay,
-                onDismissRequest = { selectedTimelineDay = null },
-                sheetState = sheetState
+                onDismissRequest = { timelineViewModel?.selectDay(null) }
             )
         }
     }
@@ -133,7 +133,8 @@ private fun CorrelationResultCard(
             .fillMaxSize()
             .verticalScroll(scrollState)
             .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Card(
             modifier = Modifier
@@ -196,23 +197,6 @@ private fun CorrelationResultCard(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                Text(
-                    text = AppStrings.get("analysis.recorded_patterns_timeline", lang),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                EffectivenessTimeline(
-                    uiState = timelineState,
-                    onRetry = onTimelineRetry,
-                    onDayClick = onTimelineDayClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp)
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -230,6 +214,28 @@ private fun CorrelationResultCard(
                     )
                 }
             }
+        }
+
+        Column(
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = AppStrings.get("analysis.recorded_patterns_timeline", lang),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            EffectivenessTimeline(
+                uiState = timelineState,
+                onRetry = onTimelineRetry,
+                onDayClick = onTimelineDayClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 140.dp)
+            )
         }
     }
 }

@@ -28,6 +28,9 @@ class EffectivenessTimelineViewModel(
     private val _uiState = MutableStateFlow<EffectivenessTimelineUiState>(EffectivenessTimelineUiState.Loading)
     val uiState: StateFlow<EffectivenessTimelineUiState> = _uiState.asStateFlow()
 
+    private val _selectedDay = MutableStateFlow<DailyEffectiveness?>(null)
+    val selectedDay: StateFlow<DailyEffectiveness?> = _selectedDay.asStateFlow()
+
     private var observationJob: Job? = null
 
     init {
@@ -38,6 +41,7 @@ class EffectivenessTimelineViewModel(
         observationJob?.cancel()
         observationJob = viewModelScope.launch {
             contextRepo.selectedContext.collectLatest { context ->
+                _selectedDay.value = null
                 val range = context.dateRange
                 
                 if (!range.isComplete) {
@@ -71,5 +75,9 @@ class EffectivenessTimelineViewModel(
     
     fun retry() {
         observeDateRange()
+    }
+
+    fun selectDay(day: DailyEffectiveness?) {
+        _selectedDay.value = day
     }
 }
