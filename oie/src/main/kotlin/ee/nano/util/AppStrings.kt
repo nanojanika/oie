@@ -950,8 +950,8 @@ object AppStrings {
             AppLanguage.EN to "No measured exposure days"
         ),
         "analysis.effectiveness.progress_format" to mapOf(
-            AppLanguage.ET to "{current}/3 päeva",
-            AppLanguage.EN to "{current}/3 days"
+            AppLanguage.ET to "{current}/{total} päeva",
+            AppLanguage.EN to "{current}/{total} days"
         ),
         "analysis.effectiveness.diff_less" to mapOf(
             AppLanguage.ET to "{value}% vähem sümptomeid",

@@ -217,14 +217,13 @@ private fun CorrelationResultCard(
             }
         }
 
-        if (timelineState is EffectivenessTimelineUiState.Success) {
-            MedicationComparisonOverview(
-                analysis = timelineState.analysis,
-                modifier = Modifier
-                    .widthIn(max = 600.dp)
-                    .fillMaxWidth()
-            )
-        }
+        MedicationComparisonOverview(
+            uiState = timelineState,
+            onRetry = onTimelineRetry,
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .fillMaxWidth()
+        )
 
         Column(
             modifier = Modifier
