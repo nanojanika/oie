@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.runtime.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import ee.nano.util.AppLanguage
 import ee.nano.domain.model.*
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.util.AppStrings
@@ -27,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 
 @Composable
 fun MedicationComparisonOverview(
@@ -67,7 +69,15 @@ fun MedicationComparisonOverview(
         
         when (uiState) {
             is EffectivenessTimelineUiState.Loading -> {
-                Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp)
+                        .semantics {
+                            contentDescription = AppStrings.get("loading", lang)
+                        }, 
+                    contentAlignment = Alignment.Center
+                ) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 }
             }
@@ -87,11 +97,15 @@ fun MedicationComparisonOverview(
                 }
             }
             is EffectivenessTimelineUiState.Success -> {
-                uiState.analysis.oieComparisons.forEach { comparison ->
-                    OieComparisonCard(
-                        comparison = comparison,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                    )
+                if (uiState.analysis.timeline.isEmpty()) {
+                    EmptyState(lang)
+                } else {
+                    uiState.analysis.oieComparisons.forEach { comparison ->
+                        OieComparisonCard(
+                            comparison = comparison,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+                    }
                 }
             }
         }
@@ -146,6 +160,32 @@ fun ThresholdInfoDialog(onDismiss: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EmptyState(lang: AppLanguage) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(32.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "${AppStrings.get("analysis.effectiveness.not_ready.title", lang)}. ${AppStrings.get("analysis.effectiveness.not_ready.body", lang)}"
+            },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = AppStrings.get("analysis.effectiveness.not_ready.title", lang),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = AppStrings.get("analysis.effectiveness.not_ready.body", lang),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

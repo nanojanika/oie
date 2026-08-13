@@ -4,21 +4,19 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.*
-import ee.nano.domain.repository.IDiaryRepository
-import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.DateUtils
 
 class GetEffectivenessTimelineUseCase(
-    private val oieRepository:     IOieRepository,
-    private val diaryRepository:      IDiaryRepository,
-    private val medicationRepository: IMedicationRepository
+    private val oieRepository:   IOieRepository,
+    private val evidenceRepository: IEffectivenessEvidenceRepository
 ) {
 
     suspend operator fun invoke(
         startDate: String,
         endDate:   String,
-        targetUid: String? = null,
+        target:    PersonTarget,
         station:   OieStation = OieStation.DEFAULT
     ): Result<EffectivenessAnalysis> {
         return try {
@@ -32,24 +30,27 @@ class GetEffectivenessTimelineUseCase(
             val apiRange = "${DateUtils.isoToApiFormat(start)},${DateUtils.isoToApiFormat(end)}"
 
             val oieData = oieRepository.getOieData(apiRange, station)
-            val diaryEntries = diaryRepository.getEntriesInRange(start, end, targetUid)
-            val symptomMarks = diaryRepository.getSymptomMarksInRange(start, end, targetUid)
-            val medicationLogs = medicationRepository.getMedicationTakenLogsInRange(start, end, targetUid)
+            val evidenceResult = evidenceRepository.getEvidenceInRange(start, end, target)
             
-            val allSymptoms = diaryRepository.getAllSymptomsOnce().associateBy { it.id }
-            val diarySymptoms = diaryRepository.getDiarySymptomsInRange(start, end, targetUid)
-            val allMedications = medicationRepository.getAllMedicationsUnfilteredOnce().associateBy { it.id }
-            val medicationEntries = medicationRepository.getMedicationEntriesInRange(start, end, targetUid).associateBy { it.id }
+            if (evidenceResult is Result.Error) return Result.Error(evidenceResult.message, evidenceResult.cause)
+            if (evidenceResult is Result.Loading) return Result.Loading
+            
+            val evidence = (evidenceResult as Result.Success).data
+            
+            if (!evidence.isComplete) return Result.Loading
 
             val oieByDate = oieData.groupBy { 
                 val raw = it.measured.take(10)
                 if (raw.contains(".")) DateUtils.apiToIso(raw) else raw
             }
-            val diaryByDate = diaryEntries.groupBy { it.date }
-            val marksByDate = symptomMarks.associateBy { it.date }
-            val logsByDate = medicationLogs.groupBy { it.date }
+            val diaryByDate = evidence.diaryEntries.groupBy { it.date }
+            val marksByDate = evidence.symptomMarks.associateBy { it.date }
+            val logsByDate = evidence.medicationLogs.groupBy { it.date }
             
-            val symptomsByEntryId = diarySymptoms.groupBy { it.diaryEntryId }
+            val allSymptoms = evidence.symptomRecords.associateBy { it.id }
+            val allMedications = evidence.medicationRecords.associateBy { it.id }
+            val diarySymptomsByEntry = evidence.diarySymptoms.groupBy { it.diaryEntryId }
+            val medicationEntriesById = evidence.medicationEntries.associateBy { it.id }
 
             val timeline = DateUtils.generateDateSequence(start, end).map { date ->
                 val dayMeasurements = oieByDate[date] ?: emptyList()
@@ -62,18 +63,18 @@ class GetEffectivenessTimelineUseCase(
                 val hasDiarySymptoms = dayDiaryEntries.any { it.overallSeverity > 0 }
                 val hasMark = marksByDate.containsKey(date)
                 val hasAssociations = dayDiaryEntries.any { entry -> 
-                    symptomsByEntryId[entry.id]?.isNotEmpty() == true 
+                    diarySymptomsByEntry[entry.id]?.isNotEmpty() == true 
                 }
                 
                 val daySymptoms = dayDiaryEntries.flatMap { entry ->
-                    symptomsByEntryId[entry.id]?.mapNotNull { allSymptoms[it.symptomId]?.nameEt } ?: emptyList()
-                }.distinct()
+                    diarySymptomsByEntry[entry.id]?.mapNotNull { allSymptoms[it.symptomId]?.nameEt } ?: emptyList()
+                }.distinct().sorted()
                 
                 val dayLogs = logsByDate[date] ?: emptyList()
                 val dayMedications = dayLogs.mapNotNull { log ->
-                    val entry = medicationEntries[log.medicationEntryId]
+                    val entry = medicationEntriesById[log.medicationEntryId]
                     allMedications[entry?.medicationId]?.name
-                }.distinct()
+                }.distinct().sorted()
                 
                 DailyEffectiveness(
                     date = date,
@@ -117,14 +118,14 @@ class GetEffectivenessTimelineUseCase(
                 val medStats = MedicationCohortStats(MedicationCohort.MEDICATION, medSymptom, medExposed, medRate)
                 val nonMedStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, nonMedSymptom, nonMedExposed, nonMedRate)
                 
-                val evidence = if (medExposed >= MIN_EXPOSURE_DAYS && nonMedExposed >= MIN_EXPOSURE_DAYS) {
+                val evidenceComp = if (medExposed >= MIN_EXPOSURE_DAYS && nonMedExposed >= MIN_EXPOSURE_DAYS) {
                     val diff = medRate - nonMedRate
                     ComparisonEvidence.Comparable(medStats, nonMedStats, diff)
                 } else {
                     ComparisonEvidence.Insufficient(medStats, nonMedStats)
                 }
                 
-                OieComparison(indicator, evidence)
+                OieComparison(indicator, evidenceComp)
             }
 
             Result.Success(EffectivenessAnalysis(timeline, oieComparisons))
@@ -136,17 +137,12 @@ class GetEffectivenessTimelineUseCase(
     private val oieComparator = Comparator<ee.nano.domain.model.OieMeasurement> { p1, p2 ->
         val v1 = p1.value.replace(',', '.').toFloatOrNull() ?: 0f
         val v2 = p2.value.replace(',', '.').toFloatOrNull() ?: 0f
-        
         if (v1 != v2) return@Comparator v1.compareTo(v2)
-        
         val i1 = OieIndicator.fromId(p1.indicator)
         val i2 = OieIndicator.fromId(p2.indicator)
-        
         val pr1 = indicatorToPriority(i1)
         val pr2 = indicatorToPriority(i2)
-        
         if (pr1 != pr2) return@Comparator pr1.compareTo(pr2)
-        
         p1.indicator.compareTo(p2.indicator)
     }
 
@@ -155,5 +151,9 @@ class GetEffectivenessTimelineUseCase(
         OieIndicator.GRASS -> 2
         OieIndicator.MUGWORT, OieIndicator.GOOSEFOOT -> 1
         else -> 0
+    }
+
+    companion object {
+        private const val MIN_EXPOSURE_DAYS = 3
     }
 }

@@ -1,10 +1,7 @@
 package ee.nano.di
 
 import ee.nano.domain.model.SelectedAppContext
-import ee.nano.domain.repository.IDiaryRepository
-import ee.nano.domain.repository.IMedicationRepository
-import ee.nano.domain.repository.IOieRepository
-import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.domain.repository.*
 import ee.nano.ui.analysis.EffectivenessTimelineViewModel
 import io.mockk.every
 import io.mockk.mockk
@@ -50,6 +47,7 @@ class ViewModelModuleTest {
             single<IOieRepository> { mockk() }
             single<IDiaryRepository> { mockk() }
             single<IMedicationRepository> { mockk() }
+            single<IEffectivenessEvidenceRepository> { mockk() }
             single<ISelectedContextRepository> { contextRepository }
         }
 

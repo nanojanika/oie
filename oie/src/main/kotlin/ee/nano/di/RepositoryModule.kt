@@ -3,15 +3,22 @@ package ee.nano.di
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
 import ee.nano.data.repository.DiaryRepositoryImpl
+import ee.nano.data.repository.EffectivenessEvidenceRepositoryImpl
 import ee.nano.data.repository.MedicationRepositoryImpl
 import ee.nano.data.repository.OieForecastRepository
 import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.repository.*
+import ee.nano.sync.SyncService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val repositoryModule = module {
+
+    single { CoroutineScope(Dispatchers.IO + SupervisorJob()) }
 
     single { OieRepository(get()) } bind IOieRepository::class
 
@@ -20,6 +27,12 @@ val repositoryModule = module {
     single<IDiaryRepository> { DiaryRepositoryImpl(get()) }
 
     single<IMedicationRepository> { MedicationRepositoryImpl(get()) }
+
+    single { SyncService(androidContext(), get(), get(), get()) }
+
+    single<IEffectivenessEvidenceRepository> {
+        EffectivenessEvidenceRepositoryImpl(get(), get(), get())
+    }
 
     single { UserProfileStore(androidContext()) } bind IUserProfileRepository::class
 
