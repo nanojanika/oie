@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.*
+import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.ui.analysis.components.MedicationComparisonOverview
 import org.junit.Rule
 import org.junit.Test
@@ -34,7 +35,10 @@ class MedicationComparisonOverviewTest {
         )
 
         composeTestRule.setContent {
-            MedicationComparisonOverview(analysis = analysis)
+            MedicationComparisonOverview(
+                uiState = EffectivenessTimelineUiState.Success(analysis),
+                onRetry = {}
+            )
         }
 
         composeTestRule.onNodeWithText("25%").assertIsDisplayed()
@@ -58,7 +62,10 @@ class MedicationComparisonOverviewTest {
         )
 
         composeTestRule.setContent {
-            MedicationComparisonOverview(analysis = analysis)
+            MedicationComparisonOverview(
+                uiState = EffectivenessTimelineUiState.Success(analysis),
+                onRetry = {}
+            )
         }
 
         composeTestRule.onNodeWithText("2/3 päeva").assertIsDisplayed()
@@ -82,7 +89,10 @@ class MedicationComparisonOverviewTest {
         )
 
         composeTestRule.setContent {
-            MedicationComparisonOverview(analysis = analysis)
+            MedicationComparisonOverview(
+                uiState = EffectivenessTimelineUiState.Success(analysis),
+                onRetry = {}
+            )
         }
 
         composeTestRule.onNodeWithText("Mõõdetud kokkupuutepäevi pole").assertIsDisplayed()

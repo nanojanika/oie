@@ -62,6 +62,9 @@ class GetEffectivenessTimelineUseCase(
                 val dayDiaryEntries = diaryByDate[date] ?: emptyList()
                 val hasDiarySymptoms = dayDiaryEntries.any { it.overallSeverity > 0 }
                 val hasMark = marksByDate.containsKey(date)
+                val hasAssociations = dayDiaryEntries.any { entry -> 
+                    symptomsByEntryId[entry.id]?.isNotEmpty() == true 
+                }
                 
                 val daySymptoms = dayDiaryEntries.flatMap { entry ->
                     symptomsByEntryId[entry.id]?.mapNotNull { allSymptoms[it.symptomId]?.nameEt } ?: emptyList()
@@ -77,7 +80,7 @@ class GetEffectivenessTimelineUseCase(
                     date = date,
                     dominantOie = indicator,
                     oieSeverity = severity,
-                    hasSymptoms = hasDiarySymptoms || hasMark || daySymptoms.isNotEmpty(),
+                    hasSymptoms = hasDiarySymptoms || hasMark || hasAssociations,
                     symptoms = daySymptoms,
                     takenMedication = dayLogs.isNotEmpty(),
                     medications = dayMedications
@@ -109,15 +112,13 @@ class GetEffectivenessTimelineUseCase(
                     }
                 }
                 
-                if (medExposed == 0 && nonMedExposed == 0) return@mapNotNull null
-                
                 val medRate = if (medExposed > 0) medSymptom.toFloat() / medExposed else 0f
                 val nonMedRate = if (nonMedExposed > 0) nonMedSymptom.toFloat() / nonMedExposed else 0f
                 
                 val medStats = MedicationCohortStats(MedicationCohort.MEDICATION, medSymptom, medExposed, medRate)
                 val nonMedStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, nonMedSymptom, nonMedExposed, nonMedRate)
                 
-                val evidence = if (medExposed >= 3 && nonMedExposed >= 3) {
+                val evidence = if (medExposed >= MIN_EXPOSURE_DAYS && nonMedExposed >= MIN_EXPOSURE_DAYS) {
                     val diff = ((nonMedRate - medRate) * 100).roundToInt()
                     ComparisonEvidence.Comparable(medStats, nonMedStats, diff)
                 } else {

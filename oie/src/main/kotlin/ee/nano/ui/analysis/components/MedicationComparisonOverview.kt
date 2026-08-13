@@ -10,6 +10,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.model.*
+import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import kotlin.math.roundToInt
@@ -19,7 +20,8 @@ import androidx.compose.ui.semantics.contentDescription
 
 @Composable
 fun MedicationComparisonOverview(
-    analysis: EffectivenessAnalysis,
+    uiState: EffectivenessTimelineUiState,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
@@ -30,11 +32,35 @@ fun MedicationComparisonOverview(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
         
-        analysis.oieComparisons.forEach { comparison ->
-            OieComparisonCard(
-                comparison = comparison,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-            )
+        when (uiState) {
+            is EffectivenessTimelineUiState.Loading -> {
+                Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                }
+            }
+            is EffectivenessTimelineUiState.Error -> {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = AppStrings.get("timeline.error", lang),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    TextButton(onClick = onRetry) {
+                        Text(AppStrings.get("timeline.retry", lang))
+                    }
+                }
+            }
+            is EffectivenessTimelineUiState.Success -> {
+                uiState.analysis.oieComparisons.forEach { comparison ->
+                    OieComparisonCard(
+                        comparison = comparison,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                }
+            }
         }
         
         Spacer(modifier = Modifier.height(8.dp))
@@ -48,11 +74,7 @@ fun OieComparisonCard(
 ) {
     val lang = LocalAppLanguage.current
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) {
-                contentDescription = comparison.indicator.displayName(lang)
-            },
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
@@ -103,8 +125,8 @@ private fun CohortRow(
     val accessibilityText = if (isComparable) {
         "$label: ${(stats.rate * 100).roundToInt()}%, ${stats.numerator}/${stats.denominator}"
     } else {
-        val capped = stats.denominator.coerceAtMost(3)
-        "$label: $capped/3"
+        val capped = stats.denominator.coerceAtMost(MIN_EXPOSURE_DAYS)
+        "$label: $capped/$MIN_EXPOSURE_DAYS"
     }
 
     Row(
@@ -129,10 +151,11 @@ private fun CohortRow(
                 fontWeight = FontWeight.SemiBold
             )
         } else {
-            val capped = stats.denominator.coerceAtMost(3)
+            val capped = stats.denominator.coerceAtMost(MIN_EXPOSURE_DAYS)
             Text(
                 text = AppStrings.get("analysis.effectiveness.progress_format", lang)
-                    .replace("{current}", capped.toString()),
+                    .replace("{current}", capped.toString())
+                    .replace("{total}", MIN_EXPOSURE_DAYS.toString()),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
