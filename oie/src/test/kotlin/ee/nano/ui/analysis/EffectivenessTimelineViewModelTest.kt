@@ -1,10 +1,6 @@
 package ee.nano.ui.analysis
 
-import ee.nano.domain.model.DailyEffectiveness
-import ee.nano.domain.model.DateRange
-import ee.nano.domain.model.PersonTarget
-import ee.nano.domain.model.Result
-import ee.nano.domain.model.SelectedAppContext
+import ee.nano.domain.model.*
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.enum.OieStation
@@ -40,7 +36,7 @@ class EffectivenessTimelineViewModelTest {
     fun setup() {
         Dispatchers.setMain(testDispatcher)
         every { contextRepo.selectedContext } returns selectedContextFlow
-        coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(emptyList())
+        coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(EffectivenessAnalysis(emptyList(), emptyList()))
     }
 
     @After
@@ -50,8 +46,8 @@ class EffectivenessTimelineViewModelTest {
 
     @Test
     fun `initially triggers loading and then success`() = runTest {
-        val timeline = listOf(mockk<DailyEffectiveness>())
-        coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(timeline)
+        val analysis = EffectivenessAnalysis(listOf(mockk<DailyEffectiveness>()), emptyList())
+        coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(analysis)
 
         viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
         
@@ -60,7 +56,7 @@ class EffectivenessTimelineViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value is EffectivenessTimelineUiState.Success)
-        assertEquals(timeline, (viewModel.uiState.value as EffectivenessTimelineUiState.Success).timeline)
+        assertEquals(analysis, (viewModel.uiState.value as EffectivenessTimelineUiState.Success).analysis)
     }
 
     @Test

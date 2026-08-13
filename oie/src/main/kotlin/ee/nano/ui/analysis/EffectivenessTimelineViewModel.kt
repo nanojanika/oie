@@ -2,10 +2,8 @@ package ee.nano.ui.analysis
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import ee.nano.domain.model.DailyEffectiveness
-import ee.nano.domain.model.Result
+import ee.nano.domain.model.*
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
-import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.repository.ISelectedContextRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,7 +14,7 @@ import kotlinx.coroutines.launch
 
 sealed class EffectivenessTimelineUiState {
     object Loading : EffectivenessTimelineUiState()
-    data class Success(val timeline: List<DailyEffectiveness>) : EffectivenessTimelineUiState()
+    data class Success(val analysis: EffectivenessAnalysis) : EffectivenessTimelineUiState()
     data class Error(val message: String) : EffectivenessTimelineUiState()
 }
 
@@ -45,7 +43,7 @@ class EffectivenessTimelineViewModel(
                 val range = context.dateRange
                 
                 if (!range.isComplete) {
-                    _uiState.value = EffectivenessTimelineUiState.Success(emptyList())
+                    _uiState.value = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList()))
                     return@collectLatest
                 }
 

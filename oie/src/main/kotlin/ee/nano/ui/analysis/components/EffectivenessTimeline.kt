@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.DailyEffectiveness
+import ee.nano.domain.model.EffectivenessAnalysis
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -53,7 +54,7 @@ fun EffectivenessTimeline(
                 }
             }
             is EffectivenessTimelineUiState.Success -> {
-                if (uiState.timeline.isEmpty()) {
+                if (uiState.analysis.timeline.isEmpty()) {
                     Text(
                         text = AppStrings.get("timeline.empty", lang),
                         style = MaterialTheme.typography.bodyMedium
@@ -65,7 +66,7 @@ fun EffectivenessTimeline(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(
-                            items = uiState.timeline,
+                            items = uiState.analysis.timeline,
                             key = { it.date }
                         ) { day ->
                             TimelineColumn(
@@ -94,7 +95,9 @@ fun EffectivenessTimelinePreview() {
             medications = listOf("Cetirizine")
         )
         EffectivenessTimeline(
-            uiState = EffectivenessTimelineUiState.Success(listOf(sampleDay)),
+            uiState = EffectivenessTimelineUiState.Success(
+                EffectivenessAnalysis(listOf(sampleDay), emptyList())
+            ),
             onRetry = {},
             onDayClick = {}
         )
