@@ -928,6 +928,43 @@ object AppStrings {
             AppLanguage.ET to "Ava päevik",
             AppLanguage.EN to "Open Diary"
         ),
+
+        "analysis.effectiveness.title" to mapOf(
+            AppLanguage.ET to "Ravimi mõju võrdlus",
+            AppLanguage.EN to "Medication comparison"
+        ),
+        "analysis.effectiveness.medication_day" to mapOf(
+            AppLanguage.ET to "Ravimiga",
+            AppLanguage.EN to "With medication"
+        ),
+        "analysis.effectiveness.non_medication_day" to mapOf(
+            AppLanguage.ET to "Ravimita",
+            AppLanguage.EN to "Without medication"
+        ),
+        "analysis.effectiveness.insufficient_data" to mapOf(
+            AppLanguage.ET to "Andmeid on vähe",
+            AppLanguage.EN to "Insufficient data"
+        ),
+        "analysis.effectiveness.no_exposure_days" to mapOf(
+            AppLanguage.ET to "Mõõdetud kokkupuutepäevi pole",
+            AppLanguage.EN to "No measured exposure days"
+        ),
+        "analysis.effectiveness.progress_format" to mapOf(
+            AppLanguage.ET to "{current}/3 päeva",
+            AppLanguage.EN to "{current}/3 days"
+        ),
+        "analysis.effectiveness.diff_less" to mapOf(
+            AppLanguage.ET to "{value}% vähem sümptomeid",
+            AppLanguage.EN to "{value}% fewer symptoms"
+        ),
+        "analysis.effectiveness.diff_more" to mapOf(
+            AppLanguage.ET to "{value}% rohkem sümptomeid",
+            AppLanguage.EN to "{value}% more symptoms"
+        ),
+        "analysis.effectiveness.diff_same" to mapOf(
+            AppLanguage.ET to "Sümptomite tase sama",
+            AppLanguage.EN to "Same symptom level"
+        ),
     )
 
     fun weekdays(lang: AppLanguage): List<String> =

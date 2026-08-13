@@ -49,7 +49,8 @@ class GetEffectivenessTimelineUseCaseTest {
         val result = useCase(start, end)
 
         assertTrue(result is Result.Success)
-        val data = (result as Result.Success).data
+        val analysis = (result as Result.Success).data
+        val data = analysis.timeline
         assertEquals(3, data.size)
         
         assertEquals("2026-06-01", data[0].date)
@@ -77,7 +78,8 @@ class GetEffectivenessTimelineUseCaseTest {
 
         val result = useCase(date, date)
         
-        val data = (result as Result.Success).data[0]
+        val analysis = (result as Result.Success).data
+        val data = analysis.timeline[0]
         assertEquals(OieIndicator.BIRCH, data.dominantOie)
     }
 
@@ -93,12 +95,76 @@ class GetEffectivenessTimelineUseCaseTest {
 
         val result = useCase(start, end)
         
-        val data = (result as Result.Success).data
+        val analysis = (result as Result.Success).data
+        val data = analysis.timeline
         assertEquals(5, data.size)
         data.forEach { day ->
             assertEquals(OieSeverity.NONE, day.oieSeverity)
             assertEquals(false, day.hasSymptoms)
             assertEquals(false, day.takenMedication)
         }
+    }
+
+    @Test
+    fun `aggregates cohort evidence with three-day threshold`() = runBlocking {
+        val start = "2026-06-01"
+        val end = "2026-06-10"
+        
+        val measurements = (1..10).map { i ->
+            OieMeasurement(
+                measured = "2026-06-%02d".format(i),
+                value = "10.0",
+                station = 1,
+                indicator = OieIndicator.BIRCH.id
+            )
+        }
+        
+        val medicationLogs = (1..4).map { i -> MedicationTakenLog(medicationEntryId = 1, date = "2026-06-%02d".format(i)) }
+        val marks = (1..2).map { i -> SymptomMark(date = "2026-06-%02d".format(i)) }
+        
+        val nonMedMarks = (5..7).map { i -> SymptomMark(date = "2026-06-%02d".format(i)) }
+        
+        coEvery { oieRepository.getOieData(any(), any()) } returns measurements
+        coEvery { diaryRepository.getEntriesInRange(any(), any(), any()) } returns emptyList()
+        coEvery { diaryRepository.getSymptomMarksInRange(any(), any(), any()) } returns (marks + nonMedMarks)
+        coEvery { medicationRepository.getMedicationTakenLogsInRange(any(), any(), any()) } returns medicationLogs
+
+        val result = useCase(start, end)
+        assertTrue(result is Result.Success)
+        val analysis = (result as Result.Success).data
+        
+        val birchComparison = analysis.oieComparisons.find { it.indicator == OieIndicator.BIRCH }
+        assertNotNull(birchComparison)
+        
+        val evidence = birchComparison!!.evidence
+        assertTrue(evidence is ComparisonEvidence.Comparable)
+        val comparable = evidence as ComparisonEvidence.Comparable
+        
+        assertEquals(2, comparable.medicationStats.numerator)
+        assertEquals(4, comparable.medicationStats.denominator)
+        assertEquals(0.5f, comparable.medicationStats.rate)
+        
+        assertEquals(3, comparable.nonMedicationStats.numerator)
+        assertEquals(6, comparable.nonMedicationStats.denominator)
+        assertEquals(0.5f, comparable.nonMedicationStats.rate)
+        
+        assertEquals(0, comparable.differencePercentagePoints)
+    }
+
+    @Test
+    fun `marks insufficient data when below three-day threshold`() = runBlocking {
+        val date = "2026-06-01"
+        coEvery { oieRepository.getOieData(any(), any()) } returns listOf(
+            OieMeasurement(measured = date, value = "10.0", station = 1, indicator = OieIndicator.BIRCH.id)
+        )
+        coEvery { diaryRepository.getEntriesInRange(any(), any(), any()) } returns emptyList()
+        coEvery { diaryRepository.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
+        coEvery { medicationRepository.getMedicationTakenLogsInRange(any(), any(), any()) } returns emptyList()
+
+        val result = useCase(date, date)
+        val analysis = (result as Result.Success).data
+        
+        val birchComparison = analysis.oieComparisons.find { it.indicator == OieIndicator.BIRCH }
+        assertTrue(birchComparison!!.evidence is ComparisonEvidence.Insufficient)
     }
 }

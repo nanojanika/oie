@@ -3,12 +3,12 @@ package ee.nano.domain.usecase
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
-import ee.nano.domain.model.DailyEffectiveness
-import ee.nano.domain.model.Result
+import ee.nano.domain.model.*
 import ee.nano.domain.repository.IDiaryRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.DateUtils
+import kotlin.math.roundToInt
 
 class GetEffectivenessTimelineUseCase(
     private val oieRepository:     IOieRepository,
@@ -21,7 +21,7 @@ class GetEffectivenessTimelineUseCase(
         endDate:   String,
         targetUid: String? = null,
         station:   OieStation = OieStation.DEFAULT
-    ): Result<List<DailyEffectiveness>> {
+    ): Result<EffectivenessAnalysis> {
         return try {
             val start = startDate.take(10)
             val end = endDate.take(10)
@@ -84,9 +84,52 @@ class GetEffectivenessTimelineUseCase(
                 )
             }.toList()
 
-            Result.Success(timeline)
+            val oieComparisons = OieIndicator.entries.mapNotNull { indicator ->
+                var medExposed = 0
+                var medSymptom = 0
+                var nonMedExposed = 0
+                var nonMedSymptom = 0
+                
+                timeline.forEach { daily ->
+                    val measurements = oieByDate[daily.date] ?: emptyList()
+                    val measurement = measurements.find { 
+                        OieIndicator.fromId(it.indicator) == indicator && !it.isForecast
+                    }
+                    
+                    val value = measurement?.value?.replace(',', '.')?.toFloatOrNull() ?: 0f
+                    
+                    if (value > 0f) {
+                        if (daily.takenMedication) {
+                            medExposed++
+                            if (daily.hasSymptoms) medSymptom++
+                        } else {
+                            nonMedExposed++
+                            if (daily.hasSymptoms) nonMedSymptom++
+                        }
+                    }
+                }
+                
+                if (medExposed == 0 && nonMedExposed == 0) return@mapNotNull null
+                
+                val medRate = if (medExposed > 0) medSymptom.toFloat() / medExposed else 0f
+                val nonMedRate = if (nonMedExposed > 0) nonMedSymptom.toFloat() / nonMedExposed else 0f
+                
+                val medStats = MedicationCohortStats(MedicationCohort.MEDICATION, medSymptom, medExposed, medRate)
+                val nonMedStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, nonMedSymptom, nonMedExposed, nonMedRate)
+                
+                val evidence = if (medExposed >= 3 && nonMedExposed >= 3) {
+                    val diff = ((nonMedRate - medRate) * 100).roundToInt()
+                    ComparisonEvidence.Comparable(medStats, nonMedStats, diff)
+                } else {
+                    ComparisonEvidence.Insufficient(medStats, nonMedStats)
+                }
+                
+                OieComparison(indicator, evidence)
+            }
+
+            Result.Success(EffectivenessAnalysis(timeline, oieComparisons))
         } catch (e: Exception) {
-            Result.Error("Failed to fetch effectiveness timeline: ${e.message}", e)
+            Result.Error("Failed to fetch effectiveness analysis: ${e.message}", e)
         }
     }
 

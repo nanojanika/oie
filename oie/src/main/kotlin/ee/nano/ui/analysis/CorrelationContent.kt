@@ -46,6 +46,7 @@ import ee.nano.domain.model.DailyEffectiveness
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.analysis.components.DailySummaryBottomSheet
 import ee.nano.ui.analysis.components.EffectivenessTimeline
+import ee.nano.ui.analysis.components.MedicationComparisonOverview
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -214,6 +215,15 @@ private fun CorrelationResultCard(
                     )
                 }
             }
+        }
+
+        if (timelineState is EffectivenessTimelineUiState.Success) {
+            MedicationComparisonOverview(
+                analysis = timelineState.analysis,
+                modifier = Modifier
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+            )
         }
 
         Column(

@@ -1,0 +1,41 @@
+package ee.nano.domain.model
+
+import ee.nano.domain.enum.OieIndicator
+
+data class EffectivenessAnalysis(
+    val timeline: List<DailyEffectiveness>,
+    val oieComparisons: List<OieComparison>
+)
+
+data class OieComparison(
+    val indicator: OieIndicator,
+    val evidence: ComparisonEvidence
+)
+
+sealed interface ComparisonEvidence {
+    val medicationStats: MedicationCohortStats
+    val nonMedicationStats: MedicationCohortStats
+
+    data class Comparable(
+        override val medicationStats: MedicationCohortStats,
+        override val nonMedicationStats: MedicationCohortStats,
+        val differencePercentagePoints: Int
+    ) : ComparisonEvidence
+
+    data class Insufficient(
+        override val medicationStats: MedicationCohortStats,
+        override val nonMedicationStats: MedicationCohortStats
+    ) : ComparisonEvidence
+}
+
+data class MedicationCohortStats(
+    val cohort: MedicationCohort,
+    val numerator: Int,
+    val denominator: Int,
+    val rate: Float
+)
+
+enum class MedicationCohort {
+    MEDICATION,
+    NON_MEDICATION
+}
