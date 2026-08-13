@@ -23,9 +23,9 @@ val viewModelModule = module {
     
     viewModel { CorrelationViewModel(get(), get(), get()) }
 
-    single { GetEffectivenessTimelineUseCase(get(), get(), get()) }
+    single { GetEffectivenessTimelineUseCase(get(), get()) }
     
-    viewModel { SyncViewModel(get(), get(), get(), androidApplication()) }
+    viewModel { SyncViewModel(get(), get(), get(), androidApplication(), get()) }
     
     viewModel { EffectivenessTimelineViewModel(get(), get()) }
 }

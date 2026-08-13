@@ -1005,6 +1005,14 @@ object AppStrings {
             AppLanguage.ET to "Mõõdetud kokkupuutepäevi pole",
             AppLanguage.EN to "No measured exposure days"
         ),
+        "analysis.effectiveness.not_ready.title" to mapOf(
+            AppLanguage.ET to "Võrdlus pole valmis",
+            AppLanguage.EN to "Comparison not ready"
+        ),
+        "analysis.effectiveness.not_ready.body" to mapOf(
+            AppLanguage.ET to "Vali pikem ajavahemik või lisa andmeid, et näha seoseid ravimite ja sümptomite vahel.",
+            AppLanguage.EN to "Select a longer period or add more data to see associations between medication and symptoms."
+        ),
     )
 
     fun weekdays(lang: AppLanguage): List<String> =

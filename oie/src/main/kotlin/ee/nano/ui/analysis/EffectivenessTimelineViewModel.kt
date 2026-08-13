@@ -47,18 +47,12 @@ class EffectivenessTimelineViewModel(
                     return@collectLatest
                 }
 
-                val targetUid = when (val p = context.activePerson) {
-                    is PersonTarget.Self -> null
-                    is PersonTarget.LinkedChild -> p.uid
-                    is PersonTarget.ManagedDependent -> p.id
-                }
-                
                 _uiState.value = EffectivenessTimelineUiState.Loading
                 
                 val result = getEffectivenessTimelineUseCase(
                     startDate = range.startIso!!,
                     endDate = range.endIso!!,
-                    targetUid = targetUid,
+                    target = context.activePerson,
                     station = context.station
                 )
                 

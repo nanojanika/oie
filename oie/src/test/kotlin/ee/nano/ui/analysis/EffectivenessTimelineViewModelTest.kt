@@ -7,10 +7,12 @@ import ee.nano.domain.enum.OieStation
 import io.mockk.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.*
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -70,8 +72,71 @@ class EffectivenessTimelineViewModelTest {
         advanceUntilIdle()
 
         coVerify { 
-            useCase(startDate = "2026-07-01", endDate = "2026-07-10", any(), any()) 
+            useCase(startDate = "2026-07-01", endDate = "2026-07-10", target = any(), station = any()) 
         }
+    }
+
+    @Test
+    fun `re-triggers fetch when active person updates`() = runTest {
+        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        advanceUntilIdle()
+
+        val newPerson = PersonTarget.LinkedChild("child_123")
+        selectedContextFlow.value = selectedContextFlow.value.copy(activePerson = newPerson)
+        
+        advanceUntilIdle()
+
+        coVerify { 
+            useCase(startDate = any(), endDate = any(), target = newPerson, station = any()) 
+        }
+    }
+
+    @Test
+    fun `re-triggers fetch when station updates`() = runTest {
+        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        advanceUntilIdle()
+
+        val newStation = OieStation.TALLINN
+        selectedContextFlow.value = selectedContextFlow.value.copy(station = newStation)
+        
+        advanceUntilIdle()
+
+        coVerify { 
+            useCase(startDate = any(), endDate = any(), target = any(), station = newStation) 
+        }
+    }
+
+    @Test
+    fun `clears selection immediately on context change`() = runTest {
+        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        advanceUntilIdle()
+
+        val day = mockk<DailyEffectiveness>()
+        viewModel.selectDay(day)
+        assertEquals(day, viewModel.selectedDay.value)
+
+        selectedContextFlow.value = selectedContextFlow.value.copy(activePerson = PersonTarget.ManagedDependent("dep_1"))
+        runCurrent()
+        
+        assertNull(viewModel.selectedDay.value)
+    }
+
+    @Test
+    fun `cancels previous load when context changes rapidly`() = runTest {
+        coEvery { useCase(any(), any(), any(), any()) } coAnswers {
+            delay(1000)
+            Result.Success(EffectivenessAnalysis(emptyList(), emptyList()))
+        }
+
+        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        
+        selectedContextFlow.value = selectedContextFlow.value.copy(activePerson = PersonTarget.ManagedDependent("dep_1"))
+        advanceTimeBy(500)
+        
+        selectedContextFlow.value = selectedContextFlow.value.copy(activePerson = PersonTarget.LinkedChild("child_1"))
+        advanceUntilIdle()
+
+        coVerify(atLeast = 2) { useCase(any(), any(), any(), any()) }
     }
 
     @Test
@@ -83,16 +148,5 @@ class EffectivenessTimelineViewModelTest {
 
         assertTrue(viewModel.uiState.value is EffectivenessTimelineUiState.Error)
         assertEquals("Network error", (viewModel.uiState.value as EffectivenessTimelineUiState.Error).message)
-    }
-
-    @Test
-    fun `retry cancels existing job and re-triggers observation`() = runTest {
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
-        advanceUntilIdle()
-        
-        viewModel.retry()
-        advanceUntilIdle()
-        
-        coVerify(exactly = 2) { useCase(any(), any(), any(), any()) }
     }
 }

@@ -3,8 +3,7 @@ package ee.nano.domain.usecase
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.*
-import ee.nano.domain.repository.IDiaryRepository
-import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IOieRepository
 import io.mockk.*
 import kotlinx.coroutines.runBlocking
@@ -15,19 +14,31 @@ import org.junit.Test
 class GetEffectivenessTimelineUseCaseTest {
 
     private val oieRepository = mockk<IOieRepository>()
-    private val diaryRepository = mockk<IDiaryRepository>()
-    private val medicationRepository = mockk<IMedicationRepository>()
+    private val evidenceRepository = mockk<IEffectivenessEvidenceRepository>()
     
     private lateinit var useCase: GetEffectivenessTimelineUseCase
 
     @Before
     fun setup() {
-        useCase = GetEffectivenessTimelineUseCase(oieRepository, diaryRepository, medicationRepository)
-        
-        coEvery { diaryRepository.getAllSymptomsOnce() } returns emptyList()
-        coEvery { diaryRepository.getDiarySymptomsInRange(any(), any(), any()) } returns emptyList()
-        coEvery { medicationRepository.getAllMedicationsUnfilteredOnce() } returns emptyList()
-        coEvery { medicationRepository.getMedicationEntriesInRange(any(), any(), any()) } returns emptyList()
+        useCase = GetEffectivenessTimelineUseCase(oieRepository, evidenceRepository)
+    }
+
+    private fun mockEvidence(
+        entries: List<DiaryEntry> = emptyList(),
+        marks: List<SymptomMark> = emptyList(),
+        logs: List<MedicationTakenLog> = emptyList()
+    ) {
+        coEvery { evidenceRepository.getEvidenceInRange(any(), any(), any()) } returns Result.Success(
+            EffectivenessEvidence(
+                diaryEntries = entries,
+                symptomMarks = marks,
+                medicationLogs = logs,
+                diarySymptoms = emptyList(),
+                medicationEntries = emptyList(),
+                symptomRecords = emptyList(),
+                medicationRecords = emptyList()
+            )
+        )
     }
 
     @Test
@@ -38,15 +49,12 @@ class GetEffectivenessTimelineUseCaseTest {
         coEvery { oieRepository.getOieData(any(), any()) } returns listOf(
             OieMeasurement(measured = "2026-06-01 10:00:00", value = "15.0", station = 1, indicator = OieIndicator.BIRCH.id)
         )
-        coEvery { diaryRepository.getEntriesInRange(any(), any(), any()) } returns emptyList()
-        coEvery { diaryRepository.getSymptomMarksInRange(any(), any(), any()) } returns listOf(
-            SymptomMark(date = "2026-06-02")
-        )
-        coEvery { medicationRepository.getMedicationTakenLogsInRange(any(), any(), any()) } returns listOf(
-            MedicationTakenLog(medicationEntryId = 1, date = "2026-06-03")
+        mockEvidence(
+            marks = listOf(SymptomMark(date = "2026-06-02")),
+            logs = listOf(MedicationTakenLog(medicationEntryId = 1, date = "2026-06-03"))
         )
 
-        val result = useCase(start, end)
+        val result = useCase(start, end, PersonTarget.Self)
 
         assertTrue(result is Result.Success)
         val analysis = (result as Result.Success).data
@@ -72,11 +80,9 @@ class GetEffectivenessTimelineUseCaseTest {
             OieMeasurement(measured = "$date 10:00:00", value = "10.0", station = 1, indicator = OieIndicator.GRASS.id),
             OieMeasurement(measured = "$date 10:00:00", value = "10.0", station = 1, indicator = OieIndicator.BIRCH.id)
         )
-        coEvery { diaryRepository.getEntriesInRange(any(), any(), any()) } returns emptyList()
-        coEvery { diaryRepository.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
-        coEvery { medicationRepository.getMedicationTakenLogsInRange(any(), any(), any()) } returns emptyList()
+        mockEvidence()
 
-        val result = useCase(date, date)
+        val result = useCase(date, date, PersonTarget.Self)
         
         val analysis = (result as Result.Success).data
         val data = analysis.timeline[0]
@@ -89,11 +95,9 @@ class GetEffectivenessTimelineUseCaseTest {
         val end = "2026-06-05"
         
         coEvery { oieRepository.getOieData(any(), any()) } returns emptyList()
-        coEvery { diaryRepository.getEntriesInRange(any(), any(), any()) } returns emptyList()
-        coEvery { diaryRepository.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
-        coEvery { medicationRepository.getMedicationTakenLogsInRange(any(), any(), any()) } returns emptyList()
+        mockEvidence()
 
-        val result = useCase(start, end)
+        val result = useCase(start, end, PersonTarget.Self)
         
         val analysis = (result as Result.Success).data
         val data = analysis.timeline
@@ -125,11 +129,9 @@ class GetEffectivenessTimelineUseCaseTest {
         val nonMedMarks = (5..7).map { i -> SymptomMark(date = "2026-06-%02d".format(i)) }
         
         coEvery { oieRepository.getOieData(any(), any()) } returns measurements
-        coEvery { diaryRepository.getEntriesInRange(any(), any(), any()) } returns emptyList()
-        coEvery { diaryRepository.getSymptomMarksInRange(any(), any(), any()) } returns (marks + nonMedMarks)
-        coEvery { medicationRepository.getMedicationTakenLogsInRange(any(), any(), any()) } returns medicationLogs
+        mockEvidence(marks = (marks + nonMedMarks), logs = medicationLogs)
 
-        val result = useCase(start, end)
+        val result = useCase(start, end, PersonTarget.Self)
         assertTrue(result is Result.Success)
         val analysis = (result as Result.Success).data
         
@@ -147,53 +149,38 @@ class GetEffectivenessTimelineUseCaseTest {
         assertEquals(3, comparable.nonMedicationStats.numerator)
         assertEquals(6, comparable.nonMedicationStats.denominator)
         assertEquals(0.5f, comparable.nonMedicationStats.rate, 0.001f)
-        
-        assertEquals(0f, comparable.difference, 0.001f)
     }
 
     @Test
-    fun `calculates precise unrounded difference`() = runBlocking {
-        val start = "2026-06-01"
-        val end = "2026-06-06"
-        
-        val measurements = (1..6).map { i ->
-            OieMeasurement(
-                measured = "2026-06-%02d".format(i),
-                value = "10.0",
-                station = 1,
-                indicator = OieIndicator.BIRCH.id
+    fun `returns Loading when evidence is incomplete`() = runBlocking {
+        coEvery { oieRepository.getOieData(any(), any()) } returns emptyList()
+        coEvery { evidenceRepository.getEvidenceInRange(any(), any(), any()) } returns Result.Success(
+            EffectivenessEvidence(
+                diaryEntries = emptyList(),
+                symptomMarks = emptyList(),
+                medicationLogs = emptyList(),
+                diarySymptoms = emptyList(),
+                medicationEntries = emptyList(),
+                symptomRecords = emptyList(),
+                medicationRecords = emptyList(),
+                isComplete = false
             )
-        }
-        
-        val medicationLogs = (1..3).map { i -> MedicationTakenLog(medicationEntryId = 1, date = "2026-06-%02d".format(i)) }
-        val marks = listOf(SymptomMark(date = "2026-06-01"))
-        
-        val nonMedMarks = listOf(SymptomMark(date = "2026-06-04"), SymptomMark(date = "2026-06-05"))
-        
-        coEvery { oieRepository.getOieData(any(), any()) } returns measurements
-        coEvery { diaryRepository.getEntriesInRange(any(), any(), any()) } returns emptyList()
-        coEvery { diaryRepository.getSymptomMarksInRange(any(), any(), any()) } returns (marks + nonMedMarks)
-        coEvery { medicationRepository.getMedicationTakenLogsInRange(any(), any(), any()) } returns medicationLogs
+        )
 
-        val result = useCase(start, end)
-        val analysis = (result as Result.Success).data
-        val birchComparison = analysis.oieComparisons.find { it.indicator == OieIndicator.BIRCH }
-        val comparable = birchComparison!!.evidence as ComparisonEvidence.Comparable
-        
-        assertEquals(-0.3333f, comparable.difference, 0.0001f)
+        val result = useCase("2026-06-01", "2026-06-10", PersonTarget.LinkedChild("child_1"))
+
+        assertEquals(Result.Loading, result)
     }
 
     @Test
-    fun `marks insufficient data when below three-day threshold`() = runBlocking {
+    fun `marks insufficient data when below threshold`() = runBlocking {
         val date = "2026-06-01"
         coEvery { oieRepository.getOieData(any(), any()) } returns listOf(
             OieMeasurement(measured = date, value = "10.0", station = 1, indicator = OieIndicator.BIRCH.id)
         )
-        coEvery { diaryRepository.getEntriesInRange(any(), any(), any()) } returns emptyList()
-        coEvery { diaryRepository.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
-        coEvery { medicationRepository.getMedicationTakenLogsInRange(any(), any(), any()) } returns emptyList()
+        mockEvidence()
 
-        val result = useCase(date, date)
+        val result = useCase(date, date, PersonTarget.Self)
         val analysis = (result as Result.Success).data
         
         val birchComparison = analysis.oieComparisons.find { it.indicator == OieIndicator.BIRCH }

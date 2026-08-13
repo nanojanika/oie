@@ -31,7 +31,8 @@ class SyncViewModel(
     private val profileStore: UserProfileStore,
     private val dao:          DiaryDao,
     private val contextRepo:  ISelectedContextRepository,
-    private val application:  Application
+    private val application:  Application,
+    val syncService:          SyncService
 ) : ViewModel() {
 
     private val _profile = MutableStateFlow(profileStore.get())
@@ -39,13 +40,6 @@ class SyncViewModel(
     
     private val _selectedContext = MutableStateFlow(contextRepo.selectedContext.value)
     val selectedContext: StateFlow<SelectedAppContext> = _selectedContext.asStateFlow()
-
-    val syncService: SyncService = SyncService(
-        context      = application,
-        scope        = viewModelScope,
-        profileStore = profileStore,
-        dao          = dao
-    )
 
     suspend fun getLocalMedicationEntry(id: Long): MedicationEntry? = dao.getMedicationEntry(id)
     suspend fun getLocalMedicationEntryByRemoteId(remoteId: Long): MedicationEntry? = dao.getMedicationEntryByRemoteId(remoteId)
