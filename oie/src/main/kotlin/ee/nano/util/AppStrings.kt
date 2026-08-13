@@ -965,6 +965,46 @@ object AppStrings {
             AppLanguage.ET to "Sümptomite tase sama",
             AppLanguage.EN to "Same symptom level"
         ),
+        "analysis.effectiveness.info_cd" to mapOf(
+            AppLanguage.ET to "Loe läve ja metoodika kohta",
+            AppLanguage.EN to "Read about threshold and methodology"
+        ),
+        "analysis.effectiveness.threshold_dialog.title" to mapOf(
+            AppLanguage.ET to "Võrdluse kriteeriumid",
+            AppLanguage.EN to "Comparison criteria"
+        ),
+        "analysis.effectiveness.threshold_dialog.body" to mapOf(
+            AppLanguage.ET to "Võrdlust näitame siis, kui nii ravimiga kui ravimita päevade rühmas on vähemalt 3 päeva, mil valitud õietolmu mõõdeti üle 0. Väiksema arvu päevade põhjal võib erinevus olla juhuslik, seetõttu kuvame seni ainult kogutud päevade arvu. Ülevaade näitab sinu märgitud andmete kattuvust ega tõesta põhjuslikku seost.",
+            AppLanguage.EN to "We show the comparison when both the medication-day and non-medication-day groups contain at least 3 days on which the selected oie was measured above 0. With fewer days, the difference may be due to chance, so until then we show only how many eligible days have been recorded. This overview shows overlap in your recorded data and does not prove causation."
+        ),
+        "analysis.effectiveness.interpretation.association" to mapOf(
+            AppLanguage.ET to "tihti langes kokku märgitud sümptomitega",
+            AppLanguage.EN to "often coincided with recorded symptoms"
+        ),
+        "analysis.effectiveness.interpretation.worth_monitoring" to mapOf(
+            AppLanguage.ET to "võib olla väärt jälgimist",
+            AppLanguage.EN to "may be worth monitoring"
+        ),
+        "analysis.effectiveness.interpretation.disclaimer" to mapOf(
+            AppLanguage.ET to "Salvestatud kattuvus ei tõesta põhjuslikku seost ega anna meditsiinilist nõu.",
+            AppLanguage.EN to "Recorded overlap does not prove causation or provide medical advice."
+        ),
+        "analysis.effectiveness.diff_format" to mapOf(
+            AppLanguage.ET to "{sign}{value} pp",
+            AppLanguage.EN to "{sign}{value} pp"
+        ),
+        "analysis.effectiveness.count_format" to mapOf(
+            AppLanguage.ET to "{numerator} / {denominator}",
+            AppLanguage.EN to "{numerator} / {denominator}"
+        ),
+        "analysis.effectiveness.insufficient_status" to mapOf(
+            AppLanguage.ET to "Võrdluseks pole veel piisavalt andmeid",
+            AppLanguage.EN to "Not enough data to compare yet"
+        ),
+        "analysis.effectiveness.no_exposure" to mapOf(
+            AppLanguage.ET to "Mõõdetud kokkupuutepäevi pole",
+            AppLanguage.EN to "No measured exposure days"
+        ),
     )
 
     fun weekdays(lang: AppLanguage): List<String> =

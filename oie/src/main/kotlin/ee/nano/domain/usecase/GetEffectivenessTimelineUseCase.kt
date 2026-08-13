@@ -8,7 +8,6 @@ import ee.nano.domain.repository.IDiaryRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.DateUtils
-import kotlin.math.roundToInt
 
 class GetEffectivenessTimelineUseCase(
     private val oieRepository:     IOieRepository,
@@ -119,7 +118,7 @@ class GetEffectivenessTimelineUseCase(
                 val nonMedStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, nonMedSymptom, nonMedExposed, nonMedRate)
                 
                 val evidence = if (medExposed >= MIN_EXPOSURE_DAYS && nonMedExposed >= MIN_EXPOSURE_DAYS) {
-                    val diff = ((nonMedRate - medRate) * 100).roundToInt()
+                    val diff = medRate - nonMedRate
                     ComparisonEvidence.Comparable(medStats, nonMedStats, diff)
                 } else {
                     ComparisonEvidence.Insufficient(medStats, nonMedStats)
