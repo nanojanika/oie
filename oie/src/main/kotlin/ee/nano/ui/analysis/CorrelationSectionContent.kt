@@ -5,8 +5,6 @@ import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
-import ee.nano.ui.analysis.components.DailySummaryBottomSheet
-import ee.nano.ui.analysis.components.EffectivenessTimeline
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
@@ -67,10 +65,11 @@ fun CorrelationSectionContent(
     syncViewModel:       SyncViewModel? = null,
     dataViewModel:       AnalysisDataViewModel? = null,
     correlationViewModel: CorrelationViewModel? = null,
-    timelineViewModel:   EffectivenessTimelineViewModel? = null,
     onLanguageChanged:   (AppLanguage) -> Unit,
     onOpenDiary: () -> Unit
 ) {
+    val timelineViewModel: EffectivenessTimelineViewModel = org.koin.androidx.compose.koinViewModel()
+
     if (syncViewModel != null) {
         val selectedChildUids      by syncViewModel.selectedChildUids.collectAsState()
         val childrenSymptomMarks   by syncViewModel.childrenSymptomMarks.collectAsState()
