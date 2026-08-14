@@ -48,6 +48,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.analysis.components.DailySummaryBottomSheet
 import ee.nano.ui.analysis.components.EffectivenessTimeline
 import ee.nano.ui.analysis.components.MedicationComparisonOverview
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -56,12 +57,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CorrelationContent(
     viewModel: CorrelationViewModel,
     timelineViewModel: EffectivenessTimelineViewModel? = null,
     onRetry: () -> Unit,
-    onOpenDiary: () -> Unit
+    onOpenDiary: () -> Unit,
+    onLanguageChanged: (AppLanguage) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val timelineState by (timelineViewModel?.uiState?.collectAsState()
@@ -118,11 +121,13 @@ fun CorrelationContent(
         }
 
         if (selectedTimelineDay != null) {
-            @OptIn(ExperimentalMaterial3Api::class)
+            val timeline = (timelineState as? EffectivenessTimelineUiState.Success)?.analysis?.timeline ?: emptyList()
             DailySummaryBottomSheet(
-                dayData = selectedTimelineDay,
+                timeline = timeline,
+                initialDate = selectedTimelineDay?.date,
                 selectedEvidence = selectedEvidence,
-                onDismissRequest = { timelineViewModel?.selectDay(null) }
+                onDismissRequest = { timelineViewModel?.selectDay(null) },
+                onLanguageChanged = onLanguageChanged
             )
         }
     }

@@ -1,6 +1,8 @@
 package ee.nano.ui.analysis.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -18,10 +20,13 @@ import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.DailyEffectiveness
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.oie.SeverityBadge
 import ee.nano.domain.model.MedicationCohort
 import ee.nano.ui.analysis.ComparisonEvidenceType
 import ee.nano.ui.analysis.SelectedComparisonEvidence
+import ee.nano.ui.common.LanguageSwitcher
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -30,8 +35,10 @@ import ee.nano.util.LocalAppLanguage
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DailySummaryBottomSheet(
-    dayData: DailyEffectiveness?,
+    timeline: List<DailyEffectiveness>,
+    initialDate: String?,
     onDismissRequest: () -> Unit,
+    onLanguageChanged: (AppLanguage) -> Unit,
     selectedEvidence: SelectedComparisonEvidence? = null,
     sheetState: SheetState = rememberModalBottomSheetState()
 ) {
@@ -41,16 +48,41 @@ fun DailySummaryBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
-        if (dayData == null) {
+        if (timeline.isEmpty()) {
             Box(modifier = Modifier
                 .fillMaxWidth()
                 .padding(32.dp), contentAlignment = Alignment.Center) {
                 Text(text = AppStrings.get("analysis.no_data", lang))
             }
         } else {
-            DailySummaryContent(dayData = dayData, selectedEvidence = selectedEvidence, lang = lang)
+            val initialPage = remember(timeline, initialDate) {
+                timeline.indexOfFirst { it.date == initialDate }.coerceAtLeast(0)
+            }
+            val pagerState = rememberPagerState(initialPage = initialPage) { timeline.size }
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    LanguageSwitcher(
+                        onLanguageChanged = onLanguageChanged,
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    )
+                }
+
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top
+                ) { page ->
+                    DailySummaryContent(
+                        dayData = timeline[page],
+                        selectedEvidence = selectedEvidence,
+                        lang = lang
+                    )
+                }
+            }
         }
     }
 }
@@ -105,31 +137,54 @@ private fun DailySummaryContent(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         }
 
+        if (dayData.enesetunne) {
+            SummarySection(
+                title = AppStrings.get("oie.wellbeing_default", lang),
+                items = listOf(AppStrings.get("oie.wellbeing_default", lang)),
+                emptyText = "",
+                iconProvider = {
+                    Text(
+                        text = "❌",
+                        fontSize = 18.sp,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                },
+                labelProvider = { it }
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        }
+
         SummarySection(
             title = AppStrings.get("oie.symptoms", lang),
             items = dayData.symptoms,
             emptyText = AppStrings.get("analysis.no_symptoms_logged", lang),
-            icon = { 
+            iconProvider = { symptom ->
                 Text(
-                    text = "🤧", 
+                    text = symptom.icon.ifBlank { "🤧" },
                     fontSize = 18.sp,
                     modifier = Modifier.padding(top = 2.dp)
                 ) 
-            }
+            },
+            labelProvider = { AppStrings.translateSymptomName(it.nameEt, lang) }
         )
 
         SummarySection(
             title = AppStrings.get("med.title", lang),
             items = dayData.medications,
             emptyText = AppStrings.get("analysis.no_medication_logged", lang),
-            icon = { 
-                Icon(
-                    imageVector = Icons.Default.Medication, 
-                    contentDescription = null, 
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.secondary
-                ) 
-            }
+            iconProvider = { medication ->
+                if (medication.icon.isNotBlank()) {
+                    Text(text = medication.icon, fontSize = 18.sp)
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Medication,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            },
+            labelProvider = { it.name }
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -189,11 +244,12 @@ private fun SelectedOieEvidenceRow(
 }
 
 @Composable
-private fun SummarySection(
+private fun <T> SummarySection(
     title: String,
-    items: List<String>,
+    items: List<T>,
     emptyText: String,
-    icon: @Composable () -> Unit
+    iconProvider: @Composable (T) -> Unit,
+    labelProvider: (T) -> String
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -204,28 +260,28 @@ private fun SummarySection(
         )
 
         if (items.isEmpty()) {
-            Text(
-                text = emptyText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (emptyText.isNotEmpty()) {
+                Text(
+                    text = emptyText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items.forEach { item ->
-                    if (item.isNotBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-                                icon()
-                            }
-                            Text(
-                                text = item,
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.weight(1f)
-                            )
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                            iconProvider(item)
                         }
+                        Text(
+                            text = labelProvider(item),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
@@ -243,30 +299,10 @@ fun DailySummaryBottomSheetFullPreview() {
                 dominantOie = OieIndicator.BIRCH,
                 oieSeverity = OieSeverity.HIGH,
                 hasSymptoms = true,
-                symptoms = listOf("Aevastamine", "Pisaravool"),
+                enesetunne = true,
+                symptoms = listOf(SymptomRecord(1, "Aevastamine", "🤧")),
                 takenMedication = true,
-                medications = listOf("Tsetirisiin (Zyrtec)")
-            )
-        }
-        Surface(color = MaterialTheme.colorScheme.surface) {
-            DailySummaryContent(dayData = sample, lang = AppLanguage.ET)
-        }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun DailySummaryBottomSheetEmptyPreview() {
-    MaterialTheme {
-        val sample = remember {
-            DailyEffectiveness(
-                date = "2026-08-11",
-                dominantOie = null,
-                oieSeverity = OieSeverity.NONE,
-                hasSymptoms = false,
-                symptoms = emptyList(),
-                takenMedication = false,
-                medications = emptyList()
+                medications = listOf(MedicationRecord(1, "Tsetirisiin (Zyrtec)"))
             )
         }
         Surface(color = MaterialTheme.colorScheme.surface) {

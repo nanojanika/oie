@@ -202,6 +202,7 @@ fun TimelineColumnPreview() {
                     dominantOie = OieIndicator.BIRCH,
                     oieSeverity = OieSeverity.HIGH,
                     hasSymptoms = true,
+                    enesetunne = true,
                     symptoms = emptyList(),
                     takenMedication = true,
                     medications = emptyList()
@@ -214,6 +215,7 @@ fun TimelineColumnPreview() {
                     dominantOie = OieIndicator.GRASS,
                     oieSeverity = OieSeverity.LOW,
                     hasSymptoms = false,
+                    enesetunne = false,
                     symptoms = emptyList(),
                     takenMedication = false,
                     medications = emptyList()
