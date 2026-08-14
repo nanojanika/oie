@@ -119,6 +119,9 @@ class EffectivenessEvidenceRepositoryImpl(
         val medicationEntries = medicationEntriesByChild.getValue(uid)
         val medicationRecords = medicationRecordsByChild.getValue(uid)
 
+        val localSymptoms = diaryRepository.getAllSymptomsOnce().associateBy { it.id }
+        val localMedications = medicationRepository.getAllMedicationsUnfilteredOnce().associateBy { it.id }
+
         val filteredEntries = diaryDetails
             .filter { it.entry.date in start..end }
             .map { it.entry }
@@ -131,18 +134,29 @@ class EffectivenessEvidenceRepositoryImpl(
             .filter { it.entry.date in start..end }
             .flatMap { it.symptomRecords }
             .distinctBy { it.id }
-        val knownIds = embeddedRecords.mapTo(mutableSetOf()) { it.id }
-        val fallbackRecords = filteredSymptoms
+        val knownSymptomIds = embeddedRecords.mapTo(mutableSetOf()) { it.id }
+        val fallbackSymptoms = filteredSymptoms
             .asSequence()
             .map { it.symptomId }
-            .filter { it !in knownIds }
+            .filter { it !in knownSymptomIds }
             .distinct()
             .map { symptomId ->
-                SymptomRecord(
+                localSymptoms[symptomId] ?: SymptomRecord(
                     id = symptomId,
                     nameEt = UNKNOWN_RECORDED_SYMPTOM_ET,
                     icon = "🤧"
                 )
+            }
+            .toList()
+
+        val knownMedicationIds = medicationRecords.mapTo(mutableSetOf()) { it.id }
+        val fallbackMedications = medicationEntries
+            .asSequence()
+            .map { it.medicationId }
+            .filter { it !in knownMedicationIds }
+            .distinct()
+            .mapNotNull { medicationId ->
+                localMedications[medicationId]
             }
             .toList()
 
@@ -156,8 +170,8 @@ class EffectivenessEvidenceRepositoryImpl(
                 medicationLogs = filteredLogs,
                 diarySymptoms = filteredSymptoms,
                 medicationEntries = medicationEntries,
-                symptomRecords = embeddedRecords + fallbackRecords,
-                medicationRecords = medicationRecords,
+                symptomRecords = embeddedRecords + fallbackSymptoms,
+                medicationRecords = medicationRecords + fallbackMedications,
                 isComplete = true
             )
         )

@@ -100,20 +100,21 @@ class GetEffectivenessTimelineUseCase(
                 }
                 
                 val daySymptoms = dayDiaryEntries.flatMap { entry ->
-                    diarySymptomsByEntry[entry.id]?.mapNotNull { allSymptoms[it.symptomId]?.nameEt } ?: emptyList()
-                }.distinct().sorted()
+                    diarySymptomsByEntry[entry.id]?.mapNotNull { allSymptoms[it.symptomId] } ?: emptyList()
+                }.distinctBy { it.id }.sortedBy { it.nameEt }
                 
                 val dayLogs = logsByDate[date] ?: emptyList()
                 val dayMedications = dayLogs.mapNotNull { log ->
                     val entry = medicationEntriesById[log.medicationEntryId]
-                    allMedications[entry?.medicationId]?.name
-                }.distinct().sorted()
+                    allMedications[entry?.medicationId]
+                }.distinctBy { it.id }.sortedBy { it.name }
                 
                 val daily = DailyEffectiveness(
                     date = date,
                     dominantOie = indicator,
                     oieSeverity = severity,
                     hasSymptoms = hasDiarySymptoms || hasMark || hasAssociations,
+                    enesetunne = hasMark,
                     symptoms = daySymptoms,
                     takenMedication = dayLogs.isNotEmpty(),
                     medications = dayMedications,

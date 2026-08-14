@@ -296,7 +296,8 @@ fun CorrelationSectionContent(
                             viewModel = correlationViewModel,
                             timelineViewModel = timelineViewModel,
                             onRetry = { correlationViewModel.loadCorrelation() },
-                            onOpenDiary = onOpenDiary
+                            onOpenDiary = onOpenDiary,
+                            onLanguageChanged = onLanguageChanged
                         )
                     } else {
                         DataNotAvailablePlaceholder(lang)

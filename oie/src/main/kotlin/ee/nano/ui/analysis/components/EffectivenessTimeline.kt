@@ -93,9 +93,10 @@ fun EffectivenessTimelinePreview() {
             dominantOie = OieIndicator.BIRCH,
             oieSeverity = OieSeverity.HIGH,
             hasSymptoms = true,
-            symptoms = listOf("sneezing"),
+            enesetunne = true,
+            symptoms = listOf(ee.nano.domain.model.SymptomRecord(1, "sneezing", "🤧")),
             takenMedication = true,
-            medications = listOf("Cetirizine")
+            medications = listOf(ee.nano.domain.model.MedicationRecord(1, "Cetirizine"))
         )
         EffectivenessTimeline(
             uiState = EffectivenessTimelineUiState.Success(

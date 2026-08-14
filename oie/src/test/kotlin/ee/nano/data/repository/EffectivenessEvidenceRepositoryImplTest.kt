@@ -53,6 +53,9 @@ class EffectivenessEvidenceRepositoryImplTest {
         every { syncService.childrenEvidenceErrors } returns evidenceErrors
         every { syncService.isAvailable } returns MutableStateFlow(true)
         every { syncService.currentUid } returns MutableStateFlow("user_123")
+
+        coEvery { diaryRepo.getAllSymptomsOnce() } returns emptyList()
+        coEvery { medicationRepo.getAllMedicationsUnfilteredOnce() } returns emptyList()
     }
 
     @Test

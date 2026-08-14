@@ -8,8 +8,9 @@ data class DailyEffectiveness(
     val dominantOie: OieIndicator?,
     val oieSeverity: OieSeverity,
     val hasSymptoms: Boolean,
-    val symptoms: List<String>,
+    val enesetunne: Boolean = false,
+    val symptoms: List<SymptomRecord>,
     val takenMedication: Boolean,
-    val medications: List<String>,
+    val medications: List<MedicationRecord>,
     val oieMeasurements: Map<OieIndicator, Float> = emptyMap()
 )
