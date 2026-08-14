@@ -131,6 +131,7 @@ fun CalendarSectionContent(
     val allMedicationEntries    by viewModel.allMedicationEntries.collectAsState()
     val activeMedicationEntries by viewModel.activeMedicationEntries.collectAsState()
     val takenEntryIdsToday      by viewModel.takenEntryIdsToday.collectAsState()
+    val currentDay              by viewModel.currentDay.collectAsState()
 
     var activeSubTab   by rememberSaveable { mutableStateOf(initialSubTab) }
 
@@ -267,6 +268,13 @@ fun CalendarSectionContent(
         } else emptyList()
     } ?: emptyList()
 
+    val dependentMedicationTakenLogs: List<MedicationTakenLog> = syncViewModel?.let { svm ->
+        if (selectedDependentId != null) {
+            val logsMap by svm.dependentMedicationTakenLogs.collectAsState()
+            logsMap[selectedDependentId] ?: emptyList()
+        } else emptyList()
+    } ?: emptyList()
+
     val childMedicationRecords: List<MedicationRecord> = syncViewModel?.let { svm ->
         if (selectedChildUid != null) {
             val recordsMap by svm.childrenMedicationRecords.collectAsState()
@@ -332,6 +340,12 @@ fun CalendarSectionContent(
         selectedChildUid != null -> childMedicationRecords
         useRemoteOwnData         -> remoteOwnMedicationRecords
         else                     -> emptyList()
+    }
+    val activeRemoteMedicationTakenLogs: List<MedicationTakenLog> = when {
+        selectedChildUid != null     -> childMedicationTakenLogs
+        selectedDependentId != null -> dependentMedicationTakenLogs
+        useRemoteOwnData             -> remoteOwnMedicationTakenLogs
+        else                         -> emptyList()
     }
 
     val extraRemoteEntries = remember(remoteOwnMedicationEntries, allMedicationEntries, showOwnData, activeTargetUid) {
@@ -506,12 +520,22 @@ fun CalendarSectionContent(
         }
     }
 
-    DisposableEffect(viewModel, syncViewModel, selectedChildUid, selectedDependentId) {
+    DisposableEffect(viewModel, syncViewModel, selectedChildUid, selectedDependentId, allMedicationEntries) {
         if (syncViewModel != null) {
             val target = activeTargetUid
             viewModel.onMedicationTakenToggled = { insertedLog, deletedLogId ->
                 if (insertedLog != null) {
-                    syncViewModel.uploadMedicationTakenLog(insertedLog, target)
+                    val canonicalEntryId = canonicalMedicationEntryId(
+                        insertedLog.medicationEntryId,
+                        allMedicationEntries
+                    )
+                    syncViewModel.uploadMedicationTakenLog(
+                        insertedLog.copy(
+                            medicationEntryId = canonicalEntryId,
+                            takenByUid = syncViewModel.currentUid.value
+                        ),
+                        target
+                    )
                 } else if (deletedLogId != null) {
                     syncViewModel.deleteMedicationTakenLogRemote(deletedLogId, target)
                 }
@@ -750,24 +774,17 @@ fun CalendarSectionContent(
                     var selectedDateStr         by rememberSaveable { mutableStateOf<String?>(null) }
                     var showManageTakenLogs     by rememberSaveable { mutableStateOf(false) }
 
-                    val today = run {
-                        val c = java.util.Calendar.getInstance()
-                        "%04d-%02d-%02d".format(
-                            c.get(java.util.Calendar.YEAR),
-                            c.get(java.util.Calendar.MONTH) + 1,
-                            c.get(java.util.Calendar.DAY_OF_MONTH)
-                        )
-                    }
+                    val today = currentDay
 
-                    val remoteTakenLogsForToday = (remoteOwnMedicationTakenLogs + childMedicationTakenLogs)
-                        .filter { it.date == today }
+                    val remoteTakenLogsForToday = activeRemoteMedicationTakenLogs.filter { it.date == today }
 
-                    val remoteTakenIds: Set<Long> = remoteTakenLogsForToday
-                        .map { log ->
-                            mergedEntries.find { it.remoteId == log.medicationEntryId }?.id ?: log.medicationEntryId
-                        }.toSet()
+                    val remoteTakenIds = resolveTakenEntryIds(
+                        logs = activeRemoteMedicationTakenLogs,
+                        entries = mergedEntries,
+                        date = today
+                    )
 
-                    val mergedTakenIds: Set<Long> = if (showOwnData) {
+                    val mergedTakenIds: Set<Long> = if (activeTargetUid != null || showOwnData) {
                         takenEntryIdsToday + remoteTakenIds
                     } else {
                         remoteTakenIds
@@ -798,14 +815,11 @@ fun CalendarSectionContent(
 
                     val dialogTakenEntryIds: Set<Long> = selectedDateStr?.let { dialogDate ->
                         val localIds  = takenLogsForDialog.map { it.medicationEntryId }.toSet()
-                        val remoteIds = (
-                            remoteOwnMedicationTakenLogs.filter { it.date == dialogDate }.map { log ->
-                                mergedEntries.find { it.remoteId == log.medicationEntryId }?.id ?: log.medicationEntryId
-                            } +
-                            childMedicationTakenLogs.filter { it.date == dialogDate }.map { log ->
-                                mergedEntries.find { it.remoteId == log.medicationEntryId }?.id ?: log.medicationEntryId
-                            }
-                        ).toSet()
+                        val remoteIds = resolveTakenEntryIds(
+                            logs = activeRemoteMedicationTakenLogs,
+                            entries = mergedEntries,
+                            date = dialogDate
+                        )
                         localIds + remoteIds
                     } ?: emptySet()
 
@@ -891,9 +905,10 @@ fun CalendarSectionContent(
                                                 if (entryId in localEntryIds) {
                                                     viewModel.markMedicationTakenToday(entryId)
                                                 } else if (selectedChildUid != null) {
+                                                    val entry = mergedEntries.firstOrNull { it.id == entryId }
                                                     val log = MedicationTakenLog(
                                                         id                = System.currentTimeMillis(),
-                                                        medicationEntryId = entryId,
+                                                        medicationEntryId = entry?.remoteId ?: entryId,
                                                         date              = today,
                                                         takenByUid        = syncViewModel?.currentUid?.value
                                                     )
@@ -942,8 +957,8 @@ fun CalendarSectionContent(
                                  syncViewModel                = syncViewModel,
                                  activeTargetUid              = activeTargetUid,
                                  selectedChildUid             = selectedChildUid,
-                                 childMedicationTakenLogs     = childMedicationTakenLogs,
-                                 remoteOwnMedicationTakenLogs = remoteOwnMedicationTakenLogs,
+                                 childMedicationTakenLogs     = activeRemoteMedicationTakenLogs,
+                                 remoteOwnMedicationTakenLogs = emptyList(),
                                  onEntryDelete                = { entry ->
                                      if (entry.id in localEntryIds) {
                                          viewModel.deleteMedicationEntry(entry)
@@ -1049,9 +1064,8 @@ fun CalendarSectionContent(
                                     }
 
                                     val entry = mergedEntries.find { it.id == entryId }
-                                    val rId = entry?.remoteId
-                                    (remoteOwnMedicationTakenLogs + childMedicationTakenLogs).filter { log ->
-                                        log.date == dialogDate && (log.medicationEntryId == entryId || (rId != null && log.medicationEntryId == rId))
+                                    activeRemoteMedicationTakenLogs.filter { log ->
+                                        log.date == dialogDate && medicationLogMatchesEntry(log, entry)
                                     }.forEach { log ->
                                         if (selectedChildUid != null) {
                                              syncViewModel?.deleteMedicationTakenLogRemote(log.id, selectedChildUid)
@@ -1100,6 +1114,30 @@ fun CalendarSectionContent(
         )
     }
 }
+
+internal fun resolveTakenEntryIds(
+    logs: List<MedicationTakenLog>,
+    entries: List<MedicationEntry>,
+    date: String
+): Set<Long> = logs.asSequence()
+    .filter { it.date == date }
+    .map { log ->
+        entries.firstOrNull { it.remoteId == log.medicationEntryId }?.id
+            ?: entries.firstOrNull { it.id == log.medicationEntryId }?.id
+            ?: log.medicationEntryId
+    }
+    .toSet()
+
+internal fun medicationLogMatchesEntry(
+    log: MedicationTakenLog,
+    entry: MedicationEntry?
+): Boolean = entry != null &&
+    (log.medicationEntryId == entry.id || log.medicationEntryId == (entry.remoteId ?: entry.id))
+
+internal fun canonicalMedicationEntryId(
+    localEntryId: Long,
+    entries: List<MedicationEntry>
+): Long = entries.firstOrNull { it.id == localEntryId }?.remoteId ?: localEntryId
 
 @Composable
 fun CalendarGrid(

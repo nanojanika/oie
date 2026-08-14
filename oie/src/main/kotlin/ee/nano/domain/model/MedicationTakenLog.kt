@@ -7,6 +7,8 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.nio.ByteBuffer
+import java.security.MessageDigest
 
 @Entity(
     tableName = "medication_taken_log",
@@ -30,3 +32,10 @@ data class MedicationTakenLog(
     @ColumnInfo(name = "taken_at")              val takenAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "taken_by_uid")          val takenByUid: String? = null
 )
+
+fun medicationTakenFactId(canonicalEntryId: Long, date: String): Long {
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest("medication-taken|$canonicalEntryId|$date".toByteArray(Charsets.UTF_8))
+    val positive = ByteBuffer.wrap(digest, 0, Long.SIZE_BYTES).long and Long.MAX_VALUE
+    return positive.takeIf { it != 0L } ?: 1L
+}

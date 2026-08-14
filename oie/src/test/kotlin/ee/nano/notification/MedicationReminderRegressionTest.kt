@@ -81,6 +81,42 @@ class MedicationReminderRegressionTest {
     }
 
     @Test
+    fun `notification taken completion waits for shared write`() = runTest {
+        val writeGate = CompletableDeferred<Unit>()
+        var receiverFinished = false
+        val job = launch {
+            completeTakenAction(
+                work = { writeGate.await() },
+                onFailure = { throw AssertionError("Unexpected failure", it) },
+                finish = { receiverFinished = true }
+            )
+        }
+
+        yield()
+        assertFalse(receiverFinished)
+
+        writeGate.complete(Unit)
+        job.join()
+        assertTrue(receiverFinished)
+    }
+
+    @Test
+    fun `notification taken completion is released when shared write fails`() = runTest {
+        val failure = IllegalStateException("Firestore unavailable")
+        var reportedFailure: Throwable? = null
+        var receiverFinished = false
+
+        completeTakenAction(
+            work = { throw failure },
+            onFailure = { reportedFailure = it },
+            finish = { receiverFinished = true }
+        )
+
+        assertEquals(failure, reportedFailure)
+        assertTrue(receiverFinished)
+    }
+
+    @Test
     fun `initial scheduling waits for future start and DAYS cadence`() {
         val future = entry(startDate = "2026-08-15", reminderTime = "09:30")
         assertEquals(
