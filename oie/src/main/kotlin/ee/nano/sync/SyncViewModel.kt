@@ -12,6 +12,7 @@ import ee.nano.notification.ReminderSyncManager
 import ee.nano.util.DateUtils
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.data.remote.DiaryEntryWithDetails
@@ -481,19 +482,35 @@ class SyncViewModel(
     }
 
     fun selectExclusivePerson(uid: String?) {
-        if (uid == null) {
+        val currentUidVal = syncService.currentUid.value
+        Log.d("SyncViewModel", "selectExclusivePerson: targetUid=$uid, currentUid=$currentUidVal")
+        
+        if (uid.isNullOrBlank() || (currentUidVal != null && uid == currentUidVal)) {
+            Log.d("SyncViewModel", "Selecting Self")
             setActivePerson(PersonTarget.Self)
             return
         }
-        if (linkedChildren.value.any { it.uid == uid } || profileStore.getPersonType(uid) == TYPE_CHILD) {
+
+        if (linkedChildren.value.any { it.uid == uid }) {
             setActivePerson(PersonTarget.LinkedChild(uid))
             return
         }
-        if (dependents.value.any { it.id == uid } || profileStore.getPersonType(uid) == TYPE_DEPENDENT) {
+        if (dependents.value.any { it.id == uid }) {
             setActivePerson(PersonTarget.ManagedDependent(uid))
             return
         }
-        setActivePerson(PersonTarget.Self)
+
+        val cachedType = profileStore.getPersonType(uid)
+        if (cachedType == TYPE_CHILD) {
+            setActivePerson(PersonTarget.LinkedChild(uid))
+            return
+        }
+        if (cachedType == TYPE_DEPENDENT) {
+            setActivePerson(PersonTarget.ManagedDependent(uid))
+            return
+        }
+
+        setActivePerson(PersonTarget.LinkedChild(uid))
     }
 
     fun createDependent(nickname: String, avatar: String) {
