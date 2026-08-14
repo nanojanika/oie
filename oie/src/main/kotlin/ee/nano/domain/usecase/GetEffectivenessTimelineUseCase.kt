@@ -7,6 +7,7 @@ import ee.nano.domain.model.*
 import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.DateUtils
+import java.util.EnumMap
 
 class GetEffectivenessTimelineUseCase(
     private val oieRepository:   IOieRepository,
@@ -39,9 +40,19 @@ class GetEffectivenessTimelineUseCase(
             
             if (!evidence.isComplete) return Result.Loading
 
-            val oieByDate = oieData.groupBy { 
-                val raw = it.measured.take(10)
-                if (raw.contains(".")) DateUtils.apiToIso(raw) else raw
+            val oieByDate = HashMap<String, EnumMap<OieIndicator, Float>>()
+            oieData.forEach { measurement ->
+                if (measurement.isForecast) return@forEach
+                val indicator = OieIndicator.fromId(measurement.indicator) ?: return@forEach
+                val rawValue = measurement.value
+                val value = (if (',' in rawValue) rawValue.replace(',', '.') else rawValue).toFloatOrNull()
+                    ?.takeIf { it.isFinite() && it > 0f }
+                    ?: return@forEach
+                val rawDate = measurement.measured.take(10)
+                val date = if ('.' in rawDate) DateUtils.apiToIso(rawDate) else rawDate
+                val values = oieByDate.getOrPut(date) { EnumMap(OieIndicator::class.java) }
+                val previous = values[indicator]
+                if (previous == null || value > previous) values[indicator] = value
             }
             val diaryByDate = evidence.diaryEntries.groupBy { it.date }
             val marksByDate = evidence.symptomMarks.associateBy { it.date }
@@ -52,24 +63,25 @@ class GetEffectivenessTimelineUseCase(
             val diarySymptomsByEntry = evidence.diarySymptoms.groupBy { it.diaryEntryId }
             val medicationEntriesById = evidence.medicationEntries.associateBy { it.id }
 
+            val indicators = OieIndicator.entries
+            val medExposedDates = Array(indicators.size) { linkedSetOf<String>() }
+            val medOverlapDates = Array(indicators.size) { linkedSetOf<String>() }
+            val nonMedExposedDates = Array(indicators.size) { linkedSetOf<String>() }
+            val nonMedOverlapDates = Array(indicators.size) { linkedSetOf<String>() }
+
             val timeline = DateUtils.generateDateSequence(start, end).map { date ->
-                val dayMeasurements = oieByDate[date] ?: emptyList()
-                val dominant = dayMeasurements.maxWithOrNull(oieComparator)
-                val validMeasurements = dayMeasurements
-                    .asSequence()
-                    .filterNot { it.isForecast }
-                    .mapNotNull { measurement ->
-                        val indicator = OieIndicator.fromId(measurement.indicator) ?: return@mapNotNull null
-                        val value = measurement.value.replace(',', '.').toFloatOrNull()
-                            ?.takeIf { it.isFinite() && it > 0f }
-                            ?: return@mapNotNull null
-                        indicator to value
+                val validMeasurements = oieByDate[date] ?: emptyMap()
+                val dominant = validMeasurements.entries.maxWithOrNull { first, second ->
+                    if (first.value != second.value) {
+                        first.value.compareTo(second.value)
+                    } else {
+                        val priority = indicatorToPriority(first.key).compareTo(indicatorToPriority(second.key))
+                        if (priority != 0) priority else first.key.id.compareTo(second.key.id)
                     }
-                    .groupBy({ it.first }, { it.second })
-                    .mapValues { (_, values) -> values.max() }
+                }
                 
-                val severity = dominant?.let { OieSeverity.fromValue(it.value.replace(',', '.')) } ?: OieSeverity.NONE
-                val indicator = dominant?.let { OieIndicator.fromId(it.indicator) }
+                val severity = dominant?.let { OieSeverity.fromValue(it.value.toString()) } ?: OieSeverity.NONE
+                val indicator = dominant?.key
 
                 val dayDiaryEntries = diaryByDate[date] ?: emptyList()
                 val hasDiarySymptoms = dayDiaryEntries.any { it.overallSeverity > 0 }
@@ -88,7 +100,7 @@ class GetEffectivenessTimelineUseCase(
                     allMedications[entry?.medicationId]?.name
                 }.distinct().sorted()
                 
-                DailyEffectiveness(
+                val daily = DailyEffectiveness(
                     date = date,
                     dominantOie = indicator,
                     oieSeverity = severity,
@@ -98,30 +110,30 @@ class GetEffectivenessTimelineUseCase(
                     medications = dayMedications,
                     oieMeasurements = validMeasurements
                 )
-            }.toList()
 
-            val oieComparisons = OieIndicator.entries.mapNotNull { indicator ->
-                val medExposedDates = mutableSetOf<String>()
-                val medOverlapDates = mutableSetOf<String>()
-                val nonMedExposedDates = mutableSetOf<String>()
-                val nonMedOverlapDates = mutableSetOf<String>()
-                
-                timeline.forEach { daily ->
-                    if (indicator in daily.oieMeasurements) {
-                        if (daily.takenMedication) {
-                            medExposedDates += daily.date
-                            if (daily.hasSymptoms) medOverlapDates += daily.date
-                        } else {
-                            nonMedExposedDates += daily.date
-                            if (daily.hasSymptoms) nonMedOverlapDates += daily.date
-                        }
+                validMeasurements.keys.forEach { exposedIndicator ->
+                    val index = exposedIndicator.ordinal
+                    if (daily.takenMedication) {
+                        medExposedDates[index] += date
+                        if (daily.hasSymptoms) medOverlapDates[index] += date
+                    } else {
+                        nonMedExposedDates[index] += date
+                        if (daily.hasSymptoms) nonMedOverlapDates[index] += date
                     }
                 }
+                daily
+            }.toList()
 
-                val medExposed = medExposedDates.size
-                val medSymptom = medOverlapDates.size
-                val nonMedExposed = nonMedExposedDates.size
-                val nonMedSymptom = nonMedOverlapDates.size
+            val oieComparisons = indicators.map { indicator ->
+                val index = indicator.ordinal
+                val indicatorMedExposedDates = medExposedDates[index]
+                val indicatorMedOverlapDates = medOverlapDates[index]
+                val indicatorNonMedExposedDates = nonMedExposedDates[index]
+                val indicatorNonMedOverlapDates = nonMedOverlapDates[index]
+                val medExposed = indicatorMedExposedDates.size
+                val medSymptom = indicatorMedOverlapDates.size
+                val nonMedExposed = indicatorNonMedExposedDates.size
+                val nonMedSymptom = indicatorNonMedOverlapDates.size
                 
                 val medRate = if (medExposed > 0) medSymptom.toFloat() / medExposed else 0f
                 val nonMedRate = if (nonMedExposed > 0) nonMedSymptom.toFloat() / nonMedExposed else 0f
@@ -131,16 +143,16 @@ class GetEffectivenessTimelineUseCase(
                     medSymptom,
                     medExposed,
                     medRate,
-                    medExposedDates,
-                    medOverlapDates
+                    indicatorMedExposedDates,
+                    indicatorMedOverlapDates
                 )
                 val nonMedStats = MedicationCohortStats(
                     MedicationCohort.NON_MEDICATION,
                     nonMedSymptom,
                     nonMedExposed,
                     nonMedRate,
-                    nonMedExposedDates,
-                    nonMedOverlapDates
+                    indicatorNonMedExposedDates,
+                    indicatorNonMedOverlapDates
                 )
                 
                 val evidenceComp = if (medExposed >= MIN_EXPOSURE_DAYS && nonMedExposed >= MIN_EXPOSURE_DAYS) {
@@ -157,18 +169,6 @@ class GetEffectivenessTimelineUseCase(
         } catch (e: Exception) {
             Result.Error("Failed to fetch effectiveness analysis: ${e.message}", e)
         }
-    }
-
-    private val oieComparator = Comparator<ee.nano.domain.model.OieMeasurement> { p1, p2 ->
-        val v1 = p1.value.replace(',', '.').toFloatOrNull() ?: 0f
-        val v2 = p2.value.replace(',', '.').toFloatOrNull() ?: 0f
-        if (v1 != v2) return@Comparator v1.compareTo(v2)
-        val i1 = OieIndicator.fromId(p1.indicator)
-        val i2 = OieIndicator.fromId(p2.indicator)
-        val pr1 = indicatorToPriority(i1)
-        val pr2 = indicatorToPriority(i2)
-        if (pr1 != pr2) return@Comparator pr1.compareTo(pr2)
-        p1.indicator.compareTo(p2.indicator)
     }
 
     private fun indicatorToPriority(indicator: OieIndicator?): Int = when (indicator) {

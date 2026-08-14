@@ -38,7 +38,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.testTag
 
 @Composable
 fun MedicationComparisonOverview(
@@ -449,6 +451,19 @@ private fun ResultArea(evidence: ComparisonEvidence) {
             val diffText = AppStrings.get("analysis.effectiveness.diff_format", lang)
                 .replace("{sign}", sign)
                 .replace("{value}", abs(roundedDiff).toString())
+            val direction = AppStrings.get("analysis.effectiveness.diff_direction", lang)
+            val spokenSign = AppStrings.get(
+                when {
+                    roundedDiff > 0 -> "analysis.effectiveness.sign.positive"
+                    roundedDiff < 0 -> "analysis.effectiveness.sign.negative"
+                    else -> "analysis.effectiveness.sign.zero"
+                },
+                lang
+            )
+            val accessibilityDifference = AppStrings.get("analysis.effectiveness.diff_accessibility", lang)
+                .replace("{direction}", direction)
+                .replace("{sign}", spokenSign)
+                .replace("{value}", abs(roundedDiff).toString())
             
             val interpretation = AppStrings.get("analysis.effectiveness.interpretation.association", lang)
             val disclaimer = AppStrings.get("analysis.effectiveness.interpretation.disclaimer", lang)
@@ -460,12 +475,15 @@ private fun ResultArea(evidence: ComparisonEvidence) {
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics {
-                        val spokenSign = when {
-                            roundedDiff > 0 -> "positive"
-                            roundedDiff < 0 -> "negative"
-                            else -> "zero"
-                        }
-                        contentDescription = "$spokenSign ${abs(roundedDiff)} percentage points"
+                        contentDescription = accessibilityDifference
+                    }
+                )
+                Text(
+                    text = direction,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clearAndSetSemantics {
+                        testTag = "comparison-difference-direction"
                     }
                 )
                 Spacer(modifier = Modifier.height(4.dp))

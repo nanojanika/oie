@@ -199,6 +199,23 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
+    fun `dominant oie excludes forecast invalid and zero measurements`() = runBlocking {
+        val date = "2026-06-01"
+        coEvery { oieRepository.getOieData(any(), any()) } returns listOf(
+            OieMeasurement(measured = date, value = "999", station = 1, indicator = OieIndicator.GRASS.id, isForecast = true),
+            OieMeasurement(measured = date, value = "invalid", station = 1, indicator = OieIndicator.ALDER.id),
+            OieMeasurement(measured = date, value = "0", station = 1, indicator = OieIndicator.HAZEL.id),
+            OieMeasurement(measured = date, value = "12", station = 1, indicator = OieIndicator.BIRCH.id)
+        )
+        mockEvidence()
+
+        val analysis = (useCase(date, date, PersonTarget.Self) as Result.Success).data
+
+        assertEquals(OieIndicator.BIRCH, analysis.timeline.single().dominantOie)
+        assertEquals(mapOf(OieIndicator.BIRCH to 12f), analysis.timeline.single().oieMeasurements)
+    }
+
+    @Test
     fun `returns Loading when evidence is incomplete`() = runBlocking {
         coEvery { oieRepository.getOieData(any(), any()) } returns emptyList()
         coEvery { evidenceRepository.getEvidenceInRange(any(), any(), any()) } returns Result.Success(

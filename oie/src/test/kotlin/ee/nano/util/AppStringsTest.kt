@@ -96,6 +96,41 @@ class AppStringsTest {
     }
 
     @Test
+    fun `medication comparison copy stays associative and localized`() {
+        val keys = listOf(
+            "analysis.effectiveness.title",
+            "analysis.effectiveness.threshold_dialog.body",
+            "analysis.effectiveness.interpretation.association",
+            "analysis.effectiveness.interpretation.disclaimer",
+            "analysis.effectiveness.diff_direction",
+            "analysis.effectiveness.diff_accessibility",
+            "analysis.effectiveness.sign.positive",
+            "analysis.effectiveness.sign.negative",
+            "analysis.effectiveness.sign.zero",
+            "analysis.effectiveness.diff_less",
+            "analysis.effectiveness.diff_more",
+            "analysis.effectiveness.diff_same"
+        )
+
+        keys.forEach { key ->
+            assertNotEquals(key, AppStrings.get(key, AppLanguage.ET))
+            assertNotEquals(key, AppStrings.get(key, AppLanguage.EN))
+        }
+        assertEquals(
+            "Recorded overlap does not prove causation or provide medical advice.",
+            AppStrings.get("analysis.effectiveness.interpretation.disclaimer", AppLanguage.EN)
+        )
+        assertEquals(
+            "Salvestatud kattuvus ei tõesta põhjuslikku seost ega anna meditsiinilist nõu.",
+            AppStrings.get("analysis.effectiveness.interpretation.disclaimer", AppLanguage.ET)
+        )
+        assertEquals("Ravimipäevade võrdlus", AppStrings.get("analysis.effectiveness.title", AppLanguage.ET))
+        assertEquals("Medication-day comparison", AppStrings.get("analysis.effectiveness.title", AppLanguage.EN))
+        assertEquals("Ravimiga miinus ravimita", AppStrings.get("analysis.effectiveness.diff_direction", AppLanguage.ET))
+        assertEquals("With medication minus without medication", AppStrings.get("analysis.effectiveness.diff_direction", AppLanguage.EN))
+    }
+
+    @Test
     fun `predefined medication names are corrected and localized`() {
         assertEquals(
             "Loratadiin (Claritin)",
