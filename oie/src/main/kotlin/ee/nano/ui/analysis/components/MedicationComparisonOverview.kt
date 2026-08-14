@@ -36,7 +36,6 @@ import ee.nano.ui.theme.SeverityLow
 import ee.nano.ui.theme.SeverityModerate
 import ee.nano.ui.theme.SeverityHigh
 import ee.nano.ui.theme.SeverityVeryHigh
-import kotlin.math.abs
 
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -135,6 +134,18 @@ fun MedicationComparisonOverview(
                             selectedEvidence = selectedEvidence,
                             onSelectEvidence = onSelectEvidence,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+                    }
+
+                    if (uiState.analysis.oieComparisons.isNotEmpty()) {
+                        Text(
+                            text = AppStrings.get("analysis.effectiveness.interpretation.disclaimer", lang),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier
+                                .padding(horizontal = 24.dp, vertical = 12.dp)
+                                .fillMaxWidth(),
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -537,43 +548,6 @@ private fun ResultArea(evidence: ComparisonEvidence) {
     val lang = LocalAppLanguage.current
     when (evidence) {
         is ComparisonEvidence.Comparable -> {
-            val diff = evidence.difference
-            val roundedDiff = RoundingUtils.roundToWholePercentagePoints(diff)
-            
-            val descriptiveText = when {
-                roundedDiff < 0 -> AppStrings.get("analysis.effectiveness.diff_less", lang)
-                    .replace("{value}", abs(roundedDiff).toString())
-                roundedDiff > 0 -> AppStrings.get("analysis.effectiveness.diff_more", lang)
-                    .replace("{value}", abs(roundedDiff).toString())
-                else -> AppStrings.get("analysis.effectiveness.diff_same", lang)
-            }
-            
-            val interpretation = AppStrings.get("analysis.effectiveness.interpretation.association", lang)
-            val disclaimer = AppStrings.get("analysis.effectiveness.interpretation.disclaimer", lang)
-
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = descriptiveText,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics {
-                        testTag = "comparison-descriptive-text"
-                    }
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = interpretation,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = disclaimer,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                )
-            }
         }
         is ComparisonEvidence.Insufficient -> {
             val medicationExposed = evidence.medicationStats.denominator
