@@ -137,6 +137,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 putExtra(EXTRA_TARGET_UID, payload.targetUid)
                 putExtra(EXTRA_ENTRY_ID, payload.entryId)
                 addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                Log.d(TAG, "Configuring launch intent: targetUid=${payload.targetUid}, entryId=${payload.entryId}")
             }
             ?.let {
                 PendingIntent.getActivity(
