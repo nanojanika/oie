@@ -929,6 +929,10 @@ object AppStrings {
             AppLanguage.EN to "Open Diary"
         ),
 
+        "analysis.recorded_patterns_timeline" to mapOf(
+            AppLanguage.ET to "Salvestatud mustrite ajajoon",
+            AppLanguage.EN to "Recorded Patterns Timeline"
+        ),
         "analysis.effectiveness.title" to mapOf(
             AppLanguage.ET to "Ravimipäevade võrdlus",
             AppLanguage.EN to "Medication-day comparison"

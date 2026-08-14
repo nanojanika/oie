@@ -96,6 +96,14 @@ class AppStringsTest {
     }
 
     @Test
+    fun `recorded patterns timeline title is localized`() {
+        val key = "analysis.recorded_patterns_timeline"
+
+        assertEquals("Salvestatud mustrite ajajoon", AppStrings.get(key, AppLanguage.ET))
+        assertEquals("Recorded Patterns Timeline", AppStrings.get(key, AppLanguage.EN))
+    }
+
+    @Test
     fun `medication comparison copy stays associative and localized`() {
         val keys = listOf(
             "analysis.effectiveness.title",
