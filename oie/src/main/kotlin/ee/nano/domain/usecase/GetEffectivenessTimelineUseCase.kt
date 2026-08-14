@@ -133,7 +133,7 @@ class GetEffectivenessTimelineUseCase(
                 daily
             }.toList()
 
-            val oieComparisons = indicators.map { indicator ->
+            val sortedComparisons = indicators.map { indicator ->
                 val index = indicator.ordinal
                 val indicatorMedExposedDates = medExposedDates[index]
                 val indicatorMedOverlapDates = medOverlapDates[index]
@@ -172,9 +172,19 @@ class GetEffectivenessTimelineUseCase(
                 }
                 
                 OieComparison(indicator, evidenceComp)
-            }
+            }.sortedWith(
+                compareByDescending<OieComparison> { it.evidence is ComparisonEvidence.Comparable }
+                    .thenByDescending {
+                        val evidence = it.evidence
+                        val medExposed = evidence.medicationStats.denominator
+                        val nonMedExposed = evidence.nonMedicationStats.denominator
+                        medExposed > 0 || nonMedExposed > 0
+                    }
+                    .thenByDescending { it.evidence.nonMedicationStats.rate }
+                    .thenBy { it.indicator.ordinal }
+            )
 
-            Result.Success(EffectivenessAnalysis(timeline, oieComparisons))
+            Result.Success(EffectivenessAnalysis(timeline, sortedComparisons))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

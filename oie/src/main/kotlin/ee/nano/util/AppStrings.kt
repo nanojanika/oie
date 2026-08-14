@@ -958,16 +958,16 @@ object AppStrings {
             AppLanguage.EN to "{current}/{total} days"
         ),
         "analysis.effectiveness.diff_less" to mapOf(
-            AppLanguage.ET to "{value} pp vähem märgitud sümptomite kattuvust",
-            AppLanguage.EN to "{value} pp fewer recorded symptom overlaps"
+            AppLanguage.ET to "{value} protsendipunkti vähem sümptomeid",
+            AppLanguage.EN to "{value} percentage points fewer symptoms"
         ),
         "analysis.effectiveness.diff_more" to mapOf(
-            AppLanguage.ET to "{value} pp rohkem märgitud sümptomite kattuvust",
-            AppLanguage.EN to "{value} pp more recorded symptom overlaps"
+            AppLanguage.ET to "{value} protsendipunkti rohkem sümptomeid",
+            AppLanguage.EN to "{value} percentage points more symptoms"
         ),
         "analysis.effectiveness.diff_same" to mapOf(
-            AppLanguage.ET to "Märgitud sümptomite kattuvuse määr on sama",
-            AppLanguage.EN to "Same recorded symptom overlap rate"
+            AppLanguage.ET to "Sümptomite esinemise määr on sama",
+            AppLanguage.EN to "Symptom overlap rate is the same"
         ),
         "analysis.effectiveness.info_cd" to mapOf(
             AppLanguage.ET to "Loe läve ja metoodika kohta",

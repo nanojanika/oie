@@ -65,7 +65,7 @@ class MedicationComparisonOverviewTest {
         composeTestRule.onNodeWithText("50%").assertIsDisplayed()
         composeTestRule.onNodeWithText("1 / 4").assertIsDisplayed()
         composeTestRule.onNodeWithText("2 / 4").assertIsDisplayed()
-        composeTestRule.onNodeWithText("−25 pp").assertIsDisplayed()
+        composeTestRule.onNodeWithText("25 protsendipunkti vähem sümptomeid").assertIsDisplayed()
         composeTestRule.onNodeWithText("märgitud sümptomite kattuvus õietolmuga kokkupuute päevadel").assertIsDisplayed()
     }
 
@@ -96,7 +96,7 @@ class MedicationComparisonOverviewTest {
 
         composeTestRule.onNodeWithText("33%").assertIsDisplayed()
         composeTestRule.onNodeWithText("67%").assertIsDisplayed()
-        composeTestRule.onNodeWithText("−33 pp").assertIsDisplayed()
+        composeTestRule.onNodeWithText("33 protsendipunkti vähem sümptomeid").assertIsDisplayed()
     }
 
     @Test
@@ -125,11 +125,7 @@ class MedicationComparisonOverviewTest {
         }
 
         composeTestRule.onNodeWithText("13%").assertIsDisplayed()
-        composeTestRule.onNodeWithText("−13 pp").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("comparison-difference-direction").assertExists()
-        composeTestRule.onNodeWithContentDescription(
-            "With medication minus without medication: negative 13 percentage points"
-        ).assertExists()
+        composeTestRule.onNodeWithTag("comparison-descriptive-text").assertTextEquals("13 percentage points fewer symptoms")
     }
 
     @Test
