@@ -173,6 +173,33 @@ class EffectivenessTimelineViewModelTest {
     }
 
     @Test
+    fun `updating evidence type filter does not reload data`() = runTest {
+        val stats = MedicationCohortStats(
+            MedicationCohort.MEDICATION,
+            1,
+            1,
+            1f,
+            setOf("2026-06-01"),
+            setOf("2026-06-01")
+        )
+        val analysis = EffectivenessAnalysis(
+            emptyList(),
+            listOf(OieComparison(OieIndicator.BIRCH, ComparisonEvidence.Insufficient(stats, stats.copy(cohort = MedicationCohort.NON_MEDICATION))))
+        )
+        coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(analysis)
+        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        advanceUntilIdle()
+
+        viewModel.selectEvidence(OieIndicator.BIRCH, MedicationCohort.MEDICATION)
+        assertEquals(ComparisonEvidenceType.SYMPTOM_OVERLAP, viewModel.selectedEvidence.value?.filter)
+
+        viewModel.selectEvidenceType(ComparisonEvidenceType.EXPOSURE_ONLY)
+        assertEquals(ComparisonEvidenceType.EXPOSURE_ONLY, viewModel.selectedEvidence.value?.filter)
+        
+        coVerify(exactly = 1) { useCase(any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `clears comparison evidence before loading a changed context`() = runTest {
         val stats = MedicationCohortStats(
             MedicationCohort.MEDICATION,

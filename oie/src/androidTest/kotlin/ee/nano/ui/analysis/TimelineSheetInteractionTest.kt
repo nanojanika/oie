@@ -44,7 +44,8 @@ class TimelineSheetInteractionTest {
             indicator = OieIndicator.GRASS,
             cohort = MedicationCohort.MEDICATION,
             exposedDates = setOf(day.date),
-            overlapDates = setOf(day.date)
+            overlapDates = setOf(day.date),
+            filter = ComparisonEvidenceType.SYMPTOM_OVERLAP
         )
 
         composeTestRule.setContent {
