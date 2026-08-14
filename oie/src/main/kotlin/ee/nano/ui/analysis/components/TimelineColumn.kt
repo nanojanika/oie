@@ -47,7 +47,6 @@ fun TimelineColumn(
     Column(
         modifier = modifier
             .width(64.dp)
-            .fillMaxHeight()
             .clickable(onClick = onClick)
             .semantics {
                 contentDescription = accessibilityLabel
@@ -55,7 +54,7 @@ fun TimelineColumn(
             }
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         val dayLabel = dayData.date.substringAfterLast('-', dayData.date).take(2)
         Text(
@@ -99,8 +98,7 @@ fun TimelineColumn(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(CircleShape)
-                .background(backgroundColor),
+                .background(backgroundColor, shape = CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -120,7 +118,7 @@ fun TimelineColumn(
         )
 
         Row(
-            modifier = Modifier.height(16.dp),
+            modifier = Modifier.heightIn(min = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -133,12 +131,15 @@ fun TimelineColumn(
                 )
             }
 
-            if (dayData.takenMedication) {
+            if (dayData.takenMedication || dayData.isMedicationCourseActive) {
                 Icon(
                     imageVector = Icons.Default.Medication,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
-                    tint = MaterialTheme.colorScheme.secondary
+                    tint = if (dayData.takenMedication) 
+                        MaterialTheme.colorScheme.secondary 
+                    else 
+                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.38f)
                 )
             }
         }
@@ -159,10 +160,11 @@ internal fun timelineAccessibilityLabel(
         if (dayData.hasSymptoms) "timeline.symptoms.recorded" else "timeline.symptoms.none",
         lang
     )
-    val medicationDescription = AppStrings.get(
-        if (dayData.takenMedication) "timeline.medication.taken" else "timeline.medication.not_taken",
-        lang
-    )
+    val medicationDescription = when {
+        dayData.takenMedication -> AppStrings.get("timeline.medication.taken", lang)
+        dayData.isMedicationCourseActive -> AppStrings.get("timeline.medication.active_course", lang)
+        else -> AppStrings.get("timeline.medication.not_taken", lang)
+    }
 
     val dayDescription = AppStrings.get("timeline.accessibility", lang)
         .replace("{date}", dayData.date)

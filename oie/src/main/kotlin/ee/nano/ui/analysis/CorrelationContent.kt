@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Card
@@ -276,6 +277,7 @@ internal fun CorrelationResultCard(
                         onDayClick = onTimelineDayClick,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .wrapContentHeight()
                             .heightIn(min = 140.dp)
                     )
                 }
