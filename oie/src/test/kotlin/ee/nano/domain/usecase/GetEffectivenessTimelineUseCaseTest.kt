@@ -157,6 +157,51 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
+    fun `calculates wellbeing and symptom counts separately`() = runBlocking {
+        val start = "2026-06-01"
+        val end = "2026-06-05"
+        
+        coEvery { oieRepository.getOieData(any(), any()) } returns listOf(
+            OieMeasurement(measured = "2026-06-01", value = "10.0", station = 1, indicator = OieIndicator.BIRCH.id),
+            OieMeasurement(measured = "2026-06-02", value = "10.0", station = 1, indicator = OieIndicator.BIRCH.id),
+            OieMeasurement(measured = "2026-06-03", value = "10.0", station = 1, indicator = OieIndicator.BIRCH.id)
+        )
+        
+        mockEvidence(
+            marks = listOf(SymptomMark(date = "2026-06-01"), SymptomMark(date = "2026-06-03")),
+            entries = listOf(
+                DiaryEntry(id = 1, date = "2026-06-02", overallSeverity = 3),
+                DiaryEntry(id = 2, date = "2026-06-03", overallSeverity = 3)
+            )
+        )
+        coEvery { evidenceRepository.getEvidenceInRange(any(), any(), any()) } returns Result.Success(
+            EffectivenessEvidence(
+                diaryEntries = listOf(
+                    DiaryEntry(id = 1, date = "2026-06-02", overallSeverity = 3),
+                    DiaryEntry(id = 2, date = "2026-06-03", overallSeverity = 3)
+                ),
+                symptomMarks = listOf(SymptomMark(date = "2026-06-01"), SymptomMark(date = "2026-06-03")),
+                medicationLogs = emptyList(),
+                diarySymptoms = listOf(
+                    DiarySymptom(diaryEntryId = 1, symptomId = 1, severity = 3),
+                    DiarySymptom(diaryEntryId = 2, symptomId = 1, severity = 3)
+                ),
+                medicationEntries = emptyList(),
+                symptomRecords = listOf(SymptomRecord(id = 1, nameEt = "Nohu", icon = "👃")),
+                medicationRecords = emptyList()
+            )
+        )
+
+        val analysis = (useCase(start, end, PersonTarget.Self) as Result.Success).data
+        val birch = analysis.oieComparisons.first { it.indicator == OieIndicator.BIRCH }.evidence.nonMedicationStats
+        
+        assertEquals(3, birch.numerator)
+        assertEquals(2, birch.wellbeingCount)
+        assertEquals(2, birch.symptomCount)
+        assertEquals(10f, birch.oieAvg, 0.001f)
+    }
+
+    @Test
     fun `preserves non-dominant oie as exposure and supporting comparison date`() = runBlocking {
         val date = "2026-06-01"
         coEvery { oieRepository.getOieData(any(), any()) } returns listOf(

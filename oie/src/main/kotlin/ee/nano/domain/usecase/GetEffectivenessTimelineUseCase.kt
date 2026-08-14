@@ -134,6 +134,8 @@ class GetEffectivenessTimelineUseCase(
                 daily
             }.toList()
 
+            val timelineByDate = timeline.associateBy { it.date }
+
             val sortedComparisons = indicators.map { indicator ->
                 val index = indicator.ordinal
                 val indicatorMedExposedDates = medExposedDates[index]
@@ -148,13 +150,39 @@ class GetEffectivenessTimelineUseCase(
                 val medRate = if (medExposed > 0) medSymptom.toFloat() / medExposed else 0f
                 val nonMedRate = if (nonMedExposed > 0) nonMedSymptom.toFloat() / nonMedExposed else 0f
                 
+                fun getExtraStats(exposedDates: Set<String>, overlapDates: Set<String>): Triple<Int, Int, Float> {
+                    var wellbeing = 0
+                    var symptomsCount = 0
+                    var oieSum = 0f
+                    
+                    exposedDates.forEach { date ->
+                        val day = timelineByDate[date] ?: return@forEach
+                        if (day.enesetunne) wellbeing++
+                        if (day.symptoms.isNotEmpty()) symptomsCount++
+                    }
+                    
+                    overlapDates.forEach { date ->
+                        val day = timelineByDate[date] ?: return@forEach
+                        oieSum += (day.oieMeasurements[indicator] ?: 0f)
+                    }
+                    
+                    val avg = if (overlapDates.isEmpty()) 0f else oieSum / overlapDates.size
+                    return Triple(wellbeing, symptomsCount, avg)
+                }
+                
+                val (medWellbeing, medSymptomsCount, medAvg) = getExtraStats(indicatorMedExposedDates, indicatorMedOverlapDates)
+                val (nonMedWellbeing, nonMedSymptomsCount, nonMedAvg) = getExtraStats(indicatorNonMedExposedDates, indicatorNonMedOverlapDates)
+
                 val medStats = MedicationCohortStats(
                     MedicationCohort.MEDICATION,
                     medSymptom,
                     medExposed,
                     medRate,
                     indicatorMedExposedDates,
-                    indicatorMedOverlapDates
+                    indicatorMedOverlapDates,
+                    wellbeingCount = medWellbeing,
+                    symptomCount = medSymptomsCount,
+                    oieAvg = medAvg
                 )
                 val nonMedStats = MedicationCohortStats(
                     MedicationCohort.NON_MEDICATION,
@@ -162,7 +190,10 @@ class GetEffectivenessTimelineUseCase(
                     nonMedExposed,
                     nonMedRate,
                     indicatorNonMedExposedDates,
-                    indicatorNonMedOverlapDates
+                    indicatorNonMedOverlapDates,
+                    wellbeingCount = nonMedWellbeing,
+                    symptomCount = nonMedSymptomsCount,
+                    oieAvg = nonMedAvg
                 )
                 
                 val evidenceComp = if (medExposed >= MIN_EXPOSURE_DAYS && nonMedExposed >= MIN_EXPOSURE_DAYS) {
