@@ -290,16 +290,16 @@ interface DiaryDao {
     @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId ORDER BY date ASC")
     suspend fun getMedicationTakenLogsForEntry(entryId: Long): List<MedicationTakenLog>
 
-    @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId AND date = :date AND (taken_by_uid IS :targetUid) LIMIT 1")
+    @Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE l.medication_entry_id = :entryId AND l.date = :date AND (e.target_uid IS :targetUid) LIMIT 1")
     suspend fun getMedicationTakenLogForDate(entryId: Long, date: String, targetUid: String?): MedicationTakenLog?
 
-    @Query("SELECT * FROM medication_taken_log WHERE date = :date AND (taken_by_uid IS :targetUid)")
+    @Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE l.date = :date AND (e.target_uid IS :targetUid)")
     suspend fun getMedicationTakenLogsForDate(date: String, targetUid: String?): List<MedicationTakenLog>
 
-    @Query("SELECT * FROM medication_taken_log WHERE (date BETWEEN :startDate AND :endDate) AND (taken_by_uid IS :targetUid)")
+    @Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE (l.date BETWEEN :startDate AND :endDate) AND (e.target_uid IS :targetUid)")
     suspend fun getMedicationTakenLogsInRange(startDate: String, endDate: String, targetUid: String?): List<MedicationTakenLog>
 
-    @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId AND (date BETWEEN :startDate AND :endDate) AND (taken_by_uid IS :targetUid) ORDER BY date ASC")
+    @Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE l.medication_entry_id = :entryId AND (l.date BETWEEN :startDate AND :endDate) AND (e.target_uid IS :targetUid) ORDER BY l.date ASC")
     suspend fun getMedicationTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String, targetUid: String?): List<MedicationTakenLog>
 
     @Query("SELECT * FROM medication_entries WHERE id = :id")

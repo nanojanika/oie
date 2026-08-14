@@ -11,6 +11,7 @@ import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
@@ -79,7 +80,9 @@ data class DiaryInitialData(
 class CalendarViewModel(
     private val dao:        DiaryDao,
     private val oieRepo: OieRepository,
-    private val application: Application
+    private val application: Application,
+    private val todayProvider: () -> String = DateUtils::today,
+    private val dayCheckIntervalMillis: Long = 60_000L
 ) : ViewModel() {
 
     private val profileStore = UserProfileStore(application)
@@ -111,6 +114,9 @@ class CalendarViewModel(
 
     private val _takenEntryIdsToday = MutableStateFlow<Set<Long>>(emptySet())
     val takenEntryIdsToday: StateFlow<Set<Long>> = _takenEntryIdsToday
+
+    private val _currentDay = MutableStateFlow(todayProvider())
+    val currentDay: StateFlow<String> = _currentDay.asStateFlow()
 
     var onMedicationTakenToggled: ((MedicationTakenLog?, Long?) -> Unit)? = null
 
@@ -186,12 +192,9 @@ class CalendarViewModel(
         viewModelScope.launch { refreshTakenToday() }
 
         viewModelScope.launch {
-            var lastDate = DateUtils.today()
             while (true) {
-                delay(60_000L)
-                val today = DateUtils.today()
-                if (today != lastDate) {
-                    lastDate = today
+                delay(dayCheckIntervalMillis)
+                if (updateCurrentDayIfNeeded()) {
                     loadCalendar()
                     refreshTakenToday()
                 }
@@ -452,17 +455,22 @@ class CalendarViewModel(
 
     fun markMedicationTakenToday(entryId: Long) {
         viewModelScope.launch {
-            val today    = DateUtils.today()
+            updateCurrentDayIfNeeded()
+            val today    = currentDay.value
             val existing = dao.getMedicationTakenLogForDate(entryId, today, _activeTargetUid)
             if (existing == null) {
                 val entry = dao.getMedicationEntry(entryId)
                 val medicationEntryIdForUpload = entry?.remoteId ?: entryId
-                val log = MedicationTakenLog(medicationEntryId = medicationEntryIdForUpload, date = today, takenByUid = _activeTargetUid)
+                val log = MedicationTakenLog(
+                    medicationEntryId = medicationEntryIdForUpload,
+                    date = today,
+                    takenByUid = profileStore.get().firebaseUid
+                )
                 
                 val roomLog = log.copy(medicationEntryId = entryId)
-                val id  = dao.insertMedicationTakenLog(roomLog)
+                dao.insertMedicationTakenLog(roomLog)
                 
-                val syncLog = log.copy(id = id)
+                val syncLog = log.copy(id = medicationTakenFactId(medicationEntryIdForUpload, today))
                 onMedicationTakenToggled?.invoke(syncLog, null)
 
                 if (entry != null && entry.startDate == entry.endDate) {
@@ -476,11 +484,13 @@ class CalendarViewModel(
 
     fun unmarkMedicationTakenToday(entryId: Long) {
         viewModelScope.launch {
-            val today    = DateUtils.today()
+            updateCurrentDayIfNeeded()
+            val today    = currentDay.value
             val existing = dao.getMedicationTakenLogForDate(entryId, today, _activeTargetUid)
             if (existing != null) {
                 dao.deleteMedicationTakenLog(existing)
-                onMedicationTakenToggled?.invoke(null, existing.id)
+                val entry = dao.getMedicationEntry(entryId)
+                emitRemoteTakenDeletes(entry?.remoteId ?: entryId, today, existing.id)
             }
             refreshTakenToday()
         }
@@ -492,12 +502,16 @@ class CalendarViewModel(
             if (existing == null) {
                 val entry = dao.getMedicationEntry(entryId)
                 val medicationEntryIdForUpload = entry?.remoteId ?: entryId
-                val log = MedicationTakenLog(medicationEntryId = medicationEntryIdForUpload, date = date, takenByUid = _activeTargetUid)
+                val log = MedicationTakenLog(
+                    medicationEntryId = medicationEntryIdForUpload,
+                    date = date,
+                    takenByUid = profileStore.get().firebaseUid
+                )
                 
                 val roomLog = log.copy(medicationEntryId = entryId)
-                val id  = dao.insertMedicationTakenLog(roomLog)
+                dao.insertMedicationTakenLog(roomLog)
                 
-                val syncLog = log.copy(id = id)
+                val syncLog = log.copy(id = medicationTakenFactId(medicationEntryIdForUpload, date))
                 onMedicationTakenToggled?.invoke(syncLog, null)
 
                 if (entry != null && entry.startDate == entry.endDate) {
@@ -505,7 +519,8 @@ class CalendarViewModel(
                     loadCalendar()
                 }
             }
-            if (date == DateUtils.today()) refreshTakenToday()
+            updateCurrentDayIfNeeded()
+            if (date == currentDay.value) refreshTakenToday()
         }
     }
 
@@ -514,18 +529,22 @@ class CalendarViewModel(
             val existing = dao.getMedicationTakenLogForDate(entryId, date, _activeTargetUid)
             if (existing != null) {
                 dao.deleteMedicationTakenLog(existing)
-                onMedicationTakenToggled?.invoke(null, existing.id)
+                val entry = dao.getMedicationEntry(entryId)
+                emitRemoteTakenDeletes(entry?.remoteId ?: entryId, date, existing.id)
             }
-            if (date == DateUtils.today()) refreshTakenToday()
+            updateCurrentDayIfNeeded()
+            if (date == currentDay.value) refreshTakenToday()
         }
     }
 
     fun deleteAllTakenLogsInRange(entryId: Long, startDate: String, endDate: String) {
         viewModelScope.launch {
+            val entry = dao.getMedicationEntry(entryId)
+            val canonicalEntryId = entry?.remoteId ?: entryId
             val logs = dao.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, _activeTargetUid)
             logs.forEach { log ->
                 dao.deleteMedicationTakenLog(log)
-                onMedicationTakenToggled?.invoke(null, log.id)
+                emitRemoteTakenDeletes(canonicalEntryId, log.date, log.id)
             }
             refreshTakenToday()
         }
@@ -576,10 +595,11 @@ class CalendarViewModel(
     }
 
     fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String? = null) {
+        updateCurrentDayIfNeeded()
         val log = MedicationTakenLog(
-            id                = System.currentTimeMillis(),
+            id                = medicationTakenFactId(remoteEntryId, currentDay.value),
             medicationEntryId = remoteEntryId,
-            date              = DateUtils.today(),
+            date              = currentDay.value,
             takenByUid        = takenByUid
         )
         onMedicationTakenToggled?.invoke(log, null)
@@ -591,9 +611,24 @@ class CalendarViewModel(
         _takenEntryIdsToday.value = _takenEntryIdsToday.value - remoteEntryId
     }
 
+    private fun emitRemoteTakenDeletes(canonicalEntryId: Long, date: String, legacyId: Long) {
+        val factId = medicationTakenFactId(canonicalEntryId, date)
+        onMedicationTakenToggled?.invoke(null, factId)
+        if (legacyId != factId) onMedicationTakenToggled?.invoke(null, legacyId)
+    }
+
     private suspend fun refreshTakenToday() {
-        val logs = dao.getMedicationTakenLogsForDate(DateUtils.today(), _activeTargetUid)
+        updateCurrentDayIfNeeded()
+        val logs = dao.getMedicationTakenLogsForDate(currentDay.value, _activeTargetUid)
         _takenEntryIdsToday.value = logs.map { it.medicationEntryId }.toSet()
+    }
+
+    internal fun updateCurrentDayIfNeeded(): Boolean {
+        val today = todayProvider()
+        if (today == _currentDay.value) return false
+        _takenEntryIdsToday.value = emptySet()
+        _currentDay.value = today
+        return true
     }
 
     private suspend fun refreshActiveMedicationEntries() {
@@ -914,7 +949,7 @@ class CalendarViewModel(
 
             if (!_isGuestMode) {
                 val newlyCompletedIds = try {
-                    dao.syncMedicationStatuses(DateUtils.today())
+                    dao.syncMedicationStatuses(currentDay.value)
                 } catch (_: Exception) { emptyList() }
                 
                 newlyCompletedIds.forEach { id ->

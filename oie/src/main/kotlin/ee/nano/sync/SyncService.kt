@@ -29,8 +29,11 @@ import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.math.absoluteValue
 
@@ -131,6 +134,7 @@ class SyncService(
 
     private val _dependents = MutableStateFlow<List<DependentPerson>>(emptyList())
     val dependents: StateFlow<List<DependentPerson>> = _dependents
+    private val dependentsLoaded = MutableStateFlow(false)
 
     private val _dependentSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
     val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _dependentSymptomMarks
@@ -308,6 +312,7 @@ class SyncService(
     }
 
     private fun clearRemoteDataFlows() {
+        dependentsLoaded.value = false
         _linkedChildren.value = emptyList()
         _childrenQuickMarks.value = emptyMap()
         _childrenDiaryEntries.value = emptyMap()
@@ -584,29 +589,51 @@ class SyncService(
     }
 
     fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog) {
-        val dbInstance = db ?: return
-        val currentUid = _currentUid.value ?: return
-        val isDependent = dependents.value.any { it.id == uid }
+        scope.launch {
+            try {
+                uploadMedicationTakenLogAwait(uid, log)
+            } catch (e: Exception) {
+                Log.w(TAG, "MedicationTakenLog upload failed: ${e.message}")
+            }
+        }
+    }
+
+    suspend fun awaitCurrentUid(timeoutMillis: Long = 5_000L): String? {
+        _currentUid.value?.let { return it }
+        if (!_isAvailable.value) return null
+        return withTimeoutOrNull(timeoutMillis) { currentUid.filterNotNull().first() }
+    }
+
+    suspend fun uploadMedicationTakenLogAwait(uid: String, log: MedicationTakenLog) {
+        val dbInstance = db ?: error("Firestore is unavailable")
+        val currentUid = _currentUid.value ?: error("Firebase user is not signed in")
+        val isDependent = resolveDependentTarget(uid, currentUid)
         val targetPath = if (isDependent) {
             dbInstance.collection("marks").document(currentUid)
                 .collection("dependents").document(uid)
         } else {
             dbInstance.collection("marks").document(uid)
         }
-        scope.launch {
-            try {
-                targetPath.collection("medicationTakenLogs").document(log.id.toString())
-                    .set(mapOf(
-                        "medicationEntryId" to log.medicationEntryId,
-                        "date"              to log.date,
-                        "takenAt"           to FieldValue.serverTimestamp(),
-                        "takenByUid"        to log.takenByUid
-                    ))
-                    .await()
-            } catch (e: Exception) {
-                Log.w(TAG, "MedicationTakenLog upload failed: ${e.message}")
-            }
+        val factId = medicationTakenFactId(log.medicationEntryId, log.date)
+        targetPath.collection("medicationTakenLogs").document(factId.toString())
+            .set(mapOf(
+                "medicationEntryId" to log.medicationEntryId,
+                "date"              to log.date,
+                "takenAt"           to FieldValue.serverTimestamp(),
+                "takenByUid"        to log.takenByUid
+            ))
+            .await()
+    }
+
+    private suspend fun resolveDependentTarget(uid: String, currentUid: String): Boolean {
+        if (uid == currentUid) return false
+        if (!dependentsLoaded.value) {
+            withTimeoutOrNull(3_000L) { dependentsLoaded.first { it } }
         }
+        check(dependentsLoaded.value) {
+            "Medication target namespace is not loaded; refusing an ambiguous write"
+        }
+        return _dependents.value.any { it.id == uid }
     }
 
     fun deleteMedicationTakenLogRemote(uid: String, logId: Long) {
@@ -1713,6 +1740,7 @@ class SyncService(
                     )
                 }
                 _dependents.value = deps
+                dependentsLoaded.value = true
                 deps.forEach { listenToDependentMarks(parentUid, it.id) }
             }
     }

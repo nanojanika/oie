@@ -2,11 +2,12 @@ package ee.nano.notification
 
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.UserProfileStore
+import ee.nano.app.OieApp
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.sync.SyncService
+import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 
@@ -21,6 +22,7 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 class MedicationReminderReceiver : BroadcastReceiver() {
 
@@ -208,18 +210,15 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
         MedicationReminderScheduler.cancelSnoozeReminder(context, entryId, targetUid)
 
+        val pendingResult = goAsync()
         val scope = CoroutineScope(Dispatchers.IO)
         scope.launch {
-            try {
+            completeTakenAction(
+                work = {
                 val db    = DiaryDatabase.getInstance(context)
                 val dao   = db.diaryDao()
-                val today = java.util.Calendar.getInstance().let { c ->
-                    "%04d-%02d-%02d".format(
-                        c.get(java.util.Calendar.YEAR),
-                        c.get(java.util.Calendar.MONTH) + 1,
-                        c.get(java.util.Calendar.DAY_OF_MONTH)
-                    )
-                }
+                val today = ee.nano.util.DateUtils.today()
+                val syncService = (context.applicationContext as? OieApp)?.syncService
 
                 val trustedEntry = if (remoteId != null) {
                     dao.getMedicationEntryByRemoteIdAndTarget(remoteId, targetUid)
@@ -230,14 +229,14 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 val existing = trustedEntry?.let {
                     dao.getMedicationTakenLogForDate(it.id, today, targetUid)
                 }
-                var logId = existing?.id ?: System.currentTimeMillis()
                 if (existing == null && trustedEntry != null) {
                     val log = MedicationTakenLog(
                         medicationEntryId = trustedEntry.id,
                         date = today,
-                        takenByUid = targetUid
+                        takenByUid = syncService?.currentUid?.value
+                            ?: UserProfileStore(context).get().firebaseUid
                     )
-                    logId = dao.insertMedicationTakenLog(log)
+                    dao.insertMedicationTakenLog(log)
                     Log.d(TAG, "Marked entry ${trustedEntry.id} as taken for $today (local)")
                 }
 
@@ -247,25 +246,30 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 }
 
                 try {
-                    val profileStore = UserProfileStore(context)
-                    val syncService = SyncService(context, CoroutineScope(Dispatchers.IO), profileStore, dao)
-                    val currentUid  = syncService.currentUid.value
-                    if (currentUid != null) {
-                        val log = MedicationTakenLog(
-                            id                = logId,
-                            medicationEntryId = remoteId ?: entryId,
-                            date              = today,
-                            takenByUid        = currentUid
-                        )
-                        syncService.uploadMedicationTakenLog(targetUid ?: currentUid, log)
+                    if (syncService != null) {
+                        val canonicalEntryId = trustedEntry?.remoteId ?: remoteId ?: entryId
+                        withTimeout(8_000L) {
+                            val currentUid = syncService.awaitCurrentUid()
+                                ?: error("Initialized user session unavailable")
+                            val log = MedicationTakenLog(
+                                id                = medicationTakenFactId(canonicalEntryId, today),
+                                medicationEntryId = canonicalEntryId,
+                                date              = today,
+                                takenByUid        = currentUid
+                            )
+                            syncService.uploadMedicationTakenLogAwait(targetUid ?: currentUid, log)
+                        }
+                    } else {
+                        Log.w(TAG, "Firestore sync skipped: initialized sync service unavailable")
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "Firestore sync after notification failed: ${e.message}")
                 }
 
-            } catch (e: Exception) {
-                Log.w(TAG, "handleTaken failed: ${e.message}")
-            }
+                },
+                onFailure = { Log.w(TAG, "handleTaken failed: ${it.message}") },
+                finish = pendingResult::finish
+            )
         }
     }
 
@@ -312,6 +316,20 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         const val EXTRA_START_DATE    = "startDate"
         const val EXTRA_END_DATE      = "endDate"
         const val EXTRA_REMOTE_ID     = "remoteId"
+    }
+}
+
+internal suspend fun completeTakenAction(
+    work: suspend () -> Unit,
+    onFailure: (Throwable) -> Unit,
+    finish: () -> Unit
+) {
+    try {
+        work()
+    } catch (error: Throwable) {
+        onFailure(error)
+    } finally {
+        finish()
     }
 }
 

@@ -3,6 +3,9 @@ package ee.nano.sync
 import android.content.Context
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.UserProfile
+import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.DependentPerson
+import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.enum.UserRole
 import io.mockk.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -13,6 +16,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
+import com.google.android.gms.tasks.Tasks
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,6 +95,82 @@ class SyncServiceRoleTest {
         coVerify { requestDoc.set(match<Map<String, Any>> { 
             it["nickname"] == "Mari" && it["avatar"] == "🦊"
         }) }
+    }
+
+    @Test
+    fun `parent taken write uses child namespace and canonical entry date`() = runTest {
+        val parentUid = "parent-123"
+        val childUid = "child-456"
+        val log = MedicationTakenLog(
+            id = 991L,
+            medicationEntryId = 42L,
+            date = "2026-08-14",
+            takenByUid = parentUid
+        )
+        setPrivateField(syncService, "_currentUid", MutableStateFlow(parentUid))
+        setPrivateField(syncService, "dependentsLoaded", MutableStateFlow(true))
+
+        val marks = mockk<CollectionReference>()
+        val childDocument = mockk<DocumentReference>()
+        val logs = mockk<CollectionReference>()
+        val logDocument = mockk<DocumentReference>()
+        every { db.collection("marks") } returns marks
+        every { marks.document(childUid) } returns childDocument
+        every { childDocument.collection("medicationTakenLogs") } returns logs
+        val factId = medicationTakenFactId(log.medicationEntryId, log.date)
+        every { logs.document(factId.toString()) } returns logDocument
+        every { logDocument.set(any<Map<String, Any?>>()) } returns Tasks.forResult(null)
+
+        syncService.uploadMedicationTakenLogAwait(childUid, log)
+
+        verify(exactly = 1) {
+            logDocument.set(match<Map<String, Any?>> {
+                it["medicationEntryId"] == 42L &&
+                    it["date"] == "2026-08-14" &&
+                    it["takenByUid"] == parentUid
+            })
+        }
+        verify(exactly = 0) { marks.document(parentUid) }
+    }
+
+    @Test
+    fun `managed person taken write waits for resolved dependent namespace`() = runTest {
+        val parentUid = "parent-123"
+        val dependentId = "dependent-456"
+        val log = MedicationTakenLog(
+            id = 17L,
+            medicationEntryId = 42L,
+            date = "2026-08-14",
+            takenByUid = parentUid
+        )
+        setPrivateField(syncService, "_currentUid", MutableStateFlow(parentUid))
+        setPrivateField(syncService, "dependentsLoaded", MutableStateFlow(true))
+        setPrivateField(
+            syncService,
+            "_dependents",
+            MutableStateFlow(
+                listOf(DependentPerson(id = dependentId, nickname = "Mari", avatar = "👤", colorIndex = 0))
+            )
+        )
+
+        val marks = mockk<CollectionReference>()
+        val parentDocument = mockk<DocumentReference>()
+        val dependents = mockk<CollectionReference>()
+        val dependentDocument = mockk<DocumentReference>()
+        val logs = mockk<CollectionReference>()
+        val logDocument = mockk<DocumentReference>()
+        every { db.collection("marks") } returns marks
+        every { marks.document(parentUid) } returns parentDocument
+        every { parentDocument.collection("dependents") } returns dependents
+        every { dependents.document(dependentId) } returns dependentDocument
+        every { dependentDocument.collection("medicationTakenLogs") } returns logs
+        every { logs.document(medicationTakenFactId(42L, "2026-08-14").toString()) } returns logDocument
+        every { logDocument.set(any<Map<String, Any?>>()) } returns Tasks.forResult(null)
+
+        syncService.uploadMedicationTakenLogAwait(dependentId, log)
+
+        verify(exactly = 1) { logDocument.set(any<Map<String, Any?>>()) }
+        verify(exactly = 0) { marks.document(dependentId) }
     }
 
     private fun setPrivateField(target: Any, fieldName: String, value: Any) {

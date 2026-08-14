@@ -4,6 +4,7 @@ import ee.nano.di.dataModule
 import ee.nano.di.repositoryModule
 import ee.nano.di.viewModelModule
 import ee.nano.notification.MedicationReminderReceiver
+import ee.nano.sync.SyncService
 
 import android.app.Application
 import android.app.NotificationChannel
@@ -18,13 +19,17 @@ class OieApp : Application() {
     var firebaseAvailable = false
         private set
 
+    lateinit var syncService: SyncService
+        private set
+
     override fun onCreate() {
         super.onCreate()
-        startKoin {
+        val koinApplication = startKoin {
             androidContext(this@OieApp)
             modules(dataModule, repositoryModule, viewModelModule)
         }
         firebaseAvailable = checkFirebase()
+        syncService = koinApplication.koin.get()
         createNotificationChannels()
     }
 
