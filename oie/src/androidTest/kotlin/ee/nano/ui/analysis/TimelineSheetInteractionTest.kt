@@ -13,6 +13,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import ee.nano.domain.model.DailyEffectiveness
 import ee.nano.domain.model.EffectivenessAnalysis
 import ee.nano.domain.model.MedicationCohort
+import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.analysis.components.EffectivenessTimeline
@@ -35,9 +37,9 @@ class TimelineSheetInteractionTest {
             dominantOie = OieIndicator.BIRCH,
             oieSeverity = OieSeverity.HIGH,
             hasSymptoms = true,
-            symptoms = listOf("sneezing"),
+            symptoms = listOf(SymptomRecord(nameEt = "aevastamine", icon = "🤧")),
             takenMedication = true,
-            medications = listOf("Cetirizine"),
+            medications = listOf(MedicationRecord(name = "Cetirizine")),
             oieMeasurements = mapOf(OieIndicator.BIRCH to 20f, OieIndicator.GRASS to 5f)
         )
         val selectedEvidence = SelectedComparisonEvidence(
@@ -59,9 +61,11 @@ class TimelineSheetInteractionTest {
 
             if (selected.value != null) {
                 DailySummaryBottomSheet(
-                    dayData = selected.value,
+                    timeline = listOf(day),
+                    initialDate = selected.value?.date,
                     selectedEvidence = selectedEvidence,
-                    onDismissRequest = { selected.value = null }
+                    onDismissRequest = { selected.value = null },
+                    onLanguageChanged = {}
                 )
             }
         }

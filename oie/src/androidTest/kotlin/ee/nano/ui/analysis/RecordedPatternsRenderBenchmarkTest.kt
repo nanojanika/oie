@@ -19,6 +19,7 @@ import ee.nano.domain.model.MedicationCohort
 import ee.nano.domain.model.MedicationCohortStats
 import ee.nano.domain.model.OieComparison
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.model.MedicationRecord
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -121,9 +122,9 @@ class RecordedPatternsRenderBenchmarkTest {
                         dominantOie = indicator,
                         oieSeverity = OieSeverity.MODERATE,
                         hasSymptoms = index % 3 == 0,
-                        symptoms = if (index % 3 == 0) listOf(symptom.nameEt) else emptyList(),
+                        symptoms = if (index % 3 == 0) listOf(SymptomRecord(nameEt = symptom.nameEt, icon = "🤧")) else emptyList(),
                         takenMedication = index % 2 == 0,
-                        medications = if (index % 2 == 0) listOf("Test medication") else emptyList(),
+                        medications = if (index % 2 == 0) listOf(MedicationRecord(name = "Test medication")) else emptyList(),
                         oieMeasurements = OieIndicator.entries.associateWith { ((index + it.id) % 80 + 1).toFloat() }
                     )
                 }
