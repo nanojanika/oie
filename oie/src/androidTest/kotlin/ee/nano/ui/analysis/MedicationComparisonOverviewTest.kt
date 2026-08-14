@@ -9,6 +9,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.*
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.ui.analysis.components.MedicationComparisonOverview
@@ -25,10 +26,20 @@ class MedicationComparisonOverviewTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private val timelineDay = DailyEffectiveness(
+        date = "2026-06-01",
+        dominantOie = OieIndicator.BIRCH,
+        oieSeverity = OieSeverity.LOW,
+        hasSymptoms = false,
+        symptoms = emptyList(),
+        takenMedication = false,
+        medications = emptyList()
+    )
+
     @Test
     fun showsRatePercentageWhenComparable() {
         val analysis = EffectivenessAnalysis(
-            timeline = emptyList(),
+            timeline = listOf(timelineDay),
             oieComparisons = listOf(
                 OieComparison(
                     indicator = OieIndicator.BIRCH,
@@ -61,7 +72,7 @@ class MedicationComparisonOverviewTest {
     @Test
     fun showsHalfUpRoundingInUI() {
         val analysis = EffectivenessAnalysis(
-            timeline = emptyList(),
+            timeline = listOf(timelineDay),
             oieComparisons = listOf(
                 OieComparison(
                     indicator = OieIndicator.BIRCH,
@@ -89,6 +100,39 @@ class MedicationComparisonOverviewTest {
     }
 
     @Test
+    fun halfUpDifferenceIsIdenticalInVisibleAndAssistiveOutput() {
+        val analysis = EffectivenessAnalysis(
+            timeline = listOf(timelineDay),
+            oieComparisons = listOf(
+                OieComparison(
+                    indicator = OieIndicator.BIRCH,
+                    evidence = ComparisonEvidence.Comparable(
+                        medicationStats = MedicationCohortStats(MedicationCohort.MEDICATION, 1, 8, 0.125f),
+                        nonMedicationStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, 2, 8, 0.25f),
+                        difference = -0.125f
+                    )
+                )
+            )
+        )
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
+                MedicationComparisonOverview(
+                    uiState = EffectivenessTimelineUiState.Success(analysis),
+                    onRetry = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("13%").assertIsDisplayed()
+        composeTestRule.onNodeWithText("−13 pp").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("comparison-difference-direction").assertExists()
+        composeTestRule.onNodeWithContentDescription(
+            "With medication minus without medication: negative 13 percentage points"
+        ).assertExists()
+    }
+
+    @Test
     fun thresholdDialogOpensAndCloses() {
         val analysis = EffectivenessAnalysis(timeline = emptyList(), oieComparisons = emptyList())
         val etTitle = AppStrings.get("analysis.effectiveness.threshold_dialog.title", AppLanguage.ET)
@@ -113,7 +157,7 @@ class MedicationComparisonOverviewTest {
     @Test
     fun showsProgressWhenInsufficient() {
         val analysis = EffectivenessAnalysis(
-            timeline = emptyList(),
+            timeline = listOf(timelineDay),
             oieComparisons = listOf(
                 OieComparison(
                     indicator = OieIndicator.BIRCH,
@@ -141,7 +185,7 @@ class MedicationComparisonOverviewTest {
     @Test
     fun showsNoExposureDaysWhenZero() {
         val analysis = EffectivenessAnalysis(
-            timeline = emptyList(),
+            timeline = listOf(timelineDay),
             oieComparisons = listOf(
                 OieComparison(
                     indicator = OieIndicator.BIRCH,
@@ -182,7 +226,7 @@ class MedicationComparisonOverviewTest {
             emptySet()
         )
         val analysis = EffectivenessAnalysis(
-            emptyList(),
+            listOf(timelineDay),
             listOf(OieComparison(OieIndicator.BIRCH, ComparisonEvidence.Insufficient(medStats, nonMedStats)))
         )
 

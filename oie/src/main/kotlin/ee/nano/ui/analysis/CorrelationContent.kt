@@ -17,9 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,6 +54,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
 
 @Composable
 fun CorrelationContent(
@@ -128,7 +128,7 @@ fun CorrelationContent(
 }
 
 @Composable
-private fun CorrelationResultCard(
+internal fun CorrelationResultCard(
     result: CorrelationResult,
     timelineState: EffectivenessTimelineUiState,
     selectedEvidence: SelectedComparisonEvidence?,
@@ -138,128 +138,139 @@ private fun CorrelationResultCard(
     onClearEvidence: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    val scrollState = rememberScrollState()
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .testTag("kattuvused-ready"),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Card(
-            modifier = Modifier
-                .widthIn(max = 600.dp)
-                .fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                DominantTriggerHeader(result)
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                Text(
-                    text = AppStrings.get("analysis.oie_impact", lang),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                result.allergyImpacts.forEach { correlation ->
-                    OieSymptomRow(correlation)
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                Text(
-                    text = AppStrings.get("analysis.wellbeing_impact", lang),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                result.wellbeingCorrelations.forEach { correlation ->
-                    IndicatorCorrelationRow(correlation)
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                ColorLegend()
-
-                if (result.symptomFrequency.isNotEmpty() || result.wellbeingCount > 0) {
-                    val wellbeingItem = if (result.wellbeingCount > 0) {
-                        ("❌" to AppStrings.get("oie.wellbeing_default", lang)) to result.wellbeingCount
-                    } else null
-
-                    val symptomItems = result.symptomFrequency.map {
-                        (it.first.icon to AppStrings.translateSymptomName(it.first.nameEt, lang)) to it.second
-                    }.sortedByDescending { it.second }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    FrequencySection(
-                        title = AppStrings.get("analysis.symptoms_and_wellbeing", lang),
-                        wellbeingItem = wellbeingItem,
-                        symptomItems = symptomItems
-                    )
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+        item(key = "correlation-summary") {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Card(
+                    modifier = Modifier
+                        .widthIn(max = 600.dp)
+                        .fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
-                    Text(
-                        text = AppStrings.get("analysis.logic_title", lang),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = AppStrings.get("analysis.logic_desc", lang),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        DominantTriggerHeader(result)
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                        Text(
+                            text = AppStrings.get("analysis.oie_impact", lang),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        result.allergyImpacts.forEach { correlation ->
+                            OieSymptomRow(correlation)
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                        Text(
+                            text = AppStrings.get("analysis.wellbeing_impact", lang),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        result.wellbeingCorrelations.forEach { correlation ->
+                            IndicatorCorrelationRow(correlation)
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                        ColorLegend()
+
+                        if (result.symptomFrequency.isNotEmpty() || result.wellbeingCount > 0) {
+                            val wellbeingItem = if (result.wellbeingCount > 0) {
+                                ("❌" to AppStrings.get("oie.wellbeing_default", lang)) to result.wellbeingCount
+                            } else null
+
+                            val symptomItems = result.symptomFrequency.map {
+                                (it.first.icon to AppStrings.translateSymptomName(it.first.nameEt, lang)) to it.second
+                            }.sortedByDescending { it.second }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            FrequencySection(
+                                title = AppStrings.get("analysis.symptoms_and_wellbeing", lang),
+                                wellbeingItem = wellbeingItem,
+                                symptomItems = symptomItems
+                            )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = AppStrings.get("analysis.logic_title", lang),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = AppStrings.get("analysis.logic_desc", lang),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        MedicationComparisonOverview(
-            uiState = timelineState,
-            selectedEvidence = selectedEvidence,
-            onSelectEvidence = onSelectEvidence,
-            onClearSelection = onClearEvidence,
-            onRetry = onTimelineRetry,
-            modifier = Modifier
-                .widthIn(max = 600.dp)
-                .fillMaxWidth()
-        )
+        item(key = "medication-comparison") {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                MedicationComparisonOverview(
+                    uiState = timelineState,
+                    selectedEvidence = selectedEvidence,
+                    onSelectEvidence = onSelectEvidence,
+                    onClearSelection = onClearEvidence,
+                    onRetry = onTimelineRetry,
+                    modifier = Modifier
+                        .widthIn(max = 600.dp)
+                        .fillMaxWidth()
+                )
+            }
+        }
 
-        Column(
-            modifier = Modifier
-                .widthIn(max = 600.dp)
-                .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = AppStrings.get("analysis.recorded_patterns_timeline", lang),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+        item(key = "recorded-patterns-timeline") {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 600.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 0.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = AppStrings.get("analysis.recorded_patterns_timeline", lang),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
 
-            EffectivenessTimeline(
-                uiState = timelineState,
-                selectedEvidence = selectedEvidence,
-                onRetry = onTimelineRetry,
-                onDayClick = onTimelineDayClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 140.dp)
-            )
+                    EffectivenessTimeline(
+                        uiState = timelineState,
+                        selectedEvidence = selectedEvidence,
+                        onRetry = onTimelineRetry,
+                        onDayClick = onTimelineDayClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 140.dp)
+                    )
+                }
+            }
         }
     }
 }

@@ -930,8 +930,8 @@ object AppStrings {
         ),
 
         "analysis.effectiveness.title" to mapOf(
-            AppLanguage.ET to "Ravimi mõju võrdlus",
-            AppLanguage.EN to "Medication comparison"
+            AppLanguage.ET to "Ravimipäevade võrdlus",
+            AppLanguage.EN to "Medication-day comparison"
         ),
         "analysis.effectiveness.medication_day" to mapOf(
             AppLanguage.ET to "Ravimiga",
@@ -954,16 +954,16 @@ object AppStrings {
             AppLanguage.EN to "{current}/{total} days"
         ),
         "analysis.effectiveness.diff_less" to mapOf(
-            AppLanguage.ET to "{value}% vähem sümptomeid",
-            AppLanguage.EN to "{value}% fewer symptoms"
+            AppLanguage.ET to "{value} pp vähem märgitud sümptomite kattuvust",
+            AppLanguage.EN to "{value} pp fewer recorded symptom overlaps"
         ),
         "analysis.effectiveness.diff_more" to mapOf(
-            AppLanguage.ET to "{value}% rohkem sümptomeid",
-            AppLanguage.EN to "{value}% more symptoms"
+            AppLanguage.ET to "{value} pp rohkem märgitud sümptomite kattuvust",
+            AppLanguage.EN to "{value} pp more recorded symptom overlaps"
         ),
         "analysis.effectiveness.diff_same" to mapOf(
-            AppLanguage.ET to "Sümptomite tase sama",
-            AppLanguage.EN to "Same symptom level"
+            AppLanguage.ET to "Märgitud sümptomite kattuvuse määr on sama",
+            AppLanguage.EN to "Same recorded symptom overlap rate"
         ),
         "analysis.effectiveness.info_cd" to mapOf(
             AppLanguage.ET to "Loe läve ja metoodika kohta",
@@ -992,6 +992,26 @@ object AppStrings {
         "analysis.effectiveness.diff_format" to mapOf(
             AppLanguage.ET to "{sign}{value} pp",
             AppLanguage.EN to "{sign}{value} pp"
+        ),
+        "analysis.effectiveness.diff_direction" to mapOf(
+            AppLanguage.ET to "Ravimiga miinus ravimita",
+            AppLanguage.EN to "With medication minus without medication"
+        ),
+        "analysis.effectiveness.diff_accessibility" to mapOf(
+            AppLanguage.ET to "{direction}: {sign} {value} protsendipunkti",
+            AppLanguage.EN to "{direction}: {sign} {value} percentage points"
+        ),
+        "analysis.effectiveness.sign.positive" to mapOf(
+            AppLanguage.ET to "positiivne",
+            AppLanguage.EN to "positive"
+        ),
+        "analysis.effectiveness.sign.negative" to mapOf(
+            AppLanguage.ET to "negatiivne",
+            AppLanguage.EN to "negative"
+        ),
+        "analysis.effectiveness.sign.zero" to mapOf(
+            AppLanguage.ET to "null",
+            AppLanguage.EN to "zero"
         ),
         "analysis.effectiveness.count_format" to mapOf(
             AppLanguage.ET to "{numerator} / {denominator}",
