@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -48,7 +49,10 @@ fun TimelineColumn(
             .width(64.dp)
             .fillMaxHeight()
             .clickable(onClick = onClick)
-            .semantics { contentDescription = accessibilityLabel }
+            .semantics {
+                contentDescription = accessibilityLabel
+                selected = contributionType != null
+            }
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)

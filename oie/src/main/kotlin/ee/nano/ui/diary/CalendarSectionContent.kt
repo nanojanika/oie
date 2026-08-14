@@ -461,7 +461,9 @@ fun CalendarSectionContent(
             val target = if (selectedDependentId == null) selectedChildUid else null
             viewModel.onDiaryEntrySaved = { entry, symptoms, allergens ->
                 if (selectedDependentId == null) {
-                    syncViewModel.uploadDiaryEntryFull(entry, symptoms, allergens, target)
+                    val symptomIds = symptoms.mapTo(mutableSetOf()) { it.symptomId }
+                    val symptomRecords = viewModel.allSymptoms.value.filter { it.id in symptomIds }
+                    syncViewModel.uploadDiaryEntryFull(entry, symptoms, allergens, symptomRecords, target)
                 }
             }
             viewModel.onDiaryEntryDeleted = { entryId ->

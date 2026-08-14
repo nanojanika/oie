@@ -978,8 +978,8 @@ object AppStrings {
             AppLanguage.EN to "We show the comparison when both the medication-day and non-medication-day groups contain at least 3 days on which the selected oie was measured above 0. With fewer days, the difference may be due to chance, so until then we show only how many eligible days have been recorded. This overview shows overlap in your recorded data and does not prove causation."
         ),
         "analysis.effectiveness.interpretation.association" to mapOf(
-            AppLanguage.ET to "tihti langes kokku märgitud sümptomitega",
-            AppLanguage.EN to "often coincided with recorded symptoms"
+            AppLanguage.ET to "märgitud sümptomite kattuvus õietolmuga kokkupuute päevadel",
+            AppLanguage.EN to "recorded symptom overlap on oie-exposure days"
         ),
         "analysis.effectiveness.interpretation.worth_monitoring" to mapOf(
             AppLanguage.ET to "võib olla väärt jälgimist",
@@ -1012,6 +1012,10 @@ object AppStrings {
         "analysis.effectiveness.sign.zero" to mapOf(
             AppLanguage.ET to "null",
             AppLanguage.EN to "zero"
+        ),
+        "analysis.effectiveness.unknown_recorded_symptom" to mapOf(
+            AppLanguage.ET to "Märgitud sümptom",
+            AppLanguage.EN to "Recorded symptom"
         ),
         "analysis.effectiveness.count_format" to mapOf(
             AppLanguage.ET to "{numerator} / {denominator}",
@@ -1077,6 +1081,9 @@ object AppStrings {
 
     fun translateSymptomName(estonianName: String, lang: AppLanguage): String {
         if (lang == AppLanguage.ET) return estonianName
+        if (estonianName == "Märgitud sümptom") {
+            return get("analysis.effectiveness.unknown_recorded_symptom", lang)
+        }
         return symptomNameMap[estonianName] ?: estonianName
     }
 

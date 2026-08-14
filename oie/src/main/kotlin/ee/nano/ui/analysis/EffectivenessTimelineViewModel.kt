@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
 sealed class EffectivenessTimelineUiState {
@@ -43,30 +44,36 @@ class EffectivenessTimelineViewModel(
         observationJob?.cancel()
         observationJob = viewModelScope.launch {
             contextRepo.selectedContext.collectLatest { context ->
-                _selectedDay.value = null
-                _selectedEvidence.value = null
                 val range = context.dateRange
-                
+
                 if (!range.isComplete) {
+                    _selectedDay.value = null
+                    _selectedEvidence.value = null
                     _uiState.value = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList()))
                     return@collectLatest
                 }
 
-                _uiState.value = EffectivenessTimelineUiState.Loading
-                
-                val result = getEffectivenessTimelineUseCase(
-                    startDate = range.startIso!!,
-                    endDate = range.endIso!!,
-                    target = context.activePerson,
-                    station = context.station
-                )
-                
-                _uiState.value = when (result) {
-                    is Result.Success -> EffectivenessTimelineUiState.Success(result.data)
-                    is Result.Error -> EffectivenessTimelineUiState.Error(result.message)
-                    is Result.Loading -> EffectivenessTimelineUiState.Loading
+                getEffectivenessTimelineUseCase.observeEvidenceChanges(context.activePerson)
+                    .onStart { emit(Unit) }
+                    .collectLatest {
+                        _selectedDay.value = null
+                        _selectedEvidence.value = null
+                        _uiState.value = EffectivenessTimelineUiState.Loading
+
+                        val result = getEffectivenessTimelineUseCase(
+                            startDate = range.startIso!!,
+                            endDate = range.endIso!!,
+                            target = context.activePerson,
+                            station = context.station
+                        )
+
+                        _uiState.value = when (result) {
+                            is Result.Success -> EffectivenessTimelineUiState.Success(result.data)
+                            is Result.Error -> EffectivenessTimelineUiState.Error(result.message)
+                            is Result.Loading -> EffectivenessTimelineUiState.Loading
+                        }
+                    }
                 }
-            }
         }
     }
     

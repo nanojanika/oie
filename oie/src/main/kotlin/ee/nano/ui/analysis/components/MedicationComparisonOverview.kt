@@ -367,7 +367,8 @@ private fun CohortRow(
         "${indicator.displayName(lang)}, $label: $roundedRate%, ${stats.numerator}/${stats.denominator}, $selectionDescription"
     } else {
         val capped = stats.denominator.coerceAtMost(MIN_EXPOSURE_DAYS)
-        "${indicator.displayName(lang)}, $label: $capped/$MIN_EXPOSURE_DAYS, $selectionDescription"
+        "${indicator.displayName(lang)}, $label: ${stats.numerator}/${stats.denominator}, " +
+            "$capped/$MIN_EXPOSURE_DAYS, $selectionDescription"
     }
 
     Column(
@@ -423,6 +424,13 @@ private fun CohortRow(
             }
         } else {
             val capped = stats.denominator.coerceAtMost(MIN_EXPOSURE_DAYS)
+            Text(
+                text = AppStrings.get("analysis.effectiveness.count_format", lang)
+                    .replace("{numerator}", stats.numerator.toString())
+                    .replace("{denominator}", stats.denominator.toString()),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Text(
                 text = AppStrings.get("analysis.effectiveness.progress_format", lang)
                     .replace("{current}", capped.toString())

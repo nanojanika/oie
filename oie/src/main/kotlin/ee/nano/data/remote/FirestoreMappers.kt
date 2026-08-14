@@ -17,11 +17,13 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.SymptomRecord
 
 data class DiaryEntryWithDetails(
     val entry: DiaryEntry,
     val symptoms: List<DiarySymptom>,
-    val allergens: List<AllergenEntry>
+    val allergens: List<AllergenEntry>,
+    val symptomRecords: List<SymptomRecord> = emptyList()
 )
 
 fun DocumentSnapshot.toSymptomMark(): SymptomMark? {
@@ -117,7 +119,8 @@ fun DocumentSnapshot.toQuickMark(): QuickMark? {
 fun diaryEntryToFirestore(
     entry: DiaryEntry,
     symptoms: List<DiarySymptom>,
-    allergens: List<AllergenEntry>
+    allergens: List<AllergenEntry>,
+    symptomRecords: List<SymptomRecord> = emptyList()
 ): Map<String, Any?> = mapOf(
     "date"            to entry.date,
     "timeSlot"        to entry.timeSlot.name,
@@ -126,10 +129,16 @@ fun diaryEntryToFirestore(
     "notes"           to entry.notes,
     "createdAt"       to com.google.firebase.firestore.FieldValue.serverTimestamp(),
     "symptoms"        to symptoms.map { symptom ->
-        mapOf(
-            "symptomId" to symptom.symptomId,
-            "severity"  to symptom.severity
-        )
+        val record = symptomRecords.firstOrNull { it.id == symptom.symptomId }
+        buildMap<String, Any> {
+            put("symptomId", symptom.symptomId)
+            put("severity", symptom.severity)
+            if (record != null) {
+                put("nameEt", record.nameEt)
+                put("icon", record.icon)
+                put("isCustom", record.isCustom)
+            }
+        }
     },
     "allergens"       to allergens.map { allergen ->
         mapOf(
@@ -171,6 +180,14 @@ fun diaryEntryWithDetailsFromFirestore(
             severity     = severity
         )
     }
+    val symptomRecords = (data["symptoms"] as? List<*>).orEmpty().mapNotNull { raw ->
+        val item = raw as? Map<*, *> ?: return@mapNotNull null
+        val symptomId = item["symptomId"].asLongOrNull() ?: return@mapNotNull null
+        val nameEt = item["nameEt"] as? String ?: return@mapNotNull null
+        val icon = item["icon"] as? String ?: ""
+        val isCustom = item["isCustom"] as? Boolean ?: false
+        SymptomRecord(id = symptomId, nameEt = nameEt, icon = icon, isCustom = isCustom)
+    }.distinctBy { it.id }
     val allergens = (data["allergens"] as? List<*>).orEmpty().mapNotNull { raw ->
         val item = raw as? Map<*, *> ?: return@mapNotNull null
         val name = item["name"] as? String ?: return@mapNotNull null
@@ -184,7 +201,7 @@ fun diaryEntryWithDetailsFromFirestore(
             severity     = severity
         )
     }
-    return DiaryEntryWithDetails(entry, symptoms, allergens)
+    return DiaryEntryWithDetails(entry, symptoms, allergens, symptomRecords)
 }
 
 fun DocumentSnapshot.toDiaryEntryWithDetails(): DiaryEntryWithDetails? =

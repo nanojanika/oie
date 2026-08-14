@@ -5,6 +5,7 @@ import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.SymptomRecord
 import com.google.firebase.firestore.FieldValue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -27,6 +28,9 @@ class FirestoreMappersTest {
         val symptoms = listOf(
             DiarySymptom(diaryEntryId = 42L, symptomId = 3L, severity = 4)
         )
+        val symptomRecords = listOf(
+            SymptomRecord(id = 3L, nameEt = "Kohandatud sümptom", icon = "🫁", isCustom = true)
+        )
         val allergens = listOf(
             AllergenEntry(
                 diaryEntryId = 42L,
@@ -36,7 +40,7 @@ class FirestoreMappersTest {
             )
         )
 
-        val data = diaryEntryToFirestore(entry, symptoms, allergens)
+        val data = diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords)
 
         assertEquals("2026-06-21", data["date"])
         assertEquals(TimeSlot.MORNING.name, data["timeSlot"])
@@ -50,6 +54,9 @@ class FirestoreMappersTest {
         val symptomMap = symptomMaps.first() as Map<*, *>
         assertEquals(3L, symptomMap["symptomId"])
         assertEquals(4, symptomMap["severity"])
+        assertEquals("Kohandatud sümptom", symptomMap["nameEt"])
+        assertEquals("🫁", symptomMap["icon"])
+        assertEquals(true, symptomMap["isCustom"])
 
         val allergenMaps = data["allergens"] as List<*>
         assertEquals(1, allergenMaps.size)
@@ -71,7 +78,13 @@ class FirestoreMappersTest {
                 "notes" to "better later",
                 "createdAt" to 9876L,
                 "symptoms" to listOf(
-                    mapOf("symptomId" to 11L, "severity" to 2L)
+                    mapOf(
+                        "symptomId" to 11L,
+                        "severity" to 2L,
+                        "nameEt" to "Kohandatud sümptom",
+                        "icon" to "🫁",
+                        "isCustom" to true
+                    )
                 ),
                 "allergens" to listOf(
                     mapOf("name" to "Milk", "category" to AllergenCategory.FOOD.name, "severity" to 3L)
@@ -89,8 +102,26 @@ class FirestoreMappersTest {
         assertEquals(9876L, parsed.entry.createdAt)
         assertEquals(listOf(DiarySymptom(42L, 11L, 2)), parsed.symptoms)
         assertEquals(
+            listOf(SymptomRecord(11L, "Kohandatud sümptom", "🫁", true)),
+            parsed.symptomRecords
+        )
+        assertEquals(
             listOf(AllergenEntry(diaryEntryId = 42L, name = "Milk", category = AllergenCategory.FOOD, severity = 3)),
             parsed.allergens
         )
+    }
+
+    @Test
+    fun `legacy diary symptom without metadata remains readable`() {
+        val parsed = diaryEntryWithDetailsFromFirestore(
+            documentId = "42",
+            data = mapOf(
+                "date" to "2026-06-21",
+                "symptoms" to listOf(mapOf("symptomId" to 11L, "severity" to 2L))
+            )
+        )!!
+
+        assertEquals(listOf(DiarySymptom(42L, 11L, 2)), parsed.symptoms)
+        assertTrue(parsed.symptomRecords.isEmpty())
     }
 }

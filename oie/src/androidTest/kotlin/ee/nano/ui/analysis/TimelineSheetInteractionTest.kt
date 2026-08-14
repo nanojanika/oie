@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,7 +66,7 @@ class TimelineSheetInteractionTest {
         }
 
         val expectedDesc = "2026-08-10: Õietolm: Kask (Kõrge), Sümptomid märgitud, Ravim võetud. Kõrrelised, Ravimiga, sümptomitega kokkupuude"
-        composeTestRule.onNodeWithContentDescription(expectedDesc).performClick()
+        composeTestRule.onNodeWithContentDescription(expectedDesc).assertIsSelected().performClick()
 
         composeTestRule.onNodeWithText("Valitud õietolmu tõend").assertIsDisplayed()
         composeTestRule.onNodeWithText("Kõrrelised · 5 tk/m³ · Ravimiga · sümptomitega kokkupuude").assertIsDisplayed()

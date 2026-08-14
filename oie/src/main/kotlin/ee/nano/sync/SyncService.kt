@@ -99,6 +99,9 @@ class SyncService(
     private val _childrenMedicationTakenLogs = MutableStateFlow<Map<String, List<MedicationTakenLog>>>(emptyMap())
     val childrenMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = _childrenMedicationTakenLogs
 
+    private val _childrenEvidenceErrors = MutableStateFlow<Map<String, Map<String, String>>>(emptyMap())
+    val childrenEvidenceErrors: StateFlow<Map<String, Map<String, String>>> = _childrenEvidenceErrors
+
     private val _hasLinkedParents = MutableStateFlow(false)
     val hasLinkedParents: StateFlow<Boolean> = _hasLinkedParents
 
@@ -313,6 +316,7 @@ class SyncService(
         _childrenMedicationEntries.value = emptyMap()
         _childrenMedicationRecords.value = emptyMap()
         _childrenMedicationTakenLogs.value = emptyMap()
+        _childrenEvidenceErrors.value = emptyMap()
         _hasLinkedParents.value = false
         _linkedParentsList.value = emptyList()
         _roleChangeRequests.value = emptyList()
@@ -627,21 +631,22 @@ class SyncService(
     }
 
     fun uploadDiaryEntry(uid: String, entry: DiaryEntry) {
-        uploadDiaryEntryFull(uid, entry, emptyList(), emptyList())
+        uploadDiaryEntryFull(uid, entry, emptyList(), emptyList(), emptyList())
     }
 
     fun uploadDiaryEntryFull(
         uid: String,
         entry: DiaryEntry,
         symptoms: List<DiarySymptom>,
-        allergens: List<AllergenEntry>
+        allergens: List<AllergenEntry>,
+        symptomRecords: List<SymptomRecord>
     ) {
         val dbInstance = db ?: return
         scope.launch {
             try {
                 dbInstance.collection("marks").document(uid)
                     .collection("diaryEntries").document(entry.id.toString())
-                    .set(diaryEntryToFirestore(entry, symptoms, allergens))
+                    .set(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords))
                     .await()
             } catch (e: Exception) {
                 Log.w(TAG, "DiaryEntry upload failed: ${e.message}")
@@ -891,6 +896,7 @@ class SyncService(
         _childrenMedicationEntries.value   = _childrenMedicationEntries.value - childUid
         _childrenMedicationRecords.value   = _childrenMedicationRecords.value - childUid
         _childrenMedicationTakenLogs.value = _childrenMedicationTakenLogs.value - childUid
+        _childrenEvidenceErrors.value      = _childrenEvidenceErrors.value - childUid
     }
 
     private fun listenToLinkedChildren(parentUid: String) {
@@ -969,42 +975,67 @@ class SyncService(
         val smListener = dbInstance.collection("marks").document(childUid)
             .collection("symptomMarks")
             .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "childSymptomMarks $childUid: $err"); return@addSnapshotListener }
+                if (err != null) {
+                    recordChildEvidenceError(childUid, "symptomMarks", err)
+                    Log.w(TAG, "childSymptomMarks $childUid: $err")
+                    return@addSnapshotListener
+                }
                 val marks = snap?.documents?.mapNotNull { it.toSymptomMark() } ?: emptyList()
                 _childrenSymptomMarks.value = _childrenSymptomMarks.value + (childUid to marks)
+                clearChildEvidenceError(childUid, "symptomMarks")
             }
 
         val meListener = dbInstance.collection("marks").document(childUid)
             .collection("medicationEntries")
             .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "childMedicationEntries $childUid: $err"); return@addSnapshotListener }
+                if (err != null) {
+                    recordChildEvidenceError(childUid, "medicationEntries", err)
+                    Log.w(TAG, "childMedicationEntries $childUid: $err")
+                    return@addSnapshotListener
+                }
                 val entries = snap?.documents?.mapNotNull { it.toMedicationEntry() } ?: emptyList()
                 _childrenMedicationEntries.value = _childrenMedicationEntries.value + (childUid to entries)
+                clearChildEvidenceError(childUid, "medicationEntries")
             }
 
         val mrListener = dbInstance.collection("marks").document(childUid)
             .collection("medicationRecords")
             .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "childMedicationRecords $childUid: $err"); return@addSnapshotListener }
+                if (err != null) {
+                    recordChildEvidenceError(childUid, "medicationRecords", err)
+                    Log.w(TAG, "childMedicationRecords $childUid: $err")
+                    return@addSnapshotListener
+                }
                 val records = snap?.documents?.mapNotNull { it.toMedicationRecord() } ?: emptyList()
                 _childrenMedicationRecords.value = _childrenMedicationRecords.value + (childUid to records)
+                clearChildEvidenceError(childUid, "medicationRecords")
             }
 
         val tlListener = dbInstance.collection("marks").document(childUid)
             .collection("medicationTakenLogs")
             .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "childMedicationTakenLogs $childUid: $err"); return@addSnapshotListener }
+                if (err != null) {
+                    recordChildEvidenceError(childUid, "medicationTakenLogs", err)
+                    Log.w(TAG, "childMedicationTakenLogs $childUid: $err")
+                    return@addSnapshotListener
+                }
                 val logs = snap?.documents?.mapNotNull { it.toMedicationTakenLog() } ?: emptyList()
                 _childrenMedicationTakenLogs.value = _childrenMedicationTakenLogs.value + (childUid to logs)
+                clearChildEvidenceError(childUid, "medicationTakenLogs")
             }
 
         val deListener = dbInstance.collection("marks").document(childUid)
             .collection("diaryEntries")
             .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "childDiaryEntries $childUid: $err"); return@addSnapshotListener }
+                if (err != null) {
+                    recordChildEvidenceError(childUid, "diaryEntries", err)
+                    Log.w(TAG, "childDiaryEntries $childUid: $err")
+                    return@addSnapshotListener
+                }
                 val details = snap?.documents?.mapNotNull { it.toDiaryEntryWithDetails() } ?: emptyList()
                 _childrenDiaryDetails.value = _childrenDiaryDetails.value + (childUid to details)
                 _childrenDiaryEntries.value = _childrenDiaryEntries.value + (childUid to details.map { it.entry })
+                clearChildEvidenceError(childUid, "diaryEntries")
             }
 
         synchronized(listenerLock) {
@@ -1014,6 +1045,21 @@ class SyncService(
             childListeners["$childUid:mr"] = mrListener
             childListeners["$childUid:tl"] = tlListener
             childListeners["$childUid:de"] = deListener
+        }
+    }
+
+    private fun recordChildEvidenceError(childUid: String, source: String, error: Throwable) {
+        val childErrors = _childrenEvidenceErrors.value[childUid].orEmpty() +
+            (source to (error.message ?: error.javaClass.simpleName))
+        _childrenEvidenceErrors.value = _childrenEvidenceErrors.value + (childUid to childErrors)
+    }
+
+    private fun clearChildEvidenceError(childUid: String, source: String) {
+        val remaining = _childrenEvidenceErrors.value[childUid].orEmpty() - source
+        _childrenEvidenceErrors.value = if (remaining.isEmpty()) {
+            _childrenEvidenceErrors.value - childUid
+        } else {
+            _childrenEvidenceErrors.value + (childUid to remaining)
         }
     }
 

@@ -8,11 +8,16 @@ import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.DateUtils
 import java.util.EnumMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 
 class GetEffectivenessTimelineUseCase(
     private val oieRepository:   IOieRepository,
     private val evidenceRepository: IEffectivenessEvidenceRepository
 ) {
+
+    fun observeEvidenceChanges(target: PersonTarget): Flow<Unit> =
+        evidenceRepository.observeEvidenceChanges(target)
 
     suspend operator fun invoke(
         startDate: String,
@@ -23,6 +28,10 @@ class GetEffectivenessTimelineUseCase(
         return try {
             val start = startDate.take(10)
             val end = endDate.take(10)
+
+            if (start > end) {
+                return Result.Error("Invalid date range")
+            }
 
             if (DateUtils.daysBetween(start, end) > 90) {
                 return Result.Error("Date range too large (max 90 days)")
@@ -166,6 +175,8 @@ class GetEffectivenessTimelineUseCase(
             }
 
             Result.Success(EffectivenessAnalysis(timeline, oieComparisons))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.Error("Failed to fetch effectiveness analysis: ${e.message}", e)
         }
