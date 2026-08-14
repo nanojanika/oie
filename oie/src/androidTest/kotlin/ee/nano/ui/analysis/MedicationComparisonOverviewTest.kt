@@ -200,10 +200,12 @@ class MedicationComparisonOverviewTest {
         )
 
         composeTestRule.setContent {
-            MedicationComparisonOverview(
-                uiState = EffectivenessTimelineUiState.Success(analysis),
-                onRetry = {}
-            )
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
+                MedicationComparisonOverview(
+                    uiState = EffectivenessTimelineUiState.Success(analysis),
+                    onRetry = {}
+                )
+            }
         }
 
         composeTestRule.onNodeWithText("Mõõdetud kokkupuutepäevi pole").assertIsDisplayed()
@@ -243,7 +245,7 @@ class MedicationComparisonOverviewTest {
                             null
                         } else {
                             val stats = if (cohort == MedicationCohort.MEDICATION) medStats else nonMedStats
-                            SelectedComparisonEvidence(indicator, cohort, stats.exposedDates, stats.overlapDates)
+                            SelectedComparisonEvidence(indicator, cohort, stats.exposedDates, stats.overlapDates, ComparisonEvidenceType.SYMPTOM_OVERLAP)
                         }
                     },
                     onClearSelection = { selected = null },
@@ -266,5 +268,48 @@ class MedicationComparisonOverviewTest {
 
         composeTestRule.onNodeWithText("Clear selection").performClick()
         composeTestRule.onNodeWithText("Highlighted days").assertDoesNotExist()
+    }
+
+    @Test
+    fun legendItemsActAsRadioButtons() {
+        val medStats = MedicationCohortStats(
+            MedicationCohort.MEDICATION,
+            1,
+            2,
+            0.5f,
+            setOf("2026-06-01", "2026-06-02"),
+            setOf("2026-06-01")
+        )
+        val analysis = EffectivenessAnalysis(
+            listOf(timelineDay),
+            listOf(OieComparison(OieIndicator.BIRCH, ComparisonEvidence.Insufficient(medStats, medStats.copy(cohort = MedicationCohort.NON_MEDICATION))))
+        )
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
+                var selected by remember { mutableStateOf<SelectedComparisonEvidence?>(
+                    SelectedComparisonEvidence(OieIndicator.BIRCH, MedicationCohort.MEDICATION, medStats.exposedDates, medStats.overlapDates, ComparisonEvidenceType.SYMPTOM_OVERLAP)
+                ) }
+                MedicationComparisonOverview(
+                    uiState = EffectivenessTimelineUiState.Success(analysis),
+                    selectedEvidence = selected,
+                    onSelectEvidenceType = { type ->
+                        selected = selected?.copy(filter = type)
+                    },
+                    onRetry = {}
+                )
+            }
+        }
+
+        val overlapText = AppStrings.get("analysis.effectiveness.legend.overlap", AppLanguage.ET)
+        val exposureText = AppStrings.get("analysis.effectiveness.legend.exposure", AppLanguage.ET)
+
+        composeTestRule.onNodeWithText(overlapText).assertIsSelected()
+        composeTestRule.onNodeWithText(exposureText).assertIsNotSelected()
+
+        composeTestRule.onNodeWithText(exposureText).performClick()
+
+        composeTestRule.onNodeWithText(overlapText).assertIsNotSelected()
+        composeTestRule.onNodeWithText(exposureText).assertIsSelected()
     }
 }

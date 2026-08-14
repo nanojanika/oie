@@ -102,8 +102,14 @@ class EffectivenessTimelineViewModel(
             indicator = indicator,
             cohort = cohort,
             exposedDates = stats.exposedDates.toSet(),
-            overlapDates = stats.overlapDates.toSet()
+            overlapDates = stats.overlapDates.toSet(),
+            filter = ComparisonEvidenceType.SYMPTOM_OVERLAP
         )
+    }
+
+    fun selectEvidenceType(type: ComparisonEvidenceType) {
+        val current = _selectedEvidence.value ?: return
+        _selectedEvidence.value = current.copy(filter = type)
     }
 
     fun clearEvidenceSelection() {

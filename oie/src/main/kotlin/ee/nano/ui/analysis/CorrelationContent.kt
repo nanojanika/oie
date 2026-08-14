@@ -105,6 +105,7 @@ fun CorrelationContent(
                     onTimelineRetry = { timelineViewModel?.retry() },
                     onTimelineDayClick = { timelineViewModel?.selectDay(it) },
                     onSelectEvidence = { indicator, cohort -> timelineViewModel?.selectEvidence(indicator, cohort) },
+                    onSelectEvidenceType = { timelineViewModel?.selectEvidenceType(it) },
                     onClearEvidence = { timelineViewModel?.clearEvidenceSelection() }
                 )
             }
@@ -135,6 +136,7 @@ internal fun CorrelationResultCard(
     onTimelineRetry: () -> Unit,
     onTimelineDayClick: (DailyEffectiveness) -> Unit,
     onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit,
+    onSelectEvidenceType: (ComparisonEvidenceType) -> Unit,
     onClearEvidence: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -237,6 +239,7 @@ internal fun CorrelationResultCard(
                     uiState = timelineState,
                     selectedEvidence = selectedEvidence,
                     onSelectEvidence = onSelectEvidence,
+                    onSelectEvidenceType = onSelectEvidenceType,
                     onClearSelection = onClearEvidence,
                     onRetry = onTimelineRetry,
                     modifier = Modifier

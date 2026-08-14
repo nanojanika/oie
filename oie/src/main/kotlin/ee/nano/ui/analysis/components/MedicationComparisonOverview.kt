@@ -26,6 +26,7 @@ import androidx.compose.ui.window.DialogProperties
 import ee.nano.util.AppLanguage
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.OieIndicator
+import ee.nano.ui.analysis.ComparisonEvidenceType
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.util.AppStrings
@@ -47,6 +48,7 @@ fun MedicationComparisonOverview(
     uiState: EffectivenessTimelineUiState,
     selectedEvidence: SelectedComparisonEvidence? = null,
     onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit = { _, _ -> },
+    onSelectEvidenceType: (ComparisonEvidenceType) -> Unit = {},
     onClearSelection: () -> Unit = {},
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
@@ -84,6 +86,8 @@ fun MedicationComparisonOverview(
 
         if (selectedEvidence != null) {
             EvidenceSelectionLegend(
+                selectedType = selectedEvidence.filter,
+                onSelectType = onSelectEvidenceType,
                 onClear = onClearSelection,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
@@ -144,6 +148,8 @@ fun MedicationComparisonOverview(
 
 @Composable
 private fun EvidenceSelectionLegend(
+    selectedType: ComparisonEvidenceType,
+    onSelectType: (ComparisonEvidenceType) -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -154,9 +160,10 @@ private fun EvidenceSelectionLegend(
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Column(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = AppStrings.get("analysis.effectiveness.legend.title", lang),
@@ -168,11 +175,10 @@ private fun EvidenceSelectionLegend(
                     onClick = onClear,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     modifier = Modifier
-                        .align(Alignment.End)
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 32.dp)
                         .semantics {
-                        role = Role.Button
-                    }
+                            role = Role.Button
+                        }
                 ) {
                     Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
@@ -184,26 +190,43 @@ private fun EvidenceSelectionLegend(
             }
             Spacer(modifier = Modifier.height(8.dp))
             LegendItem(
-                isOverlap = true,
-                label = AppStrings.get("analysis.effectiveness.legend.overlap", lang)
+                isSelected = selectedType == ComparisonEvidenceType.SYMPTOM_OVERLAP,
+                label = AppStrings.get("analysis.effectiveness.legend.overlap", lang),
+                onClick = { onSelectType(ComparisonEvidenceType.SYMPTOM_OVERLAP) }
             )
             Spacer(modifier = Modifier.height(4.dp))
             LegendItem(
-                isOverlap = false,
-                label = AppStrings.get("analysis.effectiveness.legend.exposure", lang)
+                isSelected = selectedType == ComparisonEvidenceType.EXPOSURE_ONLY,
+                label = AppStrings.get("analysis.effectiveness.legend.exposure", lang),
+                onClick = { onSelectType(ComparisonEvidenceType.EXPOSURE_ONLY) }
             )
         }
     }
 }
 
 @Composable
-private fun LegendItem(isOverlap: Boolean, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun LegendItem(
+    isSelected: Boolean,
+    label: String,
+    onClick: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(4.dp))
+            .clickable { onClick() }
+            .padding(vertical = 4.dp)
+            .semantics(mergeDescendants = true) {
+                role = Role.RadioButton
+                selected = isSelected
+            }
+    ) {
         Box(
             modifier = Modifier
-                .size(12.dp)
+                .size(16.dp)
                 .then(
-                    if (isOverlap) {
+                    if (isSelected) {
                         Modifier.background(MaterialTheme.colorScheme.primary, CircleShape)
                     } else {
                         Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
@@ -214,7 +237,8 @@ private fun LegendItem(isOverlap: Boolean, label: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSecondaryContainer
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
         )
     }
 }
