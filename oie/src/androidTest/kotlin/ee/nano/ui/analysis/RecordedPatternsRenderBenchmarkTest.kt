@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import ee.nano.domain.analysis.CorrelationResult
 import ee.nano.domain.analysis.CorrelationStrength
@@ -24,13 +25,13 @@ import org.junit.Rule
 import org.junit.Test
 import java.util.Locale.ROOT
 
-class KattuvusedRenderBenchmarkTest {
+class RecordedPatternsRenderBenchmarkTest {
 
     @get:Rule
     val composeRule = createComposeRule()
 
     @Test
-    fun candidateActivationToReady() {
+    fun candidateActivationToComparisonAndTimelineReady() {
         val fixture = Fixture.create()
         val active = mutableStateOf(false)
 
@@ -59,8 +60,9 @@ class KattuvusedRenderBenchmarkTest {
         assertEquals(OieIndicator.entries.size, fixture.effectiveness.oieComparisons.size)
         Log.i(
             TAG,
-            "role=candidate commit=f24427c device=Medium_Phone_API_37 fixture=rework_90_day_v1 " +
-                "boundary=activate_to_kattuvused_ready warmups=$WARM_UP_RUNS " +
+            "role=candidate source=$CANDIDATE_SOURCE device=Medium_Phone_API_37 " +
+                "fixture=recorded_patterns_90_day_v1 " +
+                "boundary=activate_to_comparison_and_timeline_ready warmups=$WARM_UP_RUNS " +
                 "runs=${runs.joinToString(",") { it.format() }} medianMs=${median.format()} coldMs=${coldMs.format()}"
         )
     }
@@ -69,6 +71,8 @@ class KattuvusedRenderBenchmarkTest {
         composeRule.runOnIdle { active.value = false }
         val started = SystemClock.elapsedRealtimeNanos()
         composeRule.runOnIdle { active.value = true }
+        composeRule.onNodeWithTag("medication-comparison-ready").assertExists()
+        composeRule.onNodeWithTag("recorded-patterns-timeline-ready").assertExists()
         return (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
     }
 
@@ -161,5 +165,6 @@ class KattuvusedRenderBenchmarkTest {
         const val TAG = "RECORDED_PATTERNS_BENCHMARK"
         const val WARM_UP_RUNS = 3
         const val MEASURED_RUNS = 10
+        const val CANDIDATE_SOURCE = "sha256-885ea0845a40bb95ad5c1272d5d8b226df87d8e65ffd90956bbb9f7349b1f7b0"
     }
 }

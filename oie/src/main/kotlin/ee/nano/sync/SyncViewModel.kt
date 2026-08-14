@@ -732,11 +732,12 @@ class SyncViewModel(
         entry: DiaryEntry,
         symptoms: List<DiarySymptom>,
         allergens: List<AllergenEntry>,
+        symptomRecords: List<SymptomRecord>,
         targetUid: String? = null
     ) {
         if (profile.value.isInactive) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
-        syncService.uploadDiaryEntryFull(uid, entry, symptoms, allergens)
+        syncService.uploadDiaryEntryFull(uid, entry, symptoms, allergens, symptomRecords)
     }
 
     fun deleteDiaryEntryRemote(entryId: Long, targetUid: String? = null) {

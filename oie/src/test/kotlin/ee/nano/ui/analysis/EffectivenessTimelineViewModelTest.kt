@@ -10,6 +10,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.*
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -44,6 +46,7 @@ class EffectivenessTimelineViewModelTest {
             dateRange = DateRange.of("2026-06-01", "2026-06-02")
         )
         every { contextRepo.selectedContext } returns selectedContextFlow
+        every { useCase.observeEvidenceChanges(any()) } returns emptyFlow()
         coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(EffectivenessAnalysis(emptyList(), emptyList()))
     }
 
@@ -221,5 +224,23 @@ class EffectivenessTimelineViewModelTest {
 
         assertTrue(viewModel.uiState.value is EffectivenessTimelineUiState.Error)
         assertEquals("Network error", (viewModel.uiState.value as EffectivenessTimelineUiState.Error).message)
+    }
+
+    @Test
+    fun `reloads when linked child evidence changes`() = runTest {
+        val updates = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        selectedContextFlow.value = selectedContextFlow.value.copy(
+            activePerson = PersonTarget.LinkedChild("child_1")
+        )
+        every { useCase.observeEvidenceChanges(PersonTarget.LinkedChild("child_1")) } returns updates
+
+        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        advanceUntilIdle()
+        updates.emit(Unit)
+        advanceUntilIdle()
+
+        coVerify(exactly = 2) {
+            useCase(any(), any(), PersonTarget.LinkedChild("child_1"), any())
+        }
     }
 }

@@ -128,6 +128,11 @@ class AppStringsTest {
         assertEquals("Medication-day comparison", AppStrings.get("analysis.effectiveness.title", AppLanguage.EN))
         assertEquals("Ravimiga miinus ravimita", AppStrings.get("analysis.effectiveness.diff_direction", AppLanguage.ET))
         assertEquals("With medication minus without medication", AppStrings.get("analysis.effectiveness.diff_direction", AppLanguage.EN))
+        assertEquals(
+            "recorded symptom overlap on oie-exposure days",
+            AppStrings.get("analysis.effectiveness.interpretation.association", AppLanguage.EN)
+        )
+        assertEquals("Recorded symptom", AppStrings.translateSymptomName("Märgitud sümptom", AppLanguage.EN))
     }
 
     @Test

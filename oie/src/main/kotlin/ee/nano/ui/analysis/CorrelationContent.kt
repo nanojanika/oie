@@ -139,13 +139,14 @@ internal fun CorrelationResultCard(
 ) {
     val lang = LocalAppLanguage.current
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("kattuvused-ready"),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("recorded-patterns-ready-list"),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         item(key = "correlation-summary") {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 Card(
@@ -271,6 +272,22 @@ internal fun CorrelationResultCard(
                     )
                 }
             }
+        }
+        }
+
+        if (timelineState is EffectivenessTimelineUiState.Success && timelineState.analysis.timeline.isNotEmpty()) {
+            Spacer(
+                modifier = Modifier
+                    .size(1.dp)
+                    .align(Alignment.TopEnd)
+                    .testTag("medication-comparison-ready")
+            )
+            Spacer(
+                modifier = Modifier
+                    .size(1.dp)
+                    .align(Alignment.BottomEnd)
+                    .testTag("recorded-patterns-timeline-ready")
+            )
         }
     }
 }

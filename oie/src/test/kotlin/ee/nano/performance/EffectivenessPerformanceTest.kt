@@ -35,7 +35,7 @@ import org.junit.Test
 class EffectivenessPerformanceTest {
 
     @Test
-    fun `90 day Kattuvused ready median stays within 115 percent of pre-feature baseline`() = runBlocking {
+    fun `90 day Recorded Patterns ready diagnostic remains repeatable`() = runBlocking {
         val fixture = Fixture.create()
         val useCase = GetEffectivenessTimelineUseCase(
             oieRepository = FixedOieRepository(fixture),

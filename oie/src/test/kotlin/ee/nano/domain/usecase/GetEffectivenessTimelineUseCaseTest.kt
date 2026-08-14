@@ -7,6 +7,7 @@ import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IOieRepository
 import io.mockk.*
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -234,6 +235,26 @@ class GetEffectivenessTimelineUseCaseTest {
         val result = useCase("2026-06-01", "2026-06-10", PersonTarget.LinkedChild("child_1"))
 
         assertEquals(Result.Loading, result)
+    }
+
+    @Test
+    fun `invalid reversed range is rejected before repositories are queried`() = runBlocking {
+        val result = useCase("2026-06-10", "2026-06-01", PersonTarget.Self)
+
+        assertTrue(result is Result.Error)
+        coVerify(exactly = 0) { oieRepository.getOieData(any(), any()) }
+        coVerify(exactly = 0) { evidenceRepository.getEvidenceInRange(any(), any(), any()) }
+    }
+
+    @Test
+    fun `use case preserves cancellation`() = runBlocking {
+        coEvery { oieRepository.getOieData(any(), any()) } throws CancellationException("context changed")
+
+        try {
+            useCase("2026-06-01", "2026-06-10", PersonTarget.Self)
+            fail("Expected cancellation to propagate")
+        } catch (_: CancellationException) {
+        }
     }
 
     @Test

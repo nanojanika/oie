@@ -6,17 +6,32 @@ import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.sync.SyncService
 import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class EffectivenessEvidenceRepositoryImplTest {
 
     private val diaryRepo = mockk<IDiaryRepository>()
     private val medicationRepo = mockk<IMedicationRepository>()
     private val syncService = mockk<SyncService>()
+
+    private lateinit var diaryDetails: MutableStateFlow<Map<String, List<ee.nano.data.remote.DiaryEntryWithDetails>>>
+    private lateinit var symptomMarks: MutableStateFlow<Map<String, List<SymptomMark>>>
+    private lateinit var medicationLogs: MutableStateFlow<Map<String, List<MedicationTakenLog>>>
+    private lateinit var medicationEntries: MutableStateFlow<Map<String, List<MedicationEntry>>>
+    private lateinit var medicationRecords: MutableStateFlow<Map<String, List<MedicationRecord>>>
+    private lateinit var evidenceErrors: MutableStateFlow<Map<String, Map<String, String>>>
     
     private lateinit var repository: EffectivenessEvidenceRepositoryImpl
 
@@ -24,11 +39,18 @@ class EffectivenessEvidenceRepositoryImplTest {
     fun setup() {
         repository = EffectivenessEvidenceRepositoryImpl(diaryRepo, medicationRepo, syncService)
         
-        every { syncService.childrenDiaryDetails } returns MutableStateFlow(emptyMap())
-        every { syncService.childrenSymptomMarks } returns MutableStateFlow(emptyMap())
-        every { syncService.childrenMedicationTakenLogs } returns MutableStateFlow(emptyMap())
-        every { syncService.childrenMedicationEntries } returns MutableStateFlow(emptyMap())
-        every { syncService.childrenMedicationRecords } returns MutableStateFlow(emptyMap())
+        diaryDetails = MutableStateFlow(emptyMap())
+        symptomMarks = MutableStateFlow(emptyMap())
+        medicationLogs = MutableStateFlow(emptyMap())
+        medicationEntries = MutableStateFlow(emptyMap())
+        medicationRecords = MutableStateFlow(emptyMap())
+        evidenceErrors = MutableStateFlow(emptyMap())
+        every { syncService.childrenDiaryDetails } returns diaryDetails
+        every { syncService.childrenSymptomMarks } returns symptomMarks
+        every { syncService.childrenMedicationTakenLogs } returns medicationLogs
+        every { syncService.childrenMedicationEntries } returns medicationEntries
+        every { syncService.childrenMedicationRecords } returns medicationRecords
+        every { syncService.childrenEvidenceErrors } returns evidenceErrors
         every { syncService.isAvailable } returns MutableStateFlow(true)
         every { syncService.currentUid } returns MutableStateFlow("user_123")
     }
@@ -70,9 +92,12 @@ class EffectivenessEvidenceRepositoryImplTest {
     fun `LinkedChild target uses sync service data`() = runTest {
         val childUid = "child_789"
         val log = MedicationTakenLog(id = 1, medicationEntryId = 10, date = "2026-06-05")
-        
-        every { syncService.childrenMedicationTakenLogs } returns MutableStateFlow(mapOf(childUid to listOf(log)))
-        coEvery { diaryRepo.getAllSymptomsOnce() } returns emptyList()
+
+        diaryDetails.value = mapOf(childUid to emptyList())
+        symptomMarks.value = mapOf(childUid to emptyList())
+        medicationLogs.value = mapOf(childUid to listOf(log))
+        medicationEntries.value = mapOf(childUid to emptyList())
+        medicationRecords.value = mapOf(childUid to emptyList())
 
         val result = repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.LinkedChild(childUid))
 
@@ -85,14 +110,89 @@ class EffectivenessEvidenceRepositoryImplTest {
     }
 
     @Test
-    fun `reports incomplete when sync is not available`() = runTest {
+    fun `reports error when sync is not available`() = runTest {
         every { syncService.isAvailable } returns MutableStateFlow(false)
-        coEvery { diaryRepo.getAllSymptomsOnce() } returns emptyList()
 
         val result = repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.LinkedChild("child_1"))
 
+        assertTrue(result is Result.Error)
+    }
+
+    @Test
+    fun `missing child medication snapshot remains incomplete`() = runTest {
+        val childUid = "child_1"
+        diaryDetails.value = mapOf(childUid to emptyList())
+        symptomMarks.value = mapOf(childUid to emptyList())
+        medicationEntries.value = mapOf(childUid to emptyList())
+        medicationRecords.value = mapOf(childUid to emptyList())
+
+        val result = repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.LinkedChild(childUid))
+
         assertTrue(result is Result.Success)
-        val evidence = (result as Result.Success).data
-        assertEquals(false, evidence.isComplete)
+        assertEquals(false, (result as Result.Success).data.isComplete)
+    }
+
+    @Test
+    fun `linked child listener failure is returned as error`() = runTest {
+        evidenceErrors.value = mapOf("child_1" to mapOf("medicationTakenLogs" to "permission denied"))
+
+        val result = repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.LinkedChild("child_1"))
+
+        assertTrue(result is Result.Error)
+    }
+
+    @Test
+    fun `linked child evidence updates emit after initial snapshot`() = runTest {
+        val update = backgroundScope.async(start = CoroutineStart.UNDISPATCHED) {
+            repository.observeEvidenceChanges(PersonTarget.LinkedChild("child_1")).first()
+        }
+        runCurrent()
+
+        medicationLogs.value = mapOf("child_1" to emptyList())
+
+        assertEquals(Unit, update.await())
+    }
+
+    @Test
+    fun `linked child uses embedded symptom metadata and falls back for legacy entries`() = runTest {
+        val childUid = "child_1"
+        val entry = DiaryEntry(id = 7, date = "2026-06-05", overallSeverity = 3)
+        diaryDetails.value = mapOf(
+            childUid to listOf(
+                ee.nano.data.remote.DiaryEntryWithDetails(
+                    entry = entry,
+                    symptoms = listOf(
+                        DiarySymptom(entry.id, 11, 2),
+                        DiarySymptom(entry.id, 12, 3)
+                    ),
+                    allergens = emptyList(),
+                    symptomRecords = listOf(SymptomRecord(11, "Kohandatud sümptom", "🫁", true))
+                )
+            )
+        )
+        symptomMarks.value = mapOf(childUid to emptyList())
+        medicationLogs.value = mapOf(childUid to emptyList())
+        medicationEntries.value = mapOf(childUid to emptyList())
+        medicationRecords.value = mapOf(childUid to emptyList())
+
+        val result = repository.getEvidenceInRange(
+            "2026-06-01",
+            "2026-06-10",
+            PersonTarget.LinkedChild(childUid)
+        ) as Result.Success
+
+        assertEquals("Kohandatud sümptom", result.data.symptomRecords.single { it.id == 11L }.nameEt)
+        assertEquals("Märgitud sümptom", result.data.symptomRecords.single { it.id == 12L }.nameEt)
+    }
+
+    @Test
+    fun `repository preserves cancellation`() = runTest {
+        coEvery { diaryRepo.getEntriesInRange(any(), any(), null) } throws CancellationException("context changed")
+
+        try {
+            repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.Self)
+            fail("Expected cancellation to propagate")
+        } catch (_: CancellationException) {
+        }
     }
 }

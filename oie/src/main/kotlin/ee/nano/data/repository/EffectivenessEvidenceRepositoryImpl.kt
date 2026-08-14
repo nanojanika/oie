@@ -6,12 +6,33 @@ import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.sync.SyncService
 import ee.nano.domain.model.Result
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 
 class EffectivenessEvidenceRepositoryImpl(
     private val diaryRepository:      IDiaryRepository,
     private val medicationRepository: IMedicationRepository,
     private val syncService:          SyncService
 ) : IEffectivenessEvidenceRepository {
+
+    override fun observeEvidenceChanges(target: PersonTarget): Flow<Unit> = when (target) {
+        is PersonTarget.LinkedChild -> merge(
+            syncService.isAvailable.drop(1).map { Unit },
+            syncService.currentUid.drop(1).map { Unit },
+            syncService.childrenDiaryDetails.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
+            syncService.childrenSymptomMarks.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
+            syncService.childrenMedicationTakenLogs.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
+            syncService.childrenMedicationEntries.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
+            syncService.childrenMedicationRecords.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
+            syncService.childrenEvidenceErrors.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit }
+        )
+        else -> emptyFlow()
+    }
 
     override suspend fun getEvidenceInRange(
         startDate: String,
@@ -30,6 +51,8 @@ class EffectivenessEvidenceRepositoryImpl(
                     fetchRemoteEvidence(startDate, endDate, target.uid)
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.Error("Failed to fetch evidence: ${e.message}", e)
         }
@@ -69,14 +92,32 @@ class EffectivenessEvidenceRepositoryImpl(
         end:   String,
         uid:   String
     ): Result<EffectivenessEvidence> {
-        val diaryDetails = syncService.childrenDiaryDetails.value[uid] ?: emptyList()
-        val symptomMarks = syncService.childrenSymptomMarks.value[uid] ?: emptyList()
-        val medicationLogs = syncService.childrenMedicationTakenLogs.value[uid] ?: emptyList()
-        
-        val medicationEntries = syncService.childrenMedicationEntries.value[uid] ?: emptyList()
-        val medicationRecords = syncService.childrenMedicationRecords.value[uid] ?: emptyList()
-        
-        val allSymptoms = diaryRepository.getAllSymptomsOnce()
+        if (!syncService.isAvailable.value) {
+            return Result.Error("Synchronized evidence is unavailable")
+        }
+        val syncError = syncService.childrenEvidenceErrors.value[uid]?.values?.firstOrNull()
+        if (syncError != null) {
+            return Result.Error("Linked-person evidence sync failed: $syncError")
+        }
+
+        val diaryDetailsByChild = syncService.childrenDiaryDetails.value
+        val symptomMarksByChild = syncService.childrenSymptomMarks.value
+        val medicationLogsByChild = syncService.childrenMedicationTakenLogs.value
+        val medicationEntriesByChild = syncService.childrenMedicationEntries.value
+        val medicationRecordsByChild = syncService.childrenMedicationRecords.value
+        val hasCompleteSnapshot = syncService.currentUid.value != null &&
+            uid in diaryDetailsByChild &&
+            uid in symptomMarksByChild &&
+            uid in medicationLogsByChild &&
+            uid in medicationEntriesByChild &&
+            uid in medicationRecordsByChild
+        if (!hasCompleteSnapshot) return Result.Success(incompleteEvidence())
+
+        val diaryDetails = diaryDetailsByChild.getValue(uid)
+        val symptomMarks = symptomMarksByChild.getValue(uid)
+        val medicationLogs = medicationLogsByChild.getValue(uid)
+        val medicationEntries = medicationEntriesByChild.getValue(uid)
+        val medicationRecords = medicationRecordsByChild.getValue(uid)
 
         val filteredEntries = diaryDetails
             .filter { it.entry.date in start..end }
@@ -86,12 +127,28 @@ class EffectivenessEvidenceRepositoryImpl(
             .filter { it.entry.date in start..end }
             .flatMap { it.symptoms }
 
+        val embeddedRecords = diaryDetails
+            .filter { it.entry.date in start..end }
+            .flatMap { it.symptomRecords }
+            .distinctBy { it.id }
+        val knownIds = embeddedRecords.mapTo(mutableSetOf()) { it.id }
+        val fallbackRecords = filteredSymptoms
+            .asSequence()
+            .map { it.symptomId }
+            .filter { it !in knownIds }
+            .distinct()
+            .map { symptomId ->
+                SymptomRecord(
+                    id = symptomId,
+                    nameEt = UNKNOWN_RECORDED_SYMPTOM_ET,
+                    icon = "🤧"
+                )
+            }
+            .toList()
+
         val filteredMarks = symptomMarks.filter { it.date in start..end }
         val filteredLogs = medicationLogs.filter { it.date in start..end }
         
-        val isAvailable = syncService.isAvailable.value
-        val isReady = syncService.currentUid.value != null
-
         return Result.Success(
             EffectivenessEvidence(
                 diaryEntries = filteredEntries,
@@ -99,10 +156,25 @@ class EffectivenessEvidenceRepositoryImpl(
                 medicationLogs = filteredLogs,
                 diarySymptoms = filteredSymptoms,
                 medicationEntries = medicationEntries,
-                symptomRecords = allSymptoms,
+                symptomRecords = embeddedRecords + fallbackRecords,
                 medicationRecords = medicationRecords,
-                isComplete = isAvailable && isReady
+                isComplete = true
             )
         )
+    }
+
+    private fun incompleteEvidence() = EffectivenessEvidence(
+        diaryEntries = emptyList(),
+        symptomMarks = emptyList(),
+        medicationLogs = emptyList(),
+        diarySymptoms = emptyList(),
+        medicationEntries = emptyList(),
+        symptomRecords = emptyList(),
+        medicationRecords = emptyList(),
+        isComplete = false
+    )
+
+    private companion object {
+        const val UNKNOWN_RECORDED_SYMPTOM_ET = "Märgitud sümptom"
     }
 }
