@@ -94,6 +94,7 @@ object AppStrings {
         "timeline.symptoms.none" to mapOf(AppLanguage.ET to "Sümptomeid pole", AppLanguage.EN to "No symptoms recorded"),
         "timeline.medication.taken" to mapOf(AppLanguage.ET to "Ravim võetud", AppLanguage.EN to "Medication taken"),
         "timeline.medication.not_taken" to mapOf(AppLanguage.ET to "Ravimit pole võetud", AppLanguage.EN to "Medication not taken"),
+        "timeline.medication.active_course" to mapOf(AppLanguage.ET to "Ravimiperiood on aktiivne", AppLanguage.EN to "Medication course is active"),
         "timeline.accessibility" to mapOf(
             AppLanguage.ET to "{date}: Õietolm: {oie} ({severity}), {symptoms}, {medication}",
             AppLanguage.EN to "{date}: Oie: {oie} ({severity}), {symptoms}, {medication}"

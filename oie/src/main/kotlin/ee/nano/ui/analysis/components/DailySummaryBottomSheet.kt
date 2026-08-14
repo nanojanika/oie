@@ -161,8 +161,7 @@ private fun DailySummaryContent(
             iconProvider = { symptom ->
                 Text(
                     text = symptom.icon.ifBlank { "🤧" },
-                    fontSize = 18.sp,
-                    modifier = Modifier.padding(top = 2.dp)
+                    fontSize = 18.sp
                 ) 
             },
             labelProvider = { AppStrings.translateSymptomName(it.nameEt, lang) }
@@ -274,7 +273,7 @@ private fun <T> SummarySection(
                         verticalAlignment = Alignment.Top,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                             iconProvider(item)
                         }
                         Text(

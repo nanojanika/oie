@@ -63,7 +63,7 @@ fun EffectivenessTimeline(
                     )
                 } else {
                     LazyRow(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxWidth().wrapContentHeight(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -96,6 +96,7 @@ fun EffectivenessTimelinePreview() {
             enesetunne = true,
             symptoms = listOf(ee.nano.domain.model.SymptomRecord(1, "sneezing", "🤧")),
             takenMedication = true,
+            isMedicationCourseActive = true,
             medications = listOf(ee.nano.domain.model.MedicationRecord(1, "Cetirizine"))
         )
         EffectivenessTimeline(

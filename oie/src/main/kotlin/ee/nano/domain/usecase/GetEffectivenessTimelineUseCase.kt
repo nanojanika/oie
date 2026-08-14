@@ -70,7 +70,6 @@ class GetEffectivenessTimelineUseCase(
             val allSymptoms = evidence.symptomRecords.associateBy { it.id }
             val allMedications = evidence.medicationRecords.associateBy { it.id }
             val diarySymptomsByEntry = evidence.diarySymptoms.groupBy { it.diaryEntryId }
-            val medicationEntriesById = evidence.medicationEntries.associateBy { it.id }
 
             val indicators = OieIndicator.entries
             val medExposedDates = Array(indicators.size) { linkedSetOf<String>() }
@@ -104,11 +103,16 @@ class GetEffectivenessTimelineUseCase(
                 }.distinctBy { it.id }.sortedBy { it.nameEt }
                 
                 val dayLogs = logsByDate[date] ?: emptyList()
-                val dayMedications = dayLogs.mapNotNull { log ->
-                    val entry = medicationEntriesById[log.medicationEntryId]
-                    allMedications[entry?.medicationId]
+                val activeEntries = evidence.medicationEntries.filter { entry ->
+                    date >= entry.startDate && (entry.endDate == null || date <= entry.endDate)
+                }
+                
+                val dayMedications = activeEntries.mapNotNull { entry ->
+                    allMedications[entry.medicationId]
                 }.distinctBy { it.id }.sortedBy { it.name }
                 
+                val isCourseActive = activeEntries.isNotEmpty()
+
                 val daily = DailyEffectiveness(
                     date = date,
                     dominantOie = indicator,
@@ -117,6 +121,7 @@ class GetEffectivenessTimelineUseCase(
                     enesetunne = hasMark,
                     symptoms = daySymptoms,
                     takenMedication = dayLogs.isNotEmpty(),
+                    isMedicationCourseActive = isCourseActive,
                     medications = dayMedications,
                     oieMeasurements = validMeasurements
                 )
