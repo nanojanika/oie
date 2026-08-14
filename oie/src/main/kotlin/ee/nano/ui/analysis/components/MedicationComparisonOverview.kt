@@ -32,6 +32,10 @@ import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.util.RoundingUtils
+import ee.nano.ui.theme.SeverityLow
+import ee.nano.ui.theme.SeverityModerate
+import ee.nano.ui.theme.SeverityHigh
+import ee.nano.ui.theme.SeverityVeryHigh
 import kotlin.math.abs
 
 import androidx.compose.ui.semantics.semantics
@@ -385,13 +389,26 @@ private fun CohortRow(
         if (isSelected) "analysis.effectiveness.selection.selected" else "analysis.effectiveness.selection.not_selected",
         lang
     )
-    val accessibilityText = if (isComparable) {
-        val roundedRate = RoundingUtils.roundToWholePercentage(stats.rate)
-        "${indicator.displayName(lang)}, $label: $roundedRate%, ${stats.numerator}/${stats.denominator}, $selectionDescription"
-    } else {
-        val capped = stats.denominator.coerceAtMost(MIN_EXPOSURE_DAYS)
-        "${indicator.displayName(lang)}, $label: ${stats.numerator}/${stats.denominator}, " +
-            "$capped/$MIN_EXPOSURE_DAYS, $selectionDescription"
+    val accessibilityText = buildString {
+        append("${indicator.displayName(lang)}, $label: ")
+        if (isComparable) {
+            val roundedRate = RoundingUtils.roundToWholePercentage(stats.rate)
+            append("$roundedRate%, ")
+        }
+        append("${stats.numerator}/${stats.denominator}, ")
+        
+        if (stats.wellbeingCount > 0) {
+            append("${AppStrings.get("oie.wellbeing_default", lang)}: ${stats.wellbeingCount}, ")
+        }
+        if (stats.symptomCount > 0) {
+            append("${AppStrings.get("oie.symptoms", lang)}: ${stats.symptomCount}, ")
+        }
+        
+        if (!isComparable) {
+            val capped = stats.denominator.coerceAtMost(MIN_EXPOSURE_DAYS)
+            append("$capped/$MIN_EXPOSURE_DAYS, ")
+        }
+        append(selectionDescription)
     }
 
     Column(
@@ -412,6 +429,7 @@ private fun CohortRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
         )
 
@@ -434,7 +452,8 @@ private fun CohortRow(
                 Text(
                     text = "$roundedRate%",
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold,
+                    color = colorForAverage(stats.numerator, stats.oieAvg)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -444,6 +463,45 @@ private fun CohortRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            
+            if (stats.wellbeingCount > 0 || stats.symptomCount > 0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (stats.wellbeingCount > 0) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "✕",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "${AppStrings.get("oie.wellbeing_default", lang)}: ${stats.wellbeingCount}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    if (stats.symptomCount > 0) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "●",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "${AppStrings.get("oie.symptoms", lang)}: ${stats.symptomCount}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             }
         } else {
             val capped = stats.denominator.coerceAtMost(MIN_EXPOSURE_DAYS)
@@ -463,6 +521,15 @@ private fun CohortRow(
             )
         }
     }
+}
+
+@Composable
+private fun colorForAverage(overlapCount: Int, avg: Float): Color = when {
+    overlapCount == 0 -> MaterialTheme.colorScheme.onSurfaceVariant
+    avg <= 10f  -> SeverityLow
+    avg <= 100f -> SeverityModerate
+    avg <= 500f -> SeverityHigh
+    else        -> SeverityVeryHigh
 }
 
 @Composable
