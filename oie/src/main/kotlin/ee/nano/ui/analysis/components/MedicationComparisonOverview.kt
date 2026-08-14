@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.testTag
 
@@ -474,48 +473,25 @@ private fun ResultArea(evidence: ComparisonEvidence) {
             val diff = evidence.difference
             val roundedDiff = RoundingUtils.roundToWholePercentagePoints(diff)
             
-            val sign = when {
-                roundedDiff > 0 -> "+"
-                roundedDiff < 0 -> "−"
-                else -> ""
+            val descriptiveText = when {
+                roundedDiff < 0 -> AppStrings.get("analysis.effectiveness.diff_less", lang)
+                    .replace("{value}", abs(roundedDiff).toString())
+                roundedDiff > 0 -> AppStrings.get("analysis.effectiveness.diff_more", lang)
+                    .replace("{value}", abs(roundedDiff).toString())
+                else -> AppStrings.get("analysis.effectiveness.diff_same", lang)
             }
-            
-            val diffText = AppStrings.get("analysis.effectiveness.diff_format", lang)
-                .replace("{sign}", sign)
-                .replace("{value}", abs(roundedDiff).toString())
-            val direction = AppStrings.get("analysis.effectiveness.diff_direction", lang)
-            val spokenSign = AppStrings.get(
-                when {
-                    roundedDiff > 0 -> "analysis.effectiveness.sign.positive"
-                    roundedDiff < 0 -> "analysis.effectiveness.sign.negative"
-                    else -> "analysis.effectiveness.sign.zero"
-                },
-                lang
-            )
-            val accessibilityDifference = AppStrings.get("analysis.effectiveness.diff_accessibility", lang)
-                .replace("{direction}", direction)
-                .replace("{sign}", spokenSign)
-                .replace("{value}", abs(roundedDiff).toString())
             
             val interpretation = AppStrings.get("analysis.effectiveness.interpretation.association", lang)
             val disclaimer = AppStrings.get("analysis.effectiveness.interpretation.disclaimer", lang)
 
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = diffText,
-                    style = MaterialTheme.typography.headlineSmall,
+                    text = descriptiveText,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics {
-                        contentDescription = accessibilityDifference
-                    }
-                )
-                Text(
-                    text = direction,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clearAndSetSemantics {
-                        testTag = "comparison-difference-direction"
+                        testTag = "comparison-descriptive-text"
                     }
                 )
                 Spacer(modifier = Modifier.height(4.dp))
