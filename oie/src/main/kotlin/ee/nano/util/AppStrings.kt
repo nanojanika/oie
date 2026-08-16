@@ -978,6 +978,14 @@ object AppStrings {
             AppLanguage.ET to "Võrdluse kriteeriumid",
             AppLanguage.EN to "Comparison criteria"
         ),
+        "analysis.effectiveness.detailed_overview" to mapOf(
+            AppLanguage.ET to "Detailne ülevaade",
+            AppLanguage.EN to "Detailed overview"
+        ),
+        "analysis.symptoms" to mapOf(
+            AppLanguage.ET to "Sümptomid",
+            AppLanguage.EN to "Symptoms"
+        ),
         "analysis.effectiveness.threshold_dialog.body" to mapOf(
             AppLanguage.ET to "Võrdlust näitame siis, kui nii ravimiga kui ravimita päevade rühmas on vähemalt 3 päeva, mil valitud õietolmu mõõdeti üle 0. Väiksema arvu päevade põhjal võib erinevus olla juhuslik, seetõttu kuvame seni ainult kogutud päevade arvu. Ülevaade näitab sinu märgitud andmete kattuvust ega tõesta põhjuslikku seost.",
             AppLanguage.EN to "We show the comparison when both the medication-day and non-medication-day groups contain at least 3 days on which the selected oie was measured above 0. With fewer days, the difference may be due to chance, so until then we show only how many eligible days have been recorded. This overview shows overlap in your recorded data and does not prove causation."
