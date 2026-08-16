@@ -52,7 +52,7 @@ object MedicationReminderScheduler {
 
     internal fun initialValidOccurrence(entry: MedicationEntry, nowMillis: Long): Long? {
         if (nowMillis == Long.MAX_VALUE) return null
-        return nextValidOccurrence(entry, nowMillis + 1L)
+        return nextValidOccurrence(entry, nowMillis - GRACE_PERIOD_MS)
     }
 
     internal fun nextValidOccurrenceAfterTrigger(
@@ -194,7 +194,11 @@ object MedicationReminderScheduler {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (!alarmManager.canScheduleExactAlarms()) {
                 Log.w(TAG, "Exact alarms not permitted, using inexact for entry ${entry.id}")
-                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+                } else {
+                    alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+                }
                 return
             }
         }
@@ -297,13 +301,17 @@ object MedicationReminderScheduler {
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
             } else {
                 alarmManager.setExact(AlarmManager.RTC_WAKEUP, trigger, pending)
             }
         } catch (e: SecurityException) {
             Log.w(TAG, "Exact snooze denied, using inexact for entry $entryId: ${e.message}")
-            alarmManager.set(AlarmManager.RTC_WAKEUP, trigger, pending)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
+            } else {
+                alarmManager.set(AlarmManager.RTC_WAKEUP, trigger, pending)
+            }
         }
         Log.d(TAG, "Snoozed reminder for entry $entryId for $minutes mins")
     }
@@ -357,5 +365,6 @@ object MedicationReminderScheduler {
     }
 
     private const val SCHEDULE_BUFFER_MS = 60_000L
+    private const val GRACE_PERIOD_MS = 60 * 60 * 1000L
     private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
 }

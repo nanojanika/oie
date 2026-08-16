@@ -98,7 +98,7 @@ internal fun reminderEnabledForSave(
     requested: Boolean,
     notificationsAvailable: Boolean,
     isPastCourse: Boolean
-): Boolean = requested && notificationsAvailable && !isPastCourse
+): Boolean = requested && !isPastCourse
 
 private fun medicationNotificationsAvailable(context: Context): Boolean {
     if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
@@ -596,7 +596,7 @@ fun MedicationPickerSheet(
                                             != PackageManager.PERMISSION_GRANTED) {
                                             notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                         } else {
-                                            reminderEnabled = medicationNotificationsAvailable(context)
+                                            reminderEnabled = true
                                         }
                                     } else {
                                         reminderEnabled = enabled
@@ -716,7 +716,9 @@ fun MedicationPickerSheet(
                                             it.matches(Regex("\\d{2}:\\d{2}"))
                                         } ?: "08:00",
                                         reminderType         = reminderType,
-                                        reminderWeekdays     = reminderWeekdays.sorted().joinToString(",")
+                                        reminderWeekdays     = reminderWeekdays.sorted().joinToString(","),
+                                        targetUid            = initialEntry?.targetUid,
+                                        remoteId             = initialEntry?.remoteId
                                     )
                                     onSave(entry)
                                 }
