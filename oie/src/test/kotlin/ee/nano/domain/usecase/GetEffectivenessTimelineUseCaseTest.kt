@@ -357,4 +357,42 @@ class GetEffectivenessTimelineUseCaseTest {
         val lastExposed = last.evidence.medicationStats.denominator + last.evidence.nonMedicationStats.denominator
         assertEquals(0, lastExposed)
     }
+
+    @Test
+    fun `sorts comparisons by sum of wellbeing and symptom counts over rate`() = runBlocking {
+        val start = "2026-06-01"
+        val end = "2026-06-20"
+
+        val measurements = mutableListOf<OieMeasurement>()
+        (11..20).forEach { i ->
+            measurements.add(OieMeasurement(measured = "2026-06-%02d".format(i), value = "10.0", station = 1, indicator = OieIndicator.BIRCH.id))
+        }
+        (11..13).forEach { i ->
+            measurements.add(OieMeasurement(measured = "2026-06-%02d".format(i), value = "10.0", station = 1, indicator = OieIndicator.GRASS.id))
+        }
+
+        coEvery { oieRepository.getOieData(any(), any()) } returns measurements
+        
+        val marks = (11..15).map { SymptomMark(date = "2026-06-%02d".format(it)) }
+        val entries = (11..15).map { DiaryEntry(id = it.toLong(), date = "2026-06-%02d".format(it), overallSeverity = 3) }
+        val diarySymptoms = (11..15).map { DiarySymptom(diaryEntryId = it.toLong(), symptomId = 1, severity = 3) }
+        
+        coEvery { evidenceRepository.getEvidenceInRange(any(), any(), any()) } returns Result.Success(
+            EffectivenessEvidence(
+                diaryEntries = entries,
+                symptomMarks = marks,
+                medicationLogs = emptyList(),
+                diarySymptoms = diarySymptoms,
+                medicationEntries = emptyList(),
+                symptomRecords = listOf(SymptomRecord(id = 1, nameEt = "Nohu", icon = "👃")),
+                medicationRecords = emptyList()
+            )
+        )
+
+        val result = (useCase(start, end, PersonTarget.Self) as Result.Success).data
+        val sorted = result.oieComparisons
+        
+        assertEquals(OieIndicator.BIRCH, sorted[0].indicator)
+        assertEquals(OieIndicator.GRASS, sorted[1].indicator)
+    }
 }

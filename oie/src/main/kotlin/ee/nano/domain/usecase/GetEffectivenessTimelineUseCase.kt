@@ -232,6 +232,10 @@ class GetEffectivenessTimelineUseCase(
                         val nonMedExposed = evidence.nonMedicationStats.denominator
                         medExposed > 0 || nonMedExposed > 0
                     }
+                    .thenByDescending {
+                        val stats = it.evidence.nonMedicationStats
+                        stats.wellbeingCount + stats.symptomCount
+                    }
                     .thenByDescending { it.evidence.nonMedicationStats.rate }
                     .thenBy { it.indicator.ordinal }
             )
