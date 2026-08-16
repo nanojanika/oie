@@ -216,7 +216,7 @@ class GetEffectivenessTimelineUseCase(
                     symptomFrequencies = nonMedExtra.frequencies
                 )
                 
-                val evidenceComp = if (medExposed >= MIN_EXPOSURE_DAYS && nonMedExposed >= MIN_EXPOSURE_DAYS) {
+                val evidenceComp = if (medExposed >= MIN_EXPOSURE_DAYS || nonMedExposed >= MIN_EXPOSURE_DAYS) {
                     val diff = medRate - nonMedRate
                     ComparisonEvidence.Comparable(medStats, nonMedStats, diff)
                 } else {

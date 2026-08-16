@@ -987,8 +987,8 @@ object AppStrings {
             AppLanguage.EN to "Symptoms"
         ),
         "analysis.effectiveness.threshold_dialog.body" to mapOf(
-            AppLanguage.ET to "Võrdlust näitame siis, kui nii ravimiga kui ravimita päevade rühmas on vähemalt 3 päeva, mil valitud õietolmu mõõdeti üle 0. Väiksema arvu päevade põhjal võib erinevus olla juhuslik, seetõttu kuvame seni ainult kogutud päevade arvu. Ülevaade näitab sinu märgitud andmete kattuvust ega tõesta põhjuslikku seost.",
-            AppLanguage.EN to "We show the comparison when both the medication-day and non-medication-day groups contain at least 3 days on which the selected oie was measured above 0. With fewer days, the difference may be due to chance, so until then we show only how many eligible days have been recorded. This overview shows overlap in your recorded data and does not prove causation."
+            AppLanguage.ET to "Võrdlust näitame siis, kui vähemalt ühes päevade rühmas (ravimiga või ravimita) on vähemalt 3 päeva, mil valitud õietolmu mõõdeti üle 0. Väiksema arvu päevade põhjal võib erinevus olla juhuslik, seetõttu kuvame seni ainult kogutud päevade arvu. Ülevaade näitab sinu märgitud andmete kattuvust ega tõesta põhjuslikku seost.",
+            AppLanguage.EN to "We show the comparison when at least one group (medication-day or non-medication-day) contains at least 3 days on which the selected oie was measured above 0. With fewer days, the difference may be due to chance, so until then we show only how many eligible days have been recorded. This overview shows overlap in your recorded data and does not prove causation."
         ),
         "analysis.effectiveness.interpretation.association" to mapOf(
             AppLanguage.ET to "märgitud sümptomite kattuvus õietolmuga kokkupuute päevadel",

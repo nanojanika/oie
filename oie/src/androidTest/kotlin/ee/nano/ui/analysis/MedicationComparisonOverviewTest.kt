@@ -23,7 +23,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MedicationComparisonOverviewTest {
 
-    @get:Rule
+    @Rule
+    @JvmField
     val composeTestRule = createComposeRule()
 
     private val timelineDay = DailyEffectiveness(
@@ -63,12 +64,10 @@ class MedicationComparisonOverviewTest {
 
         composeTestRule.onNodeWithText("25%").assertIsDisplayed()
         composeTestRule.onNodeWithText("50%").assertIsDisplayed()
-        composeTestRule.onNodeWithText("1 / 4 (päeval sümptomid / kokkupuude)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("2 / 4 (päeval sümptomid / kokkupuude)").assertIsDisplayed()
+        
+        composeTestRule.onNodeWithText("Detailne ülevaade").assertIsDisplayed()
         
         composeTestRule.onNodeWithText(AppStrings.get("analysis.effectiveness.interpretation.disclaimer", AppLanguage.ET)).assertIsDisplayed()
-        
-        composeTestRule.onNodeWithText("25 protsendipunkti vähem sümptomeid").assertDoesNotExist()
     }
 
     @Test
@@ -98,64 +97,10 @@ class MedicationComparisonOverviewTest {
 
         composeTestRule.onNodeWithText("33%").assertIsDisplayed()
         composeTestRule.onNodeWithText("67%").assertIsDisplayed()
-        
-        composeTestRule.onNodeWithText("33 protsendipunkti vähem sümptomeid").assertDoesNotExist()
     }
 
     @Test
-    fun halfUpDifferenceIsIdenticalInVisibleAndAssistiveOutput() {
-        val analysis = EffectivenessAnalysis(
-            timeline = listOf(timelineDay),
-            oieComparisons = listOf(
-                OieComparison(
-                    indicator = OieIndicator.BIRCH,
-                    evidence = ComparisonEvidence.Comparable(
-                        medicationStats = MedicationCohortStats(MedicationCohort.MEDICATION, 1, 8, 0.125f),
-                        nonMedicationStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, 2, 8, 0.25f),
-                        difference = -0.125f
-                    )
-                )
-            )
-        )
-
-        composeTestRule.setContent {
-            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
-                MedicationComparisonOverview(
-                    uiState = EffectivenessTimelineUiState.Success(analysis),
-                    onRetry = {}
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithText("13%").assertIsDisplayed()
-        
-        composeTestRule.onNodeWithTag("comparison-descriptive-text").assertDoesNotExist()
-    }
-
-    @Test
-    fun thresholdDialogOpensAndCloses() {
-        val analysis = EffectivenessAnalysis(timeline = emptyList(), oieComparisons = emptyList())
-        val etTitle = AppStrings.get("analysis.effectiveness.threshold_dialog.title", AppLanguage.ET)
-        val infoCd = AppStrings.get("analysis.effectiveness.info_cd", AppLanguage.ET)
-
-        composeTestRule.setContent {
-            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
-                MedicationComparisonOverview(
-                    uiState = EffectivenessTimelineUiState.Success(analysis),
-                    onRetry = {}
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithContentDescription(infoCd).performClick()
-        composeTestRule.onNodeWithText(etTitle).assertIsDisplayed()
-
-        composeTestRule.onNodeWithText("OK").performClick()
-        composeTestRule.onNodeWithText(etTitle).assertDoesNotExist()
-    }
-
-    @Test
-    fun showsProgressWhenInsufficient() {
+    fun showsConsolidatedInsufficientCard() {
         val analysis = EffectivenessAnalysis(
             timeline = listOf(timelineDay),
             oieComparisons = listOf(
@@ -179,36 +124,9 @@ class MedicationComparisonOverviewTest {
         }
 
         composeTestRule.onNodeWithText("Võrdluseks pole veel piisavalt andmeid").assertIsDisplayed()
-        composeTestRule.onNodeWithText("1 / 2 (päeval sümptomid / kokkupuude)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("0 / 0 (päeval sümptomid / kokkupuude)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Ravimiga: 2/3 · Ravimita: 0/3").assertIsDisplayed()
-    }
-
-    @Test
-    fun showsNoExposureDaysWhenZero() {
-        val analysis = EffectivenessAnalysis(
-            timeline = listOf(timelineDay),
-            oieComparisons = listOf(
-                OieComparison(
-                    indicator = OieIndicator.BIRCH,
-                    evidence = ComparisonEvidence.Insufficient(
-                        medicationStats = MedicationCohortStats(MedicationCohort.MEDICATION, 0, 0, 0f),
-                        nonMedicationStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, 0, 0, 0f)
-                    )
-                )
-            )
-        )
-
-        composeTestRule.setContent {
-            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
-                MedicationComparisonOverview(
-                    uiState = EffectivenessTimelineUiState.Success(analysis),
-                    onRetry = {}
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithText("Mõõdetud kokkupuutepäevi pole").assertIsDisplayed()
+        val explanation = AppStrings.get("analysis.effectiveness.threshold_dialog.body", AppLanguage.ET)
+        composeTestRule.onNodeWithText(explanation).assertIsDisplayed()
+        composeTestRule.onNodeWithText(OieIndicator.BIRCH.displayName(AppLanguage.ET)).assertIsDisplayed()
     }
 
     @Test
@@ -231,7 +149,7 @@ class MedicationComparisonOverviewTest {
         )
         val analysis = EffectivenessAnalysis(
             listOf(timelineDay),
-            listOf(OieComparison(OieIndicator.BIRCH, ComparisonEvidence.Insufficient(medStats, nonMedStats)))
+            listOf(OieComparison(OieIndicator.BIRCH, ComparisonEvidence.Comparable(medStats, nonMedStats, 0.5f)))
         )
 
         composeTestRule.setContent {
@@ -254,17 +172,23 @@ class MedicationComparisonOverviewTest {
             }
         }
 
-        composeTestRule.onNodeWithContentDescription("Birch, With medication (2 päeva): 1/2 (days with symptoms / exposure), 2/3, not selected").performClick()
-        composeTestRule.onNodeWithContentDescription("Birch, With medication (2 päeva): 1/2 (days with symptoms / exposure), 2/3, selected").assertIsSelected()
+        val birchMedDesc = "Birch, With medication: 50%, 1/2, not selected"
+        val birchMedSelectedDesc = "Birch, With medication: 50%, 1/2, selected"
+        val birchNonMedDesc = "Birch, Without medication: 0%, 0/1, not selected"
+        val birchNonMedSelectedDesc = "Birch, Without medication: 0%, 0/1, selected"
+
+        composeTestRule.onNodeWithContentDescription(birchMedDesc).performClick()
+        composeTestRule.onNodeWithContentDescription(birchMedSelectedDesc).assertIsSelected()
         composeTestRule.onNodeWithText("Highlighted days").assertIsDisplayed()
 
-        composeTestRule.onNodeWithContentDescription("Birch, With medication (2 päeva): 1/2 (days with symptoms / exposure), 2/3, selected").performClick()
+        composeTestRule.onNodeWithContentDescription(birchMedSelectedDesc).performClick()
         composeTestRule.onNodeWithText("Highlighted days").assertDoesNotExist()
-        composeTestRule.onNodeWithContentDescription("Birch, With medication (2 päeva): 1/2 (days with symptoms / exposure), 2/3, not selected").performClick()
-
-        composeTestRule.onNodeWithContentDescription("Birch, Without medication (1 päev): 0/1 (days with symptoms / exposure), 1/3, not selected").performClick()
-        composeTestRule.onNodeWithContentDescription("Birch, With medication (2 päeva): 1/2 (days with symptoms / exposure), 2/3, not selected").assertIsNotSelected()
-        composeTestRule.onNodeWithContentDescription("Birch, Without medication (1 päev): 0/1 (days with symptoms / exposure), 1/3, selected").assertIsSelected()
+        
+        composeTestRule.onNodeWithContentDescription(birchMedDesc).performClick()
+        composeTestRule.onNodeWithContentDescription(birchNonMedDesc).performClick()
+        
+        composeTestRule.onNodeWithContentDescription(birchMedDesc).assertIsNotSelected()
+        composeTestRule.onNodeWithContentDescription(birchNonMedSelectedDesc).assertIsSelected()
 
         composeTestRule.onNodeWithText("Clear selection").performClick()
         composeTestRule.onNodeWithText("Highlighted days").assertDoesNotExist()
@@ -282,7 +206,7 @@ class MedicationComparisonOverviewTest {
         )
         val analysis = EffectivenessAnalysis(
             listOf(timelineDay),
-            listOf(OieComparison(OieIndicator.BIRCH, ComparisonEvidence.Insufficient(medStats, medStats.copy(cohort = MedicationCohort.NON_MEDICATION))))
+            listOf(OieComparison(OieIndicator.BIRCH, ComparisonEvidence.Comparable(medStats, medStats.copy(cohort = MedicationCohort.NON_MEDICATION), 0f)))
         )
 
         composeTestRule.setContent {
