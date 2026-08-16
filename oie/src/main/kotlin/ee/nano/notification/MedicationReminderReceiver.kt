@@ -67,7 +67,11 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 }
 
                 if (decision.displayNotification) {
-                    showNotification(context, payload)
+                    if (hasNotificationPermission(context)) {
+                        showNotification(context, payload)
+                    } else {
+                        Log.i(TAG, "Notification suppressed: permission missing for entry ${payload.entryId}")
+                    }
                 } else {
                     Log.d(TAG, "Suppressed reminder ${payload.entryId}; advance=${decision.advanceRecurrence}")
                 }
@@ -272,6 +276,14 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 finish = pendingResult::finish
             )
         }
+    }
+
+    private fun hasNotificationPermission(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        return androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.POST_NOTIFICATIONS
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
     private fun ensureChannel(manager: NotificationManager, lang: AppLanguage = AppLanguage.ET) {

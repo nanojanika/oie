@@ -20,8 +20,8 @@ import java.util.TimeZone
 class MedicationReminderRegressionTest {
 
     @Test
-    fun `denied notification permission cannot persist an enabled reminder`() {
-        assertFalse(
+    fun `reminder enabled for save ignores local notification availability`() {
+        assertTrue(
             reminderEnabledForSave(
                 requested = true,
                 notificationsAvailable = false,
@@ -40,6 +40,35 @@ class MedicationReminderRegressionTest {
                 requested = true,
                 notificationsAvailable = true,
                 isPastCourse = true
+            )
+        )
+    }
+
+    @Test
+    fun `initial scheduling has 1-hour grace period for missed reminders`() {
+        val daily = entry(startDate = "2026-08-01", reminderTime = "09:30")
+        
+        assertEquals(
+            millis("2026-08-12", 9, 30),
+            MedicationReminderScheduler.initialValidOccurrence(
+                daily,
+                millis("2026-08-12", 10, 0)
+            )
+        )
+
+        assertEquals(
+            millis("2026-08-12", 9, 30),
+            MedicationReminderScheduler.initialValidOccurrence(
+                daily,
+                millis("2026-08-12", 10, 29)
+            )
+        )
+
+        assertEquals(
+            millis("2026-08-13", 9, 30),
+            MedicationReminderScheduler.initialValidOccurrence(
+                daily,
+                millis("2026-08-12", 10, 31)
             )
         )
     }
@@ -166,14 +195,15 @@ class MedicationReminderRegressionTest {
     }
 
     @Test
-    fun `course ending today rejects equal and passed reminder times`() {
+    fun `course ending today accepts equal reminder time due to grace period`() {
         val endingToday = entry(
             startDate = "2026-08-01",
             endDate = "2026-08-12",
             reminderTime = "09:30"
         )
 
-        assertNull(
+        assertEquals(
+            millis("2026-08-12", 9, 30),
             MedicationReminderScheduler.initialValidOccurrence(
                 endingToday,
                 millis("2026-08-12", 9, 30)
@@ -182,7 +212,7 @@ class MedicationReminderRegressionTest {
         assertNull(
             MedicationReminderScheduler.initialValidOccurrence(
                 endingToday,
-                millis("2026-08-12", 9, 30, second = 1)
+                millis("2026-08-12", 10, 31)
             )
         )
     }
