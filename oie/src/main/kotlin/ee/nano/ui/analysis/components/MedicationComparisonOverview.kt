@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun MedicationComparisonOverview(
@@ -344,14 +345,30 @@ fun OieComparisonCard(
         )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = comparison.indicator.icon, fontSize = 20.sp)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = comparison.indicator.displayName(lang),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = comparison.indicator.icon, fontSize = 20.sp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = comparison.indicator.displayName(lang),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                if (comparison.evidence is ComparisonEvidence.Comparable) {
+                    val medDays = comparison.evidence.medicationStats.denominator
+                    val nonMedDays = comparison.evidence.nonMedicationStats.denominator
+                    Text(
+                        text = "$medDays vs $nonMedDays",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                }
             }
             
             Spacer(modifier = Modifier.height(16.dp))
@@ -375,6 +392,11 @@ fun OieComparisonCard(
                              selectedEvidence.cohort == MedicationCohort.NON_MEDICATION,
                 onSelect = { onSelectEvidence(comparison.indicator, MedicationCohort.NON_MEDICATION) }
             )
+            
+            if (comparison.evidence is ComparisonEvidence.Comparable) {
+                Spacer(modifier = Modifier.height(16.dp))
+                DetailedComparisonSection(evidence = comparison.evidence)
+            }
             
             Spacer(modifier = Modifier.height(16.dp))
             ResultArea(evidence = comparison.evidence)
@@ -480,7 +502,7 @@ private fun CohortRow(
                 )
             }
             
-            if (stats.wellbeingCount > 0 || stats.symptomFrequencies.isNotEmpty()) {
+            if (stats.wellbeingCount > 0 || stats.symptomCount > 0) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -489,48 +511,32 @@ private fun CohortRow(
                     if (stats.wellbeingCount > 0) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "✕",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
+                                text = "❌",
+                                fontSize = 14.sp
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "${AppStrings.get("oie.wellbeing_default", lang)}: ${stats.wellbeingCount}",
+                                text = stats.wellbeingCount.toString(),
                                 style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
                                 color = colorForAverage(stats.wellbeingCount, stats.oieAvg)
                             )
                         }
                     }
-                }
-                
-                if (stats.symptomFrequencies.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        stats.symptomFrequencies.forEach { (symptom, count) ->
-                            Row(
-                                modifier = Modifier
-                                    .background(
-                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
-                                        shape = RoundedCornerShape(8.dp)
-                                    )
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = symptom.icon,
-                                    fontSize = 14.sp
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "x$count",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
+
+                    if (stats.symptomCount > 0) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "🤧",
+                                fontSize = 14.sp
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stats.symptomCount.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colorForAverage(stats.symptomCount, stats.oieAvg)
+                            )
                         }
                     }
                 }
@@ -550,6 +556,119 @@ private fun CohortRow(
                     .replace("{total}", MIN_EXPOSURE_DAYS.toString()),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailedComparisonSection(evidence: ComparisonEvidence.Comparable) {
+    val lang = LocalAppLanguage.current
+    
+    val medStats = evidence.medicationStats
+    val nonMedStats = evidence.nonMedicationStats
+    
+    val medSymptoms = medStats.symptomFrequencies.associateBy { it.first.id }
+    val nonMedSymptoms = nonMedStats.symptomFrequencies.associateBy { it.first.id }
+    
+    val allSymptomIds = (medSymptoms.keys + nonMedSymptoms.keys).toList()
+    val allSymptoms = allSymptomIds.mapNotNull { id ->
+        (medSymptoms[id] ?: nonMedSymptoms[id])?.first
+    }.distinctBy { it.id }.sortedBy { it.nameEt }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = AppStrings.get("analysis.effectiveness.detailed_overview", lang),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = AppStrings.get("analysis.effectiveness.medication_day", lang),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.width(60.dp),
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = AppStrings.get("analysis.effectiveness.non_medication_day", lang),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.width(60.dp),
+                textAlign = TextAlign.Center
+            )
+        }
+
+        if (medStats.wellbeingCount > 0 || nonMedStats.wellbeingCount > 0) {
+            ComparisonItemRow(
+                icon = "❌",
+                name = AppStrings.get("oie.wellbeing_default", lang),
+                medCount = medStats.wellbeingCount,
+                nonMedCount = nonMedStats.wellbeingCount
+            )
+        }
+        
+        allSymptoms.forEach { symptom ->
+            val medCount = medSymptoms[symptom.id]?.second ?: 0
+            val nonMedCount = nonMedSymptoms[symptom.id]?.second ?: 0
+            ComparisonItemRow(
+                icon = symptom.icon,
+                name = AppStrings.translateSymptomName(symptom.nameEt, lang),
+                medCount = medCount,
+                nonMedCount = nonMedCount
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComparisonItemRow(
+    icon: String,
+    name: String,
+    medCount: Int,
+    nonMedCount: Int
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = icon, fontSize = 16.sp, modifier = Modifier.size(24.dp), textAlign = TextAlign.Center)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = name,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        
+        Row(horizontalArrangement = Arrangement.End) {
+            Text(
+                text = medCount.toString(),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.width(60.dp),
+                textAlign = TextAlign.Center,
+                color = if (medCount > nonMedCount) SeverityHigh else MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = nonMedCount.toString(),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.width(60.dp),
+                textAlign = TextAlign.Center,
+                color = if (nonMedCount > medCount) SeverityHigh else MaterialTheme.colorScheme.onSurface
             )
         }
     }
@@ -609,3 +728,5 @@ private fun ResultArea(evidence: ComparisonEvidence) {
         }
     }
 }
+
+private const val MIN_EXPOSURE_DAYS = 3
