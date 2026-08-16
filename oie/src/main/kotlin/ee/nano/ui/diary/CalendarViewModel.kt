@@ -564,6 +564,11 @@ class CalendarViewModel(
             dao.getMedicationTakenLogsForDate(date, _activeTargetUid)
         } catch (_: Exception) { emptyList() }
 
+    suspend fun loadTakenLogsInRange(startDate: String, endDate: String): List<MedicationTakenLog> =
+        try {
+            dao.getMedicationTakenLogsInRange(startDate, endDate, _activeTargetUid)
+        } catch (_: Exception) { emptyList() }
+
     fun adoptRemoteMedicationEntry(entry: MedicationEntry) {
         viewModelScope.launch {
             try {

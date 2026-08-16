@@ -14,6 +14,7 @@ import ee.nano.domain.model.UserProfile
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
+import ee.nano.ui.common.LanguageSwitcher
 import ee.nano.ui.common.MonthNavigationHeader
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsActualTablet
@@ -52,6 +53,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -83,12 +86,15 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -800,28 +806,20 @@ fun CalendarSectionContent(
 
                     val editingEntry = editingEntryId?.let { id -> mergedEntries.firstOrNull { it.id == id } }
 
-                    val takenLogsForDialog by produceState(
+                    val monthTakenLogs by produceState(
                         initialValue = emptyList<MedicationTakenLog>(),
-                        key1 = selectedDateStr,
+                        key1 = calendarState,
                         key2 = showDayMedicationsDialog
                     ) {
-                        val date = selectedDateStr
-                        if (date != null && showDayMedicationsDialog) {
-                            value = viewModel.loadTakenLogsForDate(date)
+                        if (calendarState is CalendarUiState.Ready && showDayMedicationsDialog) {
+                            val state = calendarState as CalendarUiState.Ready
+                            val monthStart = "${state.year}-${state.month.toString().padStart(2, '0')}-01"
+                            val monthEnd   = "${state.year}-${state.month.toString().padStart(2, '0')}-31"
+                            value = viewModel.loadTakenLogsInRange(monthStart, monthEnd)
                         } else {
                             value = emptyList()
                         }
                     }
-
-                    val dialogTakenEntryIds: Set<Long> = selectedDateStr?.let { dialogDate ->
-                        val localIds  = takenLogsForDialog.map { it.medicationEntryId }.toSet()
-                        val remoteIds = resolveTakenEntryIds(
-                            logs = activeRemoteMedicationTakenLogs,
-                            entries = mergedEntries,
-                            date = dialogDate
-                        )
-                        localIds + remoteIds
-                    } ?: emptySet()
 
                     Box(modifier = Modifier.fillMaxSize()) {
                         Column(modifier = Modifier.fillMaxSize()) {
@@ -1030,73 +1028,34 @@ fun CalendarSectionContent(
                             }
                         }
 
-                        if (showDayMedicationsDialog && selectedDateStr != null) {
-                            val entriesOnDay = mergedEntries.filter { entry ->
-                                entry.isActiveOnDate(selectedDateStr!!)
-                            }
-                            MedicationDayDialog(
-                                dateStr       = selectedDateStr!!,
-                                entries       = entriesOnDay,
-                                medications   = mergedMedications.associateBy { it.id },
+                        if (showDayMedicationsDialog && selectedDateStr != null && calendarState is CalendarUiState.Ready) {
+                            MedicationDayBottomSheet(
+                                days = (calendarState as CalendarUiState.Ready).days,
+                                initialDate = selectedDateStr,
+                                mergedEntries = mergedEntries,
+                                medications = mergedMedications.associateBy { it.id },
                                 localEntryIds = localEntryIds,
-                                takenEntryIds = dialogTakenEntryIds,
-                                onMarkTaken   = { entryId ->
-                                    val dialogDate = selectedDateStr ?: return@MedicationDayDialog
-                                    val entry = mergedEntries.find { it.id == entryId }
-                                    if (entryId in localEntryIds) {
-                                        viewModel.markMedicationTakenForDate(entryId, dialogDate)
-                                    } else {
-                                        val target = if (selectedChildUid != null) selectedChildUid else entry?.targetUid
-                                        val log = MedicationTakenLog(
-                                            id                = System.currentTimeMillis(),
-                                            medicationEntryId = entry?.remoteId ?: entryId,
-                                            date              = dialogDate,
-                                            takenByUid        = syncViewModel?.currentUid?.value
-                                        )
-                                        syncViewModel?.uploadMedicationTakenLog(log, target)
-                                    }
-                                },
-                                onUnmarkTaken = { entryId ->
-                                    val dialogDate = selectedDateStr ?: return@MedicationDayDialog
-                                    
-                                    if (entryId in localEntryIds) {
-                                        viewModel.unmarkMedicationTakenForDate(entryId, dialogDate)
-                                    }
-
-                                    val entry = mergedEntries.find { it.id == entryId }
-                                    activeRemoteMedicationTakenLogs.filter { log ->
-                                        log.date == dialogDate && medicationLogMatchesEntry(log, entry)
-                                    }.forEach { log ->
-                                        if (selectedChildUid != null) {
-                                             syncViewModel?.deleteMedicationTakenLogRemote(log.id, selectedChildUid)
-                                        } else {
-                                             viewModel.unmarkRemoteEntryTakenToday(log.medicationEntryId, log.id)
-                                        }
-                                    }
-                                },
-                                onEdit        = { entry ->
+                                monthTakenLogs = monthTakenLogs,
+                                activeRemoteMedicationTakenLogs = activeRemoteMedicationTakenLogs,
+                                viewModel = viewModel,
+                                syncViewModel = syncViewModel,
+                                selectedChildUid = selectedChildUid,
+                                onEdit = { entry ->
                                     showDayMedicationsDialog = false
                                     editingEntryId = entry.id
                                     selectedDateForEntry = null
                                     showMedicationPicker = true
                                 },
-                                onDelete      = { entry ->
+                                onDelete = { entry ->
                                     if (entry.id in localEntryIds) {
                                         viewModel.deleteMedicationEntry(entry)
                                     } else {
                                         syncViewModel?.deleteMedicationEntryRemote(entry.id, entry.targetUid ?: activeTargetUid)
                                         viewModel.deleteMedicationEntryLocal(entry.id)
                                     }
-                                    val remaining = entriesOnDay.count { it.id != entry.id }
-                                    if (remaining == 0) showDayMedicationsDialog = false
                                 },
-                                onAddNew      = {
-                                    showDayMedicationsDialog = false
-                                    selectedDateForEntry = selectedDateStr
-                                    editingEntryId = null
-                                    showMedicationPicker = true
-                                },
-                                 onDismiss     = { showDayMedicationsDialog = false }
+                                onLanguageChanged = onLanguageChanged,
+                                onDismiss = { showDayMedicationsDialog = false }
                             )
                         }
                     }
@@ -1845,21 +1804,125 @@ private fun EmojiLegendItem(symbol: String, label: String) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MedicationDayDialog(
+private fun MedicationDayBottomSheet(
+    days:           List<CalendarDay>,
+    initialDate:    String?,
+    mergedEntries:  List<MedicationEntry>,
+    medications:    Map<Long, MedicationRecord>,
+    localEntryIds:  Set<Long>,
+    monthTakenLogs: List<MedicationTakenLog>,
+    activeRemoteMedicationTakenLogs: List<MedicationTakenLog>,
+    viewModel:      CalendarViewModel,
+    syncViewModel:  SyncViewModel?,
+    selectedChildUid: String?,
+    onEdit:         (MedicationEntry) -> Unit,
+    onDelete:       (MedicationEntry) -> Unit,
+    onLanguageChanged: (AppLanguage) -> Unit,
+    onDismiss:      () -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    val sheetState = rememberModalBottomSheetState()
+
+    val actualDays = remember(days) { days.filter { !it.isPadding } }
+    val initialPage = remember(actualDays, initialDate) {
+        actualDays.indexOfFirst { it.dateStr == initialDate }.coerceAtLeast(0)
+    }
+    val pagerState = rememberPagerState(initialPage = initialPage) { actualDays.size }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = { BottomSheetDefaults.DragHandle() }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                LanguageSwitcher(
+                    onLanguageChanged = onLanguageChanged,
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                )
+            }
+
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
+            ) { page ->
+                val day = actualDays[page]
+                val entriesOnDay = mergedEntries.filter { it.isActiveOnDate(day.dateStr) }
+
+                val localTakenIds = monthTakenLogs
+                    .filter { it.date == day.dateStr }
+                    .map { it.medicationEntryId }
+                    .toSet()
+                val remoteTakenIds = resolveTakenEntryIds(
+                    logs = activeRemoteMedicationTakenLogs,
+                    entries = mergedEntries,
+                    date = day.dateStr
+                )
+                val dialogTakenEntryIds = localTakenIds + remoteTakenIds
+
+                MedicationDayContent(
+                    dateStr       = day.dateStr,
+                    entries       = entriesOnDay,
+                    medications   = medications,
+                    localEntryIds = localEntryIds,
+                    takenEntryIds = dialogTakenEntryIds,
+                    onMarkTaken   = { entryId ->
+                        if (entryId in localEntryIds) {
+                            viewModel.markMedicationTakenForDate(entryId, day.dateStr)
+                        } else {
+                            val entry = mergedEntries.find { it.id == entryId }
+                            val target = if (selectedChildUid != null) selectedChildUid else entry?.targetUid
+                            val log = MedicationTakenLog(
+                                id                = System.currentTimeMillis(),
+                                medicationEntryId = entry?.remoteId ?: entryId,
+                                date              = day.dateStr,
+                                takenByUid        = syncViewModel?.currentUid?.value
+                            )
+                            syncViewModel?.uploadMedicationTakenLog(log, target)
+                        }
+                    },
+                    onUnmarkTaken = { entryId ->
+                        if (entryId in localEntryIds) {
+                            viewModel.unmarkMedicationTakenForDate(entryId, day.dateStr)
+                        }
+                        val entry = mergedEntries.find { it.id == entryId }
+                        val rId = entry?.remoteId
+                        (activeRemoteMedicationTakenLogs + monthTakenLogs).filter { log ->
+                            log.date == day.dateStr && (log.medicationEntryId == entryId || (rId != null && log.medicationEntryId == rId))
+                        }.forEach { log ->
+                            if (selectedChildUid != null) {
+                                syncViewModel?.deleteMedicationTakenLogRemote(log.id, selectedChildUid)
+                            } else {
+                                viewModel.unmarkRemoteEntryTakenToday(log.medicationEntryId, log.id)
+                            }
+                        }
+                    },
+                    onEdit        = onEdit,
+                    onDelete      = onDelete,
+                    lang          = lang
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MedicationDayContent(
     dateStr:       String,
     entries:       List<MedicationEntry>,
     medications:   Map<Long, MedicationRecord>,
     localEntryIds: Set<Long>,
-    takenEntryIds: Set<Long>               = emptySet(),
-    onMarkTaken:   ((Long) -> Unit)?       = null,
-    onUnmarkTaken: ((Long) -> Unit)?       = null,
+    takenEntryIds: Set<Long>,
+    onMarkTaken:   (Long) -> Unit,
+    onUnmarkTaken: (Long) -> Unit,
     onEdit:        (MedicationEntry) -> Unit,
     onDelete:      (MedicationEntry) -> Unit,
-    onAddNew:      () -> Unit,
-    onDismiss:     () -> Unit
+    lang:          AppLanguage
 ) {
-    val lang = LocalAppLanguage.current
     var confirmDeleteEntry by remember { mutableStateOf<MedicationEntry?>(null) }
 
     confirmDeleteEntry?.let { entryToDelete ->
@@ -1894,153 +1957,154 @@ private fun MedicationDayDialog(
         )
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title            = { Text(DateUtils.isoToDisplay(dateStr)) },
-        text             = {
-            Column(
-                modifier            = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+    Column(
+        modifier            = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = DateUtils.isoToDisplay(dateStr),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold
+        )
+
+        if (entries.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxWidth().height(100.dp),
+                contentAlignment = Alignment.Center
             ) {
-                entries.forEach { entry ->
-                    val record = medications[entry.medicationId]
-                    val color  = record?.let { medicationCategoryColor(it.category, it.name) } ?: MedicationGrey
-                    val displayName = record?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
-                        ?: AppStrings.get("med.unknown", lang)
-                    Card(
-                        modifier  = Modifier.fillMaxWidth(),
-                        shape     = MaterialTheme.shapes.small,
-                        colors    = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.08f)),
-                        elevation = CardDefaults.cardElevation(0.dp)
+                Text(
+                    text  = AppStrings.get("med.no_medications", lang),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                )
+            }
+        } else {
+            entries.forEach { entry ->
+                val record = medications[entry.medicationId]
+                val color  = record?.let { medicationCategoryColor(it.category, it.name) } ?: MedicationGrey
+                val displayName = record?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
+                    ?: AppStrings.get("med.unknown", lang)
+                Card(
+                    modifier  = Modifier.fillMaxWidth(),
+                    shape     = MaterialTheme.shapes.small,
+                    colors    = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.08f)),
+                    elevation = CardDefaults.cardElevation(0.dp)
+                ) {
+                    Row(
+                        modifier              = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment     = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier              = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment     = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(text = record?.icon?.ifEmpty { "💊" } ?: "💊", fontSize = 18.sp)
-                            Column(modifier = Modifier.weight(1f)) {
+                        Text(text = record?.icon?.ifEmpty { "💊" } ?: "💊", fontSize = 18.sp)
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text       = displayName,
                                 style      = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold
                             )
-                                val dateRange = buildString {
-                                    append(DateUtils.isoToDisplay(entry.startDate))
-                                    if (entry.endDate != null) append(" – ${DateUtils.isoToDisplay(entry.endDate)}")
-                                    else if (entry.status == MedicationStatus.ACTIVE) append(" –")
-                                }
-                                Text(
-                                    text  = dateRange,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-                                )
+                            val dateRange = buildString {
+                                append(DateUtils.isoToDisplay(entry.startDate))
+                                if (entry.endDate != null) append(" – ${DateUtils.isoToDisplay(entry.endDate)}")
+                                else if (entry.status == MedicationStatus.ACTIVE) append(" –")
                             }
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(color.copy(alpha = 0.20f))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text  = entry.status.label(lang),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = color,
-                                    fontSize = 9.sp
-                                )
-                            }
-                            androidx.compose.material3.IconButton(
-                                onClick  = { confirmDeleteEntry = entry },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector        = Icons.Default.Delete,
-                                    contentDescription = AppStrings.get("action.delete", lang),
-                                    modifier           = Modifier.size(16.dp),
-                                    tint               = MaterialTheme.colorScheme.error.copy(alpha = 0.70f)
-                                )
-                            }
-                            androidx.compose.material3.IconButton(
-                                onClick  = { onEdit(entry) },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector        = Icons.Default.ChevronRight,
-                                    contentDescription = AppStrings.get("action.edit", lang),
-                                    modifier           = Modifier.size(16.dp),
-                                    tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                                )
-                            }
+                            Text(
+                                text  = dateRange,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                            )
                         }
-                        if (onMarkTaken != null) {
-                            val isTaken = entry.id in takenEntryIds
-                            Row(
-                                modifier              = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 42.dp, bottom = 4.dp),
-                                verticalAlignment     = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(color.copy(alpha = 0.20f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text  = entry.status.label(lang),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = color,
+                                fontSize = 9.sp
+                            )
+                        }
+                        androidx.compose.material3.IconButton(
+                            onClick  = { confirmDeleteEntry = entry },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector        = Icons.Default.Delete,
+                                contentDescription = AppStrings.get("action.delete", lang),
+                                modifier           = Modifier.size(16.dp),
+                                tint               = MaterialTheme.colorScheme.error.copy(alpha = 0.70f)
+                            )
+                        }
+                        androidx.compose.material3.IconButton(
+                            onClick  = { onEdit(entry) },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector        = Icons.Default.ChevronRight,
+                                contentDescription = AppStrings.get("action.edit", lang),
+                                modifier           = Modifier.size(16.dp),
+                                tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                            )
+                        }
+                    }
+
+                    val isTaken = entry.id in takenEntryIds
+                    Row(
+                        modifier              = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 42.dp, bottom = 8.dp),
+                        verticalAlignment     = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (isTaken) {
+                            Text(
+                                text  = AppStrings.get("med.taken", lang),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = color.copy(alpha = 0.70f)
+                            )
+                            androidx.compose.material3.TextButton(
+                                onClick        = { onUnmarkTaken(entry.id) },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    horizontal = 6.dp, vertical = 0.dp
+                                )
                             ) {
-                                if (isTaken) {
-                                    Text(
-                                        text  = AppStrings.get("med.taken", lang),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = color.copy(alpha = 0.70f)
-                                    )
-                                    if (onUnmarkTaken != null) {
-                                        androidx.compose.material3.TextButton(
-                                            onClick        = { onUnmarkTaken(entry.id) },
-                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                                horizontal = 6.dp, vertical = 0.dp
-                                            )
-                                        ) {
-                                            Text(
-                                                text  = AppStrings.get("med.undo_taken", lang),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    Button(
-                                        onClick        = { onMarkTaken(entry.id) },
-                                        modifier       = Modifier.height(28.dp),
-                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                            horizontal = 10.dp, vertical = 2.dp
-                                        ),
-                                        colors         = ButtonDefaults.buttonColors(
-                                            containerColor = color.copy(alpha = 0.15f),
-                                            contentColor   = color
-                                        )
-                                    ) {
-                                        Text(
-                                            text  = AppStrings.get("med.mark_taken", lang),
-                                            style = MaterialTheme.typography.labelSmall
-                                        )
-                                    }
-                                }
+                                Text(
+                                    text  = AppStrings.get("med.undo_taken", lang),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                )
+                            }
+                        } else {
+                            Button(
+                                onClick        = { onMarkTaken(entry.id) },
+                                modifier       = Modifier.height(28.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    horizontal = 10.dp, vertical = 2.dp
+                                ),
+                                colors         = ButtonDefaults.buttonColors(
+                                    containerColor = color.copy(alpha = 0.15f),
+                                    contentColor   = color
+                                )
+                            ) {
+                                Text(
+                                    text  = AppStrings.get("med.mark_taken", lang),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(4.dp))
-                androidx.compose.material3.TextButton(
-                    onClick  = onAddNew,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                ) {
-                    Text(AppStrings.get("med.add_new_course", lang))
-                }
-            }
-        },
-        confirmButton    = {},
-        dismissButton    = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
-                Text(AppStrings.get("action.close", lang))
             }
         }
-    )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
