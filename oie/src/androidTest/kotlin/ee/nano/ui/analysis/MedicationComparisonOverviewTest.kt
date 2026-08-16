@@ -63,8 +63,8 @@ class MedicationComparisonOverviewTest {
 
         composeTestRule.onNodeWithText("25%").assertIsDisplayed()
         composeTestRule.onNodeWithText("50%").assertIsDisplayed()
-        composeTestRule.onNodeWithText("1 / 4").assertIsDisplayed()
-        composeTestRule.onNodeWithText("2 / 4").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1 / 4 (päeval sümptomid / kokkupuude)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("2 / 4 (päeval sümptomid / kokkupuude)").assertIsDisplayed()
         
         composeTestRule.onNodeWithText(AppStrings.get("analysis.effectiveness.interpretation.disclaimer", AppLanguage.ET)).assertIsDisplayed()
         
@@ -179,8 +179,8 @@ class MedicationComparisonOverviewTest {
         }
 
         composeTestRule.onNodeWithText("Võrdluseks pole veel piisavalt andmeid").assertIsDisplayed()
-        composeTestRule.onNodeWithText("1 / 2").assertIsDisplayed()
-        composeTestRule.onNodeWithText("0 / 0").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1 / 2 (päeval sümptomid / kokkupuude)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("0 / 0 (päeval sümptomid / kokkupuude)").assertIsDisplayed()
         composeTestRule.onNodeWithText("Ravimiga: 2/3 · Ravimita: 0/3").assertIsDisplayed()
     }
 
@@ -254,17 +254,17 @@ class MedicationComparisonOverviewTest {
             }
         }
 
-        composeTestRule.onNodeWithContentDescription("Birch, With medication: 1/2, 2/3, not selected").performClick()
-        composeTestRule.onNodeWithContentDescription("Birch, With medication: 1/2, 2/3, selected").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Birch, With medication (2 päeva): 1/2 (days with symptoms / exposure), 2/3, not selected").performClick()
+        composeTestRule.onNodeWithContentDescription("Birch, With medication (2 päeva): 1/2 (days with symptoms / exposure), 2/3, selected").assertIsSelected()
         composeTestRule.onNodeWithText("Highlighted days").assertIsDisplayed()
 
-        composeTestRule.onNodeWithContentDescription("Birch, With medication: 1/2, 2/3, selected").performClick()
+        composeTestRule.onNodeWithContentDescription("Birch, With medication (2 päeva): 1/2 (days with symptoms / exposure), 2/3, selected").performClick()
         composeTestRule.onNodeWithText("Highlighted days").assertDoesNotExist()
-        composeTestRule.onNodeWithContentDescription("Birch, With medication: 1/2, 2/3, not selected").performClick()
+        composeTestRule.onNodeWithContentDescription("Birch, With medication (2 päeva): 1/2 (days with symptoms / exposure), 2/3, not selected").performClick()
 
-        composeTestRule.onNodeWithContentDescription("Birch, Without medication: 0/1, 1/3, not selected").performClick()
-        composeTestRule.onNodeWithContentDescription("Birch, With medication: 1/2, 2/3, not selected").assertIsNotSelected()
-        composeTestRule.onNodeWithContentDescription("Birch, Without medication: 0/1, 1/3, selected").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Birch, Without medication (1 päev): 0/1 (days with symptoms / exposure), 1/3, not selected").performClick()
+        composeTestRule.onNodeWithContentDescription("Birch, With medication (2 päeva): 1/2 (days with symptoms / exposure), 2/3, not selected").assertIsNotSelected()
+        composeTestRule.onNodeWithContentDescription("Birch, Without medication (1 päev): 0/1 (days with symptoms / exposure), 1/3, selected").assertIsSelected()
 
         composeTestRule.onNodeWithText("Clear selection").performClick()
         composeTestRule.onNodeWithText("Highlighted days").assertDoesNotExist()

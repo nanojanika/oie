@@ -1023,8 +1023,8 @@ object AppStrings {
             AppLanguage.EN to "Recorded symptom"
         ),
         "analysis.effectiveness.count_format" to mapOf(
-            AppLanguage.ET to "{numerator} / {denominator}",
-            AppLanguage.EN to "{numerator} / {denominator}"
+            AppLanguage.ET to "{numerator} / {denominator} (päeval sümptomid / kokkupuude)",
+            AppLanguage.EN to "{numerator} / {denominator} (days with symptoms / exposure)"
         ),
         "analysis.effectiveness.insufficient_status" to mapOf(
             AppLanguage.ET to "Võrdluseks pole veel piisavalt andmeid",
