@@ -382,6 +382,7 @@ fun OieComparisonCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CohortRow(
     indicator: OieIndicator,
@@ -391,10 +392,11 @@ private fun CohortRow(
     onSelect: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
+    val dayCountLabel = AppStrings.get("analysis.day_count", lang).replace("{count}", stats.denominator.toString())
     val label = when (stats.cohort) {
         MedicationCohort.MEDICATION -> AppStrings.get("analysis.effectiveness.medication_day", lang)
         MedicationCohort.NON_MEDICATION -> AppStrings.get("analysis.effectiveness.non_medication_day", lang)
-    }
+    } + " ($dayCountLabel)"
     
     val selectionDescription = AppStrings.get(
         if (isSelected) "analysis.effectiveness.selection.selected" else "analysis.effectiveness.selection.not_selected",
@@ -411,8 +413,10 @@ private fun CohortRow(
         if (stats.wellbeingCount > 0) {
             append("${AppStrings.get("oie.wellbeing_default", lang)}: ${stats.wellbeingCount}, ")
         }
-        if (stats.symptomCount > 0) {
-            append("${AppStrings.get("oie.symptoms", lang)}: ${stats.symptomCount}, ")
+        
+        stats.symptomFrequencies.forEach { (symptom, count) ->
+            val symptomName = AppStrings.translateSymptomName(symptom.nameEt, lang)
+            append("$symptomName: $count, ")
         }
         
         if (!isComparable) {
@@ -472,13 +476,13 @@ private fun CohortRow(
                         .replace("{numerator}", stats.numerator.toString())
                         .replace("{denominator}", stats.denominator.toString()),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colorForAverage(stats.numerator, stats.oieAvg)
                 )
             }
             
-            if (stats.wellbeingCount > 0 || stats.symptomCount > 0) {
+            if (stats.wellbeingCount > 0 || stats.symptomFrequencies.isNotEmpty()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -493,23 +497,40 @@ private fun CohortRow(
                             Text(
                                 text = "${AppStrings.get("oie.wellbeing_default", lang)}: ${stats.wellbeingCount}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = colorForAverage(stats.wellbeingCount, stats.oieAvg)
                             )
                         }
                     }
-                    if (stats.symptomCount > 0) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "●",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "${AppStrings.get("oie.symptoms", lang)}: ${stats.symptomCount}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                }
+                
+                if (stats.symptomFrequencies.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        stats.symptomFrequencies.forEach { (symptom, count) ->
+                            Row(
+                                modifier = Modifier
+                                    .background(
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = symptom.icon,
+                                    fontSize = 14.sp
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "x$count",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
                         }
                     }
                 }
@@ -521,7 +542,7 @@ private fun CohortRow(
                     .replace("{numerator}", stats.numerator.toString())
                     .replace("{denominator}", stats.denominator.toString()),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = colorForAverage(stats.numerator, stats.oieAvg)
             )
             Text(
                 text = AppStrings.get("analysis.effectiveness.progress_format", lang)
