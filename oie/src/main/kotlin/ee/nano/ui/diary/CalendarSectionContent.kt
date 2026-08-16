@@ -806,16 +806,25 @@ fun CalendarSectionContent(
 
                     val editingEntry = editingEntryId?.let { id -> mergedEntries.firstOrNull { it.id == id } }
 
-                    val monthTakenLogs by produceState(
+                    val allMedicationDates = remember(mergedEntries, currentDay) {
+                        val futureCap = DateUtils.daysAhead(365)
+                        mergedEntries.flatMap { entry ->
+                            val end = entry.endDate ?: futureCap
+                            DateUtils.generateDateSequence(entry.startDate, end)
+                                .filter { entry.isActiveOnDate(it) }
+                                .toList()
+                        }.distinct().sorted()
+                    }
+
+                    val medicationTakenLogs by produceState(
                         initialValue = emptyList<MedicationTakenLog>(),
-                        key1 = calendarState,
+                        key1 = allMedicationDates,
                         key2 = showDayMedicationsDialog
                     ) {
-                        if (calendarState is CalendarUiState.Ready && showDayMedicationsDialog) {
-                            val state = calendarState as CalendarUiState.Ready
-                            val monthStart = "${state.year}-${state.month.toString().padStart(2, '0')}-01"
-                            val monthEnd   = "${state.year}-${state.month.toString().padStart(2, '0')}-31"
-                            value = viewModel.loadTakenLogsInRange(monthStart, monthEnd)
+                        if (allMedicationDates.isNotEmpty() && showDayMedicationsDialog) {
+                            val start = allMedicationDates.first()
+                            val end   = allMedicationDates.last()
+                            value = viewModel.loadTakenLogsInRange(start, end)
                         } else {
                             value = emptyList()
                         }
@@ -1028,14 +1037,14 @@ fun CalendarSectionContent(
                             }
                         }
 
-                        if (showDayMedicationsDialog && selectedDateStr != null && calendarState is CalendarUiState.Ready) {
+                        if (showDayMedicationsDialog && selectedDateStr != null) {
                             MedicationDayBottomSheet(
-                                days = (calendarState as CalendarUiState.Ready).days,
+                                allDates = allMedicationDates,
                                 initialDate = selectedDateStr,
                                 mergedEntries = mergedEntries,
                                 medications = mergedMedications.associateBy { it.id },
                                 localEntryIds = localEntryIds,
-                                monthTakenLogs = monthTakenLogs,
+                                medicationTakenLogs = medicationTakenLogs,
                                 activeRemoteMedicationTakenLogs = activeRemoteMedicationTakenLogs,
                                 viewModel = viewModel,
                                 syncViewModel = syncViewModel,
@@ -1807,12 +1816,12 @@ private fun EmojiLegendItem(symbol: String, label: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MedicationDayBottomSheet(
-    days:           List<CalendarDay>,
+    allDates:       List<String>,
     initialDate:    String?,
     mergedEntries:  List<MedicationEntry>,
     medications:    Map<Long, MedicationRecord>,
     localEntryIds:  Set<Long>,
-    monthTakenLogs: List<MedicationTakenLog>,
+    medicationTakenLogs: List<MedicationTakenLog>,
     activeRemoteMedicationTakenLogs: List<MedicationTakenLog>,
     viewModel:      CalendarViewModel,
     syncViewModel:  SyncViewModel?,
@@ -1825,11 +1834,10 @@ private fun MedicationDayBottomSheet(
     val lang = LocalAppLanguage.current
     val sheetState = rememberModalBottomSheetState()
 
-    val actualDays = remember(days) { days.filter { !it.isPadding } }
-    val initialPage = remember(actualDays, initialDate) {
-        actualDays.indexOfFirst { it.dateStr == initialDate }.coerceAtLeast(0)
+    val initialPage = remember(allDates, initialDate) {
+        allDates.indexOfFirst { it == initialDate }.coerceAtLeast(0)
     }
-    val pagerState = rememberPagerState(initialPage = initialPage) { actualDays.size }
+    val pagerState = rememberPagerState(initialPage = initialPage) { allDates.size }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1850,36 +1858,36 @@ private fun MedicationDayBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top
             ) { page ->
-                val day = actualDays[page]
-                val entriesOnDay = mergedEntries.filter { it.isActiveOnDate(day.dateStr) }
+                val dateStr = allDates[page]
+                val entriesOnDay = mergedEntries.filter { it.isActiveOnDate(dateStr) }
 
-                val localTakenIds = monthTakenLogs
-                    .filter { it.date == day.dateStr }
+                val localTakenIds = medicationTakenLogs
+                    .filter { it.date == dateStr }
                     .map { it.medicationEntryId }
                     .toSet()
                 val remoteTakenIds = resolveTakenEntryIds(
                     logs = activeRemoteMedicationTakenLogs,
                     entries = mergedEntries,
-                    date = day.dateStr
+                    date = dateStr
                 )
                 val dialogTakenEntryIds = localTakenIds + remoteTakenIds
 
                 MedicationDayContent(
-                    dateStr       = day.dateStr,
+                    dateStr       = dateStr,
                     entries       = entriesOnDay,
                     medications   = medications,
                     localEntryIds = localEntryIds,
                     takenEntryIds = dialogTakenEntryIds,
                     onMarkTaken   = { entryId ->
                         if (entryId in localEntryIds) {
-                            viewModel.markMedicationTakenForDate(entryId, day.dateStr)
+                            viewModel.markMedicationTakenForDate(entryId, dateStr)
                         } else {
                             val entry = mergedEntries.find { it.id == entryId }
                             val target = if (selectedChildUid != null) selectedChildUid else entry?.targetUid
                             val log = MedicationTakenLog(
                                 id                = System.currentTimeMillis(),
                                 medicationEntryId = entry?.remoteId ?: entryId,
-                                date              = day.dateStr,
+                                date              = dateStr,
                                 takenByUid        = syncViewModel?.currentUid?.value
                             )
                             syncViewModel?.uploadMedicationTakenLog(log, target)
@@ -1887,12 +1895,12 @@ private fun MedicationDayBottomSheet(
                     },
                     onUnmarkTaken = { entryId ->
                         if (entryId in localEntryIds) {
-                            viewModel.unmarkMedicationTakenForDate(entryId, day.dateStr)
+                            viewModel.unmarkMedicationTakenForDate(entryId, dateStr)
                         }
                         val entry = mergedEntries.find { it.id == entryId }
                         val rId = entry?.remoteId
-                        (activeRemoteMedicationTakenLogs + monthTakenLogs).filter { log ->
-                            log.date == day.dateStr && (log.medicationEntryId == entryId || (rId != null && log.medicationEntryId == rId))
+                        (activeRemoteMedicationTakenLogs + medicationTakenLogs).filter { log ->
+                            log.date == dateStr && (log.medicationEntryId == entryId || (rId != null && log.medicationEntryId == rId))
                         }.forEach { log ->
                             if (selectedChildUid != null) {
                                 syncViewModel?.deleteMedicationTakenLogRemote(log.id, selectedChildUid)
