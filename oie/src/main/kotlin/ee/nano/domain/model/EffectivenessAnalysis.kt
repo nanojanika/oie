@@ -7,7 +7,7 @@ data class EffectivenessAnalysis(
     val oieComparisons: List<OieComparison>
 )
 
-const val MIN_EXPOSURE_DAYS = 3
+const val MIN_EXPOSURE_DAYS = 1
 
 data class OieComparison(
     val indicator: OieIndicator,
