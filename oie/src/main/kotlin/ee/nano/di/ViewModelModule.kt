@@ -25,7 +25,7 @@ val viewModelModule = module {
 
     single { GetEffectivenessTimelineUseCase(get(), get()) }
     
-    viewModel { SyncViewModel(get(), get(), get(), androidApplication(), get()) }
+    viewModel { SyncViewModel(get(), get(), get(), get()) }
     
     viewModel { EffectivenessTimelineViewModel(get(), get()) }
 }

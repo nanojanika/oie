@@ -8,10 +8,7 @@ import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_CHILD
 import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_DEPENDENT
-import ee.nano.notification.ReminderSyncManager
 import ee.nano.util.DateUtils
-
-import android.app.Application
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -32,7 +29,6 @@ class SyncViewModel(
     private val profileStore: UserProfileStore,
     private val dao:          DiaryDao,
     private val contextRepo:  ISelectedContextRepository,
-    private val application:  Application,
     val syncService:          SyncService
 ) : ViewModel() {
 
@@ -834,15 +830,7 @@ class SyncViewModel(
             (first[date].orEmpty() + second[date].orEmpty()).distinct()
         }
 
-    private val reminderSyncManager = ReminderSyncManager(
-        context = application,
-        syncViewModel = this,
-        scope = viewModelScope
-    )
-
     init {
-        reminderSyncManager.start()
-
         viewModelScope.launch {
             contextRepo.selectedContext.collect { 
                 if (_selectedContext.value != it) {

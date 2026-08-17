@@ -356,12 +356,14 @@ object MedicationReminderScheduler {
         val records = dao.getAllMedicationsUnfilteredOnce().associateBy { it.id }
         val enabledEntries = entries.filter { it.reminderEnabled }
 
+        Log.d(TAG, "Boot/Update: found ${entries.size} entries total, ${enabledEntries.size} with reminders")
+
         enabledEntries.forEach { entry ->
             val name = records[entry.medicationId]?.name ?: ""
             val personName = profileStore.getPersonName(entry.targetUid)
             scheduleReminder(appContext, entry, name, personName)
         }
-        Log.d(TAG, "Re-scheduled ${enabledEntries.size} reminders")
+        Log.i(TAG, "Re-scheduled ${enabledEntries.size} reminders after Room lookup")
     }
 
     private const val SCHEDULE_BUFFER_MS = 60_000L
