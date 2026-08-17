@@ -49,6 +49,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextOverflow
 
+private const val MIN_EXPOSURE_DAYS = 1
+
 @Composable
 fun MedicationComparisonOverview(
     uiState: EffectivenessTimelineUiState,
@@ -60,7 +62,6 @@ fun MedicationComparisonOverview(
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
-    var showThresholdDialog by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -116,17 +117,18 @@ fun MedicationComparisonOverview(
                 if (uiState.analysis.timeline.isEmpty()) {
                     EmptyState(lang)
                 } else {
-                    val (comparable, insufficient) = uiState.analysis.oieComparisons.partition {
-                        it.evidence is ComparisonEvidence.Comparable
+                    val allComparisons = uiState.analysis.oieComparisons.filter { comparison ->
+                        val evidence = comparison.evidence
+                        evidence.medicationStats.denominator > 0 || evidence.nonMedicationStats.denominator > 0
                     }
 
-                    if (comparable.isNotEmpty()) {
+                    if (allComparisons.isNotEmpty()) {
                         LazyRow(
                             modifier = Modifier.fillMaxWidth(),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            items(comparable) { comparison ->
+                            items(allComparisons) { comparison ->
                                 OieComparisonCard(
                                     comparison = comparison,
                                     selectedEvidence = selectedEvidence,
@@ -135,13 +137,6 @@ fun MedicationComparisonOverview(
                                 )
                             }
                         }
-                    }
-
-                    if (insufficient.isNotEmpty()) {
-                        ConsolidatedInsufficientCard(
-                            insufficient = insufficient,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                        )
                     }
 
                     if (uiState.analysis.oieComparisons.isNotEmpty()) {
@@ -160,10 +155,6 @@ fun MedicationComparisonOverview(
         }
         
         Spacer(modifier = Modifier.height(8.dp))
-
-        if (showThresholdDialog) {
-            ThresholdInfoDialog(onDismiss = { showThresholdDialog = false })
-        }
     }
 }
 
@@ -265,51 +256,6 @@ private fun LegendItem(
 }
 
 @Composable
-fun ThresholdInfoDialog(onDismiss: () -> Unit) {
-    val lang = LocalAppLanguage.current
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = true)
-    ) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-                .semantics {
-                    contentDescription = AppStrings.get("analysis.effectiveness.threshold_dialog.title", lang)
-                },
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(
-                modifier = Modifier
-                    .padding(24.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(
-                    text = AppStrings.get("analysis.effectiveness.threshold_dialog.title", lang),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = AppStrings.get("analysis.effectiveness.threshold_dialog.body", lang),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(24.dp))
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.End)
-                ) {
-                    Text(AppStrings.get("action.ok", lang))
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun EmptyState(lang: AppLanguage) {
     Column(
         modifier = Modifier
@@ -403,9 +349,6 @@ fun OieComparisonCard(
                 Spacer(modifier = Modifier.height(16.dp))
                 DetailedComparisonSection(evidence = comparison.evidence)
             }
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            ResultArea(evidence = comparison.evidence)
         }
     }
 }
@@ -583,19 +526,22 @@ private fun DetailedComparisonSection(evidence: ComparisonEvidence.Comparable) {
         
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
             val medDayLabel = AppStrings.get("analysis.day_count", lang).replace("{count}", medStats.denominator.toString())
             val nonMedDayLabel = AppStrings.get("analysis.day_count", lang).replace("{count}", nonMedStats.denominator.toString())
             
+            Spacer(modifier = Modifier.size(24.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.weight(0.5f))
+            
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "💊 " + AppStrings.get("analysis.effectiveness.medication_day", lang) + " ($medDayLabel)",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                modifier = Modifier.width(90.dp),
+                modifier = Modifier.weight(0.25f),
                 textAlign = TextAlign.Center,
-                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -603,9 +549,8 @@ private fun DetailedComparisonSection(evidence: ComparisonEvidence.Comparable) {
                 text = "🧪 " + AppStrings.get("analysis.effectiveness.non_medication_day", lang) + " ($nonMedDayLabel)",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                modifier = Modifier.width(90.dp),
+                modifier = Modifier.weight(0.25f),
                 textAlign = TextAlign.Center,
-                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -648,30 +593,28 @@ private fun ComparisonItemRow(
         Text(
             text = name,
             style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
+            modifier = Modifier.weight(0.5f),
             overflow = TextOverflow.Ellipsis
         )
         
-        Row(horizontalArrangement = Arrangement.End) {
-            Text(
-                text = medCount.toString(),
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.width(90.dp),
-                textAlign = TextAlign.Center,
-                color = if (medCount > nonMedCount) SeverityHigh else MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = nonMedCount.toString(),
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.width(90.dp),
-                textAlign = TextAlign.Center,
-                color = if (nonMedCount > medCount) SeverityHigh else MaterialTheme.colorScheme.onSurface
-            )
-        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = medCount.toString(),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(0.25f),
+            textAlign = TextAlign.Center,
+            color = if (medCount > nonMedCount) SeverityHigh else MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = nonMedCount.toString(),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(0.25f),
+            textAlign = TextAlign.Center,
+            color = if (nonMedCount > medCount) SeverityHigh else MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
@@ -683,100 +626,3 @@ private fun colorForAverage(overlapCount: Int, avg: Float): Color = when {
     avg <= 500f -> SeverityHigh
     else        -> SeverityVeryHigh
 }
-
-@Composable
-private fun ResultArea(evidence: ComparisonEvidence) {
-    val lang = LocalAppLanguage.current
-    when (evidence) {
-        is ComparisonEvidence.Comparable -> {
-        }
-        is ComparisonEvidence.Insufficient -> {
-            val medicationExposed = evidence.medicationStats.denominator
-            val nonMedicationExposed = evidence.nonMedicationStats.denominator
-            
-            val hasExposure = medicationExposed > 0 || nonMedicationExposed > 0
-            
-            Column(modifier = Modifier.fillMaxWidth()) {
-                val label = if (hasExposure) {
-                    AppStrings.get("analysis.effectiveness.insufficient_status", lang)
-                } else {
-                    AppStrings.get("analysis.effectiveness.no_exposure", lang)
-                }
-                
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ConsolidatedInsufficientCard(
-    insufficient: List<OieComparison>,
-    modifier: Modifier = Modifier
-) {
-    val lang = LocalAppLanguage.current
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-        )
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Info,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = AppStrings.get("analysis.effectiveness.insufficient_status", lang),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = AppStrings.get("analysis.effectiveness.threshold_dialog.body", lang),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                insufficient.forEach { comparison ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .background(
-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
-                                RoundedCornerShape(4.dp)
-                            )
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(text = comparison.indicator.icon, fontSize = 14.sp)
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = comparison.indicator.displayName(lang),
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private const val MIN_EXPOSURE_DAYS = 3

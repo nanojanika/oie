@@ -107,7 +107,6 @@ class AppStringsTest {
     fun `medication comparison copy stays associative and localized`() {
         val keys = listOf(
             "analysis.effectiveness.title",
-            "analysis.effectiveness.threshold_dialog.body",
             "analysis.effectiveness.interpretation.association",
             "analysis.effectiveness.interpretation.disclaimer",
             "analysis.effectiveness.diff_direction",

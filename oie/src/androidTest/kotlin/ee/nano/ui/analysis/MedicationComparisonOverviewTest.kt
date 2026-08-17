@@ -100,36 +100,6 @@ class MedicationComparisonOverviewTest {
     }
 
     @Test
-    fun showsConsolidatedInsufficientCard() {
-        val analysis = EffectivenessAnalysis(
-            timeline = listOf(timelineDay),
-            oieComparisons = listOf(
-                OieComparison(
-                    indicator = OieIndicator.BIRCH,
-                    evidence = ComparisonEvidence.Insufficient(
-                        medicationStats = MedicationCohortStats(MedicationCohort.MEDICATION, 1, 2, 0.5f),
-                        nonMedicationStats = MedicationCohortStats(MedicationCohort.NON_MEDICATION, 0, 0, 0f)
-                    )
-                )
-            )
-        )
-
-        composeTestRule.setContent {
-            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
-                MedicationComparisonOverview(
-                    uiState = EffectivenessTimelineUiState.Success(analysis),
-                    onRetry = {}
-                )
-            }
-        }
-
-        composeTestRule.onNodeWithText("Võrdluseks pole veel piisavalt andmeid").assertIsDisplayed()
-        val explanation = AppStrings.get("analysis.effectiveness.threshold_dialog.body", AppLanguage.ET)
-        composeTestRule.onNodeWithText(explanation).assertIsDisplayed()
-        composeTestRule.onNodeWithText(OieIndicator.BIRCH.displayName(AppLanguage.ET)).assertIsDisplayed()
-    }
-
-    @Test
     fun selectionCanBeReplacedToggledAndCleared() {
         val medStats = MedicationCohortStats(
             MedicationCohort.MEDICATION,

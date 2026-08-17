@@ -946,10 +946,6 @@ object AppStrings {
             AppLanguage.ET to "Ravimita",
             AppLanguage.EN to "Without medication"
         ),
-        "analysis.effectiveness.insufficient_data" to mapOf(
-            AppLanguage.ET to "Andmeid on vähe",
-            AppLanguage.EN to "Insufficient data"
-        ),
         "analysis.effectiveness.no_exposure_days" to mapOf(
             AppLanguage.ET to "Mõõdetud kokkupuutepäevi pole",
             AppLanguage.EN to "No measured exposure days"
@@ -970,14 +966,6 @@ object AppStrings {
             AppLanguage.ET to "Sümptomite esinemise määr on sama",
             AppLanguage.EN to "Symptom overlap rate is the same"
         ),
-        "analysis.effectiveness.info_cd" to mapOf(
-            AppLanguage.ET to "Loe läve ja metoodika kohta",
-            AppLanguage.EN to "Read about threshold and methodology"
-        ),
-        "analysis.effectiveness.threshold_dialog.title" to mapOf(
-            AppLanguage.ET to "Võrdluse kriteeriumid",
-            AppLanguage.EN to "Comparison criteria"
-        ),
         "analysis.effectiveness.detailed_overview" to mapOf(
             AppLanguage.ET to "Detailne ülevaade",
             AppLanguage.EN to "Detailed overview"
@@ -985,10 +973,6 @@ object AppStrings {
         "analysis.symptoms" to mapOf(
             AppLanguage.ET to "Sümptomid",
             AppLanguage.EN to "Symptoms"
-        ),
-        "analysis.effectiveness.threshold_dialog.body" to mapOf(
-            AppLanguage.ET to "Võrdlust näitame siis, kui vähemalt ühes päevade rühmas (ravimiga või ravimita) on vähemalt 3 päeva, mil valitud õietolmu mõõdeti üle 0. Väiksema arvu päevade põhjal võib erinevus olla juhuslik, seetõttu kuvame seni ainult kogutud päevade arvu. Ülevaade näitab sinu märgitud andmete kattuvust ega tõesta põhjuslikku seost.",
-            AppLanguage.EN to "We show the comparison when at least one group (medication-day or non-medication-day) contains at least 3 days on which the selected oie was measured above 0. With fewer days, the difference may be due to chance, so until then we show only how many eligible days have been recorded. This overview shows overlap in your recorded data and does not prove causation."
         ),
         "analysis.effectiveness.interpretation.association" to mapOf(
             AppLanguage.ET to "märgitud sümptomite kattuvus õietolmuga kokkupuute päevadel",
@@ -1033,10 +1017,6 @@ object AppStrings {
         "analysis.effectiveness.count_format" to mapOf(
             AppLanguage.ET to "{numerator} / {denominator} (päeval sümptomid / kokkupuude)",
             AppLanguage.EN to "{numerator} / {denominator} (days with symptoms / exposure)"
-        ),
-        "analysis.effectiveness.insufficient_status" to mapOf(
-            AppLanguage.ET to "Võrdluseks pole veel piisavalt andmeid",
-            AppLanguage.EN to "Not enough data to compare yet"
         ),
         "analysis.effectiveness.no_exposure" to mapOf(
             AppLanguage.ET to "Mõõdetud kokkupuutepäevi pole",

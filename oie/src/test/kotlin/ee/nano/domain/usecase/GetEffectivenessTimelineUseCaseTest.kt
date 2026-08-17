@@ -303,11 +303,9 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
-    fun `marks insufficient data when below threshold`() = runBlocking {
+    fun `marks insufficient data when no exposure`() = runBlocking {
         val date = "2026-06-01"
-        coEvery { oieRepository.getOieData(any(), any()) } returns listOf(
-            OieMeasurement(measured = date, value = "10.0", station = 1, indicator = OieIndicator.BIRCH.id)
-        )
+        coEvery { oieRepository.getOieData(any(), any()) } returns emptyList()
         mockEvidence()
 
         val result = useCase(date, date, PersonTarget.Self)
@@ -348,7 +346,7 @@ class GetEffectivenessTimelineUseCaseTest {
         assertTrue(sorted[1].evidence is ComparisonEvidence.Comparable)
         
         assertEquals(OieIndicator.ALDER, sorted[2].indicator)
-        assertTrue(sorted[2].evidence is ComparisonEvidence.Insufficient)
+        assertTrue(sorted[2].evidence is ComparisonEvidence.Comparable)
         val alderExposed = sorted[2].evidence.medicationStats.denominator + sorted[2].evidence.nonMedicationStats.denominator
         assertTrue(alderExposed > 0)
         

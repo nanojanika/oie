@@ -256,6 +256,6 @@ class GetEffectivenessTimelineUseCase(
     }
 
     companion object {
-        private const val MIN_EXPOSURE_DAYS = 3
+        private const val MIN_EXPOSURE_DAYS = 1
     }
 }
