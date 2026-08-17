@@ -12,6 +12,7 @@ import ee.nano.data.remote.toMedicationTakenLog
 import ee.nano.data.remote.toQuickMark
 import ee.nano.data.remote.toDiaryEntryWithDetails
 import ee.nano.data.remote.getSafeTimestamp
+import ee.nano.notification.ReminderSyncManager
 import ee.nano.util.AppStrings
 import ee.nano.util.AppLanguage
 
@@ -186,8 +187,16 @@ class SyncService(
     private var pairingCodeListener: ListenerRegistration? = null
     private val ownRemoteListeners = mutableMapOf<String, ListenerRegistration>()
 
+    private val reminderSyncManager = ReminderSyncManager(
+        context = context,
+        syncService = this,
+        dao = dao,
+        scope = scope
+    )
+
     init {
         tryInit()
+        reminderSyncManager.start()
     }
 
     private fun tryInit() {
