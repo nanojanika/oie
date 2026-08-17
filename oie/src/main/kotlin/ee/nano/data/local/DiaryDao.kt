@@ -314,6 +314,9 @@ interface DiaryDao {
     @Query("SELECT * FROM medication_entries WHERE remote_id = :remoteId AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) LIMIT 1")
     suspend fun getMedicationEntryByRemoteIdAndTarget(remoteId: Long, targetUid: String?): MedicationEntry?
 
+    @Query("SELECT * FROM medication_entries WHERE (id = :id OR remote_id = :id) AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) LIMIT 1")
+    suspend fun getMedicationEntryByFlexibleId(id: Long, targetUid: String?): MedicationEntry?
+
     @Query("UPDATE medication_entries SET status = :status WHERE id = :id")
     suspend fun updateMedicationStatus(id: Long, status: MedicationStatus)
 

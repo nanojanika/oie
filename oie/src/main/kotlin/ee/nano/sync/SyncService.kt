@@ -1848,6 +1848,8 @@ class SyncService(
 
     fun clearLastError() { _lastError.value = null }
 
+    fun getOwnerNickname(): String? = profileStore.get().nickname
+
     companion object {
         private const val TAG = "SyncService"
     }
