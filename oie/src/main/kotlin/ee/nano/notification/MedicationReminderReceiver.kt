@@ -89,12 +89,10 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         today: String
     ): ReminderValidation = try {
         val dao = DiaryDatabase.getInstance(context).diaryDao()
-        val localEntry = if (payload.remoteId != null) {
-            dao.getMedicationEntryByRemoteIdAndTarget(payload.remoteId, payload.targetUid)
-        } else {
-            dao.getMedicationEntry(payload.entryId)
-                ?.takeIf { sameTarget(it.targetUid, payload.targetUid) }
-        }
+        val localEntry = dao.getMedicationEntryByFlexibleId(
+            payload.remoteId ?: payload.entryId,
+            payload.targetUid
+        )
         val taken = localEntry?.let {
             dao.getMedicationTakenLogForDate(it.id, today, payload.targetUid) != null
         } ?: false

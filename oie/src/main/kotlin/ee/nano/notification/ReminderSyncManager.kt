@@ -95,7 +95,7 @@ class ReminderSyncManager(
                 syncService.currentUid,
                 currentDay
             ) { entries, records, uid, _ ->
-                ReminderContext(MedicationSubjectKind.OWN, uid.orEmpty(), null, entries, records.associateBy { it.id }, null)
+                ReminderContext(MedicationSubjectKind.OWN, uid.orEmpty(), null, entries, records.associateBy { it.id }, syncService.getOwnerNickname())
             }.collect { syncReminders(it) }
         }
 
@@ -226,15 +226,17 @@ class ReminderSyncManager(
                     }
                 }
 
-                val existing = dao.getMedicationEntryByRemoteIdAndTarget(
+                val roomTargetUid = if (context.subjectKind == MedicationSubjectKind.OWN) null else context.subjectUid
+
+                val existing = dao.getMedicationEntryByFlexibleId(
                     remoteEntry.remoteId ?: remoteEntry.id,
-                    context.subjectUid
+                    roomTargetUid
                 )
 
                 val entryToSave = remoteEntry.copy(
                     id = existing?.id ?: 0L,
                     remoteId = remoteEntry.remoteId ?: remoteEntry.id,
-                    targetUid = context.subjectUid
+                    targetUid = roomTargetUid
                 )
 
                 if (existing == null) {
@@ -274,7 +276,7 @@ class ReminderSyncManager(
             null,
             syncService.remoteOwnMedicationEntries.value,
             syncService.remoteOwnMedicationRecords.value.associateBy { it.id },
-            null
+            syncService.getOwnerNickname()
         )
         val childNames = syncService.linkedChildren.value.associate { it.uid to it.nickname }
         val children = syncService.childrenMedicationEntries.value.map { (uid, entries) ->
