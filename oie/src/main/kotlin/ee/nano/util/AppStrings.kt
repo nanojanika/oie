@@ -79,10 +79,13 @@ object AppStrings {
         "forecast.freshness.validTo" to mapOf(AppLanguage.ET to "Kehtib kuni", AppLanguage.EN to "Valid to"),
         "forecast.freshness.expectedNextUpdate" to mapOf(AppLanguage.ET to "Järgmine uuendus", AppLanguage.EN to "Expected next update"),
         "forecast.freshness.state" to mapOf(AppLanguage.ET to "Värskus", AppLanguage.EN to "Freshness"),
-        "forecast.species_info.title" to mapOf(AppLanguage.ET to "Info liigi kohta", AppLanguage.EN to "Species info"),
+        "forecast.species_info.title" to mapOf(
+            AppLanguage.ET to "Prognoositavad liigid",
+            AppLanguage.EN to "Forecasted species"
+        ),
         "forecast.species_info.body" to mapOf(
-            AppLanguage.ET to "Open-Meteo prognoos kuvab hetkel peamisi piirkondlikke allergeene: lepp, kask, kõrrelised ja puju. Neid liike kuvatakse, kuna Open-Meteo mudelil on piisavalt andmeid nende prognoosimiseks. Kõiki mõõdetud liike ei prognoosita.",
-            AppLanguage.EN to "The Open-Meteo forecast currently displays primary regional allergens: alder, birch, grass, and mugwort. These are shown because the Open-Meteo model has sufficient data for their forecasts. Not all measured species have forecasts."
+            AppLanguage.ET to "Prognoos hõlmab liike: lepp, kask, kõrrelised ja puju. Mõõdetud liikidest puudub prognoosis Alternaria.",
+            AppLanguage.EN to "Forecast covers alder, birch, grass, and mugwort. Among measured species, Alternaria is not included."
         ),
 
         "timeline.error" to mapOf(AppLanguage.ET to "Viga andmete laadimisel", AppLanguage.EN to "Error loading data"),

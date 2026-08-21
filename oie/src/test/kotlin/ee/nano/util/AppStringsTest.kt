@@ -19,6 +19,26 @@ class AppStringsTest {
     }
 
     @Test
+    fun `forecast species info is concise in Estonian and English`() {
+        assertEquals(
+            "Prognoositavad liigid",
+            AppStrings.get("forecast.species_info.title", AppLanguage.ET)
+        )
+        assertEquals(
+            "Forecasted species",
+            AppStrings.get("forecast.species_info.title", AppLanguage.EN)
+        )
+        assertEquals(
+            "Prognoos hõlmab liike: lepp, kask, kõrrelised ja puju. Mõõdetud liikidest puudub prognoosis Alternaria.",
+            AppStrings.get("forecast.species_info.body", AppLanguage.ET)
+        )
+        assertEquals(
+            "Forecast covers alder, birch, grass, and mugwort. Among measured species, Alternaria is not included.",
+            AppStrings.get("forecast.species_info.body", AppLanguage.EN)
+        )
+    }
+
+    @Test
     fun `forecast source latest measured text is exact in Estonian and English`() {
         assertEquals(
             "Prognoosi arvutamiseks kasutatud viimased mõõdetud andmed:",
