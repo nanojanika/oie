@@ -2,7 +2,9 @@ package ee.nano.domain.analysis
 
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.SymptomRecord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -214,11 +216,176 @@ class CorrelationAnalyzerTest {
         assertEquals("Grass should have 0 overlap days for a value of 0", 0, grass.overlapCount)
     }
 
-    private fun measured(dateTime: String, value: String, indicatorId: Int): OieMeasurement =
+    @Test
+    fun `wellbeing oie values average positive daily maxima only`() {
+        val result = analyze(
+            entries = emptyList(),
+            symptomMarks = listOf("2026-06-01", "2026-06-02", "2026-06-03"),
+            oieMeasurements = listOf(
+                measured("2026-06-01T08:00:00Z", "12", OieIndicator.GRASS.id),
+                measured("2026-06-01T12:00:00Z", "18", OieIndicator.GRASS.id),
+                measured("2026-06-02T08:00:00Z", "6", OieIndicator.GRASS.id),
+                measured("2026-06-03T08:00:00Z", "0", OieIndicator.GRASS.id),
+                measured("2026-06-01T08:00:00Z", "0", OieIndicator.BIRCH.id),
+                measured("2026-06-02T08:00:00Z", "-4", OieIndicator.BIRCH.id)
+            )
+        )
+
+        assertEquals(
+            listOf(OieValueSummary(OieIndicator.GRASS, 12f)),
+            result.wellbeingOieValues
+        )
+    }
+
+    @Test
+    fun `each recorded allergy symptom uses only its own entry dates`() {
+        val sneezing = symptom(1, "Aevastamine")
+        val cough = symptom(2, "Köha")
+        val entries = listOf(
+            DiaryEntry(id = 11, date = "2026-06-01"),
+            DiaryEntry(id = 12, date = "2026-06-02"),
+            DiaryEntry(id = 13, date = "2026-06-02")
+        )
+
+        val result = analyze(
+            entries = entries,
+            symptoms = listOf(cough, sneezing),
+            allDiarySymptoms = listOf(
+                DiarySymptom(diaryEntryId = 11, symptomId = sneezing.id),
+                DiarySymptom(diaryEntryId = 12, symptomId = cough.id),
+                DiarySymptom(diaryEntryId = 13, symptomId = sneezing.id)
+            ),
+            oieMeasurements = listOf(
+                measured("2026-06-01T10:00:00Z", "10", OieIndicator.BIRCH.id),
+                measured("2026-06-02T10:00:00Z", "30", OieIndicator.BIRCH.id),
+                measured("2026-06-02T10:00:00Z", "8", OieIndicator.GRASS.id)
+            )
+        )
+
+        assertEquals(listOf(sneezing, cough), result.allergySymptomOieValues.map { it.symptom })
+        assertEquals(
+            listOf(
+                OieValueSummary(OieIndicator.BIRCH, 20f),
+                OieValueSummary(OieIndicator.GRASS, 8f)
+            ),
+            result.allergySymptomOieValues[0].oieValues
+        )
+        assertEquals(
+            listOf(
+                OieValueSummary(OieIndicator.BIRCH, 30f),
+                OieValueSummary(OieIndicator.GRASS, 8f)
+            ),
+            result.allergySymptomOieValues[1].oieValues
+        )
+    }
+
+    @Test
+    fun `recorded symptom remains present when it has no qualifying oie value`() {
+        val cough = symptom(1, "Köha")
+        val result = analyze(
+            entries = listOf(DiaryEntry(id = 11, date = "2026-06-01")),
+            symptoms = listOf(cough),
+            allDiarySymptoms = listOf(DiarySymptom(diaryEntryId = 11, symptomId = cough.id)),
+            oieMeasurements = listOf(
+                measured("2026-06-01T10:00:00Z", "0", OieIndicator.BIRCH.id)
+            )
+        )
+
+        assertEquals(1, result.allergySymptomOieValues.size)
+        assertEquals(cough, result.allergySymptomOieValues.single().symptom)
+        assertTrue(result.allergySymptomOieValues.single().oieValues.isEmpty())
+    }
+
+    @Test
+    fun `recorded symptom without a catalog record uses a stable fallback section`() {
+        val result = analyze(
+            entries = listOf(DiaryEntry(id = 11, date = "2026-06-01")),
+            symptoms = emptyList(),
+            allDiarySymptoms = listOf(DiarySymptom(diaryEntryId = 11, symptomId = 404)),
+            oieMeasurements = listOf(
+                measured("2026-06-01T10:00:00Z", "9", OieIndicator.BIRCH.id)
+            )
+        )
+
+        val summary = result.allergySymptomOieValues.single()
+        assertEquals(404L, summary.symptom.id)
+        assertEquals("Märgitud sümptom", summary.symptom.nameEt)
+        assertEquals("🤧", summary.symptom.icon)
+        assertEquals(listOf(OieValueSummary(OieIndicator.BIRCH, 9f)), summary.oieValues)
+    }
+
+    @Test
+    fun `unknown malformed and non-finite oie values are excluded from symptom summaries`() {
+        val symptom = symptom(1, "Nohu")
+        val result = analyze(
+            entries = listOf(DiaryEntry(id = 11, date = "2026-06-01")),
+            symptoms = listOf(symptom),
+            allDiarySymptoms = listOf(DiarySymptom(diaryEntryId = 11, symptomId = symptom.id)),
+            oieMeasurements = listOf(
+                measured("2026-06-01T08:00:00Z", "not-a-number", OieIndicator.BIRCH.id),
+                measured("2026-06-01T09:00:00Z", "NaN", OieIndicator.GRASS.id),
+                measured("2026-06-01T10:00:00Z", "Infinity", OieIndicator.ALDER.id),
+                measured("2026-06-01T11:00:00Z", "55", 999),
+                measured("2026-06-01T11:30:00Z", "99", OieIndicator.GRASS.id, isForecast = true),
+                measured("2026-06-01T12:00:00Z", "7", OieIndicator.MUGWORT.id)
+            )
+        )
+
+        assertEquals(
+            listOf(OieValueSummary(OieIndicator.MUGWORT, 7f)),
+            result.allergySymptomOieValues.single().oieValues
+        )
+    }
+
+    @Test
+    fun `summary oie values follow taxonomy order regardless of measurement order`() {
+        val symptom = symptom(1, "Nohu")
+        val result = analyze(
+            entries = listOf(DiaryEntry(id = 11, date = "2026-06-01")),
+            symptoms = listOf(symptom),
+            allDiarySymptoms = listOf(DiarySymptom(diaryEntryId = 11, symptomId = symptom.id)),
+            oieMeasurements = listOf(
+                measured("2026-06-01T10:00:00Z", "4", OieIndicator.HAZEL.id),
+                measured("2026-06-01T10:00:00Z", "2", OieIndicator.ALTERNARIA.id),
+                measured("2026-06-01T10:00:00Z", "3", OieIndicator.BIRCH.id)
+            )
+        )
+
+        assertEquals(
+            listOf(OieIndicator.ALTERNARIA, OieIndicator.BIRCH, OieIndicator.HAZEL),
+            result.allergySymptomOieValues.single().oieValues.map { it.indicator }
+        )
+    }
+
+    private fun analyze(
+        entries: List<DiaryEntry>,
+        symptomMarks: List<String> = emptyList(),
+        allDiarySymptoms: List<DiarySymptom> = emptyList(),
+        symptoms: List<SymptomRecord> = emptyList(),
+        oieMeasurements: List<OieMeasurement>
+    ): CorrelationResult = CorrelationAnalyzer.analyze(
+        entries = entries,
+        symptomMarks = symptomMarks,
+        allDiarySymptoms = allDiarySymptoms,
+        symptoms = symptoms,
+        allergens = emptyList(),
+        oieMeasurements = oieMeasurements
+    )
+
+    private fun symptom(id: Long, name: String) =
+        SymptomRecord(id = id, nameEt = name, icon = "")
+
+    private fun measured(
+        dateTime: String,
+        value: String,
+        indicatorId: Int,
+        isForecast: Boolean = false
+    ): OieMeasurement =
         OieMeasurement(
             measured = dateTime,
             value = value,
             station = 23,
-            indicator = indicatorId
+            indicator = indicatorId,
+            isForecast = isForecast
         )
 }

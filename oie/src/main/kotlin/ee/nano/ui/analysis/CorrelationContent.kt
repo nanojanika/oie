@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.analysis.CorrelationResult
@@ -174,27 +173,10 @@ internal fun CorrelationResultCard(
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                        Text(
-                            text = AppStrings.get("analysis.oie_impact", lang),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                        SymptomOieValueSections(
+                            wellbeingOieValues = result.wellbeingOieValues,
+                            allergySymptomOieValues = result.allergySymptomOieValues
                         )
-
-                        result.allergyImpacts.forEach { correlation ->
-                            OieSymptomRow(correlation)
-                        }
-
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                        Text(
-                            text = AppStrings.get("analysis.wellbeing_impact", lang),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        result.wellbeingCorrelations.forEach { correlation ->
-                            IndicatorCorrelationRow(correlation)
-                        }
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
@@ -350,116 +332,6 @@ private fun DominantTriggerHeader(result: CorrelationResult) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun OieSymptomRow(correlation: ee.nano.domain.analysis.IndicatorCorrelation) {
-    val lang = LocalAppLanguage.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = correlation.indicator?.icon ?: "❓",
-                    fontSize = 20.sp
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = correlation.indicator?.displayName(lang) ?: "Unknown",
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(Modifier.width(8.dp))
-
-            Text(
-                text = correlation.overlapCount.toString(),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = colorForAverage(correlation.overlapCount, correlation.symptomDayAvg)
-            )
-        }
-
-        if (correlation.symptomFrequencies.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                correlation.symptomFrequencies.forEach { (symptom, count) ->
-                    Row(
-                        modifier = Modifier
-                            .background(
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = symptom.icon,
-                            fontSize = 16.sp
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = "x$count",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun IndicatorCorrelationRow(correlation: ee.nano.domain.analysis.IndicatorCorrelation) {
-    val lang = LocalAppLanguage.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = correlation.indicator?.icon ?: "❓",
-                fontSize = 20.sp
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = correlation.indicator?.displayName(lang) ?: "Unknown",
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = correlation.overlapCount.toString(),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = colorForAverage(correlation.overlapCount, correlation.symptomDayAvg)
-        )
-    }
-}
-
 @Composable
 private fun colorForAverage(overlapCount: Int, avg: Float): Color = when {
     overlapCount == 0 -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -496,6 +368,7 @@ private fun ColorLegend() {
             LegendItem(ee.nano.ui.theme.SeverityLow, AppStrings.get("analysis.color_legend.low", lang))
             LegendItem(ee.nano.ui.theme.SeverityModerate, AppStrings.get("analysis.color_legend.mod", lang))
             LegendItem(ee.nano.ui.theme.SeverityHigh, AppStrings.get("analysis.color_legend.high", lang))
+            LegendItem(ee.nano.ui.theme.SeverityVeryHigh, AppStrings.get("analysis.color_legend.very_high", lang))
         }
     }
 }

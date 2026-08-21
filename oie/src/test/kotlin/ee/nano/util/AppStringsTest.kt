@@ -124,6 +124,28 @@ class AppStringsTest {
     }
 
     @Test
+    fun `per symptom oie value copy is localized`() {
+        val keys = listOf(
+            "analysis.symptom_oie.no_positive_values",
+            "analysis.symptom_oie.accessibility",
+            "analysis.color_legend.very_high"
+        )
+
+        keys.forEach { key ->
+            assertNotEquals(key, AppStrings.get(key, AppLanguage.ET))
+            assertNotEquals(key, AppStrings.get(key, AppLanguage.EN))
+        }
+        assertEquals(
+            "Positiivseid mõõdetud õietolmuväärtusi pole",
+            AppStrings.get("analysis.symptom_oie.no_positive_values", AppLanguage.ET)
+        )
+        assertEquals(
+            "No positive measured oie values",
+            AppStrings.get("analysis.symptom_oie.no_positive_values", AppLanguage.EN)
+        )
+    }
+
+    @Test
     fun `medication comparison copy stays associative and localized`() {
         val keys = listOf(
             "analysis.effectiveness.title",
