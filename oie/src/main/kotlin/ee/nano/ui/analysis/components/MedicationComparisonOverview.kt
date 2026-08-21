@@ -29,7 +29,6 @@ import androidx.compose.ui.window.DialogProperties
 import ee.nano.util.AppLanguage
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.OieIndicator
-import ee.nano.ui.analysis.ComparisonEvidenceType
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.util.AppStrings
@@ -55,10 +54,7 @@ private const val MIN_EXPOSURE_DAYS = 1
 fun MedicationComparisonOverview(
     uiState: EffectivenessTimelineUiState,
     selectedEvidence: SelectedComparisonEvidence? = null,
-    selectedFilter: ComparisonEvidenceType? = null,
     onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit = { _, _ -> },
-    onSelectEvidenceType: (ComparisonEvidenceType) -> Unit = {},
-    onClearFilter: () -> Unit = {},
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -76,17 +72,6 @@ fun MedicationComparisonOverview(
             )
         }
 
-        if (uiState is EffectivenessTimelineUiState.Success && uiState.analysis.oieComparisons.any {
-            it.evidence.medicationStats.denominator > 0 || it.evidence.nonMedicationStats.denominator > 0
-        }) {
-            EvidenceSelectionLegend(
-                selectedType = selectedFilter,
-                onSelectType = onSelectEvidenceType,
-                onClear = onClearFilter,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-            )
-        }
-        
         when (uiState) {
             is EffectivenessTimelineUiState.Loading -> {
                 Box(
@@ -158,105 +143,6 @@ fun MedicationComparisonOverview(
         }
         
         Spacer(modifier = Modifier.height(8.dp))
-    }
-}
-
-@Composable
-private fun EvidenceSelectionLegend(
-    selectedType: ComparisonEvidenceType?,
-    onSelectType: (ComparisonEvidenceType) -> Unit,
-    onClear: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val lang = LocalAppLanguage.current
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-        shape = RoundedCornerShape(8.dp)
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = AppStrings.get("analysis.effectiveness.legend.title", lang),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                if (selectedType != null) {
-                    TextButton(
-                        onClick = onClear,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier
-                            .heightIn(min = 32.dp)
-                            .semantics {
-                                role = Role.Button
-                            }
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = AppStrings.get("analysis.effectiveness.action.clear", lang),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            LegendItem(
-                isSelected = selectedType == ComparisonEvidenceType.SYMPTOM_OVERLAP,
-                label = AppStrings.get("analysis.effectiveness.legend.overlap", lang),
-                onClick = { onSelectType(ComparisonEvidenceType.SYMPTOM_OVERLAP) }
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            LegendItem(
-                isSelected = selectedType == ComparisonEvidenceType.EXPOSURE_ONLY,
-                label = AppStrings.get("analysis.effectiveness.legend.exposure", lang),
-                onClick = { onSelectType(ComparisonEvidenceType.EXPOSURE_ONLY) }
-            )
-        }
-    }
-}
-
-@Composable
-private fun LegendItem(
-    isSelected: Boolean,
-    label: String,
-    onClick: () -> Unit
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(4.dp))
-            .clickable { onClick() }
-            .padding(vertical = 4.dp)
-            .semantics(mergeDescendants = true) {
-                role = Role.RadioButton
-                selected = isSelected
-            }
-    ) {
-        Box(
-            modifier = Modifier
-                .size(16.dp)
-                .then(
-                    if (isSelected) {
-                        Modifier.background(MaterialTheme.colorScheme.primary, CircleShape)
-                    } else {
-                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                    }
-                )
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-        )
     }
 }
 
@@ -482,13 +368,31 @@ private fun CohortRow(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = stats.symptomCount.toString(),
+                                text = "${stats.symptomCount} ${AppStrings.get("analysis.effectiveness.all_symptoms", lang)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = colorForAverage(stats.symptomCount, stats.oieAvg)
                             )
                         }
                     }
+                }
+
+                Row(
+                    modifier = Modifier.padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = AppStrings.get("analysis.effectiveness.action.view_details", lang),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
+                    Text(
+                        text = "↓",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         } else {
@@ -566,6 +470,12 @@ private fun DetailedComparisonSection(evidence: ComparisonEvidence.Comparable) {
                 name = AppStrings.get("oie.wellbeing_default", lang),
                 medCount = medStats.wellbeingCount,
                 nonMedCount = nonMedStats.wellbeingCount
+            )
+            
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 4.dp, horizontal = 12.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                thickness = 0.5.dp
             )
         }
         

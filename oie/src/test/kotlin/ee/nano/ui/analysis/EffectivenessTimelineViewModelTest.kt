@@ -173,60 +173,6 @@ class EffectivenessTimelineViewModelTest {
     }
 
     @Test
-    fun `updating evidence type filter does not reload data`() = runTest {
-        val stats = MedicationCohortStats(
-            MedicationCohort.MEDICATION,
-            1,
-            1,
-            1f,
-            setOf("2026-06-01"),
-            setOf("2026-06-01")
-        )
-        val analysis = EffectivenessAnalysis(
-            emptyList(),
-            listOf(OieComparison(OieIndicator.BIRCH, ComparisonEvidence.Insufficient(stats, stats.copy(cohort = MedicationCohort.NON_MEDICATION))))
-        )
-        coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(analysis)
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
-        advanceUntilIdle()
-
-        viewModel.selectEvidenceType(ComparisonEvidenceType.SYMPTOM_OVERLAP)
-        assertEquals(ComparisonEvidenceType.SYMPTOM_OVERLAP, viewModel.selectedFilter.value)
-
-        viewModel.selectEvidenceType(ComparisonEvidenceType.EXPOSURE_ONLY)
-        assertEquals(ComparisonEvidenceType.EXPOSURE_ONLY, viewModel.selectedFilter.value)
-        
-        coVerify(exactly = 1) { useCase(any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `selected filter persists across cohort changes`() = runTest {
-        val statsBirch = MedicationCohortStats(
-            MedicationCohort.MEDICATION, 1, 1, 1f, setOf("2026-06-01"), setOf("2026-06-01")
-        )
-        val statsGrass = MedicationCohortStats(
-            MedicationCohort.MEDICATION, 1, 1, 1f, setOf("2026-06-02"), setOf("2026-06-02")
-        )
-        val analysis = EffectivenessAnalysis(
-            emptyList(),
-            listOf(
-                OieComparison(OieIndicator.BIRCH, ComparisonEvidence.Insufficient(statsBirch, statsBirch.copy(cohort = MedicationCohort.NON_MEDICATION))),
-                OieComparison(OieIndicator.GRASS, ComparisonEvidence.Insufficient(statsGrass, statsGrass.copy(cohort = MedicationCohort.NON_MEDICATION)))
-            )
-        )
-        coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(analysis)
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
-        advanceUntilIdle()
-
-        viewModel.selectEvidenceType(ComparisonEvidenceType.EXPOSURE_ONLY)
-        viewModel.selectEvidence(OieIndicator.BIRCH, MedicationCohort.MEDICATION)
-        assertEquals(ComparisonEvidenceType.EXPOSURE_ONLY, viewModel.selectedEvidence.value?.filter)
-
-        viewModel.selectEvidence(OieIndicator.GRASS, MedicationCohort.MEDICATION)
-        assertEquals(ComparisonEvidenceType.EXPOSURE_ONLY, viewModel.selectedEvidence.value?.filter)
-    }
-
-    @Test
     fun `clears comparison evidence before loading a changed context`() = runTest {
         val stats = MedicationCohortStats(
             MedicationCohort.MEDICATION,

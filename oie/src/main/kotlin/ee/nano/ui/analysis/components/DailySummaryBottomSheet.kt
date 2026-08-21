@@ -24,8 +24,9 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.oie.SeverityBadge
 import ee.nano.domain.model.MedicationCohort
-import ee.nano.ui.analysis.ComparisonEvidenceType
 import ee.nano.ui.analysis.SelectedComparisonEvidence
+import ee.nano.ui.analysis.isExposed
+import ee.nano.ui.analysis.isOverlap
 import ee.nano.ui.common.LanguageSwitcher
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -127,14 +128,20 @@ private fun DailySummaryContent(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-        selectedEvidence?.contributionType(dayData.date)?.let { contributionType ->
-            SelectedOieEvidenceRow(
-                selectedEvidence = selectedEvidence,
-                contributionType = contributionType,
-                measurement = dayData.oieMeasurements[selectedEvidence.indicator],
-                lang = lang
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        selectedEvidence?.let { evidence ->
+            val isOverlap = evidence.isOverlap(dayData.date)
+            val isExposed = evidence.isExposed(dayData.date)
+            
+            if (isOverlap || isExposed) {
+                SelectedOieEvidenceRow(
+                    selectedEvidence = evidence,
+                    isOverlap = isOverlap,
+                    isExposed = isExposed,
+                    measurement = dayData.oieMeasurements[evidence.indicator],
+                    lang = lang
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            }
         }
 
         if (dayData.enesetunne) {
@@ -201,7 +208,8 @@ private fun DailySummaryContent(
 @Composable
 private fun SelectedOieEvidenceRow(
     selectedEvidence: SelectedComparisonEvidence,
-    contributionType: ComparisonEvidenceType,
+    isOverlap: Boolean,
+    isExposed: Boolean,
     measurement: Float?,
     lang: AppLanguage
 ) {
@@ -213,14 +221,20 @@ private fun SelectedOieEvidenceRow(
         },
         lang
     )
-    val contribution = AppStrings.get(
-        if (contributionType == ComparisonEvidenceType.SYMPTOM_OVERLAP) {
-            "analysis.effectiveness.evidence.symptom_overlap"
-        } else {
-            "analysis.effectiveness.evidence.exposure_only"
-        },
-        lang
-    )
+    val contribution = buildString {
+        val overlapText = AppStrings.get("analysis.effectiveness.evidence.symptom_overlap", lang)
+        val exposureText = AppStrings.get("analysis.effectiveness.evidence.exposure_only", lang)
+
+        if (isOverlap) {
+            append(overlapText)
+        }
+        if (isOverlap && isExposed) {
+            append(", ")
+        }
+        if (isExposed) {
+            append(exposureText)
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = AppStrings.get("analysis.effectiveness.selected_oie", lang),

@@ -7,17 +7,9 @@ data class SelectedComparisonEvidence(
     val indicator: OieIndicator,
     val cohort: MedicationCohort,
     val exposedDates: Set<String>,
-    val overlapDates: Set<String>,
-    val filter: ComparisonEvidenceType? = null
-) {
-    fun contributionType(date: String): ComparisonEvidenceType? = when (date) {
-        in overlapDates -> if (filter == ComparisonEvidenceType.SYMPTOM_OVERLAP) ComparisonEvidenceType.SYMPTOM_OVERLAP else null
-        in exposedDates -> if (filter == ComparisonEvidenceType.EXPOSURE_ONLY && date !in overlapDates) ComparisonEvidenceType.EXPOSURE_ONLY else null
-        else -> null
-    }
-}
+    val overlapDates: Set<String>
+)
 
-enum class ComparisonEvidenceType {
-    SYMPTOM_OVERLAP,
-    EXPOSURE_ONLY
-}
+fun SelectedComparisonEvidence.isOverlap(date: String) = date in overlapDates
+fun SelectedComparisonEvidence.isExposed(date: String) = date in exposedDates
+

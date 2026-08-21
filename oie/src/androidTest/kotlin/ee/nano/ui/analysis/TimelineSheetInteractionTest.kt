@@ -46,8 +46,7 @@ class TimelineSheetInteractionTest {
             indicator = OieIndicator.GRASS,
             cohort = MedicationCohort.MEDICATION,
             exposedDates = setOf(day.date),
-            overlapDates = setOf(day.date),
-            filter = ComparisonEvidenceType.SYMPTOM_OVERLAP
+            overlapDates = setOf(day.date)
         )
 
         composeTestRule.setContent {
@@ -70,10 +69,10 @@ class TimelineSheetInteractionTest {
             }
         }
 
-        val expectedDesc = "2026-08-10: Õietolm: Kask (Kõrge), Sümptomid märgitud, Ravim võetud. Kõrrelised, Ravimiga, sümptomitega kokkupuude"
+        val expectedDesc = "2026-08-10: Õietolm: Kask (Kõrge), Sümptomid märgitud, Ravim võetud. Kõrrelised, Ravimiga, sümptomitega kokkupuude, kokkupuude ilma sümptomiteta"
         composeTestRule.onNodeWithContentDescription(expectedDesc).assertIsSelected().performClick()
 
         composeTestRule.onNodeWithText("Valitud õietolmu tõend").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Kõrrelised · 5 tk/m³ · Ravimiga · sümptomitega kokkupuude").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Kõrrelised · 5 tk/m³ · Ravimiga · sümptomitega kokkupuude, kokkupuude ilma sümptomiteta").assertIsDisplayed()
     }
 }

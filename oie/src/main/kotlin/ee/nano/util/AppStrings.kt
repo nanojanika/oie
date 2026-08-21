@@ -953,6 +953,14 @@ object AppStrings {
             AppLanguage.ET to "Ravimita",
             AppLanguage.EN to "Without medication"
         ),
+        "analysis.effectiveness.action.view_details" to mapOf(
+            AppLanguage.ET to "Vaata detaile",
+            AppLanguage.EN to "View details"
+        ),
+        "analysis.effectiveness.all_symptoms" to mapOf(
+            AppLanguage.ET to "(kõik sümptomid)",
+            AppLanguage.EN to "(all symptoms)"
+        ),
         "analysis.effectiveness.no_exposure_days" to mapOf(
             AppLanguage.ET to "Mõõdetud kokkupuutepäevi pole",
             AppLanguage.EN to "No measured exposure days"
