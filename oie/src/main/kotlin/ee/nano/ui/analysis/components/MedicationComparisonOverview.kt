@@ -55,9 +55,10 @@ private const val MIN_EXPOSURE_DAYS = 1
 fun MedicationComparisonOverview(
     uiState: EffectivenessTimelineUiState,
     selectedEvidence: SelectedComparisonEvidence? = null,
+    selectedFilter: ComparisonEvidenceType? = null,
     onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit = { _, _ -> },
     onSelectEvidenceType: (ComparisonEvidenceType) -> Unit = {},
-    onClearSelection: () -> Unit = {},
+    onClearFilter: () -> Unit = {},
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -75,11 +76,13 @@ fun MedicationComparisonOverview(
             )
         }
 
-        if (selectedEvidence != null) {
+        if (uiState is EffectivenessTimelineUiState.Success && uiState.analysis.oieComparisons.any {
+            it.evidence.medicationStats.denominator > 0 || it.evidence.nonMedicationStats.denominator > 0
+        }) {
             EvidenceSelectionLegend(
-                selectedType = selectedEvidence.filter,
+                selectedType = selectedFilter,
                 onSelectType = onSelectEvidenceType,
-                onClear = onClearSelection,
+                onClear = onClearFilter,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
         }
@@ -160,7 +163,7 @@ fun MedicationComparisonOverview(
 
 @Composable
 private fun EvidenceSelectionLegend(
-    selectedType: ComparisonEvidenceType,
+    selectedType: ComparisonEvidenceType?,
     onSelectType: (ComparisonEvidenceType) -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier
@@ -183,21 +186,23 @@ private fun EvidenceSelectionLegend(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
-                TextButton(
-                    onClick = onClear,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                    modifier = Modifier
-                        .heightIn(min = 32.dp)
-                        .semantics {
-                            role = Role.Button
-                        }
-                ) {
-                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = AppStrings.get("analysis.effectiveness.action.clear", lang),
-                        style = MaterialTheme.typography.labelMedium
-                    )
+                if (selectedType != null) {
+                    TextButton(
+                        onClick = onClear,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier
+                            .heightIn(min = 32.dp)
+                            .semantics {
+                                role = Role.Button
+                            }
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = AppStrings.get("analysis.effectiveness.action.clear", lang),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))

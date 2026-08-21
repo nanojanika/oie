@@ -34,6 +34,9 @@ class EffectivenessTimelineViewModel(
     private val _selectedEvidence = MutableStateFlow<SelectedComparisonEvidence?>(null)
     val selectedEvidence: StateFlow<SelectedComparisonEvidence?> = _selectedEvidence.asStateFlow()
 
+    private val _selectedFilter = MutableStateFlow<ComparisonEvidenceType?>(null)
+    val selectedFilter: StateFlow<ComparisonEvidenceType?> = _selectedFilter.asStateFlow()
+
     private var observationJob: Job? = null
 
     init {
@@ -49,6 +52,7 @@ class EffectivenessTimelineViewModel(
                 if (!range.isComplete) {
                     _selectedDay.value = null
                     _selectedEvidence.value = null
+                    _selectedFilter.value = null
                     _uiState.value = EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList()))
                     return@collectLatest
                 }
@@ -58,6 +62,7 @@ class EffectivenessTimelineViewModel(
                     .collectLatest {
                         _selectedDay.value = null
                         _selectedEvidence.value = null
+                        _selectedFilter.value = null
                         _uiState.value = EffectivenessTimelineUiState.Loading
 
                         val result = getEffectivenessTimelineUseCase(
@@ -103,16 +108,25 @@ class EffectivenessTimelineViewModel(
             cohort = cohort,
             exposedDates = stats.exposedDates.toSet(),
             overlapDates = stats.overlapDates.toSet(),
-            filter = ComparisonEvidenceType.SYMPTOM_OVERLAP
+            filter = _selectedFilter.value
         )
     }
 
     fun selectEvidenceType(type: ComparisonEvidenceType) {
+        val newFilter = if (_selectedFilter.value == type) null else type
+        _selectedFilter.value = newFilter
+        
         val current = _selectedEvidence.value ?: return
-        _selectedEvidence.value = current.copy(filter = type)
+        _selectedEvidence.value = current.copy(filter = newFilter)
     }
 
     fun clearEvidenceSelection() {
         _selectedEvidence.value = null
+    }
+
+    fun clearFilter() {
+        _selectedFilter.value = null
+        val current = _selectedEvidence.value ?: return
+        _selectedEvidence.value = current.copy(filter = null)
     }
 }
