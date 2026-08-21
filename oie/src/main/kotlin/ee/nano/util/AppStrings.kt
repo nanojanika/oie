@@ -43,8 +43,8 @@ object AppStrings {
             AppLanguage.EN to "The forecast is calculated using the last measured data."
         ),
         "forecast.source.latestMeasuredForModel" to mapOf(
-            AppLanguage.ET to "Prognoosi arvutamiseks kasutatud viimased mõõdetud andmed:",
-            AppLanguage.EN to "Last measured data used for forecast:"
+            AppLanguage.ET to "Viimased mõõdetud andmed:",
+            AppLanguage.EN to "Latest measured data:"
         ),
         "forecast.label.forecasted" to mapOf(AppLanguage.ET to "prognoositud", AppLanguage.EN to "forecast"),
         "forecast.retry" to mapOf(AppLanguage.ET to "Proovi prognoosi uuesti", AppLanguage.EN to "Retry forecast"),
@@ -84,8 +84,8 @@ object AppStrings {
             AppLanguage.EN to "Forecasted species"
         ),
         "forecast.species_info.body" to mapOf(
-            AppLanguage.ET to "Prognoos hõlmab liike: lepp, kask, kõrrelised ja puju. Mõõdetud liikidest puudub prognoosis Alternaria.",
-            AppLanguage.EN to "Forecast covers alder, birch, grass, and mugwort. Among measured species, Alternaria is not included."
+            AppLanguage.ET to "Prognoositavad liigid: lepp, kask, kõrrelised ja puju. Prognoos puudub liigil Alternaria.",
+            AppLanguage.EN to "Forecasted species: alder, birch, grass, and mugwort. Forecast not available for Alternaria."
         ),
 
         "timeline.error" to mapOf(AppLanguage.ET to "Viga andmete laadimisel", AppLanguage.EN to "Error loading data"),
@@ -142,8 +142,8 @@ object AppStrings {
             AppLanguage.EN to "Showing the only available forecast day from the current source. No separate day selection is needed."
         ),
         "forecast.trends.period_info" to mapOf(
-            AppLanguage.ET to "Kuvatakse perioodiks {start} - {end}.",
-            AppLanguage.EN to "Shown for period {start} - {end}."
+            AppLanguage.ET to "Prognoosi kuvatakse perioodiks {start} - {end}.",
+            AppLanguage.EN to "Forecast shown for period {start} - {end}."
         ),
         "forecast.trends.single_period_info" to mapOf(
             AppLanguage.ET to "Kuvatakse {date}.",
@@ -910,6 +910,10 @@ object AppStrings {
         "analysis.logic_desc" to mapOf(
             AppLanguage.ET to "Märgitud sümptomeid on võrreldud õietolmu tasemetega ning esile on toodud kattuvustega päevad. Kattuvused võivad viidata võimalikele seostele, kuid ei tõenda, et sümptomid olid põhjustatud õietolmust.",
             AppLanguage.EN to "Recorded symptoms have been compared with oie levels, and days where they overlap are highlighted. These overlaps may help to identify possible relationships, but they do not confirm that oie caused your symptoms."
+        ),
+        "analysis.missing_oie_data" to mapOf(
+            AppLanguage.ET to "Valitud perioodil puuduvad mõõdetud õietolmu andmed, mistõttu ei saa leida seoseid sümptomite ja õietolmu vahel.",
+            AppLanguage.EN to "Measured oie data is missing for the selected period, so associations between symptoms and oie cannot be identified."
         ),
 
         "analysis.overlaps.title" to mapOf(

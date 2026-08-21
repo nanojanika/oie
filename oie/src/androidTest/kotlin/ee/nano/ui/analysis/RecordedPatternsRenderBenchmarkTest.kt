@@ -113,7 +113,8 @@ class RecordedPatternsRenderBenchmarkTest {
                     totalEntries = 90,
                     totalSymptomDays = 45,
                     totalDays = 90,
-                    wellbeingCount = 30
+                    wellbeingCount = 30,
+                    isOieDataAvailable = true
                 )
                 val timeline = dates.mapIndexed { index, date ->
                     val indicator = OieIndicator.entries[index % OieIndicator.entries.size]

@@ -292,6 +292,6 @@ class EffectivenessPerformanceTest {
         const val MEASURED_RUNS = 10
         const val ACTIVATIONS_PER_RUN = 20
         const val MAX_RATIO = 1.15
-        const val BASELINE_SOURCE_SHA256 = "34454ed5858c1ba721422b5f18f137951ea8d982bfbc01fa595c5796ddeccf25"
+        const val BASELINE_SOURCE_SHA256 = "cf33ad07a4bf43394438daedaac40b02ceff03954d8bae5dc0d7fc30aa4f6e33"
     }
 }
