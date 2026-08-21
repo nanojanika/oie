@@ -39,6 +39,16 @@ data class IndicatorCorrelation(
     val symptomFrequencies: List<Pair<SymptomRecord, Int>> = emptyList()
 )
 
+data class OieValueSummary(
+    val indicator: OieIndicator,
+    val averageValue: Float
+)
+
+data class SymptomOieSummary(
+    val symptom: SymptomRecord,
+    val oieValues: List<OieValueSummary>
+)
+
 data class CorrelationResult(
     val wellbeingCorrelations: List<IndicatorCorrelation>,
     val allergyImpacts:        List<IndicatorCorrelation>,
@@ -54,7 +64,9 @@ data class CorrelationResult(
     val medicationPeriods:     List<MedicationPeriodDisplay> = emptyList(),
     val totalMedicationDays:   Int = 0,
     val wellbeingCount:        Int = 0,
-    val isOieDataAvailable: Boolean = true
+    val isOieDataAvailable: Boolean = true,
+    val wellbeingOieValues: List<OieValueSummary> = emptyList(),
+    val allergySymptomOieValues: List<SymptomOieSummary> = emptyList()
 )
 
 
@@ -100,6 +112,47 @@ object CorrelationAnalyzer {
             .mapValues { (_, readings) ->
                 readings.groupBy { it.indicator }
                     .mapValues { (_, r) -> r.maxOfOrNull { it.value.toFloatOrNull() ?: 0f } ?: 0f }
+            }
+
+        val positiveOieByDate: Map<String, Map<OieIndicator, Float>> = oieMeasurements
+            .mapNotNull { measurement ->
+                if (measurement.isForecast) return@mapNotNull null
+                val indicator = OieIndicator.fromId(measurement.indicator) ?: return@mapNotNull null
+                val value = measurement.value.toFloatOrNull()
+                    ?.takeIf { it.isFinite() && it > 0f }
+                    ?: return@mapNotNull null
+                Triple(measurement.measured.take(10), indicator, value)
+            }
+            .groupBy { it.first }
+            .mapValues { (_, dailyReadings) ->
+                dailyReadings.groupBy { it.second }
+                    .mapValues { (_, indicatorReadings) -> indicatorReadings.maxOf { it.third } }
+            }
+
+        fun oieValuesFor(dates: Set<String>): List<OieValueSummary> =
+            OieIndicator.entries.mapNotNull { indicator ->
+                val dailyMaxima = dates.mapNotNull { date -> positiveOieByDate[date]?.get(indicator) }
+                dailyMaxima.takeIf { it.isNotEmpty() }?.let { values ->
+                    OieValueSummary(indicator, values.average().toFloat())
+                }
+            }
+
+        val entryDatesById = entries.associate { it.id to it.date }
+        val symptomDates = allDiarySymptoms.mapNotNull { diarySymptom ->
+            val date = entryDatesById[diarySymptom.diaryEntryId] ?: return@mapNotNull null
+            val symptom = symptomMap[diarySymptom.symptomId] ?: SymptomRecord(
+                id = diarySymptom.symptomId,
+                nameEt = UNKNOWN_RECORDED_SYMPTOM_ET,
+                icon = "🤧"
+            )
+            symptom to date
+        }.groupBy({ it.first }, { it.second })
+
+        val wellbeingOieValues = oieValuesFor(wellbeingDates)
+        val allergySymptomOieValues = symptomDates.entries
+            .sortedWith(compareBy<Map.Entry<SymptomRecord, List<String>>> { it.key.nameEt }.thenBy { it.key.id })
+            .map { (symptom, dates) ->
+                SymptomOieSummary(symptom, oieValuesFor(dates.toSet()))
             }
 
         val allIndicatorIds = oieMeasurements.map { it.indicator }.toSet()
@@ -271,7 +324,9 @@ object CorrelationAnalyzer {
             medicationPeriods     = medicationPeriods,
             totalMedicationDays   = totalMedicationDays,
             wellbeingCount        = wellbeingDates.size,
-            isOieDataAvailable = oieMeasurements.isNotEmpty()
+            isOieDataAvailable = oieMeasurements.isNotEmpty(),
+            wellbeingOieValues = wellbeingOieValues,
+            allergySymptomOieValues = allergySymptomOieValues
         )
     }
 
@@ -294,4 +349,6 @@ object CorrelationAnalyzer {
         1 -> 100.0f
         else -> 20.0f
     }
+
+    private const val UNKNOWN_RECORDED_SYMPTOM_ET = "Märgitud sümptom"
 }

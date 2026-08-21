@@ -592,6 +592,14 @@ object AppStrings {
         "analysis.overlaps_tab" to mapOf(AppLanguage.ET to "Kattuvused", AppLanguage.EN to "Overlaps"),
         "analysis.oie_impact" to mapOf(AppLanguage.ET to "Sümptomid õietolmu päevadel", AppLanguage.EN to "Symptoms on oie days"),
         "analysis.wellbeing_impact" to mapOf(AppLanguage.ET to "Enesetunne õietolmu päevadel", AppLanguage.EN to "Well-being on oie days"),
+        "analysis.symptom_oie.no_positive_values" to mapOf(
+            AppLanguage.ET to "Positiivseid mõõdetud õietolmuväärtusi pole",
+            AppLanguage.EN to "No positive measured oie values"
+        ),
+        "analysis.symptom_oie.accessibility" to mapOf(
+            AppLanguage.ET to "{symptom}: {oie}, keskmine mõõdetud väärtus {value} {unit}",
+            AppLanguage.EN to "{symptom}: {oie}, average measured value {value} {unit}"
+        ),
         "analysis.dominant_trigger" to mapOf(AppLanguage.ET to "Peamine seos", AppLanguage.EN to "Main correlation"),
         "analysis.several_factors" to mapOf(AppLanguage.ET to "Mitmed tegurid", AppLanguage.EN to "Several factors"),
         "analysis.day_count" to mapOf(AppLanguage.ET to "{count} päeva", AppLanguage.EN to "{count} days"),
@@ -616,12 +624,13 @@ object AppStrings {
         "analysis.symptoms_and_wellbeing" to mapOf(AppLanguage.ET to "Sümptomid ja enesetunne", AppLanguage.EN to "Symptoms and well-being"),
         "analysis.color_legend.title" to mapOf(AppLanguage.ET to "Värvide tähendus", AppLanguage.EN to "Meaning of colors"),
         "analysis.color_legend.desc"  to mapOf(
-            AppLanguage.ET to "Numbrid näitavad, mitmel päeval langesid kokku sümptomid ja õietolm. Värv väljendab õietolmu keskmist kontsentratsiooni neil päevil:",
-            AppLanguage.EN to "Numbers show on how many days symptoms and oie overlapped. The color represents the average oie concentration on those days:"
+            AppLanguage.ET to "Väärtus näitab positiivsete päevaste mõõtmiste keskmist kontsentratsiooni märkimise päevadel:",
+            AppLanguage.EN to "The value is the average concentration across positive daily measurements on recorded days:"
         ),
         "analysis.color_legend.low"   to mapOf(AppLanguage.ET to "Madal kontsentratsioon (kuni 10 tk/m³)", AppLanguage.EN to "Low concentration (up to 10 grains/m³)"),
         "analysis.color_legend.mod"   to mapOf(AppLanguage.ET to "Mõõdukas kontsentratsioon (10–100 tk/m³)", AppLanguage.EN to "Moderate concentration (10–100 grains/m³)"),
         "analysis.color_legend.high"  to mapOf(AppLanguage.ET to "Kõrge kontsentratsioon (> 100 tk/m³)", AppLanguage.EN to "High concentration (> 100 grains/m³)"),
+        "analysis.color_legend.very_high" to mapOf(AppLanguage.ET to "Väga kõrge kontsentratsioon (> 500 tk/m³)", AppLanguage.EN to "Very high concentration (> 500 grains/m³)"),
 
         "chart.symptom_day_mild"   to mapOf(AppLanguage.ET to "Sümptomipäev (kerge)", AppLanguage.EN to "Symptom day (mild)"),
         "chart.symptom_day_severe" to mapOf(AppLanguage.ET to "Sümptomipäev (tugev)", AppLanguage.EN to "Symptom day (severe)"),

@@ -45,9 +45,7 @@ class RecordedPatternsRenderBenchmarkTest {
                         selectedEvidence = null,
                         onTimelineRetry = {},
                         onTimelineDayClick = {},
-                        onSelectEvidence = { _, _ -> },
-                        onSelectEvidenceType = {},
-                        onClearEvidence = {}
+                        onSelectEvidence = { _, _ -> }
                     )
                 }
             }
