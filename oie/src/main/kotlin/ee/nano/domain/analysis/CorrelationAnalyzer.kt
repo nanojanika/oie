@@ -53,7 +53,8 @@ data class CorrelationResult(
     val totalDays:             Int = 0,
     val medicationPeriods:     List<MedicationPeriodDisplay> = emptyList(),
     val totalMedicationDays:   Int = 0,
-    val wellbeingCount:        Int = 0
+    val wellbeingCount:        Int = 0,
+    val isOieDataAvailable: Boolean = true
 )
 
 
@@ -269,7 +270,8 @@ object CorrelationAnalyzer {
             totalDays             = totalDays,
             medicationPeriods     = medicationPeriods,
             totalMedicationDays   = totalMedicationDays,
-            wellbeingCount        = wellbeingDates.size
+            wellbeingCount        = wellbeingDates.size,
+            isOieDataAvailable = oieMeasurements.isNotEmpty()
         )
     }
 

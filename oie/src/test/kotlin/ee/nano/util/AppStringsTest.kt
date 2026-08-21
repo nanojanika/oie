@@ -29,11 +29,11 @@ class AppStringsTest {
             AppStrings.get("forecast.species_info.title", AppLanguage.EN)
         )
         assertEquals(
-            "Prognoos hõlmab liike: lepp, kask, kõrrelised ja puju. Mõõdetud liikidest puudub prognoosis Alternaria.",
+            "Prognoositavad liigid: lepp, kask, kõrrelised ja puju. Prognoos puudub liigil Alternaria.",
             AppStrings.get("forecast.species_info.body", AppLanguage.ET)
         )
         assertEquals(
-            "Forecast covers alder, birch, grass, and mugwort. Among measured species, Alternaria is not included.",
+            "Forecasted species: alder, birch, grass, and mugwort. Forecast not available for Alternaria.",
             AppStrings.get("forecast.species_info.body", AppLanguage.EN)
         )
     }
@@ -41,11 +41,11 @@ class AppStringsTest {
     @Test
     fun `forecast source latest measured text is exact in Estonian and English`() {
         assertEquals(
-            "Prognoosi arvutamiseks kasutatud viimased mõõdetud andmed:",
+            "Viimased mõõdetud andmed:",
             AppStrings.get("forecast.source.latestMeasuredForModel", AppLanguage.ET)
         )
         assertEquals(
-            "Last measured data used for forecast:",
+            "Latest measured data:",
             AppStrings.get("forecast.source.latestMeasuredForModel", AppLanguage.EN)
         )
     }
