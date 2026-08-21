@@ -8,7 +8,7 @@ data class SelectedComparisonEvidence(
     val cohort: MedicationCohort,
     val exposedDates: Set<String>,
     val overlapDates: Set<String>,
-    val filter: ComparisonEvidenceType = ComparisonEvidenceType.SYMPTOM_OVERLAP
+    val filter: ComparisonEvidenceType? = null
 ) {
     fun contributionType(date: String): ComparisonEvidenceType? = when (date) {
         in overlapDates -> if (filter == ComparisonEvidenceType.SYMPTOM_OVERLAP) ComparisonEvidenceType.SYMPTOM_OVERLAP else null
