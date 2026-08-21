@@ -174,6 +174,12 @@ class SyncViewModel(
     val allSymptoms: StateFlow<List<SymptomRecord>> = dao.getAllSymptoms()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val showSymptomsFlow: StateFlow<Boolean> = profileStore.showSymptomsFlow
+
+    fun toggleShowSymptoms() {
+        profileStore.setShowSymptoms(!profileStore.getShowSymptoms())
+    }
+
     private val _monitoredSymptomIds = MutableStateFlow<Set<Long>>(profileStore.getMonitoredSymptomIds())
     val monitoredSymptomIds: StateFlow<Set<Long>> = _monitoredSymptomIds
 
@@ -182,6 +188,12 @@ class SyncViewModel(
 
     private val _forecastMarkIconsByDate = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     val forecastMarkIconsByDate: StateFlow<Map<String, List<String>>> = _forecastMarkIconsByDate.asStateFlow()
+
+    private val _forecastSymptomsByDate = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    val forecastSymptomsByDate: StateFlow<Map<String, List<String>>> = _forecastSymptomsByDate.asStateFlow()
+
+    private val _forecastMedicationPeriods = MutableStateFlow<List<MedicationPeriodDisplay>>(emptyList())
+    val forecastMedicationPeriods: StateFlow<List<MedicationPeriodDisplay>> = _forecastMedicationPeriods.asStateFlow()
 
     private var forecastMarkOverlayRange: Pair<String, String>? = null
 
@@ -206,6 +218,8 @@ class SyncViewModel(
             forecastMarkOverlayRange = null
             _forecastTrendMarkedDates.value = emptySet()
             _forecastMarkIconsByDate.value = emptyMap()
+            _forecastSymptomsByDate.value = emptyMap()
+            _forecastMedicationPeriods.value = emptyList()
             return
         }
 
@@ -221,6 +235,8 @@ class SyncViewModel(
                 
                 val trendDates: Set<String>
                 val mergedIcons: Map<String, List<String>>
+                val symptomsMap: Map<String, List<String>>
+                val medPeriods: List<MedicationPeriodDisplay>
 
                 when (activePerson) {
                     is PersonTarget.LinkedChild -> {
@@ -269,6 +285,41 @@ class SyncViewModel(
                             }
                             ?.groupBy({ it.first }, { it.second }) ?: emptyMap()
                         mergedIcons = mergeIconMaps(deIcons, qmIcons)
+
+                        symptomsMap = childrenDiaryDetails.value[uid]
+                            ?.filter { detail ->
+                                detail.entry.date in start..end && (symptomIds.isEmpty() || detail.symptoms.any { it.symptomId in symptomIds })
+                            }
+                            ?.flatMap { detail ->
+                                val symStrings = detail.symptoms
+                                    .filter { symptomIds.isEmpty() || it.symptomId in symptomIds }
+                                    .mapNotNull { s ->
+                                        allSymptoms.value.find { it.id == s.symptomId }?.let { record ->
+                                            "${record.icon} ${record.nameEt}"
+                                        }
+                                    }
+                                symStrings.map { detail.entry.date to it }
+                            }
+                            ?.groupBy({ it.first }, { it.second })
+                            ?.mapValues { it.value.distinct() } ?: emptyMap()
+
+                        val extEntries = childrenMedicationEntries.value[uid]?.filter { entry ->
+                            entry.startDate <= end && (entry.endDate == null || entry.endDate >= start)
+                        } ?: emptyList()
+                        val extRecords = childrenMedicationRecords.value[uid]?.associateBy { it.id } ?: emptyMap()
+                        medPeriods = extEntries.mapNotNull { entry ->
+                            val record = extRecords[entry.medicationId] ?: return@mapNotNull null
+                            MedicationPeriodDisplay(
+                                medicationName       = record.name,
+                                category             = record.category,
+                                startDate            = entry.startDate,
+                                endDate              = entry.endDate,
+                                status               = entry.status,
+                                reminderType         = entry.reminderType,
+                                reminderIntervalDays = entry.reminderIntervalDays,
+                                reminderWeekdays     = entry.reminderWeekdays
+                            )
+                        }
                     }
                     is PersonTarget.ManagedDependent -> {
                         val depId = activePerson.id
@@ -277,6 +328,25 @@ class SyncViewModel(
                                 ?.filter { it.date in start..end }?.map { it.date }?.toSet() ?: emptySet()
                         } else emptySet()
                         mergedIcons = emptyMap()
+                        symptomsMap = emptyMap()
+
+                        val extEntries = dependentMedicationEntries.value[depId]?.filter { entry ->
+                            entry.startDate <= end && (entry.endDate == null || entry.endDate >= start)
+                        } ?: emptyList()
+                        val extRecords = dependentMedicationRecords.value[depId]?.associateBy { it.id } ?: emptyMap()
+                        medPeriods = extEntries.mapNotNull { entry ->
+                            val record = extRecords[entry.medicationId] ?: return@mapNotNull null
+                            MedicationPeriodDisplay(
+                                medicationName       = record.name,
+                                category             = record.category,
+                                startDate            = entry.startDate,
+                                endDate              = entry.endDate,
+                                status               = entry.status,
+                                reminderType         = entry.reminderType,
+                                reminderIntervalDays = entry.reminderIntervalDays,
+                                reminderWeekdays     = entry.reminderWeekdays
+                            )
+                        }
                     }
                     PersonTarget.Self -> {
                         val isGuest = isGuestSession.value
@@ -324,6 +394,41 @@ class SyncViewModel(
                                 }
                                 .groupBy({ it.first }, { it.second })
                             mergedIcons = mergeIconMaps(deIcons, qmIcons)
+
+                            symptomsMap = remoteOwnDiaryDetails.value
+                                .filter { detail ->
+                                    detail.entry.date in start..end && (symptomIds.isEmpty() || detail.symptoms.any { it.symptomId in symptomIds })
+                                }
+                                .flatMap { detail ->
+                                    val symStrings = detail.symptoms
+                                        .filter { symptomIds.isEmpty() || it.symptomId in symptomIds }
+                                        .mapNotNull { s ->
+                                            allSymptoms.value.find { it.id == s.symptomId }?.let { record ->
+                                                "${record.icon} ${record.nameEt}"
+                                            }
+                                        }
+                                    symStrings.map { detail.entry.date to it }
+                                }
+                                .groupBy({ it.first }, { it.second })
+                                .mapValues { it.value.distinct() }
+
+                            val extEntries = remoteOwnMedicationEntries.value.filter { entry ->
+                                entry.startDate <= end && (entry.endDate == null || entry.endDate >= start)
+                            }
+                            val extRecords = remoteOwnMedicationRecords.value.associateBy { it.id }
+                            medPeriods = extEntries.mapNotNull { entry ->
+                                val record = extRecords[entry.medicationId] ?: return@mapNotNull null
+                                MedicationPeriodDisplay(
+                                    medicationName       = record.name,
+                                    category             = record.category,
+                                    startDate            = entry.startDate,
+                                    endDate              = entry.endDate,
+                                    status               = entry.status,
+                                    reminderType         = entry.reminderType,
+                                    reminderIntervalDays = entry.reminderIntervalDays,
+                                    reminderWeekdays     = entry.reminderWeekdays
+                                )
+                            }
                         } else {
                             trendDates = when {
                                 symptomIds.isEmpty() -> {
@@ -364,15 +469,51 @@ class SyncViewModel(
                                     .mapValues { (_, marks) -> marks.map { it.icon }.distinct() }
                             } else emptyMap()
                             mergedIcons = mergeIconMaps(symptomIconsByDate, quickMarkIconsByDate)
+
+                            val diarySymptoms = dao.getDiarySymptomsInRange(start, end, null)
+                            val specificIds = symptomIds.filter { it > 0 }
+                            val filteredDiarySymptoms = when {
+                                symptomIds.isEmpty() -> diarySymptoms
+                                specificIds.isNotEmpty() -> diarySymptoms.filter { it.symptomId in specificIds }
+                                else -> emptyList()
+                            }
+                            symptomsMap = filteredDiarySymptoms
+                                .mapNotNull { ds ->
+                                    val date = entriesById[ds.diaryEntryId]?.date ?: return@mapNotNull null
+                                    val record = symptomsById[ds.symptomId] ?: return@mapNotNull null
+                                    date to "${record.icon} ${record.nameEt}"
+                                }
+                                .groupBy({ it.first }, { it.second })
+                                .mapValues { it.value.distinct() }
+
+                            val localEntries = dao.getMedicationEntriesInRange(start, end, null)
+                            val localRecords = dao.getAllMedicationsOnce(null).associateBy { it.id }
+                            medPeriods = localEntries.mapNotNull { entry ->
+                                val record = localRecords[entry.medicationId] ?: return@mapNotNull null
+                                MedicationPeriodDisplay(
+                                    medicationName       = record.name,
+                                    category             = record.category,
+                                    startDate            = entry.startDate,
+                                    endDate              = entry.endDate,
+                                    status               = entry.status,
+                                    reminderType         = entry.reminderType,
+                                    reminderIntervalDays = entry.reminderIntervalDays,
+                                    reminderWeekdays     = entry.reminderWeekdays
+                                )
+                            }
                         }
                     }
                 }
 
                 _forecastTrendMarkedDates.value = trendDates
                 _forecastMarkIconsByDate.value = mergedIcons
+                _forecastSymptomsByDate.value = symptomsMap
+                _forecastMedicationPeriods.value = medPeriods
             } catch (_: Exception) {
                 _forecastTrendMarkedDates.value = emptySet()
                 _forecastMarkIconsByDate.value = emptyMap()
+                _forecastSymptomsByDate.value = emptyMap()
+                _forecastMedicationPeriods.value = emptyList()
             }
         }
     }
@@ -475,6 +616,7 @@ class SyncViewModel(
             }
         }
         contextRepo.updateContext(_selectedContext.value.copy(activePerson = target))
+        forecastMarkOverlayRange?.let { (start, end) -> loadForecastMarkOverlays(start, end) }
     }
 
     fun selectExclusivePerson(uid: String?) {

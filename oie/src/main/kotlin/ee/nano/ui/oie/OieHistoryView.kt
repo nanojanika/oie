@@ -266,7 +266,7 @@ private fun IndicatorChip(measurement: OieMeasurement) {
 }
 
 @Composable
-private fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>) {
+internal fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>) {
     val visible  = medications.take(2)
     val overflow = medications.size - visible.size
     Row(
@@ -299,7 +299,7 @@ private fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>) {
 }
 
 @Composable
-private fun SymptomXBadge() {
+internal fun SymptomXBadge() {
     Surface(
         shape = RoundedCornerShape(4.dp),
         color = SymptomMarkColor.copy(alpha = 0.12f)
@@ -315,7 +315,7 @@ private fun SymptomXBadge() {
 }
 
 @Composable
-private fun AllergySymptomsBadge(symptoms: List<String>) {
+internal fun AllergySymptomsBadge(symptoms: List<String>) {
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         symptoms.take(3).forEach { s ->
             val icon = s.takeWhile { !it.isLetterOrDigit() && !it.isWhitespace() }.trim()

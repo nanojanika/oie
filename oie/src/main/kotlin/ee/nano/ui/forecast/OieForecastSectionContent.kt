@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
@@ -34,6 +36,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +50,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,17 +67,23 @@ import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
+import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.domain.enum.OieTrend
+import ee.nano.ui.oie.AllergySymptomsBadge
+import ee.nano.ui.oie.MedicationDayBadge
 import ee.nano.ui.oie.OhuseireOieLevelBadge
 import ee.nano.ui.oie.OieCard
+import ee.nano.ui.oie.SymptomXBadge
 import ee.nano.ui.oie.TrendArrow
+import ee.nano.ui.theme.MedicationBlue
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -92,7 +105,13 @@ fun OieForecastSectionContent(
     val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsState()
     val forecastTrendMarkedDates by syncViewModel.forecastTrendMarkedDates.collectAsState()
     val forecastMarkIconsByDate by syncViewModel.forecastMarkIconsByDate.collectAsState()
-    val monitoredSymptom = if (monitoredSymptomIds.size == 1) allSymptoms.find { it.id == monitoredSymptomIds.first() } else null
+    val forecastSymptomsByDate by syncViewModel.forecastSymptomsByDate.collectAsState()
+    val forecastMedicationPeriods by syncViewModel.forecastMedicationPeriods.collectAsState()
+    val ownProfile by syncViewModel.profile.collectAsState()
+    val linkedChildren by syncViewModel.linkedChildren.collectAsState()
+    val dependents by syncViewModel.dependents.collectAsState()
+    val showSymptoms by syncViewModel.showSymptomsFlow.collectAsState()
+    var showMedications by rememberSaveable { mutableStateOf(false) }
 
     val isLandscape = rememberIsLandscape()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -106,7 +125,7 @@ fun OieForecastSectionContent(
         viewModel.selectLocation(OieForecastLocation.fromStation(selectedContext.station))
     }
 
-    LaunchedEffect(state, monitoredSymptomIds) {
+    LaunchedEffect(state, monitoredSymptomIds, selectedContext.activePerson) {
         val content = state as? OieForecastUiState.Content
         val dates = content?.selectableDays?.map { it.date }.orEmpty()
         syncViewModel.loadForecastMarkOverlays(dates.firstOrNull(), dates.lastOrNull())
@@ -124,8 +143,11 @@ fun OieForecastSectionContent(
             centerContent = {
                 CompactSharedContextSummary(
                     selectedContext = selectedContext,
+                    profile = ownProfile,
+                    linkedChildren = linkedChildren,
+                    dependents = dependents,
                     showPlace = true,
-                    showPerson = false,
+                    showPerson = true,
                     showPeriod = false,
                     onExpandControls = {
                         syncViewModel.setForecastHeaderExpanded(true)
@@ -153,14 +175,54 @@ fun OieForecastSectionContent(
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
-            SharedContextExpandedControls(
-                syncViewModel = syncViewModel,
-                isLandscape = isLandscape,
-                showPlace = true,
-                showPerson = false,
-                showDateRange = false,
-                showPresets = false
-            )
+            Column {
+                SharedContextExpandedControls(
+                    syncViewModel = syncViewModel,
+                    isLandscape = isLandscape,
+                    showPlace = true,
+                    showPerson = true,
+                    showDateRange = false,
+                    showPresets = false
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = showSymptoms,
+                        onClick = { syncViewModel.toggleShowSymptoms() },
+                        label = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    )
+
+                    if (showSymptoms) {
+                        MonitoredSymptomSelector(
+                            monitoredSymptomIds = monitoredSymptomIds,
+                            allSymptoms = allSymptoms,
+                            onToggleSymptom = { symptomId -> syncViewModel.toggleMonitoredSymptom(symptomId) },
+                            onClearAll = { syncViewModel.clearMonitoredSymptoms() }
+                        )
+                    }
+
+                    FilterChip(
+                        selected = showMedications,
+                        onClick = { showMedications = !showMedications },
+                        label = { Text(AppStrings.get("oie.medications", lang), style = MaterialTheme.typography.labelMedium) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
+                            selectedLabelColor = MedicationBlue
+                        )
+                    )
+                }
+            }
         }
 
         val tabs = ActiveTab.entries
@@ -191,14 +253,17 @@ fun OieForecastSectionContent(
                         TrendsView(
                             state = currentState,
                             lastMeasuredDate = selectedContext.lastMeasuredDate,
-                            markedDates = forecastTrendMarkedDates,
-                            symptomsByDate = emptyMap()
+                            markedDates = if (showSymptoms) forecastTrendMarkedDates else emptySet(),
+                            medicationPeriods = if (showMedications) forecastMedicationPeriods else emptyList(),
+                            symptomsByDate = if (showSymptoms) forecastSymptomsByDate else emptyMap()
                         )
                     } else {
                         ValuesView(
                             state = currentState,
                             lastMeasuredDate = selectedContext.lastMeasuredDate,
-                            markIconsByDate = forecastMarkIconsByDate
+                            markedDates = if (showSymptoms) forecastTrendMarkedDates else emptySet(),
+                            medicationPeriods = if (showMedications) forecastMedicationPeriods else emptyList(),
+                            symptomsByDate = if (showSymptoms) forecastSymptomsByDate else emptyMap()
                         )
                     }
                 }
@@ -298,7 +363,8 @@ private fun ForecastUnavailableContent(
 private fun TrendsView(
     state: OieForecastUiState.Content,
     lastMeasuredDate: String?,
-    markedDates: Set<String>,
+    markedDates: Set<String> = emptySet(),
+    medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
     symptomsByDate: Map<String, List<String>> = emptyMap()
 ) {
     val lang = LocalAppLanguage.current
@@ -329,6 +395,7 @@ private fun TrendsView(
                     measurement = it,
                     stats = stats,
                     markedDates = markedDates,
+                    medicationPeriods = medicationPeriods,
                     symptomsByDate = symptomsByDate,
                     timeLabelOverride = ""
                 )
@@ -347,7 +414,9 @@ private fun TrendsView(
 private fun ValuesView(
     state: OieForecastUiState.Content,
     lastMeasuredDate: String?,
-    markIconsByDate: Map<String, List<String>>
+    markedDates: Set<String> = emptySet(),
+    medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
+    symptomsByDate: Map<String, List<String>> = emptyMap()
 ) {
     val lang = LocalAppLanguage.current
     LazyColumn(
@@ -365,7 +434,9 @@ private fun ValuesView(
         items(state.selectableDays) { day ->
             ForecastDayValueCard(
                 day = day,
-                markIcons = markIconsByDate[day.date].orEmpty()
+                isMarked = day.date in markedDates,
+                medicationPeriods = medicationPeriods,
+                symptoms = symptomsByDate[day.date] ?: emptyList()
             )
         }
 
@@ -381,13 +452,16 @@ private fun ValuesView(
 @Composable
 private fun ForecastDayValueCard(
     day: OieForecastDay,
-    markIcons: List<String> = emptyList()
+    isMarked: Boolean = false,
+    medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
+    symptoms: List<String> = emptyList()
 ) {
     val lang = LocalAppLanguage.current
     val displayDate = DateUtils.isoToDisplay(day.date)
     val readings = day.species.filter { (it.visibility != "hidden") && it.isAvailable }
     val totalIndex = readings.sumOf { it.value ?: 0.0 }
     val totalSeverity = OieSeverity.fromValue(totalIndex.toFloat().toString())
+    val activeMeds = medicationPeriods.filter { it.isActiveOnDate(day.date) }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -411,8 +485,14 @@ private fun ForecastDayValueCard(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    if (markIcons.isNotEmpty()) {
-                        ForecastMarkIconRow(icons = markIcons)
+                    if (isMarked) {
+                        SymptomXBadge()
+                    }
+                    if (symptoms.isNotEmpty()) {
+                        AllergySymptomsBadge(symptoms)
+                    }
+                    if (activeMeds.isNotEmpty()) {
+                        MedicationDayBadge(activeMeds)
                     }
                 }
                 TotalIndexChip(total = totalIndex.toInt(), severity = totalSeverity)
@@ -438,29 +518,6 @@ private fun ForecastDayValueCard(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ForecastMarkIconRow(icons: List<String>) {
-    val visible = icons.distinct().take(3)
-    val overflow = icons.distinct().size - visible.size
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        visible.forEach { icon ->
-            Text(text = icon, fontSize = 13.sp)
-        }
-        if (overflow > 0) {
-            Text(
-                text = "+$overflow",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }

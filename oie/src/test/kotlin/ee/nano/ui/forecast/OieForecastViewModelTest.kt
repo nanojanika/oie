@@ -1,5 +1,6 @@
 package ee.nano.ui.forecast
 
+import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieForecastRiskLevel
 import ee.nano.domain.enum.OieStation
@@ -575,6 +576,14 @@ class OieForecastViewModelTest {
         private val personTypes = mutableMapOf<String, String>()
         override fun savePersonType(uid: String, type: String) { personTypes[uid] = type }
         override fun getPersonType(uid: String): String? = personTypes[uid]
+    }
+
+    @Test
+    fun `forecast tabs provide localized labels`() {
+        assertEquals("Trendid", ActiveTab.CURRENT.label(AppLanguage.ET))
+        assertEquals("Trends", ActiveTab.CURRENT.label(AppLanguage.EN))
+        assertEquals("Väärtused", ActiveTab.HISTORY.label(AppLanguage.ET))
+        assertEquals("Values", ActiveTab.HISTORY.label(AppLanguage.EN))
     }
 
     private fun forecastSnapshot(
