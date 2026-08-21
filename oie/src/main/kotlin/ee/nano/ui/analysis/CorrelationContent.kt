@@ -75,8 +75,6 @@ fun CorrelationContent(
         ?: remember { mutableStateOf(null) })
     val selectedEvidence by (timelineViewModel?.selectedEvidence?.collectAsState()
         ?: remember { mutableStateOf(null) })
-    val selectedFilter by (timelineViewModel?.selectedFilter?.collectAsState()
-        ?: remember { mutableStateOf(null) })
 
     val lang = LocalAppLanguage.current
 
@@ -109,12 +107,9 @@ fun CorrelationContent(
                     result = state.result,
                     timelineState = timelineState,
                     selectedEvidence = selectedEvidence,
-                    selectedFilter = selectedFilter,
                     onTimelineRetry = { timelineViewModel?.retry() },
                     onTimelineDayClick = { timelineViewModel?.selectDay(it) },
-                    onSelectEvidence = { indicator, cohort -> timelineViewModel?.selectEvidence(indicator, cohort) },
-                    onSelectEvidenceType = { timelineViewModel?.selectEvidenceType(it) },
-                    onClearFilter = { timelineViewModel?.clearFilter() }
+                    onSelectEvidence = { indicator, cohort -> timelineViewModel?.selectEvidence(indicator, cohort) }
                 )
             }
             is CorrelationUiState.Empty -> {
@@ -143,12 +138,9 @@ internal fun CorrelationResultCard(
     result: CorrelationResult,
     timelineState: EffectivenessTimelineUiState,
     selectedEvidence: SelectedComparisonEvidence?,
-    selectedFilter: ComparisonEvidenceType?,
     onTimelineRetry: () -> Unit,
     onTimelineDayClick: (DailyEffectiveness) -> Unit,
-    onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit,
-    onSelectEvidenceType: (ComparisonEvidenceType) -> Unit,
-    onClearFilter: () -> Unit
+    onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit
 ) {
     val lang = LocalAppLanguage.current
 
@@ -253,10 +245,7 @@ internal fun CorrelationResultCard(
                 MedicationComparisonOverview(
                     uiState = timelineState,
                     selectedEvidence = selectedEvidence,
-                    selectedFilter = selectedFilter,
                     onSelectEvidence = onSelectEvidence,
-                    onSelectEvidenceType = onSelectEvidenceType,
-                    onClearFilter = onClearFilter,
                     onRetry = onTimelineRetry,
                     modifier = Modifier
                         .widthIn(max = 600.dp)

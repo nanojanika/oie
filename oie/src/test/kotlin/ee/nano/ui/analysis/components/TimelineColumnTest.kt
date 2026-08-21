@@ -4,7 +4,6 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.DailyEffectiveness
 import ee.nano.domain.model.MedicationCohort
-import ee.nano.ui.analysis.ComparisonEvidenceType
 import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.util.AppLanguage
 import org.junit.Assert.assertEquals
@@ -58,12 +57,11 @@ class TimelineColumnTest {
             indicator = OieIndicator.GRASS,
             cohort = MedicationCohort.NON_MEDICATION,
             exposedDates = setOf("2026-08-10"),
-            overlapDates = setOf("2026-08-10"),
-            filter = ComparisonEvidenceType.SYMPTOM_OVERLAP
+            overlapDates = setOf("2026-08-10")
         )
 
         assertEquals(
-            "2026-08-10: Oie: Birch (High), Symptoms recorded, Medication not taken. Grasses, Without medication, symptom overlap",
+            "2026-08-10: Oie: Birch (High), Symptoms recorded, Medication not taken. Grasses, Without medication, symptom overlap, exposure without symptoms",
             timelineAccessibilityLabel(
                 day(dominantOie = OieIndicator.BIRCH, oieSeverity = OieSeverity.HIGH, hasSymptoms = true),
                 AppLanguage.EN,
@@ -78,8 +76,7 @@ class TimelineColumnTest {
             indicator = OieIndicator.GRASS,
             cohort = MedicationCohort.NON_MEDICATION,
             exposedDates = setOf("2026-08-10"),
-            overlapDates = emptySet(),
-            filter = ComparisonEvidenceType.EXPOSURE_ONLY
+            overlapDates = emptySet()
         )
         val contributingDay = day(
             dominantOie = OieIndicator.BIRCH,

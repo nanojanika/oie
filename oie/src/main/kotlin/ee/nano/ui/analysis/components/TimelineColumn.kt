@@ -26,8 +26,9 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.DailyEffectiveness
 import ee.nano.domain.model.MedicationCohort
-import ee.nano.ui.analysis.ComparisonEvidenceType
 import ee.nano.ui.analysis.SelectedComparisonEvidence
+import ee.nano.ui.analysis.isExposed
+import ee.nano.ui.analysis.isOverlap
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -42,7 +43,8 @@ fun TimelineColumn(
     val lang = LocalAppLanguage.current
     val severityLabel = dayData.oieSeverity.label(lang)
     val accessibilityLabel = timelineAccessibilityLabel(dayData, lang, selectedEvidence)
-    val contributionType = selectedEvidence?.contributionType(dayData.date)
+    val isOverlap = selectedEvidence?.isOverlap(dayData.date) == true
+    val isExposed = selectedEvidence?.isExposed(dayData.date) == true
 
     Column(
         modifier = modifier
@@ -50,7 +52,7 @@ fun TimelineColumn(
             .clickable(onClick = onClick)
             .semantics {
                 contentDescription = accessibilityLabel
-                selected = contributionType != null
+                selected = isOverlap || isExposed
             }
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -64,19 +66,19 @@ fun TimelineColumn(
         )
 
         Box(modifier = Modifier.size(12.dp), contentAlignment = Alignment.Center) {
-            when (contributionType) {
-                ComparisonEvidenceType.SYMPTOM_OVERLAP -> Box(
+            if (isOverlap) {
+                Box(
                     modifier = Modifier
                         .size(10.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary)
                 )
-                ComparisonEvidenceType.EXPOSURE_ONLY -> Box(
+            } else if (isExposed) {
+                Box(
                     modifier = Modifier
                         .size(10.dp)
                         .border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
                 )
-                null -> Unit
             }
         }
 
@@ -173,7 +175,11 @@ internal fun timelineAccessibilityLabel(
         .replace("{symptoms}", symptomDescription)
         .replace("{medication}", medicationDescription)
 
-    val evidenceType = selectedEvidence?.contributionType(dayData.date) ?: return dayDescription
+    val isOverlap = selectedEvidence?.isOverlap(dayData.date) == true
+    val isExposed = selectedEvidence?.isExposed(dayData.date) == true
+
+    if (!isOverlap && !isExposed) return dayDescription
+
     val cohort = AppStrings.get(
         if (selectedEvidence.cohort == MedicationCohort.MEDICATION) {
             "analysis.effectiveness.medication_day"
@@ -182,14 +188,20 @@ internal fun timelineAccessibilityLabel(
         },
         lang
     )
-    val contribution = AppStrings.get(
-        if (evidenceType == ComparisonEvidenceType.SYMPTOM_OVERLAP) {
-            "analysis.effectiveness.evidence.symptom_overlap"
-        } else {
-            "analysis.effectiveness.evidence.exposure_only"
-        },
-        lang
-    )
+    val contribution = buildString {
+        val overlapText = AppStrings.get("analysis.effectiveness.evidence.symptom_overlap", lang)
+        val exposureText = AppStrings.get("analysis.effectiveness.evidence.exposure_only", lang)
+
+        if (isOverlap) {
+            append(overlapText)
+        }
+        if (isOverlap && isExposed) {
+            append(", ")
+        }
+        if (isExposed) {
+            append(exposureText)
+        }
+    }
     return "$dayDescription. ${selectedEvidence.indicator.displayName(lang)}, $cohort, $contribution"
 }
 
