@@ -346,14 +346,17 @@ private fun OieValueItem(
                     Text(
                         text = oieValue.indicator.displayName(lang),
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.weight(1f, fill = false),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = oieValue.totalCount.toString(),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        fontSize = 10.sp
+                        fontSize = 10.sp,
+                        maxLines = 1
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
