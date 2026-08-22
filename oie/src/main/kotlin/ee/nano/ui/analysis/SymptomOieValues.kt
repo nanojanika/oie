@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.analysis.OieValueSummary
@@ -97,33 +98,58 @@ internal fun SymptomOieValueSections(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = AppStrings.get("analysis.wellbeing_impact", lang),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
-        if (wellbeingOieValues.size > 1) {
-            HorizontalScrollHint()
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = AppStrings.get("analysis.wellbeing_impact", lang),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            if (wellbeingOieValues.isNotEmpty()) {
+                HorizontalScrollHint()
+            }
         }
-        SymptomOieValueSection(
-            sectionKey = "wellbeing",
-            icon = "❌",
-            symptomName = wellbeingName,
-            oieValues = wellbeingOieValues,
-            totalCount = wellbeingTotalCount,
-            medicatedCount = wellbeingMedicatedCount,
-            nonMedicatedCount = wellbeingNonMedicatedCount
+        
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SymptomOieValueSection(
+                sectionKey = "wellbeing",
+                icon = "❌",
+                symptomName = wellbeingName,
+                oieValues = wellbeingOieValues,
+                totalCount = wellbeingTotalCount,
+                medicatedCount = wellbeingMedicatedCount,
+                nonMedicatedCount = wellbeingNonMedicatedCount,
+                modifier = Modifier.width(300.dp)
+            )
+        }
+
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = 4.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
         )
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-        Text(
-            text = AppStrings.get("analysis.oie_impact", lang),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
-        if (allergySymptomOieValues.any { it.oieValues.size > 1 }) {
-            HorizontalScrollHint()
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = AppStrings.get("analysis.oie_impact", lang),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            if (allergySymptomOieValues.isNotEmpty()) {
+                HorizontalScrollHint()
+            }
         }
 
         val localizedSummaries = allergySymptomOieValues.sortedWith { left, right ->
@@ -133,23 +159,34 @@ internal fun SymptomOieValueSections(
             )
             if (nameComparison != 0) nameComparison else left.symptom.id.compareTo(right.symptom.id)
         }
+        
         if (localizedSummaries.isEmpty()) {
             Text(
                 text = AppStrings.get("analysis.no_symptoms_logged", lang),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp)
             )
         } else {
-            localizedSummaries.forEach { summary ->
-                SymptomOieValueSection(
-                    sectionKey = "symptom-${summary.symptom.id}",
-                    icon = summary.symptom.icon.ifBlank { "🤧" },
-                    symptomName = AppStrings.translateSymptomName(summary.symptom.nameEt, lang),
-                    oieValues = summary.oieValues,
-                    totalCount = summary.totalCount,
-                    medicatedCount = summary.medicatedCount,
-                    nonMedicatedCount = summary.nonMedicatedCount
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                localizedSummaries.forEach { summary ->
+                    SymptomOieValueSection(
+                        sectionKey = "symptom-${summary.symptom.id}",
+                        icon = summary.symptom.icon.ifBlank { "🤧" },
+                        symptomName = AppStrings.translateSymptomName(summary.symptom.nameEt, lang),
+                        oieValues = summary.oieValues,
+                        totalCount = summary.totalCount,
+                        medicatedCount = summary.medicatedCount,
+                        nonMedicatedCount = summary.nonMedicatedCount,
+                        modifier = Modifier.width(300.dp)
+                    )
+                }
             }
         }
     }
@@ -164,12 +201,12 @@ private fun SymptomOieValueSection(
     oieValues: List<OieValueSummary>,
     totalCount: Int,
     medicatedCount: Int,
-    nonMedicatedCount: Int
+    nonMedicatedCount: Int,
+    modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .testTag("symptom-oie-section-$sectionKey"),
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
@@ -198,7 +235,9 @@ private fun SymptomOieValueSection(
                     Text(
                         text = symptomName,
                         style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
@@ -232,17 +271,18 @@ private fun SymptomOieValueSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     oieValues.forEach { oieValue ->
                         OieValueItem(
                             symptomName = symptomName,
                             oieValue = oieValue,
-                            modifier = Modifier.width(180.dp)
+                            modifier = Modifier
+                                .widthIn(min = 130.dp)
+                                .weight(1f)
                         )
                     }
                 }
