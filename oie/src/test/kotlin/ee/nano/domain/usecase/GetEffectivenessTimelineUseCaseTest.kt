@@ -393,4 +393,20 @@ class GetEffectivenessTimelineUseCaseTest {
         assertEquals(OieIndicator.BIRCH, sorted[0].indicator)
         assertEquals(OieIndicator.GRASS, sorted[1].indicator)
     }
+
+    @Test
+    fun `range validation accepts up to 1 year and rejects longer`() = runBlocking {
+        coEvery { oieRepository.getOieData(any(), any()) } returns emptyList()
+        mockEvidence()
+
+        val result120 = useCase("2026-01-01", "2026-05-01", PersonTarget.Self)
+        assertTrue("Should accept 120 days", result120 is Result.Success)
+
+        val result366 = useCase("2026-01-01", "2027-01-01", PersonTarget.Self)
+        assertTrue("Should accept 366 days", result366 is Result.Success)
+
+        val result367 = useCase("2026-01-01", "2027-01-02", PersonTarget.Self)
+        assertTrue(result367 is Result.Error)
+        assertEquals("Date range too large (max 1 year)", (result367 as Result.Error).message)
+    }
 }
