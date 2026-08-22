@@ -936,6 +936,10 @@ object AppStrings {
             AppLanguage.ET to "Valitud perioodil puuduvad mõõdetud õietolmu andmed, mistõttu ei saa leida seoseid sümptomite ja õietolmu vahel.",
             AppLanguage.EN to "Measured oie data is missing for the selected period, so associations between symptoms and oie cannot be identified."
         ),
+        "analysis.horizontal_scroll_hint" to mapOf(
+            AppLanguage.ET to "Libista horisontaalselt",
+            AppLanguage.EN to "Slide horizontally"
+        ),
 
         "analysis.overlaps.title" to mapOf(
             AppLanguage.ET to "Mis mõjutab sinu enesetunnet?",

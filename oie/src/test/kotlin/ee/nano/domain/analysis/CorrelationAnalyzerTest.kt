@@ -232,7 +232,7 @@ class CorrelationAnalyzerTest {
         )
 
         assertEquals(
-            listOf(OieValueSummary(OieIndicator.GRASS, 12f)),
+            listOf(OieValueSummary(OieIndicator.GRASS, 12f, 2, 0, 2)),
             result.wellbeingOieValues
         )
     }
@@ -265,15 +265,15 @@ class CorrelationAnalyzerTest {
         assertEquals(listOf(sneezing, cough), result.allergySymptomOieValues.map { it.symptom })
         assertEquals(
             listOf(
-                OieValueSummary(OieIndicator.BIRCH, 20f),
-                OieValueSummary(OieIndicator.GRASS, 8f)
+                OieValueSummary(OieIndicator.BIRCH, 20f, 2, 0, 2),
+                OieValueSummary(OieIndicator.GRASS, 8f, 1, 0, 1)
             ),
             result.allergySymptomOieValues[0].oieValues
         )
         assertEquals(
             listOf(
-                OieValueSummary(OieIndicator.BIRCH, 30f),
-                OieValueSummary(OieIndicator.GRASS, 8f)
+                OieValueSummary(OieIndicator.BIRCH, 30f, 1, 0, 1),
+                OieValueSummary(OieIndicator.GRASS, 8f, 1, 0, 1)
             ),
             result.allergySymptomOieValues[1].oieValues
         )
@@ -311,7 +311,7 @@ class CorrelationAnalyzerTest {
         assertEquals(404L, summary.symptom.id)
         assertEquals("Märgitud sümptom", summary.symptom.nameEt)
         assertEquals("🤧", summary.symptom.icon)
-        assertEquals(listOf(OieValueSummary(OieIndicator.BIRCH, 9f)), summary.oieValues)
+        assertEquals(listOf(OieValueSummary(OieIndicator.BIRCH, 9f, 1, 0, 1)), summary.oieValues)
     }
 
     @Test
@@ -332,7 +332,7 @@ class CorrelationAnalyzerTest {
         )
 
         assertEquals(
-            listOf(OieValueSummary(OieIndicator.MUGWORT, 7f)),
+            listOf(OieValueSummary(OieIndicator.MUGWORT, 7f, 1, 0, 1)),
             result.allergySymptomOieValues.single().oieValues
         )
     }

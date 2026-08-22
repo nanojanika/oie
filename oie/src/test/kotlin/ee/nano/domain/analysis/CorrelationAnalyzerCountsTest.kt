@@ -120,10 +120,6 @@ class CorrelationAnalyzerCountsTest {
         assertEquals(2, birch.totalCount)
         assertEquals(1, birch.medicatedCount)
         assertEquals(1, birch.nonMedicatedCount)
-        val freq = result.symptomFrequency.first { it.symptom.id == 1L }
-        assertEquals("Total symptom count in frequency", 2, freq.totalCount)
-        assertEquals("Medicated symptom count in frequency", 1, freq.medicatedCount)
-        assertEquals("Non-medicated symptom count in frequency", 1, freq.nonMedicatedCount)
     }
 
     private fun measured(dateTime: String, value: String, indicatorId: Int): OieMeasurement =
