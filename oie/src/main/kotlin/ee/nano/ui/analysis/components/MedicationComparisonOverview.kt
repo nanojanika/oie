@@ -60,29 +60,18 @@ fun MedicationComparisonOverview(
     val lang = LocalAppLanguage.current
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = AppStrings.get("analysis.effectiveness.title", lang),
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
             )
             if (uiState is EffectivenessTimelineUiState.Success && uiState.analysis.oieComparisons.size > 1) {
-                Row(
-                    modifier = Modifier.padding(top = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "👉",
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(end = 4.dp)
-                    )
-                    Text(
-                        text = AppStrings.get("analysis.horizontal_scroll_hint", lang),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                }
+                HorizontalScrollHint()
             }
         }
 
@@ -526,4 +515,24 @@ private fun colorForAverage(overlapCount: Int, avg: Float): Color = when {
     avg <= 100f -> SeverityModerate
     avg <= 500f -> SeverityHigh
     else        -> SeverityVeryHigh
+}
+
+@Composable
+private fun HorizontalScrollHint(modifier: Modifier = Modifier) {
+    val lang = LocalAppLanguage.current
+    Row(
+        modifier = modifier.padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "👉",
+            fontSize = 12.sp,
+            modifier = Modifier.padding(end = 4.dp)
+        )
+        Text(
+            text = AppStrings.get("analysis.horizontal_scroll_hint", lang),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+        )
+    }
 }
