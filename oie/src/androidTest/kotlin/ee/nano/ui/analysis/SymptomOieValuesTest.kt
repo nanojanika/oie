@@ -45,13 +45,17 @@ class SymptomOieValuesTest {
                     Box(Modifier.width(320.dp)) {
                         SymptomOieValueSections(
                             wellbeingOieValues = listOf(
-                                OieValueSummary(OieIndicator.GRASS, 15f)
+                                OieValueSummary(OieIndicator.GRASS, 15f, totalCount = 1, medicatedCount = 0, nonMedicatedCount = 1)
                             ),
+                            wellbeingTotalCount = 1,
+                            wellbeingMedicatedCount = 0,
+                            wellbeingNonMedicatedCount = 1,
                             allergySymptomOieValues = listOf(
-                                SymptomOieSummary(cough, emptyList()),
+                                SymptomOieSummary(cough, emptyList(), totalCount = 2, medicatedCount = 1, nonMedicatedCount = 1),
                                 SymptomOieSummary(
                                     sneezing,
-                                    listOf(OieValueSummary(OieIndicator.BIRCH, 12.5f))
+                                    listOf(OieValueSummary(OieIndicator.BIRCH, 12.5f, totalCount = 1, medicatedCount = 0, nonMedicatedCount = 1)),
+                                    totalCount = 1, medicatedCount = 0, nonMedicatedCount = 1
                                 )
                             )
                         )
@@ -64,11 +68,18 @@ class SymptomOieValuesTest {
         composeRule.onNodeWithText("Enesetunne").assertIsDisplayed()
         composeRule.onNodeWithText("Aevastamine").assertIsDisplayed()
         composeRule.onNodeWithText("Köha").assertIsDisplayed()
+        
+        composeRule.onNodeWithText("1").assertIsDisplayed()
+        composeRule.onNodeWithText("2").assertIsDisplayed()
+
         composeRule.onNodeWithContentDescription(
-            "Enesetunne: Kõrrelised, keskmine mõõdetud väärtus 15 tk/m³"
+            "Enesetunne: Kõrrelised, keskmine mõõdetud väärtus 15 tk/m³ (1 korda: 0 ravimiga, 1 ravimita)"
         ).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(
-            "Aevastamine: Kask, keskmine mõõdetud väärtus 12,5 tk/m³"
+            "Aevastamine, 1 korda: 0 ravimiga, 1 ravimita"
+        ).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(
+            "Köha, 2 korda: 1 ravimiga, 1 ravimita"
         ).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(
             "Köha: Positiivseid mõõdetud õietolmuväärtusi pole"
@@ -93,7 +104,7 @@ class SymptomOieValuesTest {
             isCustom = true
         )
         val values = OieIndicator.entries.mapIndexed { index, indicator ->
-            OieValueSummary(indicator, index + 1.5f)
+            OieValueSummary(indicator, index + 1.5f, totalCount = 1, medicatedCount = 1, nonMedicatedCount = 0)
         }
 
         composeRule.setContent {
@@ -111,8 +122,11 @@ class SymptomOieValuesTest {
                         item {
                             SymptomOieValueSections(
                                 wellbeingOieValues = emptyList(),
+                                wellbeingTotalCount = 0,
+                                wellbeingMedicatedCount = 0,
+                                wellbeingNonMedicatedCount = 0,
                                 allergySymptomOieValues = listOf(
-                                    SymptomOieSummary(longSymptom, values)
+                                    SymptomOieSummary(longSymptom, values, totalCount = 1, medicatedCount = 1, nonMedicatedCount = 0)
                                 )
                             )
                         }
@@ -144,8 +158,8 @@ class SymptomOieValuesTest {
     @Test
     fun expandedLayoutPlacesMultipleOieValuesOnTheSameRow() {
         val symptom = SymptomRecord(id = 9, nameEt = "Aevastamine", icon = "🤧")
-        val birch = OieValueSummary(OieIndicator.BIRCH, 12f)
-        val grass = OieValueSummary(OieIndicator.GRASS, 18f)
+        val birch = OieValueSummary(OieIndicator.BIRCH, 12f, totalCount = 1, medicatedCount = 0, nonMedicatedCount = 1)
+        val grass = OieValueSummary(OieIndicator.GRASS, 18f, totalCount = 1, medicatedCount = 1, nonMedicatedCount = 0)
 
         composeRule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
@@ -153,8 +167,11 @@ class SymptomOieValuesTest {
                     Box(Modifier.width(600.dp)) {
                         SymptomOieValueSections(
                             wellbeingOieValues = emptyList(),
+                            wellbeingTotalCount = 0,
+                            wellbeingMedicatedCount = 0,
+                            wellbeingNonMedicatedCount = 0,
                             allergySymptomOieValues = listOf(
-                                SymptomOieSummary(symptom, listOf(birch, grass))
+                                SymptomOieSummary(symptom, listOf(birch, grass), totalCount = 1, medicatedCount = 1, nonMedicatedCount = 0)
                             )
                         )
                     }
@@ -162,12 +179,11 @@ class SymptomOieValuesTest {
             }
         }
 
-        val birchBounds = composeRule.onNodeWithContentDescription(
-            "Sneezing: Birch, average measured value 12 grains/m³"
-        ).fetchSemanticsNode().boundsInRoot
-        val grassBounds = composeRule.onNodeWithContentDescription(
-            "Sneezing: Grasses, average measured value 18 grains/m³"
-        ).fetchSemanticsNode().boundsInRoot
+        val birchDescription = oieValueAccessibilityText("Sneezing", birch, AppLanguage.EN)
+        val grassDescription = oieValueAccessibilityText("Sneezing", grass, AppLanguage.EN)
+
+        val birchBounds = composeRule.onNodeWithContentDescription(birchDescription).fetchSemanticsNode().boundsInRoot
+        val grassBounds = composeRule.onNodeWithContentDescription(grassDescription).fetchSemanticsNode().boundsInRoot
 
         assertTrue(birchBounds.top == grassBounds.top)
         assertTrue(birchBounds.right <= grassBounds.left)

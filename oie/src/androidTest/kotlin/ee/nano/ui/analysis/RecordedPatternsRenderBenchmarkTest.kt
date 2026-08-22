@@ -105,13 +105,15 @@ class RecordedPatternsRenderBenchmarkTest {
                     dominantTriggers = OieIndicator.entries.toList(),
                     dominantStrength = CorrelationStrength.MODERATE,
                     dominantCount = 30,
-                    symptomFrequency = listOf(symptom to 45),
+                    symptomFrequency = listOf(ee.nano.domain.analysis.SymptomFrequency(symptom, 45, 20, 25)),
                     allergenFrequency = listOf(Triple("Dust", AllergenCategory.DUST, 30)),
                     timeOfDayPattern = emptyMap(),
                     totalEntries = 90,
                     totalSymptomDays = 45,
                     totalDays = 90,
                     wellbeingCount = 30,
+                    wellbeingMedicatedCount = 10,
+                    wellbeingNonMedicatedCount = 20,
                     isOieDataAvailable = true
                 )
                 val timeline = dates.mapIndexed { index, date ->

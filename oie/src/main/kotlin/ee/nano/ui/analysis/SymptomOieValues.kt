@@ -57,21 +57,31 @@ internal fun oieValueAccessibilityText(
     oieValue: OieValueSummary,
     lang: AppLanguage
 ): String {
+    val countBreakdown = AppStrings.get("analysis.count_with_breakdown", lang)
+        .replace("{total}", oieValue.totalCount.toString())
+        .replace("{medicated}", oieValue.medicatedCount.toString())
+        .replace("{nonMedicated}", oieValue.nonMedicatedCount.toString())
+    
     val replacements = mapOf(
         "symptom" to symptomName,
         "oie" to oieValue.indicator.displayName(lang),
         "value" to formatOieAverage(oieValue.averageValue, lang),
         "unit" to AppStrings.get("season.unit", lang)
     )
-    return ACCESSIBILITY_PLACEHOLDER.replace(
+    val base = ACCESSIBILITY_PLACEHOLDER.replace(
         AppStrings.get("analysis.symptom_oie.accessibility", lang)
     ) { match -> replacements.getValue(match.groupValues[1]) }
+    
+    return "$base ($countBreakdown)"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SymptomOieValueSections(
     wellbeingOieValues: List<OieValueSummary>,
+    wellbeingTotalCount: Int,
+    wellbeingMedicatedCount: Int,
+    wellbeingNonMedicatedCount: Int,
     allergySymptomOieValues: List<SymptomOieSummary>,
     modifier: Modifier = Modifier
 ) {
@@ -92,7 +102,10 @@ internal fun SymptomOieValueSections(
             sectionKey = "wellbeing",
             icon = "❌",
             symptomName = wellbeingName,
-            oieValues = wellbeingOieValues
+            oieValues = wellbeingOieValues,
+            totalCount = wellbeingTotalCount,
+            medicatedCount = wellbeingMedicatedCount,
+            nonMedicatedCount = wellbeingNonMedicatedCount
         )
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -122,7 +135,10 @@ internal fun SymptomOieValueSections(
                     sectionKey = "symptom-${summary.symptom.id}",
                     icon = summary.symptom.icon.ifBlank { "🤧" },
                     symptomName = AppStrings.translateSymptomName(summary.symptom.nameEt, lang),
-                    oieValues = summary.oieValues
+                    oieValues = summary.oieValues,
+                    totalCount = summary.totalCount,
+                    medicatedCount = summary.medicatedCount,
+                    nonMedicatedCount = summary.nonMedicatedCount
                 )
             }
         }
@@ -135,7 +151,10 @@ private fun SymptomOieValueSection(
     sectionKey: String,
     icon: String,
     symptomName: String,
-    oieValues: List<OieValueSummary>
+    oieValues: List<OieValueSummary>,
+    totalCount: Int,
+    medicatedCount: Int,
+    nonMedicatedCount: Int
 ) {
     val lang = LocalAppLanguage.current
     Surface(
@@ -149,14 +168,47 @@ private fun SymptomOieValueSection(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = icon, fontSize = 20.sp)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = symptomName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clearAndSetSemantics {
+                        contentDescription = "$symptomName, " + 
+                            AppStrings.get("analysis.count_with_breakdown", lang)
+                                .replace("{total}", totalCount.toString())
+                                .replace("{medicated}", medicatedCount.toString())
+                                .replace("{nonMedicated}", nonMedicatedCount.toString())
+                    }
+                ) {
+                    Text(text = icon, fontSize = 20.sp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = symptomName,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = totalCount.toString(),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    if (medicatedCount > 0) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(text = "💊", fontSize = 16.sp)
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = medicatedCount.toString(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
             }
 
             if (oieValues.isEmpty()) {
@@ -214,16 +266,39 @@ private fun OieValueItem(
             Text(text = oieValue.indicator.icon, fontSize = 18.sp)
             Spacer(Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = oieValue.indicator.displayName(lang),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    text = "$formattedValue $unit",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = oieValueColor(oieValue.averageValue)
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = oieValue.indicator.displayName(lang),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = oieValue.totalCount.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        fontSize = 10.sp
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "$formattedValue $unit",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = oieValueColor(oieValue.averageValue)
+                    )
+                    if (oieValue.medicatedCount > 0) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(text = "💊", fontSize = 10.sp)
+                        Spacer(Modifier.width(2.dp))
+                        Text(
+                            text = oieValue.medicatedCount.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            fontSize = 10.sp
+                        )
+                    }
+                }
             }
         }
     }

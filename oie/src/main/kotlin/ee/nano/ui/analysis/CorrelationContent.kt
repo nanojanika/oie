@@ -57,6 +57,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -175,6 +177,9 @@ internal fun CorrelationResultCard(
 
                         SymptomOieValueSections(
                             wellbeingOieValues = result.wellbeingOieValues,
+                            wellbeingTotalCount = result.wellbeingCount,
+                            wellbeingMedicatedCount = result.wellbeingMedicatedCount,
+                            wellbeingNonMedicatedCount = result.wellbeingNonMedicatedCount,
                             allergySymptomOieValues = result.allergySymptomOieValues
                         )
 
@@ -184,11 +189,13 @@ internal fun CorrelationResultCard(
 
                         if (result.symptomFrequency.isNotEmpty() || result.wellbeingCount > 0) {
                             val wellbeingItem = if (result.wellbeingCount > 0) {
-                                ("❌" to AppStrings.get("oie.wellbeing_default", lang)) to result.wellbeingCount
+                                val wbInfo = ("❌" to AppStrings.get("oie.wellbeing_default", lang))
+                                Triple(wbInfo, result.wellbeingCount, result.wellbeingMedicatedCount to result.wellbeingNonMedicatedCount)
                             } else null
 
                             val symptomItems = result.symptomFrequency.map {
-                                (it.first.icon to AppStrings.translateSymptomName(it.first.nameEt, lang)) to it.second
+                                val info = (it.symptom.icon to AppStrings.translateSymptomName(it.symptom.nameEt, lang))
+                                Triple(info, it.totalCount, it.medicatedCount to it.nonMedicatedCount)
                             }.sortedByDescending { it.second }
 
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -392,8 +399,8 @@ private fun LegendItem(color: Color, text: String) {
 @Composable
 private fun FrequencySection(
     title: String,
-    wellbeingItem: Pair<Pair<String, String>, Int>?,
-    symptomItems: List<Pair<Pair<String, String>, Int>>
+    wellbeingItem: Triple<Pair<String, String>, Int, Pair<Int, Int>>?,
+    symptomItems: List<Triple<Pair<String, String>, Int, Pair<Int, Int>>>
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -403,8 +410,8 @@ private fun FrequencySection(
         )
 
         if (wellbeingItem != null) {
-            val (info, count) = wellbeingItem
-            FrequencyRow(info.first, info.second, count)
+            val (info, count, breakdown) = wellbeingItem
+            FrequencyRow(info.first, info.second, count, breakdown.first, breakdown.second)
             if (symptomItems.isNotEmpty()) {
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = 4.dp, horizontal = 16.dp),
@@ -414,29 +421,52 @@ private fun FrequencySection(
             }
         }
 
-        symptomItems.take(if (wellbeingItem != null) 4 else 5).forEach { (info, count) ->
-            FrequencyRow(info.first, info.second, count)
+        symptomItems.take(if (wellbeingItem != null) 4 else 5).forEach { (info, count, breakdown) ->
+            FrequencyRow(info.first, info.second, count, breakdown.first, breakdown.second)
         }
     }
 }
 
 @Composable
-private fun FrequencyRow(icon: String, name: String, count: Int) {
+private fun FrequencyRow(icon: String, name: String, count: Int, medicated: Int, nonMedicated: Int) {
+    val lang = LocalAppLanguage.current
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics {
+                contentDescription = "$name, " + 
+                    AppStrings.get("analysis.count_with_breakdown", lang)
+                        .replace("{total}", count.toString())
+                        .replace("{medicated}", medicated.toString())
+                        .replace("{nonMedicated}", nonMedicated.toString())
+            },
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
             Text(text = icon, modifier = Modifier.size(24.dp), textAlign = TextAlign.Center)
             Spacer(Modifier.width(8.dp))
             Text(text = name, style = MaterialTheme.typography.bodyMedium)
         }
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            if (medicated > 0) {
+                Spacer(Modifier.width(8.dp))
+                Text(text = "💊", fontSize = 14.sp)
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = medicated.toString(),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+        }
     }
 }
 
