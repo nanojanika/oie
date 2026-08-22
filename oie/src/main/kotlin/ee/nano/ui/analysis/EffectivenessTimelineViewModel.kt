@@ -18,6 +18,7 @@ sealed class EffectivenessTimelineUiState {
     object Loading : EffectivenessTimelineUiState()
     data class Success(val analysis: EffectivenessAnalysis) : EffectivenessTimelineUiState()
     data class Error(val message: String) : EffectivenessTimelineUiState()
+    object RangeTooLong : EffectivenessTimelineUiState()
 }
 
 class EffectivenessTimelineViewModel(
@@ -69,7 +70,13 @@ class EffectivenessTimelineViewModel(
 
                         _uiState.value = when (result) {
                             is Result.Success -> EffectivenessTimelineUiState.Success(result.data)
-                            is Result.Error -> EffectivenessTimelineUiState.Error(result.message)
+                            is Result.Error -> {
+                                if (result.message.contains("Date range too large")) {
+                                    EffectivenessTimelineUiState.RangeTooLong
+                                } else {
+                                    EffectivenessTimelineUiState.Error(result.message)
+                                }
+                            }
                             is Result.Loading -> EffectivenessTimelineUiState.Loading
                         }
                     }

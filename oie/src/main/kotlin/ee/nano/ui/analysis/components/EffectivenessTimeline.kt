@@ -11,6 +11,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.DailyEffectiveness
 import ee.nano.domain.model.EffectivenessAnalysis
@@ -54,6 +55,15 @@ fun EffectivenessTimeline(
                         Text(AppStrings.get("timeline.retry", lang))
                     }
                 }
+            }
+            is EffectivenessTimelineUiState.RangeTooLong -> {
+                Text(
+                    text = AppStrings.get("timeline.error.range_too_long", lang),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             is EffectivenessTimelineUiState.Success -> {
                 if (uiState.analysis.timeline.isEmpty()) {

@@ -216,7 +216,17 @@ class EffectivenessTimelineViewModelTest {
     }
 
     @Test
-    fun `sets error state when use case fails`() = runTest {
+    fun `sets range too long state when use case returns date range error`() = runTest {
+        coEvery { useCase(any(), any(), any(), any()) } returns Result.Error("Date range too large (max 1 year)")
+
+        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value is EffectivenessTimelineUiState.RangeTooLong)
+    }
+
+    @Test
+    fun `sets error state when use case fails with other error`() = runTest {
         coEvery { useCase(any(), any(), any(), any()) } returns Result.Error("Network error")
 
         viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
