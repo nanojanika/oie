@@ -89,6 +89,10 @@ object AppStrings {
         ),
 
         "timeline.error" to mapOf(AppLanguage.ET to "Viga andmete laadimisel", AppLanguage.EN to "Error loading data"),
+        "timeline.error.range_too_long" to mapOf(
+            AppLanguage.ET to "Analüüsiperiood on liiga pikk. Vali ajavahemik, mis ei ületa ühte aastat.",
+            AppLanguage.EN to "Analysis period is too long. Select a range that does not exceed one year."
+        ),
         "timeline.retry" to mapOf(AppLanguage.ET to "Proovi uuesti", AppLanguage.EN to "Try again"),
         "timeline.empty" to mapOf(AppLanguage.ET to "Andmed puuduvad valitud vahemikus", AppLanguage.EN to "No data for selected range"),
         "timeline.oie.none" to mapOf(AppLanguage.ET to "Ei ole", AppLanguage.EN to "None"),

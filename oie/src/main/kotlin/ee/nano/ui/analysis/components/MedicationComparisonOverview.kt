@@ -100,6 +100,19 @@ fun MedicationComparisonOverview(
                     }
                 }
             }
+            is EffectivenessTimelineUiState.RangeTooLong -> {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = AppStrings.get("timeline.error.range_too_long", lang),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             is EffectivenessTimelineUiState.Success -> {
                 if (uiState.analysis.timeline.isEmpty()) {
                     EmptyState(lang)
