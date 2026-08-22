@@ -23,7 +23,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -94,28 +100,29 @@ internal fun SymptomOieValueSections(
     val wellbeingName = AppStrings.get("oie.wellbeing_default", lang)
     val symptomCollator = remember(lang) { Collator.getInstance(localeFor(lang)) }
 
+    val configuration = LocalConfiguration.current
+    val screenWidth = configuration.screenWidthDp.dp
+    val cardWidth = if (configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+        320.dp
+    } else {
+        (screenWidth * 0.85f).coerceAtMost(320.dp)
+    }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = AppStrings.get("analysis.wellbeing_impact", lang),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            if (wellbeingOieValues.isNotEmpty()) {
-                HorizontalScrollHint()
-            }
-        }
+        Text(
+            text = AppStrings.get("analysis.wellbeing_impact", lang),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
         
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalFadingEdges()
                 .horizontalScroll(rememberScrollState())
                 .padding(bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -128,7 +135,7 @@ internal fun SymptomOieValueSections(
                 totalCount = wellbeingTotalCount,
                 medicatedCount = wellbeingMedicatedCount,
                 nonMedicatedCount = wellbeingNonMedicatedCount,
-                modifier = Modifier.width(300.dp)
+                modifier = Modifier.width(cardWidth)
             )
         }
 
@@ -137,20 +144,12 @@ internal fun SymptomOieValueSections(
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
         )
 
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = AppStrings.get("analysis.oie_impact", lang),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            if (allergySymptomOieValues.isNotEmpty()) {
-                HorizontalScrollHint()
-            }
-        }
+        Text(
+            text = AppStrings.get("analysis.oie_impact", lang),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
 
         val localizedSummaries = allergySymptomOieValues.sortedWith { left, right ->
             val nameComparison = symptomCollator.compare(
@@ -171,6 +170,7 @@ internal fun SymptomOieValueSections(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalFadingEdges()
                     .horizontalScroll(rememberScrollState())
                     .padding(bottom = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -184,7 +184,7 @@ internal fun SymptomOieValueSections(
                         totalCount = summary.totalCount,
                         medicatedCount = summary.medicatedCount,
                         nonMedicatedCount = summary.nonMedicatedCount,
-                        modifier = Modifier.width(300.dp)
+                        modifier = Modifier.width(cardWidth)
                     )
                 }
             }
@@ -292,24 +292,31 @@ private fun SymptomOieValueSection(
 }
 
 @Composable
-private fun HorizontalScrollHint(modifier: Modifier = Modifier) {
-    val lang = LocalAppLanguage.current
-    Row(
-        modifier = modifier.padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "👉",
-            fontSize = 12.sp,
-            modifier = Modifier.padding(end = 4.dp)
+private fun Modifier.horizontalFadingEdges() = this
+    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+    .drawWithContent {
+        drawContent()
+        val edgeWidth = 32.dp.toPx()
+        val width = size.width
+        
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, Color.Black),
+                startX = 0f,
+                endX = edgeWidth
+            ),
+            blendMode = BlendMode.DstIn
         )
-        Text(
-            text = AppStrings.get("analysis.horizontal_scroll_hint", lang),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+        
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Black, Color.Transparent),
+                startX = width - edgeWidth,
+                endX = width
+            ),
+            blendMode = BlendMode.DstIn
         )
     }
-}
 
 @Composable
 private fun OieValueItem(
