@@ -432,7 +432,7 @@ private fun DetailedComparisonSection(evidence: ComparisonEvidence.Comparable) {
             Spacer(modifier = Modifier.width(8.dp))
             Spacer(modifier = Modifier.weight(0.5f))
             
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = "💊 " + AppStrings.get("analysis.effectiveness.medication_day", lang) + " ($medDayLabel)",
                 style = MaterialTheme.typography.labelSmall,
@@ -442,7 +442,7 @@ private fun DetailedComparisonSection(evidence: ComparisonEvidence.Comparable) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = "🧪 " + AppStrings.get("analysis.effectiveness.non_medication_day", lang) + " ($nonMedDayLabel)",
                 style = MaterialTheme.typography.labelSmall,
@@ -512,7 +512,9 @@ private fun ComparisonItemRow(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(0.25f),
             textAlign = TextAlign.Center,
-            color = if (medCount > nonMedCount) SeverityHigh else MaterialTheme.colorScheme.onSurface
+            color = if (medCount > nonMedCount) SeverityHigh else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
@@ -521,7 +523,9 @@ private fun ComparisonItemRow(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(0.25f),
             textAlign = TextAlign.Center,
-            color = if (nonMedCount > medCount) SeverityHigh else MaterialTheme.colorScheme.onSurface
+            color = if (nonMedCount > medCount) SeverityHigh else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

@@ -1,7 +1,7 @@
 package ee.nano.ui.analysis
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
@@ -23,13 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -51,6 +44,9 @@ import java.text.Collator
 import java.util.Locale
 
 private val ACCESSIBILITY_PLACEHOLDER = Regex("\\{(symptom|oie|value|unit)\\}")
+
+private val MIN_CARD_WIDTH = 300.dp
+private val MAX_CARD_WIDTH = 320.dp
 
 private fun localeFor(lang: AppLanguage): Locale =
     if (lang == AppLanguage.ET) Locale.forLanguageTag("et-EE") else Locale.ENGLISH
@@ -100,14 +96,6 @@ internal fun SymptomOieValueSections(
     val wellbeingName = AppStrings.get("oie.wellbeing_default", lang)
     val symptomCollator = remember(lang) { Collator.getInstance(localeFor(lang)) }
 
-    val configuration = LocalConfiguration.current
-    val screenWidth = configuration.screenWidthDp.dp
-    val cardWidth = if (configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
-        320.dp
-    } else {
-        (screenWidth * 0.85f).coerceAtMost(320.dp)
-    }
-
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -119,13 +107,8 @@ internal fun SymptomOieValueSections(
             modifier = Modifier.padding(horizontal = 4.dp)
         )
         
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalFadingEdges()
-                .horizontalScroll(rememberScrollState())
-                .padding(bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Box(
+            modifier = Modifier.fillMaxWidth()
         ) {
             SymptomOieValueSection(
                 sectionKey = "wellbeing",
@@ -135,7 +118,8 @@ internal fun SymptomOieValueSections(
                 totalCount = wellbeingTotalCount,
                 medicatedCount = wellbeingMedicatedCount,
                 nonMedicatedCount = wellbeingNonMedicatedCount,
-                modifier = Modifier.width(cardWidth)
+                modifier = Modifier
+                    .widthIn(min = MIN_CARD_WIDTH, max = MAX_CARD_WIDTH)
             )
         }
 
@@ -167,13 +151,10 @@ internal fun SymptomOieValueSections(
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
         } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalFadingEdges()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(bottom = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 localizedSummaries.forEach { summary ->
                     SymptomOieValueSection(
@@ -184,7 +165,9 @@ internal fun SymptomOieValueSections(
                         totalCount = summary.totalCount,
                         medicatedCount = summary.medicatedCount,
                         nonMedicatedCount = summary.nonMedicatedCount,
-                        modifier = Modifier.width(cardWidth)
+                        modifier = Modifier
+                            .widthIn(min = MIN_CARD_WIDTH)
+                            .weight(1f)
                     )
                 }
             }
@@ -215,48 +198,45 @@ private fun SymptomOieValueSection(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.Center,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clearAndSetSemantics {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clearAndSetSemantics {
                         contentDescription = "$symptomName, " + 
                             AppStrings.get("analysis.count_with_breakdown", lang)
                                 .replace("{total}", totalCount.toString())
                                 .replace("{medicated}", medicatedCount.toString())
                                 .replace("{nonMedicated}", nonMedicatedCount.toString())
                     }
-                ) {
-                    Text(text = icon, fontSize = 20.sp)
+            ) {
+                Text(text = icon, fontSize = 20.sp)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = symptomName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = totalCount.toString(),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                if (medicatedCount > 0) {
                     Spacer(Modifier.width(8.dp))
+                    Text(text = "💊", fontSize = 16.sp)
+                    Spacer(Modifier.width(4.dp))
                     Text(
-                        text = symptomName,
-                        style = MaterialTheme.typography.bodyLarge,
+                        text = medicatedCount.toString(),
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = MaterialTheme.colorScheme.secondary
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = totalCount.toString(),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    if (medicatedCount > 0) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(text = "💊", fontSize = 16.sp)
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = medicatedCount.toString(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
                 }
             }
 
@@ -290,33 +270,6 @@ private fun SymptomOieValueSection(
         }
     }
 }
-
-@Composable
-private fun Modifier.horizontalFadingEdges() = this
-    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-    .drawWithContent {
-        drawContent()
-        val edgeWidth = 32.dp.toPx()
-        val width = size.width
-        
-        drawRect(
-            brush = Brush.horizontalGradient(
-                colors = listOf(Color.Transparent, Color.Black),
-                startX = 0f,
-                endX = edgeWidth
-            ),
-            blendMode = BlendMode.DstIn
-        )
-        
-        drawRect(
-            brush = Brush.horizontalGradient(
-                colors = listOf(Color.Black, Color.Transparent),
-                startX = width - edgeWidth,
-                endX = width
-            ),
-            blendMode = BlendMode.DstIn
-        )
-    }
 
 @Composable
 private fun OieValueItem(
@@ -356,7 +309,8 @@ private fun OieValueItem(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         fontSize = 10.sp,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
