@@ -967,8 +967,8 @@ object AppStrings {
             AppLanguage.EN to "View details"
         ),
         "analysis.effectiveness.all_symptoms" to mapOf(
-            AppLanguage.ET to "(kõik sümptomid)",
-            AppLanguage.EN to "(all symptoms)"
+            AppLanguage.ET to "Allergia sümptomid",
+            AppLanguage.EN to "Allergy symptoms"
         ),
         "analysis.effectiveness.no_exposure_days" to mapOf(
             AppLanguage.ET to "Mõõdetud kokkupuutepäevi pole",
