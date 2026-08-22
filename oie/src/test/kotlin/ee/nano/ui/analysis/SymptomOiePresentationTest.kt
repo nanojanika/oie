@@ -21,11 +21,11 @@ class SymptomOiePresentationTest {
         val oieValue = OieValueSummary(OieIndicator.BIRCH, 12.5f)
 
         assertEquals(
-            "Aevastamine: Kask, keskmine mõõdetud väärtus 12,5 tk/m³",
+            "Aevastamine: Kask, keskmine mõõdetud väärtus 12,5 tk/m³ (0 korda: 0 ravimiga, 0 ravimita)",
             oieValueAccessibilityText("Aevastamine", oieValue, AppLanguage.ET)
         )
         assertEquals(
-            "Sneezing: Birch, average measured value 12.5 grains/m³",
+            "Sneezing: Birch, average measured value 12.5 grains/m³ (0 times: 0 with medication, 0 without)",
             oieValueAccessibilityText("Sneezing", oieValue, AppLanguage.EN)
         )
     }
@@ -35,7 +35,7 @@ class SymptomOiePresentationTest {
         val oieValue = OieValueSummary(OieIndicator.BIRCH, 4f)
 
         assertEquals(
-            "Custom {oie} {value} {unit}: Birch, average measured value 4 grains/m³",
+            "Custom {oie} {value} {unit}: Birch, average measured value 4 grains/m³ (0 times: 0 with medication, 0 without)",
             oieValueAccessibilityText(
                 "Custom {oie} {value} {unit}",
                 oieValue,

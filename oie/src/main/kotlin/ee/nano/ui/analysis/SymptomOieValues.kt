@@ -1,5 +1,6 @@
 package ee.nano.ui.analysis
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,7 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -98,6 +102,9 @@ internal fun SymptomOieValueSections(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
+        if (wellbeingOieValues.size > 1) {
+            HorizontalScrollHint()
+        }
         SymptomOieValueSection(
             sectionKey = "wellbeing",
             icon = "❌",
@@ -115,6 +122,9 @@ internal fun SymptomOieValueSections(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
+        if (allergySymptomOieValues.any { it.oieValues.size > 1 }) {
+            HorizontalScrollHint()
+        }
 
         val localizedSummaries = allergySymptomOieValues.sortedWith { left, right ->
             val nameComparison = symptomCollator.compare(
@@ -222,23 +232,42 @@ private fun SymptomOieValueSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     oieValues.forEach { oieValue ->
                         OieValueItem(
                             symptomName = symptomName,
                             oieValue = oieValue,
-                            modifier = Modifier
-                                .widthIn(min = 160.dp)
-                                .weight(1f)
+                            modifier = Modifier.width(180.dp)
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HorizontalScrollHint(modifier: Modifier = Modifier) {
+    val lang = LocalAppLanguage.current
+    Row(
+        modifier = modifier.padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "👉",
+            fontSize = 12.sp,
+            modifier = Modifier.padding(end = 4.dp)
+        )
+        Text(
+            text = AppStrings.get("analysis.horizontal_scroll_hint", lang),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+        )
     }
 }
 

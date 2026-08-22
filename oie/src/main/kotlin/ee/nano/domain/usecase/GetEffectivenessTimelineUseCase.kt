@@ -33,7 +33,7 @@ class GetEffectivenessTimelineUseCase(
                 return Result.Error("Invalid date range")
             }
 
-            if (DateUtils.daysBetween(start, end) > 366) {
+            if (DateUtils.daysBetween(start, end) > 365) {
                 return Result.Error("Date range too large (max 1 year)")
             }
 
