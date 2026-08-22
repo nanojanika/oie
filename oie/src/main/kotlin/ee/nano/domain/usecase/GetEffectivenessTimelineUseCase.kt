@@ -33,8 +33,8 @@ class GetEffectivenessTimelineUseCase(
                 return Result.Error("Invalid date range")
             }
 
-            if (DateUtils.daysBetween(start, end) > 90) {
-                return Result.Error("Date range too large (max 90 days)")
+            if (DateUtils.daysBetween(start, end) > 366) {
+                return Result.Error("Date range too large (max 1 year)")
             }
 
             val apiRange = "${DateUtils.isoToApiFormat(start)},${DateUtils.isoToApiFormat(end)}"
