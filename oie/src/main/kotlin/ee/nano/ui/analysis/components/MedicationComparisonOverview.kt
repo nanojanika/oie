@@ -439,6 +439,7 @@ private fun DetailedComparisonSection(evidence: ComparisonEvidence.Comparable) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 modifier = Modifier.weight(0.25f),
                 textAlign = TextAlign.Center,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -448,6 +449,7 @@ private fun DetailedComparisonSection(evidence: ComparisonEvidence.Comparable) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 modifier = Modifier.weight(0.25f),
                 textAlign = TextAlign.Center,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -488,7 +490,9 @@ private fun ComparisonItemRow(
     nonMedCount: Int
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(text = icon, fontSize = 16.sp, modifier = Modifier.size(24.dp), textAlign = TextAlign.Center)
@@ -497,10 +501,11 @@ private fun ComparisonItemRow(
             text = name,
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.weight(0.5f),
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
         
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = medCount.toString(),
             style = MaterialTheme.typography.bodySmall,
@@ -509,7 +514,7 @@ private fun ComparisonItemRow(
             textAlign = TextAlign.Center,
             color = if (medCount > nonMedCount) SeverityHigh else MaterialTheme.colorScheme.onSurface
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = nonMedCount.toString(),
             style = MaterialTheme.typography.bodySmall,
