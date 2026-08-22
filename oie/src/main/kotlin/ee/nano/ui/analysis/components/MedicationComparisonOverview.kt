@@ -39,6 +39,12 @@ import ee.nano.ui.theme.SeverityModerate
 import ee.nano.ui.theme.SeverityHigh
 import ee.nano.ui.theme.SeverityVeryHigh
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -58,6 +64,14 @@ fun MedicationComparisonOverview(
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
+    
+    val configuration = LocalConfiguration.current
+    val screenWidth = configuration.screenWidthDp.dp
+    val cardWidth = if (configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+        320.dp
+    } else {
+        (screenWidth * 0.85f).coerceAtMost(320.dp)
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -70,9 +84,6 @@ fun MedicationComparisonOverview(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
-            if (uiState is EffectivenessTimelineUiState.Success && uiState.analysis.oieComparisons.size > 1) {
-                HorizontalScrollHint()
-            }
         }
 
         when (uiState) {
@@ -128,7 +139,9 @@ fun MedicationComparisonOverview(
 
                     if (allComparisons.isNotEmpty()) {
                         LazyRow(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalFadingEdges(),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
@@ -136,7 +149,7 @@ fun MedicationComparisonOverview(
                                 OieComparisonCard(
                                     comparison = comparison,
                                     onSelectEvidence = onSelectEvidence,
-                                    modifier = Modifier.width(320.dp)
+                                    modifier = Modifier.width(cardWidth)
                                 )
                             }
                         }
@@ -511,28 +524,35 @@ private fun ComparisonItemRow(
 @Composable
 private fun colorForAverage(overlapCount: Int, avg: Float): Color = when {
     overlapCount == 0 -> MaterialTheme.colorScheme.onSurfaceVariant
-    avg <= 10f  -> SeverityLow
-    avg <= 100f -> SeverityModerate
-    avg <= 500f -> SeverityHigh
-    else        -> SeverityVeryHigh
+    avg <= 10f  -> ee.nano.ui.theme.SeverityLow
+    avg <= 100f -> ee.nano.ui.theme.SeverityModerate
+    avg <= 500f -> ee.nano.ui.theme.SeverityHigh
+    else        -> ee.nano.ui.theme.SeverityVeryHigh
 }
 
 @Composable
-private fun HorizontalScrollHint(modifier: Modifier = Modifier) {
-    val lang = LocalAppLanguage.current
-    Row(
-        modifier = modifier.padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "👉",
-            fontSize = 12.sp,
-            modifier = Modifier.padding(end = 4.dp)
+private fun Modifier.horizontalFadingEdges() = this
+    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+    .drawWithContent {
+        drawContent()
+        val edgeWidth = 32.dp.toPx()
+        val width = size.width
+        
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, Color.Black),
+                startX = 0f,
+                endX = edgeWidth
+            ),
+            blendMode = BlendMode.DstIn
         )
-        Text(
-            text = AppStrings.get("analysis.horizontal_scroll_hint", lang),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+        
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Black, Color.Transparent),
+                startX = width - edgeWidth,
+                endX = width
+            ),
+            blendMode = BlendMode.DstIn
         )
     }
-}
