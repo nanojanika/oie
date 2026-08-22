@@ -324,7 +324,7 @@ private fun DominantTriggerHeader(result: CorrelationResult) {
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center,
-            maxLines = 3,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
 
@@ -445,10 +445,9 @@ private fun FrequencyRow(icon: String, name: String, count: Int, medicated: Int,
                         .replace("{nonMedicated}", nonMedicated.toString())
             }
             .padding(vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(0.65f)) {
             Text(text = icon, modifier = Modifier.size(24.dp), textAlign = TextAlign.Center)
             Spacer(Modifier.width(8.dp))
             Text(
@@ -460,7 +459,11 @@ private fun FrequencyRow(icon: String, name: String, count: Int, medicated: Int,
             )
         }
         Spacer(Modifier.width(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.wrapContentWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically, 
+            modifier = Modifier.weight(0.35f),
+            horizontalArrangement = Arrangement.End
+        ) {
             Text(
                 text = count.toString(),
                 style = MaterialTheme.typography.bodyMedium,
