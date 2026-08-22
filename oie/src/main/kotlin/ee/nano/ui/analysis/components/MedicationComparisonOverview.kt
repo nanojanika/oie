@@ -53,7 +53,6 @@ private const val MIN_EXPOSURE_DAYS = 1
 @Composable
 fun MedicationComparisonOverview(
     uiState: EffectivenessTimelineUiState,
-    selectedEvidence: SelectedComparisonEvidence? = null,
     onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit = { _, _ -> },
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
@@ -119,7 +118,6 @@ fun MedicationComparisonOverview(
                             items(allComparisons) { comparison ->
                                 OieComparisonCard(
                                     comparison = comparison,
-                                    selectedEvidence = selectedEvidence,
                                     onSelectEvidence = onSelectEvidence,
                                     modifier = Modifier.width(320.dp)
                                 )
@@ -175,7 +173,6 @@ private fun EmptyState(lang: AppLanguage) {
 @Composable
 fun OieComparisonCard(
     comparison: OieComparison,
-    selectedEvidence: SelectedComparisonEvidence?,
     onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -220,8 +217,6 @@ fun OieComparisonCard(
                 indicator = comparison.indicator,
                 stats = comparison.evidence.medicationStats,
                 isComparable = comparison.evidence is ComparisonEvidence.Comparable,
-                isSelected = selectedEvidence?.indicator == comparison.indicator &&
-                             selectedEvidence.cohort == MedicationCohort.MEDICATION,
                 onSelect = { onSelectEvidence(comparison.indicator, MedicationCohort.MEDICATION) }
             )
             
@@ -231,8 +226,6 @@ fun OieComparisonCard(
                 indicator = comparison.indicator,
                 stats = comparison.evidence.nonMedicationStats,
                 isComparable = comparison.evidence is ComparisonEvidence.Comparable,
-                isSelected = selectedEvidence?.indicator == comparison.indicator &&
-                             selectedEvidence.cohort == MedicationCohort.NON_MEDICATION,
                 onSelect = { onSelectEvidence(comparison.indicator, MedicationCohort.NON_MEDICATION) }
             )
             
@@ -250,7 +243,6 @@ private fun CohortRow(
     indicator: OieIndicator,
     stats: MedicationCohortStats,
     isComparable: Boolean,
-    isSelected: Boolean,
     onSelect: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -264,10 +256,6 @@ private fun CohortRow(
         MedicationCohort.NON_MEDICATION -> "🧪 " + AppStrings.get("analysis.effectiveness.non_medication_day", lang)
     }
     
-    val selectionDescription = AppStrings.get(
-        if (isSelected) "analysis.effectiveness.selection.selected" else "analysis.effectiveness.selection.not_selected",
-        lang
-    )
     val accessibilityText = buildString {
         append("${indicator.displayName(lang)}, $label: ")
         if (isComparable) {
@@ -289,20 +277,17 @@ private fun CohortRow(
             val capped = stats.denominator.coerceAtMost(MIN_EXPOSURE_DAYS)
             append("$capped/$MIN_EXPOSURE_DAYS, ")
         }
-        append(selectionDescription)
     }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
             .clickable { onSelect() }
             .heightIn(min = 48.dp)
             .padding(vertical = 8.dp, horizontal = 4.dp)
             .semantics(mergeDescendants = true) {
                 contentDescription = accessibilityText
-                selected = isSelected
                 role = Role.Button
             },
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -313,15 +298,6 @@ private fun CohortRow(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
         )
-
-        if (isSelected) {
-            Text(
-                text = AppStrings.get("analysis.effectiveness.selection.selected", lang),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
         
         if (isComparable) {
             val roundedRate = RoundingUtils.roundToWholePercentage(stats.rate)
@@ -375,24 +351,6 @@ private fun CohortRow(
                             )
                         }
                     }
-                }
-
-                Row(
-                    modifier = Modifier.padding(top = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = AppStrings.get("analysis.effectiveness.action.view_details", lang),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
-                    Text(
-                        text = "↓",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
                 }
             }
         } else {

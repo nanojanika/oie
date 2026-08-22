@@ -226,7 +226,6 @@ internal fun CorrelationResultCard(
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 MedicationComparisonOverview(
                     uiState = timelineState,
-                    selectedEvidence = selectedEvidence,
                     onSelectEvidence = onSelectEvidence,
                     onRetry = onTimelineRetry,
                     modifier = Modifier

@@ -127,7 +127,6 @@ class MedicationComparisonOverviewTest {
                 var selected by remember { mutableStateOf<SelectedComparisonEvidence?>(null) }
                 MedicationComparisonOverview(
                     uiState = EffectivenessTimelineUiState.Success(analysis),
-                    selectedEvidence = selected,
                     onSelectEvidence = { indicator, cohort ->
                         selected = if (selected?.indicator == indicator && selected?.cohort == cohort) {
                             null
@@ -136,31 +135,17 @@ class MedicationComparisonOverviewTest {
                             SelectedComparisonEvidence(indicator, cohort, stats.exposedDates, stats.overlapDates)
                         }
                     },
-                    onClearSelection = { selected = null },
                     onRetry = {}
                 )
             }
         }
 
-        val birchMedDesc = "Birch, With medication: 50%, 1/2, not selected"
-        val birchMedSelectedDesc = "Birch, With medication: 50%, 1/2, selected"
-        val birchNonMedDesc = "Birch, Without medication: 0%, 0/1, not selected"
-        val birchNonMedSelectedDesc = "Birch, Without medication: 0%, 0/1, selected"
+        val birchMedDesc = "Birch, With medication: 50%, 1/2"
+        val birchNonMedDesc = "Birch, Without medication: 0%, 0/1"
 
         composeTestRule.onNodeWithContentDescription(birchMedDesc).performClick()
-        composeTestRule.onNodeWithContentDescription(birchMedSelectedDesc).assertIsSelected()
-        composeTestRule.onNodeWithText("Highlighted days").assertIsDisplayed()
-
-        composeTestRule.onNodeWithContentDescription(birchMedSelectedDesc).performClick()
-        composeTestRule.onNodeWithText("Highlighted days").assertDoesNotExist()
         
-        composeTestRule.onNodeWithContentDescription(birchMedDesc).performClick()
         composeTestRule.onNodeWithContentDescription(birchNonMedDesc).performClick()
-        
-        composeTestRule.onNodeWithContentDescription(birchMedDesc).assertIsNotSelected()
-        composeTestRule.onNodeWithContentDescription(birchNonMedSelectedDesc).assertIsSelected()
-
-        composeTestRule.onNodeWithText("Clear selection").performClick()
-        composeTestRule.onNodeWithText("Highlighted days").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription(birchMedDesc).performClick()
     }
 }
