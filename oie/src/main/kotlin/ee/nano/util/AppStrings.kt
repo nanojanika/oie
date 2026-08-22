@@ -606,12 +606,20 @@ object AppStrings {
         ),
         "analysis.dominant_trigger" to mapOf(AppLanguage.ET to "Peamine seos", AppLanguage.EN to "Main correlation"),
         "analysis.several_factors" to mapOf(AppLanguage.ET to "Mitmed tegurid", AppLanguage.EN to "Several factors"),
-        "analysis.day_count" to mapOf(AppLanguage.ET to "{count} päeva", AppLanguage.EN to "{count} days"),
+        "analysis.day_count" to mapOf(AppLanguage.ET to "{count}", AppLanguage.EN to "{count}"),
         "analysis.strength" to mapOf(AppLanguage.ET to "Tugevus", AppLanguage.EN to "Strength"),
         "analysis.none" to mapOf(AppLanguage.ET to "Puudub", AppLanguage.EN to "None"),
         "analysis.dominant_trigger_format" to mapOf(
             AppLanguage.ET to "{label}: {value}",
             AppLanguage.EN to "{label}: {value}"
+        ),
+        "analysis.count_with_breakdown" to mapOf(
+            AppLanguage.ET to "{total} korda: {medicated} ravimiga, {nonMedicated} ravimita",
+            AppLanguage.EN to "{total} times: {medicated} with medication, {nonMedicated} without"
+        ),
+        "analysis.accessibility.medicated_count" to mapOf(
+            AppLanguage.ET to "{count} ravimiga",
+            AppLanguage.EN to "{count} with medication"
         ),
         "analysis.no_symptoms_logged" to mapOf(
             AppLanguage.ET to "Sümptomeid pole märgitud",
