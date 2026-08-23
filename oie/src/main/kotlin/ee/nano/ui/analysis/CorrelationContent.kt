@@ -111,8 +111,7 @@ fun CorrelationContent(
                     timelineState = timelineState,
                     selectedEvidence = selectedEvidence,
                     onTimelineRetry = { timelineViewModel?.retry() },
-                    onTimelineDayClick = { timelineViewModel?.selectDay(it) },
-                    onSelectEvidence = { indicator, cohort -> timelineViewModel?.selectEvidence(indicator, cohort) }
+                    onTimelineDayClick = { timelineViewModel?.selectDay(it) }
                 )
             }
             is CorrelationUiState.Empty -> {
@@ -142,8 +141,7 @@ internal fun CorrelationResultCard(
     timelineState: EffectivenessTimelineUiState,
     selectedEvidence: SelectedComparisonEvidence?,
     onTimelineRetry: () -> Unit,
-    onTimelineDayClick: (DailyEffectiveness) -> Unit,
-    onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit
+    onTimelineDayClick: (DailyEffectiveness) -> Unit
 ) {
     val lang = LocalAppLanguage.current
 
@@ -235,7 +233,6 @@ internal fun CorrelationResultCard(
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 MedicationComparisonOverview(
                     uiState = timelineState,
-                    onSelectEvidence = onSelectEvidence,
                     onRetry = onTimelineRetry,
                     modifier = Modifier
                         .widthIn(max = 600.dp)

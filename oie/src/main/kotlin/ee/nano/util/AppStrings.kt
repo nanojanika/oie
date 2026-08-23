@@ -617,6 +617,10 @@ object AppStrings {
             AppLanguage.ET to "{total} korda: {medicated} ravimiga, {nonMedicated} ravimita",
             AppLanguage.EN to "{total} times: {medicated} with medication, {nonMedicated} without"
         ),
+        "analysis.exposure_info" to mapOf(
+            AppLanguage.ET to "{exposed} korda mõõdetud",
+            AppLanguage.EN to "{exposed} times measured"
+        ),
         "analysis.accessibility.medicated_count" to mapOf(
             AppLanguage.ET to "{count} ravimiga",
             AppLanguage.EN to "{count} with medication"
@@ -929,8 +933,8 @@ object AppStrings {
             AppLanguage.EN to "How are potential interactions identified?"
         ),
         "analysis.logic_desc" to mapOf(
-            AppLanguage.ET to "Märgitud sümptomeid on võrreldud õietolmu tasemetega ning esile on toodud kattuvustega päevad. Kattuvused võivad viidata võimalikele seostele, kuid ei tõenda, et sümptomid olid põhjustatud õietolmust.",
-            AppLanguage.EN to "Recorded symptoms have been compared with oie levels, and days where they overlap are highlighted. These overlaps may help to identify possible relationships, but they do not confirm that oie caused your symptoms."
+            AppLanguage.ET to "Märgitud sümptomeid on võrreldud õietolmu tasemetega ning esile on toodud kattuvustega päevad. Sümptomite all on näidatud õietolmu esinemiskorrad sümptomi märkimise ajal (kattuvus), õietolmu esinemiste arv kokku ning esinemiskorrad päevadel, mil võeti ravimeid (💊) ja mil mitte (🧪). Kattuvused võivad viidata võimalikele seostele, kuid ei tõenda põhjuslikkust.",
+            AppLanguage.EN to "Recorded symptoms have been compared with oie levels, and days where they overlap are highlighted. Under symptoms, you can see oie occurrences at the time of symptom recording (overlap), total oie occurrences, and occurrences on days with medication (💊) and without (🧪). Overlaps may help to identify possible relationships, but they do not confirm causation."
         ),
         "analysis.missing_oie_data" to mapOf(
             AppLanguage.ET to "Valitud perioodil puuduvad mõõdetud õietolmu andmed, mistõttu ei saa leida seoseid sümptomite ja õietolmu vahel.",
@@ -967,8 +971,8 @@ object AppStrings {
             AppLanguage.EN to "Recorded Patterns Timeline"
         ),
         "analysis.effectiveness.title" to mapOf(
-            AppLanguage.ET to "Ravimipäevade võrdlus",
-            AppLanguage.EN to "Medication-day comparison"
+            AppLanguage.ET to "Sümptomite võrdlus ravimipäevadel",
+            AppLanguage.EN to "Symptom comparison on medication days"
         ),
         "analysis.effectiveness.medication_day" to mapOf(
             AppLanguage.ET to "Ravimiga",

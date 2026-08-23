@@ -54,12 +54,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextOverflow
 
-private const val MIN_EXPOSURE_DAYS = 1
+
 
 @Composable
 fun MedicationComparisonOverview(
     uiState: EffectivenessTimelineUiState,
-    onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit = { _, _ -> },
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -148,7 +147,6 @@ fun MedicationComparisonOverview(
                             items(allComparisons) { comparison ->
                                 OieComparisonCard(
                                     comparison = comparison,
-                                    onSelectEvidence = onSelectEvidence,
                                     modifier = Modifier.width(cardWidth)
                                 )
                             }
@@ -203,7 +201,6 @@ private fun EmptyState(lang: AppLanguage) {
 @Composable
 fun OieComparisonCard(
     comparison: OieComparison,
-    onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
@@ -229,35 +226,7 @@ fun OieComparisonCard(
                         fontWeight = FontWeight.Bold
                     )
                 }
-
-                if (comparison.evidence is ComparisonEvidence.Comparable) {
-                    val medDays = comparison.evidence.medicationStats.denominator
-                    val nonMedDays = comparison.evidence.nonMedicationStats.denominator
-                    Text(
-                        text = "$medDays vs $nonMedDays",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                }
             }
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            CohortRow(
-                indicator = comparison.indicator,
-                stats = comparison.evidence.medicationStats,
-                isComparable = comparison.evidence is ComparisonEvidence.Comparable,
-                onSelect = { onSelectEvidence(comparison.indicator, MedicationCohort.MEDICATION) }
-            )
-            
-            Spacer(modifier = Modifier.height(10.dp))
-            
-            CohortRow(
-                indicator = comparison.indicator,
-                stats = comparison.evidence.nonMedicationStats,
-                isComparable = comparison.evidence is ComparisonEvidence.Comparable,
-                onSelect = { onSelectEvidence(comparison.indicator, MedicationCohort.NON_MEDICATION) }
-            )
             
             if (comparison.evidence is ComparisonEvidence.Comparable) {
                 Spacer(modifier = Modifier.height(16.dp))
@@ -267,133 +236,7 @@ fun OieComparisonCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CohortRow(
-    indicator: OieIndicator,
-    stats: MedicationCohortStats,
-    isComparable: Boolean,
-    onSelect: () -> Unit
-) {
-    val lang = LocalAppLanguage.current
-    val label = when (stats.cohort) {
-        MedicationCohort.MEDICATION -> AppStrings.get("analysis.effectiveness.medication_day", lang)
-        MedicationCohort.NON_MEDICATION -> AppStrings.get("analysis.effectiveness.non_medication_day", lang)
-    }
-    
-    val displayLabel = when (stats.cohort) {
-        MedicationCohort.MEDICATION -> "💊 " + AppStrings.get("analysis.effectiveness.medication_day", lang)
-        MedicationCohort.NON_MEDICATION -> "🧪 " + AppStrings.get("analysis.effectiveness.non_medication_day", lang)
-    }
-    
-    val accessibilityText = buildString {
-        append("${indicator.displayName(lang)}, $label: ")
-        if (isComparable) {
-            val roundedRate = RoundingUtils.roundToWholePercentage(stats.rate)
-            append("$roundedRate%, ")
-        }
-        append("${stats.numerator}/${stats.denominator}, ")
-        
-        if (stats.wellbeingCount > 0) {
-            append("${AppStrings.get("oie.wellbeing_default", lang)}: ${stats.wellbeingCount}, ")
-        }
-        
-        stats.symptomFrequencies.forEach { (symptom, count) ->
-            val symptomName = AppStrings.translateSymptomName(symptom.nameEt, lang)
-            append("$symptomName: $count, ")
-        }
-        
-        if (!isComparable) {
-            val capped = stats.denominator.coerceAtMost(MIN_EXPOSURE_DAYS)
-            append("$capped/$MIN_EXPOSURE_DAYS, ")
-        }
-    }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { onSelect() }
-            .heightIn(min = 48.dp)
-            .padding(vertical = 8.dp, horizontal = 4.dp)
-            .semantics(mergeDescendants = true) {
-                contentDescription = accessibilityText
-                role = Role.Button
-            },
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(
-            text = displayLabel,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        
-        if (isComparable) {
-            val roundedRate = RoundingUtils.roundToWholePercentage(stats.rate)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "$roundedRate%",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colorForAverage(stats.numerator, stats.oieAvg)
-                )
-            }
-            
-            if (stats.wellbeingCount > 0 || stats.symptomCount > 0) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (stats.wellbeingCount > 0) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "❌",
-                                fontSize = 14.sp
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stats.wellbeingCount.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = colorForAverage(stats.wellbeingCount, stats.oieAvg)
-                            )
-                        }
-                    }
-
-                    if (stats.symptomCount > 0) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "🤧",
-                                fontSize = 14.sp
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "${stats.symptomCount} ${AppStrings.get("analysis.effectiveness.all_symptoms", lang)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = colorForAverage(stats.symptomCount, stats.oieAvg)
-                            )
-                        }
-                    }
-                }
-            }
-        } else {
-            val roundedRate = RoundingUtils.roundToWholePercentage(stats.rate)
-            Text(
-                text = "$roundedRate%",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = colorForAverage(stats.numerator, stats.oieAvg)
-            )
-        }
-    }
-}
 
 @Composable
 private fun DetailedComparisonSection(evidence: ComparisonEvidence.Comparable) {
@@ -530,14 +373,7 @@ private fun ComparisonItemRow(
     }
 }
 
-@Composable
-private fun colorForAverage(overlapCount: Int, avg: Float): Color = when {
-    overlapCount == 0 -> MaterialTheme.colorScheme.onSurfaceVariant
-    avg <= 10f  -> ee.nano.ui.theme.SeverityLow
-    avg <= 100f -> ee.nano.ui.theme.SeverityModerate
-    avg <= 500f -> ee.nano.ui.theme.SeverityHigh
-    else        -> ee.nano.ui.theme.SeverityVeryHigh
-}
+
 
 @Composable
 private fun Modifier.horizontalFadingEdges() = this

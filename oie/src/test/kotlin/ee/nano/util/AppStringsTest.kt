@@ -173,8 +173,8 @@ class AppStringsTest {
             "Salvestatud kattuvus ei tõesta põhjuslikku seost ega anna meditsiinilist nõu.",
             AppStrings.get("analysis.effectiveness.interpretation.disclaimer", AppLanguage.ET)
         )
-        assertEquals("Ravimipäevade võrdlus", AppStrings.get("analysis.effectiveness.title", AppLanguage.ET))
-        assertEquals("Medication-day comparison", AppStrings.get("analysis.effectiveness.title", AppLanguage.EN))
+        assertEquals("Sümptomite võrdlus ravimipäevadel", AppStrings.get("analysis.effectiveness.title", AppLanguage.ET))
+        assertEquals("Symptom comparison on medication days", AppStrings.get("analysis.effectiveness.title", AppLanguage.EN))
         assertEquals("Ravimiga miinus ravimita", AppStrings.get("analysis.effectiveness.diff_direction", AppLanguage.ET))
         assertEquals("With medication minus without medication", AppStrings.get("analysis.effectiveness.diff_direction", AppLanguage.EN))
         assertEquals(

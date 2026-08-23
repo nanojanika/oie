@@ -44,7 +44,10 @@ data class OieValueSummary(
     val averageValue: Float,
     val totalCount: Int = 0,
     val medicatedCount: Int = 0,
-    val nonMedicatedCount: Int = 0
+    val nonMedicatedCount: Int = 0,
+    val exposedCount: Int = 0,
+    val medicatedExposedCount: Int = 0,
+    val nonMedicatedExposedCount: Int = 0
 )
 
 data class SymptomOieSummary(
@@ -111,6 +114,12 @@ object CorrelationAnalyzer {
             }.toSet()
         }
 
+        val allDates = if (startIso.isEmpty() || endIso.isEmpty()) {
+            emptySet<String>()
+        } else {
+            DateUtils.generateDateSequence(startIso, endIso).toSet()
+        }
+
         val diarySymptomSeverities = allDiarySymptoms.groupBy { it.diaryEntryId }
             .mapValues { (_, sList) -> sList.maxOfOrNull { it.severity } ?: 3 }
         val allergenSeverities = allergens.groupBy { it.diaryEntryId }
@@ -163,12 +172,22 @@ object CorrelationAnalyzer {
                 }
                 val nonMedicatedCount = totalCount - medicatedCount
 
+                val exposedDates = allDates.filter { date ->
+                    (positiveOieByDate[date]?.get(indicator) ?: 0f) > 0f
+                }
+                val exposedCount = exposedDates.size
+                val medicatedExposedCount = exposedDates.count { it in medicatedDates }
+                val nonMedicatedExposedCount = exposedCount - medicatedExposedCount
+
                 OieValueSummary(
                     indicator = indicator,
                     averageValue = dailyMaxima.average().toFloat(),
                     totalCount = totalCount,
                     medicatedCount = medicatedCount,
-                    nonMedicatedCount = nonMedicatedCount
+                    nonMedicatedCount = nonMedicatedCount,
+                    exposedCount = exposedCount,
+                    medicatedExposedCount = medicatedExposedCount,
+                    nonMedicatedExposedCount = nonMedicatedExposedCount
                 )
             }
 
