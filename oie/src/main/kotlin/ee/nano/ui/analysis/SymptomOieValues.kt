@@ -70,6 +70,9 @@ internal fun oieValueAccessibilityText(
         .replace("{total}", oieValue.totalCount.toString())
         .replace("{medicated}", oieValue.medicatedCount.toString())
         .replace("{nonMedicated}", oieValue.nonMedicatedCount.toString())
+
+    val exposureInfo = AppStrings.get("analysis.exposure_info", lang)
+        .replace("{exposed}", oieValue.exposedCount.toString())
     
     val replacements = mapOf(
         "symptom" to symptomName,
@@ -81,7 +84,7 @@ internal fun oieValueAccessibilityText(
         AppStrings.get("analysis.symptom_oie.accessibility", lang)
     ) { match -> replacements.getValue(match.groupValues[1]) }
     
-    return "$base ($countBreakdown)"
+    return "$base ($countBreakdown, $exposureInfo)"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -138,6 +141,14 @@ internal fun SymptomOieValueSections(
         )
 
         val localizedSummaries = allergySymptomOieValues.sortedWith { left, right ->
+            val countComparison = right.totalCount.compareTo(left.totalCount)
+            if (countComparison != 0) return@sortedWith countComparison
+            
+            val leftTotalAvg = left.oieValues.sumOf { it.averageValue.toDouble() }
+            val rightTotalAvg = right.oieValues.sumOf { it.averageValue.toDouble() }
+            val avgComparison = rightTotalAvg.compareTo(leftTotalAvg)
+            if (avgComparison != 0) return@sortedWith avgComparison
+            
             val nameComparison = symptomCollator.compare(
                 AppStrings.translateSymptomName(left.symptom.nameEt, lang),
                 AppStrings.translateSymptomName(right.symptom.nameEt, lang)
@@ -307,8 +318,11 @@ private fun OieValueItem(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.width(6.dp))
+                    val percentage = if (oieValue.exposedCount > 0) {
+                        (oieValue.totalCount * 100 / oieValue.exposedCount)
+                    } else 0
                     Text(
-                        text = oieValue.totalCount.toString(),
+                        text = "${oieValue.totalCount}/${oieValue.exposedCount} ($percentage%)",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         fontSize = TINY_FONT_SIZE,
@@ -327,19 +341,32 @@ private fun OieValueItem(
                         color = oieValueColor(oieValue.averageValue),
                         modifier = Modifier.align(Alignment.CenterVertically)
                     )
-                    if (oieValue.medicatedCount > 0) {
+                    if (oieValue.medicatedCount > 0 || oieValue.nonMedicatedCount > 0) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.align(Alignment.CenterVertically)
                         ) {
-                            Text(text = "💊", fontSize = TINY_FONT_SIZE)
-                            Spacer(Modifier.width(2.dp))
-                            Text(
-                                text = oieValue.medicatedCount.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                fontSize = TINY_FONT_SIZE
-                            )
+                            if (oieValue.medicatedCount > 0) {
+                                Text(text = "💊", fontSize = TINY_FONT_SIZE)
+                                Spacer(Modifier.width(2.dp))
+                                Text(
+                                    text = oieValue.medicatedCount.toString(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    fontSize = TINY_FONT_SIZE
+                                )
+                                if (oieValue.nonMedicatedCount > 0) Spacer(Modifier.width(4.dp))
+                            }
+                            if (oieValue.nonMedicatedCount > 0) {
+                                Text(text = "🧪", fontSize = TINY_FONT_SIZE)
+                                Spacer(Modifier.width(2.dp))
+                                Text(
+                                    text = oieValue.nonMedicatedCount.toString(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    fontSize = TINY_FONT_SIZE
+                                )
+                            }
                         }
                     }
                 }
