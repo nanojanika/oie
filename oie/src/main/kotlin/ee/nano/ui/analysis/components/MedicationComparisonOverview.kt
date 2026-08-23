@@ -245,6 +245,9 @@ private fun DetailedComparisonSection(evidence: ComparisonEvidence.Comparable) {
     val medStats = evidence.medicationStats
     val nonMedStats = evidence.nonMedicationStats
     
+    val medDenominator = medStats.denominator
+    val nonMedDenominator = nonMedStats.denominator
+
     val medSymptoms = medStats.symptomFrequencies.associateBy { it.first.id }
     val nonMedSymptoms = nonMedStats.symptomFrequencies.associateBy { it.first.id }
     
@@ -270,39 +273,102 @@ private fun DetailedComparisonSection(evidence: ComparisonEvidence.Comparable) {
         ) {
             val medDayLabel = AppStrings.get("analysis.day_count", lang).replace("{count}", medStats.denominator.toString())
             val nonMedDayLabel = AppStrings.get("analysis.day_count", lang).replace("{count}", nonMedStats.denominator.toString())
-            
+            val medRatePercent = if (medDenominator > 0) RoundingUtils.roundToWholePercentage(medStats.rate) else 0
+            val nonMedRatePercent = if (nonMedDenominator > 0) RoundingUtils.roundToWholePercentage(nonMedStats.rate) else 0
+
             Spacer(modifier = Modifier.size(24.dp))
             Spacer(modifier = Modifier.width(8.dp))
             Spacer(modifier = Modifier.weight(0.5f))
             
             Spacer(modifier = Modifier.width(4.dp))
+            Column(modifier = Modifier.weight(0.25f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "💊 " + AppStrings.get("analysis.effectiveness.medication_day", lang),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "($medDayLabel, $medRatePercent%)",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    textAlign = TextAlign.Center
+                )
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            Column(modifier = Modifier.weight(0.25f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "🧪 " + AppStrings.get("analysis.effectiveness.non_medication_day", lang),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "($nonMedDayLabel, $nonMedRatePercent%)",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Spacer(modifier = Modifier.size(24.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.weight(0.5f))
+
+            val unit = AppStrings.get("season.unit", lang)
+            
             Text(
-                text = "💊 " + AppStrings.get("analysis.effectiveness.medication_day", lang) + " ($medDayLabel)",
+                text = if (medDenominator > 0) {
+                    AppStrings.get("analysis.effectiveness.avg_oie", lang)
+                        .replace("{value}", ee.nano.ui.analysis.formatOieAverage(medStats.oieAvg, lang))
+                        .replace("{unit}", unit)
+                } else "-",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                 modifier = Modifier.weight(0.25f),
                 textAlign = TextAlign.Center,
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+            
             Spacer(modifier = Modifier.width(4.dp))
+            
             Text(
-                text = "🧪 " + AppStrings.get("analysis.effectiveness.non_medication_day", lang) + " ($nonMedDayLabel)",
+                text = if (nonMedDenominator > 0) {
+                    AppStrings.get("analysis.effectiveness.avg_oie", lang)
+                        .replace("{value}", ee.nano.ui.analysis.formatOieAverage(nonMedStats.oieAvg, lang))
+                        .replace("{unit}", unit)
+                } else "-",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                 modifier = Modifier.weight(0.25f),
                 textAlign = TextAlign.Center,
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
+
+        Spacer(modifier = Modifier.height(4.dp))
 
         if (medStats.wellbeingCount > 0 || nonMedStats.wellbeingCount > 0) {
             ComparisonItemRow(
                 icon = "❌",
                 name = AppStrings.get("oie.wellbeing_default", lang),
                 medCount = medStats.wellbeingCount,
-                nonMedCount = nonMedStats.wellbeingCount
+                medDenominator = medDenominator,
+                nonMedCount = nonMedStats.wellbeingCount,
+                nonMedDenominator = nonMedDenominator
             )
             
             HorizontalDivider(
@@ -319,7 +385,9 @@ private fun DetailedComparisonSection(evidence: ComparisonEvidence.Comparable) {
                 icon = symptom.icon,
                 name = AppStrings.translateSymptomName(symptom.nameEt, lang),
                 medCount = medCount,
-                nonMedCount = nonMedCount
+                medDenominator = medDenominator,
+                nonMedCount = nonMedCount,
+                nonMedDenominator = nonMedDenominator
             )
         }
     }
@@ -330,8 +398,17 @@ private fun ComparisonItemRow(
     icon: String,
     name: String,
     medCount: Int,
-    nonMedCount: Int
+    medDenominator: Int,
+    nonMedCount: Int,
+    nonMedDenominator: Int
 ) {
+    val medPercent = if (medDenominator > 0) {
+        RoundingUtils.roundToWholePercentage(medCount.toFloat() / medDenominator)
+    } else 0
+    val nonMedPercent = if (nonMedDenominator > 0) {
+        RoundingUtils.roundToWholePercentage(nonMedCount.toFloat() / nonMedDenominator)
+    } else 0
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -349,27 +426,43 @@ private fun ComparisonItemRow(
         )
         
         Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            text = medCount.toString(),
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(0.25f),
-            textAlign = TextAlign.Center,
-            color = if (medCount > nonMedCount) SeverityHigh else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(modifier = Modifier.weight(0.25f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = medCount.toString(),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                color = if (medCount > nonMedCount && medDenominator > 0 && nonMedDenominator > 0) SeverityHigh else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (medDenominator > 0) {
+                Text(
+                    text = "($medPercent%)",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                )
+            }
+        }
         Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            text = nonMedCount.toString(),
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(0.25f),
-            textAlign = TextAlign.Center,
-            color = if (nonMedCount > medCount) SeverityHigh else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(modifier = Modifier.weight(0.25f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = nonMedCount.toString(),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                color = if (nonMedCount > medCount && medDenominator > 0 && nonMedDenominator > 0) SeverityHigh else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (nonMedDenominator > 0) {
+                Text(
+                    text = "($nonMedPercent%)",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 9.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                )
+            }
+        }
     }
 }
 
