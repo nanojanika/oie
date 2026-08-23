@@ -47,6 +47,8 @@ private val ACCESSIBILITY_PLACEHOLDER = Regex("\\{(symptom|oie|value|unit)\\}")
 
 private val MIN_CARD_WIDTH = 300.dp
 private val MAX_CARD_WIDTH = 320.dp
+private val MIN_SUB_CARD_WIDTH = 150.dp
+private val TINY_FONT_SIZE = 10.sp
 
 private fun localeFor(lang: AppLanguage): Locale =
     if (lang == AppLanguage.ET) Locale.forLanguageTag("et-EE") else Locale.ENGLISH
@@ -261,7 +263,7 @@ private fun SymptomOieValueSection(
                             symptomName = symptomName,
                             oieValue = oieValue,
                             modifier = Modifier
-                                .widthIn(min = 130.dp)
+                                .widthIn(min = MIN_SUB_CARD_WIDTH)
                                 .weight(1f)
                         )
                     }
@@ -271,6 +273,7 @@ private fun SymptomOieValueSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OieValueItem(
     symptomName: String,
@@ -308,28 +311,36 @@ private fun OieValueItem(
                         text = oieValue.totalCount.toString(),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        fontSize = 10.sp,
+                        fontSize = TINY_FONT_SIZE,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(
+                    verticalArrangement = Arrangement.Center,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
                         text = "$formattedValue $unit",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
-                        color = oieValueColor(oieValue.averageValue)
+                        color = oieValueColor(oieValue.averageValue),
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
                     if (oieValue.medicatedCount > 0) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(text = "💊", fontSize = 10.sp)
-                        Spacer(Modifier.width(2.dp))
-                        Text(
-                            text = oieValue.medicatedCount.toString(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            fontSize = 10.sp
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.align(Alignment.CenterVertically)
+                        ) {
+                            Text(text = "💊", fontSize = TINY_FONT_SIZE)
+                            Spacer(Modifier.width(2.dp))
+                            Text(
+                                text = oieValue.medicatedCount.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                fontSize = TINY_FONT_SIZE
+                            )
+                        }
                     }
                 }
             }
