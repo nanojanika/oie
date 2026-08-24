@@ -982,6 +982,10 @@ object AppStrings {
             AppLanguage.ET to "Ravimita",
             AppLanguage.EN to "Without medication"
         ),
+        "analysis.effectiveness.avg_oie" to mapOf(
+            AppLanguage.ET to "Keskmine õietolm: {value} {unit}",
+            AppLanguage.EN to "Average oie: {value} {unit}"
+        ),
         "analysis.effectiveness.action.view_details" to mapOf(
             AppLanguage.ET to "Vaata detaile",
             AppLanguage.EN to "View details"

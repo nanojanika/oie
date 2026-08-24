@@ -44,8 +44,7 @@ class RecordedPatternsRenderBenchmarkTest {
                         timelineState = EffectivenessTimelineUiState.Success(fixture.effectiveness),
                         selectedEvidence = null,
                         onTimelineRetry = {},
-                        onTimelineDayClick = {},
-                        onSelectEvidence = { _, _ -> }
+                        onTimelineDayClick = {}
                     )
                 }
             }

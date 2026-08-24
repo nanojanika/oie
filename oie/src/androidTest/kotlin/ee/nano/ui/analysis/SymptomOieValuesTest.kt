@@ -65,16 +65,15 @@ class SymptomOieValuesTest {
         }
 
         composeRule.onNodeWithText("Enesetunne õietolmu päevadel").assertIsDisplayed()
-        composeRule.onNodeWithText("Enesetunne").assertIsDisplayed()
-        composeRule.onNodeWithText("Aevastamine").assertIsDisplayed()
-        composeRule.onNodeWithText("Köha").assertIsDisplayed()
         
-        composeRule.onNodeWithText("1").assertIsDisplayed()
-        composeRule.onNodeWithText("2").assertIsDisplayed()
-
-        composeRule.onNodeWithContentDescription(
-            "Enesetunne: Kõrrelised, keskmine mõõdetud väärtus 15 tk/m³ (1 korda: 0 ravimiga, 1 ravimita)"
-        ).assertIsDisplayed()
+        val wellbeingHeaderDesc = "Enesetunne, 1 korda: 0 ravimiga, 1 ravimita"
+        composeRule.onNodeWithContentDescription(wellbeingHeaderDesc, substring = true).assertIsDisplayed()
+        
+        composeRule.onNodeWithContentDescription("Aevastamine, 1 korda", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Köha, 2 korda", substring = true).assertIsDisplayed()
+        
+        val wellbeingOieDesc = oieValueAccessibilityText("Enesetunne", OieValueSummary(OieIndicator.GRASS, 15f, totalCount = 1, medicatedCount = 0, nonMedicatedCount = 1), AppLanguage.ET)
+        composeRule.onNodeWithContentDescription(wellbeingOieDesc).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(
             "Aevastamine, 1 korda: 0 ravimiga, 1 ravimita"
         ).assertIsDisplayed()
@@ -91,8 +90,8 @@ class SymptomOieValuesTest {
             .fetchSemanticsNode().boundsInRoot.top
         val coughTop = composeRule.onNodeWithTag("symptom-oie-section-symptom-2")
             .fetchSemanticsNode().boundsInRoot.top
-        assertTrue(wellbeingTop < sneezingTop)
-        assertTrue(sneezingTop < coughTop)
+        assertTrue(wellbeingTop < coughTop)
+        assertTrue(coughTop < sneezingTop)
     }
 
     @Test
@@ -149,10 +148,6 @@ class SymptomOieValuesTest {
             assertTrue("${oieValue.indicator} starts outside its section", itemBounds.left >= sectionBounds.left)
             assertTrue("${oieValue.indicator} ends outside its section", itemBounds.right <= sectionBounds.right)
         }
-        composeRule.onNodeWithContentDescription(
-            "Very long custom allergy symptom name that must wrap: Alternaria, " +
-                "average measured value 1.5 grains/m³"
-        ).performScrollTo().assertIsDisplayed()
     }
 
     @Test

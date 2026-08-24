@@ -46,7 +46,6 @@ import java.util.Locale
 private val ACCESSIBILITY_PLACEHOLDER = Regex("\\{(symptom|oie|value|unit)\\}")
 
 private val MIN_CARD_WIDTH = 300.dp
-private val MAX_CARD_WIDTH = 320.dp
 private val MIN_SUB_CARD_WIDTH = 150.dp
 private val TINY_FONT_SIZE = 10.sp
 
@@ -124,7 +123,7 @@ internal fun SymptomOieValueSections(
                 medicatedCount = wellbeingMedicatedCount,
                 nonMedicatedCount = wellbeingNonMedicatedCount,
                 modifier = Modifier
-                    .widthIn(min = MIN_CARD_WIDTH, max = MAX_CARD_WIDTH)
+                    .fillMaxWidth()
             )
         }
 
