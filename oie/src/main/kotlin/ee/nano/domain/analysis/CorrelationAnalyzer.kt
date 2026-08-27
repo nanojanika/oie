@@ -416,14 +416,5 @@ object CorrelationAnalyzer {
         return baseStrength
     }
 
-    private fun getThreshold(severity: Int): Float = when (severity) {
-        5 -> 1.0f
-        4 -> 5.0f
-        3 -> 20.0f
-        2 -> 50.0f
-        1 -> 100.0f
-        else -> 20.0f
-    }
-
     private const val UNKNOWN_RECORDED_SYMPTOM_ET = "Märgitud sümptom"
 }

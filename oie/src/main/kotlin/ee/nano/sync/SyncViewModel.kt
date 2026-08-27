@@ -673,17 +673,15 @@ class SyncViewModel(
     fun toggleDependentSymptomMark(dependentId: String, dateStr: String) {
         if (profile.value.isInactive) return
         val parentUid = syncService.currentUid.value ?: return
-        val existing  = dependentSymptomMarks.value[dependentId]?.find { it.date == dateStr }
-        if (existing != null) {
-            syncService.deleteDependentSymptomMark(parentUid, dependentId, existing.id)
-        } else {
-            val newMark = SymptomMark(
-                id        = System.currentTimeMillis(),
-                date      = dateStr,
-                createdAt = System.currentTimeMillis()
-            )
-            syncService.uploadDependentSymptomMark(parentUid, dependentId, newMark)
-        }
+        toggleRemoteDateItem(
+            items = dependentSymptomMarks.value[dependentId].orEmpty(),
+            dateStr = dateStr,
+            itemDate = SymptomMark::date,
+            itemId = SymptomMark::id,
+            create = { newRemoteSymptomMark(dateStr) },
+            delete = { markId -> syncService.deleteDependentSymptomMark(parentUid, dependentId, markId) },
+            insert = { mark -> syncService.uploadDependentSymptomMark(parentUid, dependentId, mark) }
+        )
     }
 
     fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark) {
@@ -950,17 +948,37 @@ class SyncViewModel(
 
     fun toggleChildSymptomMark(childUid: String, dateStr: String) {
         if (profile.value.isInactive) return
-        val existingMark = childrenSymptomMarks.value[childUid]
-            ?.find { it.date == dateStr }
-        if (existingMark != null) {
-            syncService.deleteSymptomMarkRemote(childUid, existingMark.id)
+        toggleRemoteDateItem(
+            items = childrenSymptomMarks.value[childUid].orEmpty(),
+            dateStr = dateStr,
+            itemDate = SymptomMark::date,
+            itemId = SymptomMark::id,
+            create = { newRemoteSymptomMark(dateStr) },
+            delete = { markId -> syncService.deleteSymptomMarkRemote(childUid, markId) },
+            insert = { mark -> syncService.uploadSymptomMark(childUid, mark) }
+        )
+    }
+
+    private fun newRemoteSymptomMark(dateStr: String) = SymptomMark(
+        id = System.currentTimeMillis(),
+        date = dateStr,
+        createdAt = System.currentTimeMillis()
+    )
+
+    private inline fun <Item> toggleRemoteDateItem(
+        items: List<Item>,
+        dateStr: String,
+        itemDate: (Item) -> String,
+        itemId: (Item) -> Long,
+        create: () -> Item,
+        delete: (Long) -> Unit,
+        insert: (Item) -> Unit
+    ) {
+        val existingItem = items.find { itemDate(it) == dateStr }
+        if (existingItem != null) {
+            delete(itemId(existingItem))
         } else {
-            val newMark = SymptomMark(
-                id        = System.currentTimeMillis(),
-                date      = dateStr,
-                createdAt = System.currentTimeMillis()
-            )
-            syncService.uploadSymptomMark(childUid, newMark)
+            insert(create())
         }
     }
 
