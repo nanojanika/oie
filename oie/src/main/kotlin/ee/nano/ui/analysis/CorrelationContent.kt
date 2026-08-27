@@ -339,15 +339,6 @@ private fun DominantTriggerHeader(result: CorrelationResult) {
     }
 }
 
-@Composable
-private fun colorForAverage(overlapCount: Int, avg: Float): Color = when {
-    overlapCount == 0 -> MaterialTheme.colorScheme.onSurfaceVariant
-    avg <= 10f  -> ee.nano.ui.theme.SeverityLow
-    avg <= 100f -> ee.nano.ui.theme.SeverityModerate
-    avg <= 500f -> ee.nano.ui.theme.SeverityHigh
-    else        -> ee.nano.ui.theme.SeverityVeryHigh
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColorLegend() {

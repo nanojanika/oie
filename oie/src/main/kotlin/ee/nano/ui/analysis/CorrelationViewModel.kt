@@ -291,9 +291,4 @@ class CorrelationViewModel(
         }
     }
 
-    private fun rangeToIso(range: String): Pair<String, String> {
-        val parts = range.split(",")
-        return if (parts.size == 2) DateUtils.apiToIso(parts[0]) to DateUtils.apiToIso(parts[1])
-               else "" to ""
-    }
 }
