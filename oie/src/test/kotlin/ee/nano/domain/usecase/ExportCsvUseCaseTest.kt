@@ -178,6 +178,36 @@ class ExportCsvUseCaseTest {
     }
 
     @Test
+    fun `complete range includes leap day in chronological order`() {
+        val csv = exportDates(DateRange.of("2028-02-28", "2028-03-01"))
+
+        assertEquals(
+            listOf("28.02.2028", "29.02.2028", "01.03.2028"),
+            csvDataDates(csv)
+        )
+    }
+
+    @Test
+    fun `invalid range uses sorted fallback dates`() {
+        val csv = exportDates(
+            dateRange = DateRange("2028-02-30", "2028-03-01"),
+            fallbackDates = linkedSetOf("2028-03-02", "2028-02-28")
+        )
+
+        assertEquals(listOf("28.02.2028", "02.03.2028"), csvDataDates(csv))
+    }
+
+    @Test
+    fun `reversed direct range uses sorted fallback dates`() {
+        val csv = exportDates(
+            dateRange = DateRange("2028-03-01", "2028-02-28"),
+            fallbackDates = linkedSetOf("2028-03-02", "2028-02-28")
+        )
+
+        assertEquals(listOf("28.02.2028", "02.03.2028"), csvDataDates(csv))
+    }
+
+    @Test
     fun `filename preview includes person scope and date range`() {
         assertEquals(
             "oie-export-mari-2026-06-01-2026-06-30.csv",
@@ -188,4 +218,23 @@ class ExportCsvUseCaseTest {
             ExportCsvUseCase.suggestFileName(DateRange.of("2026-06-01", "2026-06-30"), listOf("Mari", "Kati"))
         )
     }
+
+    private fun exportDates(dateRange: DateRange, fallbackDates: Set<String> = emptySet()): String =
+        ExportCsvUseCase().invoke(
+            input = ExportCsvUseCase.Input(
+                measurements = emptyList(),
+                selectedIndicatorIds = emptySet(),
+                symptomMarkedDates = fallbackDates,
+                symptomSeverityByDate = emptyMap(),
+                medicationPeriods = emptyList(),
+                dateRange = dateRange
+            ),
+            lang = AppLanguage.EN
+        )
+
+    private fun csvDataDates(csv: String): List<String> = csv.lineSequence()
+        .drop(1)
+        .filter(String::isNotEmpty)
+        .map { it.substringBefore(',') }
+        .toList()
 }
