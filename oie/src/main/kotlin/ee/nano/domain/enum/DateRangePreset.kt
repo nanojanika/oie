@@ -1,9 +1,8 @@
 package ee.nano.domain.enum
 
 import ee.nano.util.AppLanguage
-
-import java.text.SimpleDateFormat
-import java.util.*
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 enum class DateRangePreset(val labelEt: String, val labelEn: String, val days: Int) {
     DAYS_7("7 päeva",  "7 days",  7),
@@ -13,9 +12,9 @@ enum class DateRangePreset(val labelEt: String, val labelEn: String, val days: I
     fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 
     fun toRange(extraDays: Int = 0): String {
-        val fmt = SimpleDateFormat("dd.MM.yyyy", Locale.US)
-        val end = Calendar.getInstance()
-        val start = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -(days + extraDays)) }
-        return "${fmt.format(start.time)},${fmt.format(end.time)}"
+        val formatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+        val end = LocalDate.now()
+        val start = end.minusDays((days + extraDays).toLong())
+        return "${start.format(formatter)},${end.format(formatter)}"
     }
 }

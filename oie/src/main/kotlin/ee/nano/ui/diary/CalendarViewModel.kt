@@ -37,46 +37,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
-data class MedicationDayInfo(
-    val entryId:  Long,
-    val category: MedicationCategory,
-    val status:   MedicationStatus,
-    val name:     String
-)
-
-data class CalendarDay(
-    val dateStr: String = "",
-    val dayNum: Int = 0,
-    val oieMaxSeverity: OieSeverity = OieSeverity.NONE,
-    val hasDiaryEntry: Boolean = false,
-    val isToday: Boolean = false,
-    val isPadding: Boolean = false,
-    val quickMarkIcons: List<String> = emptyList(),
-    val symptomIcons: List<String> = emptyList(),
-    val activeMedications: List<MedicationDayInfo> = emptyList()
-)
-
-sealed class CalendarUiState {
-    object Loading : CalendarUiState()
-    data class Ready(
-        val year: Int,
-        val month: Int,
-        val monthLabel: String,
-        val days: List<CalendarDay>
-    ) : CalendarUiState()
-}
-
-data class DiaryInitialData(
-    val dateStr: String,
-    val displayDate: String,
-    val existingEntry: DiaryEntry?,
-    val initialSelectedSymptoms: Map<Long, Int>,
-    val initialAllergens: List<AllergenEntry>,
-    val oieSummary: List<OieMeasurement>,
-    val quickMarks: List<QuickMark> = emptyList(),
-    val activeMedications: List<MedicationDayInfo> = emptyList()
-)
-
 class CalendarViewModel(
     private val dao:        DiaryDao,
     private val oieRepo: OieRepository,
@@ -453,51 +413,9 @@ class CalendarViewModel(
         }
     }
 
-    fun markMedicationTakenToday(entryId: Long) {
+    fun markMedicationTaken(entryId: Long, date: String = currentDay.value) {
         viewModelScope.launch {
-            updateCurrentDayIfNeeded()
-            val today    = currentDay.value
-            val existing = dao.getMedicationTakenLogForDate(entryId, today, _activeTargetUid)
-            if (existing == null) {
-                val entry = dao.getMedicationEntry(entryId)
-                val medicationEntryIdForUpload = entry?.remoteId ?: entryId
-                val log = MedicationTakenLog(
-                    medicationEntryId = medicationEntryIdForUpload,
-                    date = today,
-                    takenByUid = profileStore.get().firebaseUid
-                )
-                
-                val roomLog = log.copy(medicationEntryId = entryId)
-                dao.insertMedicationTakenLog(roomLog)
-                
-                val syncLog = log.copy(id = medicationTakenFactId(medicationEntryIdForUpload, today))
-                onMedicationTakenToggled?.invoke(syncLog, null)
-
-                if (entry != null && entry.startDate == entry.endDate) {
-                    dao.updateMedicationStatus(entryId, MedicationStatus.COMPLETED)
-                    loadCalendar()
-                }
-            }
-            refreshTakenToday()
-        }
-    }
-
-    fun unmarkMedicationTakenToday(entryId: Long) {
-        viewModelScope.launch {
-            updateCurrentDayIfNeeded()
-            val today    = currentDay.value
-            val existing = dao.getMedicationTakenLogForDate(entryId, today, _activeTargetUid)
-            if (existing != null) {
-                dao.deleteMedicationTakenLog(existing)
-                val entry = dao.getMedicationEntry(entryId)
-                emitRemoteTakenDeletes(entry?.remoteId ?: entryId, today, existing.id)
-            }
-            refreshTakenToday()
-        }
-    }
-
-    fun markMedicationTakenForDate(entryId: Long, date: String) {
-        viewModelScope.launch {
+            if (date == currentDay.value) updateCurrentDayIfNeeded()
             val existing = dao.getMedicationTakenLogForDate(entryId, date, _activeTargetUid)
             if (existing == null) {
                 val entry = dao.getMedicationEntry(entryId)
@@ -519,20 +437,19 @@ class CalendarViewModel(
                     loadCalendar()
                 }
             }
-            updateCurrentDayIfNeeded()
             if (date == currentDay.value) refreshTakenToday()
         }
     }
 
-    fun unmarkMedicationTakenForDate(entryId: Long, date: String) {
+    fun unmarkMedicationTaken(entryId: Long, date: String = currentDay.value) {
         viewModelScope.launch {
+            if (date == currentDay.value) updateCurrentDayIfNeeded()
             val existing = dao.getMedicationTakenLogForDate(entryId, date, _activeTargetUid)
             if (existing != null) {
                 dao.deleteMedicationTakenLog(existing)
                 val entry = dao.getMedicationEntry(entryId)
                 emitRemoteTakenDeletes(entry?.remoteId ?: entryId, date, existing.id)
             }
-            updateCurrentDayIfNeeded()
             if (date == currentDay.value) refreshTakenToday()
         }
     }
@@ -978,151 +895,189 @@ class CalendarViewModel(
             _calendarState.value = CalendarUiState.Loading
             val cacheKey = "$currentYear-${currentMonth.toString().padStart(2, '0')}"
 
-            if (!oieCache.containsKey(cacheKey)) {
-                oieCache[cacheKey] = try {
-                    oieRepo.getOieDataForMonth(currentYear, currentMonth)
-                } catch (_: Exception) { emptyList() }
-            }
-            val oieForMonth = oieCache[cacheKey] ?: emptyList()
-
-            if (!_isGuestMode) {
-                val newlyCompletedIds = try {
-                    dao.syncMedicationStatuses(currentDay.value)
-                } catch (_: Exception) { emptyList() }
-                
-                newlyCompletedIds.forEach { id ->
-                    val targetUid = try { dao.getMedicationEntry(id)?.targetUid } catch (_: Exception) { null }
-                    MedicationReminderScheduler.cancelReminder(application, id, targetUid)
-                }
-            }
-
-            val datesWithEntries: Set<String>
-            val quickMarksByDate: Map<String, List<String>>
-            val symptomDates:     Set<String>
-            val symptomMarksList: List<SymptomMark>
-            val symptomIconsByDate: Map<String, List<String>>
-            val medicationEntries: List<MedicationEntry>
-            val medicationRecords: Map<Long, MedicationRecord>
+            val oieForMonth = loadOieForMonth(cacheKey)
+            syncMedicationStatuses()
 
             if (_isGuestMode) {
-                datesWithEntries  = emptySet()
-                quickMarksByDate  = emptyMap()
-                symptomDates      = emptySet()
-                symptomMarksList  = emptyList()
-                symptomIconsByDate = emptyMap()
-                medicationEntries = emptyList()
-                medicationRecords = emptyMap()
-                _activeMedicationEntries.value = emptyList()
-                _allMedicationEntries.value    = emptyList()
+                renderEmptyCalendar(oieForMonth)
             } else {
-                datesWithEntries = dao.getDatesWithEntries(cacheKey, _activeTargetUid).toSet()
+                val datesWithEntries = dao.getDatesWithEntries(cacheKey, _activeTargetUid).toSet()
+                val quickMarksByDate = loadQuickMarksByDate(cacheKey)
+                val symptomMarks = loadSymptomMarksForMonth(cacheKey)
+                val symptomIconsByDate = loadSymptomIconsByDate(cacheKey)
+                val medicationData = loadMedicationDataForMonth(cacheKey)
 
-                quickMarksByDate = dao
-                    .getQuickMarksForMonth(cacheKey, _activeTargetUid)
-                    .groupBy { it.date }
-                    .mapValues { (_, marks) -> marks.map { it.icon } }
+                _symptomMarkedDates.value = symptomMarks.dates
+                _localSymptomMarks.value  = symptomMarks.marks
 
-                val symptomIds = _monitoredSymptomIds.value
-                if (symptomIds.isNotEmpty()) {
-                    val specificIds = symptomIds.filter { it > 0 }
-                    val smDates = if (-1L in symptomIds) {
-                        try { dao.getMarkedDatesInRange("$cacheKey-01", "$cacheKey-31", _activeTargetUid).toSet() } catch (_: Exception) { emptySet() }
-                    } else emptySet()
-
-                    val deEntries = if (specificIds.isNotEmpty()) {
-                        try {
-                            dao.getEntriesWithSymptomsInRange(specificIds, "$cacheKey-01", "$cacheKey-31", _activeTargetUid)
-                        } catch (_: Exception) { emptyList() }
-                    } else emptyList()
-
-                    symptomDates     = smDates + deEntries.map { it.date }.toSet()
-                    symptomMarksList = deEntries.map { entry ->
-                        SymptomMark(id = entry.id, date = entry.date, notes = entry.notes, createdAt = entry.createdAt, targetUid = entry.targetUid)
-                    }
-                } else {
-                    val rawSymptomMarks = try {
-                        dao.getSymptomMarksInRange("$cacheKey-01", "$cacheKey-31", _activeTargetUid)
-                    } catch (_: Exception) { emptyList() }
-                    symptomDates     = rawSymptomMarks.map { it.date }.toSet()
-                    symptomMarksList = rawSymptomMarks
-                }
-
-                val monthStart = "$cacheKey-01"
-                val monthEnd   = "$cacheKey-31"
-                symptomIconsByDate = try {
-                    val entriesById = dao.getEntriesInRange(monthStart, monthEnd, _activeTargetUid).associateBy { it.id }
-                    val symptomsById = dao.getAllSymptomsOnce().associateBy { it.id }
-                    dao.getDiarySymptomsInRange(monthStart, monthEnd, _activeTargetUid)
-                        .mapNotNull { symptom ->
-                            val date = entriesById[symptom.diaryEntryId]?.date ?: return@mapNotNull null
-                            val icon = symptomsById[symptom.symptomId]?.icon ?: return@mapNotNull null
-                            date to icon
-                        }
-                        .groupBy({ it.first }, { it.second })
-                        .mapValues { (_, icons) -> icons.distinct() }
-                } catch (_: Exception) { emptyMap() }
-
-                medicationEntries = try {
-                    val local = if (_activeTargetUid != null) {
-                        dao.getMedicationEntriesForMonthTarget(monthStart, monthEnd, _activeTargetUid!!)
-                    } else {
-                        dao.getMedicationEntriesForMonthOwn(monthStart, monthEnd)
-                    }
-                    val external = _externalMedicationEntries.value.filter { entry ->
-                        entry.startDate <= monthEnd && (entry.endDate == null || entry.endDate >= monthStart)
-                    }
-                    (local + external).distinctBy { it.id }
-                } catch (_: Exception) { emptyList() }
-
-                medicationRecords = try {
-                    val local = dao.getAllMedicationsOnce(_activeTargetUid).associateBy { it.id }
-                    val external = _externalMedicationRecords.value.associateBy { it.id }
-                    local + external
-                } catch (_: Exception) { emptyMap() }
-
-                _activeMedicationEntries.value = try {
-                    if (_activeTargetUid != null) {
-                        dao.getActiveMedicationEntriesTarget(_activeTargetUid!!)
-                    } else {
-                        dao.getActiveMedicationEntriesOwn()
-                    }
-                } catch (_: Exception) { emptyList() }
-
-                _allMedicationEntries.value = try {
-                    if (_activeTargetUid != null) {
-                        dao.getAllMedicationEntriesTarget(_activeTargetUid!!)
-                    } else {
-                        dao.getAllMedicationEntriesOwn()
-                    }
-                } catch (_: Exception) { emptyList() }
+                val days = buildCalendarDays(
+                    oieForMonth,
+                    datesWithEntries,
+                    quickMarksByDate,
+                    symptomIconsByDate,
+                    medicationData.entries,
+                    medicationData.records
+                )
+                _calendarState.value = CalendarUiState.Ready(
+                    year       = currentYear,
+                    month      = currentMonth,
+                    monthLabel = DateUtils.formatMonthLabel(currentYear, currentMonth),
+                    days       = days
+                )
             }
-
-            _symptomMarkedDates.value = symptomDates
-            _localSymptomMarks.value  = symptomMarksList
-
-            val days = buildCalendarDays(
-                oieForMonth,
-                datesWithEntries,
-                quickMarksByDate,
-                symptomIconsByDate,
-                medicationEntries,
-                medicationRecords
-            )
-            _calendarState.value = CalendarUiState.Ready(
-                year       = currentYear,
-                month      = currentMonth,
-                monthLabel = DateUtils.formatMonthLabel(currentYear, currentMonth),
-                days       = days
-            )
         }
+    }
+
+    private suspend fun loadOieForMonth(cacheKey: String): List<OieMeasurement> {
+        if (!oieCache.containsKey(cacheKey)) {
+            oieCache[cacheKey] = try {
+                oieRepo.getOieDataForMonth(currentYear, currentMonth)
+            } catch (_: Exception) { emptyList() }
+        }
+        return oieCache[cacheKey] ?: emptyList()
+    }
+
+    private suspend fun syncMedicationStatuses() {
+        if (_isGuestMode) return
+        try {
+            val newlyCompletedIds = dao.syncMedicationStatuses(currentDay.value)
+            newlyCompletedIds.forEach { id ->
+                val targetUid = try { dao.getMedicationEntry(id)?.targetUid } catch (_: Exception) { null }
+                MedicationReminderScheduler.cancelReminder(application, id, targetUid)
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun renderEmptyCalendar(oieForMonth: List<OieMeasurement>) {
+        _activeMedicationEntries.value = emptyList()
+        _allMedicationEntries.value    = emptyList()
+        _symptomMarkedDates.value      = emptySet()
+        _localSymptomMarks.value       = emptyList()
+        
+        val days = buildCalendarDays(
+            oieForMonth, emptySet(), emptyMap(), emptyMap(), emptyList(), emptyMap()
+        )
+        _calendarState.value = CalendarUiState.Ready(
+            year       = currentYear,
+            month      = currentMonth,
+            monthLabel = DateUtils.formatMonthLabel(currentYear, currentMonth),
+            days       = days
+        )
+    }
+
+    private suspend fun loadQuickMarksByDate(cacheKey: String): Map<String, List<String>> =
+        dao.getQuickMarksForMonth(cacheKey, _activeTargetUid)
+            .groupBy { it.date }
+            .mapValues { (_, marks) -> marks.map { it.icon } }
+
+    private data class SymptomMarksResult(val dates: Set<String>, val marks: List<SymptomMark>)
+
+    private suspend fun loadSymptomMarksForMonth(cacheKey: String): SymptomMarksResult {
+        val symptomIds = _monitoredSymptomIds.value
+        return if (symptomIds.isNotEmpty()) {
+            val specificIds = symptomIds.filter { it > 0 }
+            val smDates = if (-1L in symptomIds) {
+                try { dao.getMarkedDatesInRange("$cacheKey-01", "$cacheKey-31", _activeTargetUid).toSet() } catch (_: Exception) { emptySet() }
+            } else emptySet()
+
+            val deEntries = if (specificIds.isNotEmpty()) {
+                try { dao.getEntriesWithSymptomsInRange(specificIds, "$cacheKey-01", "$cacheKey-31", _activeTargetUid) } catch (_: Exception) { emptyList() }
+            } else emptyList()
+
+            SymptomMarksResult(
+                dates = smDates + deEntries.map { it.date }.toSet(),
+                marks = deEntries.map { entry ->
+                    SymptomMark(id = entry.id, date = entry.date, notes = entry.notes, createdAt = entry.createdAt, targetUid = entry.targetUid)
+                }
+            )
+        } else {
+            val rawSymptomMarks = try { dao.getSymptomMarksInRange("$cacheKey-01", "$cacheKey-31", _activeTargetUid) } catch (_: Exception) { emptyList() }
+            SymptomMarksResult(dates = rawSymptomMarks.map { it.date }.toSet(), marks = rawSymptomMarks)
+        }
+    }
+
+    private suspend fun loadSymptomIconsByDate(cacheKey: String): Map<String, List<String>> {
+        val monthStart = "$cacheKey-01"
+        val monthEnd   = "$cacheKey-31"
+        return try {
+            val entriesById = dao.getEntriesInRange(monthStart, monthEnd, _activeTargetUid).associateBy { it.id }
+            val symptomsById = dao.getAllSymptomsOnce().associateBy { it.id }
+            dao.getDiarySymptomsInRange(monthStart, monthEnd, _activeTargetUid)
+                .mapNotNull { symptom ->
+                    val date = entriesById[symptom.diaryEntryId]?.date ?: return@mapNotNull null
+                    val icon = symptomsById[symptom.symptomId]?.icon ?: return@mapNotNull null
+                    date to icon
+                }
+                .groupBy({ it.first }, { it.second })
+                .mapValues { (_, icons) -> icons.distinct() }
+        } catch (_: Exception) { emptyMap() }
+    }
+
+    private data class MedicationDataResult(val entries: List<MedicationEntry>, val records: Map<Long, MedicationRecord>)
+
+    private suspend fun loadMedicationDataForMonth(cacheKey: String): MedicationDataResult {
+        val monthStart = "$cacheKey-01"
+        val monthEnd   = "$cacheKey-31"
+        
+        val entries = try {
+            val local = if (_activeTargetUid != null) {
+                dao.getMedicationEntriesForMonthTarget(monthStart, monthEnd, _activeTargetUid!!)
+            } else {
+                dao.getMedicationEntriesForMonthOwn(monthStart, monthEnd)
+            }
+            val external = _externalMedicationEntries.value.filter { entry ->
+                entry.startDate <= monthEnd && (entry.endDate == null || entry.endDate >= monthStart)
+            }
+            (local + external).distinctBy { it.id }
+        } catch (_: Exception) { emptyList() }
+
+        val records = try {
+            val local = dao.getAllMedicationsOnce(_activeTargetUid).associateBy { it.id }
+            val external = _externalMedicationRecords.value.associateBy { it.id }
+            local + external
+        } catch (_: Exception) { emptyMap() }
+
+        refreshMedicationLists()
+        
+        return MedicationDataResult(entries, records)
+    }
+
+    private suspend fun refreshMedicationLists() {
+        _activeMedicationEntries.value = try {
+            if (_activeTargetUid != null) dao.getActiveMedicationEntriesTarget(_activeTargetUid!!) else dao.getActiveMedicationEntriesOwn()
+        } catch (_: Exception) { emptyList() }
+
+        _allMedicationEntries.value = try {
+            if (_activeTargetUid != null) dao.getAllMedicationEntriesTarget(_activeTargetUid!!) else dao.getAllMedicationEntriesOwn()
+        } catch (_: Exception) { emptyList() }
     }
 
     private fun isRemoteOnlyMode(): Boolean = _isGuestMode
 
     private fun newRemoteId(): Long = System.currentTimeMillis()
 
-    private companion object {
+    companion object {
         const val SYMPTOM_MARK_SEVERITY = 7
+
+        fun resolveTakenEntryIds(
+            logs: List<MedicationTakenLog>,
+            entries: List<MedicationEntry>,
+            date: String
+        ): Set<Long> {
+            return logs.filter { it.date == date }.map { log ->
+                val matchingEntry = entries.find { medicationLogMatchesEntry(log, it) }
+                matchingEntry?.id ?: log.medicationEntryId
+            }.toSet()
+        }
+
+        fun medicationLogMatchesEntry(log: MedicationTakenLog, entry: MedicationEntry): Boolean {
+            return log.medicationEntryId == entry.id ||
+                    (entry.remoteId != null && log.medicationEntryId == entry.remoteId)
+        }
+
+        fun canonicalMedicationEntryId(localId: Long, adoptedEntries: List<MedicationEntry>): Long {
+            return adoptedEntries.find { it.id == localId }?.remoteId ?: localId
+        }
     }
 
     private fun buildCalendarDays(

@@ -257,7 +257,6 @@ class OieViewModelTest {
         override suspend fun getMedicationEntriesInRange(startDate: String, endDate: String, targetUid: String?) = emptyList<ee.nano.domain.model.MedicationEntry>()
         override suspend fun getMedicationEntriesForDate(date: String, targetUid: String?) = emptyList<ee.nano.domain.model.MedicationEntry>()
         override suspend fun getActiveMedicationEntries() = emptyList<ee.nano.domain.model.MedicationEntry>()
-        override suspend fun getMedicationEntriesForMonth(startDate: String, endDate: String) = emptyList<ee.nano.domain.model.MedicationEntry>()
         override suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String) = emptyList<ee.nano.domain.model.MedicationEntry>()
         override suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String) = emptyList<ee.nano.domain.model.MedicationEntry>()
         override suspend fun deleteMedicationEntryById(id: Long) {}

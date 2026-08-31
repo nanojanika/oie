@@ -36,7 +36,9 @@ class AnalysisSubtabRestorationSourceTest {
         assertTrue(screen.contains("showZoomControls = viewMode == AnalysisViewMode.GRAPH"))
         assertTrue(screen.contains("ActionBar("))
         assertTrue(screen.contains("ExportSetupSheet("))
-        assertTrue(screen.contains("horizontalScroll(hScrollState)"))
+
+        val tableSource = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisTableView.kt").readText()
+        assertTrue(tableSource.contains("horizontalScroll(hScrollState)"))
     }
 
     @Test

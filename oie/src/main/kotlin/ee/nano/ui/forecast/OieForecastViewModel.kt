@@ -265,9 +265,8 @@ class OieForecastViewModel(
         stationId: Int,
         modelRunAt: String?
     ): Map<String, OieMeasurement> {
-        val basisTimestamp = (lastMeasuredDate ?: modelRunAt?.let(DateUtils::parseIsoUtcInstant)?.let {
-            SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(it)
-        }) ?: "${DateUtils.today()} 00:00:00"
+        val basisTimestamp = lastMeasuredDate ?: modelRunAt?.let(DateUtils::parseIsoUtcInstantToBasis)
+            ?: "${DateUtils.today()} 00:00:00"
 
         return EXPECTED_VISIBLE_SPECIES_ORDER.associateWith { key ->
             OieMeasurement(

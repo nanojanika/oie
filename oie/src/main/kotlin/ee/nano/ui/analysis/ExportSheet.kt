@@ -1,0 +1,239 @@
+package ee.nano.ui.analysis
+
+import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import ee.nano.domain.model.*
+import ee.nano.domain.usecase.ExportCsvUseCase
+import ee.nano.util.AppStrings
+import ee.nano.util.DateUtils
+import ee.nano.util.LocalAppLanguage
+
+const val EXPORT_SELF_KEY = "self"
+
+data class ExportPersonOption(
+    val key: String,
+    val displayName: String,
+    val isActive: Boolean
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExportSetupSheet(
+    uiState: AnalysisDataUiState,
+    people: List<ExportPersonOption>,
+    selectedKeys: Set<String>,
+    selectedNames: List<String>,
+    onTogglePerson: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+    onShare: () -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    var showAdvanced by remember { mutableStateOf(false) }
+    val fileName = ExportCsvUseCase.suggestFileName(
+        DateRange.of(uiState.startDate, uiState.endDate),
+        selectedNames
+    )
+    val period = "${DateUtils.isoToDisplay(uiState.startDate)} - ${DateUtils.isoToDisplay(uiState.endDate)}"
+    val peopleLabel = selectedNames.joinToString(", ").ifBlank { AppStrings.get("child_filter.own", lang) }
+    val groups = listOf(
+        AppStrings.get("analysis.export_group_oie", lang),
+        AppStrings.get("analysis.export_group_health", lang),
+        AppStrings.get("analysis.export_group_med_periods", lang),
+        AppStrings.get("analysis.export_group_med_taken", lang)
+    ).joinToString(", ")
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = AppStrings.get("analysis.export_setup_title", lang),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
+                )
+            ) {
+                Text(
+                    text = AppStrings.get("analysis.export_privacy", lang),
+                    modifier = Modifier.padding(12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        contentDescription = AppStrings.get("analysis.export_preview_cd", lang)
+                    },
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ExportPreviewRow(AppStrings.get("context.person", lang), peopleLabel)
+                ExportPreviewRow(AppStrings.get("context.period", lang), period)
+                ExportPreviewRow(AppStrings.get("context.place", lang), uiState.selectedStation.name(lang))
+                ExportPreviewRow(AppStrings.get("analysis.export_groups", lang), groups)
+                ExportPreviewRow(AppStrings.get("analysis.export_filename", lang), fileName)
+            }
+            if (people.size > 1) {
+                TextButton(onClick = { showAdvanced = !showAdvanced }) {
+                    Text(
+                        if (showAdvanced) {
+                            AppStrings.get("analysis.export_hide_advanced", lang)
+                        } else {
+                            AppStrings.get("analysis.export_show_advanced", lang)
+                        }
+                    )
+                }
+                AnimatedVisibility(visible = showAdvanced) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        people.forEach { person ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = person.key in selectedKeys,
+                                    onCheckedChange = { onTogglePerson(person.key) }
+                                )
+                                Text(
+                                    text = if (person.isActive) {
+                                        "${person.displayName} (${AppStrings.get("analysis.export_active_person", lang)})"
+                                    } else {
+                                        person.displayName
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (isLandscape) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ExportSaveButton(onSave, Modifier.weight(1f))
+                    ExportShareButton(onShare, Modifier.weight(1f))
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ExportSaveButton(onSave, Modifier.fillMaxWidth())
+                    ExportShareButton(onShare, Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ExportPreviewRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(112.dp)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+fun ExportSaveButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val lang = LocalAppLanguage.current
+    Button(
+        onClick = onClick,
+        modifier = modifier.semantics {
+            contentDescription = AppStrings.get("analysis.export_save_cd", lang)
+        }
+    ) {
+        Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(AppStrings.get("analysis.export_save", lang))
+    }
+}
+
+@Composable
+fun ExportShareButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val lang = LocalAppLanguage.current
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.semantics {
+            contentDescription = AppStrings.get("analysis.export_share_cd", lang)
+        }
+    ) {
+        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(AppStrings.get("analysis.export_share", lang))
+    }
+}
+
+fun exportPersonOptions(
+    activePerson: PersonTarget,
+    profile: UserProfile?,
+    linkedChildren: List<LinkedChild>,
+    dependents: List<DependentPerson>
+): List<ExportPersonOption> {
+    val selfName = listOfNotNull(profile?.avatar, profile?.nickname?.ifBlank { null })
+        .joinToString(" ")
+        .ifBlank { "Minu" }
+    val options = mutableListOf(
+        ExportPersonOption(EXPORT_SELF_KEY, selfName, activePerson == PersonTarget.Self)
+    )
+    linkedChildren.forEach { child ->
+        val key = "child:${child.uid}"
+        options += ExportPersonOption(
+            key = key,
+            displayName = "${child.avatar} ${child.nickname}",
+            isActive = activePerson == PersonTarget.LinkedChild(child.uid)
+        )
+    }
+    dependents.forEach { dependent ->
+        val key = "dependent:${dependent.id}"
+        options += ExportPersonOption(
+            key = key,
+            displayName = "${dependent.avatar} ${dependent.nickname}",
+            isActive = activePerson == PersonTarget.ManagedDependent(dependent.id)
+        )
+    }
+    return options.sortedByDescending { it.isActive }
+}

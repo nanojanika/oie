@@ -29,6 +29,8 @@ import ee.nano.domain.model.*
 abstract class DiaryDatabase : RoomDatabase() {
 
     abstract fun diaryDao(): DiaryDao
+    abstract fun symptomDao(): SymptomDao
+    abstract fun medicationDao(): MedicationDao
 
     companion object {
         @Volatile private var INSTANCE: DiaryDatabase? = null

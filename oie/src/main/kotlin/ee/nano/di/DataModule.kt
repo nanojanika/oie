@@ -19,6 +19,8 @@ val dataModule = module {
 
     single { DiaryDatabase.getInstance(androidContext()) }
     single { get<DiaryDatabase>().diaryDao() }
+    single { get<DiaryDatabase>().symptomDao() }
+    single { get<DiaryDatabase>().medicationDao() }
 
     single {
         HttpLoggingInterceptor().apply {

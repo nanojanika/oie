@@ -21,6 +21,7 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.usecase.ExportCsvUseCase
+import ee.nano.domain.usecase.ExportInput
 import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
@@ -536,12 +537,12 @@ class AnalysisDataViewModel(
         lang: AppLanguage,
         selectedKeys: Set<String>,
         syncViewModel: SyncViewModel?
-    ): ExportCsvUseCase.Input {
+    ): ExportInput {
         val people = selectedKeys.map { key ->
             buildPersonExportBlock(key, state, monitoredSymptomIds, lang, syncViewModel)
         }
 
-        return ExportCsvUseCase.Input(
+        return ExportInput(
             measurements = state.measurements,
             selectedIndicatorIds = state.selectedIndicatorIds,
             symptomMarkedDates = state.symptomMarkedDates,
