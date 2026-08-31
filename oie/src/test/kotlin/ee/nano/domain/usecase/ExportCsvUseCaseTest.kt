@@ -9,6 +9,7 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationTakenFact
 import ee.nano.domain.model.PersonExportBlock
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.usecase.ExportInput
 import ee.nano.util.AppLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,7 +21,7 @@ class ExportCsvUseCaseTest {
     @Test
     fun `csv export remains measured only and excludes forecast fields`() {
         val csv = ExportCsvUseCase().invoke(
-            input = ExportCsvUseCase.Input(
+            input = ExportInput(
                 measurements = listOf(
                     OieMeasurement(
                         measured = "2026-06-21T08:00:00Z",
@@ -53,7 +54,7 @@ class ExportCsvUseCaseTest {
     @Test
     fun `single person headers identify the active person and selected measured ids only`() {
         val csv = ExportCsvUseCase().invoke(
-            input = ExportCsvUseCase.Input(
+            input = ExportInput(
                 measurements = listOf(
                     OieMeasurement(
                         measured = "2026-06-21T08:00:00Z",
@@ -86,7 +87,7 @@ class ExportCsvUseCaseTest {
     @Test
     fun `multi person csv groups person scoped columns by display name`() {
         val csv = ExportCsvUseCase().invoke(
-            input = ExportCsvUseCase.Input(
+            input = ExportInput(
                 measurements = listOf(
                     OieMeasurement(
                         measured = "2026-06-21T08:00:00Z",
@@ -118,7 +119,7 @@ class ExportCsvUseCaseTest {
     @Test
     fun `medication periods and taken logs are separate facts`() {
         val csv = ExportCsvUseCase().invoke(
-            input = ExportCsvUseCase.Input(
+            input = ExportInput(
                 measurements = emptyList(),
                 selectedIndicatorIds = emptySet(),
                 symptomMarkedDates = emptySet(),
@@ -155,7 +156,7 @@ class ExportCsvUseCaseTest {
     @Test
     fun `csv escapes commas semicolons quotes and line breaks`() {
         val csv = ExportCsvUseCase().invoke(
-            input = ExportCsvUseCase.Input(
+            input = ExportInput(
                 measurements = emptyList(),
                 selectedIndicatorIds = emptySet(),
                 symptomMarkedDates = emptySet(),
@@ -221,7 +222,7 @@ class ExportCsvUseCaseTest {
 
     private fun exportDates(dateRange: DateRange, fallbackDates: Set<String> = emptySet()): String =
         ExportCsvUseCase().invoke(
-            input = ExportCsvUseCase.Input(
+            input = ExportInput(
                 measurements = emptyList(),
                 selectedIndicatorIds = emptySet(),
                 symptomMarkedDates = fallbackDates,

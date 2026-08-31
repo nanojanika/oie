@@ -21,7 +21,7 @@ class CalendarMedicationTakenStateTest {
 
         assertEquals(
             setOf(40L),
-            resolveTakenEntryIds(logs, listOf(adopted, remote), "2026-08-14")
+            CalendarViewModel.resolveTakenEntryIds(logs, listOf(adopted, remote), "2026-08-14")
         )
     }
 
@@ -30,19 +30,19 @@ class CalendarMedicationTakenStateTest {
         val adopted = entry(id = 40, remoteId = 900)
 
         assertTrue(
-            medicationLogMatchesEntry(
+            CalendarViewModel.medicationLogMatchesEntry(
                 MedicationTakenLog(medicationEntryId = 900, date = "2026-08-14"),
                 adopted
             )
         )
         assertTrue(
-            medicationLogMatchesEntry(
+            CalendarViewModel.medicationLogMatchesEntry(
                 MedicationTakenLog(medicationEntryId = 40, date = "2026-08-14"),
                 adopted
             )
         )
         assertFalse(
-            medicationLogMatchesEntry(
+            CalendarViewModel.medicationLogMatchesEntry(
                 MedicationTakenLog(medicationEntryId = 901, date = "2026-08-14"),
                 adopted
             )
@@ -53,8 +53,8 @@ class CalendarMedicationTakenStateTest {
     fun `local taken upload uses adopted canonical identity`() {
         val adopted = entry(id = 40, remoteId = 900)
 
-        assertEquals(900L, canonicalMedicationEntryId(40L, listOf(adopted)))
-        assertEquals(41L, canonicalMedicationEntryId(41L, listOf(adopted)))
+        assertEquals(900L, CalendarViewModel.canonicalMedicationEntryId(40L, listOf(adopted)))
+        assertEquals(41L, CalendarViewModel.canonicalMedicationEntryId(41L, listOf(adopted)))
     }
 
     private fun entry(id: Long, remoteId: Long? = null) = MedicationEntry(

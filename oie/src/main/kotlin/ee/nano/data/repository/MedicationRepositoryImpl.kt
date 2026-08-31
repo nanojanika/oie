@@ -1,13 +1,13 @@
 package ee.nano.data.repository
 
-import ee.nano.data.local.DiaryDao
+import ee.nano.data.local.MedicationDao
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.repository.IMedicationRepository
 import kotlinx.coroutines.flow.Flow
 
-class MedicationRepositoryImpl(private val dao: DiaryDao) : IMedicationRepository {
+class MedicationRepositoryImpl(private val dao: MedicationDao) : IMedicationRepository {
 
     override suspend fun insertMedication(medication: MedicationRecord): Long {
         val existing = dao.getMedicationByName(medication.name, medication.targetUid)
@@ -31,10 +31,10 @@ class MedicationRepositoryImpl(private val dao: DiaryDao) : IMedicationRepositor
     override suspend fun getMedicationEntriesInRange(startDate: String, endDate: String, targetUid: String?) = dao.getMedicationEntriesInRange(startDate, endDate, targetUid)
     override suspend fun getMedicationEntriesForDate(date: String, targetUid: String?) = dao.getMedicationEntriesForDate(date, targetUid)
     override suspend fun getActiveMedicationEntries() = dao.getActiveMedicationEntries()
-    override suspend fun getActiveMedicationEntriesOwn() = dao.getActiveMedicationEntriesOwn()
-    override suspend fun getActiveMedicationEntriesTarget(targetUid: String) = dao.getActiveMedicationEntriesTarget(targetUid)
-    override suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String) = dao.getMedicationEntriesForMonthOwn(startDate, endDate)
-    override suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String) = dao.getMedicationEntriesForMonthTarget(startDate, endDate, targetUid)
+    override suspend fun getActiveMedicationEntriesOwn() = dao.getAllMedicationEntriesOwn().filter { it.status != ee.nano.domain.enum.MedicationStatus.COMPLETED }
+    override suspend fun getActiveMedicationEntriesTarget(targetUid: String) = dao.getAllMedicationEntriesTarget(targetUid).filter { it.status != ee.nano.domain.enum.MedicationStatus.COMPLETED }
+    override suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String) = dao.getMedicationEntriesInRange(startDate, endDate, null)
+    override suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String) = dao.getMedicationEntriesInRange(startDate, endDate, targetUid)
 
     override suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long = dao.insertMedicationTakenLog(log)
     override suspend fun deleteMedicationTakenLog(log: MedicationTakenLog) = dao.deleteMedicationTakenLog(log)

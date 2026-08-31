@@ -15,30 +15,7 @@ import java.util.Locale
 
 class ExportCsvUseCase {
 
-    data class Input(
-        val measurements: List<OieMeasurement>,
-        val selectedIndicatorIds: Set<Int>,
-        val symptomMarkedDates: Set<String>,
-        val symptomSeverityByDate: Map<String, Int>,
-        val medicationPeriods: List<MedicationPeriodDisplay>,
-        val enesetunneMarkedDates: Set<String> = emptySet(),
-        val allergensByDate: Map<String, List<String>> = emptyMap(),
-        val symptomsByDate: Map<String, List<String>> = emptyMap(),
-        val enesetunneHeaderOverride: String? = null,
-        val dateRange: DateRange = DateRange(),
-        val stationName: String = "",
-        val people: List<PersonExportBlock> = emptyList(),
-        val defaultPersonName: String = "Person"
-    )
-
-    data class Preview(
-        val fileName: String,
-        val people: List<String>,
-        val dateRangeLabel: String,
-        val dataGroups: List<String>
-    )
-
-    operator fun invoke(input: Input, lang: AppLanguage = AppLanguage.ET): String {
+    operator fun invoke(input: ExportInput, lang: AppLanguage = AppLanguage.ET): String {
         val selectedIndicators = OieIndicator.values()
             .filter { it.id in input.selectedIndicatorIds }
             .sortedBy { it.id }
@@ -53,7 +30,7 @@ class ExportCsvUseCase {
         }
     }
 
-    fun preview(input: Input, lang: AppLanguage = AppLanguage.ET): Preview {
+    fun preview(input: ExportInput, lang: AppLanguage = AppLanguage.ET): ExportPreview {
         val people = input.people.ifEmpty { listOf(input.legacyPersonBlock(lang)) }
         val start = input.dateRange.startIso
         val end = input.dateRange.endIso
@@ -62,7 +39,7 @@ class ExportCsvUseCase {
         } else {
             AppStrings.get("context.no_period", lang)
         }
-        return Preview(
+        return ExportPreview(
             fileName = suggestFileName(input.dateRange, people.map { it.displayName }),
             people = people.map { it.displayName },
             dateRangeLabel = rangeLabel,
@@ -75,7 +52,7 @@ class ExportCsvUseCase {
         )
     }
 
-    private fun Input.legacyPersonBlock(lang: AppLanguage): PersonExportBlock = PersonExportBlock(
+    private fun ExportInput.legacyPersonBlock(lang: AppLanguage): PersonExportBlock = PersonExportBlock(
         displayName = defaultPersonName,
         symptomMarkedDates = symptomMarkedDates,
         symptomSeverityByDate = symptomSeverityByDate,
@@ -85,7 +62,7 @@ class ExportCsvUseCase {
         medicationPeriods = medicationPeriods
     )
 
-    private fun Input.headerRow(
+    private fun ExportInput.headerRow(
         selectedIndicators: List<OieIndicator>,
         people: List<PersonExportBlock>,
         lang: AppLanguage
@@ -99,7 +76,7 @@ class ExportCsvUseCase {
         }
     }
 
-    private fun PersonExportBlock.headerCells(input: Input, lang: AppLanguage): List<String> {
+    private fun PersonExportBlock.headerCells(input: ExportInput, lang: AppLanguage): List<String> {
         val prefix = displayName.ifBlank { input.defaultPersonName }
         return listOf(
             "$prefix - ${AppStrings.get("csv.symptom_header", lang)}",
@@ -111,7 +88,7 @@ class ExportCsvUseCase {
         )
     }
 
-    private fun Input.dataRow(
+    private fun ExportInput.dataRow(
         date: String,
         selectedIndicators: List<OieIndicator>,
         oieByDate: Map<String, Map<Int, Float>>,

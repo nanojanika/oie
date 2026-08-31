@@ -1,0 +1,49 @@
+package ee.nano.ui.diary
+
+import ee.nano.domain.enum.MedicationCategory
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.QuickMark
+
+data class MedicationDayInfo(
+    val entryId:  Long,
+    val category: MedicationCategory,
+    val status:   MedicationStatus,
+    val name:     String
+)
+
+data class CalendarDay(
+    val dateStr: String = "",
+    val dayNum: Int = 0,
+    val oieMaxSeverity: OieSeverity = OieSeverity.NONE,
+    val hasDiaryEntry: Boolean = false,
+    val isToday: Boolean = false,
+    val isPadding: Boolean = false,
+    val quickMarkIcons: List<String> = emptyList(),
+    val symptomIcons: List<String> = emptyList(),
+    val activeMedications: List<MedicationDayInfo> = emptyList()
+)
+
+sealed class CalendarUiState {
+    data object Loading : CalendarUiState()
+    data class Ready(
+        val year: Int,
+        val month: Int,
+        val monthLabel: String,
+        val days: List<CalendarDay>
+    ) : CalendarUiState()
+}
+
+data class DiaryInitialData(
+    val dateStr: String,
+    val displayDate: String,
+    val existingEntry: DiaryEntry?,
+    val initialSelectedSymptoms: Map<Long, Int>,
+    val initialAllergens: List<AllergenEntry>,
+    val oieSummary: List<OieMeasurement>,
+    val quickMarks: List<QuickMark> = emptyList(),
+    val activeMedications: List<MedicationDayInfo> = emptyList()
+)

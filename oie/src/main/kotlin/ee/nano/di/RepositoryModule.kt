@@ -24,9 +24,9 @@ val repositoryModule = module {
 
     single { OieForecastRepository(get()) } bind IOieForecastRepository::class
 
-    single<IDiaryRepository> { DiaryRepositoryImpl(get()) }
+    single<IDiaryRepository> { DiaryRepositoryImpl(get<ee.nano.data.local.DiaryDao>(), get<ee.nano.data.local.SymptomDao>()) }
 
-    single<IMedicationRepository> { MedicationRepositoryImpl(get()) }
+    single<IMedicationRepository> { MedicationRepositoryImpl(get<ee.nano.data.local.MedicationDao>()) }
 
     single { SyncService(androidContext(), get(), get(), get()) }
 

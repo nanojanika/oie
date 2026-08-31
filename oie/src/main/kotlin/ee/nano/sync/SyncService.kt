@@ -38,41 +38,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.math.absoluteValue
 
-data class ChildLinkPreview(
-    val code: String,
-    val childUid: String,
-    val nickname: String,
-    val avatar: String,
-    val isAlreadyLinked: Boolean
-)
-
-data class RoleChangeRequest(
-    val uid: String,
-    val nickname: String,
-    val avatar: String,
-    val timestamp: Long
-)
-
-data class AccountDeletionRequest(
-    val uid: String,
-    val nickname: String,
-    val avatar: String,
-    val timestamp: Long
-)
-
-data class SystemMessage(
-    val id: String,
-    val type: String,
-    val payload: Map<String, Any> = emptyMap()
-)
-
 class SyncService(
     private val context: Context,
     private val scope:   CoroutineScope,
     private val profileStore: UserProfileStore,
     private val dao: ee.nano.data.local.DiaryDao
 ) {
-
     private val _isAvailable = MutableStateFlow(false)
     val isAvailable: StateFlow<Boolean> = _isAvailable
 
@@ -995,92 +966,25 @@ class SyncService(
     }
 
     private fun listenToChildMarks(childUid: String) {
-        val dbInstance = db ?: return
-        synchronized(listenerLock) {
-            if (childListeners.containsKey(childUid)) return
+        val target = SyncTarget.Child(childUid)
+        listenToCollection(target, "quickMarks", { it.toQuickMark() }) { items ->
+            _childrenQuickMarks.value = _childrenQuickMarks.value + (childUid to items)
         }
-
-        val qmListener = dbInstance.collection("marks").document(childUid)
-            .collection("quickMarks")
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "childMarks $childUid: $err"); return@addSnapshotListener }
-                val marks = snap?.documents?.mapNotNull { it.toQuickMark() } ?: emptyList()
-                _childrenQuickMarks.value = _childrenQuickMarks.value + (childUid to marks)
-            }
-
-        val smListener = dbInstance.collection("marks").document(childUid)
-            .collection("symptomMarks")
-            .addSnapshotListener { snap, err ->
-                if (err != null) {
-                    recordChildEvidenceError(childUid, "symptomMarks", err)
-                    Log.w(TAG, "childSymptomMarks $childUid: $err")
-                    return@addSnapshotListener
-                }
-                val marks = snap?.documents?.mapNotNull { it.toSymptomMark() } ?: emptyList()
-                _childrenSymptomMarks.value = _childrenSymptomMarks.value + (childUid to marks)
-                clearChildEvidenceError(childUid, "symptomMarks")
-            }
-
-        val meListener = dbInstance.collection("marks").document(childUid)
-            .collection("medicationEntries")
-            .addSnapshotListener { snap, err ->
-                if (err != null) {
-                    recordChildEvidenceError(childUid, "medicationEntries", err)
-                    Log.w(TAG, "childMedicationEntries $childUid: $err")
-                    return@addSnapshotListener
-                }
-                val entries = snap?.documents?.mapNotNull { it.toMedicationEntry() } ?: emptyList()
-                _childrenMedicationEntries.value = _childrenMedicationEntries.value + (childUid to entries)
-                clearChildEvidenceError(childUid, "medicationEntries")
-            }
-
-        val mrListener = dbInstance.collection("marks").document(childUid)
-            .collection("medicationRecords")
-            .addSnapshotListener { snap, err ->
-                if (err != null) {
-                    recordChildEvidenceError(childUid, "medicationRecords", err)
-                    Log.w(TAG, "childMedicationRecords $childUid: $err")
-                    return@addSnapshotListener
-                }
-                val records = snap?.documents?.mapNotNull { it.toMedicationRecord() } ?: emptyList()
-                _childrenMedicationRecords.value = _childrenMedicationRecords.value + (childUid to records)
-                clearChildEvidenceError(childUid, "medicationRecords")
-            }
-
-        val tlListener = dbInstance.collection("marks").document(childUid)
-            .collection("medicationTakenLogs")
-            .addSnapshotListener { snap, err ->
-                if (err != null) {
-                    recordChildEvidenceError(childUid, "medicationTakenLogs", err)
-                    Log.w(TAG, "childMedicationTakenLogs $childUid: $err")
-                    return@addSnapshotListener
-                }
-                val logs = snap?.documents?.mapNotNull { it.toMedicationTakenLog() } ?: emptyList()
-                _childrenMedicationTakenLogs.value = _childrenMedicationTakenLogs.value + (childUid to logs)
-                clearChildEvidenceError(childUid, "medicationTakenLogs")
-            }
-
-        val deListener = dbInstance.collection("marks").document(childUid)
-            .collection("diaryEntries")
-            .addSnapshotListener { snap, err ->
-                if (err != null) {
-                    recordChildEvidenceError(childUid, "diaryEntries", err)
-                    Log.w(TAG, "childDiaryEntries $childUid: $err")
-                    return@addSnapshotListener
-                }
-                val details = snap?.documents?.mapNotNull { it.toDiaryEntryWithDetails() } ?: emptyList()
-                _childrenDiaryDetails.value = _childrenDiaryDetails.value + (childUid to details)
-                _childrenDiaryEntries.value = _childrenDiaryEntries.value + (childUid to details.map { it.entry })
-                clearChildEvidenceError(childUid, "diaryEntries")
-            }
-
-        synchronized(listenerLock) {
-            childListeners[childUid] = qmListener
-            childListeners["$childUid:sm"] = smListener
-            childListeners["$childUid:me"] = meListener
-            childListeners["$childUid:mr"] = mrListener
-            childListeners["$childUid:tl"] = tlListener
-            childListeners["$childUid:de"] = deListener
+        listenToCollection(target, "symptomMarks", { it.toSymptomMark() }) { items ->
+            _childrenSymptomMarks.value = _childrenSymptomMarks.value + (childUid to items)
+        }
+        listenToCollection(target, "medicationEntries", { it.toMedicationEntry() }) { items ->
+            _childrenMedicationEntries.value = _childrenMedicationEntries.value + (childUid to items)
+        }
+        listenToCollection(target, "medicationRecords", { it.toMedicationRecord() }) { items ->
+            _childrenMedicationRecords.value = _childrenMedicationRecords.value + (childUid to items)
+        }
+        listenToCollection(target, "medicationTakenLogs", { it.toMedicationTakenLog() }) { items ->
+            _childrenMedicationTakenLogs.value = _childrenMedicationTakenLogs.value + (childUid to items)
+        }
+        listenToCollection(target, "diaryEntries", { it.toDiaryEntryWithDetails() }) { items ->
+            _childrenDiaryDetails.value = _childrenDiaryDetails.value + (childUid to items)
+            _childrenDiaryEntries.value = _childrenDiaryEntries.value + (childUid to items.map { it.entry })
         }
     }
 
@@ -1124,64 +1028,70 @@ class SyncService(
                 }
             }
     }
-
-    private fun listenToOwnRemoteData(ownUid: String) {
+    private fun <T> listenToCollection(
+        target: SyncTarget,
+        collection: String,
+        mapper: (com.google.firebase.firestore.DocumentSnapshot) -> T?,
+        onUpdate: (List<T>) -> Unit
+    ) {
         val dbInstance = db ?: return
-        synchronized(listenerLock) {
-            if (ownRemoteListeners.containsKey("$ownUid:sm")) return
+        val currentUid = _currentUid.value ?: return
+
+        val rootPath = when (target) {
+            SyncTarget.Self -> dbInstance.collection("marks").document(currentUid)
+            is SyncTarget.Child -> dbInstance.collection("marks").document(target.uid)
+            is SyncTarget.Dependent -> dbInstance.collection("marks").document(currentUid)
+                .collection("dependents").document(target.id)
         }
 
-        val smListener = dbInstance.collection("marks").document(ownUid)
-            .collection("symptomMarks")
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "ownRemoteSymptomMarks: $err"); return@addSnapshotListener }
-                _remoteOwnSymptomMarks.value = snap?.documents?.mapNotNull { it.toSymptomMark() } ?: emptyList()
-            }
+        val listenerKey = "${target.logLabel()}:$collection"
+        synchronized(listenerLock) {
+            if (ownRemoteListeners.containsKey(listenerKey) || 
+                childListeners.containsKey(listenerKey) || 
+                dependentListeners.containsKey(listenerKey)) return
+        }
 
-        val meListener = dbInstance.collection("marks").document(ownUid)
-            .collection("medicationEntries")
+        val registration = rootPath.collection(collection)
             .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "ownRemoteMedicationEntries: $err"); return@addSnapshotListener }
-                _remoteOwnMedicationEntries.value = snap?.documents?.mapNotNull { it.toMedicationEntry() } ?: emptyList()
-            }
-
-        val mrListener = dbInstance.collection("marks").document(ownUid)
-            .collection("medicationRecords")
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "ownRemoteMedicationRecords: $err"); return@addSnapshotListener }
-                _remoteOwnMedicationRecords.value = snap?.documents?.mapNotNull { it.toMedicationRecord() } ?: emptyList()
-            }
-
-        val tlListener = dbInstance.collection("marks").document(ownUid)
-            .collection("medicationTakenLogs")
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "ownRemoteMedicationTakenLogs: $err"); return@addSnapshotListener }
-                _remoteOwnMedicationTakenLogs.value = snap?.documents?.mapNotNull { it.toMedicationTakenLog() } ?: emptyList()
-            }
-
-        val qmListener = dbInstance.collection("marks").document(ownUid)
-            .collection("quickMarks")
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "ownRemoteQuickMarks: $err"); return@addSnapshotListener }
-                _remoteOwnQuickMarks.value = snap?.documents?.mapNotNull { it.toQuickMark() } ?: emptyList()
-            }
-
-        val deListener = dbInstance.collection("marks").document(ownUid)
-            .collection("diaryEntries")
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "ownRemoteDiaryEntries: $err"); return@addSnapshotListener }
-                val details = snap?.documents?.mapNotNull { it.toDiaryEntryWithDetails() } ?: emptyList()
-                _remoteOwnDiaryDetails.value = details
-                _remoteOwnDiaryEntries.value = details.map { it.entry }
+                if (err != null) {
+                    if (target is SyncTarget.Child) recordChildEvidenceError(target.uid, collection, err)
+                    Log.w(TAG, "listenToCollection $listenerKey: $err")
+                    return@addSnapshotListener
+                }
+                val items = snap?.documents?.mapNotNull { mapper(it) } ?: emptyList()
+                onUpdate(items)
+                if (target is SyncTarget.Child) clearChildEvidenceError(target.uid, collection)
             }
 
         synchronized(listenerLock) {
-            ownRemoteListeners["$ownUid:sm"] = smListener
-            ownRemoteListeners["$ownUid:me"] = meListener
-            ownRemoteListeners["$ownUid:mr"] = mrListener
-            ownRemoteListeners["$ownUid:tl"] = tlListener
-            ownRemoteListeners["$ownUid:qm"] = qmListener
-            ownRemoteListeners["$ownUid:de"] = deListener
+            when (target) {
+                SyncTarget.Self -> ownRemoteListeners[listenerKey] = registration
+                is SyncTarget.Child -> childListeners[listenerKey] = registration
+                is SyncTarget.Dependent -> dependentListeners[listenerKey] = registration
+            }
+        }
+    }
+
+    private fun listenToOwnRemoteData(ownUid: String) {
+        val target = SyncTarget.Self
+        listenToCollection(target, "symptomMarks", { it.toSymptomMark() }) { items ->
+            _remoteOwnSymptomMarks.value = items
+        }
+        listenToCollection(target, "medicationEntries", { it.toMedicationEntry() }) { items ->
+            _remoteOwnMedicationEntries.value = items
+        }
+        listenToCollection(target, "medicationRecords", { it.toMedicationRecord() }) { items ->
+            _remoteOwnMedicationRecords.value = items
+        }
+        listenToCollection(target, "medicationTakenLogs", { it.toMedicationTakenLog() }) { items ->
+            _remoteOwnMedicationTakenLogs.value = items
+        }
+        listenToCollection(target, "quickMarks", { it.toQuickMark() }) { items ->
+            _remoteOwnQuickMarks.value = items
+        }
+        listenToCollection(target, "diaryEntries", { it.toDiaryEntryWithDetails() }) { items ->
+            _remoteOwnDiaryDetails.value = items
+            _remoteOwnDiaryEntries.value = items.map { it.entry }
         }
     }
 
@@ -1755,56 +1665,18 @@ class SyncService(
     }
 
     private fun listenToDependentMarks(parentUid: String, dependentId: String) {
-        val dbInstance = db ?: return
-        synchronized(listenerLock) {
-            if (dependentListeners.containsKey(dependentId)) return
+        val target = SyncTarget.Dependent(dependentId)
+        listenToCollection(target, "symptomMarks", { it.toSymptomMark() }) { items ->
+            _dependentSymptomMarks.value = _dependentSymptomMarks.value + (dependentId to items)
         }
-
-        val smListener = dbInstance
-            .collection("marks").document(parentUid)
-            .collection("dependents").document(dependentId)
-            .collection("symptomMarks")
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "dependentMarks $dependentId: $err"); return@addSnapshotListener }
-                val marks = snap?.documents?.mapNotNull { it.toSymptomMark() } ?: emptyList()
-                _dependentSymptomMarks.value = _dependentSymptomMarks.value + (dependentId to marks)
-            }
-
-        val meListener = dbInstance
-            .collection("marks").document(parentUid)
-            .collection("dependents").document(dependentId)
-            .collection("medicationEntries")
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "dependentMedicationEntries $dependentId: $err"); return@addSnapshotListener }
-                val entries = snap?.documents?.mapNotNull { it.toMedicationEntry() } ?: emptyList()
-                _dependentMedicationEntries.value = _dependentMedicationEntries.value + (dependentId to entries)
-            }
-
-        val mrListener = dbInstance
-            .collection("marks").document(parentUid)
-            .collection("dependents").document(dependentId)
-            .collection("medicationRecords")
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "dependentMedicationRecords $dependentId: $err"); return@addSnapshotListener }
-                val records = snap?.documents?.mapNotNull { it.toMedicationRecord() } ?: emptyList()
-                _dependentMedicationRecords.value = _dependentMedicationRecords.value + (dependentId to records)
-            }
-
-        val tlListener = dbInstance
-            .collection("marks").document(parentUid)
-            .collection("dependents").document(dependentId)
-            .collection("medicationTakenLogs")
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "dependentMedicationTakenLogs $dependentId: $err"); return@addSnapshotListener }
-                val logs = snap?.documents?.mapNotNull { it.toMedicationTakenLog() } ?: emptyList()
-                _dependentMedicationTakenLogs.value = _dependentMedicationTakenLogs.value + (dependentId to logs)
-            }
-        
-        synchronized(listenerLock) {
-            dependentListeners[dependentId] = smListener
-            dependentListeners["$dependentId:me"] = meListener
-            dependentListeners["$dependentId:mr"] = mrListener
-            dependentListeners["$dependentId:tl"] = tlListener
+        listenToCollection(target, "medicationEntries", { it.toMedicationEntry() }) { items ->
+            _dependentMedicationEntries.value = _dependentMedicationEntries.value + (dependentId to items)
+        }
+        listenToCollection(target, "medicationRecords", { it.toMedicationRecord() }) { items ->
+            _dependentMedicationRecords.value = _dependentMedicationRecords.value + (dependentId to items)
+        }
+        listenToCollection(target, "medicationTakenLogs", { it.toMedicationTakenLog() }) { items ->
+            _dependentMedicationTakenLogs.value = _dependentMedicationTakenLogs.value + (dependentId to items)
         }
     }
 
