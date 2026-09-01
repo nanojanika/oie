@@ -178,6 +178,8 @@ object AppStrings {
 
     private val oie = mapOf(
         "oie.title"           to mapOf(AppLanguage.ET to "Õietolm",          AppLanguage.EN to "Oie"),
+        "oie.all_symptoms"    to mapOf(AppLanguage.ET to "Kõik",               AppLanguage.EN to "All"),
+        "oie.wellbeing_default" to mapOf(AppLanguage.ET to "Enesetunne",      AppLanguage.EN to "Well-being"),
         "oie.refresh"         to mapOf(AppLanguage.ET to "Uuenda andmeid",    AppLanguage.EN to "Refresh data"),
         "oie.collapse_header" to mapOf(AppLanguage.ET to "Ahenda päis",       AppLanguage.EN to "Collapse header"),
         "oie.expand_header"   to mapOf(AppLanguage.ET to "Laienda päis",      AppLanguage.EN to "Expand header"),
@@ -245,7 +247,8 @@ object AppStrings {
         "indicator.goosefoot.desc" to mapOf(
             AppLanguage.ET to "Maltsalised on rohttaimede sugukond, mis on Eestis väga sage. Õitseb juulist septembrini. Malts on nõrk allergeen.",
             AppLanguage.EN to "Goosefoot is a family of herbaceous plants that is very common in Estonia. It blooms from July to September. Goosefoot is a weak allergen."
-        )
+        ),
+        "history.daily_readings" to mapOf(AppLanguage.ET to "Päevased mõõtmised", AppLanguage.EN to "Daily measurements")
     )
 
     private val diary = mapOf(
@@ -257,6 +260,14 @@ object AppStrings {
         "calendar.prev_year"           to mapOf(AppLanguage.ET to "Eelmine aasta",        AppLanguage.EN to "Previous year"),
         "calendar.next_year"           to mapOf(AppLanguage.ET to "Järgmine aasta",       AppLanguage.EN to "Next year"),
         "calendar.symptom_day"         to mapOf(AppLanguage.ET to "Enesetunne märkus",      AppLanguage.EN to "Well-being note"),
+        "calendar.symptom_day_legend"  to mapOf(AppLanguage.ET to "Sümptomipäev",         AppLanguage.EN to "Symptom day"),
+        "calendar.legend_oie"       to mapOf(AppLanguage.ET to "Õietolm",               AppLanguage.EN to "Oie"),
+        "calendar.med_active_legend"   to mapOf(AppLanguage.ET to "Ravim (aktiivne)",     AppLanguage.EN to "Medication (active)"),
+        "calendar.med_planned_legend"  to mapOf(AppLanguage.ET to "Ravim (planeeritud)",   AppLanguage.EN to "Medication (planned)"),
+        "symmark.wellbeing_hint"       to mapOf(
+            AppLanguage.ET to "Märgi päevi, mil tundsid sümptomeid või halba enesetunnet.",
+            AppLanguage.EN to "Mark days when you felt symptoms or poor well-being."
+        ),
         "calendar.no_entry"            to mapOf(AppLanguage.ET to "Selle päeva kohta pole päevikukannet.", AppLanguage.EN to "No diary entry for this day."),
         "calendar.delete_confirm"      to mapOf(AppLanguage.ET to "Kustuta päevikukanne", AppLanguage.EN to "Delete diary entry"),
         "calendar.delete_confirm_body" to mapOf(
@@ -266,8 +277,11 @@ object AppStrings {
         "calendar.delete"              to mapOf(AppLanguage.ET to "Kustuta",              AppLanguage.EN to "Delete"),
         "calendar.cancel"              to mapOf(AppLanguage.ET to "Tühista",              AppLanguage.EN to "Cancel"),
         "calendar.legend.symptom"      to mapOf(AppLanguage.ET to "Sümptomipäev",         AppLanguage.EN to "Symptom day"),
+        "calendar.legend.diary_entry"  to mapOf(AppLanguage.ET to "Päevikusissekanne",   AppLanguage.EN to "Diary entry"),
+        "calendar.legend.oie"       to mapOf(AppLanguage.ET to "Õietolm",               AppLanguage.EN to "Oie"),
         "calendar.legend.oie_high"  to mapOf(AppLanguage.ET to "Kõrge õietolm",        AppLanguage.EN to "High oie"),
         "calendar.legend.oie_mod"   to mapOf(AppLanguage.ET to "Mõõdukas õietolm",     AppLanguage.EN to "Moderate oie"),
+        "calendar.legend.oie_low"   to mapOf(AppLanguage.ET to "Madal õietolm",        AppLanguage.EN to "Low oie"),
         "calendar.legend.medication"   to mapOf(AppLanguage.ET to "Ravim aktiivseks",     AppLanguage.EN to "Active medication"),
         "diary.symptom"    to mapOf(AppLanguage.ET to "Sümptom",  AppLanguage.EN to "Symptom"),
         "diary.allergy"    to mapOf(AppLanguage.ET to "Allergia", AppLanguage.EN to "Allergy"),
@@ -867,6 +881,11 @@ object AppStrings {
         "chart.no_data" to mapOf(AppLanguage.ET to "Andmed puuduvad",  AppLanguage.EN to "No data available"),
         "chart.date"    to mapOf(AppLanguage.ET to "Kuupäev",           AppLanguage.EN to "Date"),
         "chart.value"   to mapOf(AppLanguage.ET to "Väärtus",           AppLanguage.EN to "Value"),
+        "chart.symptom_day_mild"   to mapOf(AppLanguage.ET to "Sümptomipäev (kerge)", AppLanguage.EN to "Symptom day (mild)"),
+        "chart.symptom_day_severe" to mapOf(AppLanguage.ET to "Sümptomipäev (tugev)", AppLanguage.EN to "Symptom day (severe)"),
+        "chart.severity_mild"      to mapOf(AppLanguage.ET to "Kerge (0–3)",         AppLanguage.EN to "Mild (0–3)"),
+        "chart.severity_moderate"  to mapOf(AppLanguage.ET to "Mõõdukas (4–6)",      AppLanguage.EN to "Moderate (4–6)"),
+        "chart.severity_severe"    to mapOf(AppLanguage.ET to "Tugev (7–10)",        AppLanguage.EN to "Severe (7–10)"),
         "sort.value"   to mapOf(AppLanguage.ET to "Väärtus",   AppLanguage.EN to "Value"),
         "sort.name"    to mapOf(AppLanguage.ET to "Nimi",       AppLanguage.EN to "Name"),
         "sort.trend"   to mapOf(AppLanguage.ET to "Trend",      AppLanguage.EN to "Trend"),

@@ -71,10 +71,17 @@ class EffectivenessTimelineViewModel(
                         _uiState.value = when (result) {
                             is Result.Success -> EffectivenessTimelineUiState.Success(result.data)
                             is Result.Error -> {
-                                if (result.message.contains("Date range too large")) {
-                                    EffectivenessTimelineUiState.RangeTooLong
-                                } else {
-                                    EffectivenessTimelineUiState.Error(result.message)
+                                when {
+                                    result.message.contains("Date range too large") -> {
+                                        EffectivenessTimelineUiState.RangeTooLong
+                                    }
+                                    result.message.contains("Synchronized evidence is unavailable") || 
+                                    result.message.contains("no data", ignoreCase = true) -> {
+                                        EffectivenessTimelineUiState.Success(EffectivenessAnalysis(emptyList(), emptyList()))
+                                    }
+                                    else -> {
+                                        EffectivenessTimelineUiState.Error(result.message)
+                                    }
                                 }
                             }
                             is Result.Loading -> EffectivenessTimelineUiState.Loading

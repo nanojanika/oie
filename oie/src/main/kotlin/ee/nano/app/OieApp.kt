@@ -57,8 +57,12 @@ class OieApp : Application() {
         com.google.firebase.FirebaseApp.getInstance()
         true
     } catch (e: Exception) {
-        Log.w(TAG, "Firebase not available (placeholder google-services.json?): ${e.message}")
-        false
+        try {
+            com.google.firebase.FirebaseApp.initializeApp(this) != null
+        } catch (e2: Exception) {
+            Log.w(TAG, "Firebase not available: ${e2.message}")
+            false
+        }
     }
 
     companion object {

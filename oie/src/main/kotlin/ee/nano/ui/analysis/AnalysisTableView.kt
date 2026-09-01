@@ -198,7 +198,7 @@ fun AnalysisDataTable(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-        ) { sortedDates.reversed().forEachIndexed { rowIdx, date ->
+        ) { sortedDates.forEachIndexed { rowIdx, date ->
             val isForecastRow = uiState.measurements.any { it.measured.take(10) == date && it.isForecast }
             val hasSym = uiState.showSymptoms && (date in uiState.symptomMarkedDates || uiState.symptomIdsByDate[date]?.isNotEmpty() == true)
             val symptomSev: Int? = when {
