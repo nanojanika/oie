@@ -62,7 +62,7 @@ class AuthSyncManager(
 
     fun onGuestSignedIn(
         uid: String,
-        dispose: () -> Unit,
+        resetListeners: () -> Unit,
         clearRemoteDataFlows: () -> Unit,
         fetchRemoteProfile: (String) -> Unit,
         listenToLinkedChildren: (String) -> Unit,
@@ -71,7 +71,7 @@ class AuthSyncManager(
         listenToOwnRemoteData: (String) -> Unit
     ) {
         scope.launch {
-            dispose()
+            resetListeners()
             clearRemoteDataFlows()
             _currentUid.value = uid
             _isGuestSession.value = true
@@ -85,11 +85,11 @@ class AuthSyncManager(
     }
 
     fun signOutAndRestore(
-        dispose: () -> Unit,
+        resetListeners: () -> Unit,
         clearRemoteDataFlows: () -> Unit,
         onAnonymousSignIn: suspend () -> Unit
     ) {
-        dispose()
+        resetListeners()
         clearRemoteDataFlows()
         _currentUid.value = null
         _isGuestSession.value = false

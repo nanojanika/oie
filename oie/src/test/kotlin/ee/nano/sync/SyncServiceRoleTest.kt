@@ -58,6 +58,24 @@ class SyncServiceRoleTest {
     }
 
     @Test
+    fun `session listener reset preserves Firebase availability`() {
+        assertTrue(syncService.isAvailable.value)
+
+        callPrivateNoArg(syncService, "resetListeners")
+
+        assertTrue(syncService.isAvailable.value)
+    }
+
+    @Test
+    fun `terminal disposal makes service unavailable`() {
+        assertTrue(syncService.isAvailable.value)
+
+        syncService.dispose()
+
+        assertFalse(syncService.isAvailable.value)
+    }
+
+    @Test
     fun `UserProfile isParent and isChild helpers work correctly`() {
         val child = UserProfile(role = UserProfile.ROLE_CHILD)
         assertTrue(child.isChild)
@@ -187,5 +205,9 @@ class SyncServiceRoleTest {
         val field = target.javaClass.getDeclaredField(fieldName)
         field.isAccessible = true
         return field.get(target)!!
+    }
+
+    private fun callPrivateNoArg(target: Any, methodName: String) {
+        target.javaClass.getDeclaredMethod(methodName).apply { isAccessible = true }.invoke(target)
     }
 }

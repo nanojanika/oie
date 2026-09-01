@@ -237,6 +237,44 @@ class EffectivenessTimelineViewModelTest {
     }
 
     @Test
+    fun `synchronized evidence unavailability remains an error`() = runTest {
+        val message = "Synchronized evidence is unavailable"
+        selectedContextFlow.value = selectedContextFlow.value.copy(
+            activePerson = PersonTarget.LinkedChild("child_1")
+        )
+        coEvery { useCase(any(), any(), any(), any()) } returns Result.Error(message)
+
+        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        advanceUntilIdle()
+
+        assertEquals(EffectivenessTimelineUiState.Error(message), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `linked-person Enesetunne-only timeline remains successful`() = runTest {
+        selectedContextFlow.value = selectedContextFlow.value.copy(
+            activePerson = PersonTarget.LinkedChild("child_1")
+        )
+        val day = DailyEffectiveness(
+            date = selectedContextFlow.value.dateRange.startIso!!,
+            dominantOie = null,
+            oieSeverity = ee.nano.domain.enum.OieSeverity.NONE,
+            hasSymptoms = true,
+            enesetunne = true,
+            symptoms = emptyList(),
+            takenMedication = false,
+            medications = emptyList()
+        )
+        val analysis = EffectivenessAnalysis(listOf(day), emptyList())
+        coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(analysis)
+
+        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        advanceUntilIdle()
+
+        assertEquals(EffectivenessTimelineUiState.Success(analysis), viewModel.uiState.value)
+    }
+
+    @Test
     fun `reloads when linked child evidence changes`() = runTest {
         val updates = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         selectedContextFlow.value = selectedContextFlow.value.copy(
