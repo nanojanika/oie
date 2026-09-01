@@ -1,0 +1,245 @@
+package ee.nano.sync
+
+import android.util.Log
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.data.remote.diaryEntryToFirestore
+import ee.nano.domain.model.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+
+class DiarySyncManager(
+    private val scope: CoroutineScope
+) {
+    private val _childrenQuickMarks = MutableStateFlow<Map<String, List<QuickMark>>>(emptyMap())
+    val childrenQuickMarks: StateFlow<Map<String, List<QuickMark>>> = _childrenQuickMarks
+
+    private val _childrenDiaryEntries = MutableStateFlow<Map<String, List<DiaryEntry>>>(emptyMap())
+    val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = _childrenDiaryEntries
+
+    private val _childrenDiaryDetails = MutableStateFlow<Map<String, List<DiaryEntryWithDetails>>>(emptyMap())
+    val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = _childrenDiaryDetails
+
+    private val _childrenSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
+    val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _childrenSymptomMarks
+
+    private val _childrenEvidenceErrors = MutableStateFlow<Map<String, Map<String, String>>>(emptyMap())
+    val childrenEvidenceErrors: StateFlow<Map<String, Map<String, String>>> = _childrenEvidenceErrors
+
+    private val _remoteOwnSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
+    val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = _remoteOwnSymptomMarks
+
+    private val _remoteOwnQuickMarks = MutableStateFlow<List<QuickMark>>(emptyList())
+    val remoteOwnQuickMarks: StateFlow<List<QuickMark>> = _remoteOwnQuickMarks
+
+    private val _remoteOwnDiaryEntries = MutableStateFlow<List<DiaryEntry>>(emptyList())
+    val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = _remoteOwnDiaryEntries
+
+    private val _remoteOwnDiaryDetails = MutableStateFlow<List<DiaryEntryWithDetails>>(emptyList())
+    val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>> = _remoteOwnDiaryDetails
+
+    private val _dependentSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
+    val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _dependentSymptomMarks
+
+    fun setChildrenQuickMarks(childUid: String, items: List<QuickMark>) {
+        _childrenQuickMarks.value = _childrenQuickMarks.value + (childUid to items)
+    }
+
+    fun setChildrenSymptomMarks(childUid: String, items: List<SymptomMark>) {
+        _childrenSymptomMarks.value = _childrenSymptomMarks.value + (childUid to items)
+    }
+
+    fun setChildrenDiaryDetails(childUid: String, items: List<DiaryEntryWithDetails>) {
+        _childrenDiaryDetails.value = _childrenDiaryDetails.value + (childUid to items)
+        _childrenDiaryEntries.value = _childrenDiaryEntries.value + (childUid to items.map { it.entry })
+    }
+
+    fun setOwnSymptomMarks(items: List<SymptomMark>) { _remoteOwnSymptomMarks.value = items }
+    fun setOwnQuickMarks(items: List<QuickMark>) { _remoteOwnQuickMarks.value = items }
+    fun setOwnDiaryDetails(items: List<DiaryEntryWithDetails>) {
+        _remoteOwnDiaryDetails.value = items
+        _remoteOwnDiaryEntries.value = items.map { it.entry }
+    }
+    
+    fun setDependentSymptomMarks(dependentId: String, items: List<SymptomMark>) {
+        _dependentSymptomMarks.value = _dependentSymptomMarks.value + (dependentId to items)
+    }
+
+    fun recordChildEvidenceError(childUid: String, source: String, error: Throwable) {
+        val childErrors = _childrenEvidenceErrors.value[childUid].orEmpty() +
+            (source to (error.message ?: error.javaClass.simpleName))
+        _childrenEvidenceErrors.value = _childrenEvidenceErrors.value + (childUid to childErrors)
+    }
+
+    fun clearChildEvidenceError(childUid: String, source: String) {
+        val remaining = _childrenEvidenceErrors.value[childUid].orEmpty() - source
+        _childrenEvidenceErrors.value = if (remaining.isEmpty()) {
+            _childrenEvidenceErrors.value - childUid
+        } else {
+            _childrenEvidenceErrors.value + (childUid to remaining)
+        }
+    }
+
+    fun clear() {
+        _childrenQuickMarks.value = emptyMap()
+        _childrenDiaryEntries.value = emptyMap()
+        _childrenDiaryDetails.value = emptyMap()
+        _childrenSymptomMarks.value = emptyMap()
+        _childrenEvidenceErrors.value = emptyMap()
+        clearOwn()
+        _dependentSymptomMarks.value = emptyMap()
+    }
+
+    fun clearOwn() {
+        _remoteOwnSymptomMarks.value = emptyList()
+        _remoteOwnQuickMarks.value = emptyList()
+        _remoteOwnDiaryEntries.value = emptyList()
+        _remoteOwnDiaryDetails.value = emptyList()
+    }
+
+    fun onChildRemoved(childUid: String) {
+        _childrenQuickMarks.value = _childrenQuickMarks.value - childUid
+        _childrenDiaryEntries.value = _childrenDiaryEntries.value - childUid
+        _childrenDiaryDetails.value = _childrenDiaryDetails.value - childUid
+        _childrenSymptomMarks.value = _childrenSymptomMarks.value - childUid
+        _childrenEvidenceErrors.value = _childrenEvidenceErrors.value - childUid
+    }
+
+    fun onDependentRemoved(dependentId: String) {
+        _dependentSymptomMarks.value = _dependentSymptomMarks.value - dependentId
+    }
+
+    fun uploadQuickMark(db: FirebaseFirestore, uid: String, mark: QuickMark) {
+        scope.launch {
+            try {
+                db.collection("marks").document(uid)
+                    .collection("quickMarks").document(mark.id.toString())
+                    .set(mapOf(
+                        "date"      to mark.date,
+                        "timeSlot"  to mark.timeSlot.name,
+                        "hour"      to mark.hour,
+                        "icon"      to mark.icon,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    ))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "QuickMark upload failed: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteQuickMarkRemote(db: FirebaseFirestore, uid: String, markId: Long) {
+        scope.launch {
+            try {
+                db.collection("marks").document(uid)
+                    .collection("quickMarks").document(markId.toString())
+                    .delete()
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "QuickMark delete failed: ${e.message}")
+            }
+        }
+    }
+
+    fun uploadSymptomMark(db: FirebaseFirestore, uid: String, mark: SymptomMark) {
+        scope.launch {
+            try {
+                db.collection("marks").document(uid)
+                    .collection("symptomMarks").document(mark.id.toString())
+                    .set(mapOf(
+                        "date"      to mark.date,
+                        "notes"     to mark.notes,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    ))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "SymptomMark upload failed: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteSymptomMarkRemote(db: FirebaseFirestore, uid: String, markId: Long) {
+        scope.launch {
+            try {
+                db.collection("marks").document(uid)
+                    .collection("symptomMarks").document(markId.toString())
+                    .delete()
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "SymptomMark delete failed: ${e.message}")
+            }
+        }
+    }
+
+    fun uploadDiaryEntryFull(
+        db: FirebaseFirestore,
+        uid: String,
+        entry: DiaryEntry,
+        symptoms: List<DiarySymptom>,
+        allergens: List<AllergenEntry>,
+        symptomRecords: List<SymptomRecord>
+    ) {
+        scope.launch {
+            try {
+                db.collection("marks").document(uid)
+                    .collection("diaryEntries").document(entry.id.toString())
+                    .set(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "DiaryEntry upload failed: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteDiaryEntryRemote(db: FirebaseFirestore, uid: String, entryId: Long) {
+        scope.launch {
+            try {
+                db.collection("marks").document(uid)
+                    .collection("diaryEntries").document(entryId.toString())
+                    .delete()
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "DiaryEntry delete failed: ${e.message}")
+            }
+        }
+    }
+
+    fun uploadDependentSymptomMark(db: FirebaseFirestore, parentUid: String, dependentId: String, mark: SymptomMark) {
+        scope.launch {
+            try {
+                db.collection("marks").document(parentUid)
+                    .collection("dependents").document(dependentId)
+                    .collection("symptomMarks").document(mark.id.toString())
+                    .set(mapOf(
+                        "date"      to mark.date,
+                        "notes"     to mark.notes,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    ))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "uploadDependentSymptomMark failed: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteDependentSymptomMark(db: FirebaseFirestore, parentUid: String, dependentId: String, markId: Long) {
+        scope.launch {
+            try {
+                db.collection("marks").document(parentUid)
+                    .collection("dependents").document(dependentId)
+                    .collection("symptomMarks").document(markId.toString())
+                    .delete().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "deleteDependentSymptomMark failed: ${e.message}")
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "DiarySyncManager"
+    }
+}

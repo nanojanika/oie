@@ -1,0 +1,257 @@
+package ee.nano.sync
+
+import android.util.Log
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import ee.nano.domain.model.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
+
+class MedicationSyncManager(
+    private val scope: CoroutineScope
+) {
+    private val _childrenMedicationEntries = MutableStateFlow<Map<String, List<MedicationEntry>>>(emptyMap())
+    val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = _childrenMedicationEntries
+
+    private val _childrenMedicationRecords = MutableStateFlow<Map<String, List<MedicationRecord>>>(emptyMap())
+    val childrenMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = _childrenMedicationRecords
+
+    private val _childrenMedicationTakenLogs = MutableStateFlow<Map<String, List<MedicationTakenLog>>>(emptyMap())
+    val childrenMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = _childrenMedicationTakenLogs
+
+    private val _remoteOwnMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
+    val remoteOwnMedicationEntries: StateFlow<List<MedicationEntry>> = _remoteOwnMedicationEntries
+
+    private val _remoteOwnMedicationRecords = MutableStateFlow<List<MedicationRecord>>(emptyList())
+    val remoteOwnMedicationRecords: StateFlow<List<MedicationRecord>> = _remoteOwnMedicationRecords
+
+    private val _remoteOwnMedicationTakenLogs = MutableStateFlow<List<MedicationTakenLog>>(emptyList())
+    val remoteOwnMedicationTakenLogs: StateFlow<List<MedicationTakenLog>> = _remoteOwnMedicationTakenLogs
+
+    private val _dependentMedicationEntries = MutableStateFlow<Map<String, List<MedicationEntry>>>(emptyMap())
+    val dependentMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = _dependentMedicationEntries
+
+    private val _dependentMedicationRecords = MutableStateFlow<Map<String, List<MedicationRecord>>>(emptyMap())
+    val dependentMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = _dependentMedicationRecords
+
+    private val _dependentMedicationTakenLogs = MutableStateFlow<Map<String, List<MedicationTakenLog>>>(emptyMap())
+    val dependentMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = _dependentMedicationTakenLogs
+
+    fun setChildrenMedicationEntries(childUid: String, items: List<MedicationEntry>) {
+        _childrenMedicationEntries.value = _childrenMedicationEntries.value + (childUid to items)
+    }
+
+    fun setChildrenMedicationRecords(childUid: String, items: List<MedicationRecord>) {
+        _childrenMedicationRecords.value = _childrenMedicationRecords.value + (childUid to items)
+    }
+
+    fun setChildrenMedicationTakenLogs(childUid: String, items: List<MedicationTakenLog>) {
+        _childrenMedicationTakenLogs.value = _childrenMedicationTakenLogs.value + (childUid to items)
+    }
+
+    fun setOwnMedicationEntries(items: List<MedicationEntry>) { _remoteOwnMedicationEntries.value = items }
+    fun setOwnMedicationRecords(items: List<MedicationRecord>) { _remoteOwnMedicationRecords.value = items }
+    fun setOwnMedicationTakenLogs(items: List<MedicationTakenLog>) { _remoteOwnMedicationTakenLogs.value = items }
+
+    fun setDependentMedicationEntries(dependentId: String, items: List<MedicationEntry>) {
+        _dependentMedicationEntries.value = _dependentMedicationEntries.value + (dependentId to items)
+    }
+
+    fun setDependentMedicationRecords(dependentId: String, items: List<MedicationRecord>) {
+        _dependentMedicationRecords.value = _dependentMedicationRecords.value + (dependentId to items)
+    }
+
+    fun setDependentMedicationTakenLogs(dependentId: String, items: List<MedicationTakenLog>) {
+        _dependentMedicationTakenLogs.value = _dependentMedicationTakenLogs.value + (dependentId to items)
+    }
+
+    fun clear() {
+        _childrenMedicationEntries.value = emptyMap()
+        _childrenMedicationRecords.value = emptyMap()
+        _childrenMedicationTakenLogs.value = emptyMap()
+        clearOwn()
+        _dependentMedicationEntries.value = emptyMap()
+        _dependentMedicationRecords.value = emptyMap()
+        _dependentMedicationTakenLogs.value = emptyMap()
+    }
+
+    fun clearOwn() {
+        _remoteOwnMedicationEntries.value = emptyList()
+        _remoteOwnMedicationRecords.value = emptyList()
+        _remoteOwnMedicationTakenLogs.value = emptyList()
+    }
+
+    fun onChildRemoved(childUid: String) {
+        _childrenMedicationEntries.value = _childrenMedicationEntries.value - childUid
+        _childrenMedicationRecords.value = _childrenMedicationRecords.value - childUid
+        _childrenMedicationTakenLogs.value = _childrenMedicationTakenLogs.value - childUid
+    }
+
+    fun onDependentRemoved(dependentId: String) {
+        _dependentMedicationEntries.value = _dependentMedicationEntries.value - dependentId
+        _dependentMedicationRecords.value = _dependentMedicationRecords.value - dependentId
+        _dependentMedicationTakenLogs.value = _dependentMedicationTakenLogs.value - dependentId
+    }
+
+    fun uploadMedicationRecord(db: FirebaseFirestore, uid: String, record: MedicationRecord) {
+        scope.launch {
+            try {
+                db.collection("marks").document(uid)
+                    .collection("medicationRecords").document(record.id.toString())
+                    .set(mapOf(
+                        "name"      to record.name,
+                        "dosage"    to record.dosage,
+                        "category"  to record.category.name,
+                        "icon"      to record.icon,
+                        "isCustom"  to record.isCustom,
+                        "targetUid" to record.targetUid,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    ))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "MedicationRecord upload failed: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteMedicationRecordRemote(db: FirebaseFirestore, uid: String, recordId: Long) {
+        scope.launch {
+            try {
+                db.collection("marks").document(uid)
+                    .collection("medicationRecords").document(recordId.toString())
+                    .delete()
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "MedicationRecord delete failed: ${e.message}")
+            }
+        }
+    }
+
+    fun uploadMedicationEntry(
+        db: FirebaseFirestore,
+        currentUid: String,
+        uid: String,
+        entry: MedicationEntry,
+        record: MedicationRecord?,
+        isDependent: Boolean
+    ) {
+        val targetPath = if (isDependent) {
+            db.collection("marks").document(currentUid)
+                .collection("dependents").document(uid)
+        } else {
+            db.collection("marks").document(uid)
+        }
+
+        scope.launch {
+            try {
+                targetPath.collection("medicationEntries").document(entry.id.toString())
+                    .set(mapOf(
+                        "medicationId"        to entry.medicationId,
+                        "startDate"           to entry.startDate,
+                        "endDate"             to entry.endDate,
+                        "status"              to entry.status.name,
+                        "notes"               to entry.notes,
+                        "createdAt"           to FieldValue.serverTimestamp(),
+                        "reminderEnabled"     to entry.reminderEnabled,
+                        "reminderIntervalDays" to entry.reminderIntervalDays,
+                        "reminderTime"        to entry.reminderTime,
+                        "targetUid"           to entry.targetUid,
+                        "reminderType"        to entry.reminderType.name,
+                        "reminderWeekdays"    to entry.reminderWeekdays
+                    ))
+                    .await()
+                if (record != null) {
+                    try {
+                        val recordRef = targetPath.collection("medicationRecords").document(record.id.toString())
+                        val existing = recordRef.get().await()
+                        if (!existing.exists()) {
+                            recordRef.set(mapOf(
+                                "name"      to record.name,
+                                "dosage"    to record.dosage,
+                                "category"  to record.category.name,
+                                "icon"      to record.icon,
+                                "isCustom"  to record.isCustom,
+                                "targetUid" to record.targetUid,
+                                "createdAt" to FieldValue.serverTimestamp()
+                            )).await()
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Auto-upload medication record failed: ${e.message}")
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "MedicationEntry upload failed: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteMedicationEntryRemote(db: FirebaseFirestore, currentUid: String, uid: String, entryId: Long, isDependent: Boolean) {
+        val targetPath = if (isDependent) {
+            db.collection("marks").document(currentUid)
+                .collection("dependents").document(uid)
+        } else {
+            db.collection("marks").document(uid)
+        }
+        scope.launch {
+            try {
+                targetPath.collection("medicationEntries").document(entryId.toString())
+                    .delete()
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "MedicationEntry delete failed: ${e.message}")
+            }
+        }
+    }
+
+    suspend fun uploadMedicationTakenLogAwait(
+        db: FirebaseFirestore,
+        currentUid: String,
+        uid: String,
+        log: MedicationTakenLog,
+        resolveDependent: suspend (String, String) -> Boolean
+    ) {
+        val isDependent = resolveDependent(uid, currentUid)
+        val targetPath = if (isDependent) {
+            db.collection("marks").document(currentUid)
+                .collection("dependents").document(uid)
+        } else {
+            db.collection("marks").document(uid)
+        }
+        val factId = medicationTakenFactId(log.medicationEntryId, log.date)
+        targetPath.collection("medicationTakenLogs").document(factId.toString())
+            .set(mapOf(
+                "medicationEntryId" to log.medicationEntryId,
+                "date"              to log.date,
+                "takenAt"           to FieldValue.serverTimestamp(),
+                "takenByUid"        to log.takenByUid
+            ))
+            .await()
+    }
+
+    fun deleteMedicationTakenLogRemote(db: FirebaseFirestore, currentUid: String, uid: String, logId: Long, isDependent: Boolean) {
+        val targetPath = if (isDependent) {
+            db.collection("marks").document(currentUid)
+                .collection("dependents").document(uid)
+        } else {
+            db.collection("marks").document(uid)
+        }
+        scope.launch {
+            try {
+                targetPath.collection("medicationTakenLogs").document(logId.toString())
+                    .delete()
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "MedicationTakenLog delete failed: ${e.message}")
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "MedicationSyncManager"
+    }
+}

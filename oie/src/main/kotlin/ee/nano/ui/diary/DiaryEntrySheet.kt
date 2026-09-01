@@ -34,7 +34,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -142,7 +142,7 @@ fun DiaryEntrySheet(
 
                     if (initialData.oieSummary.isNotEmpty()) {
                         OieDaySummary(initialData.oieSummary)
-                        Divider()
+                        HorizontalDivider()
                     }
 
                     SectionLabel(AppStrings.get("entry.time_period", lang))
@@ -183,7 +183,7 @@ fun DiaryEntrySheet(
                         }
                     }
 
-                    Divider()
+                    HorizontalDivider()
 
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         SymptomPicker(
@@ -207,11 +207,11 @@ fun DiaryEntrySheet(
                         )
                     }
 
-                    Divider()
+                    HorizontalDivider()
 
                     MedicationsSection(activeMedications = initialData.activeMedications)
 
-                    Divider()
+                    HorizontalDivider()
 
                     QuickMarksSection(
                         marks          = quickMarks,
@@ -222,7 +222,7 @@ fun DiaryEntrySheet(
                         onAddRequested = { showMarkPicker = true }
                     )
 
-                    Divider()
+                    HorizontalDivider()
 
                     SectionLabel(AppStrings.get("entry.notes", lang))
                     OutlinedTextField(

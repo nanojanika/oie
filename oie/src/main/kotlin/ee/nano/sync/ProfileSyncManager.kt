@@ -1,0 +1,315 @@
+package ee.nano.sync
+
+import android.util.Log
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.model.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlin.math.absoluteValue
+
+class ProfileSyncManager(
+    private val scope: CoroutineScope,
+    private val profileStore: UserProfileStore
+) {
+    private val _remoteProfile = MutableStateFlow<UserProfile?>(null)
+    val remoteProfile: StateFlow<UserProfile?> = _remoteProfile
+
+    private val _linkedChildren = MutableStateFlow<List<LinkedChild>>(emptyList())
+    val linkedChildren: StateFlow<List<LinkedChild>> = _linkedChildren
+
+    private val _linkedParentsList = MutableStateFlow<List<LinkedParent>>(emptyList())
+    val linkedParentsList: StateFlow<List<LinkedParent>> = _linkedParentsList
+
+    private val _hasLinkedParents = MutableStateFlow(false)
+    val hasLinkedParents: StateFlow<Boolean> = _hasLinkedParents
+
+    private val _dependents = MutableStateFlow<List<DependentPerson>>(emptyList())
+    val dependents: StateFlow<List<DependentPerson>> = _dependents
+
+    private val _dependentsLoaded = MutableStateFlow(false)
+    val dependentsLoaded: StateFlow<Boolean> = _dependentsLoaded
+
+    fun setRemoteProfile(profile: UserProfile?) { _remoteProfile.value = profile }
+    fun setLinkedChildren(list: List<LinkedChild>) { _linkedChildren.value = list }
+
+    private var linkedChildrenListener: ListenerRegistration? = null
+    private var dependentsListener: ListenerRegistration? = null
+    private var linkedParentsListener: ListenerRegistration? = null
+    private var ownProfileListener: ListenerRegistration? = null
+    private val linkedChildProfileListeners = mutableMapOf<String, ListenerRegistration>()
+    private val listenerLock = Any()
+
+    fun clear() {
+        _linkedChildren.value = emptyList()
+        _linkedParentsList.value = emptyList()
+        _hasLinkedParents.value = false
+        _remoteProfile.value = null
+        _dependents.value = emptyList()
+        _dependentsLoaded.value = false
+    }
+
+    fun dispose() {
+        linkedChildrenListener?.remove()
+        linkedChildrenListener = null
+        dependentsListener?.remove()
+        dependentsListener = null
+        linkedParentsListener?.remove()
+        linkedParentsListener = null
+        ownProfileListener?.remove()
+        ownProfileListener = null
+        synchronized(listenerLock) {
+            linkedChildProfileListeners.values.forEach { it.remove() }
+            linkedChildProfileListeners.clear()
+        }
+    }
+
+    suspend fun uploadProfile(db: FirebaseFirestore, uid: String) {
+        val profile = profileStore.get()
+        try {
+            db.collection("users").document(uid)
+                .collection("profile").document("data")
+                .set(mapOf(
+                    "nickname" to profile.nickname,
+                    "avatar"   to profile.avatar,
+                    "role"     to profile.role
+                ))
+                .await()
+            updateLinkedParentProfileCopies(db, uid, profile.nickname, profile.avatar)
+        } catch (e: Exception) {
+            Log.w(TAG, "Profile upload failed: ${e.message}")
+        }
+    }
+
+    private suspend fun updateLinkedParentProfileCopies(db: FirebaseFirestore, uid: String, nickname: String, avatar: String) {
+        try {
+            val snapshot = db.collection("users").document(uid)
+                .collection("linkedChildren").get().await()
+            val fields = mapOf("nickname" to nickname, "avatar" to avatar)
+            snapshot.documents.forEach { doc ->
+                db.collection("users").document(doc.id)
+                    .collection("linkedParents").document(uid)
+                    .set(fields)
+                    .await()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Linked profile copy update failed: ${e.message}")
+        }
+    }
+
+    fun fetchRemoteProfile(db: FirebaseFirestore, uid: String) {
+        scope.launch {
+            try {
+                val doc = db.collection("users").document(uid)
+                    .collection("profile").document("data").get().await()
+                if (doc.exists()) {
+                    _remoteProfile.value = UserProfile(
+                        nickname = doc.getString("nickname") ?: "",
+                        avatar = doc.getString("avatar") ?: "🦊",
+                        role = doc.getString("role") ?: UserProfile.ROLE_CHILD,
+                        firebaseUid = uid
+                    )
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "fetchRemoteProfile failed: ${e.message}")
+            }
+        }
+    }
+
+    suspend fun loadProfileFromFirestore(db: FirebaseFirestore, uid: String): UserProfile? {
+        return try {
+            val doc = db.collection("users").document(uid)
+                .collection("profile").document("data").get().await()
+            if (!doc.exists()) return null
+            UserProfile(
+                nickname = doc.getString("nickname") ?: "",
+                avatar = doc.getString("avatar") ?: "🦊",
+                role = doc.getString("role") ?: UserProfile.ROLE_CHILD
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "loadProfileFromFirestore failed: ${e.message}")
+            null
+        }
+    }
+
+    fun listenToLinkedChildren(db: FirebaseFirestore, parentUid: String, onChildAdded: (String) -> Unit, onAccountDeletionListen: (String) -> Unit, onAccountDeletionListenerRemove: (String) -> Unit) {
+        linkedChildrenListener?.remove()
+        linkedChildrenListener = db.collection("users").document(parentUid)
+            .collection("linkedChildren")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "linkedChildren: $err"); return@addSnapshotListener }
+                if (snap == null) return@addSnapshotListener
+                val children = snap.documents.map { doc ->
+                    LinkedChild(
+                        uid = doc.id,
+                        nickname = doc.getString("nickname") ?: "Laps",
+                        avatar = doc.getString("avatar") ?: "🦊",
+                        colorIndex = doc.id.hashCode().absoluteValue % CHILD_PALETTE.size,
+                        isInactive = doc.getBoolean("isInactive") ?: false
+                    )
+                }
+                val childIds = children.map { it.uid }.toSet()
+                synchronized(listenerLock) {
+                    linkedChildProfileListeners.keys.toList()
+                        .filter { it !in childIds }
+                        .forEach { removedUid ->
+                            linkedChildProfileListeners.remove(removedUid)?.remove()
+                            onAccountDeletionListenerRemove(removedUid)
+                        }
+                }
+                _linkedChildren.value = children
+                children.forEach {
+                    onChildAdded(it.uid)
+                    listenToLinkedChildProfile(db, it.uid)
+                    onAccountDeletionListen(it.uid)
+                }
+            }
+    }
+
+    private fun listenToLinkedChildProfile(db: FirebaseFirestore, childUid: String) {
+        synchronized(listenerLock) {
+            if (linkedChildProfileListeners.containsKey(childUid)) return
+        }
+        val reg = db.collection("users").document(childUid)
+            .collection("profile").document("data")
+            .addSnapshotListener { doc, err ->
+                if (err != null) { Log.w(TAG, "linkedChildProfile $childUid: $err"); return@addSnapshotListener }
+                if (doc == null || !doc.exists()) return@addSnapshotListener
+                val nickname = doc.getString("nickname") ?: return@addSnapshotListener
+                val avatar = doc.getString("avatar") ?: "🦊"
+                val isInactive = doc.getBoolean("isInactive") ?: false
+                _linkedChildren.value = _linkedChildren.value.map {
+                    if (it.uid == childUid) it.copy(nickname = nickname, avatar = avatar, isInactive = isInactive) else it
+                }
+            }
+        synchronized(listenerLock) { linkedChildProfileListeners[childUid] = reg }
+    }
+
+    fun listenToLinkedParents(db: FirebaseFirestore, ownUid: String, isGuestSession: Boolean, onHasParents: (String) -> Unit, onNoParents: () -> Unit) {
+        linkedParentsListener?.remove()
+        linkedParentsListener = db.collection("users").document(ownUid)
+            .collection("linkedParents")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "linkedParents: $err"); return@addSnapshotListener }
+                if (snap == null) return@addSnapshotListener
+                val hasParents = snap.documents.isNotEmpty()
+                _hasLinkedParents.value = hasParents
+                _linkedParentsList.value = snap.documents.map { doc ->
+                    LinkedParent(
+                        uid = doc.id,
+                        nickname = doc.getString("nickname") ?: "Vanem",
+                        avatar = doc.getString("avatar") ?: "👤"
+                    )
+                }
+                if (hasParents) {
+                    onHasParents(ownUid)
+                } else if (!isGuestSession) {
+                    onNoParents()
+                }
+            }
+    }
+
+    fun listenToOwnProfile(db: FirebaseFirestore, uid: String, onRoleChange: (Boolean) -> Unit) {
+        ownProfileListener?.remove()
+        ownProfileListener = db.collection("users").document(uid)
+            .collection("profile").document("data")
+            .addSnapshotListener { doc, err ->
+                if (err != null) { Log.w(TAG, "ownProfileListener: $err"); return@addSnapshotListener }
+                if (doc == null || !doc.exists()) return@addSnapshotListener
+                val remoteRole = doc.getString("role") ?: UserProfile.ROLE_CHILD
+                val isInactive = doc.getBoolean("isInactive") ?: false
+                val pendingDeletion = doc.getBoolean("pendingDeletion") ?: false
+                val local = profileStore.get()
+                if (remoteRole != local.role || isInactive != local.isInactive || pendingDeletion != local.pendingDeletion) {
+                    profileStore.save(local.copy(role = remoteRole, isInactive = isInactive, pendingDeletion = pendingDeletion))
+                    if (remoteRole == UserProfile.ROLE_PARENT) onRoleChange(false)
+                }
+            }
+    }
+
+    fun createDependent(db: FirebaseFirestore, parentUid: String, nickname: String, avatar: String, onLastError: (String) -> Unit) {
+        val id = java.util.UUID.randomUUID().toString()
+        scope.launch {
+            try {
+                db.collection("users").document(parentUid)
+                    .collection("dependents").document(id)
+                    .set(mapOf("nickname" to nickname, "avatar" to avatar))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "createDependent failed: ${e.message}")
+                onLastError("Isiku loomine ebaõnnestus: ${e.message}")
+            }
+        }
+    }
+
+    fun updateDependent(db: FirebaseFirestore, parentUid: String, id: String, nickname: String, avatar: String, onLastError: (String) -> Unit) {
+        scope.launch {
+            try {
+                db.collection("users").document(parentUid)
+                    .collection("dependents").document(id)
+                    .set(mapOf("nickname" to nickname, "avatar" to avatar))
+                    .await()
+            } catch (e: Exception) {
+                Log.w(TAG, "updateDependent failed: ${e.message}")
+                onLastError("Isiku muutmine ebaõnnestus: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteDependent(db: FirebaseFirestore, parentUid: String, id: String, onRemoved: (String) -> Unit) {
+        scope.launch {
+            try {
+                val marks = db.collection("marks").document(parentUid)
+                    .collection("dependents").document(id)
+                    .collection("symptomMarks").get().await()
+                marks.documents.forEach { it.reference.delete() }
+                val meds = db.collection("marks").document(parentUid)
+                    .collection("dependents").document(id)
+                    .collection("medicationEntries").get().await()
+                meds.documents.forEach { it.reference.delete() }
+                db.collection("users").document(parentUid)
+                    .collection("dependents").document(id).delete().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "deleteDependent failed: ${e.message}")
+            }
+        }
+        onRemoved(id)
+        _dependents.value = _dependents.value.filter { it.id != id }
+    }
+
+    fun listenToDependents(db: FirebaseFirestore, parentUid: String, onDependentAdded: (String, String) -> Unit) {
+        dependentsListener?.remove()
+        dependentsListener = db.collection("users").document(parentUid)
+            .collection("dependents")
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "dependents: $err"); return@addSnapshotListener }
+                if (snap == null) return@addSnapshotListener
+                val deps = snap.documents.map { doc ->
+                    DependentPerson(
+                        id = doc.id,
+                        nickname = doc.getString("nickname") ?: "Isik",
+                        avatar = doc.getString("avatar") ?: "👤",
+                        colorIndex = doc.id.hashCode().absoluteValue % DEPENDENT_PALETTE.size
+                    )
+                }
+                _dependents.value = deps
+                _dependentsLoaded.value = true
+                deps.forEach { onDependentAdded(parentUid, it.id) }
+            }
+    }
+
+    fun removeLinkedChild(uid: String) {
+        _linkedChildren.value = _linkedChildren.value.filter { it.uid != uid }
+        synchronized(listenerLock) {
+            linkedChildProfileListeners.remove(uid)?.remove()
+        }
+    }
+
+    companion object {
+        private const val TAG = "ProfileSyncManager"
+    }
+}

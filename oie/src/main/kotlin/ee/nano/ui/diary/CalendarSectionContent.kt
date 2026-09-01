@@ -487,6 +487,13 @@ fun CalendarSectionContent(
                     syncViewModel.uploadDiaryEntryFull(entry, symptoms, allergens, symptomRecords, target)
                 }
             }
+            viewModel.onDiaryEntrySaved = { entry, symptoms, allergens ->
+                if (selectedDependentId == null) {
+                    val symptomIds = symptoms.mapTo(mutableSetOf()) { it.symptomId }
+                    val symptomRecords = viewModel.allSymptoms.value.filter { it.id in symptomIds }
+                    syncViewModel.uploadDiaryEntryFull(entry, symptoms, allergens, symptomRecords, target)
+                }
+            }
             viewModel.onDiaryEntryDeleted = { entryId ->
                 if (selectedDependentId == null) {
                     syncViewModel.deleteDiaryEntryRemote(entryId, target)
@@ -608,233 +615,133 @@ fun CalendarSectionContent(
         )
 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
-        TabRow(
-            selectedTabIndex = DiarySubTab.values().indexOf(activeSubTab),
-            containerColor   = MaterialTheme.colorScheme.surface
-        ) {
-            DiarySubTab.values().forEach { tab ->
-                Tab(
-                    selected = tab == activeSubTab,
-                    onClick  = { activeSubTab = tab },
-                    modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
-                    text     = {
-                        Text(
-                            text     = tab.label(lang),
-                            style    = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            Column(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
+                TabRow(
+                    selectedTabIndex = DiarySubTab.values().indexOf(activeSubTab),
+                    containerColor   = MaterialTheme.colorScheme.surface
+                ) {
+                    DiarySubTab.values().forEach { tab ->
+                        Tab(
+                            selected = tab == activeSubTab,
+                            onClick  = { activeSubTab = tab },
+                            modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
+                            text     = {
+                                Text(
+                                    text     = tab.label(lang),
+                                    style    = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                            }
                         )
                     }
-                )
-            }
-        }
-
-        if (isInactive) {
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(8.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))
-            ) {
-                Row(
-                    modifier = Modifier.padding(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(Icons.Default.Pending, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                    Text(
-                        text = AppStrings.get("settings.account.inactive_msg", lang),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
                 }
-            }
-        }
 
-        AnimatedVisibility(
-            visible = headerExpanded,
-            enter   = expandVertically() + fadeIn(),
-            exit    = shrinkVertically() + fadeOut()
-        ) {
-            if (syncViewModel != null) {
-                SharedContextExpandedControls(
-                    syncViewModel = syncViewModel,
-                    isLandscape = isLandscape,
-                    showPlace = true,
-                    showDateRange = false
-                )
-            }
-        }
+                if (isInactive) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.Pending, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                            Text(
+                                text = AppStrings.get("settings.account.inactive_msg", lang),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
 
-        Box(modifier = Modifier.weight(1f)) {
-            when (activeSubTab) {
-                DiarySubTab.SYMPTOM -> {
-                    SymptomMarkCalendar(
-                        viewModel              = viewModel,
-                        targetUid              = activeTargetUid,
-                        childMarkedDates       = activeMarkedDates,
-                        showOwnData            = showOwnData,
-                        extraOwnMarkedDates    = remoteOwnSymptomDates,
-                        remoteOwnSymptomMarks  = if (useRemoteOwnData) rawRemoteOwnSymptomMarks else emptyList(),
-                        childSymptomMarks      = activeChildSymptomMarks,
-                        onChildDayTap          = when {
-                            selectedChildUid != null -> { dateStr: String ->
-                                syncViewModel?.toggleChildSymptomMark(selectedChildUid, dateStr)
-                            }
-                            selectedDependentId != null -> { dateStr: String ->
-                                syncViewModel?.toggleDependentSymptomMark(selectedDependentId, dateStr)
-                            }
-                            else -> null
-                        },
-                        onRemoteOwnDayTap      = if (useRemoteOwnData) {
-                            { dateStr: String -> syncViewModel?.deleteOwnRemoteSymptomMarkByDate(dateStr) }
-                        } else null,
-                        onChildLongPress       = if (activeTargetUid != null) {
-                            { dateStr: String, note: String ->
-                                val childUid = selectedChildUid
-                                val depId    = selectedDependentId
-                                val svm = syncViewModel
-                                if (svm != null) {
-                                    when {
-                                        childUid != null -> {
-                                            val existing = svm.childrenSymptomMarks.value[childUid]
-                                                ?.find { it.date == dateStr }
-                                            val markToUpload = existing?.copy(notes = note)
-                                                ?: SymptomMark(
-                                                    id        = System.currentTimeMillis(),
-                                                    date      = dateStr,
-                                                    notes     = note,
-                                                    createdAt = System.currentTimeMillis()
-                                                )
-                                            svm.updateChildSymptomMark(childUid, markToUpload)
-                                        }
-                                        depId != null -> {
-                                            val existing = svm.dependentSymptomMarks.value[depId]
-                                                ?.find { it.date == dateStr }
-                                            val markToUpload = existing?.copy(notes = note)
-                                                ?: SymptomMark(
-                                                    id        = System.currentTimeMillis(),
-                                                    date      = dateStr,
-                                                    notes     = note,
-                                                    createdAt = System.currentTimeMillis()
-                                                )
-                                            svm.uploadDependentSymptomMark(depId, markToUpload)
+                AnimatedVisibility(
+                    visible = headerExpanded,
+                    enter   = expandVertically() + fadeIn(),
+                    exit    = shrinkVertically() + fadeOut()
+                ) {
+                    if (syncViewModel != null) {
+                        SharedContextExpandedControls(
+                            syncViewModel = syncViewModel,
+                            isLandscape = isLandscape,
+                            showPlace = true,
+                            showDateRange = false
+                        )
+                    }
+                }
+
+                Box(modifier = Modifier.weight(1f)) {
+                    when (activeSubTab) {
+                        DiarySubTab.SYMPTOM -> {
+                            SymptomMarkCalendar(
+                                viewModel              = viewModel,
+                                targetUid              = activeTargetUid,
+                                childMarkedDates       = activeMarkedDates,
+                                showOwnData            = showOwnData,
+                                extraOwnMarkedDates    = remoteOwnSymptomDates,
+                                remoteOwnSymptomMarks  = if (useRemoteOwnData) rawRemoteOwnSymptomMarks else emptyList(),
+                                childSymptomMarks      = activeChildSymptomMarks,
+                                onChildDayTap          = when {
+                                    selectedChildUid != null -> { dateStr: String ->
+                                        syncViewModel?.toggleChildSymptomMark(selectedChildUid, dateStr)
+                                    }
+                                    selectedDependentId != null -> { dateStr: String ->
+                                        syncViewModel?.toggleDependentSymptomMark(selectedDependentId, dateStr)
+                                    }
+                                    else -> null
+                                },
+                                onRemoteOwnDayTap      = if (useRemoteOwnData) {
+                                    { dateStr: String -> syncViewModel?.deleteOwnRemoteSymptomMarkByDate(dateStr) }
+                                } else null,
+                                onChildLongPress       = if (activeTargetUid != null) {
+                                    { dateStr: String, note: String ->
+                                        val childUid = selectedChildUid
+                                        val depId    = selectedDependentId
+                                        val svm = syncViewModel
+                                        if (svm != null) {
+                                            when {
+                                                childUid != null -> {
+                                                    val existing = svm.childrenSymptomMarks.value[childUid]
+                                                        ?.find { it.date == dateStr }
+                                                    val markToUpload = existing?.copy(notes = note)
+                                                        ?: SymptomMark(
+                                                            id        = System.currentTimeMillis(),
+                                                            date      = dateStr,
+                                                            notes     = note,
+                                                            createdAt = System.currentTimeMillis()
+                                                        )
+                                                    svm.updateChildSymptomMark(childUid, markToUpload)
+                                                }
+                                                depId != null -> {
+                                                    val existing = svm.dependentSymptomMarks.value[depId]
+                                                        ?.find { it.date == dateStr }
+                                                    val markToUpload = existing?.copy(notes = note)
+                                                        ?: SymptomMark(
+                                                            id        = System.currentTimeMillis(),
+                                                            date      = dateStr,
+                                                            notes     = note,
+                                                            createdAt = System.currentTimeMillis()
+                                                        )
+                                                    svm.uploadDependentSymptomMark(depId, markToUpload)
+                                                }
+                                            }
                                         }
                                     }
-                                }
-                            }
-                        } else null,
-                        onRemoteOwnMarkUpdate  = if (useRemoteOwnData) {
-                            { updatedMark: SymptomMark ->
-                                syncViewModel?.currentUid?.value?.let { uid ->
-                                    syncViewModel.onSymptomMarkToggled(uid, updatedMark, null)
-                                }
-                            }
-                        } else null,
-                        isReadOnly            = isSymptomTabReadOnly
-                    )
-                }
-
-                DiarySubTab.ALLERGY -> {
-                    when (val state = calendarState) {
-                        is CalendarUiState.Loading -> Box(
-                            modifier         = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                                } else null,
+                                onRemoteOwnMarkUpdate  = if (useRemoteOwnData) {
+                                    { updatedMark: SymptomMark ->
+                                        syncViewModel?.currentUid?.value?.let { uid ->
+                                            syncViewModel.onSymptomMarkToggled(uid, updatedMark, null)
+                                        }
+                                    }
+                                } else null,
+                                isReadOnly            = isSymptomTabReadOnly
+                            )
                         }
 
-                        is CalendarUiState.Ready -> Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(if (isLandscape) 8.dp else 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-	                            CalendarGrid(
-	                                state            = state,
-	                                showOwnData      = showOwnData,
-	                                extraDiaryDates  = activeRemoteDiaryDates,
-	                                extraSymptomIcons = activeRemoteSymptomIconsByDate,
-	                                extraQuickMarks  = activeRemoteQuickMarksByDate,
-	                                onPrev           = { viewModel.navigateMonth(-1) },
-	                                onNext           = { viewModel.navigateMonth(1) },
-	                                onDayTap         = { dateStr ->
-                                        if (isInactive) return@CalendarGrid
-	                                    viewModel.selectDay(
-	                                        dateStr                 = dateStr,
-	                                        remoteDiaryDetails     = activeRemoteDiaryDetails,
-	                                        remoteQuickMarks       = activeRemoteQuickMarks,
-	                                        remoteMedicationEntries = activeRemoteMedicationEntries,
-	                                        remoteMedicationRecords = activeRemoteMedicationRecords
-	                                    )
-	                                },
-	                                onMonthSelected  = { y, m -> viewModel.navigateToMonth(y, m) }
-	                            )
-
-                            Spacer(Modifier.height(8.dp))
-                            CalendarLegend()
-                            SymptomCatalogSection(viewModel = viewModel)
-                        }
-                    }
-                }
-
-                DiarySubTab.MEDICATION -> {
-                    var showDayMedicationsDialog by rememberSaveable { mutableStateOf(false) }
-                    var selectedDateStr         by rememberSaveable { mutableStateOf<String?>(null) }
-                    var showManageTakenLogs     by rememberSaveable { mutableStateOf(false) }
-
-                    val today = currentDay
-
-                    val remoteTakenLogsForToday = activeRemoteMedicationTakenLogs.filter { it.date == today }
-
-                    val remoteTakenIds = resolveTakenEntryIds(
-                        logs = activeRemoteMedicationTakenLogs,
-                        entries = mergedEntries,
-                        date = today
-                    )
-
-                    val mergedTakenIds: Set<Long> = if (activeTargetUid != null || showOwnData) {
-                        takenEntryIdsToday + remoteTakenIds
-                    } else {
-                        remoteTakenIds
-                    }
-
-                    androidx.compose.runtime.LaunchedEffect(remoteOwnMedicationEntries) {
-                        if (useRemoteOwnData && !isGuestSession) {
-                            remoteOwnMedicationEntries
-                                .filter { it.reminderEnabled && it.status == MedicationStatus.ACTIVE && it.id !in localEntryIds }
-                                .forEach { viewModel.adoptRemoteMedicationEntry(it) }
-                        }
-                    }
-
-                    val editingEntry = editingEntryId?.let { id -> mergedEntries.firstOrNull { it.id == id } }
-
-                    val allMedicationDates = remember(mergedEntries, currentDay) {
-                        val futureCap = DateUtils.daysAhead(365)
-                        mergedEntries.flatMap { entry ->
-                            val end = entry.endDate ?: futureCap
-                            DateUtils.generateDateSequence(entry.startDate, end)
-                                .filter { entry.isActiveOnDate(it) }
-                                .toList()
-                        }.distinct().sorted()
-                    }
-
-                    val medicationTakenLogs by produceState(
-                        initialValue = emptyList<MedicationTakenLog>(),
-                        key1 = allMedicationDates,
-                        key2 = showDayMedicationsDialog
-                    ) {
-                        if (allMedicationDates.isNotEmpty() && showDayMedicationsDialog) {
-                            val start = allMedicationDates.first()
-                            val end   = allMedicationDates.last()
-                            value = viewModel.loadTakenLogsInRange(start, end)
-                        } else {
-                            value = emptyList()
-                        }
-                    }
-
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Column(modifier = Modifier.fillMaxSize()) {
+                        DiarySubTab.ALLERGY -> {
                             when (val state = calendarState) {
                                 is CalendarUiState.Loading -> Box(
                                     modifier         = Modifier.fillMaxSize(),
@@ -844,238 +751,338 @@ fun CalendarSectionContent(
                                 }
 
                                 is CalendarUiState.Ready -> Column(
-                                    modifier = Modifier.fillMaxSize()
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(if (isLandscape) 8.dp else 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .verticalScroll(rememberScrollState())
-                                            .padding(if (isLandscape) 8.dp else 16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    CalendarGrid(
+                                        state            = state,
+                                        showOwnData      = showOwnData,
+                                        extraDiaryDates  = activeRemoteDiaryDates,
+                                        extraSymptomIcons = activeRemoteSymptomIconsByDate,
+                                        extraQuickMarks  = activeRemoteQuickMarksByDate,
+                                        onPrev           = { viewModel.navigateMonth(-1) },
+                                        onNext           = { viewModel.navigateMonth(1) },
+                                        onDayTap         = { dateStr ->
+                                            if (isInactive) return@CalendarGrid
+                                            viewModel.selectDay(
+                                                dateStr                 = dateStr,
+                                                remoteDiaryDetails     = activeRemoteDiaryDetails,
+                                                remoteQuickMarks       = activeRemoteQuickMarks,
+                                                remoteMedicationEntries = activeRemoteMedicationEntries,
+                                                remoteMedicationRecords = activeRemoteMedicationRecords
+                                            )
+                                        },
+                                        onMonthSelected  = { y, m -> viewModel.navigateToMonth(y, m) }
+                                    )
+
+                                    Spacer(Modifier.height(8.dp))
+                                    CalendarLegend()
+                                    SymptomCatalogSection(viewModel = viewModel)
+                                }
+                            }
+                        }
+
+                        DiarySubTab.MEDICATION -> {
+                            var showDayMedicationsDialog by rememberSaveable { mutableStateOf(false) }
+                            var selectedDateStr         by rememberSaveable { mutableStateOf<String?>(null) }
+                            var showManageTakenLogs     by rememberSaveable { mutableStateOf(false) }
+
+                            val today = currentDay
+
+                            val remoteTakenLogsForToday = activeRemoteMedicationTakenLogs.filter { it.date == today }
+
+                            val remoteTakenIds = resolveTakenEntryIds(
+                                logs = activeRemoteMedicationTakenLogs,
+                                entries = mergedEntries,
+                                date = today
+                            )
+
+                            val mergedTakenIds: Set<Long> = if (activeTargetUid != null || showOwnData) {
+                                takenEntryIdsToday + remoteTakenIds
+                            } else {
+                                remoteTakenIds
+                            }
+
+                            androidx.compose.runtime.LaunchedEffect(remoteOwnMedicationEntries) {
+                                if (useRemoteOwnData && !isGuestSession) {
+                                    remoteOwnMedicationEntries
+                                        .filter { it.reminderEnabled && it.status == MedicationStatus.ACTIVE && it.id !in localEntryIds }
+                                        .forEach { viewModel.adoptRemoteMedicationEntry(it) }
+                                }
+                            }
+
+                            val editingEntry = editingEntryId?.let { id -> mergedEntries.firstOrNull { it.id == id } }
+
+                            val allMedicationDates = remember(mergedEntries, currentDay) {
+                                val futureCap = DateUtils.daysAhead(365)
+                                mergedEntries.flatMap { entry ->
+                                    val end = entry.endDate ?: futureCap
+                                    DateUtils.generateDateSequence(entry.startDate, end)
+                                        .filter { entry.isActiveOnDate(it) }
+                                        .toList()
+                                }.distinct().sorted()
+                            }
+
+                            val medicationTakenLogs by produceState(
+                                initialValue = emptyList<MedicationTakenLog>(),
+                                key1 = allMedicationDates,
+                                key2 = showDayMedicationsDialog
+                            ) {
+                                if (allMedicationDates.isNotEmpty() && showDayMedicationsDialog) {
+                                    val start = allMedicationDates.first()
+                                    val end   = allMedicationDates.last()
+                                    value = viewModel.loadTakenLogsInRange(start, end)
+                                } else {
+                                    value = emptyList()
+                                }
+                            }
+
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    when (val state = calendarState) {
+                                        is CalendarUiState.Loading -> Box(
+                                            modifier         = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                                        }
+
+                                        is CalendarUiState.Ready -> Column(
+                                            modifier = Modifier.fillMaxSize()
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .verticalScroll(rememberScrollState())
+                                                    .padding(if (isLandscape) 8.dp else 16.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                MedicationCalendarGrid(
+                                                    state                = state,
+                                                    extraMedicationEntries = extraRemoteEntries + extraChildEntries,
+                                                    extraMedicationRecords = mergedRemoteRecordMap,
+                                                    onPrev          = { viewModel.navigateMonth(-1) },
+                                                    onNext          = { viewModel.navigateMonth(1) },
+                                                    onDayTap        = { dateStr ->
+                                                        if (isInactive) return@MedicationCalendarGrid
+                                                        val entriesOnDay = mergedEntries.filter { entry ->
+                                                            entry.isActiveOnDate(dateStr)
+                                                        }
+                                                        if (entriesOnDay.isNotEmpty()) {
+                                                            selectedDateStr = dateStr
+                                                            showDayMedicationsDialog = true
+                                                        } else {
+                                                            selectedDateForEntry = dateStr
+                                                            editingEntryId = null
+                                                            showMedicationPicker = true
+                                                        }
+                                                    },
+                                                    onMonthSelected = { y, m -> viewModel.navigateToMonth(y, m) }
+                                                )
+                                                Spacer(Modifier.height(8.dp))
+                                                MedicationCalendarLegend()
+                                                Spacer(Modifier.height(8.dp))
+                                                MedicationListSection(
+                                                    entries        = mergedEntries,
+                                                    medications    = mergedMedications,
+                                                    onEdit         = { entry ->
+                                                        if (isInactive) return@MedicationListSection
+                                                        if (entry.id in localEntryIds) {
+                                                            editingEntryId = entry.id
+                                                            selectedDateForEntry = null
+                                                            showMedicationPicker = true
+                                                        } else {
+                                                            editingEntryId = entry.id
+                                                            selectedDateForEntry = null
+                                                            showMedicationPicker = true
+                                                        }
+                                                    },
+                                                    onDelete       = { entry ->
+                                                        if (isInactive) return@MedicationListSection
+                                                        if (entry.id in localEntryIds) {
+                                                            viewModel.deleteMedicationEntry(entry)
+                                                        } else {
+                                                            syncViewModel?.deleteMedicationEntryRemote(entry.id, entry.targetUid ?: activeTargetUid)
+                                                            viewModel.deleteMedicationEntryLocal(entry.id)
+                                                        }
+                                                    },
+                                                    onAdd          = {
+                                                        if (!isInactive) {
+                                                            editingEntryId = null
+                                                            selectedDateForEntry = null
+                                                            showMedicationPicker = true
+                                                        }
+                                                    },
+                                                    takenToday     = mergedTakenIds,
+                                                    onMarkTaken    = { entryId ->
+                                                        if (isInactive) return@MedicationListSection
+                                                        if (entryId in localEntryIds) {
+                                                            viewModel.markMedicationTaken(entryId)
+                                                        } else if (selectedChildUid != null) {
+                                                            val entry = mergedEntries.firstOrNull { it.id == entryId }
+                                                            val log = MedicationTakenLog(
+                                                                id                = System.currentTimeMillis(),
+                                                                medicationEntryId = entry?.remoteId ?: entryId,
+                                                                date              = today,
+                                                                takenByUid        = syncViewModel?.currentUid?.value
+                                                            )
+                                                            syncViewModel?.uploadMedicationTakenLog(log, selectedChildUid)
+                                                        } else {
+                                                            viewModel.markRemoteEntryTakenToday(
+                                                                entryId,
+                                                                syncViewModel?.currentUid?.value
+                                                            )
+                                                        }
+                                                    },
+                                                    onUnmarkTaken  = { entryId ->
+                                                        if (isInactive) return@MedicationListSection
+                                                        
+                                                        if (entryId in localEntryIds) {
+                                                            viewModel.unmarkMedicationTaken(entryId)
+                                                        }
+
+                                                        val entry = mergedEntries.find { it.id == entryId }
+                                                        val rId = entry?.remoteId
+                                                        remoteTakenLogsForToday.filter { log ->
+                                                            log.medicationEntryId == entryId || (rId != null && log.medicationEntryId == rId)
+                                                        }.forEach { log ->
+                                                            if (selectedChildUid != null) {
+                                                                syncViewModel?.deleteMedicationTakenLogRemote(log.id, selectedChildUid)
+                                                            } else {
+                                                                viewModel.unmarkRemoteEntryTakenToday(log.medicationEntryId, log.id)
+                                                            }
+                                                        }
+                                                    }
+                                                )
+                                                MedicationCatalogSection(viewModel = viewModel)
+                                                Spacer(Modifier.height(8.dp))
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (showManageTakenLogs) {
+                                    MedicationTakenLogManagementOverlay(
+                                        entries                      = mergedEntries,
+                                        medications                  = mergedMedications,
+                                        calendarState                = calendarState,
+                                        localEntryIds                = localEntryIds,
+                                        viewModel                    = viewModel,
+                                        syncViewModel                = syncViewModel,
+                                        activeTargetUid              = activeTargetUid,
+                                        selectedChildUid             = selectedChildUid,
+                                        childMedicationTakenLogs     = activeRemoteMedicationTakenLogs,
+                                        remoteOwnMedicationTakenLogs = emptyList(),
+                                        onEntryDelete                = { entry ->
+                                            if (entry.id in localEntryIds) {
+                                                viewModel.deleteMedicationEntry(entry)
+                                            } else {
+                                                syncViewModel?.deleteMedicationEntryRemote(entry.id, entry.targetUid ?: activeTargetUid)
+                                                viewModel.deleteMedicationEntryLocal(entry.id)
+                                            }
+                                        },
+                                        onDismiss                    = { showManageTakenLogs = false }
+                                    )
+                                }
+
+                                if (showMedicationPicker) {
+                                    Dialog(
+                                        onDismissRequest = {
+                                            showMedicationPicker = false
+                                            editingEntryId = null
+                                            selectedDateForEntry = null
+                                        },
+                                        properties = DialogProperties(usePlatformDefaultWidth = false)
                                     ) {
-                                        MedicationCalendarGrid(
-                                            state                = state,
-                                            extraMedicationEntries = extraRemoteEntries + extraChildEntries,
-                                            extraMedicationRecords = mergedRemoteRecordMap,
-                                            onPrev          = { viewModel.navigateMonth(-1) },
-                                            onNext          = { viewModel.navigateMonth(1) },
-                                            onDayTap        = { dateStr ->
-                                                if (isInactive) return@MedicationCalendarGrid
-                                                val entriesOnDay = mergedEntries.filter { entry ->
-                                                    entry.isActiveOnDate(dateStr)
-                                                }
-                                                if (entriesOnDay.isNotEmpty()) {
-                                                    selectedDateStr = dateStr
-                                                    showDayMedicationsDialog = true
-                                                } else {
-                                                    selectedDateForEntry = dateStr
-                                                    editingEntryId = null
-                                                    showMedicationPicker = true
-                                                }
-                                            },
-                                            onMonthSelected = { y, m -> viewModel.navigateToMonth(y, m) }
-                                        )
-                                        Spacer(Modifier.height(8.dp))
-                                        MedicationCalendarLegend()
-                                        Spacer(Modifier.height(8.dp))
-                                         MedicationListSection(
-                                            entries        = mergedEntries,
+                                        MedicationPickerSheet(
                                             medications    = mergedMedications,
-                                            onEdit         = { entry ->
-                                                if (isInactive) return@MedicationListSection
-                                                if (entry.id in localEntryIds) {
-                                                    editingEntryId = entry.id
-                                                    selectedDateForEntry = null
-                                                    showMedicationPicker = true
+                                            initialEntry   = editingEntry,
+                                            initialDate    = selectedDateForEntry,
+                                            targetPersonName = activeTargetName ?: activeProfile.nickname,
+                                            onSave         = { entry ->
+                                                val taggedEntry = entry.copy(targetUid = activeTargetUid)
+                                                if (editingEntry != null) {
+                                                    if (editingEntry.id in localEntryIds) {
+                                                        viewModel.updateMedicationEntry(taggedEntry)
+                                                    } else {
+                                                        val firestoreEntry = entry.copy(
+                                                            id = editingEntry.id,
+                                                            targetUid = editingEntry.targetUid
+                                                        )
+                                                        val record = mergedMedications.firstOrNull { it.id == firestoreEntry.medicationId }
+                                                        if (record != null) {
+                                                            syncViewModel?.uploadMedicationEntry(firestoreEntry, activeTargetUid, record)
+                                                        }
+                                                    }
                                                 } else {
-                                                    editingEntryId = entry.id
-                                                    selectedDateForEntry = null
-                                                    showMedicationPicker = true
+                                                    viewModel.insertMedicationEntry(taggedEntry)
                                                 }
+                                                showMedicationPicker = false
+                                                editingEntryId = null
+                                                selectedDateForEntry = null
                                             },
                                             onDelete       = { entry ->
-                                                if (isInactive) return@MedicationListSection
                                                 if (entry.id in localEntryIds) {
                                                     viewModel.deleteMedicationEntry(entry)
                                                 } else {
                                                     syncViewModel?.deleteMedicationEntryRemote(entry.id, entry.targetUid ?: activeTargetUid)
                                                     viewModel.deleteMedicationEntryLocal(entry.id)
                                                 }
+                                                showMedicationPicker = false
+                                                editingEntryId = null
+                                                selectedDateForEntry = null
                                             },
-                                            onAdd          = {
-                                                if (!isInactive) {
-                                                    editingEntryId = null
-                                                    selectedDateForEntry = null
-                                                    showMedicationPicker = true
-                                                }
+                                            onAddCustomMedication = { medication ->
+                                                viewModel.insertMedicationRecord(medication)
                                             },
-                                            takenToday     = mergedTakenIds,
-                                            onMarkTaken    = { entryId ->
-                                                if (isInactive) return@MedicationListSection
-                                                if (entryId in localEntryIds) {
-                                                    viewModel.markMedicationTaken(entryId)
-                                                } else if (selectedChildUid != null) {
-                                                    val entry = mergedEntries.firstOrNull { it.id == entryId }
-                                                    val log = MedicationTakenLog(
-                                                        id                = System.currentTimeMillis(),
-                                                        medicationEntryId = entry?.remoteId ?: entryId,
-                                                        date              = today,
-                                                        takenByUid        = syncViewModel?.currentUid?.value
-                                                    )
-                                                    syncViewModel?.uploadMedicationTakenLog(log, selectedChildUid)
-                                                } else {
-                                                    viewModel.markRemoteEntryTakenToday(
-                                                        entryId,
-                                                        syncViewModel?.currentUid?.value
-                                                    )
-                                                }
-                                            },
-                                            onUnmarkTaken  = { entryId ->
-                                                if (isInactive) return@MedicationListSection
-                                                
-                                                if (entryId in localEntryIds) {
-                                                    viewModel.unmarkMedicationTaken(entryId)
-                                                }
-
-                                                val entry = mergedEntries.find { it.id == entryId }
-                                                val rId = entry?.remoteId
-                                                remoteTakenLogsForToday.filter { log ->
-                                                    log.medicationEntryId == entryId || (rId != null && log.medicationEntryId == rId)
-                                                }.forEach { log ->
-                                                    if (selectedChildUid != null) {
-                                                        syncViewModel?.deleteMedicationTakenLogRemote(log.id, selectedChildUid)
-                                                    } else {
-                                                        viewModel.unmarkRemoteEntryTakenToday(log.medicationEntryId, log.id)
-                                                    }
-                                                }
+                                            onDismiss      = {
+                                                showMedicationPicker = false
+                                                editingEntryId = null
+                                                selectedDateForEntry = null
                                             }
                                         )
-                                         MedicationCatalogSection(viewModel = viewModel)
-                                         Spacer(Modifier.height(8.dp))
-                                     }
-                                 }
-                             }
-                         }
+                                    }
+                                }
 
-                         if (showManageTakenLogs) {
-                             MedicationTakenLogManagementOverlay(
-                                 entries                      = mergedEntries,
-                                 medications                  = mergedMedications,
-                                 calendarState                = calendarState,
-                                 localEntryIds                = localEntryIds,
-                                 viewModel                    = viewModel,
-                                 syncViewModel                = syncViewModel,
-                                 activeTargetUid              = activeTargetUid,
-                                 selectedChildUid             = selectedChildUid,
-                                 childMedicationTakenLogs     = activeRemoteMedicationTakenLogs,
-                                 remoteOwnMedicationTakenLogs = emptyList(),
-                                 onEntryDelete                = { entry ->
-                                     if (entry.id in localEntryIds) {
-                                         viewModel.deleteMedicationEntry(entry)
-                                     } else {
-                                         syncViewModel?.deleteMedicationEntryRemote(entry.id, entry.targetUid ?: activeTargetUid)
-                                         viewModel.deleteMedicationEntryLocal(entry.id)
-                                     }
-                                 },
-                                 onDismiss                    = { showManageTakenLogs = false }
-                             )
-                         }
-
-                        if (showMedicationPicker) {
-                            Dialog(
-                                onDismissRequest = {
-                                    showMedicationPicker = false
-                                    editingEntryId = null
-                                    selectedDateForEntry = null
-                                },
-                                properties = DialogProperties(usePlatformDefaultWidth = false)
-                            ) {
-                                MedicationPickerSheet(
-                                    medications    = mergedMedications,
-                                    initialEntry   = editingEntry,
-                                    initialDate    = selectedDateForEntry,
-                                    targetPersonName = activeTargetName ?: activeProfile.nickname,
-                                    onSave         = { entry ->
-                                        val taggedEntry = entry.copy(targetUid = activeTargetUid)
-                                        if (editingEntry != null) {
-                                            if (editingEntry.id in localEntryIds) {
-                                                viewModel.updateMedicationEntry(taggedEntry)
+                                if (showDayMedicationsDialog && selectedDateStr != null) {
+                                    MedicationDayBottomSheet(
+                                        allDates = allMedicationDates,
+                                        initialDate = selectedDateStr,
+                                        mergedEntries = mergedEntries,
+                                        medications = mergedMedications.associateBy { it.id },
+                                        localEntryIds = localEntryIds,
+                                        medicationTakenLogs = medicationTakenLogs,
+                                        activeRemoteMedicationTakenLogs = activeRemoteMedicationTakenLogs,
+                                        viewModel = viewModel,
+                                        syncViewModel = syncViewModel,
+                                        selectedChildUid = selectedChildUid,
+                                        onEdit = { entry ->
+                                            showDayMedicationsDialog = false
+                                            editingEntryId = entry.id
+                                            selectedDateForEntry = null
+                                            showMedicationPicker = true
+                                        },
+                                        onDelete = { entry ->
+                                            if (entry.id in localEntryIds) {
+                                                viewModel.deleteMedicationEntry(entry)
                                             } else {
-                                                val firestoreEntry = entry.copy(
-                                                    id = editingEntry.id,
-                                                    targetUid = editingEntry.targetUid
-                                                )
-                                                val record = mergedMedications.firstOrNull { it.id == firestoreEntry.medicationId }
-                                                if (record != null) {
-                                                    syncViewModel?.uploadMedicationEntry(firestoreEntry, activeTargetUid, record)
-                                                }
+                                                syncViewModel?.deleteMedicationEntryRemote(entry.id, entry.targetUid ?: activeTargetUid)
+                                                viewModel.deleteMedicationEntryLocal(entry.id)
                                             }
-                                        } else {
-                                            viewModel.insertMedicationEntry(taggedEntry)
-                                        }
-                                        showMedicationPicker = false
-                                        editingEntryId = null
-                                        selectedDateForEntry = null
-                                    },
-                                    onDelete       = { entry ->
-                                        if (entry.id in localEntryIds) {
-                                            viewModel.deleteMedicationEntry(entry)
-                                        } else {
-                                            syncViewModel?.deleteMedicationEntryRemote(entry.id, entry.targetUid ?: activeTargetUid)
-                                            viewModel.deleteMedicationEntryLocal(entry.id)
-                                        }
-                                        showMedicationPicker = false
-                                        editingEntryId = null
-                                        selectedDateForEntry = null
-                                    },
-                                    onAddCustomMedication = { medication ->
-                                        viewModel.insertMedicationRecord(medication)
-                                    },
-                                    onDismiss      = {
-                                        showMedicationPicker = false
-                                        editingEntryId = null
-                                        selectedDateForEntry = null
-                                    }
-                                )
+                                        },
+                                        onLanguageChanged = onLanguageChanged,
+                                        onDismiss = { showDayMedicationsDialog = false }
+                                    )
+                                }
                             }
-                        }
-
-                        if (showDayMedicationsDialog && selectedDateStr != null) {
-                            MedicationDayBottomSheet(
-                                allDates = allMedicationDates,
-                                initialDate = selectedDateStr,
-                                mergedEntries = mergedEntries,
-                                medications = mergedMedications.associateBy { it.id },
-                                localEntryIds = localEntryIds,
-                                medicationTakenLogs = medicationTakenLogs,
-                                activeRemoteMedicationTakenLogs = activeRemoteMedicationTakenLogs,
-                                viewModel = viewModel,
-                                syncViewModel = syncViewModel,
-                                selectedChildUid = selectedChildUid,
-                                onEdit = { entry ->
-                                    showDayMedicationsDialog = false
-                                    editingEntryId = entry.id
-                                    selectedDateForEntry = null
-                                    showMedicationPicker = true
-                                },
-                                onDelete = { entry ->
-                                    if (entry.id in localEntryIds) {
-                                        viewModel.deleteMedicationEntry(entry)
-                                    } else {
-                                        syncViewModel?.deleteMedicationEntryRemote(entry.id, entry.targetUid ?: activeTargetUid)
-                                        viewModel.deleteMedicationEntryLocal(entry.id)
-                                    }
-                                },
-                                onLanguageChanged = onLanguageChanged,
-                                onDismiss = { showDayMedicationsDialog = false }
-                            )
                         }
                     }
                 }
-
             }
         }
-        } }
     }
 
     selectedDay?.let { data ->
@@ -1086,4 +1093,3 @@ fun CalendarSectionContent(
         )
     }
 }
-

@@ -16,6 +16,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.FieldValue
 import com.google.android.gms.tasks.Tasks
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -41,8 +42,10 @@ class SyncServiceRoleTest {
     fun setup() {
         mockkStatic(FirebaseAuth::class)
         mockkStatic(FirebaseFirestore::class)
+        mockkStatic(FieldValue::class)
         every { FirebaseAuth.getInstance() } returns auth
         every { FirebaseFirestore.getInstance() } returns db
+        every { FieldValue.serverTimestamp() } returns mockk()
         
         syncService = SyncService(context, testScope, profileStore, dao)
     }
@@ -80,7 +83,8 @@ class SyncServiceRoleTest {
     @Test
     fun `requestRoleChange creates a request in firestore`() = runTest {
         val kidUid = "kid123"
-        setPrivateField(syncService, "_currentUid", MutableStateFlow(kidUid))
+        val authManager = getPrivateField(syncService, "authManager")
+        (getPrivateField(authManager, "_currentUid") as MutableStateFlow<String?>).value = kidUid
         
         every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🦊", role = UserProfile.ROLE_CHILD)
         
@@ -89,6 +93,7 @@ class SyncServiceRoleTest {
         
         every { db.collection("roleChangeRequests") } returns requestColl
         every { requestColl.document(kidUid) } returns requestDoc
+        every { requestDoc.set(any()) } returns Tasks.forResult(null)
         
         syncService.requestRoleChange()
         
@@ -107,8 +112,10 @@ class SyncServiceRoleTest {
             date = "2026-08-14",
             takenByUid = parentUid
         )
-        setPrivateField(syncService, "_currentUid", MutableStateFlow(parentUid))
-        setPrivateField(syncService, "dependentsLoaded", MutableStateFlow(true))
+        val authManager = getPrivateField(syncService, "authManager")
+        val profileManager = getPrivateField(syncService, "profileManager")
+        (getPrivateField(authManager, "_currentUid") as MutableStateFlow<String?>).value = parentUid
+        (getPrivateField(profileManager, "_dependentsLoaded") as MutableStateFlow<Boolean>).value = true
 
         val marks = mockk<CollectionReference>()
         val childDocument = mockk<DocumentReference>()
@@ -143,15 +150,12 @@ class SyncServiceRoleTest {
             date = "2026-08-14",
             takenByUid = parentUid
         )
-        setPrivateField(syncService, "_currentUid", MutableStateFlow(parentUid))
-        setPrivateField(syncService, "dependentsLoaded", MutableStateFlow(true))
-        setPrivateField(
-            syncService,
-            "_dependents",
-            MutableStateFlow(
-                listOf(DependentPerson(id = dependentId, nickname = "Mari", avatar = "👤", colorIndex = 0))
-            )
-        )
+        val authManager = getPrivateField(syncService, "authManager")
+        val profileManager = getPrivateField(syncService, "profileManager")
+        (getPrivateField(authManager, "_currentUid") as MutableStateFlow<String?>).value = parentUid
+        (getPrivateField(profileManager, "_dependentsLoaded") as MutableStateFlow<Boolean>).value = true
+        (getPrivateField(profileManager, "_dependents") as MutableStateFlow<List<DependentPerson>>).value = 
+            listOf(DependentPerson(id = dependentId, nickname = "Mari", avatar = "👤", colorIndex = 0))
 
         val marks = mockk<CollectionReference>()
         val parentDocument = mockk<DocumentReference>()
@@ -177,5 +181,11 @@ class SyncServiceRoleTest {
         val field = target.javaClass.getDeclaredField(fieldName)
         field.isAccessible = true
         field.set(target, value)
+    }
+
+    private fun getPrivateField(target: Any, fieldName: String): Any {
+        val field = target.javaClass.getDeclaredField(fieldName)
+        field.isAccessible = true
+        return field.get(target)!!
     }
 }

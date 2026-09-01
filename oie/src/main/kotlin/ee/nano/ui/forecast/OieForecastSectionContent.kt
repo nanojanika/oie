@@ -172,116 +172,117 @@ fun OieForecastSectionContent(
         )
 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
-        AnimatedVisibility(
-            visible = headerExpanded,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
-        ) {
-            Column {
-                SharedContextExpandedControls(
-                    syncViewModel = syncViewModel,
-                    isLandscape = isLandscape,
-                    showPlace = true,
-                    showPerson = true,
-                    showDateRange = false,
-                    showPresets = false
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            Column(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
+                AnimatedVisibility(
+                    visible = headerExpanded,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
                 ) {
-                    FilterChip(
-                        selected = showSymptoms,
-                        onClick = { syncViewModel.toggleShowSymptoms() },
-                        label = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    Column {
+                        SharedContextExpandedControls(
+                            syncViewModel = syncViewModel,
+                            isLandscape = isLandscape,
+                            showPlace = true,
+                            showPerson = true,
+                            showDateRange = false,
+                            showPresets = false
                         )
-                    )
 
-                    if (showSymptoms) {
-                        MonitoredSymptomSelector(
-                            monitoredSymptomIds = monitoredSymptomIds,
-                            allSymptoms = allSymptoms,
-                            onToggleSymptom = { symptomId -> syncViewModel.toggleMonitoredSymptom(symptomId) },
-                            onClearAll = { syncViewModel.clearMonitoredSymptoms() }
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            FilterChip(
+                                selected = showSymptoms,
+                                onClick = { syncViewModel.toggleShowSymptoms() },
+                                label = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelMedium) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            )
+
+                            if (showSymptoms) {
+                                MonitoredSymptomSelector(
+                                    monitoredSymptomIds = monitoredSymptomIds,
+                                    allSymptoms = allSymptoms,
+                                    onToggleSymptom = { symptomId -> syncViewModel.toggleMonitoredSymptom(symptomId) },
+                                    onClearAll = { syncViewModel.clearMonitoredSymptoms() }
+                                )
+                            }
+
+                            FilterChip(
+                                selected = showMedications,
+                                onClick = { showMedications = !showMedications },
+                                label = { Text(AppStrings.get("oie.medications", lang), style = MaterialTheme.typography.labelMedium) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
+                                    selectedLabelColor = MedicationBlue
+                                )
+                            )
+                        }
                     }
-
-                    FilterChip(
-                        selected = showMedications,
-                        onClick = { showMedications = !showMedications },
-                        label = { Text(AppStrings.get("oie.medications", lang), style = MaterialTheme.typography.labelMedium) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
-                            selectedLabelColor = MedicationBlue
-                        )
-                    )
                 }
-            }
-        }
 
-        val tabs = ActiveTab.entries
-        TabRow(
-            selectedTabIndex = tabs.indexOf(activeTab),
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            tabs.forEach { tab ->
-                val label = if (tab == ActiveTab.HISTORY) {
-                    AppStrings.get("forecast.daily_forecast", lang)
-                } else {
-                    tab.label(lang)
-                }
-                Tab(
-                    selected = tab == activeTab,
-                    onClick = { viewModel.setTab(tab) },
-                    modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
-                    text = { Text(label, style = MaterialTheme.typography.labelLarge) }
-                )
-            }
-        }
-
-        Box(modifier = Modifier.weight(1f)) {
-            when (val currentState = state) {
-                is OieForecastUiState.Loading -> ForecastLoadingContent()
-                is OieForecastUiState.Content -> {
-                    if (activeTab == ActiveTab.CURRENT) {
-                        TrendsView(
-                            state = currentState,
-                            lastMeasuredDate = selectedContext.lastMeasuredDate,
-                            markedDates = if (showSymptoms) forecastTrendMarkedDates else emptySet(),
-                            medicationPeriods = if (showMedications) forecastMedicationPeriods else emptyList(),
-                            symptomsByDate = if (showSymptoms) forecastSymptomsByDate else emptyMap()
-                        )
-                    } else {
-                        ValuesView(
-                            state = currentState,
-                            lastMeasuredDate = selectedContext.lastMeasuredDate,
-                            markedDates = if (showSymptoms) forecastTrendMarkedDates else emptySet(),
-                            medicationPeriods = if (showMedications) forecastMedicationPeriods else emptyList(),
-                            symptomsByDate = if (showSymptoms) forecastSymptomsByDate else emptyMap()
+                val tabs = ActiveTab.entries
+                TabRow(
+                    selectedTabIndex = tabs.indexOf(activeTab),
+                    containerColor = MaterialTheme.colorScheme.surface
+                ) {
+                    tabs.forEach { tab ->
+                        val label = if (tab == ActiveTab.HISTORY) {
+                            AppStrings.get("forecast.daily_forecast", lang)
+                        } else {
+                            tab.label(lang)
+                        }
+                        Tab(
+                            selected = tab == activeTab,
+                            onClick = { viewModel.setTab(tab) },
+                            modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
+                            text = { Text(label, style = MaterialTheme.typography.labelLarge) }
                         )
                     }
                 }
-                is OieForecastUiState.Unavailable -> ForecastUnavailableContent(
-                    reasonKey = currentState.reasonKey,
-                    onRetry = viewModel::retryForecastRead
-                )
-                is OieForecastUiState.Error -> ForecastUnavailableContent(
-                    reasonKey = currentState.messageKey,
-                    isError = true,
-                    onRetry = viewModel::retryForecastRead
-                )
+
+                Box(modifier = Modifier.weight(1f)) {
+                    when (val currentState = state) {
+                        is OieForecastUiState.Loading -> ForecastLoadingContent()
+                        is OieForecastUiState.Content -> {
+                            if (activeTab == ActiveTab.CURRENT) {
+                                TrendsView(
+                                    state = currentState,
+                                    lastMeasuredDate = selectedContext.lastMeasuredDate,
+                                    markedDates = if (showSymptoms) forecastTrendMarkedDates else emptySet(),
+                                    medicationPeriods = if (showMedications) forecastMedicationPeriods else emptyList(),
+                                    symptomsByDate = if (showSymptoms) forecastSymptomsByDate else emptyMap()
+                                )
+                            } else {
+                                ValuesView(
+                                    state = currentState,
+                                    lastMeasuredDate = selectedContext.lastMeasuredDate,
+                                    markedDates = if (showSymptoms) forecastTrendMarkedDates else emptySet(),
+                                    medicationPeriods = if (showMedications) forecastMedicationPeriods else emptyList(),
+                                    symptomsByDate = if (showSymptoms) forecastSymptomsByDate else emptyMap()
+                                )
+                            }
+                        }
+                        is OieForecastUiState.Unavailable -> ForecastUnavailableContent(
+                            reasonKey = currentState.reasonKey,
+                            onRetry = viewModel::retryForecastRead
+                        )
+                        is OieForecastUiState.Error -> ForecastUnavailableContent(
+                            reasonKey = currentState.messageKey,
+                            isError = true,
+                            onRetry = viewModel::retryForecastRead
+                        )
+                    }
+                }
             }
         }
-        } }
     }
 }
 
