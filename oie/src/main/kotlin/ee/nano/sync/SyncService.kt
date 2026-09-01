@@ -125,7 +125,7 @@ class SyncService(
     fun onGuestSignedIn(uid: String) {
         authManager.onGuestSignedIn(
             uid = uid,
-            dispose = { dispose() },
+            resetListeners = { resetListeners() },
             clearRemoteDataFlows = { clearRemoteDataFlows() },
             fetchRemoteProfile = { profileManager.fetchRemoteProfile(dbOrThrow(), uid) },
             listenToLinkedChildren = { listenToLinkedChildren(uid) },
@@ -137,7 +137,7 @@ class SyncService(
 
     fun signOutAndRestore() {
         authManager.signOutAndRestore(
-            dispose = { dispose() },
+            resetListeners = { resetListeners() },
             clearRemoteDataFlows = { clearRemoteDataFlows() },
             onAnonymousSignIn = { signInAnonymously() }
         )
@@ -148,7 +148,7 @@ class SyncService(
     }
 
     private suspend fun onSignedIn(uid: String) {
-        dispose()
+        resetListeners()
         clearRemoteDataFlows()
         authManager.setCurrentUid(uid)
         profileManager.setRemoteProfile(null)
@@ -474,8 +474,7 @@ class SyncService(
         return profileManager.dependents.value.any { it.id == uid }
     }
 
-    fun dispose() {
-        authManager.setAvailable(false)
+    private fun resetListeners() {
         profileManager.dispose()
         pairingCodeListener?.remove(); pairingCodeListener = null
         synchronized(listenerLock) {
@@ -486,6 +485,11 @@ class SyncService(
         }
         roleChangeRequestsListener?.remove(); roleChangeRequestsListener = null
         messagesListener?.remove(); messagesListener = null
+    }
+
+    fun dispose() {
+        resetListeners()
+        authManager.setAvailable(false)
     }
 
     fun clearLastError() = authManager.setLastError(null)

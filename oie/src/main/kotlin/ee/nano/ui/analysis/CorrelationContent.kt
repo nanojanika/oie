@@ -115,9 +115,13 @@ fun CorrelationContent(
                 )
             }
             is CorrelationUiState.Empty -> {
-                CorrelationAnonymousContent(
+                CorrelationEmptyContent(
                     hasAnyDataOverall = state.hasAnyDataOverall,
-                    onOpenDiary = onOpenDiary
+                    timelineState = timelineState,
+                    selectedEvidence = selectedEvidence,
+                    onOpenDiary = onOpenDiary,
+                    onTimelineRetry = { timelineViewModel?.retry() },
+                    onTimelineDayClick = { timelineViewModel?.selectDay(it) }
                 )
             }
         }
@@ -230,44 +234,16 @@ internal fun CorrelationResultCard(
         }
 
         item(key = "medication-comparison") {
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                MedicationComparisonOverview(
-                    uiState = timelineState,
-                    onRetry = onTimelineRetry,
-                    modifier = Modifier
-                        .widthIn(max = 600.dp)
-                        .fillMaxWidth()
-                )
-            }
+            MedicationComparisonSection(timelineState, onTimelineRetry)
         }
 
         item(key = "recorded-patterns-timeline") {
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                Column(
-                    modifier = Modifier
-                        .widthIn(max = 600.dp)
-                        .fillMaxWidth()
-                        .padding(horizontal = 0.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = AppStrings.get("analysis.recorded_patterns_timeline", lang),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    EffectivenessTimeline(
-                        uiState = timelineState,
-                        selectedEvidence = selectedEvidence,
-                        onRetry = onTimelineRetry,
-                        onDayClick = onTimelineDayClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .wrapContentHeight()
-                            .heightIn(min = 140.dp)
-                    )
-                }
-            }
+            RecordedPatternsTimelineSection(
+                timelineState = timelineState,
+                selectedEvidence = selectedEvidence,
+                onTimelineRetry = onTimelineRetry,
+                onTimelineDayClick = onTimelineDayClick
+            )
         }
         }
 
@@ -283,6 +259,99 @@ internal fun CorrelationResultCard(
                     .size(1.dp)
                     .align(Alignment.BottomEnd)
                     .testTag("recorded-patterns-timeline-ready")
+            )
+        }
+    }
+}
+
+@Composable
+internal fun CorrelationEmptyContent(
+    hasAnyDataOverall: Boolean,
+    timelineState: EffectivenessTimelineUiState,
+    selectedEvidence: SelectedComparisonEvidence?,
+    onOpenDiary: () -> Unit,
+    onTimelineRetry: () -> Unit,
+    onTimelineDayClick: (DailyEffectiveness) -> Unit
+) {
+    val successfulTimeline = (timelineState as? EffectivenessTimelineUiState.Success)
+        ?.analysis?.timeline
+    val hasRecordedEvidence = successfulTimeline?.any { day ->
+        day.enesetunne || day.hasSymptoms || day.takenMedication || day.isMedicationCourseActive
+    }
+    if (hasRecordedEvidence == false) {
+        CorrelationAnonymousContent(
+            hasAnyDataOverall = hasAnyDataOverall,
+            onOpenDiary = onOpenDiary
+        )
+        return
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("correlation-empty-timeline-list"),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item(key = "medication-comparison") {
+            MedicationComparisonSection(timelineState, onTimelineRetry)
+        }
+        item(key = "recorded-patterns-timeline") {
+            RecordedPatternsTimelineSection(
+                timelineState = timelineState,
+                selectedEvidence = selectedEvidence,
+                onTimelineRetry = onTimelineRetry,
+                onTimelineDayClick = onTimelineDayClick
+            )
+        }
+    }
+}
+
+@Composable
+private fun MedicationComparisonSection(
+    timelineState: EffectivenessTimelineUiState,
+    onTimelineRetry: () -> Unit
+) {
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        MedicationComparisonOverview(
+            uiState = timelineState,
+            onRetry = onTimelineRetry,
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .fillMaxWidth()
+        )
+    }
+}
+
+@Composable
+private fun RecordedPatternsTimelineSection(
+    timelineState: EffectivenessTimelineUiState,
+    selectedEvidence: SelectedComparisonEvidence?,
+    onTimelineRetry: () -> Unit,
+    onTimelineDayClick: (DailyEffectiveness) -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = AppStrings.get("analysis.recorded_patterns_timeline", lang),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            EffectivenessTimeline(
+                uiState = timelineState,
+                selectedEvidence = selectedEvidence,
+                onRetry = onTimelineRetry,
+                onDayClick = onTimelineDayClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight()
+                    .heightIn(min = 140.dp)
             )
         }
     }

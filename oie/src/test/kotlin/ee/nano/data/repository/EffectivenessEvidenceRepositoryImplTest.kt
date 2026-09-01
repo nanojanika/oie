@@ -113,6 +113,27 @@ class EffectivenessEvidenceRepositoryImplTest {
     }
 
     @Test
+    fun `linked child preserves complete Enesetunne-only snapshot in range`() = runTest {
+        val childUid = "child_mark_only"
+        val start = "2026-08-30"
+        val end = "2026-09-01"
+        val mark = SymptomMark(id = 7, date = start)
+        diaryDetails.value = mapOf(childUid to emptyList())
+        symptomMarks.value = mapOf(childUid to listOf(mark))
+        medicationLogs.value = mapOf(childUid to emptyList())
+        medicationEntries.value = mapOf(childUid to emptyList())
+        medicationRecords.value = mapOf(childUid to emptyList())
+
+        val result = repository.getEvidenceInRange(start, end, PersonTarget.LinkedChild(childUid))
+
+        assertTrue(result is Result.Success)
+        val evidence = (result as Result.Success).data
+        assertTrue(evidence.isComplete)
+        assertEquals(listOf(mark), evidence.symptomMarks)
+        assertTrue(evidence.diaryEntries.isEmpty())
+    }
+
+    @Test
     fun `reports error when sync is not available`() = runTest {
         every { syncService.isAvailable } returns MutableStateFlow(false)
 

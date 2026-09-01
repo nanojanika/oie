@@ -190,9 +190,9 @@ class CorrelationViewModel(
                 }
                 val entries = ownEntries + childEntries
 
-                val ownMarkedDates: Set<String> = if (showOwnData || activeTargetUid != null) try {
+                val ownMarkedDates: Set<String> = if (showOwnData || activeTargetUid != null) {
                     dao.getMarkedDatesInRange(startIso, endIso, activeTargetUid).toSet()
-                } catch (_: Exception) { emptySet() } else emptySet()
+                } else emptySet()
                 val childMarkDates = extraChildSymptomMarks
                     .filter { it.date in startIso..endIso }
                     .map    { it.date }
