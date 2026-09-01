@@ -1,6 +1,7 @@
 package ee.nano.domain.model
 
 import ee.nano.domain.enum.OieForecastRiskLevel
+import ee.nano.domain.enum.OieIndicator
 
 data class OieForecastSnapshot(
     val locationId: String,

@@ -1,0 +1,286 @@
+package ee.nano.sync
+
+import android.util.Log
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.model.*
+import ee.nano.domain.enum.UserRole
+import ee.nano.util.AppStrings
+import ee.nano.util.AppLanguage
+import ee.nano.data.remote.getSafeTimestamp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import java.util.Locale
+import kotlin.math.absoluteValue
+
+class RelationSyncManager(
+    private val scope: CoroutineScope,
+    private val profileStore: UserProfileStore
+) {
+    private val _roleChangeRequests = MutableStateFlow<List<RoleChangeRequest>>(emptyList())
+    val roleChangeRequests: StateFlow<List<RoleChangeRequest>> = _roleChangeRequests
+
+    private val _accountDeletionRequests = MutableStateFlow<List<AccountDeletionRequest>>(emptyList())
+    val accountDeletionRequests: StateFlow<List<AccountDeletionRequest>> = _accountDeletionRequests
+
+    private val _systemMessages = MutableStateFlow<List<SystemMessage>>(emptyList())
+    val systemMessages: StateFlow<List<SystemMessage>> = _systemMessages
+
+    private val _roleChangePending = MutableStateFlow(false)
+    val roleChangePending: StateFlow<Boolean> = _roleChangePending
+
+    fun setRoleChangeRequests(list: List<RoleChangeRequest>) { _roleChangeRequests.value = list }
+    fun setAccountDeletionRequests(list: List<AccountDeletionRequest>) { _accountDeletionRequests.value = list }
+    fun setSystemMessages(list: List<SystemMessage>) { _systemMessages.value = list }
+    fun setRoleChangePending(value: Boolean) { _roleChangePending.value = value }
+
+    fun clear() {
+        _roleChangeRequests.value = emptyList()
+        _accountDeletionRequests.value = emptyList()
+        _systemMessages.value = emptyList()
+        _roleChangePending.value = false
+    }
+
+    suspend fun generatePairingCode(db: FirebaseFirestore, currentUid: String, onLastError: (String?) -> Unit): String? {
+        val profile = profileStore.get()
+        return try {
+            val code = (1..8)
+                .map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }
+                .joinToString("")
+
+            val prev = profileStore.get().pairingCode
+            if (prev != null) {
+                try {
+                    db.collection("pairingCodes").document(prev).delete().await()
+                } catch (_: Exception) { }
+            }
+
+            db.collection("pairingCodes").document(code)
+                .set(mapOf(
+                    "uid"      to currentUid,
+                    "nickname" to profile.nickname,
+                    "avatar"   to profile.avatar
+                ))
+                .await()
+
+            try {
+                db.collection("users").document(currentUid)
+                    .collection("profile").document("data")
+                    .update("pairingCode", code)
+                    .await()
+            } catch (_: Exception) {
+                db.collection("users").document(currentUid)
+                    .collection("profile").document("data")
+                    .set(mapOf(
+                        "nickname"    to profile.nickname,
+                        "avatar"      to profile.avatar,
+                        "role"        to profile.role,
+                        "pairingCode" to code
+                    ))
+                    .await()
+            }
+
+            profileStore.setPairingCode(code)
+            code
+        } catch (e: Exception) {
+            onLastError("Koodi genereerimine ebaõnnestus: ${e.message}")
+            null
+        }
+    }
+
+    suspend fun previewChildByCode(db: FirebaseFirestore, parentUid: String, code: String, linkedChildren: List<LinkedChild>, onLastError: (String?) -> Unit): ChildLinkPreview? {
+        val upperCode = code.uppercase(Locale.ROOT)
+        return try {
+            val codeDoc = db.collection("pairingCodes").document(upperCode)
+                .get()
+                .await()
+
+            if (!codeDoc.exists()) {
+                onLastError("Koodi ei leitud. Kontrolli ja proovi uuesti.")
+                return null
+            }
+
+            val childUid = codeDoc.getString("uid") ?: run {
+                onLastError("Vigane kood. Proovi uuesti.")
+                return null
+            }
+
+            if (childUid == parentUid) {
+                onLastError("Sa ei saa iseennast lisada.")
+                return null
+            }
+
+            val linkedDocExists = db.collection("users").document(parentUid)
+                .collection("linkedChildren").document(childUid)
+                .get()
+                .await()
+                .exists()
+            val alreadyLinked = linkedDocExists || linkedChildren.any { it.uid == childUid }
+
+            onLastError(null)
+            ChildLinkPreview(
+                code = upperCode,
+                childUid = childUid,
+                nickname = codeDoc.getString("nickname") ?: "Laps",
+                avatar = codeDoc.getString("avatar") ?: "🦊",
+                isAlreadyLinked = alreadyLinked
+            )
+        } catch (e: Exception) {
+            onLastError("Koodi kontrollimine ebaõnnestus: ${e.message}")
+            null
+        }
+    }
+
+    fun requestRoleChange(db: FirebaseFirestore, uid: String) {
+        val profile = profileStore.get()
+        scope.launch {
+            try {
+                db.collection("roleChangeRequests").document(uid)
+                    .set(mapOf(
+                        "nickname" to profile.nickname,
+                        "avatar" to profile.avatar,
+                        "timestamp" to FieldValue.serverTimestamp()
+                    ))
+                    .await()
+                _roleChangePending.value = true
+            } catch (e: Exception) {
+                Log.w(TAG, "Role change request failed: ${e.message}")
+            }
+        }
+    }
+
+    fun approveRoleChange(db: FirebaseFirestore, parentUid: String, childUid: String) {
+        scope.launch {
+            try {
+                val batch = db.batch()
+                val childProfileRef = db.collection("users").document(childUid)
+                    .collection("profile").document("data")
+                batch.update(childProfileRef, "role", UserRole.PARENT.key)
+                batch.delete(db.collection("roleChangeRequests").document(childUid))
+                batch.delete(db.collection("users").document(parentUid).collection("linkedChildren").document(childUid))
+                batch.delete(db.collection("users").document(childUid).collection("linkedParents").document(parentUid))
+                val otherParentsSnap = db.collection("users").document(childUid)
+                    .collection("linkedParents").get().await()
+                otherParentsSnap.documents.forEach { doc ->
+                    if (doc.id != parentUid) {
+                        batch.delete(doc.reference)
+                        batch.delete(db.collection("users").document(doc.id).collection("linkedChildren").document(childUid))
+                    }
+                }
+                batch.commit().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Approve role change failed: ${e.message}")
+            }
+        }
+    }
+
+    fun denyRoleChange(db: FirebaseFirestore, childUid: String) {
+        scope.launch {
+            try {
+                db.collection("roleChangeRequests").document(childUid).delete().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Deny role change failed: ${e.message}")
+            }
+        }
+    }
+
+    fun requestAccountDeletion(db: FirebaseFirestore, uid: String) {
+        val profile = profileStore.get()
+        scope.launch {
+            try {
+                val batch = db.batch()
+                val profileRef = db.collection("users").document(uid)
+                    .collection("profile").document("data")
+                batch.update(profileRef, "pendingDeletion", true)
+                val reqRef = db.collection("accountDeletionRequests").document(uid)
+                batch.set(reqRef, mapOf(
+                    "nickname" to profile.nickname,
+                    "avatar" to profile.avatar,
+                    "timestamp" to FieldValue.serverTimestamp()
+                ))
+                val parentsSnap = db.collection("users").document(uid)
+                    .collection("linkedParents").get().await()
+                parentsSnap.documents.forEach { parentDoc ->
+                    val pMsgRef = db.collection("users").document(parentDoc.id).collection("messages").document()
+                    batch.set(pMsgRef, mapOf(
+                        "type" to "delete_request",
+                        "childUid" to uid,
+                        "childNickname" to profile.nickname,
+                        "timestamp" to FieldValue.serverTimestamp()
+                    ))
+                }
+                batch.commit().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Account deletion request failed: ${e.message}")
+            }
+        }
+    }
+
+    fun approveAccountDeletion(db: FirebaseFirestore, parentUid: String, childUid: String, childNickname: String?, parentUids: List<String>) {
+        scope.launch {
+            try {
+                val batch = db.batch()
+                val childProfileRef = db.collection("users").document(childUid)
+                    .collection("profile").document("data")
+                batch.update(childProfileRef, mapOf(
+                    "isInactive" to true,
+                    "pendingDeletion" to true
+                ))
+                parentUids.forEach { pUid ->
+                    val linkRef = db.collection("users").document(pUid)
+                        .collection("linkedChildren").document(childUid)
+                    batch.update(linkRef, "isInactive", true)
+                }
+                batch.delete(db.collection("accountDeletionRequests").document(childUid))
+                val msgRef = db.collection("users").document(childUid).collection("messages").document()
+                batch.set(msgRef, mapOf("type" to "delete_approved", "timestamp" to FieldValue.serverTimestamp()))
+                parentUids.filter { it != parentUid }.forEach { pUid ->
+                    val pMsgRef = db.collection("users").document(pUid).collection("messages").document()
+                    batch.set(pMsgRef, mapOf(
+                        "type" to "child_deletion_approved",
+                        "childUid" to childUid,
+                        "childNickname" to (childNickname ?: "Laps"),
+                        "timestamp" to FieldValue.serverTimestamp()
+                    ))
+                }
+                batch.commit().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Approve account deletion failed: ${e.message}")
+            }
+        }
+    }
+
+    fun denyAccountDeletion(db: FirebaseFirestore, childUid: String) {
+        scope.launch {
+            try {
+                val batch = db.batch()
+                val childProfileRef = db.collection("users").document(childUid)
+                    .collection("profile").document("data")
+                batch.update(childProfileRef, "pendingDeletion", false)
+                batch.delete(db.collection("accountDeletionRequests").document(childUid))
+                batch.commit().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Deny account deletion failed: ${e.message}")
+            }
+        }
+    }
+
+    fun deleteMessage(db: FirebaseFirestore, uid: String, messageId: String) {
+        scope.launch {
+            try {
+                db.collection("users").document(uid)
+                    .collection("messages").document(messageId).delete().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Delete message failed: ${e.message}")
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "RelationSyncManager"
+    }
+}

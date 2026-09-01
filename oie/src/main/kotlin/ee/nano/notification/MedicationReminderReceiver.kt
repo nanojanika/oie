@@ -244,7 +244,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 }
 
                 if (trustedEntry != null && trustedEntry.startDate == trustedEntry.endDate) {
-                    dao.updateMedicationStatus(trustedEntry.id, ee.nano.domain.enum.MedicationStatus.COMPLETED)
+                    dao.updateMedicationStatus(trustedEntry.id, MedicationStatus.COMPLETED)
                     Log.d(TAG, "Single-day medication ${trustedEntry.id} marked as COMPLETED")
                 }
 

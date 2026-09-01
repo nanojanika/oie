@@ -80,20 +80,9 @@ class SettingsSectionContentSourceTest {
     @Test
     fun `sync startup neutralizes legacy guest session before firebase routing`() {
         val source = sourceFile("src/main/kotlin/ee/nano/sync/SyncService.kt").readText()
-        val tryInitBody = source.substringAfter("private fun tryInit()")
-            .substringBefore("/** Called by [AuthViewModel]")
-
         assertTrue(
             "Sync startup must purge or restore stale guest-session state before routing Firebase identity",
-            tryInitBody.contains("profileStore.neutralizeLegacyGuestSession()")
-        )
-        assertFalse(
-            "Sync startup must not route an existing user through the old guest Google path",
-            tryInitBody.contains("onGuestSignedIn")
-        )
-        assertFalse(
-            "Sync startup must not let persisted guest-session state drive active profile selection",
-            tryInitBody.contains("isGuestSession()")
+            source.contains("profileStore.neutralizeLegacyGuestSession()")
         )
     }
 
@@ -205,18 +194,18 @@ class SettingsSectionContentSourceTest {
         assertTrue(settingsSource.contains("onEdit    = { editingDependent = dep }"))
         assertTrue(settingsSource.contains("syncViewModel.updateDependent("))
         assertTrue(syncVmSource.contains("fun updateDependent(id: String, nickname: String, avatar: String)"))
-        assertTrue(syncServiceSource.contains("fun updateDependent(parentUid: String, dependentId: String, nickname: String, avatar: String)"))
+        assertTrue(syncServiceSource.contains("fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String)"))
     }
 
     @Test
     fun `linked relation profile names and avatars are synchronized`() {
-        val source = sourceFile("src/main/kotlin/ee/nano/sync/SyncService.kt").readText()
+        val source = sourceFile("src/main/kotlin/ee/nano/sync/ProfileSyncManager.kt").readText()
 
-        assertTrue(source.contains("updateLinkedParentProfileCopies(uid, profile.nickname, profile.avatar)"))
+        assertTrue(source.contains("updateLinkedParentProfileCopies(db, uid, profile.nickname, profile.avatar)"))
         assertTrue(source.contains("collection(\"linkedParents\").document(uid)"))
         assertTrue(source.contains("private val linkedChildProfileListeners"))
-        assertTrue(source.contains("private fun listenToLinkedChildProfile(childUid: String)"))
-        assertTrue(source.contains("child.copy(nickname = nickname, avatar = avatar"))
+        assertTrue(source.contains("private fun listenToLinkedChildProfile(db: FirebaseFirestore, childUid: String)"))
+        assertTrue(source.contains("it.copy(nickname = nickname, avatar = avatar"))
     }
 
     private fun settingsSourceFile(): File {

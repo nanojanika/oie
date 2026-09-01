@@ -54,7 +54,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -524,7 +524,7 @@ fun SettingsSectionContent(
                 }
             }
 
-            Divider()
+            HorizontalDivider()
             SectionLabel(AppStrings.get("settings.default_view", lang))
 
             val tabOptions = listOf(
@@ -567,7 +567,7 @@ fun SettingsSectionContent(
                 }
             }
 
-            Divider()
+            HorizontalDivider()
 
             SectionLabel(AppStrings.get("settings.language", lang))
 
@@ -608,7 +608,7 @@ fun SettingsSectionContent(
                 }
             }
 
-            Divider()
+            HorizontalDivider()
 
             if (profile.isChild) {
                 SectionLabel(AppStrings.get("settings.share_with_parent", lang))
@@ -670,7 +670,7 @@ fun SettingsSectionContent(
             }
 
             if (profile.isChild) {
-                Divider()
+                HorizontalDivider()
                 SectionLabel(AppStrings.get("settings.linked_parents", lang))
 
                 if (linkedParentsList.isEmpty()) {
@@ -714,7 +714,7 @@ if (profile.isParent) {
                             )
                         }
                     }
-                    Divider(Modifier.padding(vertical = 8.dp))
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 }
 
                 SectionLabel(AppStrings.get("settings.my_children", lang))
@@ -747,7 +747,7 @@ if (profile.isParent) {
             }
 
             if (profile.isParent) {
-                Divider()
+                HorizontalDivider()
                 SectionLabel(AppStrings.get("settings.managed_persons", lang))
 
                 Text(
@@ -810,7 +810,7 @@ if (profile.isParent) {
                 }
             }
 
-            Divider()
+            HorizontalDivider()
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
                     .fillMaxWidth()

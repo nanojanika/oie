@@ -1,9 +1,11 @@
 package ee.nano.domain.model
 
+import ee.nano.domain.enum.AllergenCategory
+
 data class AllergenEvent(
     val name: String,
     val severity: Int,
-    val category: ee.nano.domain.enum.AllergenCategory = ee.nano.domain.enum.AllergenCategory.OTHER
+    val category: AllergenCategory = AllergenCategory.OTHER
 )
 
 data class HealthEvent(

@@ -35,14 +35,14 @@ val dataModule = module {
     }
 
     single {
-        retrofitService<OieApiService>(
+        createRetrofitService<OieApiService>(
             baseUrl = "https://www.ohuseire.ee/",
             client = get()
         )
     }
 
     single(named("openMeteo")) {
-        retrofitService<OieForecastApiService>(
+        createRetrofitService<OieForecastApiService>(
             baseUrl = "https://air-quality-api.open-meteo.com/",
             client = get()
         )
@@ -60,7 +60,7 @@ val dataModule = module {
     }
 }
 
-private inline fun <reified T> retrofitService(baseUrl: String, client: OkHttpClient): T {
+private inline fun <reified T> createRetrofitService(baseUrl: String, client: OkHttpClient): T {
     val json = Json { ignoreUnknownKeys = true }
     return Retrofit.Builder()
         .baseUrl(baseUrl)
