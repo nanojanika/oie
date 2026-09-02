@@ -85,20 +85,30 @@ object DateUtils {
 
     fun apiToIso(ddMmYyyy: String): String = displayToIso(ddMmYyyy) ?: ddMmYyyy
 
-    private val estonianMonths = listOf(
+    val ESTONIAN_MONTHS_FULL = listOf(
         "jaanuar", "veebruar", "märts", "aprill", "mai", "juuni",
         "juuli", "august", "september", "oktoober", "november", "detsember"
     )
 
-    private val englishMonths = listOf(
+    val ENGLISH_MONTHS_FULL = listOf(
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December"
+    )
+
+    val ESTONIAN_MONTHS_SHORT = listOf(
+        "jaan", "veeb", "mär", "apr", "mai", "juun",
+        "juul", "aug", "sept", "okt", "nov", "dets"
+    )
+
+    val ENGLISH_MONTHS_SHORT = listOf(
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
     )
 
     fun formatFullDate(iso: String, lang: AppLanguage = AppLanguage.ET): String {
         return try {
             val date = LocalDate.parse(iso.take(10), isoFormatter)
-            val months = if (lang == AppLanguage.EN) englishMonths else estonianMonths
+            val months = if (lang == AppLanguage.EN) ENGLISH_MONTHS_FULL else ESTONIAN_MONTHS_FULL
             val monthName = months.getOrElse(date.monthValue - 1) { date.month.name }
             "${date.dayOfMonth}. $monthName ${date.year}"
         } catch (_: Exception) {
@@ -109,7 +119,7 @@ object DateUtils {
     fun formatDisplayDate(iso: String, lang: AppLanguage = AppLanguage.ET): String = isoToDisplay(iso)
 
     fun formatMonthLabel(year: Int, month: Int, lang: AppLanguage = AppLanguage.ET): String {
-        val months = if (lang == AppLanguage.EN) englishMonths else estonianMonths
+        val months = if (lang == AppLanguage.EN) ENGLISH_MONTHS_FULL else ESTONIAN_MONTHS_FULL
         return "${months.getOrElse(month - 1) { month.toString() }} $year"
     }
 
@@ -133,10 +143,15 @@ object DateUtils {
     }
 
     fun utcMillisToIso(millis: Long): String {
-        return Instant.ofEpochMilli(millis)
-            .atZone(ZoneOffset.UTC)
-            .toLocalDate()
-            .format(isoFormatter)
+        return try {
+            if (millis !in -31557014167219200L..31556889864403199L) return ""
+            Instant.ofEpochMilli(millis)
+                .atZone(ZoneOffset.UTC)
+                .toLocalDate()
+                .format(isoFormatter)
+        } catch (_: Exception) {
+            ""
+        }
     }
 
     fun generateDateSequence(start: String, end: String): Sequence<String> = sequence {

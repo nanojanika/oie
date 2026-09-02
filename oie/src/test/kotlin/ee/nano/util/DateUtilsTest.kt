@@ -53,4 +53,19 @@ class DateUtilsTest {
         assertEquals("2026-13-11", DateUtils.formatFullDate("2026-13-11"))
         assertEquals("2026-08", DateUtils.formatFullDate("2026-08"))
     }
+
+    @Test
+    fun `isoToShortDisplay formats correctly`() {
+        assertEquals("02.07", DateUtils.isoToShortDisplay("2026-07-02"))
+        assertEquals("02.07", DateUtils.isoToShortDisplay("2026-07-02 10:00:00"))
+        assertEquals("invalid", DateUtils.isoToShortDisplay("invalid"))
+    }
+
+    @Test
+    fun `isoToUtcMillis and back to iso preserves date`() {
+        val iso = "2026-07-02"
+        val millis = DateUtils.isoToUtcMillis(iso)
+        assertNotNull(millis)
+        assertEquals(iso, DateUtils.utcMillisToIso(millis!!))
+    }
 }

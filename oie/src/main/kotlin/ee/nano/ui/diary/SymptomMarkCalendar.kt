@@ -4,6 +4,7 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.SymptomMark
 import ee.nano.ui.common.MonthNavigationHeader
 import ee.nano.ui.common.rememberIsActualTablet
+import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationStripAlpha
 import ee.nano.ui.theme.SeverityHigh
@@ -171,7 +172,7 @@ fun SymptomMarkCalendar(
         )
     }
 
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isLandscape = rememberIsLandscape()
 
     Column(
         modifier = Modifier
@@ -317,7 +318,7 @@ private fun SymptomDayCell(
     onTap:        () -> Unit,
     onLongPress:  () -> Unit
 ) {
-    val isLandscape    = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isLandscape    = rememberIsLandscape()
     val isActualTablet = rememberIsActualTablet()
     val cellRatio      = when {
         isActualTablet && isLandscape -> 1.4f

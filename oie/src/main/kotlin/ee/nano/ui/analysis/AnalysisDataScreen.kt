@@ -18,6 +18,7 @@ import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.rememberIsActualTablet
+import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.common.SymptomMarkX
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBandAlpha
@@ -124,7 +125,7 @@ fun AnalysisDataContent(
     val monitoredSymptomIds by syncViewModel?.monitoredSymptomIds?.collectAsState() ?: remember { mutableStateOf(emptySet()) }
     val context = LocalContext.current
     val lang = LocalAppLanguage.current
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isLandscape = rememberIsLandscape()
     val isTablet = rememberIsActualTablet()
     val allSymptoms by (syncViewModel?.allSymptoms?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
     val selectedContext    by syncViewModel?.selectedContext?.collectAsState()
@@ -470,7 +471,7 @@ private fun DataContentArea(
     isTablet:     Boolean         = false
 ) {
     val lang = LocalAppLanguage.current
-    val isLandscapeLocal = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isLandscapeLocal = rememberIsLandscape()
     val chartHeight = when {
         isTablet && isLandscapeLocal -> 400.dp
         isTablet                     -> 320.dp

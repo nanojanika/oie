@@ -31,6 +31,8 @@ import ee.nano.domain.model.*
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.ui.analysis.SelectedComparisonEvidence
+import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.rememberWindowSizeClass
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.util.RoundingUtils
@@ -53,7 +55,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextOverflow
-
+import ee.nano.domain.enum.WindowSizeClass
 
 
 @Composable
@@ -64,11 +66,13 @@ fun MedicationComparisonOverview(
 ) {
     val lang = LocalAppLanguage.current
     
-    val configuration = LocalConfiguration.current
-    val screenWidth = configuration.screenWidthDp.dp
-    val cardWidth = if (configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+    val isLandscape = rememberIsLandscape()
+    val sizeClass = rememberWindowSizeClass()
+    val cardWidth = if (isLandscape || sizeClass != WindowSizeClass.COMPACT) {
         320.dp
     } else {
+        val configuration = LocalConfiguration.current
+        val screenWidth = configuration.screenWidthDp.dp
         (screenWidth * 0.85f).coerceAtMost(320.dp)
     }
 

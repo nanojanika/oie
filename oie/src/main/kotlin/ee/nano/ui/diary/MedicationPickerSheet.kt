@@ -7,6 +7,7 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.notification.MedicationReminderReceiver
 import ee.nano.ui.common.DateInputDialog
+import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
@@ -255,7 +256,7 @@ fun MedicationPickerSheet(
         )
     }
 
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isLandscape = rememberIsLandscape()
 
     BackHandler(onBack = onDismiss)
     Surface(
