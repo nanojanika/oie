@@ -89,6 +89,29 @@ class CorrelationEmptyTimelineContentTest {
         )
     }
 
+    @Test
+    fun enesetunneOnlyVisibilityKeepsSectionHeadings() {
+        val day = DailyEffectiveness(
+            date = "2026-09-01",
+            dominantOie = null,
+            oieSeverity = OieSeverity.NONE,
+            hasSymptoms = false,
+            enesetunne = true,
+            symptoms = emptyList(),
+            takenMedication = false,
+            medications = emptyList()
+        )
+        setTimelineContent(
+            EffectivenessTimelineUiState.Success(EffectivenessAnalysis(listOf(day), emptyList())),
+            AppLanguage.EN
+        )
+
+        composeRule.onNodeWithText("Symptom comparison on medication days").assertIsDisplayed()
+        composeRule.onNodeWithTag("correlation-empty-timeline-list")
+            .performScrollToNode(hasText("Recorded Patterns Timeline"))
+        composeRule.onNodeWithText("Recorded Patterns Timeline").assertIsDisplayed()
+    }
+
     private fun assertMarkHeadings(
         language: AppLanguage,
         comparisonHeading: String,

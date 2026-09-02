@@ -208,6 +208,30 @@ class SettingsSectionContentSourceTest {
         assertTrue(source.contains("it.copy(nickname = nickname, avatar = avatar"))
     }
 
+    @Test
+    fun `settings renders firebase warning only when isFirebase is false`() {
+        val source = settingsSourceFile().readText()
+
+        assertTrue(
+            "Settings must render the Firebase warning based on isFirebase availability flag",
+            source.contains("if (!isFirebase)") && source.contains("settings.firebase_warning")
+        )
+    }
+
+    @Test
+    fun `settings localized warning contains the correct Estonian and English copy`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/util/AppStrings.kt").readText()
+
+        assertTrue(
+            "Firebase warning Estonian copy must match the baseline contract",
+            source.contains("Firebase pole saadaval. Lisa Firebase projekti seadistus, et sünkroonimine lubada.")
+        )
+        assertTrue(
+            "Firebase warning English copy must match the baseline contract",
+            source.contains("Firebase is not available. Add Firebase project configuration to enable sync.")
+        )
+    }
+
     private fun settingsSourceFile(): File {
         return sourceFile("src/main/kotlin/ee/nano/ui/settings/SettingsSectionContent.kt")
     }

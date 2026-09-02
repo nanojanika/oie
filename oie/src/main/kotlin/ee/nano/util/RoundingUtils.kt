@@ -5,6 +5,7 @@ import java.math.RoundingMode
 
 object RoundingUtils {
     fun roundToWholePercentage(value: Float): Int {
+        if (!value.isFinite()) return 0
         return BigDecimal(value.toString())
             .multiply(BigDecimal("100"))
             .setScale(0, RoundingMode.HALF_UP)

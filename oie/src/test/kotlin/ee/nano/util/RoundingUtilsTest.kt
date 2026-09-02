@@ -25,4 +25,11 @@ class RoundingUtilsTest {
         assertEquals(1, RoundingUtils.roundToWholePercentagePoints(0.005f))
         assertEquals(-1, RoundingUtils.roundToWholePercentagePoints(-0.005f))
     }
+
+    @Test
+    fun `handles non-finite floats gracefully`() {
+        assertEquals(0, RoundingUtils.roundToWholePercentage(Float.NaN))
+        assertEquals(0, RoundingUtils.roundToWholePercentage(Float.POSITIVE_INFINITY))
+        assertEquals(0, RoundingUtils.roundToWholePercentage(Float.NEGATIVE_INFINITY))
+    }
 }
