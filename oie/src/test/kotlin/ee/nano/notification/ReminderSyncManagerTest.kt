@@ -1,5 +1,6 @@
 package ee.nano.notification
 
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -74,5 +75,22 @@ class ReminderSyncManagerTest {
         val change = cache.update("2026-08-14", setOf(child, dependent))
 
         assertEquals(setOf(child, dependent), change.newlyMarked)
+    }
+
+    @Test
+    fun `invalid medication reminders are not considered eligible for scheduling`() {
+        val active = MedicationEntry(
+            id = 100,
+            medicationId = 1,
+            startDate = "2026-08-01",
+            reminderEnabled = true,
+            status = MedicationStatus.ACTIVE
+        )
+        val disabled = active.copy(reminderEnabled = false)
+        val completed = active.copy(status = MedicationStatus.COMPLETED)
+
+        assertTrue(active.isReminderCandidate())
+        assertFalse(disabled.isReminderCandidate())
+        assertFalse(completed.isReminderCandidate())
     }
 }

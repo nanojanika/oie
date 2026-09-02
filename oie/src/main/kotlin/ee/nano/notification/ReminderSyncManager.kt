@@ -62,6 +62,9 @@ private data class ReminderContext(
     val personName: String?
 )
 
+internal fun MedicationEntry.isReminderCandidate(): Boolean =
+    reminderEnabled && status != MedicationStatus.COMPLETED
+
 class ReminderSyncManager(
     private val context: Context,
     private val syncService: SyncService,
@@ -183,8 +186,21 @@ class ReminderSyncManager(
     }
 
     private fun syncReminders(reminderContext: ReminderContext) {
+        val activeRemoteIds = reminderContext.entries
+            .filter(MedicationEntry::isReminderCandidate)
+            .map { it.remoteId ?: it.id }
+            .toSet()
+
+        reminderContext.entries
+            .filterNot(MedicationEntry::isReminderCandidate)
+            .forEach { entry ->
+                val scopedEntry = entry.withReminderTarget(reminderContext.reminderTargetUid)
+                MedicationReminderScheduler.cancelReminder(context, scopedEntry.id, scopedEntry.targetUid)
+                Log.d(tag, "Cancelled invalid remote reminder for ${reminderContext.personName ?: "self"}: entry ${entry.id} (${entry.status}, reminderEnabled=${entry.reminderEnabled})")
+            }
+
         val enabledReminders = reminderContext.entries
-            .filter { it.reminderEnabled && it.status != MedicationStatus.COMPLETED }
+            .filter(MedicationEntry::isReminderCandidate)
             .filterNot {
                 takenCache.contains(
                     ScopedMedicationEntryId(
@@ -210,6 +226,28 @@ class ReminderSyncManager(
                 reminderContext.personName
             )
             Log.d(tag, "Synced remote reminder for ${reminderContext.personName ?: "self"} at ${entry.reminderTime}")
+        }
+
+        scope.launch(Dispatchers.IO) {
+            val targetUid = when (reminderContext.subjectKind) {
+                MedicationSubjectKind.OWN -> null
+                else -> reminderContext.reminderTargetUid ?: reminderContext.subjectUid
+            }
+            val localEntries = if (targetUid == null) {
+                dao.getActiveMedicationEntriesOwn()
+            } else {
+                dao.getActiveMedicationEntriesTarget(targetUid)
+            }
+            val staleLocalEntries = localEntries.filter { localEntry ->
+                localEntry.reminderEnabled &&
+                    localEntry.status != MedicationStatus.COMPLETED &&
+                    localEntry.remoteId != null &&
+                    (localEntry.remoteId ?: localEntry.id) !in activeRemoteIds
+            }
+            staleLocalEntries.forEach { staleEntry ->
+                MedicationReminderScheduler.cancelReminder(context, staleEntry.id, staleEntry.targetUid)
+                Log.d(tag, "Cancelled stale remote reminder for ${reminderContext.personName ?: "self"}: entry ${staleEntry.id} remoteId=${staleEntry.remoteId}")
+            }
         }
     }
 
