@@ -1,0 +1,124 @@
+package ee.nano.sync
+
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.ListenerRegistration
+
+internal class FirestoreListenerManager {
+    private val lock = Any()
+    private val childListeners = mutableMapOf<String, ListenerRegistration>()
+    private val dependentListeners = mutableMapOf<String, ListenerRegistration>()
+    private val ownRemoteListeners = mutableMapOf<String, ListenerRegistration>()
+    private val accountDeletionListeners = mutableMapOf<String, ListenerRegistration>()
+    
+    private var roleChangeRequestsListener: ListenerRegistration? = null
+    private var messagesListener: ListenerRegistration? = null
+    private var pairingCodeListener: ListenerRegistration? = null
+
+    fun <T> listenToCollection(
+        db: FirebaseFirestore,
+        currentUid: String?,
+        target: SyncTarget,
+        collection: String,
+        mapper: (DocumentSnapshot) -> T?,
+        onError: (Throwable) -> Unit,
+        onUpdate: (List<T>) -> Unit,
+        onClearError: () -> Unit
+    ) {
+        val uid = currentUid ?: return
+        val key = "${target.logLabel()}:$collection"
+        val root = when (target) {
+            SyncTarget.Self -> db.collection("marks").document(uid)
+            is SyncTarget.Child -> db.collection("marks").document(target.uid)
+            is SyncTarget.Dependent -> db.collection("marks").document(uid).collection("dependents").document(target.id)
+        }
+
+        synchronized(lock) {
+            if (ownRemoteListeners.containsKey(key) || childListeners.containsKey(key) || dependentListeners.containsKey(key)) return
+
+            val reg = root.collection(collection).addSnapshotListener { snap, err ->
+                if (err != null) {
+                    onError(err)
+                    return@addSnapshotListener
+                }
+                val items = snap?.documents?.mapNotNull { mapper(it) } ?: emptyList()
+                onUpdate(items)
+                onClearError()
+            }
+
+            when (target) {
+                SyncTarget.Self -> ownRemoteListeners[key] = reg
+                is SyncTarget.Child -> childListeners[key] = reg
+                is SyncTarget.Dependent -> dependentListeners[key] = reg
+            }
+        }
+    }
+
+    fun listenToAccountDeletionRequest(
+        db: FirebaseFirestore,
+        childUid: String,
+        listener: (DocumentSnapshot?, FirebaseFirestoreException?) -> Unit
+    ) {
+        synchronized(lock) { if (accountDeletionListeners.containsKey(childUid)) return }
+        val reg = db.collection("accountDeletionRequests").document(childUid).addSnapshotListener(listener)
+        synchronized(lock) { accountDeletionListeners[childUid] = reg }
+    }
+
+    fun removeAccountDeletionListener(childUid: String) {
+        synchronized(lock) { accountDeletionListeners.remove(childUid)?.remove() }
+    }
+
+    fun setPairingCodeListener(reg: ListenerRegistration?) {
+        pairingCodeListener?.remove()
+        pairingCodeListener = reg
+    }
+
+    fun setRoleChangeRequestsListener(reg: ListenerRegistration?) {
+        roleChangeRequestsListener?.remove()
+        roleChangeRequestsListener = reg
+    }
+
+    fun setMessagesListener(reg: ListenerRegistration?) {
+        messagesListener?.remove()
+        messagesListener = reg
+    }
+
+    fun removeChildListeners(childUid: String) {
+        val prefix = "child:$childUid:"
+        synchronized(lock) {
+            childListeners.filterKeys { it.startsWith(prefix) }.values.forEach { it.remove() }
+            childListeners.keys.toList().filter { it.startsWith(prefix) }.forEach { childListeners.remove(it) }
+        }
+    }
+
+    fun removeDependentListeners(dependentId: String) {
+        val prefix = "dependent:$dependentId:"
+        synchronized(lock) {
+            dependentListeners.filterKeys { it.startsWith(prefix) }.values.forEach { it.remove() }
+            dependentListeners.keys.toList().filter { it.startsWith(prefix) }.forEach { dependentListeners.remove(it) }
+        }
+    }
+
+    fun removeOwnRemoteDataListeners() {
+        synchronized(lock) {
+            ownRemoteListeners.values.toList().forEach { it.remove() }
+            ownRemoteListeners.clear()
+        }
+    }
+
+    fun resetAll() {
+        pairingCodeListener?.remove()
+        pairingCodeListener = null
+        synchronized(lock) {
+            childListeners.values.forEach { it.remove() }; childListeners.clear()
+            dependentListeners.values.forEach { it.remove() }; dependentListeners.clear()
+            ownRemoteListeners.values.forEach { it.remove() }; ownRemoteListeners.clear()
+            accountDeletionListeners.values.forEach { it.remove() }; accountDeletionListeners.clear()
+        }
+        roleChangeRequestsListener?.remove()
+        roleChangeRequestsListener = null
+        messagesListener?.remove()
+        messagesListener = null
+    }
+}
