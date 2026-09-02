@@ -33,7 +33,7 @@ class GetEffectivenessTimelineUseCase(
                 return Result.Error("Invalid date range")
             }
 
-            if (DateUtils.daysBetween(start, end) > 365) {
+            if (DateUtils.daysBetween(start, end) > 366) {
                 return Result.Error("Date range too large (max 1 year)")
             }
 
@@ -117,7 +117,7 @@ class GetEffectivenessTimelineUseCase(
                     date = date,
                     dominantOie = indicator,
                     oieSeverity = severity,
-                    hasSymptoms = hasDiarySymptoms || hasMark || hasAssociations,
+                    hasSymptoms = hasDiarySymptoms || hasAssociations,
                     enesetunne = hasMark,
                     symptoms = daySymptoms,
                     takenMedication = dayLogs.isNotEmpty(),
