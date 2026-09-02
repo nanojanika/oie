@@ -138,6 +138,8 @@ class AnalysisDataViewModel(
     private val _csvExportEvent = MutableSharedFlow<CsvExportEvent>(replay = 0)
     val csvExportEvent: SharedFlow<CsvExportEvent> = _csvExportEvent.asSharedFlow()
 
+    private val orchestrator = ee.nano.analysis.AnalysisOrchestrator(scope = viewModelScope)
+
     init {
         fetchData()
         loadAllSymptoms()
@@ -311,7 +313,7 @@ class AnalysisDataViewModel(
     }
 
     fun fetchData() {
-        viewModelScope.launch {
+        orchestrator.loadAnalysis {
             val state = _uiState.value
             _uiState.value = state.copy(isLoading = true, errorMessage = null)
             try {
