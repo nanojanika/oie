@@ -36,16 +36,14 @@ class ForecastBoundarySourceTest {
 
     @Test
     fun `forecast localization avoids numerical confidence claims`() {
-        val text = repoFile("oie/src/main/kotlin/ee/nano/util/AppStrings.kt").readText()
-        val forecastBlock = text.substringAfter("// ── Forecast shell")
-            .substringBefore("// ── Active tab")
+        val text = repoFile("oie/src/main/kotlin/ee/nano/util/strings/ForecastStrings.kt").readText()
 
-        assertFalse(forecastBlock.contains("confidence", ignoreCase = true))
-        assertFalse(forecastBlock.contains("accuracy", ignoreCase = true))
-        assertFalse(forecastBlock.contains("täpsus", ignoreCase = true))
-        assertFalse(forecastBlock.contains("usaldus", ignoreCase = true))
-        assertFalse(forecastBlock.contains("%"))
-        assertTrue(forecastBlock.contains("Latest measured data:"))
+        assertFalse(text.contains("confidence", ignoreCase = true))
+        assertFalse(text.contains("accuracy", ignoreCase = true))
+        assertFalse(text.contains("täpsus", ignoreCase = true))
+        assertFalse(text.contains("usaldus", ignoreCase = true))
+        assertFalse(text.contains("%"))
+        assertTrue(text.contains("Latest measured data:"))
     }
 
     private fun File.sourceFiles(): List<File> =

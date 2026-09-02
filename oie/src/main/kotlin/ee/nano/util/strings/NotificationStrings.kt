@@ -1,0 +1,21 @@
+package ee.nano.util.strings
+
+import ee.nano.util.AppLanguage
+
+internal val NotificationStrings = mapOf(
+    "notif.med_channel_name" to mapOf(AppLanguage.ET to "Ravimi meeldetuletused",    AppLanguage.EN to "Medication reminders"),
+    "notif.med_channel_desc" to mapOf(AppLanguage.ET to "Meeldetuletused planeeritud ravimite võtmiseks", AppLanguage.EN to "Reminders for scheduled medications"),
+    "notif.med_default_name" to mapOf(AppLanguage.ET to "Ravim",              AppLanguage.EN to "Medication"),
+    "notif.med_body_default" to mapOf(AppLanguage.ET to "Aeg ravimit võtta",  AppLanguage.EN to "Time to take medication"),
+    "notif.med_taken_btn"    to mapOf(AppLanguage.ET to "Võetud",             AppLanguage.EN to "Taken"),
+    "notif.role_request_title" to mapOf(AppLanguage.ET to "Uus rolli taotlus",          AppLanguage.EN to "New role request"),
+    "notif.role_request_body"  to mapOf(AppLanguage.ET to "{name} soovib saada vanemaks.", AppLanguage.EN to "{name} wants to become a parent."),
+    "notif.delete_request_title" to mapOf(AppLanguage.ET to "Konto kustutamise päring", AppLanguage.EN to "Account deletion request"),
+    "notif.delete_request_body"  to mapOf(AppLanguage.ET to "{name} soovib oma konto kustutada.", AppLanguage.EN to "{name} wants to delete their account."),
+    "notif.delete_approved_title" to mapOf(AppLanguage.ET to "Kustutamine kinnitatud", AppLanguage.EN to "Deletion approved"),
+    "notif.delete_approved_body"  to mapOf(AppLanguage.ET to "Sinu konto kustutamise päring on kinnitatud.", AppLanguage.EN to "Your account deletion request has been approved."),
+    "notif.child_deletion_title" to mapOf(AppLanguage.ET to "Lapse konto kustutamine", AppLanguage.EN to "Child account deletion"),
+    "notif.child_deletion_body"  to mapOf(AppLanguage.ET to "Lapse {name} konto kustutamine on kinnitatud.", AppLanguage.EN to "Child {name}'s account deletion has been approved."),
+    "notif.removal_title" to mapOf(AppLanguage.ET to "Seos eemaldatud", AppLanguage.EN to "Link removed"),
+    "notif.removal_body"  to mapOf(AppLanguage.ET to "Vanem eemaldas seose sinu kontoga.", AppLanguage.EN to "Parent removed the link to your account.")
+)
