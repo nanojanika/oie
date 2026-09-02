@@ -106,7 +106,7 @@ class SettingsSectionContentSourceTest {
 
     @Test
     fun `obsolete settings auth copy is removed from app strings`() {
-        val source = sourceFile("src/main/kotlin/ee/nano/util/AppStrings.kt").readText()
+        val source = allStringsSource()
         val forbiddenCopy = listOf(
             "settings.guest_session",
             "settings.google_account",
@@ -161,7 +161,7 @@ class SettingsSectionContentSourceTest {
 
     @Test
     fun `managed dependent copy states data is local to this device`() {
-        val source = sourceFile("src/main/kotlin/ee/nano/util/AppStrings.kt").readText()
+        val source = allStringsSource()
 
         assertTrue(
             "Managed dependent English copy must say the data is managed locally on this device",
@@ -220,7 +220,7 @@ class SettingsSectionContentSourceTest {
 
     @Test
     fun `settings localized warning contains the correct Estonian and English copy`() {
-        val source = sourceFile("src/main/kotlin/ee/nano/util/AppStrings.kt").readText()
+        val source = allStringsSource()
 
         assertTrue(
             "Firebase warning Estonian copy must match the baseline contract",
@@ -230,6 +230,15 @@ class SettingsSectionContentSourceTest {
             "Firebase warning English copy must match the baseline contract",
             source.contains("Firebase is not available. Add Firebase project configuration to enable sync.")
         )
+    }
+
+    private fun allStringsSource(): String {
+        val dir = sourceFile("src/main/kotlin/ee/nano/util/strings")
+        return if (dir.isDirectory) {
+            dir.walkTopDown().filter { it.isFile && it.extension == "kt" }.joinToString("\n") { it.readText() }
+        } else {
+            sourceFile("src/main/kotlin/ee/nano/util/AppStrings.kt").readText()
+        }
     }
 
     private fun settingsSourceFile(): File {
