@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -73,14 +74,7 @@ class SyncService(
     val remoteProfile: StateFlow<UserProfile?> = profileManager.remoteProfile
     val isGuestSession: StateFlow<Boolean> = authManager.isGuestSession
 
-    private val listenerLock = Any()
-    private val childListeners = mutableMapOf<String, ListenerRegistration>()
-    private val dependentListeners = mutableMapOf<String, ListenerRegistration>()
-    private val ownRemoteListeners = mutableMapOf<String, ListenerRegistration>()
-    private val accountDeletionListeners = mutableMapOf<String, ListenerRegistration>()
-    private var roleChangeRequestsListener: ListenerRegistration? = null
-    private var messagesListener: ListenerRegistration? = null
-    private var pairingCodeListener: ListenerRegistration? = null
+    private val listenerManager = FirestoreListenerManager()
 
     private val reminderSyncManager = ReminderSyncManager(context, this, dao, scope)
 
@@ -176,10 +170,7 @@ class SyncService(
     }
 
     private fun removeOwnRemoteDataListeners() {
-        synchronized(listenerLock) {
-            ownRemoteListeners.values.toList().forEach { it.remove() }
-            ownRemoteListeners.clear()
-        }
+        listenerManager.removeOwnRemoteDataListeners()
     }
 
     fun uploadQuickMark(uid: String, mark: QuickMark) = diaryManager.uploadQuickMark(dbOrThrow(), uid, mark)
@@ -230,9 +221,9 @@ class SyncService(
 
     suspend fun generatePairingCode(): String? = relationManager.generatePairingCode(dbOrThrow(), currentUid.value ?: "", { authManager.setLastError(it) })
     fun listenToPairingCodeDeletion(code: String, onDeleted: () -> Unit) {
-        pairingCodeListener?.remove()
-        pairingCodeListener = dbOrThrow().collection("pairingCodes").document(code)
-            .addSnapshotListener { snap, _ -> if (snap != null && !snap.exists()) { onDeleted(); pairingCodeListener?.remove(); pairingCodeListener = null } }
+        val reg = dbOrThrow().collection("pairingCodes").document(code)
+            .addSnapshotListener { snap, _ -> if (snap != null && !snap.exists()) { onDeleted(); listenerManager.setPairingCodeListener(null) } }
+        listenerManager.setPairingCodeListener(reg)
     }
     suspend fun previewChildByCode(code: String) = relationManager.previewChildByCode(dbOrThrow(), currentUid.value ?: "", code, linkedChildren.value, { authManager.setLastError(it) })
     suspend fun linkChildByCode(code: String, allowExistingUpdate: Boolean = false): LinkedChild? {
@@ -266,10 +257,7 @@ class SyncService(
                 batch.commit().await()
             } catch (_: Exception) {}
         }
-        synchronized(listenerLock) {
-            childListeners.filterKeys { it.startsWith(childUid) }.values.forEach { it.remove() }
-            childListeners.keys.toList().filter { it.startsWith(childUid) }.forEach { childListeners.remove(it) }
-        }
+        listenerManager.removeChildListeners(childUid)
         profileManager.removeLinkedChild(childUid)
         diaryManager.onChildRemoved(childUid)
         medicationManager.onChildRemoved(childUid)
@@ -323,10 +311,7 @@ class SyncService(
     fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String) = profileManager.updateDependent(dbOrThrow(), parentUid, depId, nickname, avatar, { authManager.setLastError(it) })
     fun deleteDependent(parentUid: String, depId: String) {
         profileManager.deleteDependent(dbOrThrow(), parentUid, depId) {
-            synchronized(listenerLock) {
-                dependentListeners.filterKeys { it.startsWith(depId) }.values.forEach { it.remove() }
-                dependentListeners.keys.toList().filter { it.startsWith(depId) }.forEach { dependentListeners.remove(it) }
-            }
+            listenerManager.removeDependentListeners(depId)
             diaryManager.onDependentRemoved(depId)
             medicationManager.onDependentRemoved(depId)
         }
@@ -339,7 +324,7 @@ class SyncService(
     private fun listenToLinkedChildren(parentUid: String) = profileManager.listenToLinkedChildren(dbOrThrow(), parentUid,
         onChildAdded = { listenToChildMarks(it) },
         onAccountDeletionListen = { listenToAccountDeletionRequest(it) },
-        onAccountDeletionListenerRemove = { synchronized(listenerLock) { accountDeletionListeners.remove(it)?.remove() } }
+        onAccountDeletionListenerRemove = { listenerManager.removeAccountDeletionListener(it) }
     )
 
     private fun listenToDependents(parentUid: String) = profileManager.listenToDependents(dbOrThrow(), parentUid) { p, d -> listenToDependentMarks(p, d) }
@@ -377,35 +362,21 @@ class SyncService(
         listenToCollection(target, "diaryEntries", { it.toDiaryEntryWithDetails() }) { diaryManager.setOwnDiaryDetails(it) }
     }
 
-    private fun <T> listenToCollection(target: SyncTarget, collection: String, mapper: (com.google.firebase.firestore.DocumentSnapshot) -> T?, onUpdate: (List<T>) -> Unit) {
-        val db = dbOrThrow()
-        val root = when (target) {
-            SyncTarget.Self -> db.collection("marks").document(currentUid.value ?: return)
-            is SyncTarget.Child -> db.collection("marks").document(target.uid)
-            is SyncTarget.Dependent -> db.collection("marks").document(currentUid.value ?: return).collection("dependents").document(target.id)
-        }
-        val key = "${target.logLabel()}:$collection"
-        synchronized(listenerLock) {
-            if (ownRemoteListeners.containsKey(key) || childListeners.containsKey(key) || dependentListeners.containsKey(key)) return
-        }
-        val reg = root.collection(collection).addSnapshotListener { snap, err ->
-            if (err != null) { if (target is SyncTarget.Child) diaryManager.recordChildEvidenceError(target.uid, collection, err); return@addSnapshotListener }
-            val items = snap?.documents?.mapNotNull { mapper(it) } ?: emptyList()
-            onUpdate(items)
-            if (target is SyncTarget.Child) diaryManager.clearChildEvidenceError(target.uid, collection)
-        }
-        synchronized(listenerLock) {
-            when (target) {
-                SyncTarget.Self -> ownRemoteListeners[key] = reg
-                is SyncTarget.Child -> childListeners[key] = reg
-                is SyncTarget.Dependent -> dependentListeners[key] = reg
-            }
-        }
+    private fun <T> listenToCollection(target: SyncTarget, collection: String, mapper: (DocumentSnapshot) -> T?, onUpdate: (List<T>) -> Unit) {
+        listenerManager.listenToCollection(
+            db = dbOrThrow(),
+            currentUid = currentUid.value,
+            target = target,
+            collection = collection,
+            mapper = mapper,
+            onError = { err -> if (target is SyncTarget.Child) diaryManager.recordChildEvidenceError(target.uid, collection, err) },
+            onUpdate = onUpdate,
+            onClearError = { if (target is SyncTarget.Child) diaryManager.clearChildEvidenceError(target.uid, collection) }
+        )
     }
 
     private fun listenToRoleChangeRequests(uid: String) {
-        roleChangeRequestsListener?.remove()
-        roleChangeRequestsListener = dbOrThrow().collection("roleChangeRequests").addSnapshotListener { snap, err ->
+        val reg = dbOrThrow().collection("roleChangeRequests").addSnapshotListener { snap, err ->
             if (err != null || snap == null) return@addSnapshotListener
             val childrenIds = linkedChildren.value.map { it.uid }.toSet()
             val requests = snap.documents.filter { it.id in childrenIds }.map { doc ->
@@ -415,12 +386,12 @@ class SyncService(
             requests.forEach { if (it.uid !in oldIds) showSystemNotification("role_request", it.nickname) }
             relationManager.setRoleChangeRequests(requests)
         }
+        listenerManager.setRoleChangeRequestsListener(reg)
     }
 
     private fun listenToAccountDeletionRequest(childUid: String) {
-        synchronized(listenerLock) { if (accountDeletionListeners.containsKey(childUid)) return }
-        val reg = dbOrThrow().collection("accountDeletionRequests").document(childUid).addSnapshotListener { doc, err ->
-            if (err != null || doc == null) return@addSnapshotListener
+        listenerManager.listenToAccountDeletionRequest(dbOrThrow(), childUid) { doc, err ->
+            if (err != null || doc == null) return@listenToAccountDeletionRequest
             val current = accountDeletionRequests.value.toMutableList()
             val idx = current.indexOfFirst { it.uid == childUid }
             if (doc.exists()) {
@@ -429,12 +400,10 @@ class SyncService(
             } else if (idx >= 0) current.removeAt(idx)
             relationManager.setAccountDeletionRequests(current)
         }
-        synchronized(listenerLock) { accountDeletionListeners[childUid] = reg }
     }
 
     private fun listenToMessages(uid: String) {
-        messagesListener?.remove()
-        messagesListener = dbOrThrow().collection("users").document(uid).collection("messages").addSnapshotListener { snap, err ->
+        val reg = dbOrThrow().collection("users").document(uid).collection("messages").addSnapshotListener { snap, err ->
             if (err != null || snap == null) return@addSnapshotListener
             val messages = snap.documents.map { SystemMessage(it.id, it.getString("type") ?: "unknown", it.data?.filterKeys { k -> k != "type" } ?: emptyMap()) }
             val oldIds = systemMessages.value.map { it.id }.toSet()
@@ -444,6 +413,7 @@ class SyncService(
             } }
             relationManager.setSystemMessages(messages)
         }
+        listenerManager.setMessagesListener(reg)
     }
 
     private fun showSystemNotification(type: String, name: String = "") {
@@ -476,15 +446,7 @@ class SyncService(
 
     private fun resetListeners() {
         profileManager.dispose()
-        pairingCodeListener?.remove(); pairingCodeListener = null
-        synchronized(listenerLock) {
-            childListeners.values.forEach { it.remove() }; childListeners.clear()
-            dependentListeners.values.forEach { it.remove() }; dependentListeners.clear()
-            ownRemoteListeners.values.forEach { it.remove() }; ownRemoteListeners.clear()
-            accountDeletionListeners.values.forEach { it.remove() }; accountDeletionListeners.clear()
-        }
-        roleChangeRequestsListener?.remove(); roleChangeRequestsListener = null
-        messagesListener?.remove(); messagesListener = null
+        listenerManager.resetAll()
     }
 
     fun dispose() {
