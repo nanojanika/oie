@@ -19,17 +19,17 @@ data class AnalysisRenderState(
 )
 
 fun AnalysisDataUiState.toRenderState(): AnalysisRenderState = AnalysisRenderState(
-    measurements = this.measurements,
-    selectedIndicatorIds = this.selectedIndicatorIds,
+    measurements = this.measurements.toList(),
+    selectedIndicatorIds = this.selectedIndicatorIds.toSet(),
     startDate = this.startDate,
     endDate = this.endDate,
     viewMode = this.viewMode,
     showSymptoms = this.showSymptoms,
     showMedications = this.showMedications,
     showSumSeries = this.showSumSeries,
-    symptomMarkedDates = this.symptomMarkedDates,
-    symptomSeverityByDate = this.symptomSeverityByDate,
-    medicationPeriods = this.medicationPeriods,
-    symptomIdsByDate = this.symptomIdsByDate,
+    symptomMarkedDates = this.symptomMarkedDates.toSet(),
+    symptomSeverityByDate = this.symptomSeverityByDate.toMap(),
+    medicationPeriods = this.medicationPeriods.toList(),
+    symptomIdsByDate = this.symptomIdsByDate.mapValues { (_, v) -> v.toList() },
     selectedStation = this.selectedStation
 )
