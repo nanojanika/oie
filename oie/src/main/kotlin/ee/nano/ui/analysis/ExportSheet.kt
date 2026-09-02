@@ -1,6 +1,5 @@
 package ee.nano.ui.analysis
 
-import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,7 +11,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +20,7 @@ import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.common.rememberIsLandscape
 
 const val EXPORT_SELF_KEY = "self"
 
@@ -45,7 +44,7 @@ fun ExportSetupSheet(
 ) {
     val lang = LocalAppLanguage.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isLandscape = rememberIsLandscape()
     var showAdvanced by remember { mutableStateOf(false) }
     val fileName = ExportCsvUseCase.suggestFileName(
         DateRange.of(uiState.startDate, uiState.endDate),

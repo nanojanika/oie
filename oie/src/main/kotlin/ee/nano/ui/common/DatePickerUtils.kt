@@ -46,18 +46,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ee.nano.util.DateUtils
 import java.util.Calendar
 import java.util.Locale
 
-private val ESTONIAN_MONTHS_FULL = listOf(
-    "jaanuar", "veebruar", "märts", "aprill", "mai", "juuni",
-    "juuli", "august", "september", "oktoober", "november", "detsember"
-)
-
-private val ENGLISH_MONTHS_FULL = listOf(
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"
-)
+private val ESTONIAN_MONTHS_FULL = DateUtils.ESTONIAN_MONTHS_FULL
+private val ENGLISH_MONTHS_FULL = DateUtils.ENGLISH_MONTHS_FULL
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,8 +63,8 @@ fun DateInputDialog(
     onConfirm:  (String) -> Unit,
     onDismiss:  () -> Unit
 ) {
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val minSelectableMillis = remember(minSelectableIso) { minSelectableIso?.let(::isoToUtcMillis) }
+    val isLandscape = rememberIsLandscape()
+    val minSelectableMillis = remember(minSelectableIso) { minSelectableIso?.let { DateUtils.isoToUtcMillis(it) } }
     val minSelectableYear = remember(minSelectableIso) { minSelectableIso?.take(4)?.toIntOrNull() }
     val selectableDates = remember(minSelectableMillis, minSelectableYear) {
         object : SelectableDates {
@@ -159,7 +153,7 @@ fun DateInputDialog(
     ) {
         DatePickerState(
             locale                    = pickerLocale,
-            initialSelectedDateMillis = coerceToSelectableDate(isoToUtcMillis(initialIso)),
+            initialSelectedDateMillis = coerceToSelectableDate(DateUtils.isoToUtcMillis(initialIso)),
             initialDisplayMode        = if (isLandscape) DisplayMode.Input else DisplayMode.Picker,
             selectableDates           = selectableDates
         )
@@ -179,7 +173,7 @@ fun DateInputDialog(
                     onClick = {
                         datePickerState.selectedDateMillis?.let { millis ->
                             if (minSelectableMillis == null || millis >= minSelectableMillis) {
-                                onConfirm(utcMillisToIso(millis))
+                                onConfirm(DateUtils.utcMillisToIso(millis))
                             }
                         }
                         onDismiss()
@@ -226,42 +220,14 @@ fun DateInputDialog(
     }
 }
 
-fun isoToShortDisplay(iso: String): String {
-    val parts = iso.split("-")
-    return if (parts.size == 3) "${parts[2]}.${parts[1]}" else iso
-}
+fun isoToShortDisplay(iso: String): String = DateUtils.isoToShortDisplay(iso)
 
-fun isoToUtcMillis(iso: String): Long? {
-    val parts = iso.split("-")
-    if (parts.size != 3) return null
-    val year  = parts[0].toIntOrNull() ?: return null
-    val month = parts[1].toIntOrNull() ?: return null
-    val day   = parts[2].toIntOrNull() ?: return null
-    return Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
-        set(year, month - 1, day, 0, 0, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-}
+fun isoToUtcMillis(iso: String): Long? = DateUtils.isoToUtcMillis(iso)
 
-fun utcMillisToIso(millis: Long): String {
-    val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
-    cal.timeInMillis = millis
-    return "%04d-%02d-%02d".format(
-        cal.get(Calendar.YEAR),
-        cal.get(Calendar.MONTH) + 1,
-        cal.get(Calendar.DAY_OF_MONTH)
-    )
-}
+fun utcMillisToIso(millis: Long): String = DateUtils.utcMillisToIso(millis)
 
-private val ESTONIAN_MONTHS_SHORT = listOf(
-    "jaan", "veeb", "mär", "apr", "mai", "juun",
-    "juul", "aug", "sept", "okt", "nov", "dets"
-)
-
-private val ENGLISH_MONTHS_SHORT = listOf(
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-)
+private val ESTONIAN_MONTHS_SHORT = DateUtils.ESTONIAN_MONTHS_SHORT
+private val ENGLISH_MONTHS_SHORT = DateUtils.ENGLISH_MONTHS_SHORT
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
