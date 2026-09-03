@@ -14,6 +14,7 @@ import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationReminderTime
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
@@ -45,7 +46,7 @@ fun DocumentSnapshot.toMedicationEntry(): MedicationEntry? {
     val createdAt           = getSafeTimestamp("createdAt")
     val reminderEnabled     = getBoolean("reminderEnabled") ?: false
     val reminderIntervalDays = getLong("reminderIntervalDays")?.toInt() ?: 1
-    val reminderTime        = getString("reminderTime") ?: "08:00"
+    val reminderTime        = MedicationReminderTime.normalize(getString("reminderTime"))
     val targetUid           = getString("targetUid")
     val reminderTypeStr     = getString("reminderType") ?: ReminderType.DAYS.name
     val reminderType        = runCatching { ReminderType.valueOf(reminderTypeStr) }.getOrDefault(ReminderType.DAYS)

@@ -32,7 +32,7 @@ data class MedicationEntry(
     @ColumnInfo(name = "created_at")            val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "reminder_enabled")       val reminderEnabled: Boolean = false,
     @ColumnInfo(name = "reminder_interval_days") val reminderIntervalDays: Int = 1,
-    @ColumnInfo(name = "reminder_time")          val reminderTime: String = "08:00",
+    @ColumnInfo(name = "reminder_time")          val reminderTime: String = MedicationReminderTime.DEFAULT,
     @ColumnInfo(name = "target_uid")             val targetUid: String? = null,
     @ColumnInfo(name = "reminder_type")          val reminderType: ReminderType = ReminderType.DAYS,
     @ColumnInfo(name = "reminder_weekdays")      val reminderWeekdays: String = "",

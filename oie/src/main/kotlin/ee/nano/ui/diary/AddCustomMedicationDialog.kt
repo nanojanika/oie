@@ -3,7 +3,10 @@ package ee.nano.ui.diary
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.MedicationCategory
@@ -18,9 +21,19 @@ fun AddCustomMedicationDialog(
     onDismiss: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    var name     by remember { mutableStateOf("") }
-    var dosage   by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(MedicationCategory.ANTIHISTAMINE) }
+    var name     by rememberSaveable { mutableStateOf("") }
+    var dosage   by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable(
+        saver = Saver(
+            save = { state: MutableState<MedicationCategory> -> state.value.name },
+            restore = { name: String ->
+                mutableStateOf(
+                    runCatching { MedicationCategory.valueOf(name) }
+                        .getOrDefault(MedicationCategory.ANTIHISTAMINE)
+                )
+            }
+        )
+    ) { mutableStateOf(MedicationCategory.ANTIHISTAMINE) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -31,14 +44,14 @@ fun AddCustomMedicationDialog(
                     value         = name,
                     onValueChange = { name = it },
                     label         = { Text(AppStrings.get("med.custom.name_label", lang)) },
-                    modifier      = Modifier.fillMaxWidth(),
+                    modifier      = Modifier.fillMaxWidth().testTag("custom-medication-name"),
                     singleLine    = true
                 )
                 OutlinedTextField(
                     value         = dosage,
                     onValueChange = { dosage = it },
                     label         = { Text(AppStrings.get("med.custom.dosage_label", lang)) },
-                    modifier      = Modifier.fillMaxWidth(),
+                    modifier      = Modifier.fillMaxWidth().testTag("custom-medication-dosage"),
                     singleLine    = true
                 )
                 Text(
@@ -51,6 +64,7 @@ fun AddCustomMedicationDialog(
                         FilterChip(
                             selected = cat == category,
                             onClick  = { category = cat },
+                            modifier = Modifier.testTag("custom-medication-category-${cat.name}"),
                             label    = {
                                 Text(
                                     "${cat.icon} ${cat.label(lang)}",
@@ -80,7 +94,8 @@ fun AddCustomMedicationDialog(
                         )
                     )
                 },
-                enabled = name.isNotBlank()
+                enabled = name.isNotBlank(),
+                modifier = Modifier.testTag("custom-medication-save")
             ) { Text(AppStrings.get("action.add", lang)) }
         },
         dismissButton = {

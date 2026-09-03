@@ -1,6 +1,7 @@
 package ee.nano.ui.diary
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Button
@@ -16,6 +17,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
@@ -25,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -35,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso.pressBack
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
 import ee.nano.util.AppLanguage
 import ee.nano.util.LocalAppLanguage
 import org.junit.Assert.assertEquals
@@ -46,6 +52,89 @@ class DiaryOverlayInteractionTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun customMedicationDraftSurvivesStateRestorationAndSaves() {
+        var saved: MedicationRecord? = null
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
+                MaterialTheme {
+                    AddCustomMedicationDialog(onSave = { saved = it }, onDismiss = {})
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("custom-medication-name").performTextInput("  Rescue spray  ")
+        composeRule.onNodeWithTag("custom-medication-dosage").performTextInput("  two puffs  ")
+        composeRule.onNodeWithTag("custom-medication-category-CORTICOSTEROID").performClick()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithTag("custom-medication-name").assertTextContains("Rescue spray")
+        composeRule.onNodeWithTag("custom-medication-dosage").assertTextContains("two puffs")
+        composeRule.onNodeWithTag("custom-medication-category-CORTICOSTEROID").assertIsSelected()
+        composeRule.onNodeWithTag("custom-medication-save").performClick()
+
+        composeRule.runOnIdle {
+            assertEquals("Rescue spray", saved?.name)
+            assertEquals("two puffs", saved?.dosage)
+            assertEquals(MedicationCategory.CORTICOSTEROID, saved?.category)
+            assertEquals(MedicationCategory.CORTICOSTEROID.icon, saved?.icon)
+        }
+    }
+
+    @Test
+    fun takenLogOverlayScrollsAtLargeTextAndMutatesOnlyCourseIntersection() {
+        val marked = mutableListOf<Pair<Long, String>>()
+        val entry = MedicationEntry(
+            id = 7,
+            medicationId = 70,
+            startDate = "2026-09-10",
+            endDate = "2026-09-12"
+        )
+        val medication = MedicationRecord(id = 70, name = "Course")
+
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalAppLanguage provides AppLanguage.EN,
+                LocalDensity provides Density(density = 1f, fontScale = 2f)
+            ) {
+                MaterialTheme {
+                    Box(Modifier.width(320.dp).height(280.dp)) {
+                        MedicationTakenLogManagementOverlay(
+                            entries = listOf(entry),
+                            medications = listOf(medication),
+                            calendarState = CalendarUiState.Ready(2026, 9, "September 2026", emptyList()),
+                            localEntryIds = setOf(entry.id),
+                            activeTargetUid = null,
+                            selectedChildUid = null,
+                            activeRemoteMedicationTakenLogs = emptyList(),
+                            onMarkTaken = { id, date -> marked += id to date },
+                            onUnmarkTaken = { _, _, _ -> },
+                            onEntryDelete = {},
+                            onDismiss = {},
+                            onDeleteAllLogsInRange = { _, _, _ -> },
+                            onLoadTakenLogsForEntryInRange = { _, _, _ -> emptyList() }
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("medication-log-select-all").performScrollTo().performClick()
+        composeRule.runOnIdle {
+            assertEquals(
+                listOf("2026-09-10", "2026-09-11", "2026-09-12"),
+                marked.map { it.second }
+            )
+            assertTrue(marked.all { it.first == entry.id })
+        }
+
+        composeRule.onNodeWithTag("medication-log-day-2026-09-09").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals(3, marked.size) }
+        composeRule.onNodeWithText("Manage doses").assertIsDisplayed()
+    }
 
     @Test
     fun symptomNoteDraftSurvivesStateRestorationAndSaves() {
