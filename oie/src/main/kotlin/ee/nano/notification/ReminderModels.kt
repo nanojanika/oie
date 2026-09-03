@@ -4,6 +4,7 @@ import android.content.Intent
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationReminderTime
 
 internal sealed interface ReminderValidation {
     data object Unavailable : ReminderValidation
@@ -90,7 +91,9 @@ internal data class ReminderPayload(
                 targetName = intent.getStringExtra(MedicationReminderReceiver.EXTRA_TARGET_NAME),
                 isSnooze = intent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_SNOOZE, false),
                 reminderType = reminderType,
-                reminderTime = intent.getStringExtra(MedicationReminderReceiver.EXTRA_REMINDER_TIME) ?: "08:00",
+                reminderTime = MedicationReminderTime.normalize(
+                    intent.getStringExtra(MedicationReminderReceiver.EXTRA_REMINDER_TIME)
+                ),
                 intervalDays = intent.getIntExtra(MedicationReminderReceiver.EXTRA_INTERVAL_DAYS, 1),
                 weekdays = intent.getStringExtra(MedicationReminderReceiver.EXTRA_WEEKDAYS).orEmpty(),
                 startDate = intent.getStringExtra(MedicationReminderReceiver.EXTRA_START_DATE),

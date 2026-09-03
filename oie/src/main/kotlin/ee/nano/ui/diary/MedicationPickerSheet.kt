@@ -30,6 +30,7 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationReminderTime
 import ee.nano.notification.MedicationReminderReceiver
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.rememberIsLandscape
@@ -165,7 +166,7 @@ fun MedicationPickerSheet(
                                 isPastCourse = isPastCourse(state.isoEnd)
                             ),
                             reminderIntervalDays = state.reminderIntervalDays.value.toIntOrNull()?.coerceAtLeast(1) ?: 1,
-                            reminderTime         = state.reminderTime.value.takeIf { it.matches(Regex("\\d{2}:\\d{2}")) } ?: "08:00",
+                            reminderTime         = MedicationReminderTime.normalize(state.reminderTime.value),
                             reminderType         = state.reminderType.value,
                             reminderWeekdays     = state.reminderWeekdays.value.sorted().joinToString(","),
                             targetUid            = initialEntry?.targetUid,
@@ -531,7 +532,7 @@ private fun ReminderSection(
             modifier      = Modifier.fillMaxWidth(),
             singleLine    = true,
             textStyle     = MaterialTheme.typography.bodySmall,
-            isError       = !state.reminderTime.value.matches(Regex("\\d{2}:\\d{2}"))
+            isError       = !MedicationReminderTime.isValid(state.reminderTime.value)
         )
     }
 

@@ -7,6 +7,7 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationReminderTime
 import ee.nano.util.DateUtils
 
 @Composable
@@ -47,7 +48,9 @@ fun rememberMedicationPickerState(
     val showEndDatePicker = rememberSaveable { mutableStateOf(false) }
 
     val reminderEnabled = rememberSaveable { mutableStateOf(initialEntry?.reminderEnabled ?: false) }
-    val reminderTime = rememberSaveable { mutableStateOf(initialEntry?.reminderTime ?: "08:00") }
+    val reminderTime = rememberSaveable {
+        mutableStateOf(initialEntry?.reminderTime ?: MedicationReminderTime.DEFAULT)
+    }
     val reminderIntervalDays = rememberSaveable { mutableStateOf((initialEntry?.reminderIntervalDays ?: 1).toString()) }
     val reminderType = rememberSaveable(
         saver = Saver(

@@ -3,6 +3,7 @@ package ee.nano.notification
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationReminderTime
 
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -72,9 +73,11 @@ object MedicationReminderScheduler {
     )
 
     internal fun nextValidOccurrence(entry: MedicationEntry, notBeforeMillis: Long): Long? {
-        val timeParts = entry.reminderTime.split(":")
-        val hour = timeParts.getOrNull(0)?.toIntOrNull()?.takeIf { it in 0..23 } ?: 8
-        val minute = timeParts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 0..59 } ?: 0
+        val reminderTime = MedicationReminderTime.parseOrNull(
+            MedicationReminderTime.normalize(entry.reminderTime)
+        ) ?: LocalTime.of(8, 0)
+        val hour = reminderTime.hour
+        val minute = reminderTime.minute
         
         val notBefore = Instant.ofEpochMilli(notBeforeMillis).atZone(ZoneId.systemDefault())
         var candidate = notBefore.withHour(hour).withMinute(minute).withSecond(0).withNano(0)
@@ -161,7 +164,10 @@ object MedicationReminderScheduler {
             putExtra(MedicationReminderReceiver.EXTRA_TARGET_NAME, personName)
             
             putExtra(MedicationReminderReceiver.EXTRA_REMINDER_TYPE, entry.reminderType.name)
-            putExtra(MedicationReminderReceiver.EXTRA_REMINDER_TIME, entry.reminderTime)
+            putExtra(
+                MedicationReminderReceiver.EXTRA_REMINDER_TIME,
+                MedicationReminderTime.normalize(entry.reminderTime)
+            )
             putExtra(MedicationReminderReceiver.EXTRA_INTERVAL_DAYS, entry.reminderIntervalDays)
             putExtra(MedicationReminderReceiver.EXTRA_WEEKDAYS, entry.reminderWeekdays)
             putExtra(MedicationReminderReceiver.EXTRA_MEDICATION_ID, entry.medicationId)
@@ -308,12 +314,12 @@ object MedicationReminderScheduler {
     ) {
         cancelReminder(context, entry.id, entry.targetUid)
         
-        val timeParts = entry.reminderTime.split(":")
-        val hour      = timeParts.getOrNull(0)?.toIntOrNull() ?: 8
-        val minute    = timeParts.getOrNull(1)?.toIntOrNull() ?: 0
+        val reminderTime = MedicationReminderTime.parseOrNull(
+            MedicationReminderTime.normalize(entry.reminderTime)
+        ) ?: LocalTime.of(8, 0)
         
         val todayTrigger = LocalDate.now()
-            .atTime(hour, minute)
+            .atTime(reminderTime)
             .atZone(ZoneId.systemDefault())
             .toInstant()
             .toEpochMilli()
