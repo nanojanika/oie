@@ -1,0 +1,104 @@
+package ee.nano.ui.diary
+
+import ee.nano.domain.model.SymptomMark
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class SymptomCalendarInteractionContractTest {
+
+    private val date = "2026-09-03"
+
+    @Test
+    fun `read only calendar ignores tap and long press`() {
+        assertEquals(
+            SymptomDayTapAction.NONE,
+            tapAction(isReadOnly = true)
+        )
+        assertNull(
+            createSymptomNoteDraft(
+                isReadOnly = true,
+                activeTargetUid = null,
+                date = date,
+                localMarks = emptyList(),
+                remoteOwnMarks = emptyList(),
+                childMarks = emptyList()
+            )
+        )
+    }
+
+    @Test
+    fun `child and remote only taps delegate while local and empty dates toggle locally`() {
+        assertEquals(
+            SymptomDayTapAction.DELEGATE,
+            tapAction(activeTargetUid = "child")
+        )
+        assertEquals(
+            SymptomDayTapAction.DELEGATE,
+            tapAction(remoteOwnSymptomDates = setOf(date))
+        )
+        assertEquals(
+            SymptomDayTapAction.TOGGLE_LOCAL,
+            tapAction(localMarkedDates = setOf(date), remoteOwnSymptomDates = setOf(date))
+        )
+        assertEquals(SymptomDayTapAction.TOGGLE_LOCAL, tapAction())
+    }
+
+    @Test
+    fun `long press uses the active person's note and context`() {
+        val own = SymptomMark(id = 1, date = date, notes = "own")
+        val child = SymptomMark(id = 2, date = date, notes = "child", targetUid = "child")
+
+        assertEquals(
+            SymptomNoteDraft(date, "own", isChildContext = false),
+            createSymptomNoteDraft(
+                isReadOnly = false,
+                activeTargetUid = null,
+                date = date,
+                localMarks = listOf(own),
+                remoteOwnMarks = emptyList(),
+                childMarks = listOf(child)
+            )
+        )
+        assertEquals(
+            SymptomNoteDraft(date, "child", isChildContext = true),
+            createSymptomNoteDraft(
+                isReadOnly = false,
+                activeTargetUid = "child",
+                date = date,
+                localMarks = listOf(own),
+                remoteOwnMarks = emptyList(),
+                childMarks = listOf(child)
+            )
+        )
+    }
+
+    @Test
+    fun `restored dialog date rederives the correct edit identity`() {
+        val local = SymptomMark(id = 1, date = date)
+        val remote = SymptomMark(id = 2, date = date)
+        val child = SymptomMark(id = 3, date = date, targetUid = "child")
+
+        assertEquals(
+            SymptomDialogMarks(local = local, remote = null),
+            resolveSymptomDialogMarks(date, false, listOf(local), listOf(remote), listOf(child))
+        )
+        assertEquals(
+            SymptomDialogMarks(local = null, remote = child),
+            resolveSymptomDialogMarks(date, true, listOf(local), listOf(remote), listOf(child))
+        )
+    }
+
+    private fun tapAction(
+        isReadOnly: Boolean = false,
+        activeTargetUid: String? = null,
+        localMarkedDates: Set<String> = emptySet(),
+        remoteOwnSymptomDates: Set<String> = emptySet()
+    ) = resolveSymptomDayTapAction(
+        isReadOnly = isReadOnly,
+        activeTargetUid = activeTargetUid,
+        date = date,
+        localMarkedDates = localMarkedDates,
+        remoteOwnSymptomDates = remoteOwnSymptomDates
+    )
+}

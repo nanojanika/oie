@@ -1,0 +1,67 @@
+package ee.nano.ui.diary
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import ee.nano.domain.model.SymptomMark
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
+
+@Composable
+fun SymptomMarkNoteDialog(
+    date:               String,
+    text:               String,
+    existingLocalMark:  SymptomMark?,
+    existingRemoteMark: SymptomMark?,
+    isChildContext:     Boolean,
+    onTextChange:       (String) -> Unit,
+    onSave:             (String) -> Unit,
+    onDelete:           () -> Unit,
+    onDismiss:          () -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    val isEditing = existingLocalMark != null || existingRemoteMark != null
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title  = { Text(if (isEditing) AppStrings.get("symmark.edit", lang) else AppStrings.get("calendar.symptom_day", lang)) },
+        text   = {
+            Column(verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_NORMAL)) {
+                Text(
+                    text  = if (isEditing) "${AppStrings.get("symmark.edit", lang)}:" else "${AppStrings.get("entry.notes_placeholder", lang)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT)
+                )
+                OutlinedTextField(
+                    value         = text,
+                    onValueChange = { onTextChange(it.take(SymptomCalendarDefaults.NOTE_MAX_LENGTH)) },
+                    placeholder   = { Text(AppStrings.get("entry.notes_placeholder", lang)) },
+                    singleLine    = false,
+                    maxLines      = SymptomCalendarDefaults.NOTE_MAX_LINES,
+                    modifier      = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(text.trim()) },
+                modifier = Modifier.testTag("symptom-note-save")
+            ) {
+                Text(if (isEditing) AppStrings.get("symmark.edit", lang) else AppStrings.get("symmark.save", lang))
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)) {
+                if (isEditing) {
+                    TextButton(
+                        onClick = onDelete,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    ) { Text(AppStrings.get("symmark.delete", lang)) }
+                }
+                TextButton(onClick = onDismiss) { Text(AppStrings.get("symmark.cancel", lang)) }
+            }
+        }
+    )
+}

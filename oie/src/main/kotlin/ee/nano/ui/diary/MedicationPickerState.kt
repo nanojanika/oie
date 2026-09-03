@@ -1,0 +1,114 @@
+package ee.nano.ui.diary
+
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.ReminderType
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.util.DateUtils
+
+@Composable
+fun rememberMedicationPickerState(
+    medications:  List<MedicationRecord>,
+    initialEntry: MedicationEntry? = null,
+    initialDate:  String?          = null
+): MedicationPickerState {
+    val today = remember { DateUtils.today() }
+
+    val selectedMedicationId = rememberSaveable {
+        mutableStateOf(initialEntry?.medicationId ?: medications.firstOrNull()?.id ?: 0L)
+    }
+    val startDate = rememberSaveable {
+        mutableStateOf(DateUtils.isoToDisplay(initialEntry?.startDate ?: initialDate ?: today))
+    }
+    val endDate = rememberSaveable {
+        mutableStateOf(initialEntry?.endDate?.let { DateUtils.isoToDisplay(it) })
+    }
+    val status = rememberSaveable(
+        saver = Saver(
+            save    = { state: MutableState<MedicationStatus> -> state.value.name },
+            restore = { name: String -> mutableStateOf(MedicationStatus.valueOf(name)) }
+        )
+    ) { mutableStateOf(initialEntry?.status ?: MedicationStatus.ACTIVE) }
+    val dosage = rememberSaveable { mutableStateOf(initialEntry?.notes ?: "") }
+
+    val showCustomMedicationDialog = rememberSaveable { mutableStateOf(false) }
+    val showConfirmDelete = rememberSaveable { mutableStateOf(false) }
+    val isSingleDay = rememberSaveable {
+        mutableStateOf(
+            initialEntry != null &&
+            initialEntry.endDate != null &&
+            initialEntry.startDate == initialEntry.endDate
+        )
+    }
+    val showStartDatePicker = rememberSaveable { mutableStateOf(false) }
+    val showEndDatePicker = rememberSaveable { mutableStateOf(false) }
+
+    val reminderEnabled = rememberSaveable { mutableStateOf(initialEntry?.reminderEnabled ?: false) }
+    val reminderTime = rememberSaveable { mutableStateOf(initialEntry?.reminderTime ?: "08:00") }
+    val reminderIntervalDays = rememberSaveable { mutableStateOf((initialEntry?.reminderIntervalDays ?: 1).toString()) }
+    val reminderType = rememberSaveable(
+        saver = Saver(
+            save    = { state: MutableState<ReminderType> -> state.value.name },
+            restore = { name: String -> mutableStateOf(ReminderType.valueOf(name)) }
+        )
+    ) { mutableStateOf(initialEntry?.reminderType ?: ReminderType.DAYS) }
+    val reminderWeekdays = rememberSaveable(
+        saver = Saver(
+            save    = { state: MutableState<Set<Int>> -> state.value.sorted().joinToString(",") },
+            restore = { s: String ->
+                mutableStateOf(
+                    if (s.isEmpty()) emptySet()
+                    else s.split(",").mapNotNull { it.toIntOrNull() }.toSet()
+                )
+            }
+        )
+    ) {
+        mutableStateOf(
+            initialEntry?.reminderWeekdays
+                ?.split(",")
+                ?.mapNotNull { it.trim().toIntOrNull() }
+                ?.toSet()
+                ?: emptySet()
+        )
+    }
+
+    return remember(
+        selectedMedicationId, startDate, endDate, status, dosage,
+        showCustomMedicationDialog, showConfirmDelete, isSingleDay,
+        showStartDatePicker, showEndDatePicker,
+        reminderEnabled, reminderTime, reminderIntervalDays,
+        reminderType, reminderWeekdays
+    ) {
+        MedicationPickerState(
+            selectedMedicationId, startDate, endDate, status, dosage,
+            showCustomMedicationDialog, showConfirmDelete, isSingleDay,
+            showStartDatePicker, showEndDatePicker,
+            reminderEnabled, reminderTime, reminderIntervalDays,
+            reminderType, reminderWeekdays
+        )
+    }
+}
+
+class MedicationPickerState(
+    val selectedMedicationId: MutableState<Long>,
+    val startDate:            MutableState<String>,
+    val endDate:              MutableState<String?>,
+    val status:               MutableState<MedicationStatus>,
+    val dosage:               MutableState<String>,
+    val showCustomMedicationDialog: MutableState<Boolean>,
+    val showConfirmDelete:          MutableState<Boolean>,
+    val isSingleDay:                MutableState<Boolean>,
+    val showStartDatePicker:        MutableState<Boolean>,
+    val showEndDatePicker:          MutableState<Boolean>,
+    val reminderEnabled:            MutableState<Boolean>,
+    val reminderTime:               MutableState<String>,
+    val reminderIntervalDays:       MutableState<String>,
+    val reminderType:               MutableState<ReminderType>,
+    val reminderWeekdays:           MutableState<Set<Int>>
+) {
+    val isoStart: String get() = DateUtils.displayToIso(startDate.value) ?: ""
+    val isoEnd:   String? get() = if (isSingleDay.value) isoStart else endDate.value?.let { DateUtils.displayToIso(it) }
+}
