@@ -219,7 +219,14 @@ fun OieSectionContent(
             exit    = shrinkVertically() + fadeOut()
         ) { Column {
             SharedContextExpandedControls(
-                syncViewModel = syncViewModel,
+                selectedContext = selectedContext,
+                profile = ownProfile,
+                linkedChildren = linkedChildren,
+                dependents = dependents,
+                onPersonTargetChanged = { syncViewModel.selectExclusivePerson(it) },
+                onDateRangePresetChanged = { syncViewModel.setDateRangePreset(it) },
+                onSharedDateRangeChanged = { s, e, u -> syncViewModel.setSharedDateRange(s, e, u) },
+                onSelectedStationChanged = { syncViewModel.setSelectedStation(it) },
                 isLandscape = isLandscape,
                 showPlace = true
             )

@@ -1,5 +1,49 @@
 package ee.nano.ui.diary
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.SymptomMark
 import ee.nano.ui.common.MonthNavigationHeader
@@ -13,77 +57,19 @@ import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 
-import android.content.res.Configuration
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SymptomMarkCalendar(
-    viewModel:              CalendarViewModel,
-    targetUid:              String?              = null,
-    childMarkedDates:       Set<String>          = emptySet(),
-    showOwnData:            Boolean              = true,
-    extraOwnMarkedDates:    Set<String>          = emptySet(),
-    remoteOwnSymptomMarks:  List<SymptomMark>   = emptyList(),
-    childSymptomMarks:      List<SymptomMark>   = emptyList(),
-    onChildDayTap:          ((String) -> Unit)?  = null,
-    onRemoteOwnDayTap:      ((String) -> Unit)?  = null,
-    onChildLongPress:       ((String, String) -> Unit)? = null,
-    onRemoteOwnMarkUpdate:  ((SymptomMark) -> Unit)?    = null,
-    isReadOnly:             Boolean              = false,
-    monitoredSymptomLabel:  String?              = null
+    state: CalendarSectionState,
+    actions: CalendarSectionActions,
+    monitoredSymptomLabel:  String? = null
 ) {
-    val lang             = LocalAppLanguage.current
-    val calendarState    by viewModel.calendarState.collectAsState()
-    val localMarkedDates by viewModel.symptomMarkedDates.collectAsState()
-    val localMarks       by viewModel.localSymptomMarks.collectAsState()
+    val lang = LocalAppLanguage.current
 
     val markedDates: Set<String> = when {
-        targetUid != null -> childMarkedDates
-        showOwnData       -> localMarkedDates + extraOwnMarkedDates
-        else              -> emptySet()
+        state.activeTargetUid != null -> state.activeRemoteDiaryDates
+        state.showOwnData            -> state.localMarkedDates + state.remoteOwnSymptomDates
+        else                         -> emptySet()
     }
 
     var noteDialogDate              by remember { mutableStateOf<String?>(null) }
@@ -127,17 +113,17 @@ fun SymptomMarkCalendar(
                     val note = noteDialogText.trim()
                     when {
                         noteDialogIsChildContext -> {
-                            onChildLongPress?.invoke(date, note)
+                            actions.onSymptomDayLongPress(date, note)
                         }
                         noteDialogExistingLocalMark != null -> {
-                            viewModel.updateSymptomMarkNote(date, note)
+                            actions.onUpdateSymptomMarkNote(date, note)
                         }
                         noteDialogExistingRemoteMark != null -> {
                             val updated = noteDialogExistingRemoteMark!!.copy(notes = note)
-                            onRemoteOwnMarkUpdate?.invoke(updated)
+                            actions.onUpdateRemoteOwnMark(updated)
                         }
                         else -> {
-                            viewModel.toggleSymptomMark(date, note)
+                            actions.onToggleSymptomMark(date, note)
                         }
                     }
                     resetNoteDialog()
@@ -150,20 +136,18 @@ fun SymptomMarkCalendar(
                             onClick = {
                                 when {
                                     noteDialogIsChildContext -> {
-                                        onChildDayTap?.invoke(date)
+                                        actions.onSymptomDayTap(date)
                                     }
                                     noteDialogExistingLocalMark != null -> {
-                                        viewModel.toggleSymptomMark(date)
+                                        actions.onToggleSymptomMark(date, null)
                                     }
                                     noteDialogExistingRemoteMark != null -> {
-                                        onRemoteOwnDayTap?.invoke(date)
+                                        actions.onSymptomDayTap(date)
                                     }
                                 }
                                 resetNoteDialog()
                             },
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            )
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                         ) { Text(AppStrings.get("symmark.delete", lang)) }
                     }
                     TextButton(onClick = { resetNoteDialog() }) { Text(AppStrings.get("symmark.cancel", lang)) }
@@ -181,49 +165,49 @@ fun SymptomMarkCalendar(
             .padding(if (isLandscape) 8.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        when (val state = calendarState) {
+        when (val calendarState = state.calendarState) {
             is CalendarUiState.Loading -> Box(
                 modifier         = Modifier.fillMaxWidth().height(300.dp),
                 contentAlignment = Alignment.Center
             ) {
-                androidx.compose.material3.CircularProgressIndicator(
-                    color = MaterialTheme.colorScheme.primary
-                )
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
 
             is CalendarUiState.Ready -> {
                 SymptomCalendarGrid(
-                    state            = state,
+                    state            = calendarState,
                     markedDates      = markedDates,
-                    onPrev           = { viewModel.navigateMonth(-1) },
-                    onNext           = { viewModel.navigateMonth(1) },
+                    onPrev           = { actions.onNavigateMonth(-1) },
+                    onNext           = { actions.onNavigateMonth(1) },
                     onDayTap         = { dateStr ->
-                        if (isReadOnly) return@SymptomCalendarGrid
-                        if (targetUid != null && onChildDayTap != null) {
-                            onChildDayTap(dateStr)
+                        if (state.isSymptomTabReadOnly) return@SymptomCalendarGrid
+                        
+                        if (state.activeTargetUid != null) {
+                            actions.onSymptomDayTap(dateStr)
                         } else {
-                            val isLocalMark    = dateStr in localMarkedDates
-                            val isRemoteOnly   = !isLocalMark && dateStr in extraOwnMarkedDates
-                            if (isRemoteOnly && onRemoteOwnDayTap != null) {
-                                onRemoteOwnDayTap(dateStr)
+                            val isLocalMark = dateStr in state.localMarkedDates
+                            val isRemoteOnly = !isLocalMark && dateStr in state.remoteOwnSymptomDates
+                            if (isRemoteOnly) {
+                                actions.onSymptomDayTap(dateStr)
                             } else {
-                                viewModel.toggleSymptomMark(dateStr)
+                                actions.onToggleSymptomMark(dateStr, null)
                             }
                         }
                     },
                     onDayLongPress   = { dateStr ->
-                        if (isReadOnly) return@SymptomCalendarGrid
-                        if (targetUid != null) {
-                            val existingMark = childSymptomMarks.find { it.date == dateStr }
+                        if (state.isSymptomTabReadOnly) return@SymptomCalendarGrid
+                        
+                        if (state.activeTargetUid != null) {
+                            val existingMark = state.activeChildSymptomMarks.find { it.date == dateStr }
                             noteDialogDate               = dateStr
                             noteDialogText               = existingMark?.notes ?: ""
                             noteDialogExistingLocalMark  = null
                             noteDialogExistingRemoteMark = existingMark
                             noteDialogIsChildContext     = true
                         } else {
-                            val localMark  = localMarks.find { it.date == dateStr }
+                            val localMark  = state.localMarks.find { it.date == dateStr }
                             val remoteMark = if (localMark == null)
-                                remoteOwnSymptomMarks.find { it.date == dateStr } else null
+                                state.rawRemoteOwnSymptomMarks.find { it.date == dateStr } else null
                             noteDialogDate               = dateStr
                             noteDialogText               = (localMark ?: remoteMark)?.notes ?: ""
                             noteDialogExistingLocalMark  = localMark
@@ -231,13 +215,13 @@ fun SymptomMarkCalendar(
                             noteDialogIsChildContext     = false
                         }
                     },
-                    onMonthSelected  = { y, m -> viewModel.navigateToMonth(y, m) }
+                    onMonthSelected  = { y, m -> actions.onNavigateToMonth(y, m) }
                 )
 
                 Spacer(Modifier.height(8.dp))
                 SymptomCalendarLegend(monitoredSymptomLabel = monitoredSymptomLabel)
                 Spacer(Modifier.height(4.dp))
-                if (isReadOnly) {
+                if (state.isSymptomTabReadOnly) {
                     Text(
                         text  = AppStrings.get("calendar.monitored_symptom_info", lang),
                         style = MaterialTheme.typography.bodySmall,
@@ -310,6 +294,7 @@ private fun SymptomCalendarGrid(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SymptomDayCell(
     day:          CalendarDay,
@@ -342,7 +327,11 @@ private fun SymptomDayCell(
                     1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)
                 ) else Modifier
             )
-            .clickable(enabled = !day.isPadding, onClick = onTap),
+            .combinedClickable(
+                enabled = !day.isPadding,
+                onClick = onTap,
+                onLongClick = onLongPress
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (!day.isPadding && day.activeMedications.isNotEmpty()) {
@@ -354,12 +343,11 @@ private fun SymptomDayCell(
                 verticalArrangement = Arrangement.Center
             ) {
                 if (isMarked) {
-                    Text(
-                        text       = "✕",
-                        fontSize   = if (isLandscape) 11.sp else 14.sp,
-                        color      = SymptomMarkColor,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = if (isLandscape) 11.sp else 14.sp
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = null,
+                        modifier = Modifier.size(if (isLandscape) 11.dp else 14.dp),
+                        tint = SymptomMarkColor
                     )
                 } else {
                     Text(
@@ -404,13 +392,11 @@ private fun SymptomCalendarLegend(monitoredSymptomLabel: String? = null) {
                         .background(SymptomMarkColor.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text       = "✕",
-                        fontSize   = 10.sp,
-                        lineHeight = 10.sp,
-                        color      = SymptomMarkColor,
-                        fontWeight = FontWeight.Bold,
-                        textAlign  = TextAlign.Center
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = null,
+                        modifier = Modifier.size(10.dp),
+                        tint = SymptomMarkColor
                     )
                 }
                 Text(
@@ -420,7 +406,7 @@ private fun SymptomCalendarLegend(monitoredSymptomLabel: String? = null) {
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
                     maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Row(

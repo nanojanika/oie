@@ -89,19 +89,23 @@ fun CorrelationSectionContent(
         val remoteOwnDiaryEntries  by syncViewModel.remoteOwnDiaryEntries.collectAsState()
         val remoteOwnDiaryDetails  by syncViewModel.remoteOwnDiaryDetails.collectAsState()
         val childrenDiaryDetails   by syncViewModel.childrenDiaryDetails.collectAsState()
+        val dependentDiaryDetails  by syncViewModel.dependentDiaryDetails.collectAsState()
 
         val childMarks       = selectedChildUids.flatMap { uid -> childrenSymptomMarks[uid] ?: emptyList() }
         val childDataEntries = selectedChildUids.flatMap { uid -> childrenDiaryEntries[uid] ?: emptyList() }
-        val childAllergensByDate = selectedChildUids
+        val selectedDiaryDetails = selectedChildUids
             .flatMap { uid -> childrenDiaryDetails[uid] ?: emptyList() }
+            .plus(selectedDependentIds.flatMap { id -> dependentDiaryDetails[id] ?: emptyList() })
+        val dependentDataEntries = selectedDependentIds
+            .flatMap { id -> dependentDiaryDetails[id].orEmpty().map { it.entry } }
+        val externalAllergensByDate = selectedDiaryDetails
             .flatMap { detail ->
                 detail.allergens.map { allergen ->
                     detail.entry.date to AllergenEvent(allergen.name, allergen.severity, allergen.category)
                 }
             }
             .groupBy({ it.first }, { it.second })
-        val childSymptomsByDate = selectedChildUids
-            .flatMap { uid -> childrenDiaryDetails[uid] ?: emptyList() }
+        val externalSymptomsByDate = selectedDiaryDetails
             .flatMap { detail ->
                 detail.symptoms.map { symptom ->
                     detail.entry.date to symptom.symptomId
@@ -112,10 +116,10 @@ fun CorrelationSectionContent(
         val depMarks         = selectedDependentIds.flatMap { id -> dependentSymptomMarks[id] ?: emptyList() }
         val allExternalMarks = childMarks + depMarks
 
-        val effectiveChildDataEntries = if (hasLinkedParents || isGuestSession)
-            childDataEntries + remoteOwnDiaryEntries
+        val effectiveExternalDataEntries = if (hasLinkedParents || isGuestSession)
+            childDataEntries + dependentDataEntries + remoteOwnDiaryEntries
         else
-            childDataEntries
+            childDataEntries + dependentDataEntries
         val ownRemoteAllergensByDate = if (hasLinkedParents || isGuestSession) {
             remoteOwnDiaryDetails
                 .flatMap { detail ->
@@ -139,8 +143,8 @@ fun CorrelationSectionContent(
             emptyMap()
         }
 
-        dataViewModel?.setExternalSymptomData(allExternalMarks, effectiveChildDataEntries, childAllergensByDate, childSymptomsByDate)
-        correlationViewModel?.setExternalSymptomData(allExternalMarks, effectiveChildDataEntries, childAllergensByDate, childSymptomsByDate)
+        dataViewModel?.setExternalSymptomData(allExternalMarks, effectiveExternalDataEntries, externalAllergensByDate, externalSymptomsByDate)
+        correlationViewModel?.setExternalSymptomData(allExternalMarks, effectiveExternalDataEntries, externalAllergensByDate, externalSymptomsByDate)
         dataViewModel?.setShowOwnData(showOwnData)
         correlationViewModel?.setShowOwnData(showOwnData)
 
@@ -258,8 +262,20 @@ fun CorrelationSectionContent(
             exit    = shrinkVertically() + fadeOut()
         ) {
             if (syncViewModel != null) {
+                val selectedContext by syncViewModel.selectedContext.collectAsState()
+                val profile by syncViewModel.activeProfile.collectAsState()
+                val linkedChildren by syncViewModel.linkedChildren.collectAsState()
+                val dependents by syncViewModel.dependents.collectAsState()
+
                 SharedContextExpandedControls(
-                    syncViewModel = syncViewModel,
+                    selectedContext = selectedContext,
+                    profile = profile,
+                    linkedChildren = linkedChildren,
+                    dependents = dependents,
+                    onPersonTargetChanged = { syncViewModel.selectExclusivePerson(it) },
+                    onDateRangePresetChanged = { syncViewModel.setDateRangePreset(it) },
+                    onSharedDateRangeChanged = { s, e, u -> syncViewModel.setSharedDateRange(s, e, u) },
+                    onSelectedStationChanged = { syncViewModel.setSelectedStation(it) },
                     isLandscape = isLandscape,
                     showPlace = true
                 )

@@ -2,7 +2,7 @@ package ee.nano.ui.diary
 
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
-import ee.nano.sync.SyncViewModel
+import ee.nano.domain.model.UserProfile
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -29,16 +29,18 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChildFilterBar(
-    syncViewModel: SyncViewModel,
-    showOwnChip:   Boolean = false
+    linkedChildren: List<LinkedChild>,
+    selectedUids: Set<String>,
+    dependents: List<DependentPerson>,
+    selectedDepIds: Set<String>,
+    showOwnData: Boolean,
+    profile: UserProfile,
+    onSelectPerson: (String?) -> Unit,
+    showOwnChip: Boolean = false
 ) {
-    val linkedChildren by syncViewModel.linkedChildren.collectAsState()
-    val selectedUids   by syncViewModel.selectedChildUids.collectAsState()
-    val dependents     by syncViewModel.dependents.collectAsState()
-    val selectedDepIds by syncViewModel.selectedDependentIds.collectAsState()
     val lang = LocalAppLanguage.current
 
-    if (linkedChildren.isEmpty() && dependents.isEmpty()) return
+    if (linkedChildren.isEmpty() && dependents.isEmpty() && !showOwnChip) return
 
     Row(
         modifier = Modifier
@@ -48,13 +50,11 @@ fun ChildFilterBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (showOwnChip) {
-            val showOwnData by syncViewModel.showOwnData.collectAsState()
-            val profile     by syncViewModel.activeProfile.collectAsState()
             val ownName = profile.nickname.ifBlank { AppStrings.get("child_filter.own", lang) }
             val ownLabel = "${profile.avatar} $ownName"
             FilterChip(
                 selected = showOwnData,
-                onClick  = { syncViewModel.selectExclusivePerson(null) },
+                onClick  = { onSelectPerson(null) },
                 label    = { Text(ownLabel, style = MaterialTheme.typography.labelMedium) },
                 modifier = Modifier.semantics {
                     contentDescription = personChipContentDescription(ownLabel, showOwnData, "self")
@@ -73,7 +73,7 @@ fun ChildFilterBar(
             ChildChip(
                 child    = child,
                 selected = selected,
-                onClick  = { syncViewModel.selectExclusivePerson(child.uid) }
+                onClick  = { onSelectPerson(child.uid) }
             )
         }
 
@@ -82,7 +82,7 @@ fun ChildFilterBar(
             DependentChip(
                 dependent = dep,
                 selected  = selected,
-                onClick   = { syncViewModel.selectExclusivePerson(dep.id) }
+                onClick   = { onSelectPerson(dep.id) }
             )
         }
     }

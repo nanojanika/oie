@@ -20,10 +20,13 @@ class HealthEventSourceTest {
     }
 
     @Test
-    fun `linked child and remote own diary details feed allergen events`() {
+    fun `linked child dependent and remote own diary details feed allergen events`() {
         val section = sourceFile("src/main/kotlin/ee/nano/ui/analysis/CorrelationSectionContent.kt").readText()
 
         assertTrue(section.contains("childrenDiaryDetails"))
+        assertTrue(section.contains("dependentDiaryDetails"))
+        assertTrue(section.contains("selectedDependentIds.flatMap"))
+        assertTrue(section.contains("dependentDataEntries"))
         assertTrue(section.contains("remoteOwnDiaryDetails"))
         assertTrue(section.contains("AllergenEvent(allergen.name, allergen.severity, allergen.category)"))
         assertTrue(section.contains("dataViewModel?.setExternalSymptomData("))

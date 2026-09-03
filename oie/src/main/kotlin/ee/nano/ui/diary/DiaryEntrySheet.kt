@@ -4,8 +4,11 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomRecord
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -50,7 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,12 +66,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import ee.nano.domain.model.CustomIcon
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DiaryEntrySheet(
-    viewModel: CalendarViewModel,
     initialData: DiaryInitialData,
+    allSymptoms: List<SymptomRecord>,
+    customIcons: List<CustomIcon>,
+    onSave: (DiaryEntry, List<DiarySymptom>, List<AllergenEntry>) -> Unit,
+    onDelete: (Long) -> Unit,
+    onQuickMarkInserted: (QuickMark) -> Unit,
+    onQuickMarkDeleted: (Long) -> Unit,
+    onAddCustomSymptom: (String, String) -> Unit,
+    onAddCustomIcon: (String) -> Unit,
+    onUpdateSymptomRecord: (SymptomRecord) -> Unit,
+    onDeleteSymptomRecord: (SymptomRecord) -> Unit,
     onDismiss: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -81,16 +94,22 @@ fun DiaryEntrySheet(
     var quickMarks      by remember { mutableStateOf(initialData.quickMarks) }
     var showMarkPicker  by remember { mutableStateOf(false) }
 
-    val allSymptoms by viewModel.allSymptoms.collectAsState()
-
-    val latestData by viewModel.selectedDay.collectAsState()
-    latestData?.let { if (it.dateStr == initialData.dateStr) quickMarks = it.quickMarks }
+    LaunchedEffect(initialData.quickMarks) {
+        quickMarks = initialData.quickMarks
+    }
 
     if (showMarkPicker) {
         QuickMarkPicker(
-            viewModel = viewModel,
-            onPick    = { icon, slot, h ->
-                viewModel.insertQuickMark(initialData.dateStr, slot, h, icon)
+            customIcons = customIcons,
+            onAddCustomIcon = onAddCustomIcon,
+            onPick = { icon, slot, h ->
+                onQuickMarkInserted(QuickMark(
+                    id = System.currentTimeMillis(),
+                    date = initialData.dateStr,
+                    timeSlot = slot,
+                    hour = h,
+                    icon = icon
+                ))
                 showMarkPicker = false
             },
             onDismiss = { showMarkPicker = false }
@@ -196,13 +215,13 @@ fun DiaryEntrySheet(
                                     selectedSymptoms + (sid to sev)
                             },
                             onAddCustom = { name, icon ->
-                                viewModel.addCustomSymptom(name, icon)
+                                onAddCustomSymptom(name, icon)
                             },
                             onEditCustom = { record ->
-                                viewModel.updateSymptomRecord(record)
+                                onUpdateSymptomRecord(record)
                             },
                             onDeleteCustom = { record ->
-                                viewModel.deleteSymptomRecord(record)
+                                onDeleteSymptomRecord(record)
                             }
                         )
                     }
@@ -216,7 +235,7 @@ fun DiaryEntrySheet(
                     QuickMarksSection(
                         marks          = quickMarks,
                         onDelete       = { mark ->
-                            viewModel.deleteQuickMark(mark)
+                            onQuickMarkDeleted(mark.id)
                             quickMarks = quickMarks.filter { it.id != mark.id }
                         },
                         onAddRequested = { showMarkPicker = true }
@@ -251,7 +270,7 @@ fun DiaryEntrySheet(
                     ) {
                         if (initialData.existingEntry != null) {
                             OutlinedButton(
-                                onClick = { viewModel.deleteEntry(initialData.existingEntry) },
+                                onClick = { onDelete(initialData.existingEntry.id) },
                                 colors  = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.error
                                 )
@@ -268,16 +287,16 @@ fun DiaryEntrySheet(
                         Spacer(Modifier.weight(1f))
                         Button(
                             onClick = {
-                                viewModel.saveEntry(
-                                    dateStr         = initialData.dateStr,
-                                    existingEntry   = initialData.existingEntry,
-                                    timeSlot        = timeSlot,
-                                    hour            = hour,
+                                val entry = DiaryEntry(
+                                    id = initialData.existingEntry?.id ?: System.currentTimeMillis(),
+                                    date = initialData.dateStr,
+                                    timeSlot = timeSlot,
+                                    hour = hour,
                                     overallSeverity = overallSeverity.toInt(),
-                                    notes           = notes,
-                                    selectedSymptoms = selectedSymptoms,
-                                    allergens       = initialData.initialAllergens
+                                    notes = notes,
+                                    createdAt = initialData.existingEntry?.createdAt ?: System.currentTimeMillis()
                                 )
+                                onSave(entry, selectedSymptoms.map { (sid, sev) -> DiarySymptom(0, sid, sev) }, initialData.initialAllergens)
                             }
                         ) { Text(AppStrings.get("entry.save", lang)) }
                     }

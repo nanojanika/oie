@@ -63,6 +63,8 @@ class SyncService(
     val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>> = diaryManager.remoteOwnDiaryDetails
     val dependents: StateFlow<List<DependentPerson>> = profileManager.dependents
     val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = diaryManager.dependentSymptomMarks
+    val dependentQuickMarks: StateFlow<Map<String, List<QuickMark>>> = diaryManager.dependentQuickMarks
+    val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = diaryManager.dependentDiaryDetails
     val dependentMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = medicationManager.dependentMedicationEntries
     val dependentMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = medicationManager.dependentMedicationRecords
     val dependentMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = medicationManager.dependentMedicationTakenLogs
@@ -173,8 +175,16 @@ class SyncService(
         listenerManager.removeOwnRemoteDataListeners()
     }
 
-    fun uploadQuickMark(uid: String, mark: QuickMark) = diaryManager.uploadQuickMark(dbOrThrow(), uid, mark)
-    fun deleteQuickMarkRemote(uid: String, markId: Long) = diaryManager.deleteQuickMarkRemote(dbOrThrow(), uid, markId)
+    fun uploadQuickMark(uid: String, mark: QuickMark) {
+        val current = currentUid.value ?: return
+        val isDep = dependents.value.any { it.id == uid }
+        diaryManager.uploadQuickMark(dbOrThrow(), current, uid, mark, isDep)
+    }
+    fun deleteQuickMarkRemote(uid: String, markId: Long) {
+        val current = currentUid.value ?: return
+        val isDep = dependents.value.any { it.id == uid }
+        diaryManager.deleteQuickMarkRemote(dbOrThrow(), current, uid, markId, isDep)
+    }
     fun uploadSymptomMark(uid: String, mark: SymptomMark) = diaryManager.uploadSymptomMark(dbOrThrow(), uid, mark)
     fun deleteSymptomMarkRemote(uid: String, markId: Long) = diaryManager.deleteSymptomMarkRemote(dbOrThrow(), uid, markId)
     fun uploadMedicationRecord(uid: String, record: MedicationRecord) = medicationManager.uploadMedicationRecord(dbOrThrow(), uid, record)
@@ -207,12 +217,19 @@ class SyncService(
         medicationManager.deleteMedicationTakenLogRemote(dbOrThrow(), current, uid, logId, isDep)
     }
     fun uploadDiaryEntry(uid: String, entry: DiaryEntry) =
-        diaryManager.uploadDiaryEntryFull(dbOrThrow(), uid, entry, emptyList(), emptyList(), emptyList())
+        uploadDiaryEntryFull(uid, entry, emptyList(), emptyList(), emptyList())
 
-    fun uploadDiaryEntryFull(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) =
-        diaryManager.uploadDiaryEntryFull(dbOrThrow(), uid, entry, s, a, sr)
+    fun uploadDiaryEntryFull(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) {
+        val current = currentUid.value ?: return
+        val isDep = dependents.value.any { it.id == uid }
+        diaryManager.uploadDiaryEntryFull(dbOrThrow(), current, uid, entry, s, a, sr, isDep)
+    }
 
-    fun deleteDiaryEntryRemote(uid: String, entryId: Long) = diaryManager.deleteDiaryEntryRemote(dbOrThrow(), uid, entryId)
+    fun deleteDiaryEntryRemote(uid: String, entryId: Long) {
+        val current = currentUid.value ?: return
+        val isDep = dependents.value.any { it.id == uid }
+        diaryManager.deleteDiaryEntryRemote(dbOrThrow(), current, uid, entryId, isDep)
+    }
 
     suspend fun loadProfileFromFirestore(uid: String): UserProfile? =
         profileManager.loadProfileFromFirestore(dbOrThrow(), uid)
@@ -350,6 +367,8 @@ class SyncService(
         listenToCollection(target, "medicationEntries", { it.toMedicationEntry() }) { medicationManager.setDependentMedicationEntries(dependentId, it) }
         listenToCollection(target, "medicationRecords", { it.toMedicationRecord() }) { medicationManager.setDependentMedicationRecords(dependentId, it) }
         listenToCollection(target, "medicationTakenLogs", { it.toMedicationTakenLog() }) { medicationManager.setDependentMedicationTakenLogs(dependentId, it) }
+        listenToCollection(target, "quickMarks", { it.toQuickMark() }) { diaryManager.setDependentQuickMarks(dependentId, it) }
+        listenToCollection(target, "diaryEntries", { it.toDiaryEntryWithDetails() }) { diaryManager.setDependentDiaryDetails(dependentId, it) }
     }
 
     private fun listenToOwnRemoteData(ownUid: String) {
