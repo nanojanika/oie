@@ -10,6 +10,53 @@ class SymptomCalendarInteractionContractTest {
     private val date = "2026-09-03"
 
     @Test
+    fun `selected person uses symptom marks and ignores diary dates`() {
+        val symptomOnlyDate = "2026-09-03"
+        val unrelatedDiaryDate = "2026-09-04"
+
+        val markedDates = resolveSymptomMarkedDates(
+            activeTargetUid = "child",
+            showOwnData = false,
+            activeChildSymptomMarks = listOf(
+                SymptomMark(id = 1, date = symptomOnlyDate, targetUid = "child")
+            ),
+            localMarkedDates = emptySet(),
+            remoteOwnSymptomDates = emptySet()
+        )
+
+        assertEquals(setOf(symptomOnlyDate), markedDates)
+        assertEquals(false, unrelatedDiaryDate in markedDates)
+    }
+
+    @Test
+    fun `own person receives deduplicated local and remote mark union`() {
+        assertEquals(
+            setOf("2026-09-01", "2026-09-02", "2026-09-03"),
+            resolveSymptomMarkedDates(
+                activeTargetUid = null,
+                showOwnData = true,
+                activeChildSymptomMarks = emptyList(),
+                localMarkedDates = setOf("2026-09-01", "2026-09-02"),
+                remoteOwnSymptomDates = setOf("2026-09-02", "2026-09-03")
+            )
+        )
+    }
+
+    @Test
+    fun `hidden own data has no marked dates`() {
+        assertEquals(
+            emptySet<String>(),
+            resolveSymptomMarkedDates(
+                activeTargetUid = null,
+                showOwnData = false,
+                activeChildSymptomMarks = emptyList(),
+                localMarkedDates = setOf(date),
+                remoteOwnSymptomDates = setOf(date)
+            )
+        )
+    }
+
+    @Test
     fun `read only calendar ignores tap and long press`() {
         assertEquals(
             SymptomDayTapAction.NONE,
