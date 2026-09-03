@@ -84,16 +84,9 @@ import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import java.util.Calendar
+import java.time.LocalDate
 
-private fun todayIso(): String {
-    val c = Calendar.getInstance()
-    return "%04d-%02d-%02d".format(
-        c.get(Calendar.YEAR),
-        c.get(Calendar.MONTH) + 1,
-        c.get(Calendar.DAY_OF_MONTH)
-    )
-}
+private fun todayIso(): String = LocalDate.now().toString()
 
 internal fun reminderEnabledForSave(
     requested: Boolean,

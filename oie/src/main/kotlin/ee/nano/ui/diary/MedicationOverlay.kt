@@ -32,6 +32,8 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
+import java.time.LocalDate
+import java.time.YearMonth
 
 @Composable
 fun MedicationCalendarGrid(
@@ -734,31 +736,25 @@ fun MedicationTakenLogManagementOverlay(
     }
 
     val initYear  = if (calendarState is CalendarUiState.Ready) calendarState.year
-                    else java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+                    else LocalDate.now().year
     val initMonth = if (calendarState is CalendarUiState.Ready) calendarState.month
-                    else java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1
+                    else LocalDate.now().monthValue
     var overlayYear  by rememberSaveable { mutableStateOf(initYear) }
     var overlayMonth by rememberSaveable { mutableStateOf(initMonth) }
 
     val overlayMonthStr = overlayMonth.toString().padStart(2, '0')
-    val lastDayOfMonth  = java.util.Calendar.getInstance()
-        .apply { set(overlayYear, overlayMonth - 1, 1) }
-        .getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+    val lastDayOfMonth  = YearMonth.of(overlayYear, overlayMonth).lengthOfMonth()
     val monthStart = "$overlayYear-$overlayMonthStr-01"
     val monthEnd   = "$overlayYear-$overlayMonthStr-${lastDayOfMonth.toString().padStart(2, '0')}"
 
     val monthLabel = DateUtils.formatMonthLabel(overlayYear, overlayMonth, lang)
 
-    val todayStr = java.util.Calendar.getInstance().let { c ->
-        "${c.get(java.util.Calendar.YEAR)}-" +
-        "${(c.get(java.util.Calendar.MONTH) + 1).toString().padStart(2, '0')}-" +
-        "${c.get(java.util.Calendar.DAY_OF_MONTH).toString().padStart(2, '0')}"
-    }
+    val todayStr = LocalDate.now().toString()
     val overlayDays = remember(overlayYear, overlayMonth) {
-        val cal = java.util.Calendar.getInstance().apply { set(overlayYear, overlayMonth - 1, 1) }
-        val firstDow    = cal.get(java.util.Calendar.DAY_OF_WEEK)
-        val startOffset = (firstDow + 5) % 7
-        val daysInMonth = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+        val firstOfMonth = LocalDate.of(overlayYear, overlayMonth, 1)
+        val firstDow = firstOfMonth.dayOfWeek.value
+        val startOffset = (firstDow - 1) % 7
+        val daysInMonth = firstOfMonth.lengthOfMonth()
         val cells = mutableListOf<CalendarDay>()
         repeat(startOffset) { cells += CalendarDay(isPadding = true) }
         for (day in 1..daysInMonth) {

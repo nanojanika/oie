@@ -13,8 +13,15 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.util.Calendar
-import java.util.TimeZone
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 object MedicationReminderScheduler {
 
@@ -68,27 +75,26 @@ object MedicationReminderScheduler {
         val timeParts = entry.reminderTime.split(":")
         val hour = timeParts.getOrNull(0)?.toIntOrNull()?.takeIf { it in 0..23 } ?: 8
         val minute = timeParts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 0..59 } ?: 0
-        val candidate = Calendar.getInstance().apply {
-            timeInMillis = notBeforeMillis
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            if (timeInMillis < notBeforeMillis) add(Calendar.DAY_OF_YEAR, 1)
+        
+        val notBefore = Instant.ofEpochMilli(notBeforeMillis).atZone(ZoneId.systemDefault())
+        var candidate = notBefore.withHour(hour).withMinute(minute).withSecond(0).withNano(0)
+        
+        if (candidate.toInstant().toEpochMilli() < notBeforeMillis) {
+            candidate = candidate.plusDays(1)
         }
 
         while (true) {
-            val date = candidate.toIsoDate()
+            val date = candidate.toLocalDate().toString()
             if (entry.endDate != null && date > entry.endDate) return null
-            if (isValidOccurrenceDate(entry, date, candidate)) return candidate.timeInMillis
-            candidate.add(Calendar.DAY_OF_YEAR, 1)
+            if (isValidOccurrenceDate(entry, date, candidate)) return candidate.toInstant().toEpochMilli()
+            candidate = candidate.plusDays(1)
         }
     }
 
     internal fun isValidOccurrenceDate(
         entry: MedicationEntry,
         dateIso: String,
-        calendar: Calendar = calendarForDate(dateIso)
+        dateTime: ZonedDateTime = LocalDate.parse(dateIso).atStartOfDay(ZoneId.systemDefault())
     ): Boolean {
         if (entry.startDate.isNotBlank() && dateIso < entry.startDate) return false
         if (entry.endDate != null && dateIso > entry.endDate) return false
@@ -96,52 +102,32 @@ object MedicationReminderScheduler {
         val weekdays = entry.reminderWeekdays.split(",")
             .mapNotNull { it.trim().toIntOrNull() }
             .filter { it in 1..7 }
-        val isoDay = calendar.get(Calendar.DAY_OF_WEEK).let {
-            if (it == Calendar.SUNDAY) 7 else it - 1
-        }
+        val isoDay = dateTime.dayOfWeek.value
+        
         return when (entry.reminderType) {
             ReminderType.DAYS -> {
-                val days = calendarDaysBetween(entry.startDate, dateIso)
+                val days = ChronoUnit.DAYS.between(LocalDate.parse(entry.startDate), LocalDate.parse(dateIso))
                 days % entry.reminderIntervalDays.coerceAtLeast(1) == 0L
             }
             ReminderType.WEEKLY -> if (weekdays.isNotEmpty()) {
                 isoDay in weekdays
             } else {
-                val days = calendarDaysBetween(entry.startDate, dateIso)
+                val days = ChronoUnit.DAYS.between(LocalDate.parse(entry.startDate), LocalDate.parse(dateIso))
                 days % 7 == 0L
             }
             ReminderType.WEEKDAYS -> weekdays.isEmpty() || isoDay in weekdays
             ReminderType.MONTHLY -> {
                 val startDay = entry.startDate.split("-").getOrNull(2)?.toIntOrNull() ?: 1
                 val targetDay = entry.reminderIntervalDays.takeIf { it in 1..31 } ?: startDay
-                calendar.get(Calendar.DAY_OF_MONTH) == targetDay
+                dateTime.dayOfMonth == targetDay
             }
-        }
-    }
-
-    private fun calendarForDate(dateIso: String): Calendar {
-        val parts = dateIso.split("-")
-        return Calendar.getInstance().apply {
-            clear()
-            set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt())
         }
     }
 
     private fun calendarDaysBetween(startDate: String, endDate: String): Long {
         if (startDate.isBlank()) return 0L
-        fun utcMidnight(date: String): Long {
-            val parts = date.split("-").map(String::toInt)
-            return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
-                clear()
-                set(parts[0], parts[1] - 1, parts[2])
-            }.timeInMillis
-        }
-        return (utcMidnight(endDate) - utcMidnight(startDate)) / MILLIS_PER_DAY
+        return ChronoUnit.DAYS.between(LocalDate.parse(startDate), LocalDate.parse(endDate))
     }
-
-    private fun Calendar.toIsoDate(): String = "%04d-%02d-%02d".format(
-        get(Calendar.YEAR), get(Calendar.MONTH) + 1, get(Calendar.DAY_OF_MONTH)
-    )
 
     private fun setAlarm(
         context:          Context,
@@ -152,19 +138,17 @@ object MedicationReminderScheduler {
     ) {
         cancelLegacyAlarm(context, entry.id)
 
-        val endDate = entry.endDate
-        if (endDate != null) {
-            val parts = endDate.split("-")
-            if (parts.size == 3) {
-                val endCal = Calendar.getInstance().apply {
-                    set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt(), 23, 59, 59)
-                    set(Calendar.MILLISECOND, 999)
-                }
-                if (triggerAtMillis > endCal.timeInMillis) {
-                    Log.d(TAG, "Not scheduling reminder for entry ${entry.id}: past end date $endDate")
+        val endDateStr = entry.endDate
+        if (endDateStr != null) {
+            try {
+                val endDateTime = LocalDate.parse(endDateStr)
+                    .atTime(LocalTime.MAX)
+                    .atZone(ZoneId.systemDefault())
+                if (triggerAtMillis > endDateTime.toInstant().toEpochMilli()) {
+                    Log.d(TAG, "Not scheduling reminder for entry ${entry.id}: past end date $endDateStr")
                     return
                 }
-            }
+            } catch (_: Exception) {}
         }
 
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -328,12 +312,11 @@ object MedicationReminderScheduler {
         val hour      = timeParts.getOrNull(0)?.toIntOrNull() ?: 8
         val minute    = timeParts.getOrNull(1)?.toIntOrNull() ?: 0
         
-        val todayTrigger = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE,      minute)
-            set(Calendar.SECOND,      0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
+        val todayTrigger = LocalDate.now()
+            .atTime(hour, minute)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
         
         scheduleNextReminder(context, entry, medicationName, todayTrigger, personName)
     }
@@ -368,5 +351,4 @@ object MedicationReminderScheduler {
 
     private const val SCHEDULE_BUFFER_MS = 60_000L
     private const val GRACE_PERIOD_MS = 60 * 60 * 1000L
-    private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
 }

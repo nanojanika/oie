@@ -47,7 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.util.DateUtils
-import java.util.Calendar
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.Locale
 
 private val ESTONIAN_MONTHS_FULL = DateUtils.ESTONIAN_MONTHS_FULL
@@ -88,30 +89,30 @@ fun DateInputDialog(
             object : DatePickerFormatter {
                 override fun formatMonthYear(monthMillis: Long?, locale: Locale): String? {
                     if (monthMillis == null) return null
-                    val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).also { it.timeInMillis = monthMillis }
-                    val mn = ENGLISH_MONTHS_FULL[cal.get(Calendar.MONTH)]
-                    return "$mn ${cal.get(Calendar.YEAR)}"
+                    val date = Instant.ofEpochMilli(monthMillis).atZone(ZoneOffset.UTC)
+                    val mn = ENGLISH_MONTHS_FULL[date.monthValue - 1]
+                    return "$mn ${date.year}"
                 }
                 override fun formatDate(dateMillis: Long?, locale: Locale, forContentDescription: Boolean): String? {
                     if (dateMillis == null) return null
-                    val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).also { it.timeInMillis = dateMillis }
-                    val mn = ENGLISH_MONTHS_FULL[cal.get(Calendar.MONTH)]
-                    return "${mn} ${cal.get(Calendar.DATE)}, ${cal.get(Calendar.YEAR)}"
+                    val date = Instant.ofEpochMilli(dateMillis).atZone(ZoneOffset.UTC)
+                    val mn = ENGLISH_MONTHS_FULL[date.monthValue - 1]
+                    return "${mn} ${date.dayOfMonth}, ${date.year}"
                 }
             }
         } else {
             object : DatePickerFormatter {
                 override fun formatMonthYear(monthMillis: Long?, locale: Locale): String? {
                     if (monthMillis == null) return null
-                    val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).also { it.timeInMillis = monthMillis }
-                    val mn = ESTONIAN_MONTHS_FULL[cal.get(Calendar.MONTH)]
-                    return "$mn ${cal.get(Calendar.YEAR)}"
+                    val date = Instant.ofEpochMilli(monthMillis).atZone(ZoneOffset.UTC)
+                    val mn = ESTONIAN_MONTHS_FULL[date.monthValue - 1]
+                    return "$mn ${date.year}"
                 }
                 override fun formatDate(dateMillis: Long?, locale: Locale, forContentDescription: Boolean): String? {
                     if (dateMillis == null) return null
-                    val cal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).also { it.timeInMillis = dateMillis }
-                    val mn = ESTONIAN_MONTHS_FULL[cal.get(Calendar.MONTH)]
-                    return "${cal.get(Calendar.DATE)}. $mn ${cal.get(Calendar.YEAR)}"
+                    val date = Instant.ofEpochMilli(dateMillis).atZone(ZoneOffset.UTC)
+                    val mn = ESTONIAN_MONTHS_FULL[date.monthValue - 1]
+                    return "${date.dayOfMonth}. $mn ${date.year}"
                 }
             }
         }
