@@ -30,14 +30,19 @@ class SharedContextSourceTest {
     fun `normal person chip surfaces use exclusive person selection`() {
         val childFilter = sourceFile("src/main/kotlin/ee/nano/ui/diary/ChildFilterBar.kt").readText()
         val oie = sourceFile("src/main/kotlin/ee/nano/ui/oie/OieSectionContent.kt").readText()
+        val diary = sourceFile("src/main/kotlin/ee/nano/ui/diary/CalendarSectionContent.kt").readText()
+        val sharedControls = sourceFile("src/main/kotlin/ee/nano/ui/common/SharedContextExpandedControls.kt").readText()
 
-        assertTrue(childFilter.contains("syncViewModel.selectExclusivePerson(null)"))
-        assertTrue(childFilter.contains("syncViewModel.selectExclusivePerson(child.uid)"))
-        assertTrue(childFilter.contains("syncViewModel.selectExclusivePerson(dep.id)"))
+        assertTrue(childFilter.contains("onSelectPerson(null)"))
+        assertTrue(childFilter.contains("onSelectPerson(child.uid)"))
+        assertTrue(childFilter.contains("onSelectPerson(dep.id)"))
+        assertTrue(sharedControls.contains("onSelectPerson = onPersonTargetChanged"))
         assertFalse(childFilter.contains("toggleChildSelection("))
         assertFalse(childFilter.contains("toggleDependentSelection("))
 
         assertTrue(oie.contains("SharedContextExpandedControls("))
+        assertTrue(oie.contains("onPersonTargetChanged = { syncViewModel.selectExclusivePerson(it) }"))
+        assertTrue(diary.contains("syncViewModel?.selectExclusivePerson(targetId)"))
         assertFalse(oie.contains("toggleChildSelection("))
         assertFalse(oie.contains("toggleDependentSelection("))
     }
@@ -67,10 +72,16 @@ class SharedContextSourceTest {
     fun `place and period propagate through shared context`() {
         val analysis = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisDataScreen.kt").readText()
         val forecast = sourceFile("src/main/kotlin/ee/nano/ui/forecast/OieForecastSectionContent.kt").readText()
+        val oie = sourceFile("src/main/kotlin/ee/nano/ui/oie/OieSectionContent.kt").readText()
         val sharedControls = sourceFile("src/main/kotlin/ee/nano/ui/common/SharedContextExpandedControls.kt").readText()
 
-        assertTrue(sharedControls.contains("syncViewModel.setSharedDateRange(start, end, true)"))
-        assertTrue(sharedControls.contains("syncViewModel.setSelectedStation(station)"))
+        assertTrue(sharedControls.contains("onSharedDateRangeChanged("))
+        assertTrue(sharedControls.contains("onSelectedStationChanged("))
+        assertTrue(
+            Regex("onSharedDateRangeChanged\\s*=\\s*\\{\\s*(\\w+),\\s*(\\w+),\\s*(\\w+)\\s*->\\s*syncViewModel\\.setSharedDateRange\\(\\1,\\s*\\2,\\s*\\3\\)\\s*}")
+                .containsMatchIn(oie)
+        )
+        assertTrue(oie.contains("onSelectedStationChanged = { syncViewModel.setSelectedStation(it) }"))
         assertTrue(analysis.contains("LaunchedEffect(selectedContext?.dateRange)"))
         assertTrue(analysis.contains("LaunchedEffect(selectedContext?.station)"))
         assertTrue(forecast.contains("OieForecastLocation.fromStation(selectedContext.station)"))
