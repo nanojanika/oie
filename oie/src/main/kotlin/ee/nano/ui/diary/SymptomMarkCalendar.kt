@@ -57,6 +57,41 @@ import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 
+private object SymptomCalendarDefaults {
+    const val NOTE_MAX_LENGTH = 120
+    const val NOTE_MAX_LINES = 3
+    val LOADING_BOX_HEIGHT = 300.dp
+    
+    const val RATIO_TABLET_LANDSCAPE = 1.4f
+    const val RATIO_TABLET_PORTRAIT = 1.0f
+    const val RATIO_PHONE_LANDSCAPE = 1.8f
+    const val RATIO_PHONE_PORTRAIT = 0.85f
+    
+    val X_MARK_SIZE_LANDSCAPE = 11.dp
+    val X_MARK_SIZE_PORTRAIT = 14.dp
+    val X_MARK_SIZE_LEGEND = 10.dp
+    val OIE_DOT_SIZE = 5.dp
+    val LEGEND_ICON_SIZE = 18.dp
+    val OIE_LEGEND_DOT_SIZE = 8.dp
+    val MED_STRIP_WIDTH = 3.dp
+    val MED_STRIP_HEIGHT = 12.dp
+    
+    val CELL_PADDING_LANDSCAPE = 1.dp
+    val CELL_PADDING_PORTRAIT = 2.dp
+    val TODAY_BORDER_WIDTH = 1.5.dp
+    val SCREEN_PADDING = 16.dp
+    val SCREEN_PADDING_LANDSCAPE = 8.dp
+    val SPACING_COMPACT = 4.dp
+    val SPACING_NORMAL = 8.dp
+    val SPACING_WIDE = 16.dp
+    
+    const val ALPHA_MUTED = 0.50f
+    const val ALPHA_SECONDARY = 0.60f
+    const val ALPHA_HINT = 0.65f
+    const val ALPHA_INFO = 0.75f
+    const val ALPHA_BACKGROUND = 0.15f
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SymptomMarkCalendar(
@@ -92,18 +127,18 @@ fun SymptomMarkCalendar(
             onDismissRequest = { resetNoteDialog() },
             title  = { Text(if (isEditing) AppStrings.get("symmark.edit", lang) else AppStrings.get("calendar.symptom_day", lang)) },
             text   = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_NORMAL)) {
                     Text(
                         text  = if (isEditing) "${AppStrings.get("symmark.edit", lang)}:" else "${AppStrings.get("entry.notes_placeholder", lang)}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT)
                     )
                     OutlinedTextField(
                         value         = noteDialogText,
-                        onValueChange = { noteDialogText = it.take(120) },
+                        onValueChange = { noteDialogText = it.take(SymptomCalendarDefaults.NOTE_MAX_LENGTH) },
                         placeholder   = { Text(AppStrings.get("entry.notes_placeholder", lang)) },
                         singleLine    = false,
-                        maxLines      = 3,
+                        maxLines      = SymptomCalendarDefaults.NOTE_MAX_LINES,
                         modifier      = Modifier.fillMaxWidth()
                     )
                 }
@@ -130,7 +165,7 @@ fun SymptomMarkCalendar(
                 }) { Text(if (isEditing) AppStrings.get("symmark.edit", lang) else AppStrings.get("symmark.save", lang)) }
             },
             dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)) {
                     if (isEditing) {
                         TextButton(
                             onClick = {
@@ -162,12 +197,12 @@ fun SymptomMarkCalendar(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(if (isLandscape) 8.dp else 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(if (isLandscape) SymptomCalendarDefaults.SCREEN_PADDING_LANDSCAPE else SymptomCalendarDefaults.SCREEN_PADDING),
+        verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_NORMAL)
     ) {
         when (val calendarState = state.calendarState) {
             is CalendarUiState.Loading -> Box(
-                modifier         = Modifier.fillMaxWidth().height(300.dp),
+                modifier         = Modifier.fillMaxWidth().height(SymptomCalendarDefaults.LOADING_BOX_HEIGHT),
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -218,22 +253,22 @@ fun SymptomMarkCalendar(
                     onMonthSelected  = { y, m -> actions.onNavigateToMonth(y, m) }
                 )
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(SymptomCalendarDefaults.SPACING_NORMAL))
                 SymptomCalendarLegend(monitoredSymptomLabel = monitoredSymptomLabel)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(SymptomCalendarDefaults.SPACING_COMPACT))
                 if (state.isSymptomTabReadOnly) {
                     Text(
                         text  = AppStrings.get("calendar.monitored_symptom_info", lang),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
-                        modifier = Modifier.padding(horizontal = 4.dp)
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = SymptomCalendarDefaults.ALPHA_INFO),
+                        modifier = Modifier.padding(horizontal = SymptomCalendarDefaults.SPACING_COMPACT)
                     )
                 } else {
                     Text(
                         text  = AppStrings.get("symmark.wellbeing_hint", lang),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f),
-                        modifier = Modifier.padding(horizontal = 4.dp)
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_MUTED),
+                        modifier = Modifier.padding(horizontal = SymptomCalendarDefaults.SPACING_COMPACT)
                     )
                 }
             }
@@ -252,7 +287,7 @@ private fun SymptomCalendarGrid(
     onMonthSelected: ((year: Int, month: Int) -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)) {
 
         MonthNavigationHeader(
             year            = state.year,
@@ -306,25 +341,25 @@ private fun SymptomDayCell(
     val isLandscape    = rememberIsLandscape()
     val isActualTablet = rememberIsActualTablet()
     val cellRatio      = when {
-        isActualTablet && isLandscape -> 1.4f
-        isActualTablet                -> 1.0f
-        isLandscape                   -> 1.8f
-        else                          -> 0.85f
+        isActualTablet && isLandscape -> SymptomCalendarDefaults.RATIO_TABLET_LANDSCAPE
+        isActualTablet                -> SymptomCalendarDefaults.RATIO_TABLET_PORTRAIT
+        isLandscape                   -> SymptomCalendarDefaults.RATIO_PHONE_LANDSCAPE
+        else                          -> SymptomCalendarDefaults.RATIO_PHONE_PORTRAIT
     }
     val bgColor = when {
-        isMarked  -> SymptomMarkColor.copy(alpha = 0.15f)
+        isMarked  -> SymptomMarkColor.copy(alpha = SymptomCalendarDefaults.ALPHA_BACKGROUND)
         else      -> Color.Transparent
     }
 
     Box(
         modifier = modifier
             .aspectRatio(cellRatio)
-            .padding(if (isLandscape) 1.dp else 2.dp)
+            .padding(if (isLandscape) SymptomCalendarDefaults.CELL_PADDING_LANDSCAPE else SymptomCalendarDefaults.CELL_PADDING_PORTRAIT)
             .clip(RoundedCornerShape(8.dp))
             .background(bgColor)
             .then(
                 if (day.isToday) Modifier.border(
-                    1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)
+                    SymptomCalendarDefaults.TODAY_BORDER_WIDTH, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)
                 ) else Modifier
             )
             .combinedClickable(
@@ -346,7 +381,7 @@ private fun SymptomDayCell(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = null,
-                        modifier = Modifier.size(if (isLandscape) 11.dp else 14.dp),
+                        modifier = Modifier.size(if (isLandscape) SymptomCalendarDefaults.X_MARK_SIZE_LANDSCAPE else SymptomCalendarDefaults.X_MARK_SIZE_PORTRAIT),
                         tint = SymptomMarkColor
                     )
                 } else {
@@ -363,7 +398,7 @@ private fun SymptomDayCell(
                 if (day.oieMaxSeverity != OieSeverity.NONE) {
                     Box(
                         modifier = Modifier
-                            .size(5.dp)
+                            .size(SymptomCalendarDefaults.OIE_DOT_SIZE)
                             .clip(CircleShape)
                             .background(day.oieMaxSeverity.color)
                     )
@@ -376,26 +411,26 @@ private fun SymptomDayCell(
 @Composable
 private fun SymptomCalendarLegend(monitoredSymptomLabel: String? = null) {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)) {
         Row(
             modifier              = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_WIDE)
         ) {
             Row(
                 verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(18.dp)
+                        .size(SymptomCalendarDefaults.LEGEND_ICON_SIZE)
                         .clip(RoundedCornerShape(4.dp))
-                        .background(SymptomMarkColor.copy(alpha = 0.15f)),
+                        .background(SymptomMarkColor.copy(alpha = SymptomCalendarDefaults.ALPHA_BACKGROUND)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = null,
-                        modifier = Modifier.size(10.dp),
+                        modifier = Modifier.size(SymptomCalendarDefaults.X_MARK_SIZE_LEGEND),
                         tint = SymptomMarkColor
                     )
                 }
@@ -404,18 +439,18 @@ private fun SymptomCalendarLegend(monitoredSymptomLabel: String? = null) {
                             else AppStrings.get("calendar.symptom_day_legend", lang),
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_SECONDARY),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             Row(
                 verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(8.dp)
+                        .size(SymptomCalendarDefaults.OIE_LEGEND_DOT_SIZE)
                         .clip(CircleShape)
                         .background(SeverityHigh)
                 )
@@ -423,28 +458,28 @@ private fun SymptomCalendarLegend(monitoredSymptomLabel: String? = null) {
                     text     = AppStrings.get("calendar.legend.oie", lang),
                     style    = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
-                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_SECONDARY)
                 )
             }
         }
         Row(
             modifier              = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_WIDE.minus(4.dp))
         ) {
             Row(
                 verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(width = 3.dp, height = 12.dp)
+                        .size(width = SymptomCalendarDefaults.MED_STRIP_WIDTH, height = SymptomCalendarDefaults.MED_STRIP_HEIGHT)
                         .background(MedicationBlue.copy(alpha = MedicationStripAlpha))
                 )
                 Text(
                     text     = AppStrings.get("calendar.med_active_legend", lang),
                     style    = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
-                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_SECONDARY)
                 )
             }
         }
