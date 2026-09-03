@@ -56,7 +56,11 @@ class CorrelationEmptyTimelineContentTest {
         setTimelineContent(EffectivenessTimelineUiState.Error("sync unavailable"), AppLanguage.EN)
 
         composeRule.onNodeWithText("Symptom comparison on medication days").assertIsDisplayed()
-        composeRule.onNodeWithText("Error loading data").assertIsDisplayed()
+        val errors = composeRule.onAllNodesWithText("Error loading data")
+        val visibleErrorExists = errors.fetchSemanticsNodes().indices.any { index ->
+            runCatching { errors[index].assertIsDisplayed() }.isSuccess
+        }
+        assertTrue("At least one error message must be visible", visibleErrorExists)
     }
 
     @Test

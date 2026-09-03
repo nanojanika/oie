@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -42,6 +45,7 @@ fun SymptomCalendarGrid(
     onNext:          () -> Unit,
     onDayTap:        (String) -> Unit,
     onDayLongPress:  (String) -> Unit,
+    dayFocusRequester: (String) -> FocusRequester? = { null },
     onMonthSelected: ((year: Int, month: Int) -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
@@ -74,6 +78,7 @@ fun SymptomCalendarGrid(
                         day      = day,
                         isMarked = day.dateStr in markedDates,
                         modifier = Modifier.weight(1f),
+                        focusRequester = dayFocusRequester(day.dateStr),
                         onClick  = { if (!day.isPadding) onDayTap(day.dateStr) },
                         onLongClick = { if (!day.isPadding) onDayLongPress(day.dateStr) }
                     )
@@ -90,6 +95,7 @@ fun SymptomDayCell(
     day:         CalendarDay,
     isMarked:    Boolean,
     modifier:    Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
     onClick:     () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -101,18 +107,26 @@ fun SymptomDayCell(
         isLandscape                   -> SymptomCalendarDefaults.RATIO_PHONE_LANDSCAPE
         else                          -> SymptomCalendarDefaults.RATIO_PHONE_PORTRAIT
     }
+    val backgroundColor = if (isMarked) {
+        SymptomMarkColor.copy(alpha = SymptomCalendarDefaults.ALPHA_MARK_BACKGROUND)
+    } else {
+        Color.Transparent
+    }
 
     Box(
         modifier = modifier
             .aspectRatio(cellRatio)
             .padding(if (isLandscape) SymptomCalendarDefaults.CELL_PADDING_LANDSCAPE else SymptomCalendarDefaults.CELL_PADDING_PORTRAIT)
             .clip(RoundedCornerShape(8.dp))
+            .background(backgroundColor)
             .testTag("symptom-day-${day.dateStr}")
             .then(
                 if (day.isToday) Modifier.border(
                     SymptomCalendarDefaults.TODAY_BORDER_WIDTH, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)
                 ) else Modifier
             )
+            .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+            .focusable(enabled = !day.isPadding)
             .combinedClickable(
                 enabled     = !day.isPadding,
                 onClick     = onClick,
@@ -135,20 +149,22 @@ fun SymptomDayCell(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(
-                    text      = day.dayNum.toString(),
-                    style     = MaterialTheme.typography.bodySmall,
-                    fontSize  = if (isLandscape) 10.sp else MaterialTheme.typography.bodySmall.fontSize,
-                    fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
-                    color     = if (day.isToday) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface
-                )
                 if (isMarked) {
                     Text(
                         text     = "✕",
                         color    = SymptomMarkColor,
-                        fontSize = if (isLandscape) SymptomCalendarDefaults.X_MARK_SIZE_LANDSCAPE.value.sp else SymptomCalendarDefaults.X_MARK_SIZE_PORTRAIT.value.sp,
-                        fontWeight = FontWeight.Black
+                        fontSize = if (isLandscape) SymptomCalendarDefaults.X_MARK_SIZE_LANDSCAPE else SymptomCalendarDefaults.X_MARK_SIZE_PORTRAIT,
+                        lineHeight = if (isLandscape) SymptomCalendarDefaults.X_MARK_SIZE_LANDSCAPE else SymptomCalendarDefaults.X_MARK_SIZE_PORTRAIT,
+                        fontWeight = FontWeight.Bold
+                    )
+                } else {
+                    Text(
+                        text      = day.dayNum.toString(),
+                        style     = MaterialTheme.typography.bodySmall,
+                        fontSize  = if (isLandscape) 10.sp else MaterialTheme.typography.bodySmall.fontSize,
+                        fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
+                        color     = if (day.isToday) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface
                     )
                 }
                 if (day.oieMaxSeverity != OieSeverity.NONE) {
