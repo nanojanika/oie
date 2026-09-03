@@ -45,6 +45,12 @@ class DiarySyncManager(
     private val _dependentSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
     val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _dependentSymptomMarks
 
+    private val _dependentQuickMarks = MutableStateFlow<Map<String, List<QuickMark>>>(emptyMap())
+    val dependentQuickMarks: StateFlow<Map<String, List<QuickMark>>> = _dependentQuickMarks
+
+    private val _dependentDiaryDetails = MutableStateFlow<Map<String, List<DiaryEntryWithDetails>>>(emptyMap())
+    val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = _dependentDiaryDetails
+
     fun setChildrenQuickMarks(childUid: String, items: List<QuickMark>) {
         _childrenQuickMarks.value = _childrenQuickMarks.value + (childUid to items)
     }
@@ -67,6 +73,14 @@ class DiarySyncManager(
     
     fun setDependentSymptomMarks(dependentId: String, items: List<SymptomMark>) {
         _dependentSymptomMarks.value = _dependentSymptomMarks.value + (dependentId to items)
+    }
+
+    fun setDependentQuickMarks(dependentId: String, items: List<QuickMark>) {
+        _dependentQuickMarks.value = _dependentQuickMarks.value + (dependentId to items)
+    }
+
+    fun setDependentDiaryDetails(dependentId: String, items: List<DiaryEntryWithDetails>) {
+        _dependentDiaryDetails.value = _dependentDiaryDetails.value + (dependentId to items)
     }
 
     fun recordChildEvidenceError(childUid: String, source: String, error: Throwable) {
@@ -113,11 +127,15 @@ class DiarySyncManager(
         _dependentSymptomMarks.value = _dependentSymptomMarks.value - dependentId
     }
 
-    fun uploadQuickMark(db: FirebaseFirestore, uid: String, mark: QuickMark) {
+    fun uploadQuickMark(db: FirebaseFirestore, currentUid: String, uid: String, mark: QuickMark, isDependent: Boolean) {
+        val root = if (isDependent) {
+            db.collection("marks").document(currentUid).collection("dependents").document(uid)
+        } else {
+            db.collection("marks").document(uid)
+        }
         scope.launch {
             try {
-                db.collection("marks").document(uid)
-                    .collection("quickMarks").document(mark.id.toString())
+                root.collection("quickMarks").document(mark.id.toString())
                     .set(mapOf(
                         "date"      to mark.date,
                         "timeSlot"  to mark.timeSlot.name,
@@ -132,11 +150,15 @@ class DiarySyncManager(
         }
     }
 
-    fun deleteQuickMarkRemote(db: FirebaseFirestore, uid: String, markId: Long) {
+    fun deleteQuickMarkRemote(db: FirebaseFirestore, currentUid: String, uid: String, markId: Long, isDependent: Boolean) {
+        val root = if (isDependent) {
+            db.collection("marks").document(currentUid).collection("dependents").document(uid)
+        } else {
+            db.collection("marks").document(uid)
+        }
         scope.launch {
             try {
-                db.collection("marks").document(uid)
-                    .collection("quickMarks").document(markId.toString())
+                root.collection("quickMarks").document(markId.toString())
                     .delete()
                     .await()
             } catch (e: Exception) {
@@ -177,16 +199,22 @@ class DiarySyncManager(
 
     fun uploadDiaryEntryFull(
         db: FirebaseFirestore,
+        currentUid: String,
         uid: String,
         entry: DiaryEntry,
         symptoms: List<DiarySymptom>,
         allergens: List<AllergenEntry>,
-        symptomRecords: List<SymptomRecord>
+        symptomRecords: List<SymptomRecord>,
+        isDependent: Boolean
     ) {
+        val root = if (isDependent) {
+            db.collection("marks").document(currentUid).collection("dependents").document(uid)
+        } else {
+            db.collection("marks").document(uid)
+        }
         scope.launch {
             try {
-                db.collection("marks").document(uid)
-                    .collection("diaryEntries").document(entry.id.toString())
+                root.collection("diaryEntries").document(entry.id.toString())
                     .set(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords))
                     .await()
             } catch (e: Exception) {
@@ -195,11 +223,15 @@ class DiarySyncManager(
         }
     }
 
-    fun deleteDiaryEntryRemote(db: FirebaseFirestore, uid: String, entryId: Long) {
+    fun deleteDiaryEntryRemote(db: FirebaseFirestore, currentUid: String, uid: String, entryId: Long, isDependent: Boolean) {
+        val root = if (isDependent) {
+            db.collection("marks").document(currentUid).collection("dependents").document(uid)
+        } else {
+            db.collection("marks").document(uid)
+        }
         scope.launch {
             try {
-                db.collection("marks").document(uid)
-                    .collection("diaryEntries").document(entryId.toString())
+                root.collection("diaryEntries").document(entryId.toString())
                     .delete()
                     .await()
             } catch (e: Exception) {

@@ -32,7 +32,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,16 +43,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ee.nano.domain.model.CustomIcon
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun QuickMarkPicker(
-    viewModel: CalendarViewModel,
+    customIcons: List<CustomIcon>,
+    onAddCustomIcon: (String) -> Unit,
     onPick:    (icon: String, timeSlot: TimeSlot, hour: Int?) -> Unit,
     onDismiss: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    val customIcons by viewModel.allCustomIcons.collectAsState()
 
     var selectedIcon  by remember { mutableStateOf<String?>(null) }
     var timeSlot      by remember { mutableStateOf(TimeSlot.FULL_DAY) }
@@ -64,7 +64,7 @@ fun QuickMarkPicker(
         CustomIconDialog(
             onConfirm = { emoji ->
                 if (emoji.isNotBlank()) {
-                    viewModel.addCustomIcon(emoji.trim())
+                    onAddCustomIcon(emoji.trim())
                     selectedIcon = emoji.trim()
                 }
                 showCustomDlg = false

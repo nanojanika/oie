@@ -39,6 +39,9 @@ fun ParentCalendarOverlay(syncViewModel: SyncViewModel) {
 
     val selectedContext by syncViewModel.selectedContext.collectAsState()
     val profile by syncViewModel.activeProfile.collectAsState()
+    val showOwnData by syncViewModel.showOwnData.collectAsState()
+    val selectedChildUids by syncViewModel.selectedChildUids.collectAsState()
+    val selectedDepIds by syncViewModel.selectedDependentIds.collectAsState()
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SharedContextSummary(
@@ -49,8 +52,14 @@ fun ParentCalendarOverlay(syncViewModel: SyncViewModel) {
             showPlace = false
         )
         ChildFilterBar(
-            syncViewModel = syncViewModel,
-            showOwnChip   = true
+            linkedChildren = linkedChildren,
+            selectedUids = selectedChildUids,
+            dependents = dependents,
+            selectedDepIds = selectedDepIds,
+            showOwnData = showOwnData,
+            profile = profile,
+            onSelectPerson = { syncViewModel.selectExclusivePerson(it) },
+            showOwnChip = true
         )
     }
 }

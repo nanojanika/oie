@@ -38,7 +38,11 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.DateRange
-import ee.nano.sync.SyncViewModel
+import ee.nano.domain.model.DependentPerson
+import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.PersonTarget
+import ee.nano.domain.model.SelectedAppContext
+import ee.nano.domain.model.UserProfile
 import ee.nano.ui.diary.ChildFilterBar
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -47,17 +51,22 @@ import ee.nano.util.LocalAppLanguage
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedContextExpandedControls(
-    syncViewModel: SyncViewModel,
+    selectedContext: SelectedAppContext,
+    profile: UserProfile,
+    linkedChildren: List<LinkedChild>,
+    dependents: List<DependentPerson>,
+    onPersonTargetChanged: (String?) -> Unit,
+    onDateRangePresetChanged: (DateRangePreset) -> Unit,
+    onSharedDateRangeChanged: (String, String, Boolean) -> Unit,
+    onSelectedStationChanged: (OieStation) -> Unit,
     isLandscape: Boolean,
     showPlace: Boolean = true,
     showDateRange: Boolean = true,
     showPerson: Boolean = true,
     showPresets: Boolean = true,
-    forecastMode: Boolean = false,
-    onDateRangeChanged: ((String, String) -> Unit)? = null
+    forecastMode: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
-    val selectedContext by syncViewModel.selectedContext.collectAsState()
     
     val selectedPreset = selectedContext.dateRangePreset
     val useCustomRange = selectedContext.useCustomRange
@@ -79,14 +88,21 @@ fun SharedContextExpandedControls(
 
     var showStartDatePicker by rememberSaveable { mutableStateOf(false) }
     var showEndDatePicker by rememberSaveable { mutableStateOf(false) }
-    
-    val updateDateRange: (String, String) -> Unit = onDateRangeChanged ?: { start, end ->
-        syncViewModel.setSharedDateRange(start, end, true)
-    }
 
     Column {
         if (showPerson) {
-            ChildFilterBar(syncViewModel = syncViewModel, showOwnChip = true)
+            ChildFilterBar(
+                linkedChildren = linkedChildren,
+                selectedUids = if (selectedContext.activePerson is PersonTarget.LinkedChild) 
+                    setOf(selectedContext.activePerson.uid) else emptySet(),
+                dependents = dependents,
+                selectedDepIds = if (selectedContext.activePerson is PersonTarget.ManagedDependent)
+                    setOf(selectedContext.activePerson.id) else emptySet(),
+                showOwnData = selectedContext.activePerson == PersonTarget.Self,
+                profile = profile,
+                onSelectPerson = onPersonTargetChanged,
+                showOwnChip = true
+            )
         }
 
         Row(
@@ -102,7 +118,7 @@ fun SharedContextExpandedControls(
                     DateRangePreset.entries.forEach { preset ->
                         FilterChip(
                             selected = !useCustomRange && preset == selectedPreset,
-                            onClick = { syncViewModel.setDateRangePreset(preset) },
+                            onClick = { onDateRangePresetChanged(preset) },
                             label = {
                                 Text(
                                     text = preset.label(lang),
@@ -129,12 +145,12 @@ fun SharedContextExpandedControls(
                     ForecastRangePresetChip(
                         label = AppStrings.get("forecast.preset.2days", lang),
                         selected = effectiveStartIso == forecastStartIso && effectiveEndIso == DateUtils.addDays(forecastStartIso, 1),
-                        onClick = { updateDateRange(forecastStartIso, DateUtils.addDays(forecastStartIso, 1)) }
+                        onClick = { onSharedDateRangeChanged(forecastStartIso, DateUtils.addDays(forecastStartIso, 1), true) }
                     )
                     ForecastRangePresetChip(
                         label = AppStrings.get("forecast.preset.4days", lang),
                         selected = effectiveStartIso == forecastStartIso && effectiveEndIso == DateUtils.addDays(forecastStartIso, FORECAST_HORIZON_DAYS - 1),
-                        onClick = { updateDateRange(forecastStartIso, DateUtils.addDays(forecastStartIso, FORECAST_HORIZON_DAYS - 1)) }
+                        onClick = { onSharedDateRangeChanged(forecastStartIso, DateUtils.addDays(forecastStartIso, FORECAST_HORIZON_DAYS - 1), true) }
                     )
                     Box(
                         modifier = Modifier
@@ -173,7 +189,7 @@ fun SharedContextExpandedControls(
                 OieStation.entries.forEach { station ->
                     FilterChip(
                         selected = station == selectedStation,
-                        onClick = { syncViewModel.setSelectedStation(station) },
+                        onClick = { onSelectedStationChanged(station) },
                         label = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -201,7 +217,7 @@ fun SharedContextExpandedControls(
                 minSelectableIso = minSelectableIso,
                 onConfirm = { newStart ->
                     val newEnd = if (usesForecastDates && effectiveEndIso < newStart) newStart else effectiveEndIso
-                    updateDateRange(newStart, newEnd)
+                    onSharedDateRangeChanged(newStart, newEnd, true)
                 },
                 onDismiss = { showStartDatePicker = false }
             )
@@ -214,7 +230,7 @@ fun SharedContextExpandedControls(
                 minSelectableIso = minSelectableIso,
                 onConfirm = { newEnd ->
                     val newStart = if (usesForecastDates && effectiveStartIso > newEnd) newEnd else effectiveStartIso
-                    updateDateRange(newStart, newEnd)
+                    onSharedDateRangeChanged(newStart, newEnd, true)
                 },
                 onDismiss = { showEndDatePicker = false }
             )

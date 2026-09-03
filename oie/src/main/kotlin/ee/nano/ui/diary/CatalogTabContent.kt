@@ -37,7 +37,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,9 +51,13 @@ import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun MedicationCatalogSection(viewModel: CalendarViewModel) {
+internal fun MedicationCatalogSection(
+    medications: List<MedicationRecord>,
+    onAdd: (MedicationRecord) -> Unit,
+    onUpdate: (MedicationRecord) -> Unit,
+    onDelete: (MedicationRecord) -> Unit
+) {
     val lang        = LocalAppLanguage.current
-    val medications by viewModel.allMedications.collectAsState()
 
     var showAddMedDialog  by rememberSaveable { mutableStateOf(false) }
     var editingMedRecord  by remember { mutableStateOf<MedicationRecord?>(null) }
@@ -103,7 +106,7 @@ internal fun MedicationCatalogSection(viewModel: CalendarViewModel) {
         MedicationCatalogEditDialog(
             initial   = null,
             onSave    = { record ->
-                viewModel.insertMedicationRecord(record)
+                onAdd(record)
                 showAddMedDialog = false
             },
             onDismiss = { showAddMedDialog = false }
@@ -114,7 +117,7 @@ internal fun MedicationCatalogSection(viewModel: CalendarViewModel) {
         MedicationCatalogEditDialog(
             initial   = record,
             onSave    = { updated ->
-                viewModel.updateMedicationRecord(updated)
+                onUpdate(updated)
                 editingMedRecord = null
             },
             onDismiss = { editingMedRecord = null }
@@ -129,7 +132,7 @@ internal fun MedicationCatalogSection(viewModel: CalendarViewModel) {
             confirmButton    = {
                 Button(
                     onClick = {
-                        viewModel.deleteMedicationRecord(record)
+                        onDelete(record)
                         deletingMedRecord = null
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -153,9 +156,13 @@ private val AllergySymptomIconOptions = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SymptomCatalogSection(viewModel: CalendarViewModel) {
+internal fun SymptomCatalogSection(
+    symptoms: List<SymptomRecord>,
+    onAdd: (String, String) -> Unit,
+    onUpdate: (SymptomRecord) -> Unit,
+    onDelete: (SymptomRecord) -> Unit
+) {
     val lang     = LocalAppLanguage.current
-    val symptoms by viewModel.allSymptoms.collectAsState()
     val suggestedSymptomIcon = remember(symptoms) {
         val usedIcons = symptoms.map { it.icon }.toSet()
         AllergySymptomIconOptions.firstOrNull { it !in usedIcons }
@@ -210,7 +217,7 @@ internal fun SymptomCatalogSection(viewModel: CalendarViewModel) {
             initial       = null,
             suggestedIcon = suggestedSymptomIcon,
             onSave        = { nameEt, icon ->
-                viewModel.addCustomSymptom(nameEt, icon)
+                onAdd(nameEt, icon)
                 showAddSymDialog = false
             },
             onDismiss     = { showAddSymDialog = false }
@@ -221,7 +228,7 @@ internal fun SymptomCatalogSection(viewModel: CalendarViewModel) {
         SymptomCatalogEditDialog(
             initial   = record,
             onSave    = { nameEt, icon ->
-                viewModel.updateSymptomRecord(record.copy(nameEt = nameEt, icon = icon))
+                onUpdate(record.copy(nameEt = nameEt, icon = icon))
                 editingSymRecord = null
             },
             onDismiss = { editingSymRecord = null }
@@ -236,7 +243,7 @@ internal fun SymptomCatalogSection(viewModel: CalendarViewModel) {
             confirmButton    = {
                 Button(
                     onClick = {
-                        viewModel.deleteSymptomRecord(record)
+                        onDelete(record)
                         deletingSymRecord = null
                     },
                     colors = ButtonDefaults.buttonColors(

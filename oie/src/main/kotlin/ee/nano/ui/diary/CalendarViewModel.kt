@@ -107,6 +107,7 @@ class CalendarViewModel(
     private val _externalMedicationRecords = MutableStateFlow<List<MedicationRecord>>(emptyList())
 
     fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>) {
+        if (_externalMedicationEntries.value == entries && _externalMedicationRecords.value == records) return
         _externalMedicationEntries.value = entries
         _externalMedicationRecords.value = records
         loadCalendar()
@@ -516,21 +517,25 @@ class CalendarViewModel(
         }
     }
 
-    fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String? = null) {
-        updateCurrentDayIfNeeded()
+    fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String? = null, date: String = currentDay.value) {
+        if (date == currentDay.value) updateCurrentDayIfNeeded()
         val log = MedicationTakenLog(
-            id                = medicationTakenFactId(remoteEntryId, currentDay.value),
+            id                = medicationTakenFactId(remoteEntryId, date),
             medicationEntryId = remoteEntryId,
-            date              = currentDay.value,
+            date              = date,
             takenByUid        = takenByUid
         )
         onMedicationTakenToggled?.invoke(log, null)
-        _takenEntryIdsToday.value = _takenEntryIdsToday.value + remoteEntryId
+        if (date == currentDay.value) {
+            _takenEntryIdsToday.value = _takenEntryIdsToday.value + remoteEntryId
+        }
     }
 
-    fun unmarkRemoteEntryTakenToday(remoteEntryId: Long, remoteLogId: Long) {
+    fun unmarkRemoteEntryTakenToday(remoteEntryId: Long, remoteLogId: Long, date: String = currentDay.value) {
         onMedicationTakenToggled?.invoke(null, remoteLogId)
-        _takenEntryIdsToday.value = _takenEntryIdsToday.value - remoteEntryId
+        if (date == currentDay.value) {
+            _takenEntryIdsToday.value = _takenEntryIdsToday.value - remoteEntryId
+        }
     }
 
     private fun emitRemoteTakenDeletes(canonicalEntryId: Long, date: String, legacyId: Long) {

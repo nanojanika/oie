@@ -437,10 +437,10 @@ fun MedicationDayBottomSheet(
     localEntryIds:  Set<Long>,
     medicationTakenLogs: List<MedicationTakenLog>,
     activeRemoteMedicationTakenLogs: List<MedicationTakenLog>,
-    viewModel:      CalendarViewModel,
-    syncViewModel:  SyncViewModel?,
     selectedChildUid: String?,
-    onEdit:         (MedicationEntry) -> Unit,
+    onMarkTaken: (Long, String) -> Unit,
+    onUnmarkTaken: (Long, Long, String) -> Unit,
+    onEdit:         (Long?, String?) -> Unit,
     onDelete:       (MedicationEntry) -> Unit,
     onLanguageChanged: (AppLanguage) -> Unit,
     onDismiss:      () -> Unit
@@ -475,10 +475,9 @@ fun MedicationDayBottomSheet(
                 val dateStr = allDates[page]
                 val entriesOnDay = mergedEntries.filter { it.isActiveOnDate(dateStr) }
 
-                val localTakenIds = medicationTakenLogs
-                    .filter { it.date == dateStr }
-                    .map { it.medicationEntryId }
-                    .toSet()
+                val localTakenLogs = medicationTakenLogs.filter { it.date == dateStr }
+                val localTakenIds = localTakenLogs.map { it.medicationEntryId }.toSet()
+
                 val remoteTakenIds = resolveTakenEntryIds(
                     logs = activeRemoteMedicationTakenLogs,
                     entries = mergedEntries,
@@ -493,41 +492,20 @@ fun MedicationDayBottomSheet(
                     localEntryIds = localEntryIds,
                     takenEntryIds = dialogTakenEntryIds,
                     onMarkTaken   = { entryId ->
-                        if (entryId in localEntryIds) {
-                            viewModel.markMedicationTaken(entryId, dateStr)
-                        } else {
-                            val entry = mergedEntries.find { it.id == entryId }
-                            val target = if (selectedChildUid != null) selectedChildUid else entry?.targetUid
-                            val log = MedicationTakenLog(
-                                id                = System.currentTimeMillis(),
-                                medicationEntryId = entry?.remoteId ?: entryId,
-                                date              = dateStr,
-                                takenByUid        = syncViewModel?.currentUid?.value
-                            )
-                            syncViewModel?.uploadMedicationTakenLog(log, target)
-                        }
+                        onMarkTaken(entryId, dateStr)
                     },
                     onUnmarkTaken = { entryId ->
-                        if (entryId in localEntryIds) {
-                            viewModel.unmarkMedicationTaken(entryId, dateStr)
-                        }
-                        val entry = mergedEntries.find { it.id == entryId }
-                        val rId = entry?.remoteId
-                        (activeRemoteMedicationTakenLogs + medicationTakenLogs).filter { log ->
-                            log.date == dateStr && (log.medicationEntryId == entryId || (rId != null && log.medicationEntryId == rId))
-                        }.forEach { log ->
-                            if (selectedChildUid != null || syncViewModel?.currentUid?.value != null) {
-                                syncViewModel?.deleteMedicationTakenLogRemote(log.id, if (selectedChildUid != null) selectedChildUid else entry?.targetUid)
-                            } else {
-                                viewModel.unmarkRemoteEntryTakenToday(log.medicationEntryId, log.id)
-                            }
-                        }
+                        val logId = (localTakenLogs + activeRemoteMedicationTakenLogs).find { 
+                            it.date == dateStr && it.medicationEntryId == entryId 
+                        }?.id ?: 0L
+                        onUnmarkTaken(entryId, logId, dateStr)
                     },
-                    onEdit        = onEdit,
-                    onDelete      = onDelete,
-                    lang          = lang
+                    onEdit   = { onEdit(it.id, it.targetUid) },
+                    onDelete = onDelete,
+                    lang     = lang
                 )
             }
+            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 }
@@ -736,14 +714,15 @@ fun MedicationTakenLogManagementOverlay(
     medications:                    List<MedicationRecord>,
     calendarState:                  CalendarUiState,
     localEntryIds:                  Set<Long>,
-    viewModel:                      CalendarViewModel,
-    syncViewModel:                  SyncViewModel?,
     activeTargetUid:                String?,
     selectedChildUid:               String?,
-    childMedicationTakenLogs:       List<MedicationTakenLog>,
-    remoteOwnMedicationTakenLogs:   List<MedicationTakenLog>,
+    activeRemoteMedicationTakenLogs: List<MedicationTakenLog>,
+    onMarkTaken: (Long, String) -> Unit,
+    onUnmarkTaken: (Long, Long, String) -> Unit,
     onEntryDelete:                  (MedicationEntry) -> Unit,
-    onDismiss:                      () -> Unit
+    onDismiss:                      () -> Unit,
+    onDeleteAllLogsInRange: (Long, String, String) -> Unit,
+    onLoadTakenLogsForEntryInRange: suspend (Long, String, String) -> List<MedicationTakenLog>
 ) {
     val lang = LocalAppLanguage.current
     val medMap = medications.associateBy { it.id }
@@ -801,21 +780,21 @@ fun MedicationTakenLogManagementOverlay(
     var takenLogs by remember { mutableStateOf(emptyList<MedicationTakenLog>()) }
     LaunchedEffect(
         selectedEntryId, monthStart, reloadTrigger,
-        childMedicationTakenLogs, remoteOwnMedicationTakenLogs, manageableEntries
+        activeRemoteMedicationTakenLogs, manageableEntries
     ) {
         val entryId = selectedEntryId
         if (entryId != null) {
             val entry = manageableEntries.find { it.id == entryId }
             val rId   = entry?.remoteId
             
-            takenLogs = if (entryId in localEntryIds) {
-                val localLogs = viewModel.loadTakenLogsForEntryInRange(entryId, monthStart, monthEnd)
-                val remoteLogs = (childMedicationTakenLogs + remoteOwnMedicationTakenLogs)
-                    .filter { (it.medicationEntryId == entryId || (rId != null && it.medicationEntryId == rId)) && it.date >= monthStart && it.date <= monthEnd }
-                (localLogs + remoteLogs).distinctBy { it.date }
+            val remoteLogs = activeRemoteMedicationTakenLogs
+                .filter { (it.medicationEntryId == entryId || (rId != null && it.medicationEntryId == rId)) && it.date >= monthStart && it.date <= monthEnd }
+
+            if (entryId in localEntryIds) {
+                val localLogs = onLoadTakenLogsForEntryInRange(entryId, monthStart, monthEnd)
+                takenLogs = (localLogs + remoteLogs).distinctBy { it.date }
             } else {
-                (childMedicationTakenLogs + remoteOwnMedicationTakenLogs)
-                    .filter { (it.medicationEntryId == entryId || (rId != null && it.medicationEntryId == rId)) && it.date >= monthStart && it.date <= monthEnd }
+                takenLogs = remoteLogs
             }
         } else {
             takenLogs = emptyList()
@@ -866,19 +845,7 @@ fun MedicationTakenLogManagementOverlay(
                     onClick = {
                         showDeleteAllLogsDialog = false
                         val entryId = selectedEntryId ?: return@Button
-                        val entry = entries.find { it.id == entryId }
-                        val rId = entry?.remoteId
-                        val target = selectedChildUid ?: activeTargetUid
-
-                        if (entryId in localEntryIds) {
-                            viewModel.deleteAllTakenLogsInRange(entryId, monthStart, monthEnd)
-                        }
-                        
-                        if (syncViewModel != null) {
-                            (childMedicationTakenLogs + remoteOwnMedicationTakenLogs)
-                                .filter { (it.medicationEntryId == entryId || (rId != null && it.medicationEntryId == rId)) && it.date >= monthStart && it.date <= monthEnd }
-                                .forEach { log -> syncViewModel.deleteMedicationTakenLogRemote(log.id, target) }
-                        }
+                        onDeleteAllLogsInRange(entryId, monthStart, monthEnd)
                         reloadTrigger++
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -1011,26 +978,9 @@ fun MedicationTakenLogManagementOverlay(
                     TextButton(
                         onClick = {
                             val entryId = selectedEntryId ?: return@TextButton
-                            if (entryId in localEntryIds) {
-                                overlayDays.filter { !it.isPadding }.forEach { day ->
-                                    if (day.dateStr !in takenDates) {
-                                        viewModel.markMedicationTaken(entryId, day.dateStr)
-                                    }
-                                }
-                            } else if (syncViewModel != null) {
-                                val target = selectedChildUid ?: syncViewModel.currentUid.value
-                                val entry = entries.find { it.id == entryId }
-                                val rId = entry?.remoteId
-                                overlayDays.filter { !it.isPadding }.forEachIndexed { index, day ->
-                                    if (day.dateStr !in takenDates) {
-                                        val log = MedicationTakenLog(
-                                            id                = System.currentTimeMillis() + index,
-                                            medicationEntryId = rId ?: entryId,
-                                            date              = day.dateStr,
-                                            takenByUid        = syncViewModel.currentUid.value
-                                        )
-                                        syncViewModel.uploadMedicationTakenLog(log, target)
-                                    }
+                            overlayDays.filter { !it.isPadding }.forEach { day ->
+                                if (day.dateStr !in takenDates) {
+                                    onMarkTaken(entryId, day.dateStr)
                                 }
                             }
                             reloadTrigger++
@@ -1039,22 +989,9 @@ fun MedicationTakenLogManagementOverlay(
                     TextButton(
                         onClick = {
                             val entryId = selectedEntryId ?: return@TextButton
-                            val entry = entries.find { it.id == entryId }
-                            val rId = entry?.remoteId
-                            val target = selectedChildUid ?: syncViewModel?.currentUid?.value
-
-                            if (entryId in localEntryIds) {
-                                overlayDays.filter { !it.isPadding && it.dateStr in takenDates }.forEach { day ->
-                                    viewModel.unmarkMedicationTaken(entryId, day.dateStr)
-                                }
-                            }
-                            
-                            if (syncViewModel != null) {
-                                overlayDays.filter { !it.isPadding && it.dateStr in takenDates }.forEach { day ->
-                                    (childMedicationTakenLogs + remoteOwnMedicationTakenLogs)
-                                        .filter { (it.medicationEntryId == entryId || (rId != null && it.medicationEntryId == rId)) && it.date == day.dateStr }
-                                        .forEach { log -> syncViewModel.deleteMedicationTakenLogRemote(log.id, target) }
-                                }
+                            overlayDays.filter { !it.isPadding && it.dateStr in takenDates }.forEach { day ->
+                                val logId = (takenLogs).find { it.date == day.dateStr }?.id ?: 0L
+                                onUnmarkTaken(entryId, logId, day.dateStr)
                             }
                             reloadTrigger++
                         }
@@ -1117,35 +1054,11 @@ fun MedicationTakenLogManagementOverlay(
                                             )
                                             .clickable {
                                                 val entryId = selectedEntryId ?: return@clickable
-                                                val entry   = entries.find { it.id == entryId }
-                                                val rId     = entry?.remoteId
-                                                val target = selectedChildUid ?: syncViewModel?.currentUid?.value
-
                                                 if (isTaken) {
-                                                    if (entryId in localEntryIds) {
-                                                        viewModel.unmarkMedicationTaken(entryId, day.dateStr)
-                                                    }
-                                                    (childMedicationTakenLogs + remoteOwnMedicationTakenLogs)
-                                                        .filter { (it.medicationEntryId == entryId || (rId != null && it.medicationEntryId == rId)) && it.date == day.dateStr }
-                                                        .forEach { log ->
-                                                            if (selectedChildUid != null || syncViewModel?.currentUid?.value != null) {
-                                                                syncViewModel?.deleteMedicationTakenLogRemote(log.id, target)
-                                                            } else {
-                                                                viewModel.unmarkRemoteEntryTakenToday(log.medicationEntryId, log.id)
-                                                            }
-                                                        }
+                                                    val logId = takenLogs.find { it.date == day.dateStr }?.id ?: 0L
+                                                    onUnmarkTaken(entryId, logId, day.dateStr)
                                                 } else {
-                                                    if (entryId in localEntryIds) {
-                                                        viewModel.markMedicationTaken(entryId, day.dateStr)
-                                                    } else if (syncViewModel != null) {
-                                                        val log = MedicationTakenLog(
-                                                            id                = System.currentTimeMillis(),
-                                                            medicationEntryId = rId ?: entryId,
-                                                            date              = day.dateStr,
-                                                            takenByUid        = syncViewModel.currentUid.value
-                                                        )
-                                                        syncViewModel.uploadMedicationTakenLog(log, target)
-                                                    }
+                                                    onMarkTaken(entryId, day.dateStr)
                                                 }
                                                 reloadTrigger++
                                             },

@@ -68,6 +68,8 @@ class SyncViewModel(
     val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = syncService.childrenSymptomMarks
     val dependents:           StateFlow<List<DependentPerson>>          = syncService.dependents
     val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = syncService.dependentSymptomMarks
+    val dependentQuickMarks:   StateFlow<Map<String, List<QuickMark>>>   = syncService.dependentQuickMarks
+    val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = syncService.dependentDiaryDetails
     val lastError:            StateFlow<String?>                        = syncService.lastError
 
     val hasLinkedParents: StateFlow<Boolean> = syncService.hasLinkedParents
