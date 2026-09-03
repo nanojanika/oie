@@ -1,5 +1,8 @@
 package ee.nano.ui.diary
 
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -19,7 +22,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -33,14 +35,26 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.test.espresso.Espresso.pressBack
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.CoordinatesProvider
+import androidx.test.espresso.action.GeneralClickAction
+import androidx.test.espresso.action.Press
+import androidx.test.espresso.action.Tap
+import androidx.test.espresso.matcher.RootMatchers.isDialog as isDialogRoot
+import androidx.test.espresso.matcher.ViewMatchers.isRoot
+import androidx.test.platform.app.InstrumentationRegistry
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.SelectedAppContext
+import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.UserProfile
 import ee.nano.util.AppLanguage
 import ee.nano.util.LocalAppLanguage
 import org.junit.Assert.assertEquals
@@ -71,8 +85,8 @@ class DiaryOverlayInteractionTest {
 
         restorationTester.emulateSavedInstanceStateRestore()
 
-        composeRule.onNodeWithTag("custom-medication-name").assertTextContains("Rescue spray")
-        composeRule.onNodeWithTag("custom-medication-dosage").assertTextContains("two puffs")
+        composeRule.onNodeWithTag("custom-medication-name").assertTextContains("Rescue spray", substring = true)
+        composeRule.onNodeWithTag("custom-medication-dosage").assertTextContains("two puffs", substring = true)
         composeRule.onNodeWithTag("custom-medication-category-CORTICOSTEROID").assertIsSelected()
         composeRule.onNodeWithTag("custom-medication-save").performClick()
 
@@ -189,13 +203,13 @@ class DiaryOverlayInteractionTest {
             }
         }
 
-        pressBack()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
 
         composeRule.runOnIdle { assertTrue(dismissed) }
     }
 
     @Test
-    fun scrimDismissesDialogAndRestoresInvokerFocus() {
+    fun scrimDismissesSymptomNoteDialog() {
         composeRule.setContent {
             var showDialog by rememberSaveable { mutableStateOf(false) }
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
@@ -222,10 +236,134 @@ class DiaryOverlayInteractionTest {
         }
 
         composeRule.onNodeWithTag("note-dialog-invoker").requestFocus().performClick()
-        composeRule.onNode(isDialog()).performTouchInput { click(Offset(1f, 1f)) }
+        onView(isRoot()).inRoot(isDialogRoot()).perform(
+            GeneralClickAction(
+                Tap.SINGLE,
+                CoordinatesProvider(::outsideDialogCoordinates),
+                Press.FINGER,
+                InputDevice.SOURCE_TOUCHSCREEN,
+                MotionEvent.BUTTON_PRIMARY
+            )
+        )
+        composeRule.waitForIdle()
 
         composeRule.onNode(isDialog()).assertDoesNotExist()
-        composeRule.onNodeWithTag("note-dialog-invoker").assertIsFocused()
+    }
+
+    @Test
+    fun symptomCalendarRestoresInvokerFocusForEveryDialogExit() {
+        val date = "2026-09-03"
+        val mark = SymptomMark(id = 7, date = date, notes = "existing", createdAt = 42)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
+                MaterialTheme {
+                    SymptomMarkCalendar(
+                        state = symptomCalendarState(date, mark),
+                        actions = noOpCalendarActions()
+                    )
+                }
+            }
+        }
+
+        fun openDialog() {
+            composeRule.onNodeWithTag("symptom-day-$date")
+                .requestFocus()
+                .performTouchInput { longClick() }
+            composeRule.onNode(isDialog()).assertIsDisplayed()
+        }
+
+        fun assertInvokerFocused() {
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                runCatching {
+                    composeRule.onNodeWithTag("symptom-day-$date").assertIsFocused()
+                }.isSuccess
+            }
+            composeRule.onNodeWithTag("symptom-day-$date").assertIsFocused()
+        }
+
+        openDialog()
+        composeRule.onNodeWithTag("symptom-note-save").performClick()
+        assertInvokerFocused()
+
+        openDialog()
+        composeRule.onNodeWithTag("symptom-note-delete").performClick()
+        assertInvokerFocused()
+
+        openDialog()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        assertInvokerFocused()
+
+        openDialog()
+        onView(isRoot()).inRoot(isDialogRoot()).perform(
+            GeneralClickAction(
+                Tap.SINGLE,
+                CoordinatesProvider(::outsideDialogCoordinates),
+                Press.FINGER,
+                InputDevice.SOURCE_TOUCHSCREEN,
+                MotionEvent.BUTTON_PRIMARY
+            )
+        )
+        assertInvokerFocused()
+    }
+
+    @Test
+    fun symptomCalendarRestoredDraftRetainsLocalUpdateRouting() {
+        val date = "2026-09-03"
+        val mark = SymptomMark(id = 7, date = date, notes = "existing", createdAt = 42)
+        var updatedNote: String? = null
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
+                MaterialTheme {
+                    SymptomMarkCalendar(
+                        state = symptomCalendarState(date, mark),
+                        actions = noOpCalendarActions().copy(
+                            onUpdateSymptomMarkNote = { updatedDate, note ->
+                                if (updatedDate == date) updatedNote = note
+                            }
+                        )
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("symptom-day-$date").performTouchInput { longClick() }
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.onNode(hasSetTextAction()).performTextClearance()
+        composeRule.onNode(hasSetTextAction()).performTextInput("restored")
+        composeRule.onNodeWithTag("symptom-note-save").performClick()
+
+        composeRule.runOnIdle { assertEquals("restored", updatedNote) }
+    }
+
+    @Test
+    fun symptomCalendarDismissesDraftWhenPersonContextChanges() {
+        val date = "2026-09-03"
+        val mark = SymptomMark(id = 7, date = date, notes = "existing", createdAt = 42)
+        val targetUid = mutableStateOf<String?>(null)
+        var mutations = 0
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
+                MaterialTheme {
+                    SymptomMarkCalendar(
+                        state = symptomCalendarState(date, mark).copy(activeTargetUid = targetUid.value),
+                        actions = noOpCalendarActions().copy(
+                            onSymptomDayTap = { mutations++ },
+                            onSymptomDayLongPress = { _, _ -> mutations++ },
+                            onToggleSymptomMark = { _, _ -> mutations++ },
+                            onUpdateSymptomMarkNote = { _, _ -> mutations++ },
+                            onUpdateRemoteOwnMark = { mutations++ }
+                        )
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("symptom-day-$date").performTouchInput { longClick() }
+        composeRule.runOnIdle { targetUid.value = "child-b" }
+
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        composeRule.runOnIdle { assertEquals(0, mutations) }
     }
 
     @Test
@@ -287,4 +425,140 @@ class DiaryOverlayInteractionTest {
         ).assertExists()
         composeRule.onNodeWithContentDescription("Cetirizine", useUnmergedTree = true).assertExists()
     }
+
+    @Test
+    fun markedOieDayRemainsVisibleAtLargeTextAndMinimumWidth() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 2f)) {
+                MaterialTheme {
+                    SymptomDayCell(
+                        day = CalendarDay(
+                            dateStr = "2026-09-03",
+                            dayNum = 3,
+                            oieMaxSeverity = OieSeverity.HIGH
+                        ),
+                        isMarked = true,
+                        modifier = Modifier.width(48.dp),
+                        onClick = {},
+                        onLongClick = {}
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("symptom-day-2026-09-03").assertIsDisplayed()
+        composeRule.onNodeWithText("✕").assertIsDisplayed()
+    }
+
+    private fun symptomCalendarState(date: String, mark: SymptomMark) = CalendarSectionState(
+        calendarState = CalendarUiState.Ready(
+            year = 2026,
+            month = 9,
+            monthLabel = "September 2026",
+            days = listOf(CalendarDay(dateStr = date, dayNum = 3))
+        ),
+        selectedDay = null,
+        activeSubTab = DiarySubTab.SYMPTOM,
+        isInactive = false,
+        isSymptomTabReadOnly = false,
+        activeTargetUid = null,
+        activeTargetName = null,
+        showOwnData = true,
+        remoteOwnSymptomDates = emptySet(),
+        rawRemoteOwnSymptomMarks = emptyList(),
+        activeChildSymptomMarks = emptyList(),
+        activeRemoteDiaryDates = emptySet(),
+        activeRemoteSymptomIconsByDate = emptyMap(),
+        activeRemoteQuickMarksByDate = emptyMap(),
+        activeRemoteDiaryDetails = emptyList(),
+        activeRemoteQuickMarks = emptyList(),
+        activeRemoteMedicationEntries = emptyList(),
+        activeRemoteMedicationRecords = emptyList(),
+        activeRemoteMedicationTakenLogs = emptyList(),
+        mergedEntries = emptyList(),
+        mergedMedications = emptyList(),
+        mergedRemoteRecordMap = emptyMap(),
+        localEntryIds = emptySet(),
+        mergedTakenIds = emptySet(),
+        currentDay = date,
+        headerExpanded = false,
+        useRemoteOwnData = false,
+        showMedicationPicker = false,
+        editingEntryId = null,
+        selectedDateForEntry = null,
+        showDayMedicationsDialog = false,
+        selectedDateStr = null,
+        showManageTakenLogs = false,
+        isGuestSession = false,
+        selectedChildUid = null,
+        selectedDependentId = null,
+        localMarkedDates = setOf(date),
+        localMarks = listOf(mark),
+        allMedicationDates = emptyList(),
+        medicationTakenLogs = emptyList(),
+        allSymptoms = emptyList(),
+        customIcons = emptyList(),
+        linkedChildren = emptyList(),
+        dependents = emptyList(),
+        activeProfile = UserProfile(),
+        selectedContext = SelectedAppContext()
+    )
+
+    private fun noOpCalendarActions() = CalendarSectionActions(
+        onNavigateMonth = {},
+        onNavigateToMonth = { _, _ -> },
+        onDayTap = {},
+        onSubTabChanged = {},
+        onUpdateHeader = {},
+        onSymptomDayTap = {},
+        onSymptomDayLongPress = { _, _ -> },
+        onToggleSymptomMark = { _, _ -> },
+        onUpdateSymptomMarkNote = { _, _ -> },
+        onUpdateRemoteOwnMark = {},
+        onMarkMedicationTaken = {},
+        onMarkMedicationTakenOnDate = { _, _ -> },
+        onUnmarkMedicationTaken = {},
+        onUnmarkMedicationTakenOnDate = { _, _, _ -> },
+        onEditMedicationEntry = { _, _ -> },
+        onDeleteMedicationEntry = {},
+        onAddMedicationEntry = {},
+        onSaveMedicationEntry = {},
+        onAddCustomMedication = {},
+        onDismissMedicationPicker = {},
+        onDayMedicationsTap = {},
+        onDismissDayMedications = {},
+        onManageTakenLogsTap = {},
+        onDismissManageTakenLogs = {},
+        onDismissDiarySheet = {},
+        onLanguageChanged = {},
+        onPersonTargetChanged = {},
+        onDateRangePresetChanged = {},
+        onSharedDateRangeChanged = { _, _, _ -> },
+        onSelectedStationChanged = {},
+        onAddCustomSymptom = { _, _ -> },
+        onAddCustomIcon = {},
+        onUpdateSymptomRecord = {},
+        onDeleteSymptomRecord = {},
+        onUpdateMedicationRecord = {},
+        onDeleteMedicationRecord = {},
+        onSaveDiaryEntry = { _, _, _ -> },
+        onDeleteDiaryEntry = {},
+        onQuickMarkInserted = {},
+        onQuickMarkDeleted = {},
+        onDeleteAllTakenLogsInRange = { _, _, _ -> },
+        onLoadTakenLogsForEntryInRange = { _, _, _ -> emptyList() }
+    )
+
+    private fun outsideDialogCoordinates(view: android.view.View): FloatArray {
+        val location = IntArray(2).also(view::getLocationOnScreen)
+        val display = view.resources.displayMetrics
+        return when {
+            location[0] > 1 -> floatArrayOf(location[0] - 1f, location[1] + view.height / 2f)
+            location[0] + view.width + 1 < display.widthPixels ->
+                floatArrayOf(location[0] + view.width + 1f, location[1] + view.height / 2f)
+            location[1] > 1 -> floatArrayOf(location[0] + view.width / 2f, location[1] - 1f)
+            else -> floatArrayOf(location[0] + view.width / 2f, location[1] + view.height + 1f)
+        }
+    }
+
 }

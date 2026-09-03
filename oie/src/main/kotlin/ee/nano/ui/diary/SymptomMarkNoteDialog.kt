@@ -57,10 +57,14 @@ fun SymptomMarkNoteDialog(
                 if (isEditing) {
                     TextButton(
                         onClick = onDelete,
+                        modifier = Modifier.testTag("symptom-note-delete"),
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) { Text(AppStrings.get("symmark.delete", lang)) }
                 }
-                TextButton(onClick = onDismiss) { Text(AppStrings.get("symmark.cancel", lang)) }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("symptom-note-cancel")
+                ) { Text(AppStrings.get("symmark.cancel", lang)) }
             }
         }
     )

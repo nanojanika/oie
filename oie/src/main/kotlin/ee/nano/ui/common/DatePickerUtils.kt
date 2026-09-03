@@ -123,8 +123,8 @@ fun DateInputDialog(
         Configuration(currentConfig).also { it.setLocale(pickerLocale) }
     }
     val context = LocalContext.current
-    val localizedContext = remember(context, pickerLocale) {
-        val config = android.content.res.Configuration(context.resources.configuration).also {
+    val localizedContext = remember(context, currentConfig, pickerLocale) {
+        val config = Configuration(currentConfig).also {
             it.setLocale(pickerLocale)
         }
         context.createConfigurationContext(config)

@@ -22,6 +22,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.MedicationRecord
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.util.Locale.ROOT
@@ -57,6 +58,10 @@ class RecordedPatternsRenderBenchmarkTest {
 
         assertEquals(90, fixture.effectiveness.timeline.size)
         assertEquals(OieIndicator.entries.size, fixture.effectiveness.oieComparisons.size)
+        assertTrue(
+            "Candidate median ${median.format()} ms exceeds the 115% limit ${MAX_MEDIAN_MS.format()} ms",
+            median <= MAX_MEDIAN_MS
+        )
         Log.i(
             TAG,
             "role=candidate source=$CANDIDATE_SOURCE device=Medium_Phone_API_37 " +
@@ -167,6 +172,9 @@ class RecordedPatternsRenderBenchmarkTest {
         const val TAG = "RECORDED_PATTERNS_BENCHMARK"
         const val WARM_UP_RUNS = 3
         const val MEASURED_RUNS = 10
-        const val CANDIDATE_SOURCE = "sha256-885ea0845a40bb95ad5c1272d5d8b226df87d8e65ffd90956bbb9f7349b1f7b0"
+        const val BASELINE_MEDIAN_MS = 133.599
+        const val MAX_RATIO = 1.15
+        const val MAX_MEDIAN_MS = BASELINE_MEDIAN_MS * MAX_RATIO
+        const val CANDIDATE_SOURCE = "sha256-817e60dba591bfeeb59f85c6d0ce48307bfd7a8efdae200c480c5912a8f6e5da"
     }
 }

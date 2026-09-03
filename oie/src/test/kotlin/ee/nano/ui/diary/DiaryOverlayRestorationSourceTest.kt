@@ -40,12 +40,31 @@ class DiaryOverlayRestorationSourceTest {
     fun `symptom mark calendar preserves mandatory restoration state`() {
         val source = sourceFile("src/main/kotlin/ee/nano/ui/diary/SymptomMarkCalendar.kt").readText()
 
-        listOf("noteDialogDate", "noteDialogText", "noteDialogIsChildContext").forEach { stateName ->
+        listOf(
+            "noteDialogDate",
+            "noteDialogText",
+            "noteDialogOrigin",
+            "noteDialogTargetUid",
+            "noteDialogMarkId",
+            "noteDialogMarkCreatedAt"
+        ).forEach { stateName ->
             assertTrue(
                 "$stateName must remain saveable",
                 Regex("var\\s+$stateName\\s+by rememberSaveable").containsMatchIn(source)
             )
         }
+    }
+
+    @Test
+    fun `symptom note dismissal uses date scoped frame synchronized focus restoration`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/ui/diary/SymptomMarkCalendar.kt").readText()
+        val grid = sourceFile("src/main/kotlin/ee/nano/ui/diary/SymptomCalendarGrid.kt").readText()
+
+        assertTrue(source.contains("visibleDates.associateWith { FocusRequester() }"))
+        assertTrue(source.contains("focusDateToRestore"))
+        assertTrue(source.contains("withFrameNanos"))
+        assertTrue(source.contains("requester.requestFocus()"))
+        assertTrue(grid.contains("dayFocusRequester(day.dateStr)"))
     }
 
     private fun sourceFile(relativePath: String): File {

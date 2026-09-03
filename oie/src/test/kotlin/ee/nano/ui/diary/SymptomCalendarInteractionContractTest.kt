@@ -50,7 +50,14 @@ class SymptomCalendarInteractionContractTest {
         val child = SymptomMark(id = 2, date = date, notes = "child", targetUid = "child")
 
         assertEquals(
-            SymptomNoteDraft(date, "own", isChildContext = false),
+            SymptomNoteDraft(
+                date = date,
+                text = "own",
+                origin = SymptomNoteOrigin.LOCAL,
+                targetUid = null,
+                markId = own.id,
+                markCreatedAt = own.createdAt
+            ),
             createSymptomNoteDraft(
                 isReadOnly = false,
                 activeTargetUid = null,
@@ -61,7 +68,14 @@ class SymptomCalendarInteractionContractTest {
             )
         )
         assertEquals(
-            SymptomNoteDraft(date, "child", isChildContext = true),
+            SymptomNoteDraft(
+                date = date,
+                text = "child",
+                origin = SymptomNoteOrigin.CHILD,
+                targetUid = "child",
+                markId = child.id,
+                markCreatedAt = child.createdAt
+            ),
             createSymptomNoteDraft(
                 isReadOnly = false,
                 activeTargetUid = "child",
@@ -70,6 +84,34 @@ class SymptomCalendarInteractionContractTest {
                 remoteOwnMarks = emptyList(),
                 childMarks = listOf(child)
             )
+        )
+    }
+
+    @Test
+    fun `draft pins new and remote mark routing across restoration`() {
+        val remote = SymptomMark(id = 2, date = date, notes = "remote", createdAt = 42)
+
+        assertEquals(
+            SymptomNoteOrigin.REMOTE_OWN,
+            createSymptomNoteDraft(
+                isReadOnly = false,
+                activeTargetUid = null,
+                date = date,
+                localMarks = emptyList(),
+                remoteOwnMarks = listOf(remote),
+                childMarks = emptyList()
+            )?.origin
+        )
+        assertEquals(
+            SymptomNoteOrigin.NEW_CHILD,
+            createSymptomNoteDraft(
+                isReadOnly = false,
+                activeTargetUid = "child",
+                date = date,
+                localMarks = emptyList(),
+                remoteOwnMarks = emptyList(),
+                childMarks = emptyList()
+            )?.origin
         )
     }
 
