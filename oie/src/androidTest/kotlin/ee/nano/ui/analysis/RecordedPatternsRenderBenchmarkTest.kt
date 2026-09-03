@@ -175,6 +175,6 @@ class RecordedPatternsRenderBenchmarkTest {
         const val BASELINE_MEDIAN_MS = 133.599
         const val MAX_RATIO = 1.15
         const val MAX_MEDIAN_MS = BASELINE_MEDIAN_MS * MAX_RATIO
-        const val CANDIDATE_SOURCE = "sha256-817e60dba591bfeeb59f85c6d0ce48307bfd7a8efdae200c480c5912a8f6e5da"
+        const val CANDIDATE_SOURCE = "sha256-ac7561823b68f0435db3a37ffec0ee2fd58a7681efbb6d5d272190ad4100ddf6"
     }
 }

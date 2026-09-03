@@ -22,7 +22,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -364,6 +367,63 @@ class DiaryOverlayInteractionTest {
 
         composeRule.onNode(isDialog()).assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(0, mutations) }
+    }
+
+    @Test
+    fun selectedPersonCalendarMarksSymptomDateAndIgnoresUnrelatedDiaryDate() {
+        val symptomDate = "2026-09-03"
+        val diaryDate = "2026-09-04"
+        val symptomMark = SymptomMark(
+            id = 7,
+            date = symptomDate,
+            targetUid = "child"
+        )
+        val selectedPersonState = symptomCalendarState(symptomDate, symptomMark).copy(
+            calendarState = CalendarUiState.Ready(
+                year = 2026,
+                month = 9,
+                monthLabel = "September 2026",
+                days = listOf(
+                    CalendarDay(dateStr = symptomDate, dayNum = 3),
+                    CalendarDay(dateStr = diaryDate, dayNum = 4)
+                )
+            ),
+            activeTargetUid = "child",
+            activeChildSymptomMarks = listOf(symptomMark),
+            activeRemoteDiaryDates = setOf(diaryDate),
+            localMarkedDates = emptySet(),
+            localMarks = emptyList()
+        )
+
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
+                MaterialTheme {
+                    SymptomMarkCalendar(
+                        state = selectedPersonState,
+                        actions = noOpCalendarActions()
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("symptom-day-$symptomDate").assertIsDisplayed()
+        composeRule.onNode(
+            hasText("✕") and hasAnyAncestor(hasTestTag("symptom-day-$symptomDate")),
+            useUnmergedTree = true
+        ).assertExists()
+        composeRule.onNode(
+            hasText("3") and hasAnyAncestor(hasTestTag("symptom-day-$symptomDate")),
+            useUnmergedTree = true
+        ).assertDoesNotExist()
+        composeRule.onNodeWithTag("symptom-day-$diaryDate").assertIsDisplayed()
+        composeRule.onNode(
+            hasText("✕") and hasAnyAncestor(hasTestTag("symptom-day-$diaryDate")),
+            useUnmergedTree = true
+        ).assertDoesNotExist()
+        composeRule.onNode(
+            hasText("4") and hasAnyAncestor(hasTestTag("symptom-day-$diaryDate")),
+            useUnmergedTree = true
+        ).assertExists()
     }
 
     @Test

@@ -22,11 +22,13 @@ fun SymptomMarkCalendar(
 ) {
     val lang = LocalAppLanguage.current
 
-    val markedDates: Set<String> = when {
-        state.activeTargetUid != null -> state.activeRemoteDiaryDates
-        state.showOwnData            -> state.localMarkedDates + state.remoteOwnSymptomDates
-        else                         -> emptySet()
-    }
+    val markedDates = resolveSymptomMarkedDates(
+        activeTargetUid = state.activeTargetUid,
+        showOwnData = state.showOwnData,
+        activeChildSymptomMarks = state.activeChildSymptomMarks,
+        localMarkedDates = state.localMarkedDates,
+        remoteOwnSymptomDates = state.remoteOwnSymptomDates
+    )
 
     var noteDialogDate           by rememberSaveable { mutableStateOf<String?>(null) }
     var noteDialogText           by rememberSaveable { mutableStateOf("") }
@@ -223,6 +225,18 @@ fun SymptomMarkCalendar(
 }
 
 private const val FOCUS_RESTORE_FRAME_LIMIT = 12
+
+internal fun resolveSymptomMarkedDates(
+    activeTargetUid: String?,
+    showOwnData: Boolean,
+    activeChildSymptomMarks: List<SymptomMark>,
+    localMarkedDates: Set<String>,
+    remoteOwnSymptomDates: Set<String>
+): Set<String> = when {
+    activeTargetUid != null -> activeChildSymptomMarks.mapTo(mutableSetOf()) { it.date }
+    showOwnData -> localMarkedDates + remoteOwnSymptomDates
+    else -> emptySet()
+}
 
 internal enum class SymptomDayTapAction { NONE, DELEGATE, TOGGLE_LOCAL }
 
