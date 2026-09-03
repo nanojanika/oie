@@ -4,6 +4,7 @@ import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.util.DateUtils
+import java.time.LocalDate
 
 data class MedicationPeriodDisplay(
     val medicationName: String,
@@ -31,12 +32,8 @@ data class MedicationPeriodDisplay(
                 diffDays % 7 == 0
             }
             ReminderType.WEEKDAYS -> {
-                val cal = java.util.Calendar.getInstance()
-                val parts = dateIso.split("-")
-                if (parts.size != 3) return false
-                cal.set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt())
-                val calDow = cal.get(java.util.Calendar.DAY_OF_WEEK)
-                val isoDow = if (calDow == java.util.Calendar.SUNDAY) 7 else calDow - 1
+                val date = LocalDate.parse(dateIso)
+                val isoDow = date.dayOfWeek.value
                 reminderWeekdays.split(",")
                     .mapNotNull { it.trim().toIntOrNull() }
                     .contains(isoDow)

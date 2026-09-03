@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.Calendar
+import java.time.LocalDate
 
 class CalendarViewModel(
     private val dao:        DiaryDao,
@@ -146,9 +146,9 @@ class CalendarViewModel(
     private val oieCache = mutableMapOf<String, List<OieMeasurement>>()
 
     init {
-        val cal = Calendar.getInstance()
-        currentYear  = cal.get(Calendar.YEAR)
-        currentMonth = cal.get(Calendar.MONTH) + 1
+        val now = LocalDate.now()
+        currentYear  = now.year
+        currentMonth = now.monthValue
         loadCalendar()
         viewModelScope.launch { refreshTakenToday() }
 
@@ -1093,18 +1093,12 @@ class CalendarViewModel(
         medicationEntries:  List<MedicationEntry>     = emptyList(),
         medicationRecords:  Map<Long, MedicationRecord> = emptyMap()
     ): List<CalendarDay> {
-        val todayStr = Calendar.getInstance().let { c ->
-            "${c.get(Calendar.YEAR)}-" +
-            "${(c.get(Calendar.MONTH) + 1).toString().padStart(2, '0')}-" +
-            "${c.get(Calendar.DAY_OF_MONTH).toString().padStart(2, '0')}"
-        }
+        val todayStr = LocalDate.now().toString()
 
-        val cal = Calendar.getInstance()
-        cal.set(currentYear, currentMonth - 1, 1)
-
-        val firstDow     = cal.get(Calendar.DAY_OF_WEEK)
-        val startOffset  = (firstDow + 5) % 7
-        val daysInMonth  = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val firstOfMonth = LocalDate.of(currentYear, currentMonth, 1)
+        val firstDow = firstOfMonth.dayOfWeek.value
+        val startOffset = (firstDow - 1) % 7
+        val daysInMonth = firstOfMonth.lengthOfMonth()
 
         val oieByDate = oieData
             .groupBy { it.measured.take(10) }
