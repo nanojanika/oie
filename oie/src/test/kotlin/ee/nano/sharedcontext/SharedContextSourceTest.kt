@@ -1,11 +1,28 @@
 package ee.nano.sharedcontext
 
+import ee.nano.domain.model.UserProfile
+import ee.nano.ui.common.shouldShowOwnPersonChip
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 class SharedContextSourceTest {
+
+    @Test
+    fun `shared controls hide own chip until local profile setup is complete`() {
+        val sharedControls = sourceFile("src/main/kotlin/ee/nano/ui/common/SharedContextExpandedControls.kt").readText()
+
+        assertFalse(shouldShowOwnPersonChip(UserProfile(nickname = "")))
+        assertFalse(shouldShowOwnPersonChip(UserProfile(nickname = "   ")))
+        assertTrue(shouldShowOwnPersonChip(UserProfile(nickname = "Mari")))
+        assertTrue(sharedControls.contains("showOwnChip = shouldShowOwnPersonChip(profile)"))
+        assertFalse(sharedControls.contains("showOwnChip = true"))
+
+        assertTrue(sharedControls.contains("linkedChildren = linkedChildren"))
+        assertTrue(sharedControls.contains("dependents = dependents"))
+        assertTrue(sharedControls.contains("onSelectPerson = onPersonTargetChanged"))
+    }
 
     @Test
     fun `sync view model exposes selected context immutably`() {

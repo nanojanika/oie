@@ -101,7 +101,7 @@ fun SharedContextExpandedControls(
                 showOwnData = selectedContext.activePerson == PersonTarget.Self,
                 profile = profile,
                 onSelectPerson = onPersonTargetChanged,
-                showOwnChip = true
+                showOwnChip = shouldShowOwnPersonChip(profile)
             )
         }
 
@@ -237,6 +237,9 @@ fun SharedContextExpandedControls(
         }
     }
 }
+
+internal fun shouldShowOwnPersonChip(profile: UserProfile): Boolean =
+    profile.nickname.isNotBlank()
 
 private const val FORECAST_HORIZON_DAYS = 4
 
