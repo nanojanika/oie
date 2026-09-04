@@ -29,6 +29,13 @@ internal val OieStrings = mapOf(
         AppLanguage.EN to "Shown for {date}."
     ),
     "oie.mine"            to mapOf(AppLanguage.ET to "Minu",               AppLanguage.EN to "Mine"),
+    "stats.period_summary"   to mapOf(AppLanguage.ET to "Perioodi kokkuvõte", AppLanguage.EN to "Period summary"),
+    "stats.dominant"         to mapOf(AppLanguage.ET to "Domineeriv",         AppLanguage.EN to "Dominant"),
+    "stats.peak_value"       to mapOf(AppLanguage.ET to "Tippväärtus",        AppLanguage.EN to "Peak value"),
+    "stats.active_count"     to mapOf(AppLanguage.ET to "Aktiivsed",          AppLanguage.EN to "Active"),
+    "stats.peak_date"        to mapOf(AppLanguage.ET to "Tipp kuupäev",       AppLanguage.EN to "Peak date"),
+    "stats.rising"           to mapOf(AppLanguage.ET to "Tõusutrendis",       AppLanguage.EN to "Rising trend"),
+    "stats.species"          to mapOf(AppLanguage.ET to "liik",               AppLanguage.EN to "species"),
     "severity.none"          to mapOf(AppLanguage.ET to "Ei tuvastatud", AppLanguage.EN to "Not detected"),
     "severity.low"           to mapOf(AppLanguage.ET to "Madal",         AppLanguage.EN to "Low"),
     "severity.moderate"      to mapOf(AppLanguage.ET to "Mõõdukas",      AppLanguage.EN to "Moderate"),
