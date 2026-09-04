@@ -7,6 +7,24 @@ import org.junit.Test
 class AppStringsTest {
 
     @Test
+    fun `oie trends statistics are exact in Estonian and English`() {
+        val translations = mapOf(
+            "stats.period_summary" to ("Perioodi kokkuvõte" to "Period summary"),
+            "stats.dominant" to ("Domineeriv" to "Dominant"),
+            "stats.peak_value" to ("Tippväärtus" to "Peak value"),
+            "stats.active_count" to ("Aktiivsed" to "Active"),
+            "stats.peak_date" to ("Tipp kuupäev" to "Peak date"),
+            "stats.rising" to ("Tõusutrendis" to "Rising trend"),
+            "stats.species" to ("liik" to "species")
+        )
+
+        translations.forEach { (key, values) ->
+            assertEquals(values.first, AppStrings.get(key, AppLanguage.ET))
+            assertEquals(values.second, AppStrings.get(key, AppLanguage.EN))
+        }
+    }
+
+    @Test
     fun `forecast disclaimer text is exact in Estonian and English`() {
         assertEquals(
             "Prognoos pärineb Open-Meteo teenusest, see on mudelarvutus ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
