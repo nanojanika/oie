@@ -26,6 +26,7 @@ class ReminderSyncManagerTest {
     }
 
     @Test
+    fun `rollover forgets yesterday without treating history as unmarked`() {
         val cache = DateScopedTakenCache("2026-08-14")
         val yesterday = ScopedMedicationEntryId(MedicationSubjectKind.CHILD, "child", 11)
         val today = ScopedMedicationEntryId(MedicationSubjectKind.DEPENDENT, "managed", 12)
