@@ -27,6 +27,7 @@ import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.UserProfile
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -170,10 +171,10 @@ private fun contextSummaryLabels(
     linkedChildren: List<LinkedChild>,
     dependents: List<DependentPerson>,
     showPlace: Boolean,
-    lang: ee.nano.util.AppLanguage,
+    lang: AppLanguage,
     useForecastDates: Boolean = false
 ): ContextSummaryLabels {
-    val person = personLabel(selectedContext.activePerson, profile, linkedChildren, dependents)
+    val person = personLabel(selectedContext.activePerson, profile, linkedChildren, dependents, lang)
     val dateRange = if (useForecastDates) selectedContext.forecastDateRange else selectedContext.dateRange
     val period = if (!selectedContext.useCustomRange && !useForecastDates) {
         selectedContext.dateRangePreset.label(lang)
@@ -210,9 +211,16 @@ private fun personLabel(
     target: PersonTarget,
     profile: UserProfile?,
     linkedChildren: List<LinkedChild>,
-    dependents: List<DependentPerson>
+    dependents: List<DependentPerson>,
+    lang: AppLanguage
 ): String = when (target) {
-    PersonTarget.Self -> "${profile?.avatar ?: "👤"} ${profile?.nickname?.ifBlank { "Minu" } ?: "Minu"}"
+    PersonTarget.Self -> {
+        if (profile?.nickname?.isBlank() == true) {
+            "👤 ${AppStrings.get("context.person.guest", lang)}"
+        } else {
+            "${profile?.avatar ?: "👤"} ${profile?.nickname?.ifBlank { "Minu" } ?: "Minu"}"
+        }
+    }
     is PersonTarget.LinkedChild -> linkedChildren
         .firstOrNull { it.uid == target.uid }
         ?.let { "${it.avatar} ${it.nickname}" }

@@ -103,5 +103,10 @@ internal val CommonStrings = mapOf(
     "datepicker.ok"            to mapOf(AppLanguage.ET to "OK",               AppLanguage.EN to "OK"),
     "datepicker.selected_date" to mapOf(AppLanguage.ET to "Valitud kuupäev",  AppLanguage.EN to "Selected date"),
     "datepicker.enter_date"    to mapOf(AppLanguage.ET to "Sisestatud kuupäev", AppLanguage.EN to "Entered date"),
-    "datepicker.date_label"    to mapOf(AppLanguage.ET to "Kuupäev",          AppLanguage.EN to "Date")
+    "datepicker.date_label"    to mapOf(AppLanguage.ET to "Kuupäev",          AppLanguage.EN to "Date"),
+    "context.person" to mapOf(AppLanguage.ET to "Isik", AppLanguage.EN to "Person"),
+    "context.period" to mapOf(AppLanguage.ET to "Periood", AppLanguage.EN to "Period"),
+    "context.place" to mapOf(AppLanguage.ET to "Asukoht", AppLanguage.EN to "Place"),
+    "context.summary_cd" to mapOf(AppLanguage.ET to "Valitud kontekst", AppLanguage.EN to "Selected context"),
+    "context.person.guest" to mapOf(AppLanguage.ET to "Külaline", AppLanguage.EN to "Guest")
 )
