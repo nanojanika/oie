@@ -8,7 +8,7 @@ import org.junit.Test
 class AppStringsModularParityTest {
 
     @Test
-    fun `modular string maps contain all 641 unique keys`() {
+    fun `modular string maps contain all 642 unique keys`() {
         val allMaps = listOf(
             NavStrings, 
             ForecastStrings, 
