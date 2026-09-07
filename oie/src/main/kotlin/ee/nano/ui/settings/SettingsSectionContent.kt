@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
@@ -613,57 +614,81 @@ fun SettingsSectionContent(
             if (profile.isChild) {
                 SectionLabel(AppStrings.get("settings.share_with_parent", lang))
 
-                var showCode by remember { mutableStateOf(false) }
-
-                if (showCode) {
-                    val existingCode = pairingCode ?: profile.pairingCode
-                    if (existingCode != null) {
-                        PairingCodeCard(
-                            code      = existingCode,
-                            status    = pairingStatus,
-                            onCopy    = { copyToClipboard(context, existingCode) },
-                            onRefresh = { syncViewModel.generatePairingCode() }
-                        )
-                    } else {
-                        OutlinedButton(
-                            onClick  = { syncViewModel.generatePairingCode() },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled  = isFirebase
-                        ) {
-                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(AppStrings.get("settings.generate_code", lang))
-                        }
-                    }
-                } else {
+                if (profile.nickname.isBlank()) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape    = MaterialTheme.shapes.large,
                         colors   = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                         )
                     ) {
                         Row(
-                            modifier              = Modifier
-                                .fillMaxWidth()
-                                .clickable(enabled = isFirebase) {
-                                    if ((pairingCode ?: profile.pairingCode) == null) {
-                                        syncViewModel.generatePairingCode()
-                                    }
-                                    showCode = true
-                                }
-                                .padding(16.dp),
+                            modifier              = Modifier.padding(16.dp),
                             verticalAlignment     = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            Text("🤝", fontSize = 24.sp)
+                            Text("🤝", fontSize = 24.sp, modifier = Modifier.alpha(0.5f))
                             Spacer(Modifier.width(12.dp))
                             Text(
-                                text       = AppStrings.get("settings.share_code_btn", lang),
-                                style      = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color      = MaterialTheme.colorScheme.onPrimaryContainer
+                                text       = AppStrings.get("settings.anon.share_info", lang),
+                                style      = MaterialTheme.typography.bodySmall,
+                                color      = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                } else {
+                    var showCode by remember { mutableStateOf(false) }
+
+                    if (showCode) {
+                        val existingCode = pairingCode ?: profile.pairingCode
+                        if (existingCode != null) {
+                            PairingCodeCard(
+                                code      = existingCode,
+                                status    = pairingStatus,
+                                onCopy    = { copyToClipboard(context, existingCode) },
+                                onRefresh = { syncViewModel.generatePairingCode() }
+                            )
+                        } else {
+                            OutlinedButton(
+                                onClick  = { syncViewModel.generatePairingCode() },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled  = isFirebase
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(AppStrings.get("settings.generate_code", lang))
+                            }
+                        }
+                    } else {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape    = MaterialTheme.shapes.large,
+                            colors   = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer
+                            )
+                        ) {
+                            Row(
+                                modifier              = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = isFirebase) {
+                                        if ((pairingCode ?: profile.pairingCode) == null) {
+                                            syncViewModel.generatePairingCode()
+                                        }
+                                        showCode = true
+                                    }
+                                    .padding(16.dp),
+                                verticalAlignment     = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Text("🤝", fontSize = 24.sp)
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text       = AppStrings.get("settings.share_code_btn", lang),
+                                    style      = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color      = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
                         }
                     }
                 }

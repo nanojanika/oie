@@ -34,6 +34,10 @@ internal val SettingsStrings = mapOf(
     "settings.share_with_parent" to mapOf(AppLanguage.ET to "Jaga vanemaga",         AppLanguage.EN to "Share with parent"),
     "settings.generate_code"     to mapOf(AppLanguage.ET to "Genereeri jagamiskood", AppLanguage.EN to "Generate sharing code"),
     "settings.share_code_btn"    to mapOf(AppLanguage.ET to "Jaga koodi vanemaga",   AppLanguage.EN to "Share code with parent"),
+    "settings.anon.share_info"   to mapOf(
+        AppLanguage.ET to "Kui seadistad oma profiili lapseks, saad siin genereerida koodi, et jagada oma andmeid vanemaga.",
+        AppLanguage.EN to "If you set up your profile as a child, you can generate a code here to share your data with a parent."
+    ),
     "settings.default_view"      to mapOf(AppLanguage.ET to "Vali avavaade",       AppLanguage.EN to "Choose home view"),
     "settings.default_symptom"   to mapOf(AppLanguage.ET to "Enesetunde päevik",     AppLanguage.EN to "Well-being diary"),
     "settings.default_allergy"   to mapOf(AppLanguage.ET to "Allergia päevik",       AppLanguage.EN to "Allergy diary"),
