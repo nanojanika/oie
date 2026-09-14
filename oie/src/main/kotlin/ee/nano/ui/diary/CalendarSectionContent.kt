@@ -61,7 +61,7 @@ fun CalendarSectionContent(
         state = state,
         onLanguageChanged = onLanguageChanged,
         onSubTabChanged = { activeSubTab = it },
-        onUpdateHeader = { 
+        onUpdateHeader = {
             if (syncViewModel != null) syncViewModel.setDiaryHeaderExpanded(it)
             else localHeaderExpanded = it
         },
@@ -250,7 +250,7 @@ fun rememberCalendarSectionState(
         else                     -> emptyList()
     }
     val activeRemoteDiaryDates = activeRemoteDiaryDetails.map { it.entry.date }.toSet()
-    
+
     val symptomIconsById = allSymptoms.associate { it.id to it.icon }
     val activeRemoteSymptomIconsByDate = activeRemoteDiaryDetails
         .flatMap { detail ->
@@ -347,8 +347,10 @@ fun rememberCalendarSectionState(
             list.addAll(allMedicationEntries)
             list.addAll(extraRemoteEntries)
         } else if (selectedChildUid != null) {
+            list.addAll(allMedicationEntries)
             list.addAll(extraChildEntries)
         } else if (selectedDependentId != null) {
+            list.addAll(allMedicationEntries)
             list.addAll(extraDependentEntries)
         }
         list.toList()
@@ -359,8 +361,10 @@ fun rememberCalendarSectionState(
             list.addAll(allMedications)
             list.addAll(extraRemoteRecords)
         } else if (selectedChildUid != null) {
+            list.addAll(allMedications)
             list.addAll(extraChildRecords)
         } else if (selectedDependentId != null) {
+            list.addAll(allMedications)
             list.addAll(extraDependentRecords)
         }
         list.toList()
@@ -675,7 +679,7 @@ fun rememberCalendarSectionActions(
         onDeleteSymptomRecord = { record -> viewModel.deleteSymptomRecord(record) },
         onUpdateMedicationRecord = { record -> viewModel.updateMedicationRecord(record) },
         onDeleteMedicationRecord = { record -> viewModel.deleteMedicationRecord(record) },
-        onSaveDiaryEntry = { entry, symptoms, allergens -> 
+        onSaveDiaryEntry = { entry, symptoms, allergens ->
             viewModel.saveEntry(
                 dateStr = entry.date,
                 existingEntry = entry,
@@ -687,13 +691,13 @@ fun rememberCalendarSectionActions(
                 allergens = allergens
             )
         },
-        onDeleteDiaryEntry = { _ -> 
+        onDeleteDiaryEntry = { _ ->
             state.selectedDay?.existingEntry?.let { viewModel.deleteEntry(it) }
         },
-        onQuickMarkInserted = { mark -> 
+        onQuickMarkInserted = { mark ->
             viewModel.insertQuickMark(mark.date, mark.timeSlot, mark.hour, mark.icon)
         },
-        onQuickMarkDeleted = { markId -> 
+        onQuickMarkDeleted = { markId ->
             state.selectedDay?.quickMarks?.find { it.id == markId }?.let { viewModel.deleteQuickMark(it) }
         },
         onDeleteAllTakenLogsInRange = { entryId, start, end ->
