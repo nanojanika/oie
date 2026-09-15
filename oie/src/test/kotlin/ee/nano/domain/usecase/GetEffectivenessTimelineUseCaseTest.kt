@@ -48,7 +48,7 @@ class GetEffectivenessTimelineUseCaseTest {
         val end = "2026-06-03"
         
         coEvery { oieRepository.getOieData(any(), any()) } returns listOf(
-            OieMeasurement(measured = "2026-06-01 10:00:00", value = "15.0", station = 1, indicator = OieIndicator.BIRCH.id)
+            OieMeasurement(measured = "2026-06-01 10:00:00", value = "105.0", station = 1, indicator = OieIndicator.BIRCH.id)
         )
         mockEvidence(
             marks = listOf(SymptomMark(date = "2026-06-02")),

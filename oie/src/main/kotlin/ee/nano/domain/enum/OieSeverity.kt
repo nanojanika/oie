@@ -20,16 +20,59 @@ enum class OieSeverity(
     fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 
     companion object {
-        fun fromValue(value: String): OieSeverity {
+        fun fromMeasured(value: String, indicator: OieIndicator?): OieSeverity {
+            val v = value.toFloatOrNull() ?: return NONE
+            if (v <= 0f) return NONE
+            if (indicator == null) {
+                return when {
+                    v <= 10f -> LOW
+                    v <= 14f -> MODERATE
+                    v <= 30f -> HIGH
+                    else -> VERY_HIGH
+                }
+            }
+            return when (indicator) {
+                OieIndicator.JUNIPER, OieIndicator.HAZEL -> when {
+                    v < 10f -> LOW
+                    v <= 80f -> MODERATE
+                    else -> HIGH
+                }
+                OieIndicator.BIRCH, OieIndicator.ALDER -> when {
+                    v < 10f -> LOW
+                    v <= 100f -> MODERATE
+                    else -> HIGH
+                }
+                OieIndicator.GRASS, OieIndicator.MUGWORT -> when {
+                    v < 10f -> LOW
+                    v <= 30f -> MODERATE
+                    else -> HIGH
+                }
+                OieIndicator.GOOSEFOOT -> when {
+                    v < 7f -> LOW
+                    v <= 10f -> MODERATE
+                    else -> HIGH
+                }
+                OieIndicator.ALTERNARIA -> when {
+                    v < 20f -> LOW
+                    v <= 100f -> MODERATE
+                    else -> HIGH
+                }
+            }
+        }
+
+        fun fromForecast(value: String): OieSeverity {
             val v = value.toFloatOrNull() ?: return NONE
             return when {
-                v <= 0f  -> NONE
+                v <= 0f -> NONE
                 v <= 10f -> LOW
-                v <= 14f -> MODERATE
-                v <= 30f -> HIGH
-                v <= 100f -> VERY_HIGH
-                else     -> VERY_HIGH
+                v <= 30f -> MODERATE
+                v <= 100f -> HIGH
+                else -> VERY_HIGH
             }
+        }
+
+        fun fromValue(value: String): OieSeverity {
+            return fromForecast(value)
         }
     }
 }

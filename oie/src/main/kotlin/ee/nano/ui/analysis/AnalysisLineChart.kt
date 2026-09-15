@@ -340,8 +340,14 @@ fun AnalysisLineChart(
 
                             allDates.forEachIndexed severityDots@{ i, date ->
                                 val v = valueMap[date] ?: return@severityDots
+                                val isForecastPoint = chartSeries.forecastStartDate != null && date >= chartSeries.forecastStartDate
+                                val sevColor = if (isForecastPoint) {
+                                    OieSeverity.fromForecast(v.toString()).color
+                                } else {
+                                    OieSeverity.fromMeasured(v.toString(), chartSeries.indicator).color
+                                }
                                 drawCircle(
-                                    color  = OieSeverity.fromValue(v.toString()).color,
+                                    color  = sevColor,
                                     radius = 2.5.dp.toPx(),
                                     center = Offset(xOf(i), yOf(v))
                                 )
