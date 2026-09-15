@@ -1,5 +1,6 @@
 package ee.nano.ui.oie
 
+import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieDataPoint
@@ -28,6 +29,7 @@ private val SymptomOverlayColor = Color(0xFFE53935)
 fun OieSparkline(
     dataPoints:         List<OieDataPoint>,
     lineColor:          Color,
+    indicator:          OieIndicator?           = null,
     markedDates:         Set<String>                = emptySet(),
     medicationPeriods:   List<MedicationPeriodDisplay> = emptyList(),
     useSeverityColoring: Boolean                    = true,
@@ -178,7 +180,7 @@ fun OieSparkline(
             val segFill = Path().apply {
                 moveTo(x1, y1); lineTo(x2, y2); lineTo(x2, h); lineTo(x1, h); close()
             }
-            val baseColor = if (useSeverityColoring) severityColorForSegment(p1.value, p2.value) else lineColor
+            val baseColor = if (useSeverityColoring) severityColorForSegment(p1.value, p2.value, p2.isForecast, indicator) else lineColor
             drawPath(segFill, color = baseColor.copy(alpha = 0.13f))
 
             drawLine(
@@ -193,7 +195,11 @@ fun OieSparkline(
 
         val peakIndex    = dataPoints.indices.maxByOrNull { dataPoints[it].value } ?: 0
         val peakV        = dataPoints[peakIndex].value
-        val peakDotColor = if (useSeverityColoring) OieSeverity.fromValue(peakV.toString()).color else lineColor
+        val peakIsForecast = dataPoints[peakIndex].isForecast
+        val peakDotColor = if (useSeverityColoring) {
+            if (peakIsForecast) OieSeverity.fromForecast(peakV.toString()).color
+            else OieSeverity.fromMeasured(peakV.toString(), indicator).color
+        } else lineColor
         drawCircle(
             color  = peakDotColor,
             radius = 3.5.dp.toPx(),
@@ -202,7 +208,11 @@ fun OieSparkline(
 
         val lastIndex    = count - 1
         val lastV        = dataPoints[lastIndex].value
-        val lastDotColor = if (useSeverityColoring) OieSeverity.fromValue(lastV.toString()).color else lineColor
+        val lastIsForecast = dataPoints[lastIndex].isForecast
+        val lastDotColor = if (useSeverityColoring) {
+            if (lastIsForecast) OieSeverity.fromForecast(lastV.toString()).color
+            else OieSeverity.fromMeasured(lastV.toString(), indicator).color
+        } else lineColor
         drawCircle(
             color  = lastDotColor,
             radius = 3.dp.toPx(),
@@ -212,8 +222,14 @@ fun OieSparkline(
     }
 }
 
-private fun severityColorForSegment(v1: Float, v2: Float): Color =
-    OieSeverity.fromValue(maxOf(v1, v2).toString()).color
+private fun severityColorForSegment(v1: Float, v2: Float, isForecast: Boolean, indicator: OieIndicator?): Color {
+    val m = maxOf(v1, v2)
+    return if (isForecast) {
+        OieSeverity.fromForecast(m.toString())
+    } else {
+        OieSeverity.fromMeasured(m.toString(), indicator)
+    }.color
+}
 
 private fun daysBetween(isoA: String, isoB: String): Int {
     fun toJdn(iso: String): Int {

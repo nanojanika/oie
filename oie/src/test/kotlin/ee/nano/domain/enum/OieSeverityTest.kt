@@ -1,0 +1,61 @@
+package ee.nano.domain.enum
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class OieSeverityTest {
+
+    @Test
+    fun testMeasuredJuniperBoundaries() {
+        assertEquals(OieSeverity.NONE, OieSeverity.fromMeasured("0", OieIndicator.JUNIPER))
+        assertEquals(OieSeverity.LOW, OieSeverity.fromMeasured("9.9", OieIndicator.JUNIPER))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromMeasured("10.0", OieIndicator.JUNIPER))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromMeasured("80.0", OieIndicator.JUNIPER))
+        assertEquals(OieSeverity.HIGH, OieSeverity.fromMeasured("80.1", OieIndicator.JUNIPER))
+    }
+
+    @Test
+    fun testMeasuredBirchBoundaries() {
+        assertEquals(OieSeverity.NONE, OieSeverity.fromMeasured("-1", OieIndicator.BIRCH))
+        assertEquals(OieSeverity.LOW, OieSeverity.fromMeasured("9.9", OieIndicator.BIRCH))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromMeasured("10.0", OieIndicator.BIRCH))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromMeasured("100.0", OieIndicator.BIRCH))
+        assertEquals(OieSeverity.HIGH, OieSeverity.fromMeasured("100.1", OieIndicator.BIRCH))
+    }
+
+    @Test
+    fun testMeasuredGrassBoundaries() {
+        assertEquals(OieSeverity.LOW, OieSeverity.fromMeasured("5.0", OieIndicator.GRASS))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromMeasured("10.0", OieIndicator.GRASS))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromMeasured("30.0", OieIndicator.GRASS))
+        assertEquals(OieSeverity.HIGH, OieSeverity.fromMeasured("30.1", OieIndicator.GRASS))
+    }
+
+    @Test
+    fun testMeasuredGoosefootBoundaries() {
+        assertEquals(OieSeverity.LOW, OieSeverity.fromMeasured("6.9", OieIndicator.GOOSEFOOT))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromMeasured("7.0", OieIndicator.GOOSEFOOT))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromMeasured("10.0", OieIndicator.GOOSEFOOT))
+        assertEquals(OieSeverity.HIGH, OieSeverity.fromMeasured("10.1", OieIndicator.GOOSEFOOT))
+    }
+
+    @Test
+    fun testMeasuredAlternariaBoundaries() {
+        assertEquals(OieSeverity.LOW, OieSeverity.fromMeasured("19.9", OieIndicator.ALTERNARIA))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromMeasured("20.0", OieIndicator.ALTERNARIA))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromMeasured("100.0", OieIndicator.ALTERNARIA))
+        assertEquals(OieSeverity.HIGH, OieSeverity.fromMeasured("100.1", OieIndicator.ALTERNARIA))
+    }
+
+    @Test
+    fun testForecastRiskBands() {
+        assertEquals(OieSeverity.NONE, OieSeverity.fromForecast("0"))
+        assertEquals(OieSeverity.LOW, OieSeverity.fromForecast("5"))
+        assertEquals(OieSeverity.LOW, OieSeverity.fromForecast("10"))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromForecast("10.1"))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromForecast("30"))
+        assertEquals(OieSeverity.HIGH, OieSeverity.fromForecast("30.1"))
+        assertEquals(OieSeverity.HIGH, OieSeverity.fromForecast("100"))
+        assertEquals(OieSeverity.VERY_HIGH, OieSeverity.fromForecast("100.1"))
+    }
+}

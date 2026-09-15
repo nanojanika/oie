@@ -91,7 +91,7 @@ fun OieCard(
 ) {
     val lang      = LocalAppLanguage.current
     val indicator = OieIndicator.fromId(measurement.indicator)
-    val severity  = OieSeverity.fromValue(measurement.value)
+    val severity  = OieSeverity.fromMeasured(measurement.value, indicator)
     val timeLabel = timeLabelOverride ?: formatMeasuredTime(measurement.measured, lang)
 
     var descriptionExpanded by remember { mutableStateOf(false) }
@@ -200,6 +200,7 @@ fun OieCard(
                 OieSparkline(
                     dataPoints           = stats.dataPoints,
                     lineColor            = severity.color,
+                    indicator            = indicator,
                     markedDates          = markedDates,
                     medicationPeriods    = medicationPeriods,
                     useSeverityColoring  = true,

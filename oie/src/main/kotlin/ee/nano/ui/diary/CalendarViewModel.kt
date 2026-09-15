@@ -26,6 +26,7 @@ import ee.nano.notification.MedicationReminderScheduler
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ee.nano.domain.enum.OieIndicator
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1103,8 +1104,10 @@ class CalendarViewModel(
         val oieByDate = oieData
             .groupBy { it.measured.take(10) }
             .mapValues { (_, readings) ->
-                val maxVal = readings.maxOfOrNull { it.value.toFloatOrNull() ?: 0f } ?: 0f
-                OieSeverity.fromValue(maxVal.toString())
+                val dominantReading = readings.maxByOrNull { it.value.toFloatOrNull() ?: 0f }
+                val maxVal = dominantReading?.value?.toFloatOrNull() ?: 0f
+                val ind = dominantReading?.let { OieIndicator.fromId(it.indicator) }
+                OieSeverity.fromMeasured(maxVal.toString(), ind)
             }
 
         val cells = mutableListOf<CalendarDay>()

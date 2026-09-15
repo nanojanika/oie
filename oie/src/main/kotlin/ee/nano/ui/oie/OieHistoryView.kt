@@ -135,7 +135,10 @@ private fun DayCard(
     val lang = LocalAppLanguage.current
     val displayDate   = DateUtils.formatDisplayDate(dateIso, lang)
     val totalIndex    = readings.sumOf { it.value.toFloatOrNull()?.toDouble() ?: 0.0 }
-    val totalSeverity = OieSeverity.fromValue(totalIndex.toFloat().toString())
+    val dominantReading = readings.maxByOrNull { it.value.toFloatOrNull() ?: 0f }
+    val maxVal = dominantReading?.value?.toFloatOrNull() ?: 0f
+    val ind = dominantReading?.let { OieIndicator.fromId(it.indicator) }
+    val totalSeverity = OieSeverity.fromMeasured(maxVal.toString(), ind)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -236,7 +239,7 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
 private fun IndicatorChip(measurement: OieMeasurement) {
     val lang = LocalAppLanguage.current
     val indicator = OieIndicator.fromId(measurement.indicator)
-    val severity  = OieSeverity.fromValue(measurement.value)
+    val severity  = OieSeverity.fromMeasured(measurement.value, indicator)
 
     Row(
         modifier = Modifier
@@ -392,7 +395,10 @@ private fun WeekDayRow(
     val lang = LocalAppLanguage.current
     val displayDate   = DateUtils.formatDisplayDate(dateIso, lang)
     val totalIndex    = readings.sumOf { it.value.toFloatOrNull()?.toDouble() ?: 0.0 }
-    val totalSeverity = OieSeverity.fromValue(totalIndex.toFloat().toString())
+    val dominantReading = readings.maxByOrNull { it.value.toFloatOrNull() ?: 0f }
+    val maxVal = dominantReading?.value?.toFloatOrNull() ?: 0f
+    val ind = dominantReading?.let { OieIndicator.fromId(it.indicator) }
+    val totalSeverity = OieSeverity.fromMeasured(maxVal.toString(), ind)
     val activeMeds    = medicationPeriods.filter { it.isActiveOnDate(dateIso) }
     val activeReadings = readings.filter { (it.value.toFloatOrNull() ?: 0f) > 0f }
                                  .sortedByDescending { it.value.toFloatOrNull() ?: 0f }
@@ -451,7 +457,7 @@ private fun WeekDayRow(
 @Composable
 private fun CompactOiePill(measurement: OieMeasurement) {
     val indicator = OieIndicator.fromId(measurement.indicator)
-    val severity  = OieSeverity.fromValue(measurement.value)
+    val severity  = OieSeverity.fromMeasured(measurement.value, indicator)
 
     Row(
         modifier = Modifier

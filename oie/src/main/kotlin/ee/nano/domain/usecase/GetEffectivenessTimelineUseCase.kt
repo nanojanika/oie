@@ -88,7 +88,7 @@ class GetEffectivenessTimelineUseCase(
                     }
                 }
                 
-                val severity = dominant?.let { OieSeverity.fromValue(it.value.toString()) } ?: OieSeverity.NONE
+                val severity = dominant?.let { OieSeverity.fromMeasured(it.value.toString(), it.key) } ?: OieSeverity.NONE
                 val indicator = dominant?.key
 
                 val dayDiaryEntries = diaryByDate[date] ?: emptyList()

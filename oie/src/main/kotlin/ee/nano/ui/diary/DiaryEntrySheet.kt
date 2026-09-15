@@ -416,7 +416,7 @@ private fun OieDaySummary(oieList: List<OieMeasurement>) {
                 .sortedByDescending { it.value.toFloatOrNull() ?: 0f }
                 .forEach { m ->
                     val ind = OieIndicator.fromId(m.indicator)
-                    val sev = OieSeverity.fromValue(m.value)
+                    val sev = OieSeverity.fromMeasured(m.value, ind)
                     Box(
                         modifier = Modifier
                             .background(sev.color.copy(alpha = 0.12f), shape = MaterialTheme.shapes.small)
