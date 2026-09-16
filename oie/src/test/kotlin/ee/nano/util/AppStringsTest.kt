@@ -216,9 +216,14 @@ class AppStringsTest {
             "Mometasone furoate (Nasonex)",
             AppStrings.translateMedicationName("Mometasoonfuroaat (Nasonex)", AppLanguage.EN)
         )
-        assertEquals(
-            "My local blend",
-            AppStrings.translateMedicationName("My local blend", AppLanguage.EN, isCustom = true)
-        )
+        assertEquals("My local blend", AppStrings.translateMedicationName("My local blend", AppLanguage.EN, isCustom = true))
+    }
+
+    @Test
+    fun `dominant trigger and overlap level terms are exact and neutral`() {
+        assertEquals("Sagedasem kattuvus", AppStrings.get("analysis.dominant_trigger", AppLanguage.ET))
+        assertEquals("Frequent overlap", AppStrings.get("analysis.dominant_trigger", AppLanguage.EN))
+        assertEquals("Kattuvuse määr", AppStrings.get("analysis.strength", AppLanguage.ET))
+        assertEquals("Overlap level", AppStrings.get("analysis.strength", AppLanguage.EN))
     }
 }

@@ -67,10 +67,10 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.ET to "{symptom}: {oie}, keskmine mõõdetud väärtus {value} {unit}",
         AppLanguage.EN to "{symptom}: {oie}, average measured value {value} {unit}"
     ),
-    "analysis.dominant_trigger" to mapOf(AppLanguage.ET to "Peamine seos", AppLanguage.EN to "Main correlation"),
+    "analysis.dominant_trigger" to mapOf(AppLanguage.ET to "Sagedasem kattuvus", AppLanguage.EN to "Frequent overlap"),
     "analysis.several_factors" to mapOf(AppLanguage.ET to "Mitmed tegurid", AppLanguage.EN to "Several factors"),
     "analysis.day_count" to mapOf(AppLanguage.ET to "{count}", AppLanguage.EN to "{count}"),
-    "analysis.strength" to mapOf(AppLanguage.ET to "Tugevus", AppLanguage.EN to "Strength"),
+    "analysis.strength" to mapOf(AppLanguage.ET to "Kattuvuse määr", AppLanguage.EN to "Overlap level"),
     "analysis.none" to mapOf(AppLanguage.ET to "Puudub", AppLanguage.EN to "None"),
     "analysis.dominant_trigger_format" to mapOf(
         AppLanguage.ET to "{label}: {value}",
