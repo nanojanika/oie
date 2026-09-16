@@ -314,7 +314,8 @@ fun OieSectionContent(
                         medicationPeriods = if (showMedications) medicationPeriods else emptyList(),
                         symptomsByDate    = if (showSymptoms) symptomsByDate else emptyMap(),
                         lastMeasuredDate  = selectedContext.lastMeasuredDate,
-                        dateRange         = selectedContext.dateRange
+                        dateRange         = selectedContext.dateRange,
+                        station           = selectedStation
                     )
                 }
             }

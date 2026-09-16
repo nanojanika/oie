@@ -169,10 +169,35 @@ class OieViewModelTest {
         assertTrue(viewModel.symptomsByDate.value.isEmpty())
     }
 
+    @Test
+    fun `setStation updates selectedStation flow and triggers data fetch with correct station`() = runTest {
+        val repository = FakeOieRepository(emptyList())
+        val userProfileRepository = FakeUserProfileRepository()
+        val viewModel = OieViewModel(repository, FakeDiaryDao(), userProfileRepository)
+
+        assertEquals(OieStation.TALLINN, viewModel.selectedStation.value)
+
+        viewModel.setStation(OieStation.TARTU)
+        advanceUntilIdle()
+
+        assertEquals(OieStation.TARTU, viewModel.selectedStation.value)
+        assertEquals(OieStation.TARTU, repository.lastStation)
+    }
+
     private class FakeOieRepository(var data: List<OieMeasurement>) : IOieRepository {
-        override suspend fun getOieData(range: String, station: OieStation) = data
-        override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) = data
-        override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation) = data
+        var lastStation: OieStation? = null
+        override suspend fun getOieData(range: String, station: OieStation): List<OieMeasurement> {
+            lastStation = station
+            return data
+        }
+        override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation): List<OieMeasurement> {
+            lastStation = station
+            return data
+        }
+        override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation): List<OieMeasurement> {
+            lastStation = station
+            return data
+        }
     }
 
     private class FakeUserProfileRepository : IUserProfileRepository {
