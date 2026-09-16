@@ -54,6 +54,14 @@ enum class OieIndicator(
     fun displayName(lang: AppLanguage): String = if (lang == AppLanguage.EN) displayNameEn else displayNameEt
     fun description(lang: AppLanguage): String = if (lang == AppLanguage.EN) descriptionEn else descriptionEt
 
+    fun getThresholds(): Pair<Float, Float> = when (this) {
+        JUNIPER, HAZEL -> 10f to 80f
+        BIRCH, ALDER -> 10f to 100f
+        GRASS, MUGWORT -> 10f to 30f
+        GOOSEFOOT -> 7f to 10f
+        ALTERNARIA -> 20f to 100f
+    }
+
     companion object {
         fun fromId(id: Int): OieIndicator? = entries.find { it.id == id }
     }

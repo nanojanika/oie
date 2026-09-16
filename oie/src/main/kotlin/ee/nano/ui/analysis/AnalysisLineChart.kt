@@ -215,34 +215,38 @@ fun AnalysisLineChart(
                             }
                         }
 
-                        val severityBands = listOf(
-                            Triple(0f,   10f,            SeverityLow.copy(alpha = 0.04f)),
-                            Triple(10f,  30f,            SeverityModerate.copy(alpha = 0.06f)),
-                            Triple(30f,  100f,           SeverityHigh.copy(alpha = 0.06f)),
-                            Triple(100f, Float.MAX_VALUE, SeverityVeryHigh.copy(alpha = 0.06f))
-                        )
-                        severityBands.forEach { (bandLow, bandHigh, bandColor) ->
-                            val clampedHigh = minOf(bandHigh, maxValue)
-                            val clampedLow  = maxOf(bandLow, 0f)
-                            if (clampedHigh <= clampedLow) return@forEach
-                            val topY    = yOf(clampedHigh)
-                            val bottomY = yOf(clampedLow)
-                            drawRect(
-                                color   = bandColor,
-                                topLeft = Offset(0f, topY),
-                                size    = Size(w, (bottomY - topY).coerceAtLeast(0f))
+                        val singleIndicator = if (activeSeries.size == 1) activeSeries.first().indicator else null
+                        val (t1, t2) = singleIndicator?.getThresholds() ?: (null to null)
+
+                        if (t1 != null && t2 != null) {
+                            val severityBands = listOf(
+                                Triple(0f, t1, SeverityLow.copy(alpha = 0.04f)),
+                                Triple(t1, t2, SeverityModerate.copy(alpha = 0.06f)),
+                                Triple(t2, Float.MAX_VALUE, SeverityHigh.copy(alpha = 0.06f))
                             )
-                        }
-                        val thresholdDash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
-                        listOf(10f, 30f, 100f).forEach { tv ->
-                            if (tv <= maxValue) {
-                                drawLine(
-                                    color       = Color.Gray.copy(alpha = 0.25f),
-                                    start       = Offset(0f, yOf(tv)),
-                                    end         = Offset(w, yOf(tv)),
-                                    strokeWidth = 0.5.dp.toPx(),
-                                    pathEffect  = thresholdDash
+                            severityBands.forEach { (bandLow, bandHigh, bandColor) ->
+                                val clampedHigh = minOf(bandHigh, maxValue)
+                                val clampedLow = maxOf(bandLow, 0f)
+                                if (clampedHigh <= clampedLow) return@forEach
+                                val topY = yOf(clampedHigh)
+                                val bottomY = yOf(clampedLow)
+                                drawRect(
+                                    color = bandColor,
+                                    topLeft = Offset(0f, topY),
+                                    size = Size(w, (bottomY - topY).coerceAtLeast(0f))
                                 )
+                            }
+                            val thresholdDash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
+                            listOf(t1, t2).forEach { tv ->
+                                if (tv <= maxValue) {
+                                    drawLine(
+                                        color = Color.Gray.copy(alpha = 0.25f),
+                                        start = Offset(0f, yOf(tv)),
+                                        end = Offset(w, yOf(tv)),
+                                        strokeWidth = 0.5.dp.toPx(),
+                                        pathEffect = thresholdDash
+                                    )
+                                }
                             }
                         }
 
@@ -655,9 +659,18 @@ private fun ChartLegend(
                     lineThicknessDp = 1.5f
                 )
             }
-            OhusereLegendItem(OieSeverity.LOW,      AppStrings.get("severity.low", lang) + " (< 10 tk/m³)")
-            OhusereLegendItem(OieSeverity.MODERATE, AppStrings.get("severity.moderate", lang) + " (10–100)")
-            OhusereLegendItem(OieSeverity.HIGH,     AppStrings.get("severity.high", lang) + " (> 100)")
+            val singleIndicator = if (activeSeries.size == 1) activeSeries.first().indicator else null
+            val (t1, t2) = singleIndicator?.getThresholds() ?: (null to null)
+
+            if (t1 != null && t2 != null) {
+                OhusereLegendItem(OieSeverity.LOW,      AppStrings.get("severity.low", lang) + " (< ${t1.toInt()} tk/m³)")
+                OhusereLegendItem(OieSeverity.MODERATE, AppStrings.get("severity.moderate", lang) + " (${t1.toInt()}–${t2.toInt()})")
+                OhusereLegendItem(OieSeverity.HIGH,     AppStrings.get("severity.high", lang) + " (> ${t2.toInt()})")
+            } else {
+                OhusereLegendItem(OieSeverity.LOW,      AppStrings.get("severity.low", lang))
+                OhusereLegendItem(OieSeverity.MODERATE, AppStrings.get("severity.moderate", lang))
+                OhusereLegendItem(OieSeverity.HIGH,     AppStrings.get("severity.high", lang))
+            }
             if (showSymptoms) {
                 LegendItem(
                     color           = SymptomVerticalColor,
