@@ -1,5 +1,6 @@
 package ee.nano.ui.oie
 
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.DateRange
@@ -52,7 +53,8 @@ fun OieHistoryView(
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
     symptomsByDate:    Map<String, List<String>> = emptyMap(),
     lastMeasuredDate:  String? = null,
-    dateRange:         DateRange? = null
+    dateRange:         DateRange? = null,
+    station:           OieStation = OieStation.DEFAULT
 ) {
     val lang = LocalAppLanguage.current
     val byDate = measurements
@@ -69,6 +71,7 @@ fun OieHistoryView(
     ) {
         item {
             SeasonBanner(
+                station = station,
                 lastMeasuredDate = lastMeasuredDate,
                 dateRange = dateRange,
                 measurements = measurements,
