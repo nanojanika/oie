@@ -31,32 +31,11 @@ enum class OieSeverity(
                     else -> VERY_HIGH
                 }
             }
-            return when (indicator) {
-                OieIndicator.JUNIPER, OieIndicator.HAZEL -> when {
-                    v < 10f -> LOW
-                    v <= 80f -> MODERATE
-                    else -> HIGH
-                }
-                OieIndicator.BIRCH, OieIndicator.ALDER -> when {
-                    v < 10f -> LOW
-                    v <= 100f -> MODERATE
-                    else -> HIGH
-                }
-                OieIndicator.GRASS, OieIndicator.MUGWORT -> when {
-                    v < 10f -> LOW
-                    v <= 30f -> MODERATE
-                    else -> HIGH
-                }
-                OieIndicator.GOOSEFOOT -> when {
-                    v < 7f -> LOW
-                    v <= 10f -> MODERATE
-                    else -> HIGH
-                }
-                OieIndicator.ALTERNARIA -> when {
-                    v < 20f -> LOW
-                    v <= 100f -> MODERATE
-                    else -> HIGH
-                }
+            val (lowMod, modHigh) = indicator.getThresholds()
+            return when {
+                v < lowMod -> LOW
+                v <= modHigh -> MODERATE
+                else -> HIGH
             }
         }
 
