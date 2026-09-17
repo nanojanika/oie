@@ -27,11 +27,11 @@ class AppStringsTest {
     @Test
     fun `forecast disclaimer text is exact in Estonian and English`() {
         assertEquals(
-            "Prognoos pärineb Open-Meteo teenusest, see on mudelarvutus ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
+            "Prognoos pärineb Open-Meteo teenusest ja põhineb CAMS-i mudelandmetel.",
             AppStrings.get("forecast.disclaimer", AppLanguage.ET)
         )
         assertEquals(
-            "Forecasts are provided by Open-Meteo. They are based on model calculations and do not replace measured oie data or medical advice.",
+            "The forecast is provided through Open-Meteo and is based on CAMS model data.",
             AppStrings.get("forecast.disclaimer", AppLanguage.EN)
         )
     }
@@ -217,6 +217,27 @@ class AppStringsTest {
             AppStrings.translateMedicationName("Mometasoonfuroaat (Nasonex)", AppLanguage.EN)
         )
         assertEquals("My local blend", AppStrings.translateMedicationName("My local blend", AppLanguage.EN, isCustom = true))
+    }
+
+    @Test
+    fun `source attribution labels are exact in Estonian and English`() {
+        assertEquals("Allikas: ohuseire.ee", AppStrings.get("oie.source.measured", AppLanguage.ET))
+        assertEquals("Source: ohuseire.ee", AppStrings.get("oie.source.measured", AppLanguage.EN))
+
+        assertEquals("Mõõteandmete allikas: ohuseire.ee", AppStrings.get("oie.data_source", AppLanguage.ET))
+        assertEquals("Measured data source: ohuseire.ee", AppStrings.get("oie.data_source", AppLanguage.EN))
+
+        assertEquals("Prognoosi allikas: Open-Meteo / CAMS", AppStrings.get("forecast.source.provider", AppLanguage.ET))
+        assertEquals("Forecast source: Open-Meteo / CAMS", AppStrings.get("forecast.source.provider", AppLanguage.EN))
+
+        assertEquals(
+            "Prognoos pärineb Open-Meteo teenusest ja põhineb CAMS-i mudelandmetel.",
+            AppStrings.get("forecast.source.cams", AppLanguage.ET)
+        )
+        assertEquals(
+            "The forecast is provided through Open-Meteo and is based on CAMS model data.",
+            AppStrings.get("forecast.source.cams", AppLanguage.EN)
+        )
     }
 
     @Test

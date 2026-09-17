@@ -58,7 +58,7 @@ internal val SettingsStrings = mapOf(
     "settings.language"          to mapOf(AppLanguage.ET to "Vaikimisi keel / Default language", AppLanguage.EN to "Default language / Vaikimisi keel"),
     "settings.lang.et"           to mapOf(AppLanguage.ET to "🇪🇪",                 AppLanguage.EN to "🇪🇪"),
     "settings.lang.en"           to mapOf(AppLanguage.ET to "🇬🇧",               AppLanguage.EN to "🇬🇧"),
-    "settings.attribution"       to mapOf(AppLanguage.ET to "Andmed päritolu: ohuseire.ee/oie", AppLanguage.EN to "Data source: ohuseire.ee/oie"),
+    "settings.attribution"       to mapOf(AppLanguage.ET to "Allikas: ohuseire.ee", AppLanguage.EN to "Source: ohuseire.ee"),
     "settings.link_child_title"  to mapOf(AppLanguage.ET to "Lisa laps",             AppLanguage.EN to "Add child"),
     "settings.link_child_prompt" to mapOf(AppLanguage.ET to "Sisesta lapse jagamiskood:", AppLanguage.EN to "Enter child's sharing code:"),
     "settings.link_btn"          to mapOf(AppLanguage.ET to "Seo",                   AppLanguage.EN to "Link"),

@@ -6,6 +6,10 @@
     <string name="refresh">Uuenda andmeid</string>
     <string name="season_title">Õietolmu hooaeg</string>
     <string name="season_subtitle">Ohuseire.ee • jaam 23</string>
+    <string name="source_measured">Allikas: ohuseire.ee</string>
+    <string name="measured_data_source">Mõõteandmete allikas: ohuseire.ee</string>
+    <string name="forecast_source">Prognoosi allikas: Open-Meteo / CAMS</string>
+    <string name="forecast_disclaimer">Prognoos pärineb Open-Meteo teenusest ja põhineb CAMS-i mudelandmetel.</string>
     <string name="measured_prefix">Mõõdetud: </string>
     <string name="unit">tk/m³</string>
 

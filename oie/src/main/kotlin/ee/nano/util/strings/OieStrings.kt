@@ -15,7 +15,8 @@ internal val OieStrings = mapOf(
     "oie.end_date"        to mapOf(AppLanguage.ET to "Lõppkuupäev",       AppLanguage.EN to "End date"),
     "oie.symptoms"        to mapOf(AppLanguage.ET to "Sümptomid",         AppLanguage.EN to "Symptoms"),
     "oie.medications"     to mapOf(AppLanguage.ET to "💊 Ravimid",        AppLanguage.EN to "💊 Medications"),
-    "oie.data_source"     to mapOf(AppLanguage.ET to "Andmed: ohuseire.ee", AppLanguage.EN to "Data: ohuseire.ee"),
+    "oie.source.measured" to mapOf(AppLanguage.ET to "Allikas: ohuseire.ee", AppLanguage.EN to "Source: ohuseire.ee"),
+    "oie.data_source"     to mapOf(AppLanguage.ET to "Mõõteandmete allikas: ohuseire.ee", AppLanguage.EN to "Measured data source: ohuseire.ee"),
     "oie.source.latestMeasured" to mapOf(
         AppLanguage.ET to "Viimased mõõdetud andmed:",
         AppLanguage.EN to "Latest measured data:"

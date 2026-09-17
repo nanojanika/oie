@@ -92,7 +92,7 @@ fun SeasonBanner(
                         text  = if (formattedLastMeasured != null) {
                             "${AppStrings.get("oie.source.latestMeasured", lang)} $formattedLastMeasured"
                         } else {
-                            "Ohuseire.ee  •  ${station.name(lang)}"
+                            "${AppStrings.get("oie.source.measured", lang)}  •  ${station.name(lang)}"
                         },
                         style = if (!showLegend) {
                             if (isLandscape) MaterialTheme.typography.titleSmall

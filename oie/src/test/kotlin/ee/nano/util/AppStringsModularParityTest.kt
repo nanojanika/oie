@@ -24,7 +24,7 @@ class AppStringsModularParityTest {
 
         val combinedKeys = allMaps.flatMap { it.keys }.toSet()
         
-        assertEquals("Total unique key count mismatch", 647, combinedKeys.size)
+        assertEquals("Total unique key count mismatch", 652, combinedKeys.size)
     }
 
     @Test
