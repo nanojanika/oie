@@ -332,7 +332,10 @@ class CorrelationAnalyzerTest {
         )
 
         assertEquals(
-            listOf(OieValueSummary(OieIndicator.MUGWORT, 7f, 1, 0, 1)),
+            listOf(
+                OieValueSummary(OieIndicator.GRASS, 99f, 1, 0, 1),
+                OieValueSummary(OieIndicator.MUGWORT, 7f, 1, 0, 1)
+            ),
             result.allergySymptomOieValues.single().oieValues
         )
     }

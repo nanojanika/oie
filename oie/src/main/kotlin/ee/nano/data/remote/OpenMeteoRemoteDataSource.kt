@@ -34,19 +34,20 @@ class OpenMeteoRemoteDataSource(
             )
         }.sortedBy { it.date }
 
-        val now = DateUtils.today()
+        val nowIso = DateUtils.nowIsoInstant()
+        val nowBasis = DateUtils.today()
 
         return OieForecastSnapshot(
             locationId = locationId,
             locationName = location.displayName,
             source = "Open-Meteo/CAMS",
             runId = "remote-${System.currentTimeMillis()}",
-            modelRunAt = now,
-            generatedAt = now,
-            updatedAt = now,
-            expectedNextUpdateAt = null,
-            staleAfter = null,
-            hardExpiresAt = null,
+            modelRunAt = nowBasis,
+            generatedAt = nowIso,
+            updatedAt = nowIso,
+            expectedNextUpdateAt = DateUtils.addHoursToInstant(nowIso, 24),
+            staleAfter = DateUtils.addHoursToInstant(nowIso, 30),
+            hardExpiresAt = DateUtils.addHoursToInstant(nowIso, 48),
             validFrom = days.firstOrNull()?.date,
             validTo = days.lastOrNull()?.date,
             isStale = false,

@@ -4,6 +4,7 @@ import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -28,11 +29,13 @@ class CorrelationViewModelTest {
     private val dao = mockk<DiaryDao>()
     private val oieRepository = mockk<OieRepository>()
     private val profileStore = mockk<UserProfileStore>()
+    private val getMergedOieData = mockk<GetMergedOieDataUseCase>()
 
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         every { profileStore.getSelectedStation() } returns OieStation.DEFAULT
+        coEvery { getMergedOieData(any(), any(), any(), any()) } returns emptyList()
         coEvery { oieRepository.getOieData(any(), any()) } returns emptyList()
         coEvery { dao.getEntriesInRange(any(), any(), null) } returns emptyList()
         coEvery { dao.getAllSymptomsOnce() } returns emptyList()
@@ -55,7 +58,7 @@ class CorrelationViewModelTest {
             listOf(firstArg())
         }
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore)
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
         viewModel.setDateRange(start, end)
         advanceUntilIdle()
 
@@ -71,7 +74,7 @@ class CorrelationViewModelTest {
         coEvery { dao.getMarkedDatesInRange(any(), any(), null) } throws
             IllegalStateException("mark query failed")
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore)
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
         advanceUntilIdle()
 
         val state = viewModel.uiState.value

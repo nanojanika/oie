@@ -18,17 +18,25 @@ object DateUtils {
     private val instantFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
     private val basisFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
-    fun today(): String = LocalDate.now().format(isoFormatter)
+    private val estoniaZone = ZoneId.of("Europe/Tallinn")
 
-    fun daysAgo(days: Int): String = LocalDate.now().minusDays(days.toLong()).format(isoFormatter)
+    fun today(): String = LocalDate.now(estoniaZone).format(isoFormatter)
 
-    fun daysAhead(days: Int): String = LocalDate.now().plusDays(days.toLong()).format(isoFormatter)
+    fun daysAgo(days: Int): String = LocalDate.now(estoniaZone).minusDays(days.toLong()).format(isoFormatter)
+
+    fun daysAhead(days: Int): String = LocalDate.now(estoniaZone).plusDays(days.toLong()).format(isoFormatter)
 
     fun nextDay(iso: String): String = addDays(iso, 1)
 
     fun addDays(iso: String, days: Int): String {
         val date = LocalDate.parse(iso.take(10), isoFormatter)
         return date.plusDays(days.toLong()).format(isoFormatter)
+    }
+
+    fun addHoursToInstant(isoInstant: String, hours: Int): String = try {
+        Instant.parse(isoInstant).plus(hours.toLong(), ChronoUnit.HOURS).toString()
+    } catch (_: Exception) {
+        isoInstant
     }
 
     fun daysBetween(iso1: String, iso2: String): Int {
@@ -50,12 +58,20 @@ object DateUtils {
     fun formatIsoInstantToLocalDisplay(iso: String, lang: AppLanguage = AppLanguage.ET): String? {
         return try {
             val instant = Instant.parse(iso)
-            val dateTime = instant.atZone(ZoneId.systemDefault())
+            val dateTime = instant.atZone(estoniaZone)
             val locale = if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et", "EE")
             dateTime.format(instantFormatter.withLocale(locale))
         } catch (_: Exception) {
             null
         }
+    }
+
+    fun nowIsoInstant(): String = Instant.now().toString()
+
+    fun isAfter(iso1: String, iso2: String): Boolean = try {
+        Instant.parse(iso1).isAfter(Instant.parse(iso2))
+    } catch (_: Exception) {
+        false
     }
 
     fun parseIsoUtcInstantToBasis(iso: String): String? {

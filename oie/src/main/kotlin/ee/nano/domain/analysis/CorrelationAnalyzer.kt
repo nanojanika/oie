@@ -70,7 +70,6 @@ object CorrelationAnalyzer {
 
         val positiveOieByDate: Map<String, Map<OieIndicator, Float>> = oieMeasurements
             .mapNotNull { measurement ->
-                if (measurement.isForecast) return@mapNotNull null
                 val indicator = OieIndicator.fromId(measurement.indicator) ?: return@mapNotNull null
                 val value = measurement.value.toFloatOrNull()
                     ?.takeIf { it.isFinite() && it > 0f }
