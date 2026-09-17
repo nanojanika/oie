@@ -29,6 +29,10 @@ import ee.nano.sync.SyncViewModel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ee.nano.analysis.AnalysisOrchestrator
+import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.usecase.GetMergedOieDataUseCase
+import ee.nano.util.IClock
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -79,7 +83,9 @@ class AnalysisDataViewModel(
     private val dao:          DiaryDao,
     private val repo:         OieRepository,
     private val profileStore: UserProfileStore,
-    private val forecastRepo: IOieForecastRepository
+    private val forecastRepo: IOieForecastRepository,
+    private val clock:        IClock,
+    private val getMergedOieData: GetMergedOieDataUseCase
 ) : ViewModel() {
 
     private var lastMeasuredDate: String? = null
@@ -139,7 +145,7 @@ class AnalysisDataViewModel(
     private val _csvExportEvent = MutableSharedFlow<CsvExportEvent>(replay = 0)
     val csvExportEvent: SharedFlow<CsvExportEvent> = _csvExportEvent.asSharedFlow()
 
-    private val orchestrator = ee.nano.analysis.AnalysisOrchestrator(scope = viewModelScope)
+    private val orchestrator = AnalysisOrchestrator(scope = viewModelScope)
 
     init {
         fetchData()
@@ -257,8 +263,8 @@ class AnalysisDataViewModel(
         fetchData()
     }
 
-    private val _allSymptoms = MutableStateFlow<List<ee.nano.domain.model.SymptomRecord>>(emptyList())
-    val allSymptoms: StateFlow<List<ee.nano.domain.model.SymptomRecord>> = _allSymptoms.asStateFlow()
+    private val _allSymptoms = MutableStateFlow<List<SymptomRecord>>(emptyList())
+    val allSymptoms: StateFlow<List<SymptomRecord>> = _allSymptoms.asStateFlow()
 
     private fun loadAllSymptoms() {
         viewModelScope.launch {
@@ -318,64 +324,15 @@ class AnalysisDataViewModel(
             val state = _uiState.value
             _uiState.value = state.copy(isLoading = true, errorMessage = null)
             try {
-                val range        = "${DateUtils.isoToApiFormat(state.startDate)},${DateUtils.isoToApiFormat(state.endDate)}"
-                val indicatorStr = state.selectedIndicatorIds.sorted().joinToString(",")
-
                 val measurements = if (state.selectedIndicatorIds.isEmpty()) {
                     emptyList()
                 } else {
-                    val today = DateUtils.today()
-                    val rawMeasured = try {
-                        repo.getOieDataCustom(indicatorStr, range, state.selectedStation)
-                    } catch (_: Exception) {
-                        emptyList()
-                    }
-
-                    val measured = rawMeasured.filterNot { 
-                        val isPlaceholder = it.value == "0" || it.value == "Ei tuvastatud" || it.value.isBlank()
-                        val date = it.measured.take(10)
-                        isPlaceholder && date >= today
-                    }
-                    
-                    val lastMeasured = lastMeasuredDate ?: measured
-                        .filter { 
-                            val isPlaceholder = it.value == "0" || it.value == "Ei tuvastatud"
-                            val date = it.measured.take(10)
-                            it.value.isNotBlank() && !(isPlaceholder && date >= today)
-                        }
-                        .maxOfOrNull { it.measured.take(10) }
-
-                    val gapMeasurements = if (lastMeasured != null && lastMeasured < state.endDate) {
-                        try {
-                            val location = OieForecastLocation.fromStation(state.selectedStation)
-                            val snapshot = forecastRepo.getLatestForecast(location.locationId)
-                            val today = DateUtils.today()
-                            val limitDate = if (state.endDate < today) state.endDate else today
-                            val gapDays = snapshot?.days?.filter { it.date > lastMeasured && it.date <= limitDate } ?: emptyList()
-                            
-                            gapDays.flatMap { day ->
-                                day.species.filter { s ->
-                                    val indicatorId = speciesKeyToIndicatorId(s.speciesKey)
-                                    s.isAvailable &&
-                                        s.value != null &&
-                                        indicatorId in FORECASTABLE_INDICATOR_IDS &&
-                                        indicatorId in state.selectedIndicatorIds
-                                }.map { s ->
-                                    OieMeasurement(
-                                        measured = "${day.date} 00:00:00",
-                                        value = s.value.toString(),
-                                        station = state.selectedStation.id,
-                                        indicator = speciesKeyToIndicatorId(s.speciesKey),
-                                        isForecast = true
-                                    )
-                                }
-                            }
-                        } catch (_: Exception) {
-                            emptyList()
-                        }
-                    } else emptyList()
-                    
-                    (measured + gapMeasurements).sortedBy { it.measured }
+                    getMergedOieData(
+                        indicatorIds = state.selectedIndicatorIds,
+                        startIso     = state.startDate,
+                        endIso       = state.endDate,
+                        station      = state.selectedStation
+                    )
                 }
 
                 val shouldLoadLocalData = !isGuestMode && (showOwnData || activeTargetUid != null)
@@ -525,7 +482,7 @@ class AnalysisDataViewModel(
                     medicationPeriods     = medicationPeriods,
                     symptomIdsByDate      = combinedSymptomIdsByDate
                 )
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
@@ -808,19 +765,6 @@ class AnalysisDataViewModel(
             }
         } catch (_: Exception) { emptyList() }
     }
-
-    private fun speciesKeyToIndicatorId(key: String): Int = when (key.uppercase()) {
-        "ALDER"      -> 51
-        "BIRCH"      -> 48
-        "GRASS"      -> 49
-        "MUGWORT"    -> 57
-        else         -> 0
-    }
-
-    private companion object {
-        val FORECASTABLE_INDICATOR_IDS = setOf(51, 48, 49, 57)
-    }
-
 }
 
 private fun mergeAllergensByDate(

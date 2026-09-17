@@ -15,9 +15,11 @@ import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.enum.DateRangePreset
+import ee.nano.domain.enum.OieIndicator
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +35,8 @@ sealed class CorrelationUiState {
 class CorrelationViewModel(
     private val dao:          DiaryDao,
     private val repo:         OieRepository,
-    private val profileStore: UserProfileStore
+    private val profileStore: UserProfileStore,
+    private val getMergedOieData: GetMergedOieDataUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<CorrelationUiState>(CorrelationUiState.Loading)
@@ -181,7 +184,12 @@ class CorrelationViewModel(
                     }
                 }
 
-                val oieData = oieDataRaw.filter { it.measured.take(10) in startIso..endIso }
+                val oieData = getMergedOieData(
+                    indicatorIds = OieIndicator.entries.map { it.id }.toSet(),
+                    startIso     = startIso,
+                    endIso       = endIso,
+                    station      = station
+                )
 
                 val ownEntries = if (showOwnData || activeTargetUid != null) dao.getEntriesInRange(startIso, endIso, activeTargetUid) else emptyList()
 

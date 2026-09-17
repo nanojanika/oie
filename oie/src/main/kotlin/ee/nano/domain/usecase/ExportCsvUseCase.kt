@@ -19,11 +19,11 @@ class ExportCsvUseCase {
         val selectedIndicators = OieIndicator.values()
             .filter { it.id in input.selectedIndicatorIds }
             .sortedBy { it.id }
-        val byDate = input.measurements.groupByDate()
+        val oieByDate = input.measurements.groupBy { it.measured.take(10) }
         val people = input.people.ifEmpty { listOf(input.legacyPersonBlock(lang)) }
-        val allDates = buildDateList(input.dateRange, byDate.keys + people.flatMap { it.dates })
+        val allDates = buildDateList(input.dateRange, oieByDate.keys + people.flatMap { it.dates })
         val rows = listOf(input.headerRow(selectedIndicators, people, lang)) +
-            allDates.map { date -> input.dataRow(date, selectedIndicators, byDate, people, lang) }
+            allDates.map { date -> input.dataRow(date, selectedIndicators, oieByDate, people, lang) }
 
         return rows.joinToString(separator = "\n", postfix = "\n") { row ->
             row.joinToString(",") { csvEscape(it) }
@@ -71,6 +71,7 @@ class ExportCsvUseCase {
         return buildList {
             add(AppStrings.get("csv.date_header", lang))
             add(AppStrings.get("csv.station_header", lang))
+            add(AppStrings.get("analysis.data_type_header", lang))
             selectedIndicators.forEach { add(it.displayName(lang)) }
             people.forEach { person -> addAll(person.headerCells(input, lang)) }
         }
@@ -91,19 +92,32 @@ class ExportCsvUseCase {
     private fun ExportInput.dataRow(
         date: String,
         selectedIndicators: List<OieIndicator>,
-        oieByDate: Map<String, Map<Int, Float>>,
+        oieByDate: Map<String, List<OieMeasurement>>,
         people: List<PersonExportBlock>,
         lang: AppLanguage
     ): List<String> = buildList {
         add(DateUtils.isoToDisplay(date))
         add(stationName)
-        selectedIndicators.forEach { add(oieByDate[date].formattedValue(it)) }
+
+        val measurementsForDate = oieByDate[date].orEmpty()
+        val sourceLabel = when {
+            measurementsForDate.any { it.isForecast && it.isStale } -> AppStrings.get("analysis.stale_forecast_label", lang)
+            measurementsForDate.any { it.isForecast } -> AppStrings.get("analysis.prognosed_label", lang)
+            measurementsForDate.isNotEmpty() -> AppStrings.get("analysis.measured_label", lang)
+            else -> ""
+        }
+        add(sourceLabel)
+
+        selectedIndicators.forEach { ind ->
+            val m = measurementsForDate.find { it.indicator == ind.id }
+            add(m.formattedValue())
+        }
         people.forEach { addAll(it.dataCells(date, lang)) }
     }
 
-    private fun Map<Int, Float>?.formattedValue(indicator: OieIndicator): String {
-        val value = this?.get(indicator.id) ?: 0f
-        return if (value == 0f) "" else String.format(Locale.US, "%.0f", value)
+    private fun OieMeasurement?.formattedValue(): String {
+        val floatValue = this?.value?.toFloatOrNull() ?: 0f
+        return if (floatValue == 0f) "" else String.format(Locale.US, "%.0f", floatValue)
     }
 
     private fun PersonExportBlock.dataCells(date: String, lang: AppLanguage): List<String> = listOf(
@@ -123,11 +137,6 @@ class ExportCsvUseCase {
             .filter { it.date == date }
             .joinToString("; ") { AppStrings.translateMedicationName(it.medicationName, lang) }
     )
-
-    private fun List<OieMeasurement>.groupByDate(): Map<String, Map<Int, Float>> =
-        groupBy { it.measured.take(10) }.mapValues { (_, measurements) ->
-            measurements.associate { it.indicator to (it.value.toFloatOrNull() ?: 0f) }
-        }
 
     private fun PersonExportBlock.symptomCell(date: String, lang: AppLanguage): String = when {
         date !in symptomMarkedDates -> AppStrings.get("csv.no", lang)

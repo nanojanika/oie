@@ -64,5 +64,17 @@ enum class OieIndicator(
 
     companion object {
         fun fromId(id: Int): OieIndicator? = entries.find { it.id == id }
+
+        fun fromSpeciesKey(key: String): OieIndicator? = when (key.uppercase()) {
+            "ALDER"      -> ALDER
+            "BIRCH"      -> BIRCH
+            "GRASS"      -> GRASS
+            "MUGWORT"    -> MUGWORT
+            "HAZEL"      -> HAZEL
+            "JUNIPER"    -> JUNIPER
+            "ALTERNARIA" -> ALTERNARIA
+            "GOOSEFOOT"  -> GOOSEFOOT
+            else         -> null
+        }
     }
 }

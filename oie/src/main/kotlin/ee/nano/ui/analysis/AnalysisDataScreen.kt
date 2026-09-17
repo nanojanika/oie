@@ -585,16 +585,23 @@ private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.Ap
             .toList()
             .sortedBy { it.first }
 
-        val firstForecastDate = relevantMeasurements
+        val forecastDates = relevantMeasurements
             .filter { it.isForecast }
-            .minOfOrNull { it.measured.take(10) }
+            .map { it.measured.take(10) }
+            .toSet()
+
+        val staleDates = relevantMeasurements
+            .filter { it.isForecast && it.isStale }
+            .map { it.measured.take(10) }
+            .toSet()
 
         ChartSeries(
             indicator = indicator,
             label     = "${indicator.icon} ${indicator.displayName(lang)}",
             points    = points,
             color     = IndicatorSeriesColors[idx % IndicatorSeriesColors.size],
-            forecastStartDate = firstForecastDate
+            forecastDates = forecastDates,
+            staleDates = staleDates
         )
     }
 
@@ -612,9 +619,15 @@ private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.Ap
         if (total > 0f) Pair(date, total) else null
     }
 
-    val firstForecastDateAll = uiState.measurements
+    val forecastDatesAll = uiState.measurements
         .filter { it.isForecast }
-        .minOfOrNull { it.measured.take(10) }
+        .map { it.measured.take(10) }
+        .toSet()
+
+    val staleDatesAll = uiState.measurements
+        .filter { it.isForecast && it.isStale }
+        .map { it.measured.take(10) }
+        .toSet()
 
     return if (sumPoints.size >= 2) {
         indicatorSeries + ChartSeries(
@@ -622,7 +635,8 @@ private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.Ap
             label     = AppStrings.get("analysis.sum_total", lang),
             points    = sumPoints,
             color     = Color(0xFF424242),
-            forecastStartDate = firstForecastDateAll
+            forecastDates = forecastDatesAll,
+            staleDates = staleDatesAll
         )
     } else {
         indicatorSeries

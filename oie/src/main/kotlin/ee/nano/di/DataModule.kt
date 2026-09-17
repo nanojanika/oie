@@ -6,6 +6,8 @@ import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.remote.OpenMeteoRemoteDataSource
 import ee.nano.data.remote.OieApiService
 import ee.nano.data.remote.OieForecastApiService
+import ee.nano.util.DefaultClock
+import ee.nano.util.IClock
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -21,6 +23,8 @@ val dataModule = module {
     single { get<DiaryDatabase>().diaryDao() }
     single { get<DiaryDatabase>().symptomDao() }
     single { get<DiaryDatabase>().medicationDao() }
+
+    single<IClock> { DefaultClock() }
 
     single {
         HttpLoggingInterceptor().apply {
