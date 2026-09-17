@@ -16,7 +16,11 @@ internal val ForecastStrings = mapOf(
         AppLanguage.ET to "Õietolmu prognoos ei ole selle asukoha või päeva jaoks saadaval. Mõõdetud õietolmuandmed on vaates Õietolm.",
         AppLanguage.EN to "The oie forecast is not available for this location or day. Measured oie data remains available in Oie."
     ),
-    "forecast.source.provider" to mapOf(AppLanguage.ET to "Allikas: Open-Meteo", AppLanguage.EN to "Source: Open-Meteo"),
+    "forecast.source.provider" to mapOf(AppLanguage.ET to "Prognoosi allikas: Open-Meteo / CAMS", AppLanguage.EN to "Forecast source: Open-Meteo / CAMS"),
+    "forecast.source.cams" to mapOf(
+        AppLanguage.ET to "Prognoos pärineb Open-Meteo teenusest ja põhineb CAMS-i mudelandmetel.",
+        AppLanguage.EN to "The forecast is provided through Open-Meteo and is based on CAMS model data."
+    ),
     "forecast.source.model" to mapOf(AppLanguage.ET to "Open-Meteo prognoos", AppLanguage.EN to "Open-Meteo forecast"),
     "forecast.source.modelForecast" to mapOf(
         AppLanguage.ET to "Prognoosi arvutamiseks kasutatakse viimati mõõdetud andmeid.",
@@ -119,8 +123,8 @@ internal val ForecastStrings = mapOf(
     ),
     "forecast.error.generic" to mapOf(AppLanguage.ET to "Prognoosi laadimine ebaõnnestus.", AppLanguage.EN to "Failed to load forecast data."),
     "forecast.disclaimer" to mapOf(
-        AppLanguage.ET to "Prognoos pärineb Open-Meteo teenusest, see on mudelarvutus ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
-        AppLanguage.EN to "Forecasts are provided by Open-Meteo. They are based on model calculations and do not replace measured oie data or medical advice."
+        AppLanguage.ET to "Prognoos pärineb Open-Meteo teenusest ja põhineb CAMS-i mudelandmetel.",
+        AppLanguage.EN to "The forecast is provided through Open-Meteo and is based on CAMS model data."
     ),
     "forecast.risk.none" to mapOf(AppLanguage.ET to "Puudub", AppLanguage.EN to "None"),
     "forecast.risk.low" to mapOf(AppLanguage.ET to "Madal", AppLanguage.EN to "Low"),

@@ -6,6 +6,10 @@
     <string name="refresh">Refresh data</string>
     <string name="season_title">Oie season</string>
     <string name="season_subtitle">Ohuseire.ee • station 23</string>
+    <string name="source_measured">Source: ohuseire.ee</string>
+    <string name="measured_data_source">Measured data source: ohuseire.ee</string>
+    <string name="forecast_source">Forecast source: Open-Meteo / CAMS</string>
+    <string name="forecast_disclaimer">The forecast is provided through Open-Meteo and is based on CAMS model data.</string>
     <string name="measured_prefix">Measured: </string>
     <string name="unit">grains/m³</string>
 
