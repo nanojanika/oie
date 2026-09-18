@@ -81,7 +81,7 @@ class ExportCsvUseCase {
         val prefix = displayName.ifBlank { input.defaultPersonName }
         return listOf(
             "$prefix - ${AppStrings.get("csv.symptom_header", lang)}",
-            "$prefix - ${input.enesetunneHeaderOverride ?: AppStrings.get("csv.enesetunne_header", lang)}",
+            "$prefix - ${input.enesetunneHeaderOverride ?: AppStrings.get("csv.marked_day_header", lang)}",
             "$prefix - ${AppStrings.get("csv.symptoms_detail_header", lang)}",
             "$prefix - ${AppStrings.get("csv.allergens_header", lang)}",
             "$prefix - ${AppStrings.get("csv.medication_periods_header", lang)}",

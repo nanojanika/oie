@@ -8,7 +8,7 @@ data class DailyEffectiveness(
     val dominantOie: OieIndicator?,
     val oieSeverity: OieSeverity,
     val hasSymptoms: Boolean,
-    val enesetunne: Boolean = false,
+    val hasMarkedDay: Boolean = false,
     val symptoms: List<SymptomRecord>,
     val takenMedication: Boolean,
     val isMedicationCourseActive: Boolean = false,

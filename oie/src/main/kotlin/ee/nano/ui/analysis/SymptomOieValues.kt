@@ -89,15 +89,15 @@ internal fun oieValueAccessibilityText(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SymptomOieValueSections(
-    wellbeingOieValues: List<OieValueSummary>,
-    wellbeingTotalCount: Int,
-    wellbeingMedicatedCount: Int,
-    wellbeingNonMedicatedCount: Int,
+    markedDayOieValues: List<OieValueSummary>,
+    markedDayTotalCount: Int,
+    markedDayMedicatedCount: Int,
+    markedDayNonMedicatedCount: Int,
     allergySymptomOieValues: List<SymptomOieSummary>,
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
-    val wellbeingName = AppStrings.get("oie.wellbeing_default", lang)
+    val markedDayName = AppStrings.get("oie.marked_day_default", lang)
     val symptomCollator = remember(lang) { Collator.getInstance(localeFor(lang)) }
 
     Column(
@@ -105,7 +105,7 @@ internal fun SymptomOieValueSections(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = AppStrings.get("analysis.wellbeing_impact", lang),
+            text = AppStrings.get("analysis.marked_day_impact", lang),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 4.dp)
@@ -115,13 +115,13 @@ internal fun SymptomOieValueSections(
             modifier = Modifier.fillMaxWidth()
         ) {
             SymptomOieValueSection(
-                sectionKey = "wellbeing",
+                sectionKey = "markedDay",
                 icon = "❌",
-                symptomName = wellbeingName,
-                oieValues = wellbeingOieValues,
-                totalCount = wellbeingTotalCount,
-                medicatedCount = wellbeingMedicatedCount,
-                nonMedicatedCount = wellbeingNonMedicatedCount,
+                symptomName = markedDayName,
+                oieValues = markedDayOieValues,
+                totalCount = markedDayTotalCount,
+                medicatedCount = markedDayMedicatedCount,
+                nonMedicatedCount = markedDayNonMedicatedCount,
                 modifier = Modifier
                     .fillMaxWidth()
             )

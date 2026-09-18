@@ -103,7 +103,7 @@ fun EffectivenessTimelinePreview() {
             dominantOie = OieIndicator.BIRCH,
             oieSeverity = OieSeverity.HIGH,
             hasSymptoms = true,
-            enesetunne = true,
+            hasMarkedDay = true,
             symptoms = listOf(ee.nano.domain.model.SymptomRecord(1, "sneezing", "🤧")),
             takenMedication = true,
             isMedicationCourseActive = true,

@@ -55,7 +55,7 @@ fun MonitoredSymptomSelector(
                         Text(
                             text = when {
                                 monitoredSymptomIds.isEmpty() -> AppStrings.get("oie.all_symptoms", lang)
-                                monitoredSymptomIds.size == 1 && monitoredSymptomIds.contains(-1L) -> AppStrings.get("oie.wellbeing_default", lang)
+                                monitoredSymptomIds.size == 1 && monitoredSymptomIds.contains(-1L) -> AppStrings.get("oie.marked_day_default", lang)
                                 monitoredSymptomIds.size == 1 -> {
                                     val id = monitoredSymptomIds.first()
                                     allSymptoms.find { it.id == id }?.let { AppStrings.translateSymptomName(it.nameEt, lang) } ?: ""
@@ -101,7 +101,7 @@ fun MonitoredSymptomSelector(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             androidx.compose.material3.Checkbox(checked = -1L in monitoredSymptomIds, onCheckedChange = null)
                             SymptomMarkX()
-                            Text(AppStrings.get("oie.wellbeing_default", lang), style = MaterialTheme.typography.labelSmall)
+                            Text(AppStrings.get("oie.marked_day_default", lang), style = MaterialTheme.typography.labelSmall)
                         }
                     },
                     onClick = {

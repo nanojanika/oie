@@ -23,7 +23,7 @@ internal val AnalysisStrings = mapOf(
     "analysis.data_type_header" to mapOf(AppLanguage.ET to "Andmete tüüp", AppLanguage.EN to "Data type"),
     "analysis.allergies_header" to mapOf(AppLanguage.ET to "Allergiad", AppLanguage.EN to "Allergies"),
     "analysis.all_indicators"       to mapOf(AppLanguage.ET to "Kõik indikaatorid",  AppLanguage.EN to "All indicators"),
-    "analysis.quick_mark_header"    to mapOf(AppLanguage.ET to "✕ Enesetunne",          AppLanguage.EN to "✕ Well-being"),
+    "analysis.quick_mark_header"    to mapOf(AppLanguage.ET to "✕ Päevamärge",          AppLanguage.EN to "✕ Marked day"),
     "analysis.select_all"     to mapOf(AppLanguage.ET to "Vali kõik",           AppLanguage.EN to "Select all"),
     "analysis.deselect_all"   to mapOf(AppLanguage.ET to "Eemalda kõik",        AppLanguage.EN to "Deselect all"),
     "analysis.sum_total"      to mapOf(AppLanguage.ET to "∑ Kokku",             AppLanguage.EN to "∑ Total"),
@@ -61,7 +61,7 @@ internal val AnalysisStrings = mapOf(
     "analysis.table_tab" to mapOf(AppLanguage.ET to "Tabel", AppLanguage.EN to "Table"),
     "analysis.overlaps_tab" to mapOf(AppLanguage.ET to "Kattuvused", AppLanguage.EN to "Overlaps"),
     "analysis.oie_impact" to mapOf(AppLanguage.ET to "Sümptomid õietolmu päevadel", AppLanguage.EN to "Symptoms on oie days"),
-    "analysis.wellbeing_impact" to mapOf(AppLanguage.ET to "Enesetunne õietolmu päevadel", AppLanguage.EN to "Well-being on oie days"),
+    "analysis.marked_day_impact" to mapOf(AppLanguage.ET to "Päevamärge õietolmu päevadel", AppLanguage.EN to "Marked day on oie days"),
     "analysis.symptom_oie.no_positive_values" to mapOf(
         AppLanguage.ET to "Positiivseid mõõdetud õietolmuväärtusi pole",
         AppLanguage.EN to "No positive measured oie values"
@@ -103,7 +103,7 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.ET to "Tulemused on personaalseks jälgimiseks",
         AppLanguage.EN to "Results are for personal tracking"
     ),
-    "analysis.symptoms_and_wellbeing" to mapOf(AppLanguage.ET to "Sümptomid ja enesetunne", AppLanguage.EN to "Symptoms and well-being"),
+    "analysis.symptoms_and_wellbeing" to mapOf(AppLanguage.ET to "Sümptomid ja päevamärge", AppLanguage.EN to "Symptoms and marked day"),
     "analysis.color_legend.title" to mapOf(AppLanguage.ET to "Värvide tähendus", AppLanguage.EN to "Meaning of colors"),
     "analysis.color_legend.desc"  to mapOf(
         AppLanguage.ET to "Väärtus näitab positiivsete päevaste mõõtmiste keskmist kontsentratsiooni märkimise päevadel:",
@@ -134,20 +134,20 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.EN to "Slide horizontally"
     ),
     "analysis.overlaps.title" to mapOf(
-        AppLanguage.ET to "Mis mõjutab sinu enesetunnet?",
-        AppLanguage.EN to "What affects your well-being?"
+        AppLanguage.ET to "Mis mõjutab sinu päevamärke?",
+        AppLanguage.EN to "What affects your marked days?"
     ),
     "analysis.overlaps.description" to mapOf(
-        AppLanguage.ET to "Kattuvuste alt leiad peamised õietolmu liigid ja muud tegurid, mis võivad mõjutada sinu enesetunnet. Märgi päevikusse oma sümptomeid ja allergeene, et näha personaliseeritud analüüsi.",
-        AppLanguage.EN to "Under Overlaps, you'll find the main types of oie and other factors that may affect your well-being. Mark your symptoms and allergens in the diary to see a personalized analysis."
+        AppLanguage.ET to "Kattuvuste alt leiad peamised õietolmu liigid ja muud tegurid, mis võivad mõjutada sinu päevamärke. Märgi päevikusse oma sümptomeid ja allergeene, et näha personaliseeritud analüüsi.",
+        AppLanguage.EN to "Under Overlaps, you'll find the main types of oie and other factors that may affect your marked days. Mark your symptoms and allergens in the diary to see a personalized analysis."
     ),
     "analysis.overlaps.no_data_period.title" to mapOf(
         AppLanguage.ET to "Perioodil puuduvad andmed",
         AppLanguage.EN to "No data in period"
     ),
     "analysis.overlaps.no_data_period.description" to mapOf(
-        AppLanguage.ET to "Sellel ajavahemikul ei ole sümptomeid ega enesetunde märkeid lisatud. Vali teine periood või lisa andmeid päevikusse.",
-        AppLanguage.EN to "No symptoms or well-being marks have been added for this time interval. Choose another period or add data to the diary."
+        AppLanguage.ET to "Sellel ajavahemikul ei ole sümptomeid ega päevamärke lisatud. Vali teine periood või lisa andmeid päevikusse.",
+        AppLanguage.EN to "No symptoms or marked days have been added for this time interval. Choose another period or add data to the diary."
     ),
     "analysis.overlaps.button.diary" to mapOf(
         AppLanguage.ET to "Ava päevik",

@@ -47,6 +47,9 @@ object AppStrings {
         if (estonianName == "Märgitud sümptom") {
             return get("analysis.effectiveness.unknown_recorded_symptom", lang)
         }
+        if (estonianName == "Päevamärge" || estonianName == "Enesetunne" || estonianName == "Well-being") {
+            return get("oie.marked_day_default", lang)
+        }
         return SymptomNameTranslations[estonianName] ?: estonianName
     }
 

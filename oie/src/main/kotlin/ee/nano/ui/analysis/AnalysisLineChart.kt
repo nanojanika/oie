@@ -633,15 +633,15 @@ private fun ChartLegend(
     if (monitoredSymptomIds.size == 1) {
         val id = monitoredSymptomIds.first()
         if (id == -1L) {
-            monitoredLabel = AppStrings.get("oie.wellbeing_default", lang)
+            monitoredLabel = AppStrings.get("oie.marked_day_default", lang)
             monitoredIcon = null
         } else {
             val s = allSymptoms.find { it.id == id }
-            monitoredLabel = s?.let { AppStrings.translateSymptomName(it.nameEt, lang) } ?: AppStrings.get("oie.wellbeing_default", lang)
+            monitoredLabel = s?.let { AppStrings.translateSymptomName(it.nameEt, lang) } ?: AppStrings.get("oie.marked_day_default", lang)
             monitoredIcon = s?.icon
         }
     } else {
-        monitoredLabel = AppStrings.get("oie.wellbeing_default", lang)
+        monitoredLabel = AppStrings.get("oie.marked_day_default", lang)
         monitoredIcon = null
     }
 

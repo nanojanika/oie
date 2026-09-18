@@ -260,7 +260,7 @@ class EffectivenessTimelineViewModelTest {
             dominantOie = null,
             oieSeverity = ee.nano.domain.enum.OieSeverity.NONE,
             hasSymptoms = true,
-            enesetunne = true,
+            hasMarkedDay = true,
             symptoms = emptyList(),
             takenMedication = false,
             medications = emptyList()

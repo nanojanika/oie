@@ -180,10 +180,10 @@ internal fun CorrelationResultCard(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                         SymptomOieValueSections(
-                            wellbeingOieValues = result.wellbeingOieValues,
-                            wellbeingTotalCount = result.wellbeingCount,
-                            wellbeingMedicatedCount = result.wellbeingMedicatedCount,
-                            wellbeingNonMedicatedCount = result.wellbeingNonMedicatedCount,
+                            markedDayOieValues = result.markedDayOieValues,
+                            markedDayTotalCount = result.markedDayCount,
+                            markedDayMedicatedCount = result.markedDayMedicatedCount,
+                            markedDayNonMedicatedCount = result.markedDayNonMedicatedCount,
                             allergySymptomOieValues = result.allergySymptomOieValues
                         )
 
@@ -191,10 +191,10 @@ internal fun CorrelationResultCard(
 
                         ColorLegend()
 
-                        if (result.symptomFrequency.isNotEmpty() || result.wellbeingCount > 0) {
-                            val wellbeingItem = if (result.wellbeingCount > 0) {
-                                val wbInfo = ("❌" to AppStrings.get("oie.wellbeing_default", lang))
-                                Triple(wbInfo, result.wellbeingCount, result.wellbeingMedicatedCount to result.wellbeingNonMedicatedCount)
+                        if (result.symptomFrequency.isNotEmpty() || result.markedDayCount > 0) {
+                            val markedDayItem = if (result.markedDayCount > 0) {
+                                val wbInfo = ("❌" to AppStrings.get("oie.marked_day_default", lang))
+                                Triple(wbInfo, result.markedDayCount, result.markedDayMedicatedCount to result.markedDayNonMedicatedCount)
                             } else null
 
                             val symptomItems = result.symptomFrequency.map {
@@ -205,7 +205,7 @@ internal fun CorrelationResultCard(
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                             FrequencySection(
                                 title = AppStrings.get("analysis.symptoms_and_wellbeing", lang),
-                                wellbeingItem = wellbeingItem,
+                                markedDayItem = markedDayItem,
                                 symptomItems = symptomItems
                             )
                         }
@@ -276,7 +276,7 @@ internal fun CorrelationEmptyContent(
     val successfulTimeline = (timelineState as? EffectivenessTimelineUiState.Success)
         ?.analysis?.timeline
     val hasRecordedEvidence = successfulTimeline?.any { day ->
-        day.enesetunne || day.hasSymptoms || day.takenMedication || day.isMedicationCourseActive
+        day.hasMarkedDay || day.hasSymptoms || day.takenMedication || day.isMedicationCourseActive
     }
     if (hasRecordedEvidence == false) {
         CorrelationAnonymousContent(
@@ -460,7 +460,7 @@ private fun LegendItem(color: Color, text: String) {
 @Composable
 private fun FrequencySection(
     title: String,
-    wellbeingItem: Triple<Pair<String, String>, Int, Pair<Int, Int>>?,
+    markedDayItem: Triple<Pair<String, String>, Int, Pair<Int, Int>>?,
     symptomItems: List<Triple<Pair<String, String>, Int, Pair<Int, Int>>>
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -470,8 +470,8 @@ private fun FrequencySection(
             fontWeight = FontWeight.Bold
         )
 
-        if (wellbeingItem != null) {
-            val (info, count, breakdown) = wellbeingItem
+        if (markedDayItem != null) {
+            val (info, count, breakdown) = markedDayItem
             FrequencyRow(info.first, info.second, count, breakdown.first, breakdown.second)
             if (symptomItems.isNotEmpty()) {
                 HorizontalDivider(
@@ -482,7 +482,7 @@ private fun FrequencySection(
             }
         }
 
-        symptomItems.take(if (wellbeingItem != null) 4 else 5).forEach { (info, count, breakdown) ->
+        symptomItems.take(if (markedDayItem != null) 4 else 5).forEach { (info, count, breakdown) ->
             FrequencyRow(info.first, info.second, count, breakdown.first, breakdown.second)
         }
     }

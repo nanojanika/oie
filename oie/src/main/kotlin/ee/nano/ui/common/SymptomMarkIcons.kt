@@ -101,5 +101,5 @@ fun DynamicSymptomMarkIcon(
 fun symptomDisplayName(symptom: SymptomRecord?): String {
     val lang = LocalAppLanguage.current
     return symptom?.let { AppStrings.translateSymptomName(it.nameEt, lang) }
-        ?: AppStrings.get("oie.wellbeing_default", lang)
+        ?: AppStrings.get("oie.marked_day_default", lang)
 }

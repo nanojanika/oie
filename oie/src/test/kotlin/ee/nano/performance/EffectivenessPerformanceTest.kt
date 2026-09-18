@@ -133,7 +133,7 @@ class EffectivenessPerformanceTest {
             startIso = START_DATE,
             endIso = END_DATE
         )
-        return result.wellbeingCorrelations.size + result.allergyImpacts.size + result.totalDays
+        return result.markedDayCorrelations.size + result.allergyImpacts.size + result.totalDays
     }
 
     private fun List<Double>.median(): Double = sorted().let { values ->
@@ -292,6 +292,6 @@ class EffectivenessPerformanceTest {
         const val MEASURED_RUNS = 10
         const val ACTIVATIONS_PER_RUN = 20
         const val MAX_RATIO = 1.15
-        const val BASELINE_SOURCE_SHA256 = "cf11d8bdaf6738798a07124af236d9f746313d5a824ee624db516c1a5f2c03c7"
+        const val BASELINE_SOURCE_SHA256 = "005414ecc373113ecce6d700daa1a482dc43f92489c5e10bc852f94b09197874"
     }
 }

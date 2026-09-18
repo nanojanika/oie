@@ -39,7 +39,7 @@ internal val SettingsStrings = mapOf(
         AppLanguage.EN to "If you set up your profile as a child, you can generate a code here to share your data with a parent."
     ),
     "settings.default_view"      to mapOf(AppLanguage.ET to "Vali avavaade",       AppLanguage.EN to "Choose home view"),
-    "settings.default_symptom"   to mapOf(AppLanguage.ET to "Enesetunde päevik",     AppLanguage.EN to "Well-being diary"),
+    "settings.default_symptom"   to mapOf(AppLanguage.ET to "Päevamärge",     AppLanguage.EN to "Marked day"),
     "settings.default_allergy"   to mapOf(AppLanguage.ET to "Allergia päevik",       AppLanguage.EN to "Allergy diary"),
     "settings.default_oie"    to mapOf(AppLanguage.ET to "Õietolm",               AppLanguage.EN to "Oie"),
     "settings.my_children"       to mapOf(AppLanguage.ET to "Minu lapsed",           AppLanguage.EN to "My children"),

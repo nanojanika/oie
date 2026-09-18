@@ -32,8 +32,8 @@ class CorrelationAnalyzerTest {
 
         val birch = result.allergyImpacts.first { it.indicatorId == OieIndicator.BIRCH.id }
         assertEquals(OieIndicator.BIRCH, birch.indicator)
-        assertEquals(40f, birch.symptomDayAvg, 0.001f)
-        assertEquals(4f, birch.nonSymptomDayAvg, 0.001f)
+        assertEquals(40f, birch.markedDayAvg, 0.001f)
+        assertEquals(4f, birch.nonMarkedDayAvg, 0.001f)
         assertTrue(result.allergyImpacts.none { it.indicatorId == 0 })
     }
 
@@ -62,8 +62,8 @@ class CorrelationAnalyzerTest {
             oieMeasurements = listOf(measured("2026-06-01T10:00:00Z", "55", OieIndicator.BIRCH.id))
         )
         val birch = result.allergyImpacts.first { it.indicatorId == OieIndicator.BIRCH.id }
-        assertEquals(55f, birch.symptomDayAvg, 0.001f)
-        assertEquals(0f, birch.nonSymptomDayAvg, 0.001f)
+        assertEquals(55f, birch.markedDayAvg, 0.001f)
+        assertEquals(0f, birch.nonMarkedDayAvg, 0.001f)
         assertEquals(1, result.totalSymptomDays)
     }
 
@@ -78,12 +78,12 @@ class CorrelationAnalyzerTest {
             oieMeasurements = listOf(measured("2026-06-01T10:00:00Z", "30", OieIndicator.BIRCH.id))
         )
         assertEquals(1, result.totalSymptomDays)
-        val birch = result.allergyImpacts.first { it.indicatorId == OieIndicator.BIRCH.id }
-        assertEquals(30f, birch.symptomDayAvg, 0.001f)
+        val birch = result.allergyImpacts.first { it.indicator == OieIndicator.BIRCH }
+        assertEquals(30f, birch.markedDayAvg, 0.001f)
     }
 
     @Test
-    fun `user scenario tie-breaking 5 symptom days and 1 wellbeing day`() {
+    fun `user scenario tie-breaking 5 symptom days and 1 marked day`() {
         val dates = (1..5).map { "2026-06-%02d".format(it) }
         val wbDate = "2026-06-10"
         
@@ -217,7 +217,7 @@ class CorrelationAnalyzerTest {
     }
 
     @Test
-    fun `wellbeing oie values average positive daily maxima only`() {
+    fun `marked day oie values average positive daily maxima only`() {
         val result = analyze(
             entries = emptyList(),
             symptomMarks = listOf("2026-06-01", "2026-06-02", "2026-06-03"),
@@ -233,7 +233,7 @@ class CorrelationAnalyzerTest {
 
         assertEquals(
             listOf(OieValueSummary(OieIndicator.GRASS, 12f, 2, 0, 2)),
-            result.wellbeingOieValues
+            result.markedDayOieValues
         )
     }
 

@@ -67,8 +67,8 @@ class GetEffectivenessTimelineUseCaseTest {
         assertEquals(OieSeverity.HIGH, data[0].oieSeverity)
         
         assertEquals("2026-06-02", data[1].date)
-        assertTrue(data[1].enesetunne)
-        assertFalse("Enesetunne mark alone is no longer a Recorded Symptom Day", data[1].hasSymptoms)
+        assertTrue(data[1].hasMarkedDay)
+        assertFalse("Marked day alone is no longer a Recorded Symptom Day", data[1].hasSymptoms)
         
         assertEquals("2026-06-03", data[2].date)
         assertTrue(data[2].takenMedication)
@@ -158,7 +158,7 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
-    fun `calculates wellbeing and symptom counts separately`() = runBlocking {
+    fun `calculates marked day and symptom counts separately`() = runBlocking {
         val start = "2026-06-01"
         val end = "2026-06-05"
         
@@ -199,7 +199,7 @@ class GetEffectivenessTimelineUseCaseTest {
         val birch = analysis.oieComparisons.first { it.indicator == OieIndicator.BIRCH }.evidence.nonMedicationStats
         
         assertEquals(3, birch.numerator)
-        assertEquals(2, birch.wellbeingCount)
+        assertEquals(2, birch.markedDayCount)
         assertEquals(2, birch.symptomCount)
         assertEquals(10f, birch.oieAvg, 0.001f)
     }
@@ -360,7 +360,7 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
-    fun `sorts comparisons by sum of wellbeing and symptom counts over rate`() = runBlocking {
+    fun `sorts comparisons by sum of marked day and symptom counts over rate`() = runBlocking {
         val start = "2026-06-01"
         val end = "2026-06-20"
 
@@ -427,8 +427,8 @@ class GetEffectivenessTimelineUseCaseTest {
         val birch = analysis.oieComparisons.single { it.indicator == OieIndicator.BIRCH }
         val stats = birch.evidence.nonMedicationStats
 
-        assertEquals("Should show enesetunne on timeline", true, analysis.timeline.single().enesetunne)
-        assertEquals("Enesetunne alone should NOT make hasSymptoms true", false, analysis.timeline.single().hasSymptoms)
+        assertEquals("Should show marked day on timeline", true, analysis.timeline.single().hasMarkedDay)
+        assertEquals("Marked day alone should NOT make hasSymptoms true", false, analysis.timeline.single().hasSymptoms)
         assertEquals("Enesetunne alone should NOT increment numerator", 0, stats.numerator)
     }
 }

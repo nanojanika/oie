@@ -85,7 +85,7 @@ class CorrelationAnalyzerCountsTest {
     }
 
     @Test
-    fun `verify wellbeing occurrence counts with medication breakdown`() {
+    fun `verify marked day occurrence counts with medication breakdown`() {
         val result = CorrelationAnalyzer.analyze(
             entries = listOf(
                 DiaryEntry(id = 1, date = "2026-06-01"),
@@ -112,11 +112,11 @@ class CorrelationAnalyzerCountsTest {
             endIso = "2026-06-02"
         )
         
-        assertEquals(2, result.wellbeingCount)
-        assertEquals(1, result.wellbeingMedicatedCount)
-        assertEquals(1, result.wellbeingNonMedicatedCount)
+        assertEquals(2, result.markedDayCount)
+        assertEquals(1, result.markedDayMedicatedCount)
+        assertEquals(1, result.markedDayNonMedicatedCount)
         
-        val birch = result.wellbeingOieValues.first { it.indicator == OieIndicator.BIRCH }
+        val birch = result.markedDayOieValues.first { it.indicator == OieIndicator.BIRCH }
         assertEquals(2, birch.totalCount)
         assertEquals(1, birch.medicatedCount)
         assertEquals(1, birch.nonMedicatedCount)
