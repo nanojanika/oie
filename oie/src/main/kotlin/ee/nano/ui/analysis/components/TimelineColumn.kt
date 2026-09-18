@@ -167,13 +167,20 @@ internal fun timelineAccessibilityLabel(
         dayData.isMedicationCourseActive -> AppStrings.get("timeline.medication.active_course", lang)
         else -> AppStrings.get("timeline.medication.not_taken", lang)
     }
+    val markedDayDescription = if (dayData.hasMarkedDay) AppStrings.get("timeline.marked_day", lang) else ""
 
-    val dayDescription = AppStrings.get("timeline.accessibility", lang)
+    var dayDescription = AppStrings.get("timeline.accessibility", lang)
         .replace("{date}", dayData.date)
         .replace("{oie}", oieDescription)
         .replace("{severity}", dayData.oieSeverity.label(lang))
         .replace("{symptoms}", symptomDescription)
         .replace("{medication}", medicationDescription)
+
+    if (markedDayDescription.isNotEmpty()) {
+        dayDescription = dayDescription.replace("{markedDay}", markedDayDescription)
+    } else {
+        dayDescription = dayDescription.replace(", {markedDay}", "").replace("{markedDay}, ", "")
+    }
 
     val isOverlap = selectedEvidence?.isOverlap(dayData.date) == true
     val isExposed = selectedEvidence?.isExposed(dayData.date) == true
@@ -216,7 +223,7 @@ fun TimelineColumnPreview() {
                     dominantOie = OieIndicator.BIRCH,
                     oieSeverity = OieSeverity.HIGH,
                     hasSymptoms = true,
-                    enesetunne = true,
+                    hasMarkedDay = true,
                     symptoms = emptyList(),
                     takenMedication = true,
                     medications = emptyList()
@@ -229,7 +236,7 @@ fun TimelineColumnPreview() {
                     dominantOie = OieIndicator.GRASS,
                     oieSeverity = OieSeverity.LOW,
                     hasSymptoms = false,
-                    enesetunne = false,
+                    hasMarkedDay = false,
                     symptoms = emptyList(),
                     takenMedication = false,
                     medications = emptyList()

@@ -144,10 +144,10 @@ private fun DailySummaryContent(
             }
         }
 
-        if (dayData.enesetunne) {
+        if (dayData.hasMarkedDay) {
             SummarySection(
-                title = AppStrings.get("oie.wellbeing_default", lang),
-                items = listOf(AppStrings.get("oie.wellbeing_default", lang)),
+                title = AppStrings.get("oie.marked_day_default", lang),
+                items = listOf(AppStrings.get("oie.marked_day_default", lang)),
                 emptyText = "",
                 iconProvider = {
                     Text(
@@ -312,7 +312,7 @@ fun DailySummaryBottomSheetFullPreview() {
                 dominantOie = OieIndicator.BIRCH,
                 oieSeverity = OieSeverity.HIGH,
                 hasSymptoms = true,
-                enesetunne = true,
+                hasMarkedDay = true,
                 symptoms = listOf(SymptomRecord(1, "Aevastamine", "🤧")),
                 takenMedication = true,
                 medications = listOf(MedicationRecord(1, "Tsetirisiin (Zyrtec)"))

@@ -10,15 +10,19 @@ internal val DiaryStrings = mapOf(
     "calendar.next_month"          to mapOf(AppLanguage.ET to "Järgmine kuu",         AppLanguage.EN to "Next month"),
     "calendar.prev_year"           to mapOf(AppLanguage.ET to "Eelmine aasta",        AppLanguage.EN to "Previous year"),
     "calendar.next_year"           to mapOf(AppLanguage.ET to "Järgmine aasta",       AppLanguage.EN to "Next year"),
-    "calendar.symptom_day"         to mapOf(AppLanguage.ET to "Enesetunne märkus",      AppLanguage.EN to "Well-being note"),
-    "calendar.symptom_day_legend"  to mapOf(AppLanguage.ET to "Sümptomipäev",         AppLanguage.EN to "Symptom day"),
+    "calendar.symptom_day"         to mapOf(AppLanguage.ET to "Päevamärge",             AppLanguage.EN to "Marked day"),
+    "calendar.symptom_day_legend"  to mapOf(AppLanguage.ET to "Päevamärge",             AppLanguage.EN to "Marked day"),
     "calendar.legend_oie"       to mapOf(AppLanguage.ET to "Õietolm",               AppLanguage.EN to "Oie"),
     "calendar.med_active_legend"   to mapOf(AppLanguage.ET to "Ravim (aktiivne)",     AppLanguage.EN to "Medication (active)"),
     "calendar.med_planned_legend"  to mapOf(AppLanguage.ET to "Ravim (planeeritud)",   AppLanguage.EN to "Medication (planned)"),
     "symmark.wellbeing_hint"       to mapOf(
-        AppLanguage.ET to "Märgi päevi, mil tundsid sümptomeid või halba enesetunnet.",
-        AppLanguage.EN to "Mark days when you felt symptoms or poor well-being."
+        AppLanguage.ET to "Märgi päevi sündmuste või päevamärgete kohta märkmete lisamiseks.",
+        AppLanguage.EN to "Mark days to add notes about events or marked days."
     ),
+    "symmark.save"                 to mapOf(AppLanguage.ET to "Salvesta",               AppLanguage.EN to "Save"),
+    "symmark.delete"               to mapOf(AppLanguage.ET to "Eemalda päevamärge",      AppLanguage.EN to "Remove marked day"),
+    "symmark.edit"                 to mapOf(AppLanguage.ET to "Muuda päevamärget",      AppLanguage.EN to "Edit marked day"),
+    "symmark.cancel"               to mapOf(AppLanguage.ET to "Tühista",                AppLanguage.EN to "Cancel"),
     "calendar.no_entry"            to mapOf(AppLanguage.ET to "Selle päeva kohta pole päevikukannet.", AppLanguage.EN to "No diary entry for this day."),
     "calendar.delete_confirm"      to mapOf(AppLanguage.ET to "Kustuta päevikukanne", AppLanguage.EN to "Delete diary entry"),
     "calendar.delete_confirm_body" to mapOf(
@@ -27,7 +31,7 @@ internal val DiaryStrings = mapOf(
     ),
     "calendar.delete"              to mapOf(AppLanguage.ET to "Kustuta",              AppLanguage.EN to "Delete"),
     "calendar.cancel"              to mapOf(AppLanguage.ET to "Tühista",              AppLanguage.EN to "Cancel"),
-    "calendar.legend.symptom"      to mapOf(AppLanguage.ET to "Sümptomipäev",         AppLanguage.EN to "Symptom day"),
+    "calendar.legend.symptom"      to mapOf(AppLanguage.ET to "Päevamärge",         AppLanguage.EN to "Marked day"),
     "calendar.legend.diary_entry"  to mapOf(AppLanguage.ET to "Päevikusissekanne",   AppLanguage.EN to "Diary entry"),
     "calendar.legend.oie"       to mapOf(AppLanguage.ET to "Õietolm",               AppLanguage.EN to "Oie"),
     "calendar.legend.oie_high"  to mapOf(AppLanguage.ET to "Kõrge õietolm",        AppLanguage.EN to "High oie"),

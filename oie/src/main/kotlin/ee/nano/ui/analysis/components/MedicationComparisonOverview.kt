@@ -365,13 +365,13 @@ private fun DetailedComparisonSection(evidence: ComparisonEvidence.Comparable) {
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        if (medStats.wellbeingCount > 0 || nonMedStats.wellbeingCount > 0) {
+        if (medStats.markedDayCount > 0 || nonMedStats.markedDayCount > 0) {
             ComparisonItemRow(
                 icon = "❌",
-                name = AppStrings.get("oie.wellbeing_default", lang),
-                medCount = medStats.wellbeingCount,
+                name = AppStrings.get("oie.marked_day_default", lang),
+                medCount = medStats.markedDayCount,
                 medDenominator = medDenominator,
-                nonMedCount = nonMedStats.wellbeingCount,
+                nonMedCount = nonMedStats.markedDayCount,
                 nonMedDenominator = nonMedDenominator
             )
             

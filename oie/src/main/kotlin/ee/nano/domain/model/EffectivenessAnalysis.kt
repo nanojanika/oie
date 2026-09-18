@@ -37,7 +37,7 @@ data class MedicationCohortStats(
     val rate: Float,
     val exposedDates: Set<String> = emptySet(),
     val overlapDates: Set<String> = emptySet(),
-    val wellbeingCount: Int = 0,
+    val markedDayCount: Int = 0,
     val symptomCount: Int = 0,
     val oieAvg: Float = 0f,
     val symptomFrequencies: List<Pair<SymptomRecord, Int>> = emptyList()

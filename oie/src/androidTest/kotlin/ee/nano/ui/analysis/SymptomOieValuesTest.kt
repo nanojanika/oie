@@ -35,7 +35,7 @@ class SymptomOieValuesTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun showsWellbeingAndEveryAllergySymptomWithLocalizedPositiveValues() {
+    fun showsMarkedDayAndEveryAllergySymptomWithLocalizedPositiveValues() {
         val sneezing = SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧")
         val cough = SymptomRecord(id = 2, nameEt = "Köha", icon = "😷")
 
@@ -44,12 +44,12 @@ class SymptomOieValuesTest {
                 MaterialTheme {
                     Box(Modifier.width(320.dp)) {
                         SymptomOieValueSections(
-                            wellbeingOieValues = listOf(
+                            markedDayOieValues = listOf(
                                 OieValueSummary(OieIndicator.GRASS, 15f, totalCount = 1, medicatedCount = 0, nonMedicatedCount = 1)
                             ),
-                            wellbeingTotalCount = 1,
-                            wellbeingMedicatedCount = 0,
-                            wellbeingNonMedicatedCount = 1,
+                            markedDayTotalCount = 1,
+                            markedDayMedicatedCount = 0,
+                            markedDayNonMedicatedCount = 1,
                             allergySymptomOieValues = listOf(
                                 SymptomOieSummary(cough, emptyList(), totalCount = 2, medicatedCount = 1, nonMedicatedCount = 1),
                                 SymptomOieSummary(
@@ -64,16 +64,16 @@ class SymptomOieValuesTest {
             }
         }
 
-        composeRule.onNodeWithText("Enesetunne õietolmu päevadel").assertIsDisplayed()
+        composeRule.onNodeWithText("Päevamärge õietolmu päevadel").assertIsDisplayed()
         
-        val wellbeingHeaderDesc = "Enesetunne, 1 korda: 0 ravimiga, 1 ravimita"
-        composeRule.onNodeWithContentDescription(wellbeingHeaderDesc, substring = true).assertIsDisplayed()
+        val markedDayHeaderDesc = "Päevamärge, 1 korda: 0 ravimiga, 1 ravimita"
+        composeRule.onNodeWithContentDescription(markedDayHeaderDesc, substring = true).assertIsDisplayed()
         
         composeRule.onNodeWithContentDescription("Aevastamine, 1 korda", substring = true).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Köha, 2 korda", substring = true).assertIsDisplayed()
         
-        val wellbeingOieDesc = oieValueAccessibilityText("Enesetunne", OieValueSummary(OieIndicator.GRASS, 15f, totalCount = 1, medicatedCount = 0, nonMedicatedCount = 1), AppLanguage.ET)
-        composeRule.onNodeWithContentDescription(wellbeingOieDesc).assertIsDisplayed()
+        val markedDayOieDesc = oieValueAccessibilityText("Päevamärge", OieValueSummary(OieIndicator.GRASS, 15f, totalCount = 1, medicatedCount = 0, nonMedicatedCount = 1), AppLanguage.ET)
+        composeRule.onNodeWithContentDescription(markedDayOieDesc).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(
             "Aevastamine, 1 korda: 0 ravimiga, 1 ravimita"
         ).assertIsDisplayed()
@@ -84,13 +84,13 @@ class SymptomOieValuesTest {
             "Köha: Positiivseid mõõdetud õietolmuväärtusi pole"
         ).assertIsDisplayed()
 
-        val wellbeingTop = composeRule.onNodeWithTag("symptom-oie-section-wellbeing")
+        val markedDayTop = composeRule.onNodeWithTag("symptom-oie-section-markedDay")
             .fetchSemanticsNode().boundsInRoot.top
         val sneezingTop = composeRule.onNodeWithTag("symptom-oie-section-symptom-1")
             .fetchSemanticsNode().boundsInRoot.top
         val coughTop = composeRule.onNodeWithTag("symptom-oie-section-symptom-2")
             .fetchSemanticsNode().boundsInRoot.top
-        assertTrue(wellbeingTop < coughTop)
+        assertTrue(markedDayTop < coughTop)
         assertTrue(coughTop < sneezingTop)
     }
 
@@ -120,10 +120,10 @@ class SymptomOieValuesTest {
                     ) {
                         item {
                             SymptomOieValueSections(
-                                wellbeingOieValues = emptyList(),
-                                wellbeingTotalCount = 0,
-                                wellbeingMedicatedCount = 0,
-                                wellbeingNonMedicatedCount = 0,
+                                markedDayOieValues = emptyList(),
+                                markedDayTotalCount = 0,
+                                markedDayMedicatedCount = 0,
+                                markedDayNonMedicatedCount = 0,
                                 allergySymptomOieValues = listOf(
                                     SymptomOieSummary(longSymptom, values, totalCount = 1, medicatedCount = 1, nonMedicatedCount = 0)
                                 )
@@ -161,10 +161,10 @@ class SymptomOieValuesTest {
                 MaterialTheme {
                     Box(Modifier.width(600.dp)) {
                         SymptomOieValueSections(
-                            wellbeingOieValues = emptyList(),
-                            wellbeingTotalCount = 0,
-                            wellbeingMedicatedCount = 0,
-                            wellbeingNonMedicatedCount = 0,
+                            markedDayOieValues = emptyList(),
+                            markedDayTotalCount = 0,
+                            markedDayMedicatedCount = 0,
+                            markedDayNonMedicatedCount = 0,
                             allergySymptomOieValues = listOf(
                                 SymptomOieSummary(symptom, listOf(birch, grass), totalCount = 1, medicatedCount = 1, nonMedicatedCount = 0)
                             )

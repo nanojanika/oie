@@ -17,8 +17,9 @@ internal val EffectivenessStrings = mapOf(
     "timeline.medication.taken" to mapOf(AppLanguage.ET to "Ravim võetud", AppLanguage.EN to "Medication taken"),
     "timeline.medication.not_taken" to mapOf(AppLanguage.ET to "Ravimit pole võetud", AppLanguage.EN to "Medication not taken"),
     "timeline.medication.active_course" to mapOf(AppLanguage.ET to "Ravimiperiood on aktiivne", AppLanguage.EN to "Medication course is active"),
+    "timeline.marked_day" to mapOf(AppLanguage.ET to "Päevamärge", AppLanguage.EN to "Marked day"),
     "timeline.accessibility" to mapOf(
-        AppLanguage.ET to "{date}: Õietolm: {oie} ({severity}), {symptoms}, {medication}",
-        AppLanguage.EN to "{date}: Oie: {oie} ({severity}), {symptoms}, {medication}"
+        AppLanguage.ET to "{date}: Õietolm: {oie} ({severity}), {symptoms}, {markedDay}, {medication}",
+        AppLanguage.EN to "{date}: Oie: {oie} ({severity}), {symptoms}, {markedDay}, {medication}"
     )
 )

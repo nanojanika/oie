@@ -51,7 +51,7 @@ class CorrelationViewModelTest {
     }
 
     @Test
-    fun `local Enesetunne-only evidence in queried range is ready`() = runTest {
+    fun `local marked day-only evidence in queried range is ready`() = runTest {
         val start = "2026-08-30"
         val end = "2026-09-01"
         coEvery { dao.getMarkedDatesInRange(any(), any(), null) } coAnswers {
@@ -64,13 +64,13 @@ class CorrelationViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state is CorrelationUiState.Ready)
-        assertEquals(1, (state as CorrelationUiState.Ready).result.wellbeingCount)
+        assertEquals(1, (state as CorrelationUiState.Ready).result.markedDayCount)
         assertEquals(setOf(start), viewModel.symptomMarkedDates.value)
         coVerify(atLeast = 1) { dao.getMarkedDatesInRange(start, end, null) }
     }
 
     @Test
-    fun `local Enesetunne query failure is recoverable error`() = runTest {
+    fun `local marked day query failure is recoverable error`() = runTest {
         coEvery { dao.getMarkedDatesInRange(any(), any(), null) } throws
             IllegalStateException("mark query failed")
 

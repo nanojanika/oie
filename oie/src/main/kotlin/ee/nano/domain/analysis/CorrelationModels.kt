@@ -28,8 +28,8 @@ data class IndicatorCorrelation(
     val indicator:   OieIndicator?,
     val strength:    CorrelationStrength,
     val overlapCount: Int,
-    val symptomDayAvg: Float,
-    val nonSymptomDayAvg: Float,
+    val markedDayAvg: Float,
+    val nonMarkedDayAvg: Float,
     val ratio: Float,
     val dataPoints: List<Pair<String, Float>>,
     val symptomFrequencies: List<Pair<SymptomRecord, Int>> = emptyList()
@@ -62,7 +62,7 @@ data class SymptomFrequency(
 )
 
 data class CorrelationResult(
-    val wellbeingCorrelations: List<IndicatorCorrelation>,
+    val markedDayCorrelations: List<IndicatorCorrelation>,
     val allergyImpacts:        List<IndicatorCorrelation>,
     val dominantTriggers:      List<OieIndicator>,
     val dominantStrength:      CorrelationStrength,
@@ -75,10 +75,10 @@ data class CorrelationResult(
     val totalDays:             Int = 0,
     val medicationPeriods:     List<MedicationPeriodDisplay> = emptyList(),
     val totalMedicationDays:   Int = 0,
-    val wellbeingCount:        Int = 0,
-    val wellbeingMedicatedCount: Int = 0,
-    val wellbeingNonMedicatedCount: Int = 0,
+    val markedDayCount:        Int = 0,
+    val markedDayMedicatedCount: Int = 0,
+    val markedDayNonMedicatedCount: Int = 0,
     val isOieDataAvailable: Boolean = true,
-    val wellbeingOieValues: List<OieValueSummary> = emptyList(),
+    val markedDayOieValues: List<OieValueSummary> = emptyList(),
     val allergySymptomOieValues: List<SymptomOieSummary> = emptyList()
 )

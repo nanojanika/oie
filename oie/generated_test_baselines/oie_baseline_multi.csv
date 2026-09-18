@@ -1,2 +1,2 @@
-Date,Station,Birch,Parent - Symptom,Parent - Well-being,Parent - Symptoms,Parent - Allergens,Parent - Medication periods,Parent - Medication taken,Child - Symptom,Child - Well-being,Child - Symptoms,Child - Allergens,Child - Medication periods,Child - Medication taken
-21.06.2026,Tallinn,12,No,No,,,,,No,No,,,,
+Date,Station,Data type,Birch,Parent - Symptom,Parent - Marked day,Parent - Symptoms,Parent - Allergens,Parent - Medication periods,Parent - Medication taken,Child - Symptom,Child - Marked day,Child - Symptoms,Child - Allergens,Child - Medication periods,Child - Medication taken
+21.06.2026,Tallinn,Measured,12,No,No,,,,,No,No,,,,

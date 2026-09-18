@@ -26,7 +26,7 @@ object CorrelationAnalyzer {
     ): CorrelationResult {
         val symptomMap = symptoms.associateBy { it.id }
 
-        val wellbeingDates = symptomMarks.toSet()
+        val markedDayDates = symptomMarks.toSet()
 
         val medicatedDates = if (medicationPeriods.isEmpty() || startIso.isEmpty() || endIso.isEmpty()) {
             emptySet<String>()
@@ -123,7 +123,7 @@ object CorrelationAnalyzer {
             symptom to date
         }.groupBy({ it.first }, { it.second })
 
-        val wellbeingOieValues = oieValuesFor(symptomMarks)
+        val markedDayOieValues = oieValuesFor(symptomMarks)
         val allergySymptomOieValues = symptomDates.entries
             .sortedWith(compareBy<Map.Entry<SymptomRecord, List<String>>> { it.key.nameEt }.thenBy { it.key.id })
             .map { (symptom, dates) ->
@@ -142,12 +142,12 @@ object CorrelationAnalyzer {
 
         val allIndicatorIds = oieMeasurements.map { it.indicator }.toSet()
 
-        val wellbeingCorrelations = allIndicatorIds.map { id ->
+        val markedDayCorrelations = allIndicatorIds.map { id ->
             val dataPoints = oieByDate.entries
                 .mapNotNull { (date, iMap) -> iMap[id]?.let { date to it } }
                 .sortedBy { it.first }
 
-            val symptomDays = dataPoints.filter { it.first in wellbeingDates }
+            val symptomDays = dataPoints.filter { it.first in markedDayDates }
             var overlapCount = 0
             symptomDays.forEach { (_, oieValue) ->
                 if (oieValue >= 1.0f) overlapCount++
@@ -164,7 +164,7 @@ object CorrelationAnalyzer {
             }
 
             val symptomDayValues    = symptomDays.map { it.second }
-            val nonSymptomDayValues = dataPoints.filter { it.first !in wellbeingDates }.map { it.second }
+            val nonSymptomDayValues = dataPoints.filter { it.first !in markedDayDates }.map { it.second }
             val sAvg  = if (symptomDayValues.isEmpty())    0f else symptomDayValues.average().toFloat()
             val nsAvg = if (nonSymptomDayValues.isEmpty()) 0f else nonSymptomDayValues.average().toFloat()
 
@@ -176,7 +176,7 @@ object CorrelationAnalyzer {
             IndicatorCorrelation(id, OieIndicator.fromId(id), strength, overlapCount, sAvg, nsAvg, finalRatio, dataPoints)
         }.sortedWith(
             compareByDescending<IndicatorCorrelation> { it.overlapCount }
-                .thenByDescending { it.symptomDayAvg }
+                .thenByDescending { it.markedDayAvg }
                 .thenByDescending { it.ratio }
         )
 
@@ -224,19 +224,19 @@ object CorrelationAnalyzer {
                 indicator        = OieIndicator.fromId(id),
                 strength         = strength,
                 overlapCount     = overlapCount,
-                symptomDayAvg    = sAvg,
-                nonSymptomDayAvg = nsAvg,
+                markedDayAvg    = sAvg,
+                nonMarkedDayAvg = nsAvg,
                 ratio            = finalRatio,
                 dataPoints       = dataPoints,
                 symptomFrequencies = symptomFrequenciesOnOieDays
             )
         }.sortedWith(
             compareByDescending<IndicatorCorrelation> { it.overlapCount }
-                .thenByDescending { it.symptomDayAvg }
+                .thenByDescending { it.markedDayAvg }
                 .thenByDescending { it.ratio }
         )
 
-        val allImpacts = (allergyImpacts + wellbeingCorrelations)
+        val allImpacts = (allergyImpacts + markedDayCorrelations)
             .filter { it.strength != CorrelationStrength.NONE }
 
         val indicatorStats = allImpacts.groupBy { it.indicatorId }
@@ -287,9 +287,9 @@ object CorrelationAnalyzer {
 
         val timePattern = entries.groupingBy { it.timeSlot }.eachCount()
 
-        val wellbeingCount = symptomMarks.size
-        val wellbeingMedicatedCount = symptomMarks.count { it in medicatedDates }
-        val wellbeingNonMedicatedCount = wellbeingCount - wellbeingMedicatedCount
+        val markedDayCount = symptomMarks.size
+        val markedDayMedicatedCount = symptomMarks.count { it in medicatedDates }
+        val markedDayNonMedicatedCount = markedDayCount - markedDayMedicatedCount
 
         val totalMedicationDays: Int = if (medicationPeriods.isEmpty() || startIso.isEmpty() || endIso.isEmpty()) {
             0
@@ -304,7 +304,7 @@ object CorrelationAnalyzer {
         } else 0
 
         return CorrelationResult(
-            wellbeingCorrelations = wellbeingCorrelations,
+            markedDayCorrelations = markedDayCorrelations,
             allergyImpacts        = allergyImpacts,
             dominantTriggers      = dominantTriggers,
             dominantStrength      = dominantStrength,
@@ -313,15 +313,15 @@ object CorrelationAnalyzer {
             allergenFrequency     = allergenFrequency,
             timeOfDayPattern      = timePattern,
             totalEntries          = entries.size,
-            totalSymptomDays      = (wellbeingDates + allergyDates).size,
+            totalSymptomDays      = (markedDayDates + allergyDates).size,
             totalDays             = totalDays,
             medicationPeriods     = medicationPeriods,
             totalMedicationDays   = totalMedicationDays,
-            wellbeingCount        = wellbeingCount,
-            wellbeingMedicatedCount = wellbeingMedicatedCount,
-            wellbeingNonMedicatedCount = wellbeingNonMedicatedCount,
+            markedDayCount        = markedDayCount,
+            markedDayMedicatedCount = markedDayMedicatedCount,
+            markedDayNonMedicatedCount = markedDayNonMedicatedCount,
             isOieDataAvailable = oieMeasurements.isNotEmpty(),
-            wellbeingOieValues = wellbeingOieValues,
+            markedDayOieValues = markedDayOieValues,
             allergySymptomOieValues = allergySymptomOieValues
         )
     }

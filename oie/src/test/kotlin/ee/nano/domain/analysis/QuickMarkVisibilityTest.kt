@@ -20,7 +20,7 @@ class QuickMarkVisibilityTest {
         )
 
         assertTrue(result.allergySymptomOieValues.isEmpty())
-        assertFalse(result.wellbeingOieValues.isEmpty())
+        assertFalse(result.markedDayOieValues.isEmpty())
     }
 
     private fun measured(dateTime: String, value: String, indicatorId: Int, isForecast: Boolean = false): OieMeasurement =
