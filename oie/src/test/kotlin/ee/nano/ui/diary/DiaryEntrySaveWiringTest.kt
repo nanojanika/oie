@@ -1,0 +1,236 @@
+package ee.nano.ui.diary
+
+import android.app.Application
+import ee.nano.data.local.DiaryDao
+import ee.nano.data.remote.OieRepository
+import ee.nano.domain.enum.TimeSlot
+import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DiaryEntrySaveWiringTest {
+
+    private val dao = mockk<DiaryDao>()
+    private val oieRepo = mockk<OieRepository>(relaxed = true)
+    private val application = mockk<Application>(relaxed = true)
+    private val testDispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(testDispatcher)
+        every { dao.getAllSymptoms() } returns flowOf(emptyList())
+        every { dao.getAllCustomIcons() } returns flowOf(emptyList())
+        every { dao.getAllMedications(any()) } returns flowOf(emptyList())
+        coEvery { dao.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
+        coEvery { dao.syncMedicationStatuses(any()) } returns emptyList()
+        coEvery { dao.getDatesWithEntries(any(), any()) } returns emptyList()
+        coEvery { dao.getQuickMarksForMonth(any(), any()) } returns emptyList()
+        coEvery { dao.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
+        coEvery { dao.getEntriesInRange(any(), any(), any()) } returns emptyList()
+        coEvery { dao.getAllSymptomsOnce() } returns emptyList()
+        coEvery { dao.getDiarySymptomsInRange(any(), any(), any()) } returns emptyList()
+        coEvery { dao.getMedicationEntriesForMonthOwn(any(), any()) } returns emptyList()
+        coEvery { dao.getAllMedicationsOnce(any()) } returns emptyList()
+        coEvery { dao.getActiveMedicationEntriesOwn() } returns emptyList()
+        coEvery { dao.getAllMedicationEntriesOwn() } returns emptyList()
+        coEvery { dao.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
+        coEvery { dao.insertDiarySymptom(any()) } returns Unit
+        coEvery { dao.updateEntry(any()) } returns Unit
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun initialData(existingEntry: DiaryEntry?) = DiaryInitialData(
+        dateStr = DATE,
+        displayDate = "04.05.2026",
+        existingEntry = existingEntry,
+        initialSelectedSymptoms = emptyMap(),
+        initialAllergens = emptyList(),
+        oieSummary = emptyList()
+    )
+
+    @Test
+    fun `new entry keeps the unassigned room id`() {
+        val entry = buildDiaryEntryForSave(
+            initialData = initialData(existingEntry = null),
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 6,
+            notes = "kihelevad silmad"
+        )
+
+        assertEquals(0L, entry.id)
+        assertEquals(DATE, entry.date)
+        assertNull(entry.asExistingEntryOrNull())
+    }
+
+    @Test
+    fun `edited entry preserves id createdAt and targetUid`() {
+        val existing = DiaryEntry(
+            id = 42,
+            date = DATE,
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 3,
+            notes = "vana",
+            createdAt = 1_700_000_000_000,
+            targetUid = "child-1"
+        )
+
+        val entry = buildDiaryEntryForSave(
+            initialData = initialData(existingEntry = existing),
+            timeSlot = TimeSlot.HOURLY,
+            hour = 14,
+            overallSeverity = 8,
+            notes = "uus"
+        )
+
+        assertEquals(42L, entry.id)
+        assertEquals(1_700_000_000_000, entry.createdAt)
+        assertEquals("child-1", entry.targetUid)
+        assertSame(entry, entry.asExistingEntryOrNull())
+    }
+
+    @Test
+    fun `form fields are applied to the saved entry`() {
+        val entry = buildDiaryEntryForSave(
+            initialData = initialData(existingEntry = null),
+            timeSlot = TimeSlot.HOURLY,
+            hour = 9,
+            overallSeverity = 7,
+            notes = "aevastamine"
+        )
+
+        assertEquals(TimeSlot.HOURLY, entry.timeSlot)
+        assertEquals(9, entry.hour)
+        assertEquals(7, entry.overallSeverity)
+        assertEquals("aevastamine", entry.notes)
+    }
+
+    @Test
+    fun `saving a new entry inserts it and links symptoms to the room assigned id`() {
+        val viewModel = CalendarViewModel(dao, oieRepo, application).apply {
+            setActiveTargetUid("child-1")
+        }
+        testDispatcher.scheduler.runCurrent()
+        val insertedEntry = slot<DiaryEntry>()
+        val insertedSymptom = slot<DiarySymptom>()
+        coEvery { dao.getEntriesForDate(DATE, "child-1") } returns emptyList()
+        coEvery { dao.insertEntry(capture(insertedEntry)) } returns 77L
+        coEvery { dao.insertDiarySymptom(capture(insertedSymptom)) } returns Unit
+
+        val entry = buildDiaryEntryForSave(
+            initialData = initialData(existingEntry = null),
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 6,
+            notes = "kihelevad silmad"
+        )
+        viewModel.saveEntry(
+            dateStr = entry.date,
+            existingEntry = entry.asExistingEntryOrNull(),
+            timeSlot = entry.timeSlot,
+            hour = entry.hour,
+            overallSeverity = entry.overallSeverity,
+            notes = entry.notes,
+            selectedSymptoms = mapOf(8L to 6),
+            allergens = emptyList()
+        )
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(0L, insertedEntry.captured.id)
+        assertEquals(DATE, insertedEntry.captured.date)
+        assertEquals("child-1", insertedEntry.captured.targetUid)
+        assertEquals(DiarySymptom(77L, 8L, 6), insertedSymptom.captured)
+    }
+
+    @Test
+    fun `entry known only remotely is inserted rather than updated`() {
+        val viewModel = CalendarViewModel(dao, oieRepo, application).apply {
+            setActiveTargetUid("child-1")
+        }
+        testDispatcher.scheduler.runCurrent()
+        val insertedEntry = slot<DiaryEntry>()
+        val insertedSymptom = slot<DiarySymptom>()
+        coEvery { dao.getEntriesForDate(DATE, "child-1") } returns emptyList()
+        coEvery { dao.insertEntry(capture(insertedEntry)) } answers {
+            insertedEntry.captured.id
+        }
+        coEvery { dao.insertDiarySymptom(capture(insertedSymptom)) } returns Unit
+        var saved: Triple<DiaryEntry, List<DiarySymptom>, List<AllergenEntry>>? = null
+        viewModel.onDiaryEntrySaved = { e, s, a -> saved = Triple(e, s, a) }
+
+        viewModel.saveEntry(
+            dateStr = DATE,
+            existingEntry = DiaryEntry(id = 1_700_000_000_000, date = DATE),
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 5,
+            notes = "",
+            selectedSymptoms = mapOf(8L to 5),
+            allergens = emptyList()
+        )
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(1_700_000_000_000, insertedEntry.captured.id)
+        assertEquals(DiarySymptom(1_700_000_000_000, 8L, 5), insertedSymptom.captured)
+        assertEquals(1_700_000_000_000, saved?.first?.id)
+    }
+
+    @Test
+    fun `entry present locally is updated in place`() {
+        val viewModel = CalendarViewModel(dao, oieRepo, application).apply {
+            setActiveTargetUid("child-1")
+        }
+        testDispatcher.scheduler.runCurrent()
+        val local = DiaryEntry(id = 42, date = DATE, notes = "vana", targetUid = "child-1")
+        val updated = slot<DiaryEntry>()
+        val insertedSymptom = slot<DiarySymptom>()
+        coEvery { dao.getEntriesForDate(DATE, "child-1") } returns listOf(local)
+        coEvery { dao.updateEntry(capture(updated)) } returns Unit
+        coEvery { dao.deleteDiarySymptomsByEntry(any()) } returns Unit
+        coEvery { dao.deleteAllergensByEntry(any()) } returns Unit
+        coEvery { dao.insertDiarySymptom(capture(insertedSymptom)) } returns Unit
+
+        viewModel.saveEntry(
+            dateStr = DATE,
+            existingEntry = local.copy(notes = "uus"),
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 4,
+            notes = "uus",
+            selectedSymptoms = mapOf(8L to 4),
+            allergens = emptyList()
+        )
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(42L, updated.captured.id)
+        assertEquals("uus", updated.captured.notes)
+        assertEquals("child-1", updated.captured.targetUid)
+        assertEquals(DiarySymptom(42L, 8L, 4), insertedSymptom.captured)
+    }
+
+    private companion object {
+        const val DATE = "2026-05-04"
+    }
+}

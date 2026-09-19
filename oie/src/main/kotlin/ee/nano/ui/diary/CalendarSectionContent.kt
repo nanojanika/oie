@@ -682,7 +682,7 @@ fun rememberCalendarSectionActions(
         onSaveDiaryEntry = { entry, symptoms, allergens ->
             viewModel.saveEntry(
                 dateStr = entry.date,
-                existingEntry = entry,
+                existingEntry = entry.asExistingEntryOrNull(),
                 timeSlot = entry.timeSlot,
                 hour = entry.hour,
                 overallSeverity = entry.overallSeverity,

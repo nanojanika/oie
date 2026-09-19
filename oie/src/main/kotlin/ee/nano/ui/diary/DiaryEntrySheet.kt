@@ -287,14 +287,12 @@ fun DiaryEntrySheet(
                         Spacer(Modifier.weight(1f))
                         Button(
                             onClick = {
-                                val entry = DiaryEntry(
-                                    id = initialData.existingEntry?.id ?: System.currentTimeMillis(),
-                                    date = initialData.dateStr,
-                                    timeSlot = timeSlot,
-                                    hour = hour,
+                                val entry = buildDiaryEntryForSave(
+                                    initialData     = initialData,
+                                    timeSlot        = timeSlot,
+                                    hour            = hour,
                                     overallSeverity = overallSeverity.toInt(),
-                                    notes = notes,
-                                    createdAt = initialData.existingEntry?.createdAt ?: System.currentTimeMillis()
+                                    notes           = notes
                                 )
                                 onSave(entry, selectedSymptoms.map { (sid, sev) -> DiarySymptom(0, sid, sev) }, initialData.initialAllergens)
                             }
@@ -444,3 +442,19 @@ internal fun SectionLabel(text: String) {
         color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
     )
 }
+
+internal fun buildDiaryEntryForSave(
+    initialData:     DiaryInitialData,
+    timeSlot:        TimeSlot,
+    hour:            Int?,
+    overallSeverity: Int,
+    notes:           String
+): DiaryEntry = (initialData.existingEntry ?: DiaryEntry(date = initialData.dateStr)).copy(
+    date            = initialData.dateStr,
+    timeSlot        = timeSlot,
+    hour            = hour,
+    overallSeverity = overallSeverity,
+    notes           = notes
+)
+
+internal fun DiaryEntry.asExistingEntryOrNull(): DiaryEntry? = takeIf { it.id != 0L }
