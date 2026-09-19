@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Before
@@ -136,7 +137,7 @@ class DiaryEntrySaveWiringTest {
         val insertedEntry = slot<DiaryEntry>()
         val insertedSymptom = slot<DiarySymptom>()
         coEvery { dao.getEntriesForDate(DATE, "child-1") } returns emptyList()
-        coEvery { dao.insertEntry(capture(insertedEntry)) } returns 77L
+        coEvery { dao.insertEntry(capture(insertedEntry)) } answers { insertedEntry.captured.id }
         coEvery { dao.insertDiarySymptom(capture(insertedSymptom)) } returns Unit
 
         val entry = buildDiaryEntryForSave(
@@ -158,10 +159,10 @@ class DiaryEntrySaveWiringTest {
         )
         testDispatcher.scheduler.runCurrent()
 
-        assertEquals(0L, insertedEntry.captured.id)
+        assertNotEquals(0L, insertedEntry.captured.id)
         assertEquals(DATE, insertedEntry.captured.date)
         assertEquals("child-1", insertedEntry.captured.targetUid)
-        assertEquals(DiarySymptom(77L, 8L, 6), insertedSymptom.captured)
+        assertEquals(DiarySymptom(insertedEntry.captured.id, 8L, 6), insertedSymptom.captured)
     }
 
     @Test

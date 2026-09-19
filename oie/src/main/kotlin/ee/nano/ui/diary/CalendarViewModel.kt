@@ -11,6 +11,7 @@ import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.newRecordId
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.QuickMark
@@ -599,7 +600,7 @@ class CalendarViewModel(
                 return@launch
             }
             dao.insertQuickMark(
-                QuickMark(date = date, timeSlot = timeSlot, hour = hour, icon = icon, targetUid = _activeTargetUid)
+                QuickMark(id = newRecordId(), date = date, timeSlot = timeSlot, hour = hour, icon = icon, targetUid = _activeTargetUid)
             )
             loadCalendar()
             refreshSelectedDayQuickMarks(date)
@@ -662,6 +663,7 @@ class CalendarViewModel(
         symptomId: Long
     ) {
         val entry = DiaryEntry(
+            id = newRecordId(),
             date = dateStr,
             notes = note,
             overallSeverity = SYMPTOM_MARK_SEVERITY,
@@ -715,7 +717,7 @@ class CalendarViewModel(
             return
         }
 
-        val mark = SymptomMark(date = dateStr, notes = note, targetUid = targetUid)
+        val mark = SymptomMark(id = newRecordId(), date = dateStr, notes = note, targetUid = targetUid)
         val id = dao.insertSymptomMark(mark)
         onSymptomMarkToggled?.invoke(mark.copy(id = id), null)
     }
@@ -802,7 +804,7 @@ class CalendarViewModel(
                 dao.deleteDiarySymptomsByEntry(entryId)
                 dao.deleteAllergensByEntry(entryId)
             } else {
-                val newEntry = (existingEntry ?: DiaryEntry(date = dateStr)).copy(
+                val newEntry = (existingEntry ?: DiaryEntry(id = newRecordId(), date = dateStr)).copy(
                     date            = dateStr,
                     timeSlot        = timeSlot,
                     hour            = hour,
@@ -1064,7 +1066,7 @@ class CalendarViewModel(
 
     private fun isRemoteOnlyMode(): Boolean = _isGuestMode
 
-    private fun newRemoteId(): Long = System.currentTimeMillis()
+    private fun newRemoteId(): Long = newRecordId()
 
     companion object {
         const val SYMPTOM_MARK_SEVERITY = 7
