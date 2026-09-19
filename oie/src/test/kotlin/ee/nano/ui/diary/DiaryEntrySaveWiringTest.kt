@@ -230,6 +230,41 @@ class DiaryEntrySaveWiringTest {
         assertEquals(DiarySymptom(42L, 8L, 4), insertedSymptom.captured)
     }
 
+    @Test
+    fun `hourly entry always carries an hour`() {
+        val entry = buildDiaryEntryForSave(
+            initialData = initialData(existingEntry = null),
+            timeSlot = TimeSlot.HOURLY,
+            hour = null,
+            overallSeverity = 5,
+            notes = ""
+        )
+
+        assertEquals(0, entry.hour)
+    }
+
+    @Test
+    fun `non hourly entry never carries an hour`() {
+        val existing = DiaryEntry(id = 42, date = DATE, timeSlot = TimeSlot.HOURLY, hour = 14)
+
+        val entry = buildDiaryEntryForSave(
+            initialData = initialData(existingEntry = existing),
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = 14,
+            overallSeverity = 5,
+            notes = ""
+        )
+
+        assertNull(entry.hour)
+    }
+
+    @Test
+    fun `hourFor keeps an explicitly chosen hour`() {
+        assertEquals(9, hourFor(TimeSlot.HOURLY, 9))
+        assertEquals(0, hourFor(TimeSlot.HOURLY, null))
+        assertNull(hourFor(TimeSlot.FULL_DAY, 9))
+    }
+
     private companion object {
         const val DATE = "2026-05-04"
     }
