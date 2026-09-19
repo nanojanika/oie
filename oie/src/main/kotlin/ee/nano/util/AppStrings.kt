@@ -26,6 +26,11 @@ object AppStrings {
         return map[lang] ?: map[AppLanguage.ET] ?: key
     }
 
+    fun getPlural(key: String, count: Int, lang: AppLanguage): String {
+        val pluralKey = "$key.plural"
+        return if (count != 1 && strings.containsKey(pluralKey)) get(pluralKey, lang) else get(key, lang)
+    }
+
     private val strings: Map<String, Map<AppLanguage, String>> = 
         NavStrings + 
         ForecastStrings + 

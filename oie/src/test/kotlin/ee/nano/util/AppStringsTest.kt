@@ -25,6 +25,27 @@ class AppStringsTest {
     }
 
     @Test
+    fun `rising species count agrees with the Estonian partitive`() {
+        assertEquals("liik", AppStrings.getPlural("stats.species", 1, AppLanguage.ET))
+        assertEquals("liiki", AppStrings.getPlural("stats.species", 2, AppLanguage.ET))
+        assertEquals("liiki", AppStrings.getPlural("stats.species", 0, AppLanguage.ET))
+    }
+
+    @Test
+    fun `English species count keeps one form`() {
+        assertEquals("species", AppStrings.getPlural("stats.species", 1, AppLanguage.EN))
+        assertEquals("species", AppStrings.getPlural("stats.species", 7, AppLanguage.EN))
+    }
+
+    @Test
+    fun `plural lookup falls back to the singular when no plural variant exists`() {
+        assertEquals(
+            AppStrings.get("stats.dominant", AppLanguage.ET),
+            AppStrings.getPlural("stats.dominant", 5, AppLanguage.ET)
+        )
+    }
+
+    @Test
     fun `forecast disclaimer text is exact in Estonian and English`() {
         assertEquals(
             "Prognoos pärineb Open-Meteo teenusest ja põhineb CAMS-i mudelandmetel.",

@@ -97,7 +97,7 @@ fun PeriodStatsCard(
                 if (risingCount > 0) {
                     LabelledValue(
                         label = AppStrings.get("stats.rising", lang),
-                        value = "$risingCount ${AppStrings.get("stats.species", lang)}"
+                        value = "$risingCount ${AppStrings.getPlural("stats.species", risingCount, lang)}"
                     )
                 }
             }
