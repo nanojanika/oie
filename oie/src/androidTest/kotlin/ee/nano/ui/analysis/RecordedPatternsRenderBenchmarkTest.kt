@@ -96,15 +96,15 @@ class RecordedPatternsRenderBenchmarkTest {
                         indicator = indicator,
                         strength = CorrelationStrength.MODERATE,
                         overlapCount = 30 + index,
-                        symptomDayAvg = 24f + index,
-                        nonSymptomDayAvg = 12f + index,
+                        markedDayAvg = 24f + index,
+                        nonMarkedDayAvg = 12f + index,
                         ratio = 2f,
                         dataPoints = dates.mapIndexed { day, date -> date to ((day + index) % 80 + 1).toFloat() },
                         symptomFrequencies = listOf(symptom to 30)
                     )
                 }
                 val correlation = CorrelationResult(
-                    wellbeingCorrelations = correlations,
+                    markedDayCorrelations = correlations,
                     allergyImpacts = correlations,
                     dominantTriggers = OieIndicator.entries.toList(),
                     dominantStrength = CorrelationStrength.MODERATE,
@@ -115,9 +115,9 @@ class RecordedPatternsRenderBenchmarkTest {
                     totalEntries = 90,
                     totalSymptomDays = 45,
                     totalDays = 90,
-                    wellbeingCount = 30,
-                    wellbeingMedicatedCount = 10,
-                    wellbeingNonMedicatedCount = 20,
+                    markedDayCount = 30,
+                    markedDayMedicatedCount = 10,
+                    markedDayNonMedicatedCount = 20,
                     isOieDataAvailable = true
                 )
                 val timeline = dates.mapIndexed { index, date ->
