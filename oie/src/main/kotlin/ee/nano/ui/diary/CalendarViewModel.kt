@@ -783,22 +783,26 @@ class CalendarViewModel(
                 return@launch
             }
 
+            val persistedEntry = existingEntry?.takeIf { candidate ->
+                dao.getEntriesForDate(dateStr, _activeTargetUid).any { it.id == candidate.id }
+            }
+
             val entryId: Long
             val entryToSync: DiaryEntry
-            if (existingEntry != null) {
-                val updated = existingEntry.copy(
+            if (persistedEntry != null) {
+                val updated = persistedEntry.copy(
                     timeSlot        = timeSlot,
                     hour            = hour,
                     overallSeverity = overallSeverity,
                     notes           = notes
                 )
                 dao.updateEntry(updated)
-                entryId = existingEntry.id
+                entryId = persistedEntry.id
                 entryToSync = updated
                 dao.deleteDiarySymptomsByEntry(entryId)
                 dao.deleteAllergensByEntry(entryId)
             } else {
-                val newEntry = DiaryEntry(
+                val newEntry = (existingEntry ?: DiaryEntry(date = dateStr)).copy(
                     date            = dateStr,
                     timeSlot        = timeSlot,
                     hour            = hour,
