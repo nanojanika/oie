@@ -144,6 +144,15 @@ fun SeasonBanner(
                     }
                 }
             }
+
+            Spacer(Modifier.height(12.dp))
+            val disclaimer = AppStrings.get("oie.disclaimer", lang)
+            Text(
+                text = disclaimer,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                lineHeight = 14.sp
+            )
         }
     }
 }

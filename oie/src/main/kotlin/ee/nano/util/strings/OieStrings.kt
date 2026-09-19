@@ -15,8 +15,12 @@ internal val OieStrings = mapOf(
     "oie.end_date"        to mapOf(AppLanguage.ET to "Lõppkuupäev",       AppLanguage.EN to "End date"),
     "oie.symptoms"        to mapOf(AppLanguage.ET to "Sümptomid",         AppLanguage.EN to "Symptoms"),
     "oie.medications"     to mapOf(AppLanguage.ET to "💊 Ravimid",        AppLanguage.EN to "💊 Medications"),
-    "oie.source.measured" to mapOf(AppLanguage.ET to "Allikas: ohuseire.ee", AppLanguage.EN to "Source: ohuseire.ee"),
+    "oie.source.measured" to mapOf(AppLanguage.ET to "Mõõdetud andmed", AppLanguage.EN to "Measured data"),
     "oie.data_source"     to mapOf(AppLanguage.ET to "Mõõteandmete allikas: ohuseire.ee", AppLanguage.EN to "Measured data source: ohuseire.ee"),
+    "oie.disclaimer"      to mapOf(
+        AppLanguage.ET to "Mõõdetud õietolmuandmed pärinevad Keskkonnauuringute Keskuse ohuseire.ee teenusest.",
+        AppLanguage.EN to "Measured oie data is provided through the Environmental Research Centre's ohuseire.ee service."
+    ),
     "oie.source.latestMeasured" to mapOf(
         AppLanguage.ET to "Viimased mõõdetud andmed:",
         AppLanguage.EN to "Latest measured data:"

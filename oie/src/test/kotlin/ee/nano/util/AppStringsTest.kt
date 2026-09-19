@@ -221,11 +221,20 @@ class AppStringsTest {
 
     @Test
     fun `source attribution labels are exact in Estonian and English`() {
-        assertEquals("Allikas: ohuseire.ee", AppStrings.get("oie.source.measured", AppLanguage.ET))
-        assertEquals("Source: ohuseire.ee", AppStrings.get("oie.source.measured", AppLanguage.EN))
+        assertEquals("Mõõdetud andmed", AppStrings.get("oie.source.measured", AppLanguage.ET))
+        assertEquals("Measured data", AppStrings.get("oie.source.measured", AppLanguage.EN))
 
         assertEquals("Mõõteandmete allikas: ohuseire.ee", AppStrings.get("oie.data_source", AppLanguage.ET))
         assertEquals("Measured data source: ohuseire.ee", AppStrings.get("oie.data_source", AppLanguage.EN))
+
+        assertEquals(
+            "Mõõdetud õietolmuandmed pärinevad Keskkonnauuringute Keskuse ohuseire.ee teenusest.",
+            AppStrings.get("oie.disclaimer", AppLanguage.ET)
+        )
+        assertEquals(
+            "Measured oie data is provided through the Environmental Research Centre's ohuseire.ee service.",
+            AppStrings.get("oie.disclaimer", AppLanguage.EN)
+        )
 
         assertEquals("Prognoosi allikas: Open-Meteo / CAMS", AppStrings.get("forecast.source.provider", AppLanguage.ET))
         assertEquals("Forecast source: Open-Meteo / CAMS", AppStrings.get("forecast.source.provider", AppLanguage.EN))
