@@ -964,7 +964,8 @@ class SyncViewModel(
     private fun newRemoteSymptomMark(dateStr: String) = SymptomMark(
         id = System.currentTimeMillis(),
         date = dateStr,
-        createdAt = System.currentTimeMillis()
+        createdAt = System.currentTimeMillis(),
+        stationId = _selectedContext.value.station.id
     )
 
     private inline fun <Item> toggleRemoteDateItem(

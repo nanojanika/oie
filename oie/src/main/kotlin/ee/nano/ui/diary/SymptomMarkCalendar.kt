@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.SymptomMark
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -36,6 +37,7 @@ fun SymptomMarkCalendar(
     var noteDialogTargetUid      by rememberSaveable { mutableStateOf<String?>(null) }
     var noteDialogMarkId         by rememberSaveable { mutableLongStateOf(0L) }
     var noteDialogMarkCreatedAt  by rememberSaveable { mutableLongStateOf(0L) }
+    var noteDialogMarkStationId  by rememberSaveable { mutableIntStateOf(OieStation.DEFAULT.id) }
     var focusDateToRestore       by remember { mutableStateOf<String?>(null) }
 
     fun resetNoteDialog() {
@@ -45,6 +47,7 @@ fun SymptomMarkCalendar(
         noteDialogTargetUid      = null
         noteDialogMarkId         = 0L
         noteDialogMarkCreatedAt  = 0L
+        noteDialogMarkStationId  = OieStation.DEFAULT.id
     }
 
     fun closeNoteDialog() {
@@ -73,6 +76,7 @@ fun SymptomMarkCalendar(
                 date = date,
                 notes = noteDialogText,
                 createdAt = noteDialogMarkCreatedAt,
+                stationId = noteDialogMarkStationId,
                 targetUid = noteDialogTargetUid
             )
         } else {
@@ -194,6 +198,7 @@ fun SymptomMarkCalendar(
                             noteDialogTargetUid      = draft.targetUid
                             noteDialogMarkId         = draft.markId
                             noteDialogMarkCreatedAt  = draft.markCreatedAt
+                            noteDialogMarkStationId  = draft.markStationId
                         }
                     },
                     dayFocusRequester = dayFocusRequesters::get,
@@ -267,7 +272,8 @@ internal data class SymptomNoteDraft(
     val origin: SymptomNoteOrigin,
     val targetUid: String?,
     val markId: Long,
-    val markCreatedAt: Long
+    val markCreatedAt: Long,
+    val markStationId: Int
 )
 
 internal fun createSymptomNoteDraft(
@@ -300,7 +306,8 @@ internal fun createSymptomNoteDraft(
         origin = origin,
         targetUid = activeTargetUid,
         markId = existingMark?.id ?: 0L,
-        markCreatedAt = existingMark?.createdAt ?: 0L
+        markCreatedAt = existingMark?.createdAt ?: 0L,
+        markStationId = existingMark?.stationId ?: OieStation.DEFAULT.id
     )
 }
 

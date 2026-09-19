@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.SymptomMark
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -92,6 +93,38 @@ class SymptomCalendarInteractionContractTest {
     }
 
     @Test
+    fun `long press carries the existing mark's station into the draft`() {
+        val remoteOwn = SymptomMark(id = 3, date = date, notes = "kauge", stationId = OieStation.TARTU.id)
+
+        val draft = createSymptomNoteDraft(
+            isReadOnly = false,
+            activeTargetUid = null,
+            date = date,
+            localMarks = emptyList(),
+            remoteOwnMarks = listOf(remoteOwn),
+            childMarks = emptyList()
+        )
+
+        assertEquals(SymptomNoteOrigin.REMOTE_OWN, draft?.origin)
+        assertEquals(OieStation.TARTU.id, draft?.markStationId)
+    }
+
+    @Test
+    fun `long press on an empty date seeds the draft with the default station`() {
+        val draft = createSymptomNoteDraft(
+            isReadOnly = false,
+            activeTargetUid = null,
+            date = date,
+            localMarks = emptyList(),
+            remoteOwnMarks = emptyList(),
+            childMarks = emptyList()
+        )
+
+        assertEquals(SymptomNoteOrigin.NEW_LOCAL, draft?.origin)
+        assertEquals(OieStation.DEFAULT.id, draft?.markStationId)
+    }
+
+    @Test
     fun `long press uses the active person's note and context`() {
         val own = SymptomMark(id = 1, date = date, notes = "own")
         val child = SymptomMark(id = 2, date = date, notes = "child", targetUid = "child")
@@ -103,7 +136,8 @@ class SymptomCalendarInteractionContractTest {
                 origin = SymptomNoteOrigin.LOCAL,
                 targetUid = null,
                 markId = own.id,
-                markCreatedAt = own.createdAt
+                markCreatedAt = own.createdAt,
+                markStationId = own.stationId
             ),
             createSymptomNoteDraft(
                 isReadOnly = false,
@@ -121,7 +155,8 @@ class SymptomCalendarInteractionContractTest {
                 origin = SymptomNoteOrigin.CHILD,
                 targetUid = "child",
                 markId = child.id,
-                markCreatedAt = child.createdAt
+                markCreatedAt = child.createdAt,
+                markStationId = child.stationId
             ),
             createSymptomNoteDraft(
                 isReadOnly = false,

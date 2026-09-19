@@ -22,6 +22,7 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.notification.MedicationReminderScheduler
 
 import android.app.Application
@@ -44,10 +45,11 @@ class CalendarViewModel(
     private val oieRepo: OieRepository,
     private val application: Application,
     private val todayProvider: () -> String = DateUtils::today,
-    private val dayCheckIntervalMillis: Long = 60_000L
+    private val dayCheckIntervalMillis: Long = 60_000L,
+    private val profileStore: IUserProfileRepository = UserProfileStore(application)
 ) : ViewModel() {
 
-    private val profileStore = UserProfileStore(application)
+    private fun currentStationId(): Int = profileStore.getSelectedStation().id
 
     private val _calendarState = MutableStateFlow<CalendarUiState>(CalendarUiState.Loading)
     val calendarState: StateFlow<CalendarUiState> = _calendarState
@@ -593,14 +595,14 @@ class CalendarViewModel(
     fun insertQuickMark(date: String, timeSlot: TimeSlot, hour: Int?, icon: String) {
         viewModelScope.launch {
             if (isRemoteOnlyMode()) {
-                val mark = QuickMark(id = newRemoteId(), date = date, timeSlot = timeSlot, hour = hour, icon = icon, targetUid = _activeTargetUid)
+                val mark = QuickMark(id = newRemoteId(), date = date, timeSlot = timeSlot, hour = hour, icon = icon, targetUid = _activeTargetUid, stationId = currentStationId())
                 onQuickMarkInserted?.invoke(mark)
                 addSelectedDayQuickMark(mark)
                 loadCalendar()
                 return@launch
             }
             dao.insertQuickMark(
-                QuickMark(id = newRecordId(), date = date, timeSlot = timeSlot, hour = hour, icon = icon, targetUid = _activeTargetUid)
+                QuickMark(id = newRecordId(), date = date, timeSlot = timeSlot, hour = hour, icon = icon, targetUid = _activeTargetUid, stationId = currentStationId())
             )
             loadCalendar()
             refreshSelectedDayQuickMarks(date)
@@ -667,7 +669,8 @@ class CalendarViewModel(
             date = dateStr,
             notes = note,
             overallSeverity = SYMPTOM_MARK_SEVERITY,
-            targetUid = targetUid
+            targetUid = targetUid,
+            stationId = currentStationId()
         )
         val entryId = dao.insertEntry(entry)
         val symptom = DiarySymptom(entryId, symptomId, SYMPTOM_MARK_SEVERITY)
@@ -704,7 +707,8 @@ class CalendarViewModel(
             date = dateStr,
             notes = note,
             createdAt = System.currentTimeMillis(),
-            targetUid = targetUid
+            targetUid = targetUid,
+            stationId = currentStationId()
         )
         onSymptomMarkToggled?.invoke(mark, null)
     }
@@ -717,7 +721,7 @@ class CalendarViewModel(
             return
         }
 
-        val mark = SymptomMark(id = newRecordId(), date = dateStr, notes = note, targetUid = targetUid)
+        val mark = SymptomMark(id = newRecordId(), date = dateStr, notes = note, targetUid = targetUid, stationId = currentStationId())
         val id = dao.insertSymptomMark(mark)
         onSymptomMarkToggled?.invoke(mark.copy(id = id), null)
     }
@@ -767,7 +771,7 @@ class CalendarViewModel(
         viewModelScope.launch {
             if (isRemoteOnlyMode()) {
                 val entryId = existingEntry?.id ?: newRemoteId()
-                val entry = (existingEntry ?: DiaryEntry(id = entryId, date = dateStr, targetUid = _activeTargetUid)).copy(
+                val entry = (existingEntry ?: DiaryEntry(id = entryId, date = dateStr, targetUid = _activeTargetUid, stationId = currentStationId())).copy(
                     timeSlot        = timeSlot,
                     hour            = hour,
                     overallSeverity = overallSeverity,
@@ -804,7 +808,7 @@ class CalendarViewModel(
                 dao.deleteDiarySymptomsByEntry(entryId)
                 dao.deleteAllergensByEntry(entryId)
             } else {
-                val newEntry = (existingEntry ?: DiaryEntry(id = newRecordId(), date = dateStr)).copy(
+                val newEntry = (existingEntry ?: DiaryEntry(id = newRecordId(), date = dateStr, stationId = currentStationId())).copy(
                     date            = dateStr,
                     timeSlot        = timeSlot,
                     hour            = hour,
@@ -893,7 +897,7 @@ class CalendarViewModel(
 
             _symptomMarkedDates.value = smDates + deEntries.map { it.date }.toSet()
             _localSymptomMarks.value  = deEntries.map { entry ->
-                SymptomMark(id = entry.id, date = entry.date, notes = entry.notes, createdAt = entry.createdAt, targetUid = entry.targetUid)
+                SymptomMark(id = entry.id, date = entry.date, notes = entry.notes, createdAt = entry.createdAt, targetUid = entry.targetUid, stationId = entry.stationId)
             }
         } else {
             val marks = try { dao.getSymptomMarksInRange(monthStart, monthEnd, _activeTargetUid) } catch (_: Exception) { emptyList() }
@@ -999,7 +1003,7 @@ class CalendarViewModel(
             SymptomMarksResult(
                 dates = smDates + deEntries.map { it.date }.toSet(),
                 marks = deEntries.map { entry ->
-                    SymptomMark(id = entry.id, date = entry.date, notes = entry.notes, createdAt = entry.createdAt, targetUid = entry.targetUid)
+                    SymptomMark(id = entry.id, date = entry.date, notes = entry.notes, createdAt = entry.createdAt, targetUid = entry.targetUid, stationId = entry.stationId)
                 }
             )
         } else {
