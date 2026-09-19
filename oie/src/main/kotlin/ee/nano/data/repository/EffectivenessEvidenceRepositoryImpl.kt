@@ -6,6 +6,7 @@ import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.sync.SyncService
 import ee.nano.domain.model.Result
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -95,9 +96,16 @@ class EffectivenessEvidenceRepositoryImpl(
         if (!syncService.isAvailable.value) {
             return Result.Error("Synchronized evidence is unavailable")
         }
-        val syncError = syncService.childrenEvidenceErrors.value[uid]?.values?.firstOrNull()
-        if (syncError != null) {
-            return Result.Error("Linked-person evidence sync failed: $syncError")
+        val errors = syncService.childrenEvidenceErrors.value[uid] ?: emptyMap()
+        val criticalError = errors["symptomMarks"] ?: errors["diaryEntries"]
+        if (criticalError != null) {
+            return Result.Error("Linked-person evidence sync failed: $criticalError")
+        }
+        
+        errors.forEach { (collection, error) ->
+            if (collection != "symptomMarks" && collection != "diaryEntries") {
+                Log.w(TAG, "Non-critical sync error in $collection for $uid: $error")
+            }
         }
 
         val diaryDetailsByChild = syncService.childrenDiaryDetails.value
@@ -105,19 +113,18 @@ class EffectivenessEvidenceRepositoryImpl(
         val medicationLogsByChild = syncService.childrenMedicationTakenLogs.value
         val medicationEntriesByChild = syncService.childrenMedicationEntries.value
         val medicationRecordsByChild = syncService.childrenMedicationRecords.value
-        val hasCompleteSnapshot = syncService.currentUid.value != null &&
-            uid in diaryDetailsByChild &&
-            uid in symptomMarksByChild &&
-            uid in medicationLogsByChild &&
-            uid in medicationEntriesByChild &&
-            uid in medicationRecordsByChild
+        
+        val hasCompleteSnapshot = (syncService.currentUid.value != null) &&
+            diaryDetailsByChild.containsKey(uid) &&
+            symptomMarksByChild.containsKey(uid)
+            
         if (!hasCompleteSnapshot) return Result.Success(incompleteEvidence())
 
         val diaryDetails = diaryDetailsByChild.getValue(uid)
         val symptomMarks = symptomMarksByChild.getValue(uid)
-        val medicationLogs = medicationLogsByChild.getValue(uid)
-        val medicationEntries = medicationEntriesByChild.getValue(uid)
-        val medicationRecords = medicationRecordsByChild.getValue(uid)
+        val medicationLogs = medicationLogsByChild[uid] ?: emptyList()
+        val medicationEntries = medicationEntriesByChild[uid] ?: emptyList()
+        val medicationRecords = medicationRecordsByChild[uid] ?: emptyList()
 
         val localSymptoms = diaryRepository.getAllSymptomsOnce().associateBy { it.id }
         val localMedications = medicationRepository.getAllMedicationsUnfilteredOnce().associateBy { it.id }
@@ -189,6 +196,7 @@ class EffectivenessEvidenceRepositoryImpl(
     )
 
     private companion object {
+        const val TAG = "EffectivenessEvidence"
         const val UNKNOWN_RECORDED_SYMPTOM_ET = "Märgitud sümptom"
     }
 }

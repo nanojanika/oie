@@ -32,6 +32,8 @@ class EffectivenessEvidenceRepositoryImplTest {
     private lateinit var medicationEntries: MutableStateFlow<Map<String, List<MedicationEntry>>>
     private lateinit var medicationRecords: MutableStateFlow<Map<String, List<MedicationRecord>>>
     private lateinit var evidenceErrors: MutableStateFlow<Map<String, Map<String, String>>>
+    private lateinit var availableFlow: MutableStateFlow<Boolean>
+    private lateinit var currentUidFlow: MutableStateFlow<String?>
     
     private lateinit var repository: EffectivenessEvidenceRepositoryImpl
 
@@ -45,14 +47,17 @@ class EffectivenessEvidenceRepositoryImplTest {
         medicationEntries = MutableStateFlow(emptyMap())
         medicationRecords = MutableStateFlow(emptyMap())
         evidenceErrors = MutableStateFlow(emptyMap())
+        availableFlow = MutableStateFlow(true)
+        currentUidFlow = MutableStateFlow("user_123")
+        
         every { syncService.childrenDiaryDetails } returns diaryDetails
         every { syncService.childrenSymptomMarks } returns symptomMarks
         every { syncService.childrenMedicationTakenLogs } returns medicationLogs
         every { syncService.childrenMedicationEntries } returns medicationEntries
         every { syncService.childrenMedicationRecords } returns medicationRecords
         every { syncService.childrenEvidenceErrors } returns evidenceErrors
-        every { syncService.isAvailable } returns MutableStateFlow(true)
-        every { syncService.currentUid } returns MutableStateFlow("user_123")
+        every { syncService.isAvailable } returns availableFlow
+        every { syncService.currentUid } returns currentUidFlow
 
         coEvery { diaryRepo.getAllSymptomsOnce() } returns emptyList()
         coEvery { medicationRepo.getAllMedicationsUnfilteredOnce() } returns emptyList()
@@ -143,26 +148,40 @@ class EffectivenessEvidenceRepositoryImplTest {
     }
 
     @Test
-    fun `missing child medication snapshot remains incomplete`() = runTest {
+    fun `missing child medication snapshot allows progress and is complete`() = runTest {
         val childUid = "child_1"
         diaryDetails.value = mapOf(childUid to emptyList())
         symptomMarks.value = mapOf(childUid to emptyList())
-        medicationEntries.value = mapOf(childUid to emptyList())
-        medicationRecords.value = mapOf(childUid to emptyList())
 
         val result = repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.LinkedChild(childUid))
 
         assertTrue(result is Result.Success)
-        assertEquals(false, (result as Result.Success).data.isComplete)
+        assertEquals(true, (result as Result.Success).data.isComplete)
     }
 
     @Test
     fun `linked child listener failure is returned as error`() = runTest {
-        evidenceErrors.value = mapOf("child_1" to mapOf("medicationTakenLogs" to "permission denied"))
+        evidenceErrors.value = mapOf("child_1" to mapOf("symptomMarks" to "permission denied"))
 
         val result = repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.LinkedChild("child_1"))
 
         assertTrue(result is Result.Error)
+    }
+
+    @Test
+    fun `linked child non-critical listener failure allows progress`() = runTest {
+        val childUid = "child_1"
+        evidenceErrors.value = mapOf(childUid to mapOf("medicationTakenLogs" to "permission denied"))
+        diaryDetails.value = mapOf(childUid to emptyList())
+        symptomMarks.value = mapOf(childUid to emptyList())
+        runCurrent()
+
+        val result = repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.LinkedChild(childUid))
+
+        assertTrue(result is Result.Success)
+        val evidence = (result as Result.Success).data
+        assertTrue(evidence.isComplete)
+        assertTrue(evidence.medicationLogs.isEmpty())
     }
 
     @Test
