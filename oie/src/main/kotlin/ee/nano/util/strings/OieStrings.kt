@@ -41,6 +41,7 @@ internal val OieStrings = mapOf(
     "stats.peak_date"        to mapOf(AppLanguage.ET to "Tipp kuupäev",       AppLanguage.EN to "Peak date"),
     "stats.rising"           to mapOf(AppLanguage.ET to "Tõusutrendis",       AppLanguage.EN to "Rising trend"),
     "stats.species"          to mapOf(AppLanguage.ET to "liik",               AppLanguage.EN to "species"),
+    "stats.species.plural"   to mapOf(AppLanguage.ET to "liiki",              AppLanguage.EN to "species"),
     "severity.none"          to mapOf(AppLanguage.ET to "Ei tuvastatud", AppLanguage.EN to "Not detected"),
     "severity.low"           to mapOf(AppLanguage.ET to "Madal",         AppLanguage.EN to "Low"),
     "severity.moderate"      to mapOf(AppLanguage.ET to "Mõõdukas",      AppLanguage.EN to "Moderate"),
