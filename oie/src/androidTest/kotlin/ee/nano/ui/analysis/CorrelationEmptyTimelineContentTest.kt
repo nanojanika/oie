@@ -70,7 +70,7 @@ class CorrelationEmptyTimelineContentTest {
             dominantOie = null,
             oieSeverity = OieSeverity.NONE,
             hasSymptoms = false,
-            enesetunne = false,
+            hasMarkedDay = false,
             symptoms = emptyList(),
             takenMedication = false,
             medications = emptyList()
@@ -94,13 +94,13 @@ class CorrelationEmptyTimelineContentTest {
     }
 
     @Test
-    fun enesetunneOnlyVisibilityKeepsSectionHeadings() {
+    fun markedDayOnlyVisibilityKeepsSectionHeadings() {
         val day = DailyEffectiveness(
             date = "2026-09-01",
             dominantOie = null,
             oieSeverity = OieSeverity.NONE,
             hasSymptoms = false,
-            enesetunne = true,
+            hasMarkedDay = true,
             symptoms = emptyList(),
             takenMedication = false,
             medications = emptyList()
@@ -126,7 +126,7 @@ class CorrelationEmptyTimelineContentTest {
             dominantOie = null,
             oieSeverity = OieSeverity.NONE,
             hasSymptoms = true,
-            enesetunne = true,
+            hasMarkedDay = true,
             symptoms = emptyList(),
             takenMedication = false,
             medications = emptyList()
