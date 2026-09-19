@@ -94,6 +94,8 @@ fun DiaryEntrySheet(
     var quickMarks      by remember { mutableStateOf(initialData.quickMarks) }
     var showMarkPicker  by remember { mutableStateOf(false) }
 
+    var saving          by remember { mutableStateOf(false) }
+
     LaunchedEffect(initialData.quickMarks) {
         quickMarks = initialData.quickMarks
     }
@@ -171,7 +173,7 @@ fun DiaryEntrySheet(
                         TimeSlot.values().forEach { slot ->
                             FilterChip(
                                 selected = slot == timeSlot,
-                                onClick  = { timeSlot = slot; if (slot != TimeSlot.HOURLY) hour = null },
+                                onClick  = { timeSlot = slot; hour = hourFor(slot, hour) },
                                 label    = { Text(slot.label(lang), style = MaterialTheme.typography.labelMedium) },
                                 colors   = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -286,7 +288,9 @@ fun DiaryEntrySheet(
                         }
                         Spacer(Modifier.weight(1f))
                         Button(
+                            enabled = !saving,
                             onClick = {
+                                saving = true
                                 val entry = buildDiaryEntryForSave(
                                     initialData     = initialData,
                                     timeSlot        = timeSlot,
@@ -452,9 +456,12 @@ internal fun buildDiaryEntryForSave(
 ): DiaryEntry = (initialData.existingEntry ?: DiaryEntry(date = initialData.dateStr)).copy(
     date            = initialData.dateStr,
     timeSlot        = timeSlot,
-    hour            = hour,
+    hour            = hourFor(timeSlot, hour),
     overallSeverity = overallSeverity,
     notes           = notes
 )
+
+internal fun hourFor(timeSlot: TimeSlot, hour: Int?): Int? =
+    if (timeSlot == TimeSlot.HOURLY) hour ?: 0 else null
 
 internal fun DiaryEntry.asExistingEntryOrNull(): DiaryEntry? = takeIf { it.id != 0L }
