@@ -1,5 +1,6 @@
 package ee.nano.data.repository
 
+import android.util.Log
 import ee.nano.domain.model.*
 import ee.nano.domain.repository.IDiaryRepository
 import ee.nano.domain.repository.IMedicationRepository
@@ -39,6 +40,10 @@ class EffectivenessEvidenceRepositoryImplTest {
 
     @Before
     fun setup() {
+        mockkStatic(Log::class)
+        every { Log.w(any(), any<String>()) } returns 0
+        every { Log.e(any(), any<String>()) } returns 0
+
         repository = EffectivenessEvidenceRepositoryImpl(diaryRepo, medicationRepo, syncService)
         
         diaryDetails = MutableStateFlow(emptyMap())
