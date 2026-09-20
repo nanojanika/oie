@@ -77,6 +77,10 @@ service cloud.firestore {
       allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
     }
 
+    match /marks/{childUid}/quickMarks/{markId} {
+      allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
+    }
+
     match /marks/{childUid}/diaryEntries/{entryId} {
       allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);
     }
