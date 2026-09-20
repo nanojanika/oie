@@ -1,5 +1,6 @@
 package ee.nano.domain.model
 
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
 
 import androidx.room.ColumnInfo
@@ -27,7 +28,10 @@ data class QuickMark(
     val createdAt: Long = System.currentTimeMillis(),
 
     @ColumnInfo(name = "target_uid")
-    val targetUid: String? = null
+    val targetUid: String? = null,
+
+    @ColumnInfo(name = "station_id", defaultValue = "23")
+    val stationId: Int = OieStation.DEFAULT.id
 )
 
 val PREDEFINED_QUICK_MARK_ICONS = listOf(
