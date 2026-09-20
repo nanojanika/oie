@@ -184,6 +184,64 @@ class OieViewModelTest {
         assertEquals(OieStation.TARTU, repository.lastStation)
     }
 
+
+    @Test
+    fun `oietolm exposes no forecast row even when the repository hands it one`() = runTest {
+        val yesterday = DateUtils.daysAgo(1)
+        val dayBefore = DateUtils.daysAgo(2)
+
+        val blended = listOf(
+            OieMeasurement(measured = "$dayBefore 01:00:00", value = "10", station = 23, indicator = 44, isForecast = false),
+            OieMeasurement(measured = "$yesterday 01:00:00", value = "20", station = 23, indicator = 44, isForecast = false),
+            OieMeasurement(measured = "$yesterday 02:00:00", value = "99", station = 23, indicator = 45, isForecast = true)
+        )
+
+        val viewModel = OieViewModel(FakeOieRepository(blended), FakeDiaryDao(), FakeUserProfileRepository())
+        viewModel.fetchOieData()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state is OieUiState.Success)
+        state as OieUiState.Success
+
+        assertTrue(
+            "no measurements reached the state - the assertion would be vacuous",
+            state.measurements.isNotEmpty()
+        )
+        assertTrue(
+            "Oietolm must expose no forecast row: " + state.measurements.filter { it.isForecast },
+            state.measurements.none { it.isForecast }
+        )
+        assertTrue(
+            "the forecast value must not reach the state under any flag",
+            state.measurements.none { it.value == "99" }
+        )
+        assertTrue("the measured rows it was given must still show", state.measurements.any { it.value == "20" })
+    }
+
+    @Test
+    fun `oietolm statistics are computed from measured rows only`() = runTest {
+        val yesterday = DateUtils.daysAgo(1)
+
+        val viewModel = OieViewModel(
+            FakeOieRepository(
+                listOf(
+                    OieMeasurement(measured = "$yesterday 01:00:00", value = "10", station = 23, indicator = 44, isForecast = false),
+                    OieMeasurement(measured = "$yesterday 02:00:00", value = "500", station = 23, indicator = 44, isForecast = true)
+                )
+            ),
+            FakeDiaryDao(),
+            FakeUserProfileRepository()
+        )
+        viewModel.fetchOieData()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as OieUiState.Success
+        val birch = state.stats[44]
+        assertTrue("indicator 44 stats missing - the assertion would be vacuous", birch != null)
+        assertEquals(10f, birch!!.maxValue, 0.001f)
+    }
+
     private class FakeOieRepository(var data: List<OieMeasurement>) : IOieRepository {
         var lastStation: OieStation? = null
         override suspend fun getOieData(range: String, station: OieStation): List<OieMeasurement> {
@@ -255,6 +313,7 @@ class OieViewModelTest {
         override suspend fun getAllergensInRange(start: String, end: String) = emptyList<ee.nano.domain.model.AllergenEntry>()
         override suspend fun insertQuickMark(mark: ee.nano.domain.model.QuickMark) = 0L
         override suspend fun deleteQuickMark(mark: ee.nano.domain.model.QuickMark) {}
+        override suspend fun updateQuickMark(mark: ee.nano.domain.model.QuickMark) {}
         override suspend fun getQuickMarksForDate(date: String, targetUid: String?) = emptyList<ee.nano.domain.model.QuickMark>()
         override suspend fun getQuickMarksForMonth(yearMonth: String, targetUid: String?) = emptyList<ee.nano.domain.model.QuickMark>()
         override suspend fun getQuickMarksInRange(startDate: String, endDate: String, targetUid: String?) = emptyList<ee.nano.domain.model.QuickMark>()

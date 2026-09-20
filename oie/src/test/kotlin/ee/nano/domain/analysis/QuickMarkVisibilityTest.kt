@@ -5,12 +5,13 @@ import ee.nano.domain.model.OieMeasurement
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ee.nano.testsupport.analyzeAtTallinn
 
 class QuickMarkVisibilityTest {
 
     @Test
     fun `quick mark only does not create recorded symptom summaries`() {
-        val result = CorrelationAnalyzer.analyze(
+        val result = analyzeAtTallinn(
             entries = emptyList(),
             symptomMarks = listOf("2026-06-01"),
             allDiarySymptoms = emptyList(),

@@ -52,6 +52,7 @@ import ee.nano.ui.analysis.components.DailySummaryBottomSheet
 import ee.nano.ui.analysis.components.EffectivenessTimeline
 import ee.nano.ui.analysis.components.MedicationComparisonOverview
 import ee.nano.util.AppLanguage
+import ee.nano.domain.enum.OieStation
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -111,7 +112,9 @@ fun CorrelationContent(
                     timelineState = timelineState,
                     selectedEvidence = selectedEvidence,
                     onTimelineRetry = { timelineViewModel?.retry() },
-                    onTimelineDayClick = { timelineViewModel?.selectDay(it) }
+                    onTimelineDayClick = { timelineViewModel?.selectDay(it) },
+                    unavailableStations = state.unavailableStations,
+                    excludedRecordCount = state.excludedRecordCount
                 )
             }
             is CorrelationUiState.Empty -> {
@@ -145,7 +148,9 @@ internal fun CorrelationResultCard(
     timelineState: EffectivenessTimelineUiState,
     selectedEvidence: SelectedComparisonEvidence?,
     onTimelineRetry: () -> Unit,
-    onTimelineDayClick: (DailyEffectiveness) -> Unit
+    onTimelineDayClick: (DailyEffectiveness) -> Unit,
+    unavailableStations: Set<OieStation> = emptySet(),
+    excludedRecordCount: Int = 0
 ) {
     val lang = LocalAppLanguage.current
 
@@ -171,6 +176,16 @@ internal fun CorrelationResultCard(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
+                        if (unavailableStations.isNotEmpty()) {
+                            UnavailableLocationsNote(unavailableStations, excludedRecordCount, lang)
+                        }
+
+                        Text(
+                            text = AppStrings.get("analysis.overlaps_location_info", lang),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
                         if (!result.isOieDataAvailable) {
                             MissingOieDataInfo(lang)
                         }
@@ -538,6 +553,38 @@ private fun FrequencyRow(icon: String, name: String, count: Int, medicated: Int,
                     color = MaterialTheme.colorScheme.secondary
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun UnavailableLocationsNote(
+    stations: Set<OieStation>,
+    excludedRecordCount: Int,
+    lang: AppLanguage
+) {
+    val names = stations.sortedBy { it.id }.joinToString(", ") { it.name(lang) }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("ℹ️", fontSize = 20.sp)
+            Text(
+                text = String.format(
+                    AppStrings.get("analysis.overlaps_location_unavailable", lang),
+                    names,
+                    excludedRecordCount
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
         }
     }
 }

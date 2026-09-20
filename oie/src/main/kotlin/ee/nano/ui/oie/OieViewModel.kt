@@ -240,7 +240,7 @@ class OieViewModel(
                     _selectedPreset.value.toRange(extraDays = 14)
                 }
                 val station = _selectedStation.value
-                val rawData = repository.getOieData(rangeStr, station)
+                val rawData = repository.getOieData(rangeStr, station).filterNot { it.isForecast }
 
                 val today = DateUtils.today()
 

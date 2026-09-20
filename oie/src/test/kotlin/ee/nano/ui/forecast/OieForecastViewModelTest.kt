@@ -531,6 +531,69 @@ class OieForecastViewModelTest {
         assertEquals(3, state.selectableDays.size) 
     }
 
+
+    @Test
+    fun `a forecast run covering a past date still renders the forecast value`() = runBlocking {
+        val yesterday = DateUtils.daysAgo(1)
+        val today = DateUtils.today()
+        val repository = FakeForecastRepository(
+            snapshot = forecastSnapshot(
+                date = yesterday,
+                days = listOf(
+                    forecastDay(yesterday, birchValue = 11.0),
+                    forecastDay(today, birchValue = 22.0)
+                )
+            )
+        )
+        val viewModel = OieForecastViewModel(
+            repository = repository,
+            profileRepository = FakeProfileRepository()
+        )
+
+        viewModel.loadLatestForecast()
+
+        val state = viewModel.uiState.value
+        assertTrue(state is OieForecastUiState.Content)
+        state as OieForecastUiState.Content
+
+        val pastDay = state.selectableDays.firstOrNull { it.date == yesterday }
+        assertTrue("the past forecast day must remain selectable - else the assertion is vacuous", pastDay != null)
+
+        val birch = pastDay!!.species.first { it.speciesKey == "BIRCH" }
+        assertEquals(11.0, birch.value!!, 0.001)
+
+        assertTrue(
+            "Prognoos synthesized no measurements - the assertion would be vacuous",
+            state.latestMeasurements.isNotEmpty()
+        )
+        assertTrue(
+            "every row Prognoos exposes must be flagged as forecast",
+            state.latestMeasurements.values.all { it.isForecast }
+        )
+        state.stats.values.forEach { stat ->
+            assertTrue(
+                "every charted point must be flagged as forecast",
+                stat.dataPoints.all { it.isForecast }
+            )
+        }
+    }
+
+    @Test
+    fun `prognoos reads no measured source at all`() = runBlocking {
+        val repository = FakeForecastRepository(snapshot = forecastSnapshot(date = DateUtils.today()))
+        val profileRepository = FakeProfileRepository()
+        val viewModel = OieForecastViewModel(
+            repository = repository,
+            profileRepository = profileRepository
+        )
+
+        viewModel.loadLatestForecast()
+
+        assertEquals(1, repository.calls)
+        assertEquals(listOf("tallinn"), repository.requestedLocationIds)
+        assertEquals(0, profileRepository.stationWrites)
+    }
+
     private class FakeForecastRepository(
         private val snapshot: OieForecastSnapshot? = null,
         private val error: Exception? = null,

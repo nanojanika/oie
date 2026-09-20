@@ -1,5 +1,6 @@
 package ee.nano.domain.usecase
 
+import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieForecastRiskLevel
 import ee.nano.domain.model.*
@@ -95,6 +96,140 @@ class GetMergedOieDataUseCaseTest {
         assertTrue(result[0].isStale)
     }
 
+    @Test
+    fun `single station in the set performs exactly one retrieval`() = runBlocking {
+        val date = "2026-07-20"
+        mockOieRepo.dataByStation[OieStation.TARTU] = listOf(
+            OieMeasurement(measured = "$date 12:00:00", value = "10.0", station = 25, indicator = 48)
+        )
+
+        val result = useCase.forStations(setOf(48), date, date, listOf(OieStation.TARTU))
+
+        assertEquals(1, mockOieRepo.totalCalls)
+        assertEquals(1, mockOieRepo.callsByStation[OieStation.TARTU])
+        assertEquals(setOf(OieStation.TARTU), result.perStation.keys)
+        assertTrue(result.failedStations.isEmpty())
+    }
+
+    @Test
+    fun `a station repeated in the input is retrieved once`() = runBlocking {
+        val date = "2026-07-20"
+        mockOieRepo.dataByStation[OieStation.TARTU] = emptyList()
+
+        val result = useCase.forStations(
+            setOf(48), date, date,
+            listOf(OieStation.TARTU, OieStation.TARTU, OieStation.TARTU)
+        )
+
+        assertEquals(1, mockOieRepo.totalCalls)
+        assertEquals(setOf(OieStation.TARTU), result.perStation.keys)
+    }
+
+    @Test
+    fun `three cities are each retrieved once`() = runBlocking {
+        val date = "2026-07-20"
+        val stations = listOf(OieStation.TALLINN, OieStation.TARTU, OieStation.PARNU)
+        stations.forEach { station ->
+            mockOieRepo.dataByStation[station] = listOf(
+                OieMeasurement(measured = "$date 12:00:00", value = "${station.id}.0", station = station.id, indicator = 48)
+            )
+        }
+
+        val result = useCase.forStations(setOf(48), date, date, stations)
+
+        assertEquals(3, mockOieRepo.totalCalls)
+        stations.forEach { assertEquals(1, mockOieRepo.callsByStation[it]) }
+        assertEquals(stations.toSet(), result.perStation.keys)
+        assertEquals("23.0", result.perStation[OieStation.TALLINN]!!.single().value)
+        assertEquals("25.0", result.perStation[OieStation.TARTU]!!.single().value)
+    }
+
+    @Test
+    fun `one failing station does not prevent the others from completing`() = runBlocking {
+        val date = "2026-07-20"
+        mockOieRepo.dataByStation[OieStation.TALLINN] = listOf(
+            OieMeasurement(measured = "$date 12:00:00", value = "10.0", station = 23, indicator = 48)
+        )
+        mockOieRepo.failingStations += OieStation.TARTU
+
+        val result = useCase.forStations(
+            setOf(48), date, date,
+            listOf(OieStation.TALLINN, OieStation.TARTU)
+        )
+
+        assertEquals(listOf("10.0"), result.perStation[OieStation.TALLINN]!!.map { it.value })
+        assertEquals(setOf(OieStation.TARTU), result.failedStations)
+        assertFalse(result.perStation.containsKey(OieStation.TARTU))
+    }
+
+    @Test
+    fun `a station that returns no readings is empty not failed`() = runBlocking {
+        val date = "2026-07-20"
+        mockOieRepo.dataByStation[OieStation.PARNU] = emptyList()
+
+        val result = useCase.forStations(setOf(48), date, date, listOf(OieStation.PARNU))
+
+        assertTrue(result.failedStations.isEmpty())
+        assertTrue(result.perStation.containsKey(OieStation.PARNU))
+        assertTrue(result.perStation[OieStation.PARNU]!!.isEmpty())
+    }
+
+    @Test
+    fun `no forecast value is substituted for a failed station`() = runBlocking {
+        val date = "2026-07-20"
+        mockOieRepo.dataByStation[OieStation.TALLINN] = listOf(
+            OieMeasurement(measured = "$date 12:00:00", value = "10.0", station = 23, indicator = 48)
+        )
+        mockOieRepo.failingStations += OieStation.TARTU
+        mockForecastRepo.snapshotsByLocation["tartu"] = createSnapshot(date, 48, 99.0)
+
+        val result = useCase.forStations(
+            setOf(48), date, date,
+            listOf(OieStation.TALLINN, OieStation.TARTU)
+        )
+
+        val everyRow = result.perStation.values.flatten()
+        assertTrue(
+            "no forecast row may be synthesized for a failed station",
+            everyRow.none { it.isForecast && it.station == OieStation.TARTU.id }
+        )
+        assertTrue(everyRow.none { it.value == "99.0" })
+        assertEquals(setOf(OieStation.TARTU), result.failedStations)
+    }
+
+    @Test
+    fun `a successful station still falls back to its own forecast`() = runBlocking {
+        val date = "2026-07-20"
+        mockOieRepo.dataByStation[OieStation.TARTU] = emptyList()
+        mockForecastRepo.snapshotsByLocation["tartu"] = createSnapshot(date, 48, 25.0)
+
+        val result = useCase.forStations(setOf(48), date, date, listOf(OieStation.TARTU))
+
+        val rows = result.perStation[OieStation.TARTU]!!
+        assertEquals(1, rows.size)
+        assertTrue(rows[0].isForecast)
+        assertEquals(OieStation.TARTU.id, rows[0].station)
+        assertTrue(result.failedStations.isEmpty())
+    }
+
+    @Test
+    fun `an empty station set performs no retrieval`() = runBlocking {
+        val result = useCase.forStations(setOf(48), "2026-07-20", "2026-07-20", emptyList())
+
+        assertEquals(0, mockOieRepo.totalCalls)
+        assertTrue(result.perStation.isEmpty())
+        assertTrue(result.failedStations.isEmpty())
+    }
+
+    @Test
+    fun `every oie station maps to a distinct forecast location`() {
+        val locations = OieStation.entries.map { OieForecastLocation.fromStation(it) }
+        assertEquals(OieStation.entries.size, locations.toSet().size)
+        OieStation.entries.forEach { station ->
+            assertEquals(station.id, OieForecastLocation.fromStation(station).mappedStationId)
+        }
+    }
+
     private fun createSnapshot(date: String, indicatorId: Int, value: Double): OieForecastSnapshot {
         val speciesKey = when(indicatorId) {
             48 -> "BIRCH"
@@ -156,14 +291,29 @@ class GetMergedOieDataUseCaseTest {
 
     class MockOieRepository : IOieRepository {
         var data: List<OieMeasurement> = emptyList()
-        override suspend fun getOieData(range: String, station: OieStation) = data
-        override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) = data
-        override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation) = data
+        val dataByStation: MutableMap<OieStation, List<OieMeasurement>> = mutableMapOf()
+        val failingStations: MutableSet<OieStation> = mutableSetOf()
+        val callsByStation: MutableMap<OieStation, Int> = mutableMapOf()
+
+        val totalCalls: Int get() = callsByStation.values.sum()
+
+        private fun serve(station: OieStation): List<OieMeasurement> {
+            callsByStation[station] = (callsByStation[station] ?: 0) + 1
+            if (station in failingStations) throw IllegalStateException("network down for ${station.nameEt}")
+            return dataByStation[station] ?: data
+        }
+
+        override suspend fun getOieData(range: String, station: OieStation) = serve(station)
+        override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) = serve(station)
+        override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation) = serve(station)
     }
 
     class MockForecastRepository : IOieForecastRepository {
         var snapshot: OieForecastSnapshot? = null
-        override suspend fun getLatestForecast(locationId: String) = snapshot
+        val snapshotsByLocation: MutableMap<String, OieForecastSnapshot> = mutableMapOf()
+
+        override suspend fun getLatestForecast(locationId: String) =
+            snapshotsByLocation[locationId] ?: snapshot
     }
 
     class MockClock : IClock {

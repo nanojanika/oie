@@ -1,10 +1,14 @@
 package ee.nano.domain.analysis
 
 import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieStation
+import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.testsupport.analyzeAtTallinn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -14,7 +18,7 @@ class CorrelationAnalyzerTest {
 
     @Test
     fun `correlation analysis uses measured oie measurements only`() {
-        val result = CorrelationAnalyzer.analyze(
+        val result = analyzeAtTallinn(
             entries = listOf(
                 DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 8),
                 DiaryEntry(id = 2, date = "2026-06-02", overallSeverity = 1)
@@ -39,7 +43,7 @@ class CorrelationAnalyzerTest {
 
     @Test
     fun `unknown forecast-only species id is not promoted to a measured indicator`() {
-        val result = CorrelationAnalyzer.analyze(
+        val result = analyzeAtTallinn(
             entries = listOf(DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 8)),
             allDiarySymptoms = emptyList(),
             symptoms = emptyList(),
@@ -54,7 +58,7 @@ class CorrelationAnalyzerTest {
 
     @Test
     fun `overallSeverity 3 is counted as a symptom day`() {
-        val result = CorrelationAnalyzer.analyze(
+        val result = analyzeAtTallinn(
             entries = listOf(DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 3)),
             allDiarySymptoms = emptyList(),
             symptoms = emptyList(),
@@ -70,7 +74,7 @@ class CorrelationAnalyzerTest {
     @Test
     fun `day with allergen entry is counted as a symptom day`() {
         val entry = DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 0)
-        val result = CorrelationAnalyzer.analyze(
+        val result = analyzeAtTallinn(
             entries = listOf(entry),
             allDiarySymptoms = emptyList(),
             symptoms = emptyList(),
@@ -89,7 +93,7 @@ class CorrelationAnalyzerTest {
         
         val entries = dates.mapIndexed { i, d -> DiaryEntry(id = i.toLong() + 1, date = d, overallSeverity = 8) }
         
-        val result = CorrelationAnalyzer.analyze(
+        val result = analyzeAtTallinn(
             entries = entries,
             symptomMarks = listOf(wbDate),
             allDiarySymptoms = emptyList(),
@@ -110,7 +114,7 @@ class CorrelationAnalyzerTest {
 
     @Test
     fun `tie-breaking includes multiple triggers with same count and strength`() {
-        val result = CorrelationAnalyzer.analyze(
+        val result = analyzeAtTallinn(
             entries = listOf(
                 DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 10),
                 DiaryEntry(id = 2, date = "2026-06-02", overallSeverity = 10)
@@ -133,7 +137,7 @@ class CorrelationAnalyzerTest {
 
     @Test
     fun `tie-breaking uses highest count then highest ratio`() {
-        val result = CorrelationAnalyzer.analyze(
+        val result = analyzeAtTallinn(
             entries = listOf(
                 DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 10),
                 DiaryEntry(id = 2, date = "2026-06-02", overallSeverity = 10),
@@ -158,7 +162,7 @@ class CorrelationAnalyzerTest {
 
     @Test
     fun `multiple dominant triggers are returned in case of a complete tie`() {
-        val result = CorrelationAnalyzer.analyze(
+        val result = analyzeAtTallinn(
             entries = listOf(
                 DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 10)
             ),
@@ -178,7 +182,7 @@ class CorrelationAnalyzerTest {
 
     @Test
     fun `tie-breaking uses highest ratio`() {
-        val result = CorrelationAnalyzer.analyze(
+        val result = analyzeAtTallinn(
             entries = listOf(
                 DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 10),
                 DiaryEntry(id = 2, date = "2026-06-02", overallSeverity = 0)
@@ -198,7 +202,7 @@ class CorrelationAnalyzerTest {
 
     @Test
     fun `allergyImpact_countsDaysWithAnyOie`() {
-        val result = CorrelationAnalyzer.analyze(
+        val result = analyzeAtTallinn(
             entries = listOf(DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 3)),
             allDiarySymptoms = emptyList(),
             symptoms = emptyList(),
@@ -366,7 +370,7 @@ class CorrelationAnalyzerTest {
         allDiarySymptoms: List<DiarySymptom> = emptyList(),
         symptoms: List<SymptomRecord> = emptyList(),
         oieMeasurements: List<OieMeasurement>
-    ): CorrelationResult = CorrelationAnalyzer.analyze(
+    ): CorrelationResult = analyzeAtTallinn(
         entries = entries,
         symptomMarks = symptomMarks,
         allDiarySymptoms = allDiarySymptoms,

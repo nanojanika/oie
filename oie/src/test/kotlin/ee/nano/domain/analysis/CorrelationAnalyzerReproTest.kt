@@ -5,6 +5,7 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.OieMeasurement
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ee.nano.testsupport.analyzeAtTallinn
 
 class CorrelationAnalyzerReproTest {
 
@@ -30,7 +31,7 @@ class CorrelationAnalyzerReproTest {
         oie.add(measured(nsDate + "T10:00:00Z", "1", OieIndicator.GRASS.id))
         oie.add(measured(nsDate + "T10:00:00Z", "1", OieIndicator.MUGWORT.id))
 
-        val result = CorrelationAnalyzer.analyze(
+        val result = analyzeAtTallinn(
             entries = entries,
             allDiarySymptoms = emptyList(),
             symptoms = emptyList(),
