@@ -2,6 +2,8 @@ package ee.nano.domain.model
 
 
 
+import ee.nano.domain.enum.OieStation
+
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
@@ -16,5 +18,7 @@ data class SymptomMark(
     @ColumnInfo(name = "date")       val date: String,
     @ColumnInfo(name = "notes")      val notes: String = "",
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
-    @ColumnInfo(name = "target_uid") val targetUid: String? = null
+    @ColumnInfo(name = "target_uid") val targetUid: String? = null,
+    @ColumnInfo(name = "station_id", defaultValue = "23")
+    val stationId: Int = OieStation.DEFAULT.id
 )
