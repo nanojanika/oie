@@ -4,11 +4,26 @@ import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.enum.OieForecastRiskLevel
+import ee.nano.domain.model.OieForecastDay
+import ee.nano.domain.model.OieForecastSnapshot
+import ee.nano.domain.model.OieForecastSpecies
+import ee.nano.domain.repository.IOieForecastRepository
+import ee.nano.domain.repository.IOieRepository
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
+import ee.nano.util.IClock
+import org.junit.Assert.assertFalse
+import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
+import ee.nano.domain.usecase.MultiStationOie
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -36,6 +51,8 @@ class CorrelationViewModelTest {
         Dispatchers.setMain(dispatcher)
         every { profileStore.getSelectedStation() } returns OieStation.DEFAULT
         coEvery { getMergedOieData(any(), any(), any(), any()) } returns emptyList()
+        coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
+            MultiStationOie(emptyMap(), emptySet())
         coEvery { oieRepository.getOieData(any(), any()) } returns emptyList()
         coEvery { dao.getEntriesInRange(any(), any(), null) } returns emptyList()
         coEvery { dao.getAllSymptomsOnce() } returns emptyList()
@@ -43,6 +60,9 @@ class CorrelationViewModelTest {
         coEvery { dao.getAllergensInRange(any(), any()) } returns emptyList()
         coEvery { dao.getMedicationEntriesInRange(any(), any(), null) } returns emptyList()
         coEvery { dao.getAllMedicationsOnce(null) } returns emptyList()
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns emptyList()
+        coEvery { dao.getQuickMarksInRange(any(), any(), null) } returns emptyList()
+        coEvery { dao.hasAnyDiaryData(null) } returns false
     }
 
     @After
@@ -54,8 +74,8 @@ class CorrelationViewModelTest {
     fun `local marked day-only evidence in queried range is ready`() = runTest {
         val start = "2026-08-30"
         val end = "2026-09-01"
-        coEvery { dao.getMarkedDatesInRange(any(), any(), null) } coAnswers {
-            listOf(firstArg())
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } coAnswers {
+            listOf(symptomMark(date = firstArg(), stationId = OieStation.TARTU.id))
         }
 
         val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
@@ -66,12 +86,12 @@ class CorrelationViewModelTest {
         assertTrue(state is CorrelationUiState.Ready)
         assertEquals(1, (state as CorrelationUiState.Ready).result.markedDayCount)
         assertEquals(setOf(start), viewModel.symptomMarkedDates.value)
-        coVerify(atLeast = 1) { dao.getMarkedDatesInRange(start, end, null) }
+        coVerify(atLeast = 1) { dao.getSymptomMarksInRange(start, end, null) }
     }
 
     @Test
     fun `local marked day query failure is recoverable error`() = runTest {
-        coEvery { dao.getMarkedDatesInRange(any(), any(), null) } throws
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } throws
             IllegalStateException("mark query failed")
 
         val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
@@ -81,4 +101,365 @@ class CorrelationViewModelTest {
         assertTrue(state is CorrelationUiState.Error)
         assertTrue((state as CorrelationUiState.Error).message.contains("mark query failed"))
     }
+
+    @Test
+    fun `station set is derived from the records not from the selected station`() = runTest {
+        val start = "2026-08-30"
+        val end = "2026-09-01"
+        every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } coAnswers {
+            listOf(symptomMark(date = firstArg(), stationId = OieStation.TARTU.id))
+        }
+
+        val stations = slot<Collection<OieStation>>()
+        coEvery {
+            getMergedOieData.forStations(any(), any(), any(), capture(stations))
+        } returns MultiStationOie(mapOf(OieStation.TARTU to emptyList()), emptySet())
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(start, end)
+        advanceUntilIdle()
+
+        assertEquals(setOf(OieStation.TARTU), stations.captured.toSet())
+        assertTrue(
+            "the preselected station must not be fetched when no record was made there",
+            OieStation.KURESSAARE !in stations.captured
+        )
+    }
+
+    @Test
+    fun `records spanning three cities are all retrieved`() = runTest {
+        val start = "2026-08-30"
+        val end = "2026-09-01"
+        every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+            symptomMark(date = start, stationId = OieStation.TALLINN.id),
+            symptomMark(date = "2026-08-31", stationId = OieStation.TARTU.id),
+            symptomMark(date = end, stationId = OieStation.PARNU.id)
+        )
+
+        val stations = slot<Collection<OieStation>>()
+        coEvery {
+            getMergedOieData.forStations(any(), any(), any(), capture(stations))
+        } returns MultiStationOie(emptyMap(), emptySet())
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(start, end)
+        advanceUntilIdle()
+
+        assertEquals(
+            setOf(OieStation.TALLINN, OieStation.TARTU, OieStation.PARNU),
+            stations.captured.toSet()
+        )
+    }
+
+    @Test
+    fun `several records in one city ask for that city once`() = runTest {
+        val start = "2026-08-30"
+        val end = "2026-09-01"
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+            symptomMark(date = start, stationId = OieStation.TARTU.id),
+            symptomMark(date = "2026-08-31", stationId = OieStation.TARTU.id),
+            symptomMark(date = end, stationId = OieStation.TARTU.id)
+        )
+
+        val stations = slot<Collection<OieStation>>()
+        coEvery {
+            getMergedOieData.forStations(any(), any(), any(), capture(stations))
+        } returns MultiStationOie(mapOf(OieStation.TARTU to emptyList()), emptySet())
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(start, end)
+        advanceUntilIdle()
+
+        assertEquals(1, stations.captured.toSet().size)
+        assertEquals(setOf(OieStation.TARTU), stations.captured.toSet())
+    }
+
+    @Test
+    fun `the single-station entry point is no longer used for the overlaps`() = runTest {
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+            symptomMark(date = "2026-08-30", stationId = OieStation.TARTU.id)
+        )
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange("2026-08-30", "2026-09-01")
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { getMergedOieData(any(), any(), any(), any()) }
+        coVerify(atLeast = 1) { getMergedOieData.forStations(any(), any(), any(), any()) }
+    }
+
+
+    @Test
+    fun `the station-keyed oie map reaches the analyzer intact`() = runTest {
+        val day = "2026-08-30"
+        every { profileStore.getSelectedStation() } returns OieStation.TALLINN
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+            symptomMark(date = day, stationId = OieStation.TARTU.id)
+        )
+        coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
+            MultiStationOie(
+                perStation = mapOf(
+                    OieStation.TARTU to listOf(
+                        OieMeasurement(
+                            measured = "$day 10:00:00",
+                            value = "80",
+                            station = OieStation.TARTU.id,
+                            indicator = OieIndicator.BIRCH.id
+                        )
+                    ),
+                    OieStation.TALLINN to listOf(
+                        OieMeasurement(
+                            measured = "$day 10:00:00",
+                            value = "0",
+                            station = OieStation.TALLINN.id,
+                            indicator = OieIndicator.BIRCH.id
+                        )
+                    )
+                ),
+                failedStations = emptySet()
+            )
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(day, day)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state is CorrelationUiState.Ready)
+        val result = (state as CorrelationUiState.Ready).result
+
+        val birch = result.markedDayCorrelations.single { it.indicatorId == OieIndicator.BIRCH.id }
+        assertEquals("the Tartu mark must be scored against Tartu's air", 1, birch.overlapCount)
+        assertEquals(80f, birch.markedDayAvg, 0.001f)
+    }
+
+
+    private fun birchAt(station: OieStation, date: String, value: String) =
+        OieMeasurement(
+            measured = "$date 10:00:00",
+            value = value,
+            station = station.id,
+            indicator = OieIndicator.BIRCH.id
+        )
+
+    @Test
+    fun `a failed city is named and its records are reported as excluded`() = runTest {
+        val day = "2026-08-30"
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+            symptomMark(date = day, stationId = OieStation.TALLINN.id),
+            symptomMark(date = day, stationId = OieStation.TARTU.id),
+            symptomMark(date = day, stationId = OieStation.TARTU.id)
+        )
+        coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
+            MultiStationOie(
+                perStation = mapOf(OieStation.TALLINN to listOf(birchAt(OieStation.TALLINN, day, "80"))),
+                failedStations = setOf(OieStation.TARTU)
+            )
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(day, day)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue("a partial answer is still an answer", state is CorrelationUiState.Ready)
+        state as CorrelationUiState.Ready
+
+        assertEquals(setOf(OieStation.TARTU), state.unavailableStations)
+        assertEquals(2, state.excludedRecordCount)
+
+        val birch = state.result.markedDayCorrelations.single { it.indicatorId == OieIndicator.BIRCH.id }
+        assertEquals(1, birch.overlapCount)
+        assertEquals(80f, birch.markedDayAvg, 0.001f)
+    }
+
+    @Test
+    fun `when every city fails the screen shows the error state, not an empty answer`() = runTest {
+        val day = "2026-08-30"
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+            symptomMark(date = day, stationId = OieStation.TARTU.id)
+        )
+        coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
+            MultiStationOie(perStation = emptyMap(), failedStations = setOf(OieStation.TARTU))
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(day, day)
+        advanceUntilIdle()
+
+        assertTrue(
+            "expected Error, got ${viewModel.uiState.value}",
+            viewModel.uiState.value is CorrelationUiState.Error
+        )
+    }
+
+    @Test
+    fun `when no city fails the state carries no caveat at all`() = runTest {
+        val day = "2026-08-30"
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+            symptomMark(date = day, stationId = OieStation.TALLINN.id)
+        )
+        coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
+            MultiStationOie(
+                perStation = mapOf(OieStation.TALLINN to listOf(birchAt(OieStation.TALLINN, day, "80"))),
+                failedStations = emptySet()
+            )
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(day, day)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as CorrelationUiState.Ready
+        assertTrue(state.unavailableStations.isEmpty())
+        assertEquals(0, state.excludedRecordCount)
+    }
+
+    @Test
+    fun `excluded count ignores the records of cities that succeeded`() = runTest {
+        val day = "2026-08-30"
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+            symptomMark(date = day, stationId = OieStation.TALLINN.id),
+            symptomMark(date = day, stationId = OieStation.TALLINN.id),
+            symptomMark(date = day, stationId = OieStation.PARNU.id)
+        )
+        coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
+            MultiStationOie(
+                perStation = mapOf(OieStation.TALLINN to listOf(birchAt(OieStation.TALLINN, day, "80"))),
+                failedStations = setOf(OieStation.PARNU)
+            )
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(day, day)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as CorrelationUiState.Ready
+        assertEquals(1, state.excludedRecordCount)
+    }
+
+    @Test
+    fun `a failed city contributes no overlap even when its forecast would have covered the day`() = runTest {
+        val day = "2026-08-30"
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+            symptomMark(date = day, stationId = OieStation.TARTU.id),
+            symptomMark(date = day, stationId = OieStation.TALLINN.id)
+        )
+
+        val realUseCase = GetMergedOieDataUseCase(
+            FailingForTartuRepository(day),
+            TartuForecastRepository(day),
+            FixedClock
+        )
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, realUseCase)
+        viewModel.setDateRange(day, day)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as CorrelationUiState.Ready
+        assertEquals(setOf(OieStation.TARTU), state.unavailableStations)
+        assertEquals(1, state.excludedRecordCount)
+
+        val birch = state.result.markedDayCorrelations.single { it.indicatorId == OieIndicator.BIRCH.id }
+        assertEquals(1, birch.overlapCount)
+        assertEquals(30f, birch.markedDayAvg, 0.001f)
+    }
+
+    @Test
+    fun `the unavailable message is grammatical at a count of one`() {
+        val single = String.format(
+            AppStrings.get("analysis.overlaps_location_unavailable", AppLanguage.ET),
+            OieStation.TARTU.name(AppLanguage.ET),
+            1
+        )
+        assertTrue("the city must be named: $single", single.contains("Tartu"))
+        assertTrue("the count must be stated: $single", single.contains("1"))
+        assertTrue(
+            "the message must say the figures are partial: $single",
+            single.contains("osa perioodist")
+        )
+        assertFalse("ungrammatical numeral agreement: $single", single.contains("1 kirjet"))
+
+        val plural = String.format(
+            AppStrings.get("analysis.overlaps_location_unavailable", AppLanguage.ET),
+            OieStation.TARTU.name(AppLanguage.ET),
+            21
+        )
+        assertEquals(
+            single.replace("Välja jäi kirjeid: 1", ""),
+            plural.replace("Välja jäi kirjeid: 21", "")
+        )
+    }
+
+    @Test
+    fun `several failed cities are all named`() = runTest {
+        val day = "2026-08-30"
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+            symptomMark(date = day, stationId = OieStation.TALLINN.id),
+            symptomMark(date = day, stationId = OieStation.TARTU.id),
+            symptomMark(date = day, stationId = OieStation.PARNU.id)
+        )
+        coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
+            MultiStationOie(
+                perStation = mapOf(OieStation.TALLINN to listOf(birchAt(OieStation.TALLINN, day, "80"))),
+                failedStations = setOf(OieStation.TARTU, OieStation.PARNU)
+            )
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(day, day)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as CorrelationUiState.Ready
+        assertEquals(setOf(OieStation.TARTU, OieStation.PARNU), state.unavailableStations)
+        assertEquals(2, state.excludedRecordCount)
+    }
+
+    private object FixedClock : IClock {
+        override fun nowInstant(): java.time.Instant = java.time.Instant.parse("2026-08-30T00:00:00Z")
+    }
+
+    private class FailingForTartuRepository(private val day: String) : IOieRepository {
+        private fun serve(station: OieStation): List<OieMeasurement> {
+            if (station == OieStation.TARTU) throw IllegalStateException("network down")
+            return listOf(
+                OieMeasurement(
+                    measured = "$day 10:00:00",
+                    value = "30",
+                    station = station.id,
+                    indicator = OieIndicator.BIRCH.id
+                )
+            )
+        }
+        override suspend fun getOieData(range: String, station: OieStation) = serve(station)
+        override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) = serve(station)
+        override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation) = serve(station)
+    }
+
+    private class TartuForecastRepository(private val day: String) : IOieForecastRepository {
+        override suspend fun getLatestForecast(locationId: String): OieForecastSnapshot? {
+            if (locationId != "tartu") return null
+            return OieForecastSnapshot(
+                locationId = "tartu", locationName = "Tartu", source = "Open-Meteo", runId = "1",
+                modelRunAt = day, generatedAt = day, updatedAt = day, expectedNextUpdateAt = null,
+                staleAfter = null, hardExpiresAt = null, validFrom = day, validTo = day,
+                isStale = false, staleReason = null, aggregationMethod = "max",
+                thresholdVersion = "1", disclaimerEt = "", disclaimerEn = "", coverageStatus = "",
+                partial = false, speciesDispositions = emptyMap(), missingSpecies = emptyList(),
+                failedSpecies = emptyList(), failedLocations = emptyList(),
+                days = listOf(
+                    OieForecastDay(
+                        date = day, validFrom = null, validTo = null,
+                        species = listOf(
+                            OieForecastSpecies(
+                                speciesKey = "BIRCH", labelEt = "", labelEn = "", value = 500.0,
+                                unit = "grains/m3", riskLevel = OieForecastRiskLevel.NONE,
+                                trend = null, quality = null, isAvailable = true,
+                                disposition = "available", visibility = "visible",
+                                forecastLabel = "forecast"
+                            )
+                        )
+                    )
+                )
+            )
+        }
+    }
+
+    private fun symptomMark(date: String, stationId: Int) =
+        SymptomMark(date = date, targetUid = null, stationId = stationId)
 }

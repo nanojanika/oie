@@ -10,6 +10,7 @@ import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.SymptomRecord
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import ee.nano.testsupport.analyzeAtTallinn
 
 class CorrelationAnalyzerCountsTest {
 
@@ -53,7 +54,7 @@ class CorrelationAnalyzerCountsTest {
             measured("2026-06-02T10:00:00Z", "0", OieIndicator.GRASS.id)
         )
         
-        val result = CorrelationAnalyzer.analyze(
+        val result = analyzeAtTallinn(
             entries = entries,
             allDiarySymptoms = diarySymptoms,
             symptoms = listOf(sneezing),
@@ -86,7 +87,7 @@ class CorrelationAnalyzerCountsTest {
 
     @Test
     fun `verify marked day occurrence counts with medication breakdown`() {
-        val result = CorrelationAnalyzer.analyze(
+        val result = analyzeAtTallinn(
             entries = listOf(
                 DiaryEntry(id = 1, date = "2026-06-01"),
                 DiaryEntry(id = 2, date = "2026-06-02")

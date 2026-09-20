@@ -1,6 +1,7 @@
 package ee.nano.performance
 
 import ee.nano.domain.analysis.CorrelationAnalyzer
+import ee.nano.domain.analysis.DatedStation
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
@@ -19,6 +20,11 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
+import ee.nano.testsupport.FixedEvidenceRepository
+import ee.nano.testsupport.FixedOieRepository
+import ee.nano.testsupport.SEASON_END_DATE
+import ee.nano.testsupport.SEASON_START_DATE
+import ee.nano.testsupport.SeasonFixture
 import java.time.LocalDate
 import java.io.File
 import java.security.MessageDigest
@@ -36,13 +42,13 @@ class EffectivenessPerformanceTest {
 
     @Test
     fun `90 day Recorded Patterns ready diagnostic remains repeatable`() = runBlocking {
-        val fixture = Fixture.create()
+        val fixture = SeasonFixture.create()
         val useCase = GetEffectivenessTimelineUseCase(
             oieRepository = FixedOieRepository(fixture),
             evidenceRepository = FixedEvidenceRepository(fixture)
         )
         assertBaselineSourceIsPinned()
-        val verificationResult = useCase(START_DATE, END_DATE, PersonTarget.Self)
+        val verificationResult = useCase(SEASON_START_DATE, SEASON_END_DATE, PersonTarget.Self)
         assertTrue(verificationResult is Result.Success)
         val verificationAnalysis = (verificationResult as Result.Success).data
         assertEquals(90, verificationAnalysis.timeline.size)
@@ -62,7 +68,7 @@ class EffectivenessPerformanceTest {
         suspend fun featureActivation(): Int = coroutineScope {
             val correlation = async(benchmarkDispatcher) { fixture.materialize().correlationResultSize() }
             val effectiveness = async(benchmarkDispatcher) {
-                val result = useCase(START_DATE, END_DATE, PersonTarget.Self)
+                val result = useCase(SEASON_START_DATE, SEASON_END_DATE, PersonTarget.Self)
                 check(result is Result.Success)
                 result.data.timeline.size + result.data.oieComparisons.size
             }
@@ -122,16 +128,19 @@ class EffectivenessPerformanceTest {
         return (System.nanoTime() - started) / 1_000_000.0 / iterations
     }
 
-    private fun Fixture.correlationResultSize(): Int {
+    private fun SeasonFixture.correlationResultSize(): Int {
         val result = CorrelationAnalyzer.analyze(
             entries = evidence.diaryEntries,
-            symptomMarks = evidence.symptomMarks.map { it.date },
+            symptomMarks = evidence.symptomMarks.map {
+                DatedStation(it.date, OieStation.fromIdOrDefault(it.stationId))
+            },
             allDiarySymptoms = evidence.diarySymptoms,
             symptoms = evidence.symptomRecords,
             allergens = allergens,
-            oieMeasurements = oie,
-            startIso = START_DATE,
-            endIso = END_DATE
+            oieByStation = recordStationIds()
+                .associate { OieStation.fromIdOrDefault(it) to oie },
+            startIso = SEASON_START_DATE,
+            endIso = SEASON_END_DATE
         )
         return result.markedDayCorrelations.size + result.allergyImpacts.size + result.totalDays
     }
@@ -159,139 +168,13 @@ class EffectivenessPerformanceTest {
         )
     }
 
-    private data class Fixture(
-        val oie: List<OieMeasurement>,
-        val evidence: EffectivenessEvidence,
-        val allergens: List<AllergenEntry>
-    ) {
-        fun materialize() = Fixture(
-            oie = oie.map { it.copy() },
-            evidence = materializeEvidence(),
-            allergens = allergens.map { it.copy() }
-        )
-
-        fun materializeEvidence() = evidence.copy(
-                diaryEntries = evidence.diaryEntries.map { it.copy() },
-                symptomMarks = evidence.symptomMarks.map { it.copy() },
-                medicationLogs = evidence.medicationLogs.map { it.copy() },
-                diarySymptoms = evidence.diarySymptoms.map { it.copy() },
-                medicationEntries = evidence.medicationEntries.map { it.copy() },
-                symptomRecords = evidence.symptomRecords.map { it.copy() },
-                medicationRecords = evidence.medicationRecords.map { it.copy() }
-            )
-
-        companion object {
-            fun create(): Fixture {
-                val dates = (0L until 90L).map { LocalDate.parse(START_DATE).plusDays(it).toString() }
-                val oie = dates.flatMapIndexed { dayIndex, date ->
-                    OieIndicator.entries.mapIndexed { indicatorIndex, indicator ->
-                        OieMeasurement(
-                            id = dayIndex * 10 + indicatorIndex,
-                            measured = "${date}T10:00:00Z",
-                            value = ((dayIndex + indicatorIndex) % 80 + 1).toString(),
-                            station = OieStation.DEFAULT.id,
-                            indicator = indicator.id
-                        )
-                    }
-                }
-                val entries = dates.mapIndexed { index, date ->
-                    DiaryEntry(
-                        id = index.toLong() + 1,
-                        date = date,
-                        overallSeverity = if (index % 3 == 0) 5 else 0,
-                        createdAt = index.toLong()
-                    )
-                }
-                val symptomRecords = listOf(
-                    SymptomRecord(id = 1, nameEt = "Aevastamine", icon = ""),
-                    SymptomRecord(id = 2, nameEt = "Vesine nina", icon = "")
-                )
-                val diarySymptoms = entries.filterIndexed { index, _ -> index % 4 == 0 }
-                    .flatMap { entry -> listOf(
-                        DiarySymptom(entry.id, symptomRecords[0].id, 3),
-                        DiarySymptom(entry.id, symptomRecords[1].id, 2)
-                    ) }
-                val allergens = entries.flatMapIndexed { index, entry ->
-                    listOf(
-                        AllergenEntry(
-                            id = index.toLong() * 3 + 1,
-                            diaryEntryId = entry.id,
-                            name = "Dust",
-                            category = AllergenCategory.DUST,
-                            severity = 3
-                        ),
-                        AllergenEntry(
-                            id = index.toLong() * 3 + 2,
-                            diaryEntryId = entry.id,
-                            name = "Animal",
-                            category = AllergenCategory.ANIMAL,
-                            severity = 2
-                        ),
-                        AllergenEntry(
-                            id = index.toLong() * 3 + 3,
-                            diaryEntryId = entry.id,
-                            name = "Chemical",
-                            category = AllergenCategory.CHEMICAL,
-                            severity = 1
-                        )
-                    )
-                }
-                val medicationRecord = MedicationRecord(id = 1, name = "Test medication", createdAt = 0)
-                val medicationEntry = MedicationEntry(
-                    id = 1,
-                    medicationId = medicationRecord.id,
-                    startDate = START_DATE,
-                    endDate = END_DATE,
-                    createdAt = 0
-                )
-                val medicationLogs = dates.filterIndexed { index, _ -> index % 2 == 0 }
-                    .mapIndexed { index, date ->
-                        MedicationTakenLog(
-                            id = index.toLong() + 1,
-                            medicationEntryId = medicationEntry.id,
-                            date = date,
-                            takenAt = index.toLong()
-                        )
-                    }
-
-                return Fixture(
-                    oie = oie,
-                    evidence = EffectivenessEvidence(
-                        diaryEntries = entries,
-                        symptomMarks = dates.filterIndexed { index, _ -> index % 5 == 0 }
-                            .mapIndexed { index, date -> SymptomMark(index.toLong() + 1, date, createdAt = index.toLong()) },
-                        medicationLogs = medicationLogs,
-                        diarySymptoms = diarySymptoms,
-                        medicationEntries = listOf(medicationEntry),
-                        symptomRecords = symptomRecords,
-                        medicationRecords = listOf(medicationRecord)
-                    ),
-                    allergens = allergens
-                )
-            }
-        }
-    }
-
-    private class FixedOieRepository(private val fixture: Fixture) : IOieRepository {
-        override suspend fun getOieData(range: String, station: OieStation) = fixture.oie.map { it.copy() }
-        override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) = getOieData(range, station)
-        override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation) = getOieData("", station)
-    }
-
-    private class FixedEvidenceRepository(private val fixture: Fixture) : IEffectivenessEvidenceRepository {
-        override suspend fun getEvidenceInRange(startDate: String, endDate: String, target: PersonTarget) =
-            Result.Success(fixture.materializeEvidence())
-    }
-
     private var checksum = 0
 
     private companion object {
-        const val START_DATE = "2026-05-16"
-        const val END_DATE = "2026-08-13"
         const val WARM_UP_RUNS = 3
         const val MEASURED_RUNS = 10
         const val ACTIVATIONS_PER_RUN = 20
         const val MAX_RATIO = 1.15
-        const val BASELINE_SOURCE_SHA256 = "005414ecc373113ecce6d700daa1a482dc43f92489c5e10bc852f94b09197874"
+        const val BASELINE_SOURCE_SHA256 = "97a1b932ccec25d6f1c74afd2184b017f1c94a52e7d542bd296c0713a44290dc"
     }
 }

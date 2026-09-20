@@ -4,6 +4,14 @@ import ee.nano.util.AppLanguage
 
 internal val AnalysisStrings = mapOf(
     "analysis.title"         to mapOf(AppLanguage.ET to "Analüüs",            AppLanguage.EN to "Analysis"),
+    "analysis.overlaps_location_unavailable" to mapOf(
+        AppLanguage.ET to "%1\$s andmeid ei õnnestunud laadida. Allolevad arvud katavad ainult osa perioodist. Välja jäi kirjeid: %2\$d.",
+        AppLanguage.EN to "Could not load data for %1\$s. The figures below cover only part of the period. Records excluded: %2\$d."
+    ),
+    "analysis.overlaps_location_info" to mapOf(
+        AppLanguage.ET to "Kattuvused võrdlevad iga kirjet selle enda asukoha õietolmuga. Allpool olev ravimivõrdlus ja märgitud mustrite ajajoon järgivad valitud asukohta.",
+        AppLanguage.EN to "Overlaps compare each record against its own location's oie. The medication comparison and recorded patterns timeline below follow the selected location."
+    ),
     "analysis.graph"         to mapOf(AppLanguage.ET to "Graafik",             AppLanguage.EN to "Graph"),
     "analysis.table"         to mapOf(AppLanguage.ET to "Tabel",              AppLanguage.EN to "Table"),
     "analysis.date_range"    to mapOf(AppLanguage.ET to "Ajavahemik",         AppLanguage.EN to "Time period"),
@@ -37,6 +45,8 @@ internal val AnalysisStrings = mapOf(
     "analysis.export_setup_title" to mapOf(AppLanguage.ET to "Ekspordi arsti jaoks", AppLanguage.EN to "Export for doctor"),
     "analysis.export_privacy"  to mapOf(AppLanguage.ET to "Fail sisaldab valitud inimeste tervise- ja ravimiandmeid. Salvesta või jaga seda ainult usaldusväärsesse kohta.", AppLanguage.EN to "This file contains selected people's health and medication data. Save or share it only to a trusted place."),
     "analysis.export_preview_cd" to mapOf(AppLanguage.ET to "Ekspordi eelvaade", AppLanguage.EN to "Export preview"),
+    "analysis.export_oie_station" to mapOf(AppLanguage.ET to "Õietolmu jaam", AppLanguage.EN to "Oie station"),
+    "analysis.export_place_note" to mapOf(AppLanguage.ET to "Iga kirje enda asukoht on failis omaette veerus.", AppLanguage.EN to "Each record's own location is in its own column in the file."),
     "analysis.export_groups"   to mapOf(AppLanguage.ET to "Andmerühmad",        AppLanguage.EN to "Data groups"),
     "analysis.export_filename" to mapOf(AppLanguage.ET to "Failinimi",          AppLanguage.EN to "Filename"),
     "analysis.export_save"     to mapOf(AppLanguage.ET to "Salvesta / laadi alla", AppLanguage.EN to "Save / download"),
