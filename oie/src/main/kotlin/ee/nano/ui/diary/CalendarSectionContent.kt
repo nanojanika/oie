@@ -523,13 +523,13 @@ fun rememberCalendarSectionActions(
                     childUid != null -> {
                         val existing = syncViewModel.childrenSymptomMarks.value[childUid]?.find { it.date == dateStr }
                         val markToUpload = existing?.copy(notes = note)
-                            ?: SymptomMark(id = System.currentTimeMillis(), date = dateStr, notes = note, createdAt = System.currentTimeMillis())
+                            ?: SymptomMark(id = System.currentTimeMillis(), date = dateStr, notes = note, createdAt = System.currentTimeMillis(), stationId = syncViewModel.selectedContext.value.station.id)
                         syncViewModel.updateChildSymptomMark(childUid, markToUpload)
                     }
                     depId != null -> {
                         val existing = syncViewModel.dependentSymptomMarks.value[depId]?.find { it.date == dateStr }
                         val markToUpload = existing?.copy(notes = note)
-                            ?: SymptomMark(id = System.currentTimeMillis(), date = dateStr, notes = note, createdAt = System.currentTimeMillis())
+                            ?: SymptomMark(id = System.currentTimeMillis(), date = dateStr, notes = note, createdAt = System.currentTimeMillis(), stationId = syncViewModel.selectedContext.value.station.id)
                         syncViewModel.uploadDependentSymptomMark(depId, markToUpload)
                     }
                 }

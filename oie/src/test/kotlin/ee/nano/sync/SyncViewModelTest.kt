@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
+import ee.nano.domain.enum.OieStation
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -167,6 +168,37 @@ class SyncViewModelTest {
 
         verify(exactly = 0) { syncService.uploadDependentSymptomMark(any(), any(), any()) }
         verify(exactly = 0) { syncService.deleteDependentSymptomMark(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a child day mark takes the parent's preselected station`() {
+        every { contextRepository.selectedContext } returns
+            MutableStateFlow(SelectedAppContext(station = OieStation.TARTU))
+
+        createViewModel().toggleChildSymptomMark("child", TEST_DATE)
+
+        verify {
+            syncService.uploadSymptomMark(
+                "child",
+                match { it.stationId == OieStation.TARTU.id }
+            )
+        }
+    }
+
+    @Test
+    fun `a dependent day mark takes the parent's preselected station`() {
+        every { contextRepository.selectedContext } returns
+            MutableStateFlow(SelectedAppContext(station = OieStation.JOHVI))
+
+        createViewModel().toggleDependentSymptomMark("dependent", TEST_DATE)
+
+        verify {
+            syncService.uploadDependentSymptomMark(
+                "parent",
+                "dependent",
+                match { it.stationId == OieStation.JOHVI.id }
+            )
+        }
     }
 
     private fun createViewModel() = SyncViewModel(profileStore, dao, contextRepository, syncService)

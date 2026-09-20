@@ -4,11 +4,15 @@ import android.app.Application
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.remote.OieRepository
 import ee.nano.domain.enum.AllergenCategory
+import ee.nano.domain.enum.OieStation
+import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.util.DateUtils
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -27,6 +31,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,12 +41,15 @@ class CalendarViewModelTest {
     private val dao = mockk<DiaryDao>()
     private val oieRepo = mockk<OieRepository>(relaxed = true)
     private val application = mockk<Application>(relaxed = true)
+    private val profileStore = mockk<IUserProfileRepository>(relaxed = true)
     private val testDispatcher = StandardTestDispatcher()
 
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
-        
+
+        every { profileStore.getSelectedStation() } returns OieStation.DEFAULT
+
         every { dao.getAllSymptoms() } returns flowOf(emptyList())
         every { dao.getAllCustomIcons() } returns flowOf(emptyList())
         every { dao.getAllMedications(any()) } returns flowOf(emptyList())
@@ -290,7 +298,69 @@ class CalendarViewModelTest {
         confirmVerified(dao)
     }
 
-    private fun createViewModel() = CalendarViewModel(dao, oieRepo, application)
+    @Test
+    fun `a day mark takes the preselected station`() {
+        every { profileStore.getSelectedStation() } returns OieStation.TARTU
+        coEvery { dao.getSymptomMarkForDate(TEST_DATE, null) } returns null
+        val inserted = slot<SymptomMark>()
+        coEvery { dao.insertSymptomMark(capture(inserted)) } returns 30L
+
+        createViewModel().toggleSymptomMark(TEST_DATE)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.TARTU.id, inserted.captured.stationId)
+        assertNotEquals(0, inserted.captured.stationId)
+    }
+
+    @Test
+    fun `a remote-only day mark takes the preselected station`() {
+        every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
+        val viewModel = createViewModel().apply { setGuestMode(true) }
+        testDispatcher.scheduler.runCurrent()
+        var emitted: SymptomMark? = null
+        viewModel.onSymptomMarkToggled = { mark, _ -> emitted = mark }
+
+        viewModel.toggleSymptomMark(TEST_DATE, "remote note")
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.KURESSAARE.id, emitted?.stationId)
+    }
+
+    @Test
+    fun `a quick mark takes the preselected station`() {
+        every { profileStore.getSelectedStation() } returns OieStation.PARNU
+        val inserted = slot<QuickMark>()
+        coEvery { dao.insertQuickMark(capture(inserted)) } returns 12L
+        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+
+        createViewModel().insertQuickMark(TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27")
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.PARNU.id, inserted.captured.stationId)
+        assertNotEquals(0, inserted.captured.stationId)
+    }
+
+    @Test
+    fun `a day mark stored as a diary entry takes the preselected station`() {
+        every { profileStore.getSelectedStation() } returns OieStation.JOHVI
+        val inserted = slot<DiaryEntry>()
+        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns emptyList()
+        coEvery { dao.insertEntry(capture(inserted)) } returns 5L
+        coEvery { dao.insertDiarySymptom(any()) } returns Unit
+        coEvery { dao.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
+        coEvery { dao.getSymptomMarkForDate(TEST_DATE, null) } returns null
+        val viewModel = createViewModel()
+        viewModel.setMonitoredSymptomIds(setOf(7L))
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.toggleSymptomMark(TEST_DATE, "note")
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.JOHVI.id, inserted.captured.stationId)
+    }
+
+    private fun createViewModel() =
+        CalendarViewModel(dao, oieRepo, application, profileStore = profileStore)
 
     private companion object {
         const val TEST_DATE = "2026-08-20"

@@ -3,10 +3,12 @@ package ee.nano.ui.diary
 import android.app.Application
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.remote.OieRepository
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.repository.IUserProfileRepository
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -31,11 +33,13 @@ class DiaryEntrySaveWiringTest {
     private val dao = mockk<DiaryDao>()
     private val oieRepo = mockk<OieRepository>(relaxed = true)
     private val application = mockk<Application>(relaxed = true)
+    private val profileStore = mockk<IUserProfileRepository>(relaxed = true)
     private val testDispatcher = StandardTestDispatcher()
 
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
+        every { profileStore.getSelectedStation() } returns OieStation.DEFAULT
         every { dao.getAllSymptoms() } returns flowOf(emptyList())
         every { dao.getAllCustomIcons() } returns flowOf(emptyList())
         every { dao.getAllMedications(any()) } returns flowOf(emptyList())
@@ -264,6 +268,67 @@ class DiaryEntrySaveWiringTest {
         assertEquals(9, hourFor(TimeSlot.HOURLY, 9))
         assertEquals(0, hourFor(TimeSlot.HOURLY, null))
         assertNull(hourFor(TimeSlot.FULL_DAY, 9))
+    }
+
+    @Test
+    fun `a new entry takes the preselected station`() {
+        every { profileStore.getSelectedStation() } returns OieStation.TARTU
+        val viewModel = CalendarViewModel(dao, oieRepo, application, profileStore = profileStore)
+        testDispatcher.scheduler.runCurrent()
+        val insertedEntry = slot<DiaryEntry>()
+        coEvery { dao.getEntriesForDate(DATE, null) } returns emptyList()
+        coEvery { dao.insertEntry(capture(insertedEntry)) } answers { insertedEntry.captured.id }
+
+        viewModel.saveEntry(
+            dateStr = DATE,
+            existingEntry = null,
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 6,
+            notes = "uus",
+            selectedSymptoms = emptyMap(),
+            allergens = emptyList()
+        )
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.TARTU.id, insertedEntry.captured.stationId)
+        assertNotEquals(0, insertedEntry.captured.stationId)
+    }
+
+    @Test
+    fun `editing an entry leaves its stored station untouched`() {
+        val existing = DiaryEntry(
+            id = 42,
+            date = DATE,
+            timeSlot = TimeSlot.FULL_DAY,
+            overallSeverity = 3,
+            notes = "vana",
+            createdAt = 1_700_000_000_000,
+            stationId = OieStation.TALLINN.id
+        )
+        every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
+        val viewModel = CalendarViewModel(dao, oieRepo, application, profileStore = profileStore)
+        testDispatcher.scheduler.runCurrent()
+        val updated = slot<DiaryEntry>()
+        coEvery { dao.getEntriesForDate(DATE, null) } returns listOf(existing)
+        coEvery { dao.updateEntry(capture(updated)) } returns Unit
+        coEvery { dao.deleteDiarySymptomsByEntry(42) } returns Unit
+        coEvery { dao.deleteAllergensByEntry(42) } returns Unit
+
+        viewModel.saveEntry(
+            dateStr = DATE,
+            existingEntry = existing,
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 8,
+            notes = "uuendatud",
+            selectedSymptoms = emptyMap(),
+            allergens = emptyList()
+        )
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals("uuendatud", updated.captured.notes)
+        assertEquals(OieStation.TALLINN.id, updated.captured.stationId)
     }
 
     private companion object {
