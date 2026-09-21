@@ -17,6 +17,7 @@ import org.junit.Assert.assertFalse
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.usecase.MultiStationOie
 import io.mockk.coEvery
@@ -248,8 +249,10 @@ class CorrelationViewModelTest {
         val day = "2026-08-30"
         coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = day, stationId = OieStation.TALLINN.id),
-            symptomMark(date = day, stationId = OieStation.TARTU.id),
             symptomMark(date = day, stationId = OieStation.TARTU.id)
+        )
+        coEvery { dao.getEntriesInRange(any(), any(), null) } returns listOf(
+            DiaryEntry(id = 7, date = day, overallSeverity = 8, stationId = OieStation.TARTU.id)
         )
         coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
             MultiStationOie(
@@ -267,10 +270,56 @@ class CorrelationViewModelTest {
 
         assertEquals(setOf(OieStation.TARTU), state.unavailableStations)
         assertEquals(2, state.excludedRecordCount)
+        assertEquals(1, state.result.markedDayCount)
+        assertEquals(0, state.result.totalEntries)
 
         val birch = state.result.markedDayCorrelations.single { it.indicatorId == OieIndicator.BIRCH.id }
         assertEquals(1, birch.overlapCount)
         assertEquals(80f, birch.markedDayAvg, 0.001f)
+    }
+
+    @Test
+    fun `a mark held both locally and in the remote copy is excluded once`() = runTest {
+        val day = "2026-08-30"
+        val tartuMark = symptomMark(date = day, stationId = OieStation.TARTU.id)
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+            symptomMark(date = day, stationId = OieStation.TALLINN.id),
+            tartuMark
+        )
+        coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
+            MultiStationOie(
+                perStation = mapOf(OieStation.TALLINN to listOf(birchAt(OieStation.TALLINN, day, "80"))),
+                failedStations = setOf(OieStation.TARTU)
+            )
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(day, day)
+        viewModel.setOwnRemoteData(listOf(tartuMark), emptyList(), emptyList(), emptyMap(), emptyMap())
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as CorrelationUiState.Ready
+        assertEquals(1, state.excludedRecordCount)
+    }
+
+    @Test
+    fun `an emoji quick mark neither adds a city to fetch nor counts as excluded`() = runTest {
+        val day = "2026-08-30"
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+            symptomMark(date = day, stationId = OieStation.TALLINN.id)
+        )
+        val requested = slot<Collection<OieStation>>()
+        coEvery { getMergedOieData.forStations(any(), any(), any(), capture(requested)) } returns
+            MultiStationOie(
+                perStation = mapOf(OieStation.TALLINN to listOf(birchAt(OieStation.TALLINN, day, "80"))),
+                failedStations = emptySet()
+            )
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(day, day)
+        advanceUntilIdle()
+
+        assertEquals(setOf(OieStation.TALLINN), requested.captured.toSet())
+        coVerify(exactly = 0) { dao.getQuickMarksInRange(any(), any(), any()) }
     }
 
     @Test
@@ -369,10 +418,10 @@ class CorrelationViewModelTest {
             1
         )
         assertTrue("the city must be named: $single", single.contains("Tartu"))
-        assertTrue("the count must be stated: $single", single.contains("1"))
+        assertTrue("the count must be stated: $single", single.endsWith("Välja jäi kirjeid: 1."))
         assertTrue(
             "the message must say the figures are partial: $single",
-            single.contains("osa perioodist")
+            single.contains("osalised")
         )
         assertFalse("ungrammatical numeral agreement: $single", single.contains("1 kirjet"))
 

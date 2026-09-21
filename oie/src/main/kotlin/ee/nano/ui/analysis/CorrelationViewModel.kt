@@ -11,7 +11,6 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.AllergenEntry
@@ -26,6 +25,7 @@ import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 sealed class CorrelationUiState {
@@ -204,9 +204,6 @@ class CorrelationViewModel(
                 val ownSymptomMarks: List<SymptomMark> = if (showOwnData || activeTargetUid != null) {
                     dao.getSymptomMarksInRange(startIso, endIso, activeTargetUid)
                 } else emptyList()
-                val ownQuickMarks: List<QuickMark> = if (showOwnData || activeTargetUid != null) {
-                    dao.getQuickMarksInRange(startIso, endIso, activeTargetUid)
-                } else emptyList()
                 val ownMarkedDates: Set<String> = ownSymptomMarks.map { it.date }.toSet()
                 val childMarkDates = extraChildSymptomMarks
                     .filter { it.date in startIso..endIso }
@@ -224,15 +221,16 @@ class CorrelationViewModel(
                     return@launch
                 }
 
-                val recordStationIds =
-                    entries.map { it.stationId } +
-                    ownSymptomMarks.map { it.stationId } +
-                    ownQuickMarks.map { it.stationId } +
-                    extraChildSymptomMarks.filter { it.date in startIso..endIso }.map { it.stationId } +
-                    ownRemoteSymptomMarks.filter { it.date in startIso..endIso }.map { it.stationId }
-                val recordStations = recordStationIds
-                    .map { OieStation.fromIdOrDefault(it) }
-                    .toSet()
+                val locatedSymptomMarks = (
+                    ownSymptomMarks +
+                    extraChildSymptomMarks.filter { it.date in startIso..endIso } +
+                    ownRemoteSymptomMarks.filter { it.date in startIso..endIso }
+                ).map { DatedStation(it.date, OieStation.fromIdOrDefault(it.stationId)) }
+                    .distinct()
+
+                val recordStations =
+                    entries.map { OieStation.fromIdOrDefault(it.stationId) }.toSet() +
+                    locatedSymptomMarks.map { it.station }
                 val stationsToFetch = recordStations.ifEmpty { setOf(station) }
 
                 val multiStationOie = getMergedOieData.forStations(
@@ -243,13 +241,19 @@ class CorrelationViewModel(
                 )
 
                 val unavailableStations = multiStationOie.failedStations
-                val excludedRecordCount = recordStationIds
-                    .count { OieStation.fromIdOrDefault(it) in unavailableStations }
 
                 if (unavailableStations.isNotEmpty() && multiStationOie.perStation.isEmpty()) {
                     _uiState.value = CorrelationUiState.Error("oie retrieval failed for every location")
                     return@launch
                 }
+
+                val scoredEntries = entries.filter {
+                    OieStation.fromIdOrDefault(it.stationId) !in unavailableStations
+                }
+                val scoredSymptomMarks = locatedSymptomMarks.filter { it.station !in unavailableStations }
+                val excludedRecordCount =
+                    (entries.size - scoredEntries.size) + (locatedSymptomMarks.size - scoredSymptomMarks.size)
+                val excludedEntryIds = (entries - scoredEntries.toSet()).map { it.id }.toSet()
 
                 val oieByStation = multiStationOie.perStation
 
@@ -257,7 +261,7 @@ class CorrelationViewModel(
                 val localDiarySymptoms = dao.getDiarySymptomsInRange(startIso, endIso, activeTargetUid)
                 val localAllergens     = dao.getAllergensInRange(startIso, endIso)
 
-                val dateToIdMap = entries.associateBy { it.date }
+                val dateToIdMap = scoredEntries.associateBy { it.date }
 
                 val extraChildSymptomList = extraChildSymptomIdsByDate.filterKeys { it in startIso..endIso }.flatMap { (date, ids) ->
                     val entryId = dateToIdMap[date]?.id ?: 0L
@@ -267,7 +271,8 @@ class CorrelationViewModel(
                     val entryId = dateToIdMap[date]?.id ?: 0L
                     ids.map { id -> DiarySymptom(entryId, id, 3) }
                 }
-                val diarySymptoms = localDiarySymptoms + extraChildSymptomList + ownRemoteSymptomList
+                val diarySymptoms = (localDiarySymptoms + extraChildSymptomList + ownRemoteSymptomList)
+                    .filter { it.diaryEntryId !in excludedEntryIds }
 
                 val extraChildAllergenList = extraChildAllergensByDate.filterKeys { it in startIso..endIso }.flatMap { (date, events) ->
                     val entryId = dateToIdMap[date]?.id ?: 0L
@@ -277,7 +282,8 @@ class CorrelationViewModel(
                     val entryId = dateToIdMap[date]?.id ?: 0L
                     events.map { e -> AllergenEntry(0L, entryId, e.name, e.category, e.severity) }
                 }
-                val allergens = localAllergens + extraChildAllergenList + ownRemoteAllergenList
+                val allergens = (localAllergens + extraChildAllergenList + ownRemoteAllergenList)
+                    .filter { it.diaryEntryId !in excludedEntryIds }
 
                 val localMedicationEntries = if (showOwnData || activeTargetUid != null) try {
                     dao.getMedicationEntriesInRange(startIso, endIso, activeTargetUid)
@@ -317,16 +323,9 @@ class CorrelationViewModel(
                     )
                 }
 
-                val locatedSymptomMarks = (
-                    ownSymptomMarks +
-                    extraChildSymptomMarks.filter { it.date in startIso..endIso } +
-                    ownRemoteSymptomMarks.filter { it.date in startIso..endIso }
-                ).map { DatedStation(it.date, OieStation.fromIdOrDefault(it.stationId)) }
-                    .distinct()
-
                 val result = CorrelationAnalyzer.analyze(
-                    entries            = entries,
-                    symptomMarks       = locatedSymptomMarks,
+                    entries            = scoredEntries,
+                    symptomMarks       = scoredSymptomMarks,
                     allDiarySymptoms   = diarySymptoms,
                     symptoms           = symptoms,
                     allergens          = allergens,
@@ -341,6 +340,8 @@ class CorrelationViewModel(
                     unavailableStations = unavailableStations,
                     excludedRecordCount = excludedRecordCount
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.value = CorrelationUiState.Error(e.localizedMessage ?: "Tundmatu viga")
             }

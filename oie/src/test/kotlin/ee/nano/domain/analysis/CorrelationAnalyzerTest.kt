@@ -1,11 +1,9 @@
 package ee.nano.domain.analysis
 
 import ee.nano.domain.enum.OieIndicator
-import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
-import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.testsupport.analyzeAtTallinn

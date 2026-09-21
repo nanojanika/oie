@@ -465,8 +465,6 @@ class StationInvarianceTest {
         }
     }
 
-    private fun correlation(stationId: Int) = correlation(SeasonFixture.createRich(stationId))
-
     private fun oiePerCity(fixture: SeasonFixture): Map<OieStation, List<OieMeasurement>> =
         OieStation.entries.associateWith { station ->
             if (station == OieStation.TALLINN) fixture.oie.map { it.copy() }
