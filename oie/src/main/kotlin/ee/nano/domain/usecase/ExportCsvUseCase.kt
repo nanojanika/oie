@@ -1,6 +1,7 @@
 package ee.nano.domain.usecase
 
 import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationPeriodDisplay
@@ -85,7 +86,8 @@ class ExportCsvUseCase {
             "$prefix - ${AppStrings.get("csv.symptoms_detail_header", lang)}",
             "$prefix - ${AppStrings.get("csv.allergens_header", lang)}",
             "$prefix - ${AppStrings.get("csv.medication_periods_header", lang)}",
-            "$prefix - ${AppStrings.get("csv.medication_taken_header", lang)}"
+            "$prefix - ${AppStrings.get("csv.medication_taken_header", lang)}",
+            "$prefix - ${AppStrings.get("csv.location_header", lang)}"
         )
     }
 
@@ -135,7 +137,11 @@ class ExportCsvUseCase {
             },
         medicationTakenLogs
             .filter { it.date == date }
-            .joinToString("; ") { AppStrings.translateMedicationName(it.medicationName, lang) }
+            .joinToString("; ") { AppStrings.translateMedicationName(it.medicationName, lang) },
+        stationIdsByDate[date].orEmpty()
+            .map { OieStation.fromIdOrDefault(it).name(lang) }
+            .sorted()
+            .joinToString("; ")
     )
 
     private fun PersonExportBlock.symptomCell(date: String, lang: AppLanguage): String = when {
