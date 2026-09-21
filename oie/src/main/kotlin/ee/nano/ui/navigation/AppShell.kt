@@ -42,6 +42,9 @@ import ee.nano.sync.SyncViewModel
 import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.analysis.CorrelationViewModel
 import ee.nano.ui.analysis.CorrelationSectionContent
+import ee.nano.ui.common.LocalUndoController
+import ee.nano.ui.common.UndoBar
+import ee.nano.ui.common.UndoController
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.diary.CalendarSectionContent
@@ -133,7 +136,12 @@ fun AppShell(
     val isActualTablet   = rememberIsActualTablet()
     val isTabletLandscape = isLandscape && isActualTablet
 
-    CompositionLocalProvider(LocalAppLanguage provides currentLanguage) {
+    val undoController = remember { UndoController() }
+
+    CompositionLocalProvider(
+        LocalAppLanguage provides currentLanguage,
+        LocalUndoController provides undoController
+    ) {
         val lang = LocalAppLanguage.current
 
         val systemMessages by syncVm.systemMessages.collectAsState()
@@ -226,10 +234,9 @@ fun AppShell(
                 }
             }
         ) { innerPadding ->
+            Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
+                modifier = Modifier.fillMaxSize()
             ) {
                 if (isTabletLandscape) {
                     NavigationRail(modifier = Modifier.width(104.dp)) {
@@ -290,6 +297,8 @@ fun AppShell(
                         onOpenDiary = { activeSectionName = NavSection.DIARY.name }
                     )
                 }
+            }
+            UndoBar()
             }
         }
     }

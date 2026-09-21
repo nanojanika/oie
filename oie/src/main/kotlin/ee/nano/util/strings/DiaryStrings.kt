@@ -23,6 +23,11 @@ internal val DiaryStrings = mapOf(
     "symmark.delete"               to mapOf(AppLanguage.ET to "Eemalda päevamärge",      AppLanguage.EN to "Remove marked day"),
     "symmark.edit"                 to mapOf(AppLanguage.ET to "Muuda päevamärget",      AppLanguage.EN to "Edit marked day"),
     "symmark.cancel"               to mapOf(AppLanguage.ET to "Tühista",                AppLanguage.EN to "Cancel"),
+    "undo.location_changed"        to mapOf(
+        AppLanguage.ET to "Asukoht muudetud: %s",
+        AppLanguage.EN to "Location changed to %s"
+    ),
+    "undo.action"                  to mapOf(AppLanguage.ET to "Võta tagasi",            AppLanguage.EN to "Undo"),
     "calendar.no_entry"            to mapOf(AppLanguage.ET to "Selle päeva kohta pole päevikukannet.", AppLanguage.EN to "No diary entry for this day."),
     "calendar.delete_confirm"      to mapOf(AppLanguage.ET to "Kustuta päevikukanne", AppLanguage.EN to "Delete diary entry"),
     "calendar.delete_confirm_body" to mapOf(
@@ -43,6 +48,7 @@ internal val DiaryStrings = mapOf(
     "diary.medication" to mapOf(AppLanguage.ET to "Ravim",    AppLanguage.EN to "Medication"),
     "entry.title"            to mapOf(AppLanguage.ET to "Päevikusissekanne",   AppLanguage.EN to "Diary entry"),
     "entry.close"            to mapOf(AppLanguage.ET to "Sulge",               AppLanguage.EN to "Close"),
+    "entry.location"         to mapOf(AppLanguage.ET to "Asukoht",             AppLanguage.EN to "Location"),
     "entry.time_period"      to mapOf(AppLanguage.ET to "Ajavahemik",          AppLanguage.EN to "Time period"),
     "entry.hour_label"       to mapOf(AppLanguage.ET to "Tund:",               AppLanguage.EN to "Hour:"),
     "entry.overall_severity" to mapOf(AppLanguage.ET to "Üldine tugevus",     AppLanguage.EN to "Overall severity"),

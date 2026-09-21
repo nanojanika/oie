@@ -1,0 +1,118 @@
+package ee.nano.ui.diary
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import ee.nano.domain.enum.OieStation
+import ee.nano.domain.model.QuickMark
+import ee.nano.ui.common.LocalUndoController
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
+import java.util.Locale
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun QuickMarkLocationDialog(
+    mark:      QuickMark,
+    onConfirm: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    var stationId by remember(mark.id) {
+        mutableIntStateOf(OieStation.fromIdOrDefault(mark.stationId).id)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(AppStrings.get("entry.quick_marks", lang)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_NORMAL)) {
+                Text(
+                    text  = "${mark.icon} ${mark.timeSlot.label(lang)}",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    text  = AppStrings.get("entry.location", lang),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT)
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)
+                ) {
+                    OieStation.entries.forEach { station ->
+                        FilterChip(
+                            selected = station.id == stationId,
+                            onClick  = { stationId = station.id },
+                            label    = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
+                            colors   = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick  = { onConfirm(stationId) },
+                modifier = Modifier.testTag("quick-mark-location-save")
+            ) { Text(AppStrings.get("action.ok", lang)) }
+        },
+        dismissButton = {
+            TextButton(
+                onClick  = onDismiss,
+                modifier = Modifier.testTag("quick-mark-location-cancel")
+            ) { Text(AppStrings.get("symmark.cancel", lang)) }
+        }
+    )
+}
+
+@Composable
+fun QuickMarkLocationCard(
+    mark:      QuickMark?,
+    onDismiss: () -> Unit,
+    onUpdated: (QuickMark) -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    val undoController = LocalUndoController.current
+    val target = mark ?: return
+
+    QuickMarkLocationDialog(
+        mark = target,
+        onConfirm = { stationId ->
+            if (stationId != target.stationId) {
+                onUpdated(target.copy(stationId = stationId))
+
+                val cityName = OieStation.fromIdOrDefault(stationId).name(lang)
+                undoController.request(
+                    message = String.format(
+                        Locale.ROOT,
+                        AppStrings.get("undo.location_changed", lang),
+                        cityName
+                    ),
+                    actionLabel = AppStrings.get("undo.action", lang)
+                ) {
+                    onUpdated(target)
+                }
+            }
+            onDismiss()
+        },
+        onDismiss = onDismiss
+    )
+}

@@ -4,6 +4,7 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.MedicationCategory
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.enum.TimeSlot
@@ -27,12 +28,16 @@ data class DiaryEntryWithDetails(
     val symptomRecords: List<SymptomRecord> = emptyList()
 )
 
+private fun stationIdOrDefault(raw: Long?): Int =
+    OieStation.fromIdOrDefault(raw?.toInt() ?: OieStation.DEFAULT.id).id
+
 fun DocumentSnapshot.toSymptomMark(): SymptomMark? {
     val id        = id.toLongOrNull() ?: getLong("id") ?: return null
     val date      = getString("date") ?: return null
     val notes     = getString("notes") ?: ""
     val createdAt = getSafeTimestamp("createdAt")
-    return SymptomMark(id = id, date = date, notes = notes, createdAt = createdAt)
+    val stationId = stationIdOrDefault(getLong("stationId"))
+    return SymptomMark(id = id, date = date, notes = notes, createdAt = createdAt, stationId = stationId)
 }
 
 fun DocumentSnapshot.toMedicationEntry(): MedicationEntry? {
@@ -114,8 +119,28 @@ fun DocumentSnapshot.toQuickMark(): QuickMark? {
     val hour      = getLong("hour")?.toInt()
     val icon      = getString("icon") ?: return null
     val createdAt = getSafeTimestamp("createdAt")
-    return QuickMark(id = id, date = date, timeSlot = timeSlot, hour = hour, icon = icon, createdAt = createdAt)
+    val stationId = stationIdOrDefault(getLong("stationId"))
+    return QuickMark(id = id, date = date, timeSlot = timeSlot, hour = hour, icon = icon, createdAt = createdAt, stationId = stationId)
 }
+
+fun quickMarkToFirestore(mark: QuickMark, isCorrection: Boolean = false): Map<String, Any?> = mapOf(
+    "date"      to mark.date,
+    "timeSlot"  to mark.timeSlot.name,
+    "hour"      to mark.hour,
+    "icon"      to mark.icon,
+    "stationId" to mark.stationId
+) + if (isCorrection) {
+    emptyMap()
+} else {
+    mapOf("createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())
+}
+
+fun symptomMarkToFirestore(mark: SymptomMark): Map<String, Any?> = mapOf(
+    "date"      to mark.date,
+    "notes"     to mark.notes,
+    "stationId" to mark.stationId,
+    "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+)
 
 fun diaryEntryToFirestore(
     entry: DiaryEntry,
@@ -128,6 +153,7 @@ fun diaryEntryToFirestore(
     "hour"            to entry.hour,
     "overallSeverity" to entry.overallSeverity,
     "notes"           to entry.notes,
+    "stationId"       to entry.stationId,
     "createdAt"       to com.google.firebase.firestore.FieldValue.serverTimestamp(),
     "symptoms"        to symptoms.map { symptom ->
         val record = symptomRecords.firstOrNull { it.id == symptom.symptomId }
@@ -162,6 +188,7 @@ fun diaryEntryWithDetailsFromFirestore(
     val overallSeverity = data["overallSeverity"].asLongOrNull()?.toInt() ?: 5
     val notes           = data["notes"] as? String ?: ""
     val createdAt = data["createdAt"].asLongOrNull() ?: System.currentTimeMillis()
+    val stationId = stationIdOrDefault(data["stationId"].asLongOrNull())
     val entry = DiaryEntry(
         id              = id,
         date            = date,
@@ -169,7 +196,8 @@ fun diaryEntryWithDetailsFromFirestore(
         hour            = hour,
         overallSeverity = overallSeverity,
         notes           = notes,
-        createdAt       = createdAt
+        createdAt       = createdAt,
+        stationId       = stationId
     )
     val symptoms = (data["symptoms"] as? List<*>).orEmpty().mapNotNull { raw ->
         val item = raw as? Map<*, *> ?: return@mapNotNull null

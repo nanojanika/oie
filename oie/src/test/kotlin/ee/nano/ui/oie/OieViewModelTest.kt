@@ -313,7 +313,7 @@ class OieViewModelTest {
         override suspend fun getAllergensInRange(start: String, end: String) = emptyList<ee.nano.domain.model.AllergenEntry>()
         override suspend fun insertQuickMark(mark: ee.nano.domain.model.QuickMark) = 0L
         override suspend fun deleteQuickMark(mark: ee.nano.domain.model.QuickMark) {}
-        override suspend fun updateQuickMark(mark: ee.nano.domain.model.QuickMark) {}
+        override suspend fun updateQuickMark(mark: ee.nano.domain.model.QuickMark): Int = 1
         override suspend fun getQuickMarksForDate(date: String, targetUid: String?) = emptyList<ee.nano.domain.model.QuickMark>()
         override suspend fun getQuickMarksForMonth(yearMonth: String, targetUid: String?) = emptyList<ee.nano.domain.model.QuickMark>()
         override suspend fun getQuickMarksInRange(startDate: String, endDate: String, targetUid: String?) = emptyList<ee.nano.domain.model.QuickMark>()

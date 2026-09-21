@@ -1,14 +1,19 @@
 package ee.nano.ui.diary
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.SymptomMark
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SymptomMarkNoteDialog(
     date:               String,
@@ -16,6 +21,8 @@ fun SymptomMarkNoteDialog(
     existingLocalMark:  SymptomMark?,
     existingRemoteMark: SymptomMark?,
     isChildContext:     Boolean,
+    stationId:          Int,
+    onStationChange:    (Int) -> Unit,
     onTextChange:       (String) -> Unit,
     onSave:             (String) -> Unit,
     onDelete:           () -> Unit,
@@ -28,7 +35,10 @@ fun SymptomMarkNoteDialog(
         onDismissRequest = onDismiss,
         title  = { Text(if (isEditing) AppStrings.get("symmark.edit", lang) else AppStrings.get("calendar.symptom_day", lang)) },
         text   = {
-            Column(verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_NORMAL)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_NORMAL)
+            ) {
                 Text(
                     text  = if (isEditing) "${AppStrings.get("symmark.edit", lang)}:" else "${AppStrings.get("entry.notes_placeholder", lang)}",
                     style = MaterialTheme.typography.bodySmall,
@@ -42,6 +52,29 @@ fun SymptomMarkNoteDialog(
                     maxLines      = SymptomCalendarDefaults.NOTE_MAX_LINES,
                     modifier      = Modifier.fillMaxWidth()
                 )
+
+                if (isEditing) {
+                    Text(
+                        text  = AppStrings.get("entry.location", lang),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT)
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)
+                    ) {
+                        OieStation.entries.forEach { station ->
+                            FilterChip(
+                                selected = station.id == stationId,
+                                onClick  = { onStationChange(station.id) },
+                                label    = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
+                                colors   = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {

@@ -9,6 +9,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import ee.nano.ui.common.LocalUndoController
+import java.util.Locale
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.SymptomMark
@@ -38,7 +40,9 @@ fun SymptomMarkCalendar(
     var noteDialogMarkId         by rememberSaveable { mutableLongStateOf(0L) }
     var noteDialogMarkCreatedAt  by rememberSaveable { mutableLongStateOf(0L) }
     var noteDialogMarkStationId  by rememberSaveable { mutableIntStateOf(OieStation.DEFAULT.id) }
+    var noteDialogOriginalStationId by rememberSaveable { mutableIntStateOf(OieStation.DEFAULT.id) }
     var focusDateToRestore       by remember { mutableStateOf<String?>(null) }
+    val undoController = LocalUndoController.current
 
     fun resetNoteDialog() {
         noteDialogDate           = null
@@ -48,6 +52,7 @@ fun SymptomMarkCalendar(
         noteDialogMarkId         = 0L
         noteDialogMarkCreatedAt  = 0L
         noteDialogMarkStationId  = OieStation.DEFAULT.id
+        noteDialogOriginalStationId = OieStation.DEFAULT.id
     }
 
     fun closeNoteDialog() {
@@ -88,22 +93,55 @@ fun SymptomMarkCalendar(
         }
         val isChildContext = origin == SymptomNoteOrigin.NEW_CHILD || origin == SymptomNoteOrigin.CHILD
 
+        fun applySave(note: String, stationId: Int, onApplied: (Boolean) -> Unit = {}) {
+            when (origin) {
+                SymptomNoteOrigin.NEW_CHILD,
+                SymptomNoteOrigin.CHILD ->
+                    onApplied(actions.onSymptomDayLongPress(date, note, stationId))
+                SymptomNoteOrigin.LOCAL ->
+                    actions.onUpdateSymptomMarkNote(date, note, stationId, onApplied)
+                SymptomNoteOrigin.REMOTE_OWN -> {
+                    actions.onUpdateRemoteOwnMark(
+                        requireNotNull(existingRemoteMark).copy(notes = note, stationId = stationId)
+                    )
+                    onApplied(true)
+                }
+                SymptomNoteOrigin.NEW_LOCAL -> {
+                    actions.onToggleSymptomMark(date, note)
+                    onApplied(true)
+                }
+            }
+        }
+
         SymptomMarkNoteDialog(
             date               = date,
             text               = noteDialogText,
             existingLocalMark  = existingLocalMark,
             existingRemoteMark = existingRemoteMark,
             isChildContext     = isChildContext,
+            stationId          = noteDialogMarkStationId,
+            onStationChange    = { noteDialogMarkStationId = it },
             onTextChange       = { noteDialogText = it },
             onSave             = { note ->
-                when (origin) {
-                    SymptomNoteOrigin.NEW_CHILD,
-                    SymptomNoteOrigin.CHILD -> actions.onSymptomDayLongPress(date, note)
-                    SymptomNoteOrigin.LOCAL -> actions.onUpdateSymptomMarkNote(date, note)
-                    SymptomNoteOrigin.REMOTE_OWN -> {
-                        actions.onUpdateRemoteOwnMark(requireNotNull(existingRemoteMark).copy(notes = note))
+                val chosenStation = noteDialogMarkStationId
+                val previousStation = noteDialogOriginalStationId
+                val personAtRequest = actions.currentPersonKey()
+
+                applySave(note, chosenStation) { applied ->
+                    if (applied && origin.isExisting && chosenStation != previousStation) {
+                        val cityName = OieStation.fromIdOrDefault(chosenStation).name(lang)
+                        undoController.request(
+                            message = String.format(
+                                Locale.ROOT,
+                                AppStrings.get("undo.location_changed", lang),
+                                cityName
+                            ),
+                            actionLabel = AppStrings.get("undo.action", lang),
+                            guard = { actions.currentPersonKey() == personAtRequest }
+                        ) {
+                            applySave(note, previousStation)
+                        }
                     }
-                    SymptomNoteOrigin.NEW_LOCAL -> actions.onToggleSymptomMark(date, note)
                 }
                 closeNoteDialog()
             },
@@ -199,6 +237,7 @@ fun SymptomMarkCalendar(
                             noteDialogMarkId         = draft.markId
                             noteDialogMarkCreatedAt  = draft.markCreatedAt
                             noteDialogMarkStationId  = draft.markStationId
+                            noteDialogOriginalStationId = draft.markStationId
                         }
                     },
                     dayFocusRequester = dayFocusRequesters::get,
@@ -307,9 +346,35 @@ internal fun createSymptomNoteDraft(
         targetUid = activeTargetUid,
         markId = existingMark?.id ?: 0L,
         markCreatedAt = existingMark?.createdAt ?: 0L,
-        markStationId = existingMark?.stationId ?: OieStation.DEFAULT.id
+        markStationId = existingMark
+            ?.let { OieStation.fromIdOrDefault(it.stationId).id }
+            ?: OieStation.DEFAULT.id
     )
 }
+
+internal enum class SymptomMarkRoute { CHILD, DEPENDENT, NONE }
+
+internal fun resolveSymptomMarkRoute(childUid: String?, dependentId: String?): SymptomMarkRoute = when {
+    childUid != null -> SymptomMarkRoute.CHILD
+    dependentId != null -> SymptomMarkRoute.DEPENDENT
+    else -> SymptomMarkRoute.NONE
+}
+
+internal fun buildSymptomMarkForUpload(
+    existing: SymptomMark?,
+    date: String,
+    note: String,
+    stationId: Int,
+    preselectedStationId: Int,
+    now: Long
+): SymptomMark = existing?.copy(notes = note, stationId = stationId)
+    ?: SymptomMark(
+        id = now,
+        date = date,
+        notes = note,
+        createdAt = now,
+        stationId = preselectedStationId
+    )
 
 internal data class SymptomDialogMarks(
     val local: SymptomMark?,

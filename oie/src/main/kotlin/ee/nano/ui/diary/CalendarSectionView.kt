@@ -330,6 +330,7 @@ fun CalendarSectionView(
             onDelete = actions.onDeleteDiaryEntry,
             onQuickMarkInserted = actions.onQuickMarkInserted,
             onQuickMarkDeleted = actions.onQuickMarkDeleted,
+            onQuickMarkUpdated = actions.onQuickMarkUpdated,
             onAddCustomSymptom = actions.onAddCustomSymptom,
             onAddCustomIcon = actions.onAddCustomIcon,
             onUpdateSymptomRecord = actions.onUpdateSymptomRecord,

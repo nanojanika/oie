@@ -213,6 +213,98 @@ class SymptomCalendarInteractionContractTest {
         )
     }
 
+    @Test
+    fun `every existing-mark origin seeds the draft with the mark's own station`() {
+        val stored = SymptomMark(id = 7, date = date, stationId = OieStation.PARNU.id)
+
+        val local = createSymptomNoteDraft(
+            isReadOnly = false,
+            activeTargetUid = null,
+            date = date,
+            localMarks = listOf(stored),
+            remoteOwnMarks = emptyList(),
+            childMarks = emptyList()
+        )
+        val remoteOwn = createSymptomNoteDraft(
+            isReadOnly = false,
+            activeTargetUid = null,
+            date = date,
+            localMarks = emptyList(),
+            remoteOwnMarks = listOf(stored),
+            childMarks = emptyList()
+        )
+        val child = createSymptomNoteDraft(
+            isReadOnly = false,
+            activeTargetUid = "child-1",
+            date = date,
+            localMarks = emptyList(),
+            remoteOwnMarks = emptyList(),
+            childMarks = listOf(stored)
+        )
+
+        listOf(local, remoteOwn, child).forEach { draft ->
+            assertEquals(true, draft?.origin?.isExisting)
+            assertEquals(OieStation.PARNU.id, draft?.markStationId)
+        }
+    }
+
+    @Test
+    fun `an existing mark is corrected to the station the card was showing`() {
+        val existing = SymptomMark(
+            id = 7,
+            date = date,
+            notes = "vana",
+            createdAt = 111L,
+            stationId = OieStation.TALLINN.id
+        )
+
+        val result = buildSymptomMarkForUpload(
+            existing = existing,
+            date = date,
+            note = "uus",
+            stationId = OieStation.TARTU.id,
+            preselectedStationId = OieStation.KURESSAARE.id,
+            now = 999L
+        )
+
+        assertEquals(OieStation.TARTU.id, result.stationId)
+        assertEquals("uus", result.notes)
+        assertEquals(7L, result.id)
+        assertEquals(111L, result.createdAt)
+    }
+
+    @Test
+    fun `a note-only edit leaves an existing mark's station alone`() {
+        val existing = SymptomMark(id = 7, date = date, notes = "vana", stationId = OieStation.JOHVI.id)
+
+        val result = buildSymptomMarkForUpload(
+            existing = existing,
+            date = date,
+            note = "uus",
+            stationId = existing.stationId,
+            preselectedStationId = OieStation.KURESSAARE.id,
+            now = 999L
+        )
+
+        assertEquals(OieStation.JOHVI.id, result.stationId)
+    }
+
+    @Test
+    fun `a new mark takes the preselection rather than the card station`() {
+        val result = buildSymptomMarkForUpload(
+            existing = null,
+            date = date,
+            note = "uus",
+            stationId = OieStation.TARTU.id,
+            preselectedStationId = OieStation.KURESSAARE.id,
+            now = 999L
+        )
+
+        assertEquals(OieStation.KURESSAARE.id, result.stationId)
+        assertEquals(999L, result.id)
+        assertEquals(999L, result.createdAt)
+    }
+
     private fun tapAction(
         isReadOnly: Boolean = false,
         activeTargetUid: String? = null,
@@ -225,4 +317,36 @@ class SymptomCalendarInteractionContractTest {
         localMarkedDates = localMarkedDates,
         remoteOwnSymptomDates = remoteOwnSymptomDates
     )
+
+    @Test
+    fun `a selected linked child routes to the child's own path`() {
+        assertEquals(
+            SymptomMarkRoute.CHILD,
+            resolveSymptomMarkRoute(childUid = "child-1", dependentId = null)
+        )
+    }
+
+    @Test
+    fun `a selected managed dependent routes to the dependent's own path`() {
+        assertEquals(
+            SymptomMarkRoute.DEPENDENT,
+            resolveSymptomMarkRoute(childUid = null, dependentId = "dependent-7")
+        )
+    }
+
+    @Test
+    fun `a linked child takes precedence over a managed dependent`() {
+        assertEquals(
+            SymptomMarkRoute.CHILD,
+            resolveSymptomMarkRoute(childUid = "child-1", dependentId = "dependent-7")
+        )
+    }
+
+    @Test
+    fun `no selected person routes nowhere rather than silently swallowing the write`() {
+        assertEquals(
+            SymptomMarkRoute.NONE,
+            resolveSymptomMarkRoute(childUid = null, dependentId = null)
+        )
+    }
 }

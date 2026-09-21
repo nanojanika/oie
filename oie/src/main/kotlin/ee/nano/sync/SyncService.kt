@@ -175,10 +175,10 @@ class SyncService(
         listenerManager.removeOwnRemoteDataListeners()
     }
 
-    fun uploadQuickMark(uid: String, mark: QuickMark) {
+    fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean = false) {
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
-        diaryManager.uploadQuickMark(dbOrThrow(), current, uid, mark, isDep)
+        diaryManager.uploadQuickMark(dbOrThrow(), current, uid, mark, isDep, isCorrection)
     }
     fun deleteQuickMarkRemote(uid: String, markId: Long) {
         val current = currentUid.value ?: return
