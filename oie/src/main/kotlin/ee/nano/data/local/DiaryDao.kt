@@ -70,7 +70,7 @@ interface DiaryDao : SymptomDao, MedicationDao {
     suspend fun deleteQuickMark(mark: QuickMark)
 
     @Update
-    suspend fun updateQuickMark(mark: QuickMark)
+    suspend fun updateQuickMark(mark: QuickMark): Int
 
     @Query("SELECT * FROM quick_marks WHERE date = :date AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) ORDER BY created_at ASC")
     suspend fun getQuickMarksForDate(date: String, targetUid: String?): List<QuickMark>

@@ -21,7 +21,10 @@ import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import io.mockk.verify
+import ee.nano.ui.common.UndoController
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -32,6 +35,7 @@ import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -327,17 +331,69 @@ class CalendarViewModelTest {
     }
 
     @Test
-    fun `a quick mark takes the preselected station`() {
+    fun `a quick mark takes the station the form was showing`() {
         every { profileStore.getSelectedStation() } returns OieStation.PARNU
         val inserted = slot<QuickMark>()
         coEvery { dao.insertQuickMark(capture(inserted)) } returns 12L
         coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
 
-        createViewModel().insertQuickMark(TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27")
+        createViewModel().insertQuickMark(
+            TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27",
+            stationId = OieStation.PARNU.id
+        )
         testDispatcher.scheduler.runCurrent()
 
         assertEquals(OieStation.PARNU.id, inserted.captured.stationId)
         assertNotEquals(0, inserted.captured.stationId)
+    }
+
+    @Test
+    fun `a quick mark follows the form location, not the preselection`() {
+        every { profileStore.getSelectedStation() } returns OieStation.TALLINN
+        val inserted = slot<QuickMark>()
+        coEvery { dao.insertQuickMark(capture(inserted)) } returns 12L
+        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+
+        createViewModel().insertQuickMark(
+            TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27",
+            stationId = OieStation.TARTU.id
+        )
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.TARTU.id, inserted.captured.stationId)
+    }
+
+    @Test
+    fun `a quick mark added on an existing entry follows that entry's station`() {
+        every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
+        val inserted = slot<QuickMark>()
+        coEvery { dao.insertQuickMark(capture(inserted)) } returns 12L
+        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+
+        createViewModel().insertQuickMark(
+            TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27",
+            stationId = OieStation.PARNU.id
+        )
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.PARNU.id, inserted.captured.stationId)
+    }
+
+    @Test
+    fun `a remote-only quick mark follows the form location`() {
+        every { profileStore.getSelectedStation() } returns OieStation.TALLINN
+        val viewModel = createViewModel().apply { setGuestMode(true) }
+        testDispatcher.scheduler.runCurrent()
+        var emitted: QuickMark? = null
+        viewModel.onQuickMarkInserted = { mark -> emitted = mark }
+
+        viewModel.insertQuickMark(
+            TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27",
+            stationId = OieStation.JOHVI.id
+        )
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.JOHVI.id, emitted?.stationId)
     }
 
     @Test
@@ -357,6 +413,454 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         assertEquals(OieStation.JOHVI.id, inserted.captured.stationId)
+    }
+
+    @Test(timeout = 30_000)
+    fun `selectDay seeds the form station from the preselection for a new day`() {
+        every { profileStore.getSelectedStation() } returns OieStation.TARTU
+        stubEmptyDay()
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.selectDay(TEST_DATE)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.TARTU.id, viewModel.selectedDay.value?.stationId)
+    }
+
+    @Test(timeout = 30_000)
+    fun `selectDay seeds the form station from the existing entry`() {
+        every { profileStore.getSelectedStation() } returns OieStation.TALLINN
+        stubEmptyDay()
+        val existing = DiaryEntry(id = 42, date = TEST_DATE, stationId = OieStation.TARTU.id)
+        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns listOf(existing)
+        coEvery { dao.getDiarySymptomsForEntry(42) } returns emptyList()
+        coEvery { dao.getAllergensForEntryOnce(42) } returns emptyList()
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.selectDay(TEST_DATE)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.TARTU.id, viewModel.selectedDay.value?.stationId)
+    }
+
+    @Test(timeout = 30_000)
+    fun `saveEntry persists the station chosen in the form and leaves the preselection alone`() {
+        every { profileStore.getSelectedStation() } returns OieStation.TALLINN
+        val inserted = slot<DiaryEntry>()
+        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns emptyList()
+        coEvery { dao.insertEntry(capture(inserted)) } answers { inserted.captured.id }
+        coEvery { dao.insertDiarySymptom(any()) } returns Unit
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.saveEntry(
+            dateStr = TEST_DATE,
+            existingEntry = null,
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 5,
+            notes = "",
+            selectedSymptoms = emptyMap(),
+            allergens = emptyList(),
+            stationId = OieStation.PARNU.id
+        )
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.PARNU.id, inserted.captured.stationId)
+        verify(exactly = 0) { profileStore.setSelectedStation(any()) }
+    }
+
+    @Test(timeout = 30_000)
+    fun `an untouched location survives a preselection change`() {
+        val existing = DiaryEntry(
+            id = 42,
+            date = TEST_DATE,
+            notes = "vana",
+            stationId = OieStation.TALLINN.id
+        )
+        every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
+        val updated = slot<DiaryEntry>()
+        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns listOf(existing)
+        coEvery { dao.updateEntry(capture(updated)) } returns Unit
+        coEvery { dao.deleteDiarySymptomsByEntry(42) } returns Unit
+        coEvery { dao.deleteAllergensByEntry(42) } returns Unit
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.saveEntry(
+            dateStr = TEST_DATE,
+            existingEntry = existing,
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 8,
+            notes = "uuendatud",
+            selectedSymptoms = emptyMap(),
+            allergens = emptyList(),
+            stationId = existing.stationId
+        )
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.TALLINN.id, updated.captured.stationId)
+    }
+
+    @Test(timeout = 30_000)
+    fun `correcting a day mark persists the station the card was showing`() {
+        val existing = SymptomMark(
+            id = 7,
+            date = TEST_DATE,
+            notes = "vana",
+            stationId = OieStation.TALLINN.id
+        )
+        every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
+        val updated = slot<SymptomMark>()
+        coEvery { dao.getSymptomMarkForDate(TEST_DATE, null) } returns existing
+        coEvery { dao.updateSymptomMark(capture(updated)) } returns Unit
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.updateSymptomMarkNote(TEST_DATE, "uus", OieStation.TARTU.id)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.TARTU.id, updated.captured.stationId)
+        assertEquals("uus", updated.captured.notes)
+        assertNotEquals(OieStation.KURESSAARE.id, updated.captured.stationId)
+    }
+
+    @Test(timeout = 30_000)
+    fun `a note-only day mark edit leaves the stored station untouched`() {
+        val existing = SymptomMark(
+            id = 7,
+            date = TEST_DATE,
+            notes = "vana",
+            stationId = OieStation.JOHVI.id
+        )
+        every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
+        val updated = slot<SymptomMark>()
+        coEvery { dao.getSymptomMarkForDate(TEST_DATE, null) } returns existing
+        coEvery { dao.updateSymptomMark(capture(updated)) } returns Unit
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.updateSymptomMarkNote(TEST_DATE, "uus", existing.stationId)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.JOHVI.id, updated.captured.stationId)
+    }
+
+    @Test(timeout = 30_000)
+    fun `correcting a monitored day mark persists the station on the diary entry`() {
+        val entry = DiaryEntry(
+            id = 42,
+            date = TEST_DATE,
+            notes = "vana",
+            stationId = OieStation.TALLINN.id
+        )
+        every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
+        val updated = slot<DiaryEntry>()
+        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns listOf(entry)
+        coEvery { dao.updateEntry(capture(updated)) } returns Unit
+        coEvery { dao.getDiarySymptomsForEntry(42) } returns emptyList()
+        coEvery { dao.getAllergensForEntryOnce(42) } returns emptyList()
+        coEvery { dao.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
+        val viewModel = createViewModel()
+        viewModel.setMonitoredSymptomIds(setOf(7L))
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.updateSymptomMarkNote(TEST_DATE, "uus", OieStation.TARTU.id)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.TARTU.id, updated.captured.stationId)
+        assertEquals("uus", updated.captured.notes)
+    }
+
+    @Test(timeout = 30_000)
+    fun `correcting a quick mark persists the new station under the same id`() {
+        val mark = QuickMark(
+            id = 4242,
+            date = TEST_DATE,
+            timeSlot = TimeSlot.FULL_DAY,
+            icon = "\uD83E\uDD27",
+            stationId = OieStation.TALLINN.id
+        )
+        val updated = slot<QuickMark>()
+        coEvery { dao.updateQuickMark(capture(updated)) } returns 1
+        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.updateQuickMark(mark.copy(stationId = OieStation.PARNU.id))
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.PARNU.id, updated.captured.stationId)
+        assertEquals(4242L, updated.captured.id)
+        assertEquals("\uD83E\uDD27", updated.captured.icon)
+    }
+
+    @Test(timeout = 30_000)
+    fun `undoing a quick mark correction restores the original station and id`() {
+        val original = QuickMark(
+            id = 4242,
+            date = TEST_DATE,
+            timeSlot = TimeSlot.FULL_DAY,
+            icon = "\uD83E\uDD27",
+            stationId = OieStation.TALLINN.id
+        )
+        val writes = mutableListOf<QuickMark>()
+        coEvery { dao.updateQuickMark(capture(writes)) } returns 1
+        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        val controller = UndoController()
+        var persisted: QuickMark? = null
+        val onUpdated: (QuickMark) -> Unit = { mark ->
+            persisted = mark
+            viewModel.updateQuickMark(mark)
+        }
+        onUpdated(original.copy(stationId = OieStation.PARNU.id))
+        controller.request(message = "m", actionLabel = "undo") { onUpdated(original) }
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(OieStation.PARNU.id, persisted?.stationId)
+
+        runBlocking { controller.undo() }
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(2, writes.size)
+        assertEquals(OieStation.TALLINN.id, writes.last().stationId)
+        assertEquals(4242L, writes.last().id)
+        assertNull("The offer must be consumed once undone.", controller.pending.value)
+    }
+
+    @Test(timeout = 30_000)
+    fun `a correction to a since-deleted quick mark is not re-uploaded`() {
+        val mark = QuickMark(
+            id = 4242,
+            date = TEST_DATE,
+            timeSlot = TimeSlot.FULL_DAY,
+            icon = "\uD83E\uDD27",
+            stationId = OieStation.TALLINN.id
+        )
+        coEvery { dao.updateQuickMark(any()) } returns 0
+        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        val viewModel = createViewModel()
+        var emitted: QuickMark? = null
+        viewModel.onQuickMarkCorrected = { emitted = it }
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.updateQuickMark(mark.copy(stationId = OieStation.PARNU.id))
+        testDispatcher.scheduler.runCurrent()
+
+        assertNull("A vanished row must not be pushed back to Firestore.", emitted)
+    }
+
+    @Test(timeout = 30_000)
+    fun `a day-mark correction reports failure when the monitored branch cannot write`() {
+        val viewModel = createViewModel().apply {
+            setGuestMode(true)
+            setMonitoredSymptomIds(setOf(7L))
+        }
+        testDispatcher.scheduler.runCurrent()
+
+        var applied: Boolean? = null
+        viewModel.updateSymptomMarkNote(TEST_DATE, "uus", OieStation.TARTU.id) { applied = it }
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(false, applied)
+    }
+
+    @Test(timeout = 30_000)
+    fun `a day-mark correction reports success when the mark is actually updated`() {
+        val existing = SymptomMark(
+            id = 9L,
+            date = TEST_DATE,
+            notes = "vana",
+            createdAt = 1_000L,
+            stationId = OieStation.TALLINN.id
+        )
+        coEvery { dao.getSymptomMarkForDate(TEST_DATE, null) } returns existing
+        coEvery { dao.updateSymptomMark(any()) } returns Unit
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        var applied: Boolean? = null
+        viewModel.updateSymptomMarkNote(TEST_DATE, "uus", OieStation.TARTU.id) { applied = it }
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(true, applied)
+    }
+
+    @Test(timeout = 30_000)
+    fun `correcting a quick mark re-emits it for an in-place remote upsert`() {
+        val mark = QuickMark(
+            id = 4242,
+            date = TEST_DATE,
+            timeSlot = TimeSlot.FULL_DAY,
+            icon = "\uD83E\uDD27",
+            stationId = OieStation.PARNU.id
+        )
+        coEvery { dao.updateQuickMark(any()) } returns 1
+        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        val viewModel = createViewModel()
+        var emitted: QuickMark? = null
+        viewModel.onQuickMarkCorrected = { emitted = it }
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.updateQuickMark(mark)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(4242L, emitted?.id)
+        assertEquals(OieStation.PARNU.id, emitted?.stationId)
+    }
+
+    @Test(timeout = 30_000)
+    fun `a remote-only quick mark correction emits without writing to the dao`() {
+        val mark = QuickMark(
+            id = 4242,
+            date = TEST_DATE,
+            timeSlot = TimeSlot.FULL_DAY,
+            icon = "\uD83E\uDD27",
+            stationId = OieStation.JOHVI.id
+        )
+        val viewModel = createViewModel().apply { setGuestMode(true) }
+        var emitted: QuickMark? = null
+        viewModel.onQuickMarkCorrected = { emitted = it }
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.updateQuickMark(mark)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.JOHVI.id, emitted?.stationId)
+        coVerify(exactly = 0) { dao.updateQuickMark(any()) }
+    }
+
+    @Test(timeout = 30_000)
+    fun `correcting a quick mark leaves the diary entry untouched`() {
+        val mark = QuickMark(
+            id = 4242,
+            date = TEST_DATE,
+            timeSlot = TimeSlot.FULL_DAY,
+            icon = "\uD83E\uDD27",
+            stationId = OieStation.TALLINN.id
+        )
+        coEvery { dao.updateQuickMark(any()) } returns 1
+        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.updateQuickMark(mark.copy(stationId = OieStation.PARNU.id))
+        testDispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 0) { dao.updateEntry(any()) }
+        coVerify(exactly = 0) { dao.insertEntry(any()) }
+    }
+
+    @Test(timeout = 30_000)
+    fun `an entry saved for a linked child carries both the child uid and the form station`() {
+        every { profileStore.getSelectedStation() } returns OieStation.TALLINN
+        val inserted = slot<DiaryEntry>()
+        coEvery { dao.getEntriesForDate(TEST_DATE, "child-1") } returns emptyList()
+        coEvery { dao.insertEntry(capture(inserted)) } answers { inserted.captured.id }
+        coEvery { dao.insertDiarySymptom(any()) } returns Unit
+        val viewModel = createViewModel().apply { setActiveTargetUid("child-1") }
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.saveEntry(
+            dateStr = TEST_DATE,
+            existingEntry = null,
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 5,
+            notes = "",
+            selectedSymptoms = emptyMap(),
+            allergens = emptyList(),
+            stationId = OieStation.TARTU.id
+        )
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals("child-1", inserted.captured.targetUid)
+        assertEquals(OieStation.TARTU.id, inserted.captured.stationId)
+    }
+
+    @Test(timeout = 30_000)
+    fun `the entry form produces the same station for owner and child alike`() {
+        listOf(null, "child-1", "dependent-7").forEach { targetUid ->
+            clearMocks(dao, answers = false, recordedCalls = true, verificationMarks = true)
+            every { profileStore.getSelectedStation() } returns OieStation.TALLINN
+            val inserted = slot<DiaryEntry>()
+            coEvery { dao.getEntriesForDate(TEST_DATE, targetUid) } returns emptyList()
+            coEvery { dao.insertEntry(capture(inserted)) } answers { inserted.captured.id }
+            coEvery { dao.insertDiarySymptom(any()) } returns Unit
+            val viewModel = createViewModel().apply { setActiveTargetUid(targetUid) }
+            testDispatcher.scheduler.runCurrent()
+
+            viewModel.saveEntry(
+                dateStr = TEST_DATE,
+                existingEntry = null,
+                timeSlot = TimeSlot.FULL_DAY,
+                hour = null,
+                overallSeverity = 5,
+                notes = "",
+                selectedSymptoms = emptyMap(),
+                allergens = emptyList(),
+                stationId = OieStation.PARNU.id
+            )
+            testDispatcher.scheduler.runCurrent()
+
+            assertEquals(
+                "Station outcome differed for targetUid=$targetUid",
+                OieStation.PARNU.id,
+                inserted.captured.stationId
+            )
+            assertEquals(targetUid, inserted.captured.targetUid)
+        }
+    }
+
+    @Test(timeout = 30_000)
+    fun `a quick mark corrected for a linked child keeps its uid id and new station`() {
+        val mark = QuickMark(
+            id = 4242,
+            date = TEST_DATE,
+            timeSlot = TimeSlot.FULL_DAY,
+            icon = "\uD83E\uDD27",
+            targetUid = "child-1",
+            stationId = OieStation.TALLINN.id
+        )
+        val updated = slot<QuickMark>()
+        coEvery { dao.updateQuickMark(capture(updated)) } returns 1
+        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        val viewModel = createViewModel().apply { setActiveTargetUid("child-1") }
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.updateQuickMark(mark.copy(stationId = OieStation.TARTU.id))
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals("child-1", updated.captured.targetUid)
+        assertEquals(OieStation.TARTU.id, updated.captured.stationId)
+        assertEquals(4242L, updated.captured.id)
+    }
+
+    @Test(timeout = 30_000)
+    fun `a new day mark for a child still takes the parent preselection`() {
+        every { profileStore.getSelectedStation() } returns OieStation.JOHVI
+        val inserted = slot<SymptomMark>()
+        coEvery { dao.getSymptomMarkForDate(TEST_DATE, "child-1") } returns null
+        coEvery { dao.insertSymptomMark(capture(inserted)) } returns 1L
+        coEvery { dao.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
+        val viewModel = createViewModel().apply { setActiveTargetUid("child-1") }
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.toggleSymptomMark(TEST_DATE, "uus")
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(OieStation.JOHVI.id, inserted.captured.stationId)
+    }
+
+    private fun stubEmptyDay() {
+        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns emptyList()
+        coEvery { dao.getQuickMarksForDate(TEST_DATE, null) } returns emptyList()
+        coEvery { dao.getMedicationEntriesForDate(TEST_DATE, null) } returns emptyList()
     }
 
     private fun createViewModel() =

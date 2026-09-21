@@ -2,7 +2,9 @@ package ee.nano.ui.diary
 
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
+import ee.nano.ui.common.UndoBar
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
@@ -14,6 +16,9 @@ import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -23,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,6 +61,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -78,6 +85,7 @@ fun DiaryEntrySheet(
     onDelete: (Long) -> Unit,
     onQuickMarkInserted: (QuickMark) -> Unit,
     onQuickMarkDeleted: (Long) -> Unit,
+    onQuickMarkUpdated: (QuickMark) -> Unit,
     onAddCustomSymptom: (String, String) -> Unit,
     onAddCustomIcon: (String) -> Unit,
     onUpdateSymptomRecord: (SymptomRecord) -> Unit,
@@ -90,9 +98,13 @@ fun DiaryEntrySheet(
     var overallSeverity by remember { mutableStateOf((initialData.existingEntry?.overallSeverity ?: 5).toFloat()) }
     var notes           by remember { mutableStateOf(initialData.existingEntry?.notes ?: "") }
     var selectedSymptoms by remember { mutableStateOf(initialData.initialSelectedSymptoms) }
+    var stationId       by remember {
+        mutableIntStateOf(OieStation.fromIdOrDefault(initialData.stationId).id)
+    }
 
     var quickMarks      by remember { mutableStateOf(initialData.quickMarks) }
     var showMarkPicker  by remember { mutableStateOf(false) }
+    var editingQuickMark by remember { mutableStateOf<QuickMark?>(null) }
 
     var saving          by remember { mutableStateOf(false) }
 
@@ -110,13 +122,23 @@ fun DiaryEntrySheet(
                     date = initialData.dateStr,
                     timeSlot = slot,
                     hour = h,
-                    icon = icon
+                    icon = icon,
+                    stationId = stationId
                 ))
                 showMarkPicker = false
             },
             onDismiss = { showMarkPicker = false }
         )
     }
+
+    QuickMarkLocationCard(
+        mark      = editingQuickMark,
+        onDismiss = { editingQuickMark = null },
+        onUpdated = { updated ->
+            onQuickMarkUpdated(updated)
+            quickMarks = quickMarks.map { if (it.id == updated.id) updated else it }
+        }
+    )
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -126,6 +148,7 @@ fun DiaryEntrySheet(
             modifier = Modifier.fillMaxSize(),
             color    = MaterialTheme.colorScheme.background
         ) {
+            Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
 
                     TopAppBar(
@@ -165,6 +188,24 @@ fun DiaryEntrySheet(
                         OieDaySummary(initialData.oieSummary)
                         HorizontalDivider()
                     }
+
+                    SectionLabel(AppStrings.get("entry.location", lang))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OieStation.entries.forEach { station ->
+                            FilterChip(
+                                selected = station.id == stationId,
+                                onClick  = { stationId = station.id },
+                                label    = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
+                                colors   = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            )
+                        }
+                    }
+                    HorizontalDivider()
 
                     SectionLabel(AppStrings.get("entry.time_period", lang))
                     FlowRow(
@@ -240,7 +281,8 @@ fun DiaryEntrySheet(
                             onQuickMarkDeleted(mark.id)
                             quickMarks = quickMarks.filter { it.id != mark.id }
                         },
-                        onAddRequested = { showMarkPicker = true }
+                        onAddRequested = { showMarkPicker = true },
+                        onEditRequested = { mark -> editingQuickMark = mark }
                     )
 
                     HorizontalDivider()
@@ -296,13 +338,16 @@ fun DiaryEntrySheet(
                                     timeSlot        = timeSlot,
                                     hour            = hour,
                                     overallSeverity = overallSeverity.toInt(),
-                                    notes           = notes
+                                    notes           = notes,
+                                    stationId       = stationId
                                 )
                                 onSave(entry, selectedSymptoms.map { (sid, sev) -> DiarySymptom(0, sid, sev) }, initialData.initialAllergens)
                             }
                         ) { Text(AppStrings.get("entry.save", lang)) }
                     }
                 }
+            }
+            UndoBar(modifier = Modifier.navigationBarsPadding())
             }
         }
     }
@@ -345,12 +390,13 @@ private fun MedicationsSection(activeMedications: List<MedicationDayInfo>) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun QuickMarksSection(
-    marks:          List<QuickMark>,
-    onDelete:       (QuickMark) -> Unit,
-    onAddRequested: () -> Unit
+    marks:           List<QuickMark>,
+    onDelete:        (QuickMark) -> Unit,
+    onAddRequested:  () -> Unit,
+    onEditRequested: (QuickMark) -> Unit
 ) {
     val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -367,8 +413,17 @@ private fun QuickMarksSection(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 marks.forEach { mark ->
+                    val interactionSource = remember(mark.id) { MutableInteractionSource() }
                     AssistChip(
-                        onClick  = {  },
+                        onClick  = { },
+                        modifier = Modifier.combinedClickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onLongClickLabel = AppStrings.get("entry.location", lang),
+                            onClick = {  },
+                            onLongClick = { onEditRequested(mark) }
+                        ),
+                        interactionSource = interactionSource,
                         label    = {
                             Text(
                                 "${mark.icon} ${mark.timeSlot.label(lang)}",
@@ -452,13 +507,15 @@ internal fun buildDiaryEntryForSave(
     timeSlot:        TimeSlot,
     hour:            Int?,
     overallSeverity: Int,
-    notes:           String
+    notes:           String,
+    stationId:       Int
 ): DiaryEntry = (initialData.existingEntry ?: DiaryEntry(date = initialData.dateStr)).copy(
     date            = initialData.dateStr,
     timeSlot        = timeSlot,
     hour            = hourFor(timeSlot, hour),
     overallSeverity = overallSeverity,
-    notes           = notes
+    notes           = notes,
+    stationId       = stationId
 )
 
 internal fun hourFor(timeSlot: TimeSlot, hour: Int?): Int? =

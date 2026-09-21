@@ -65,13 +65,17 @@ class DiaryEntrySaveWiringTest {
         Dispatchers.resetMain()
     }
 
-    private fun initialData(existingEntry: DiaryEntry?) = DiaryInitialData(
+    private fun initialData(
+        existingEntry: DiaryEntry?,
+        stationId: Int = OieStation.DEFAULT.id
+    ) = DiaryInitialData(
         dateStr = DATE,
         displayDate = "04.05.2026",
         existingEntry = existingEntry,
         initialSelectedSymptoms = emptyMap(),
         initialAllergens = emptyList(),
-        oieSummary = emptyList()
+        oieSummary = emptyList(),
+        stationId = stationId
     )
 
     @Test
@@ -81,7 +85,8 @@ class DiaryEntrySaveWiringTest {
             timeSlot = TimeSlot.FULL_DAY,
             hour = null,
             overallSeverity = 6,
-            notes = "kihelevad silmad"
+            notes = "kihelevad silmad",
+            stationId = OieStation.DEFAULT.id
         )
 
         assertEquals(0L, entry.id)
@@ -107,7 +112,8 @@ class DiaryEntrySaveWiringTest {
             timeSlot = TimeSlot.HOURLY,
             hour = 14,
             overallSeverity = 8,
-            notes = "uus"
+            notes = "uus",
+            stationId = OieStation.DEFAULT.id
         )
 
         assertEquals(42L, entry.id)
@@ -123,7 +129,8 @@ class DiaryEntrySaveWiringTest {
             timeSlot = TimeSlot.HOURLY,
             hour = 9,
             overallSeverity = 7,
-            notes = "aevastamine"
+            notes = "aevastamine",
+            stationId = OieStation.DEFAULT.id
         )
 
         assertEquals(TimeSlot.HOURLY, entry.timeSlot)
@@ -149,7 +156,8 @@ class DiaryEntrySaveWiringTest {
             timeSlot = TimeSlot.FULL_DAY,
             hour = null,
             overallSeverity = 6,
-            notes = "kihelevad silmad"
+            notes = "kihelevad silmad",
+            stationId = OieStation.DEFAULT.id
         )
         viewModel.saveEntry(
             dateStr = entry.date,
@@ -159,7 +167,8 @@ class DiaryEntrySaveWiringTest {
             overallSeverity = entry.overallSeverity,
             notes = entry.notes,
             selectedSymptoms = mapOf(8L to 6),
-            allergens = emptyList()
+            allergens = emptyList(),
+            stationId = entry.stationId
         )
         testDispatcher.scheduler.runCurrent()
 
@@ -193,7 +202,8 @@ class DiaryEntrySaveWiringTest {
             overallSeverity = 5,
             notes = "",
             selectedSymptoms = mapOf(8L to 5),
-            allergens = emptyList()
+            allergens = emptyList(),
+            stationId = OieStation.DEFAULT.id
         )
         testDispatcher.scheduler.runCurrent()
 
@@ -225,7 +235,8 @@ class DiaryEntrySaveWiringTest {
             overallSeverity = 4,
             notes = "uus",
             selectedSymptoms = mapOf(8L to 4),
-            allergens = emptyList()
+            allergens = emptyList(),
+            stationId = local.stationId
         )
         testDispatcher.scheduler.runCurrent()
 
@@ -242,7 +253,8 @@ class DiaryEntrySaveWiringTest {
             timeSlot = TimeSlot.HOURLY,
             hour = null,
             overallSeverity = 5,
-            notes = ""
+            notes = "",
+            stationId = OieStation.DEFAULT.id
         )
 
         assertEquals(0, entry.hour)
@@ -257,7 +269,8 @@ class DiaryEntrySaveWiringTest {
             timeSlot = TimeSlot.FULL_DAY,
             hour = 14,
             overallSeverity = 5,
-            notes = ""
+            notes = "",
+            stationId = OieStation.DEFAULT.id
         )
 
         assertNull(entry.hour)
@@ -271,6 +284,36 @@ class DiaryEntrySaveWiringTest {
     }
 
     @Test
+    fun `the form station is written onto a new entry`() {
+        val entry = buildDiaryEntryForSave(
+            initialData = initialData(existingEntry = null),
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 6,
+            notes = "uus",
+            stationId = OieStation.PARNU.id
+        )
+
+        assertEquals(OieStation.PARNU.id, entry.stationId)
+    }
+
+    @Test
+    fun `an edited entry keeps the station the form was seeded with`() {
+        val existing = DiaryEntry(id = 42, date = DATE, stationId = OieStation.TARTU.id)
+
+        val entry = buildDiaryEntryForSave(
+            initialData = initialData(existingEntry = existing, stationId = OieStation.TARTU.id),
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 6,
+            notes = "uuendatud",
+            stationId = OieStation.TARTU.id
+        )
+
+        assertEquals(OieStation.TARTU.id, entry.stationId)
+    }
+
+    @Test
     fun `a new entry takes the preselected station`() {
         every { profileStore.getSelectedStation() } returns OieStation.TARTU
         val viewModel = CalendarViewModel(dao, oieRepo, application, profileStore = profileStore)
@@ -279,15 +322,25 @@ class DiaryEntrySaveWiringTest {
         coEvery { dao.getEntriesForDate(DATE, null) } returns emptyList()
         coEvery { dao.insertEntry(capture(insertedEntry)) } answers { insertedEntry.captured.id }
 
-        viewModel.saveEntry(
-            dateStr = DATE,
-            existingEntry = null,
+        val seeded = initialData(existingEntry = null, stationId = OieStation.TARTU.id)
+        val entry = buildDiaryEntryForSave(
+            initialData = seeded,
             timeSlot = TimeSlot.FULL_DAY,
             hour = null,
             overallSeverity = 6,
             notes = "uus",
+            stationId = seeded.stationId
+        )
+        viewModel.saveEntry(
+            dateStr = entry.date,
+            existingEntry = entry.asExistingEntryOrNull(),
+            timeSlot = entry.timeSlot,
+            hour = entry.hour,
+            overallSeverity = entry.overallSeverity,
+            notes = entry.notes,
             selectedSymptoms = emptyMap(),
-            allergens = emptyList()
+            allergens = emptyList(),
+            stationId = entry.stationId
         )
         testDispatcher.scheduler.runCurrent()
 
@@ -323,7 +376,8 @@ class DiaryEntrySaveWiringTest {
             overallSeverity = 8,
             notes = "uuendatud",
             selectedSymptoms = emptyMap(),
-            allergens = emptyList()
+            allergens = emptyList(),
+            stationId = existing.stationId
         )
         testDispatcher.scheduler.runCurrent()
 

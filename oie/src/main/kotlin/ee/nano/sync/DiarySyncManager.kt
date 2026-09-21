@@ -1,10 +1,12 @@
 package ee.nano.sync
 
 import android.util.Log
-import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import ee.nano.data.remote.DiaryEntryWithDetails
 import ee.nano.data.remote.diaryEntryToFirestore
+import ee.nano.data.remote.quickMarkToFirestore
+import ee.nano.data.remote.symptomMarkToFirestore
 import ee.nano.domain.model.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -127,7 +129,14 @@ class DiarySyncManager(
         _dependentSymptomMarks.value = _dependentSymptomMarks.value - dependentId
     }
 
-    fun uploadQuickMark(db: FirebaseFirestore, currentUid: String, uid: String, mark: QuickMark, isDependent: Boolean) {
+    fun uploadQuickMark(
+        db: FirebaseFirestore,
+        currentUid: String,
+        uid: String,
+        mark: QuickMark,
+        isDependent: Boolean,
+        isCorrection: Boolean = false
+    ) {
         val root = if (isDependent) {
             db.collection("marks").document(currentUid).collection("dependents").document(uid)
         } else {
@@ -135,15 +144,9 @@ class DiarySyncManager(
         }
         scope.launch {
             try {
-                root.collection("quickMarks").document(mark.id.toString())
-                    .set(mapOf(
-                        "date"      to mark.date,
-                        "timeSlot"  to mark.timeSlot.name,
-                        "hour"      to mark.hour,
-                        "icon"      to mark.icon,
-                        "createdAt" to FieldValue.serverTimestamp()
-                    ))
-                    .await()
+                val doc = root.collection("quickMarks").document(mark.id.toString())
+                val payload = quickMarkToFirestore(mark, isCorrection)
+                if (isCorrection) doc.set(payload, SetOptions.merge()).await() else doc.set(payload).await()
             } catch (e: Exception) {
                 Log.w(TAG, "QuickMark upload failed: ${e.message}")
             }
@@ -172,11 +175,7 @@ class DiarySyncManager(
             try {
                 db.collection("marks").document(uid)
                     .collection("symptomMarks").document(mark.id.toString())
-                    .set(mapOf(
-                        "date"      to mark.date,
-                        "notes"     to mark.notes,
-                        "createdAt" to FieldValue.serverTimestamp()
-                    ))
+                    .set(symptomMarkToFirestore(mark))
                     .await()
             } catch (e: Exception) {
                 Log.w(TAG, "SymptomMark upload failed: ${e.message}")
@@ -246,11 +245,7 @@ class DiarySyncManager(
                 db.collection("marks").document(parentUid)
                     .collection("dependents").document(dependentId)
                     .collection("symptomMarks").document(mark.id.toString())
-                    .set(mapOf(
-                        "date"      to mark.date,
-                        "notes"     to mark.notes,
-                        "createdAt" to FieldValue.serverTimestamp()
-                    ))
+                    .set(symptomMarkToFirestore(mark))
                     .await()
             } catch (e: Exception) {
                 Log.w(TAG, "uploadDependentSymptomMark failed: ${e.message}")

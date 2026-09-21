@@ -515,28 +515,41 @@ fun rememberCalendarSectionActions(
                 }
             }
         },
-        onSymptomDayLongPress = { dateStr, note ->
-            if (syncViewModel != null) {
+        onSymptomDayLongPress = { dateStr, note, stationId ->
+            if (syncViewModel == null) {
+                false
+            } else {
                 val childUid = state.selectedChildUid
                 val depId = state.selectedDependentId
-                when {
-                    childUid != null -> {
-                        val existing = syncViewModel.childrenSymptomMarks.value[childUid]?.find { it.date == dateStr }
-                        val markToUpload = existing?.copy(notes = note)
-                            ?: SymptomMark(id = System.currentTimeMillis(), date = dateStr, notes = note, createdAt = System.currentTimeMillis(), stationId = syncViewModel.selectedContext.value.station.id)
-                        syncViewModel.updateChildSymptomMark(childUid, markToUpload)
+                val preselected = syncViewModel.selectedContext.value.station.id
+                val now = System.currentTimeMillis()
+                when (resolveSymptomMarkRoute(childUid, depId)) {
+                    SymptomMarkRoute.CHILD -> {
+                        val uid = requireNotNull(childUid)
+                        val existing = syncViewModel.childrenSymptomMarks.value[uid]?.find { it.date == dateStr }
+                        syncViewModel.updateChildSymptomMark(
+                            uid,
+                            buildSymptomMarkForUpload(existing, dateStr, note, stationId, preselected, now)
+                        )
+                        true
                     }
-                    depId != null -> {
-                        val existing = syncViewModel.dependentSymptomMarks.value[depId]?.find { it.date == dateStr }
-                        val markToUpload = existing?.copy(notes = note)
-                            ?: SymptomMark(id = System.currentTimeMillis(), date = dateStr, notes = note, createdAt = System.currentTimeMillis(), stationId = syncViewModel.selectedContext.value.station.id)
-                        syncViewModel.uploadDependentSymptomMark(depId, markToUpload)
+                    SymptomMarkRoute.DEPENDENT -> {
+                        val id = requireNotNull(depId)
+                        val existing = syncViewModel.dependentSymptomMarks.value[id]?.find { it.date == dateStr }
+                        syncViewModel.uploadDependentSymptomMark(
+                            id,
+                            buildSymptomMarkForUpload(existing, dateStr, note, stationId, preselected, now)
+                        )
+                        true
                     }
+                    SymptomMarkRoute.NONE -> false
                 }
             }
         },
         onToggleSymptomMark = { date, note -> viewModel.toggleSymptomMark(date, note ?: "") },
-        onUpdateSymptomMarkNote = { date, note -> viewModel.updateSymptomMarkNote(date, note) },
+        onUpdateSymptomMarkNote = { date, note, stationId, onApplied ->
+            viewModel.updateSymptomMarkNote(date, note, stationId, onApplied)
+        },
         onUpdateRemoteOwnMark = { mark ->
             syncViewModel?.currentUid?.value?.let { uid ->
                 syncViewModel.onSymptomMarkToggled(uid, mark, null)
@@ -688,17 +701,24 @@ fun rememberCalendarSectionActions(
                 overallSeverity = entry.overallSeverity,
                 notes = entry.notes,
                 selectedSymptoms = symptoms.associate { it.symptomId to it.severity },
-                allergens = allergens
+                allergens = allergens,
+                stationId = entry.stationId
             )
         },
         onDeleteDiaryEntry = { _ ->
             state.selectedDay?.existingEntry?.let { viewModel.deleteEntry(it) }
         },
         onQuickMarkInserted = { mark ->
-            viewModel.insertQuickMark(mark.date, mark.timeSlot, mark.hour, mark.icon)
+            viewModel.insertQuickMark(mark.date, mark.timeSlot, mark.hour, mark.icon, mark.stationId)
         },
         onQuickMarkDeleted = { markId ->
             state.selectedDay?.quickMarks?.find { it.id == markId }?.let { viewModel.deleteQuickMark(it) }
+        },
+        onQuickMarkUpdated = { mark -> viewModel.updateQuickMark(mark) },
+        currentPersonKey = {
+            syncViewModel?.let { svm ->
+                svm.selectedChildUids.value.firstOrNull() ?: svm.selectedDependentIds.value.firstOrNull()
+            }
         },
         onDeleteAllTakenLogsInRange = { entryId, start, end ->
             viewModel.deleteAllTakenLogsInRange(entryId, start, end)
@@ -792,6 +812,10 @@ fun CalendarSyncOrchestration(
             val target = if (selectedDependentId == null) selectedChildUid else selectedDependentId
             syncViewModel.uploadQuickMark(mark, target)
         }
+        viewModel.onQuickMarkCorrected = { mark ->
+            val target = if (selectedDependentId == null) selectedChildUid else selectedDependentId
+            syncViewModel.uploadQuickMarkCorrection(mark, target)
+        }
         viewModel.onQuickMarkDeleted = { markId ->
             val target = if (selectedDependentId == null) selectedChildUid else selectedDependentId
             syncViewModel.deleteQuickMarkRemote(markId, target)
@@ -800,6 +824,7 @@ fun CalendarSyncOrchestration(
             viewModel.onDiaryEntrySaved = null
             viewModel.onDiaryEntryDeleted = null
             viewModel.onQuickMarkInserted = null
+            viewModel.onQuickMarkCorrected = null
             viewModel.onQuickMarkDeleted = null
         }
     }

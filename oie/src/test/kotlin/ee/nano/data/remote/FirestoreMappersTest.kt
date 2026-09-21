@@ -5,9 +5,15 @@ import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
+import io.mockk.every
+import io.mockk.mockk
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -123,5 +129,184 @@ class FirestoreMappersTest {
 
         assertEquals(listOf(DiarySymptom(42L, 11L, 2)), parsed.symptoms)
         assertTrue(parsed.symptomRecords.isEmpty())
+    }
+
+    private fun snapshot(docId: String, fields: Map<String, Any?>): DocumentSnapshot {
+        val snap = mockk<DocumentSnapshot>()
+        every { snap.id } returns docId
+        every { snap.getString(any()) } answers { fields[firstArg<String>()] as? String }
+        every { snap.getLong(any()) } answers { (fields[firstArg<String>()] as? Number)?.toLong() }
+        every { snap.get(any<String>()) } answers { fields[firstArg<String>()] }
+        return snap
+    }
+
+    @Test
+    fun `diary entry carries its station through a write and read round trip`() {
+        val entry = DiaryEntry(
+            id = 42L, date = "2026-06-21", timeSlot = TimeSlot.MORNING, hour = 9,
+            overallSeverity = 7, notes = "itchy eyes", createdAt = 1234L, stationId = 29
+        )
+
+        val wire = diaryEntryToFirestore(entry, emptyList(), emptyList())
+        assertEquals(29, wire["stationId"])
+
+        val parsed = diaryEntryWithDetailsFromFirestore("42", wire + mapOf("createdAt" to 1234L))!!
+        assertEquals(29, parsed.entry.stationId)
+    }
+
+    @Test
+    fun `diary entry reads a station delivered as Long`() {
+        val parsed = diaryEntryWithDetailsFromFirestore(
+            documentId = "42",
+            data = mapOf("date" to "2026-06-21", "stationId" to 29L)
+        )!!
+
+        assertEquals(29, parsed.entry.stationId)
+    }
+
+    @Test
+    fun `diary entry without a station reads as Tallinn`() {
+        val parsed = diaryEntryWithDetailsFromFirestore(
+            documentId = "42",
+            data = mapOf("date" to "2026-06-21")
+        )!!
+
+        assertEquals(23, parsed.entry.stationId)
+    }
+
+    @Test
+    fun `diary entry with an unrecognised station reads as Tallinn`() {
+        val parsed = diaryEntryWithDetailsFromFirestore(
+            documentId = "42",
+            data = mapOf("date" to "2026-06-21", "stationId" to 99L)
+        )!!
+
+        assertEquals(23, parsed.entry.stationId)
+    }
+
+    @Test
+    fun `quick mark carries its station through a write and read round trip`() {
+        val mark = QuickMark(
+            id = 7L, date = "2026-06-21", timeSlot = TimeSlot.MORNING,
+            hour = 9, icon = "🤧", createdAt = 1234L, stationId = 29
+        )
+
+        val wire = quickMarkToFirestore(mark)
+        assertEquals(29, wire["stationId"])
+
+        val parsed = snapshot("7", wire + mapOf("createdAt" to 1234L)).toQuickMark()!!
+        assertEquals(29, parsed.stationId)
+    }
+
+    @Test
+    fun `quick mark without a station reads as Tallinn`() {
+        val parsed = snapshot(
+            "7",
+            mapOf("date" to "2026-06-21", "timeSlot" to TimeSlot.MORNING.name, "icon" to "🤧", "createdAt" to 1234L)
+        ).toQuickMark()!!
+
+        assertEquals(23, parsed.stationId)
+    }
+
+    @Test
+    fun `quick mark with an unrecognised station reads as Tallinn`() {
+        val parsed = snapshot(
+            "7",
+            mapOf(
+                "date" to "2026-06-21", "timeSlot" to TimeSlot.MORNING.name,
+                "icon" to "🤧", "createdAt" to 1234L, "stationId" to 99L
+            )
+        ).toQuickMark()!!
+
+        assertEquals(23, parsed.stationId)
+    }
+
+    @Test
+    fun `day mark carries its station through a write and read round trip`() {
+        val mark = SymptomMark(id = 5L, date = "2026-06-21", notes = "rough day", createdAt = 1234L, stationId = 29)
+
+        val wire = symptomMarkToFirestore(mark)
+        assertEquals(29, wire["stationId"])
+
+        val parsed = snapshot("5", wire + mapOf("createdAt" to 1234L)).toSymptomMark()!!
+        assertEquals(29, parsed.stationId)
+    }
+
+    @Test
+    fun `day mark without a station reads as Tallinn`() {
+        val parsed = snapshot("5", mapOf("date" to "2026-06-21", "createdAt" to 1234L)).toSymptomMark()!!
+
+        assertEquals(23, parsed.stationId)
+    }
+
+    @Test
+    fun `day mark with an unrecognised station reads as Tallinn`() {
+        val parsed = snapshot(
+            "5",
+            mapOf("date" to "2026-06-21", "createdAt" to 1234L, "stationId" to 99L)
+        ).toSymptomMark()!!
+
+        assertEquals(23, parsed.stationId)
+    }
+
+    @Test
+    fun `a managed dependent's day mark is written by the same mapper as the owner's`() {
+        val mark = SymptomMark(id = 5L, date = "2026-06-21", notes = "", createdAt = 1234L, stationId = 25)
+
+        assertEquals(25, symptomMarkToFirestore(mark)["stationId"])
+    }
+
+    @Test
+    fun `no mark payload drops a field an older build depends on`() {
+        val entryKeys = diaryEntryToFirestore(
+            DiaryEntry(id = 1L, date = "2026-06-21", createdAt = 1L),
+            emptyList(), emptyList()
+        ).keys
+        assertTrue(
+            entryKeys.containsAll(
+                listOf("date", "timeSlot", "hour", "overallSeverity", "notes", "createdAt", "symptoms", "allergens")
+            )
+        )
+
+        val quickKeys = quickMarkToFirestore(
+            QuickMark(id = 1L, date = "2026-06-21", timeSlot = TimeSlot.MORNING, icon = "🤧", createdAt = 1L)
+        ).keys
+        assertTrue(quickKeys.containsAll(listOf("date", "timeSlot", "hour", "icon", "createdAt")))
+
+        val dayKeys = symptomMarkToFirestore(
+            SymptomMark(id = 1L, date = "2026-06-21", notes = "", createdAt = 1L)
+        ).keys
+        assertTrue(dayKeys.containsAll(listOf("date", "notes", "createdAt")))
+    }
+
+    @Test
+    fun `both mark payloads carry the station`() {
+        val quick = quickMarkToFirestore(
+            QuickMark(id = 1L, date = "2026-06-21", timeSlot = TimeSlot.MORNING, icon = "🤧", createdAt = 1L, stationId = 29)
+        )
+        assertEquals(29, quick["stationId"])
+
+        val day = symptomMarkToFirestore(
+            SymptomMark(id = 1L, date = "2026-06-21", notes = "", createdAt = 1L, stationId = 29)
+        )
+        assertEquals(29, day["stationId"])
+    }
+
+    @Test
+    fun `a quick mark correction leaves createdAt to the server's existing value`() {
+        val mark = QuickMark(
+            id = 1L, date = "2026-06-21", timeSlot = TimeSlot.MORNING,
+            hour = 9, icon = "🤧", createdAt = 1L, stationId = 29
+        )
+
+        val correction = quickMarkToFirestore(mark, isCorrection = true)
+        assertFalse(
+            "A correction must not re-stamp createdAt.",
+            correction.containsKey("createdAt")
+        )
+        assertEquals(29, correction["stationId"])
+        assertEquals("🤧", correction["icon"])
+
+        assertTrue(quickMarkToFirestore(mark).containsKey("createdAt"))
     }
 }

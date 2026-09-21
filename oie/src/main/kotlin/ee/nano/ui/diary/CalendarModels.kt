@@ -3,6 +3,7 @@ package ee.nano.ui.diary
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.OieMeasurement
@@ -45,5 +46,6 @@ data class DiaryInitialData(
     val initialAllergens: List<AllergenEntry>,
     val oieSummary: List<OieMeasurement>,
     val quickMarks: List<QuickMark> = emptyList(),
-    val activeMedications: List<MedicationDayInfo> = emptyList()
+    val activeMedications: List<MedicationDayInfo> = emptyList(),
+    val stationId: Int = OieStation.DEFAULT.id
 )

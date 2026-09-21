@@ -877,6 +877,12 @@ class SyncViewModel(
         syncService.uploadQuickMark(uid, mark)
     }
 
+    fun uploadQuickMarkCorrection(mark: QuickMark, targetUid: String? = null) {
+        if (profile.value.isInactive) return
+        val uid = targetUid ?: syncService.currentUid.value ?: return
+        syncService.uploadQuickMark(uid, mark, isCorrection = true)
+    }
+
     fun deleteQuickMarkRemote(markId: Long, targetUid: String? = null) {
         if (profile.value.isInactive) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
