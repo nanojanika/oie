@@ -3,7 +3,9 @@ package ee.nano.domain.analysis
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.SymptomRecord
 import ee.nano.testsupport.analyzeAtTallinn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -68,7 +70,7 @@ class PerCityMatchingTest {
     }
 
     @Test
-    fun `the per-symptom summary reads the entry's own city`() {
+    fun `the marked-day summary reads the mark's own city`() {
         val result = CorrelationAnalyzer.analyze(
             entries = emptyList(),
             symptomMarks = listOf(DatedStation(day, OieStation.PARNU)),
@@ -85,6 +87,51 @@ class PerCityMatchingTest {
 
         val summary = result.markedDayOieValues.single { it.indicator == OieIndicator.BIRCH }
         assertEquals("the mark must read Pärnu's air, not Tallinn's", 12f, summary.averageValue, 0.001f)
+    }
+
+    @Test
+    fun `the per-symptom summary reads the entry's own city`() {
+        val result = sameDayTwoCityEntries(tartuBirch = "80", tallinnBirch = "0")
+
+        val sneezing = result.allergySymptomOieValues.single { it.symptom.id == SNEEZING }
+        val itching = result.allergySymptomOieValues.single { it.symptom.id == ITCHING }
+        assertEquals(
+            "the Tartu entry's symptom must read Tartu's air",
+            80f,
+            sneezing.oieValues.single { it.indicator == OieIndicator.BIRCH }.averageValue,
+            0.001f
+        )
+        assertTrue(
+            "the Tallinn entry's symptom must not borrow Tartu's birch",
+            itching.oieValues.none { it.indicator == OieIndicator.BIRCH }
+        )
+    }
+
+    @Test
+    fun `symptom frequencies on oie days keep each entry's own symptoms`() {
+        val result = sameDayTwoCityEntries(tartuBirch = "80", tallinnBirch = "30")
+
+        val frequencies = result.allergyImpacts.single { it.indicatorId == birch }
+            .symptomFrequencies.associate { (symptom, count) -> symptom.id to count }
+        assertEquals(mapOf(SNEEZING to 1, ITCHING to 1), frequencies)
+    }
+
+    @Test
+    fun `the marked-day total counts the same records the overlaps score`() {
+        val mark = DatedStation(day, OieStation.TARTU)
+        val result = CorrelationAnalyzer.analyze(
+            entries = emptyList(),
+            symptomMarks = listOf(mark, mark),
+            allDiarySymptoms = emptyList(),
+            symptoms = emptyList(),
+            allergens = emptyList(),
+            oieByStation = mapOf(OieStation.TARTU to listOf(reading(day, "80", birch, OieStation.TARTU))),
+            startIso = day,
+            endIso = day
+        )
+
+        assertEquals(1, result.markedDayCorrelations.single { it.indicatorId == birch }.overlapCount)
+        assertEquals("a duplicated mark is still one record", 1, result.markedDayCount)
     }
 
     @Test
@@ -204,6 +251,30 @@ class PerCityMatchingTest {
 
         assertTrue("fixture produced no impacts - the assertion would be vacuous", after.allergyImpacts.isNotEmpty())
         assertEquals(before, after)
+    }
+
+    private fun sameDayTwoCityEntries(tartuBirch: String, tallinnBirch: String) = CorrelationAnalyzer.analyze(
+        entries = listOf(
+            DiaryEntry(id = 1, date = day, overallSeverity = 8, stationId = OieStation.TARTU.id),
+            DiaryEntry(id = 2, date = day, overallSeverity = 8, stationId = OieStation.TALLINN.id)
+        ),
+        allDiarySymptoms = listOf(DiarySymptom(1, SNEEZING, 3), DiarySymptom(2, ITCHING, 3)),
+        symptoms = listOf(
+            SymptomRecord(id = SNEEZING, nameEt = "Aevastamine", icon = "🤧"),
+            SymptomRecord(id = ITCHING, nameEt = "Sügelus", icon = "👁️")
+        ),
+        allergens = emptyList(),
+        oieByStation = mapOf(
+            OieStation.TARTU to listOf(reading(day, tartuBirch, birch, OieStation.TARTU)),
+            OieStation.TALLINN to listOf(reading(day, tallinnBirch, birch, OieStation.TALLINN))
+        ),
+        startIso = day,
+        endIso = day
+    )
+
+    private companion object {
+        const val SNEEZING = 101L
+        const val ITCHING = 102L
     }
 
     private fun reading(date: String, value: String, indicatorId: Int, station: OieStation) =

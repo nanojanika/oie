@@ -45,6 +45,7 @@ import ee.nano.domain.analysis.CorrelationResult
 import ee.nano.domain.analysis.CorrelationStrength
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.DailyEffectiveness
 import ee.nano.domain.model.MedicationCohort
 import ee.nano.domain.model.SymptomRecord
@@ -52,7 +53,6 @@ import ee.nano.ui.analysis.components.DailySummaryBottomSheet
 import ee.nano.ui.analysis.components.EffectivenessTimeline
 import ee.nano.ui.analysis.components.MedicationComparisonOverview
 import ee.nano.util.AppLanguage
-import ee.nano.domain.enum.OieStation
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -62,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -578,6 +579,7 @@ private fun UnavailableLocationsNote(
             Text("ℹ️", fontSize = 20.sp)
             Text(
                 text = String.format(
+                    Locale.ROOT,
                     AppStrings.get("analysis.overlaps_location_unavailable", lang),
                     names,
                     excludedRecordCount

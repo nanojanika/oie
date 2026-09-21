@@ -57,8 +57,8 @@ class MeasuredForecastSeparationTest {
         repo.failingStations += OieStation.TARTU
 
         val forecast = KeyedForecastRepository()
-        forecast.byLocation["tartu"] = snapshot(date, OieIndicator.BIRCH.id, 99.0)
-        forecast.byLocation["tallinn"] = snapshot(date, OieIndicator.BIRCH.id, 77.0)
+        forecast.byLocation[OieForecastLocation.TARTU.locationId] = snapshot(date, OieIndicator.BIRCH.id, 99.0)
+        forecast.byLocation[OieForecastLocation.TALLINN.locationId] = snapshot(date, OieIndicator.BIRCH.id, 77.0)
 
         val result = useCase(repo, forecast).forStations(
             setOf(OieIndicator.BIRCH.id), date, date,
@@ -98,7 +98,7 @@ class MeasuredForecastSeparationTest {
         repo.dataByStation[OieStation.TARTU] = emptyList()
 
         val forecast = KeyedForecastRepository()
-        forecast.byLocation["tartu"] = snapshot(date, OieIndicator.BIRCH.id, 33.0)
+        forecast.byLocation[OieForecastLocation.TARTU.locationId] = snapshot(date, OieIndicator.BIRCH.id, 33.0)
 
         val result = useCase(repo, forecast).forStations(
             setOf(OieIndicator.BIRCH.id), date, date,
@@ -125,18 +125,23 @@ class MeasuredForecastSeparationTest {
     }
 
     @Test
-    fun `a location that succeeds with nothing yields an empty series not a forecast-filled one`() = runBlocking {
+    fun `a location that succeeds with nothing stays empty rather than taking another city's forecast`() = runBlocking {
         val date = "2026-07-20"
         val repo = CountingOieRepository()
         repo.dataByStation[OieStation.PARNU] = emptyList()
+        repo.dataByStation[OieStation.TALLINN] = emptyList()
 
-        val result = useCase(repo, KeyedForecastRepository()).forStations(
-            setOf(OieIndicator.BIRCH.id), date, date, listOf(OieStation.PARNU)
+        val forecast = KeyedForecastRepository()
+        forecast.byLocation[OieForecastLocation.TALLINN.locationId] = snapshot(date, OieIndicator.BIRCH.id, 77.0)
+
+        val result = useCase(repo, forecast).forStations(
+            setOf(OieIndicator.BIRCH.id), date, date, listOf(OieStation.PARNU, OieStation.TALLINN)
         )
 
         assertTrue("an empty success is not a failure", result.failedStations.isEmpty())
         assertTrue(result.perStation.containsKey(OieStation.PARNU))
         assertEquals(emptyList<OieMeasurement>(), result.perStation[OieStation.PARNU])
+        assertEquals(listOf("77.0"), result.perStation[OieStation.TALLINN].orEmpty().map { it.value })
     }
 
     @Test
@@ -152,7 +157,7 @@ class MeasuredForecastSeparationTest {
             )
         )
         val forecast = KeyedForecastRepository()
-        forecast.byLocation["tallinn"] = snapshot(date, OieIndicator.BIRCH.id, 99.0)
+        forecast.byLocation[OieForecastLocation.TALLINN.locationId] = snapshot(date, OieIndicator.BIRCH.id, 99.0)
 
         val rows = useCase(repo, forecast)
             .forStations(setOf(OieIndicator.BIRCH.id), date, date, listOf(OieStation.TALLINN))

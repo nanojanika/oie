@@ -69,7 +69,9 @@ class KattuvusedLocationControlsSourceTest {
     @Test
     fun `the explanation states the split, not only the per-record rule`() {
         val text = repoFile("oie/src/main/kotlin/ee/nano/util/strings/AnalysisStrings.kt").readText()
-        val entry = text.substringAfter("\"analysis.overlaps_location_info\"").substringBefore("),")
+        val key = "\"analysis.overlaps_location_info\""
+        assertTrue("the key is missing from AnalysisStrings", text.contains(key))
+        val entry = text.substringAfter(key).substringBefore("),")
 
         assertTrue("the Estonian copy is missing", entry.contains("AppLanguage.ET"))
         assertTrue("the English copy is missing", entry.contains("AppLanguage.EN"))

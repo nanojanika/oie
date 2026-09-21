@@ -61,16 +61,15 @@ class GetMergedOieDataUseCase(
         val results = coroutineScope {
             distinct.map { station ->
                 async {
-                    try {
-                        val measured = fetchMeasured(indicatorIds, startIso, endIso, station)
-                        StationOie(
-                            station,
-                            mergeWithForecast(indicatorIds, startIso, endIso, station, measured)
-                        )
+                    val measured = try {
+                        fetchMeasured(indicatorIds, startIso, endIso, station)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
                         null
+                    }
+                    measured?.let {
+                        StationOie(station, mergeWithForecast(indicatorIds, startIso, endIso, station, it))
                     }
                 }
             }.awaitAll()

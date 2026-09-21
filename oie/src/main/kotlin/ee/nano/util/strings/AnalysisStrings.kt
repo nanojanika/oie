@@ -5,11 +5,11 @@ import ee.nano.util.AppLanguage
 internal val AnalysisStrings = mapOf(
     "analysis.title"         to mapOf(AppLanguage.ET to "Analüüs",            AppLanguage.EN to "Analysis"),
     "analysis.overlaps_location_unavailable" to mapOf(
-        AppLanguage.ET to "%1\$s andmeid ei õnnestunud laadida. Allolevad arvud katavad ainult osa perioodist. Välja jäi kirjeid: %2\$d.",
-        AppLanguage.EN to "Could not load data for %1\$s. The figures below cover only part of the period. Records excluded: %2\$d."
+        AppLanguage.ET to "Õietolmuandmeid ei õnnestunud laadida: %1\$s. Sealsed kirjed puuduvad allolevatest arvudest, seega on arvud osalised. Välja jäi kirjeid: %2\$d.",
+        AppLanguage.EN to "Could not load oie data for %1\$s. Records made there are missing from the figures below, so they are partial. Records excluded: %2\$d."
     ),
     "analysis.overlaps_location_info" to mapOf(
-        AppLanguage.ET to "Kattuvused võrdlevad iga kirjet selle enda asukoha õietolmuga. Allpool olev ravimivõrdlus ja märgitud mustrite ajajoon järgivad valitud asukohta.",
+        AppLanguage.ET to "Kattuvused võrdlevad iga kirjet selle enda asukoha õietolmuga. Allpool olevad ravimivõrdlus ja märgitud mustrite ajajoon järgivad valitud asukohta.",
         AppLanguage.EN to "Overlaps compare each record against its own location's oie. The medication comparison and recorded patterns timeline below follow the selected location."
     ),
     "analysis.graph"         to mapOf(AppLanguage.ET to "Graafik",             AppLanguage.EN to "Graph"),
