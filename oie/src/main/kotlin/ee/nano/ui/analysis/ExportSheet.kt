@@ -97,7 +97,14 @@ fun ExportSetupSheet(
             ) {
                 ExportPreviewRow(AppStrings.get("context.person", lang), peopleLabel)
                 ExportPreviewRow(AppStrings.get("context.period", lang), period)
-                ExportPreviewRow(AppStrings.get("context.place", lang), uiState.selectedStation.name(lang))
+                ExportPreviewRow(
+                    AppStrings.get("analysis.export_oie_station", lang),
+                    uiState.selectedStation.name(lang)
+                )
+                ExportPreviewRow(
+                    AppStrings.get("context.place", lang),
+                    AppStrings.get("analysis.export_place_note", lang)
+                )
                 ExportPreviewRow(AppStrings.get("analysis.export_groups", lang), groups)
                 ExportPreviewRow(AppStrings.get("analysis.export_filename", lang), fileName)
             }

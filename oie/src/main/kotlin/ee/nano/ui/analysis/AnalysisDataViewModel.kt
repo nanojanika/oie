@@ -631,6 +631,16 @@ class AnalysisDataViewModel(
                         MedicationTakenFact(date = log.date, medicationName = record.name, takenByUid = log.takenByUid)
                     } ?: emptyList()
 
+                val localSymptomMarkRecords = if (shouldLoadLocal) {
+                    dao.getSymptomMarksInRange(state.startDate, state.endDate, null)
+                } else emptyList()
+                val remoteOwnSymptomMarkRecords = syncViewModel?.remoteOwnSymptomMarks?.value
+                    ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
+                val stationIds = groupStationIdsByDate(
+                    diaryEntries.map { it.date to it.stationId } +
+                        (localSymptomMarkRecords + remoteOwnSymptomMarkRecords).map { it.date to it.stationId }
+                )
+
                 PersonExportBlock(
                     displayName = syncViewModel?.activeProfile?.value?.avatar?.let { "$it ${syncViewModel.activeProfile.value.nickname}" }
                         ?: AppStrings.get("child_filter.own", lang),
@@ -640,15 +650,16 @@ class AnalysisDataViewModel(
                     symptomsByDate = symptomsByDateLabel,
                     allergensByDate = combinedAllergens,
                     medicationPeriods = medPeriods,
-                    medicationTakenLogs = medTaken + remoteMedTaken
+                    medicationTakenLogs = medTaken + remoteMedTaken,
+                    stationIdsByDate = stationIds
                 )
             }
             key.startsWith("child:") -> {
                 val uid = key.removePrefix("child:")
                 val records = dao.getAllSymptomsOnce().associateBy { it.id }
-                val marks = syncViewModel?.childrenSymptomMarks?.value?.get(uid)
-                    ?.filter { it.date in state.startDate..state.endDate }
-                    ?.map { it.date }?.toSet() ?: emptySet()
+                val markRecords = syncViewModel?.childrenSymptomMarks?.value?.get(uid)
+                    ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
+                val marks = markRecords.map { it.date }.toSet()
                 
                 val details = syncViewModel?.childrenDiaryDetails?.value?.get(uid)
                     ?.filter { it.entry.date in state.startDate..state.endDate } ?: emptyList()
@@ -700,14 +711,18 @@ class AnalysisDataViewModel(
                     symptomsByDate = symptomsByDate,
                     allergensByDate = allergens,
                     medicationPeriods = medPeriods,
-                    medicationTakenLogs = medTaken
+                    medicationTakenLogs = medTaken,
+                    stationIdsByDate = groupStationIdsByDate(
+                        details.map { it.entry.date to it.entry.stationId } +
+                            markRecords.map { it.date to it.stationId }
+                    )
                 )
             }
             key.startsWith("dependent:") -> {
                 val id = key.removePrefix("dependent:")
-                val marks = syncViewModel?.dependentSymptomMarks?.value?.get(id)
-                    ?.filter { it.date in state.startDate..state.endDate }
-                    ?.map { it.date }?.toSet() ?: emptySet()
+                val markRecords = syncViewModel?.dependentSymptomMarks?.value?.get(id)
+                    ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
+                val marks = markRecords.map { it.date }.toSet()
                 
                 val medEntries = syncViewModel?.dependentMedicationEntries?.value?.get(id)
                     ?.filter { it.startDate <= state.endDate && (it.endDate == null || it.endDate >= state.startDate) } ?: emptyList()
@@ -739,7 +754,10 @@ class AnalysisDataViewModel(
                     symptomMarkedDates = marks,
                     enesetunneMarkedDates = marks,
                     medicationPeriods = medPeriods,
-                    medicationTakenLogs = medTaken
+                    medicationTakenLogs = medTaken,
+                    stationIdsByDate = groupStationIdsByDate(
+                        markRecords.map { it.date to it.stationId }
+                    )
                 )
             }
             else -> PersonExportBlock(displayName = key)
@@ -766,6 +784,9 @@ class AnalysisDataViewModel(
         } catch (_: Exception) { emptyList() }
     }
 }
+
+private fun groupStationIdsByDate(pairs: List<Pair<String, Int>>): Map<String, Set<Int>> =
+    pairs.groupBy({ it.first }, { it.second }).mapValues { (_, ids) -> ids.toSet() }
 
 private fun mergeAllergensByDate(
     vararg sources: Map<String, List<AllergenEvent>>
