@@ -185,6 +185,20 @@ data class SeasonFixture(
                     )
                 }
 
+            val secondPersonQuickMarks = dates.filterIndexed { index, _ -> index % 13 == 0 }
+                .mapIndexed { index, date ->
+                    QuickMark(
+                        id = 2000L + index,
+                        date = date,
+                        timeSlot = TimeSlot.EVENING,
+                        hour = 20,
+                        icon = "😷",
+                        createdAt = index.toLong(),
+                        targetUid = SECOND_PERSON_UID,
+                        stationId = stationId
+                    )
+                }
+
             val scheduledRecord = MedicationRecord(id = 2, name = "Scheduled medication", createdAt = 0)
             val scheduledEntry = MedicationEntry(
                 id = 2,
@@ -221,7 +235,7 @@ data class SeasonFixture(
                     medicationEntries = base.evidence.medicationEntries + scheduledEntry,
                     medicationRecords = base.evidence.medicationRecords + scheduledRecord
                 ),
-                quickMarks = quickMarks,
+                quickMarks = quickMarks + secondPersonQuickMarks,
                 medicationPeriods = periods
             )
         }
@@ -236,22 +250,40 @@ data class SeasonFixture(
             require(stationIds.isNotEmpty()) { "createMixed needs at least one station" }
             val base = createRich(stationIds.first())
             val indexByDate = dates().withIndex().associate { (index, date) -> date to index }
-            fun stationFor(date: String): Int = stationIds[(indexByDate[date] ?: 0) % stationIds.size]
+            fun stationFor(date: String, kind: Int): Int =
+                stationIds[((indexByDate[date] ?: 0) + kind) % stationIds.size]
 
             return base.copy(
                 evidence = base.evidence.copy(
-                    diaryEntries = base.evidence.diaryEntries.map { it.copy(stationId = stationFor(it.date)) },
-                    symptomMarks = base.evidence.symptomMarks.map { it.copy(stationId = stationFor(it.date)) }
+                    diaryEntries = base.evidence.diaryEntries.map { it.copy(stationId = stationFor(it.date, 0)) },
+                    symptomMarks = base.evidence.symptomMarks.map { it.copy(stationId = stationFor(it.date, 1)) }
                 ),
-                quickMarks = base.quickMarks.map { it.copy(stationId = stationFor(it.date)) }
+                quickMarks = base.quickMarks.map { it.copy(stationId = stationFor(it.date, 2)) }
             )
         }
     }
 
-    fun recordStationIds(): Set<Int> =
-        evidence.diaryEntries.map { it.stationId }.toSet() +
-            evidence.symptomMarks.map { it.stationId }.toSet() +
-            quickMarks.map { it.stationId }.toSet()
+    fun recordStationIds(): Set<Int> = stationIdsByKind().values.flatten().toSet()
+
+    fun stationIdsByKind(monthPrefix: String? = null): Map<String, Set<Int>> {
+        fun inMonth(date: String) = monthPrefix == null || date.startsWith(monthPrefix)
+        return mapOf(
+            "owner diary entries" to evidence.diaryEntries.filter { it.targetUid == null && inMonth(it.date) },
+            "owner day marks" to evidence.symptomMarks.filter { it.targetUid == null && inMonth(it.date) },
+            "owner quick marks" to quickMarks.filter { it.targetUid == null && inMonth(it.date) },
+            "child day marks" to evidence.symptomMarks.filter { it.targetUid == SECOND_PERSON_UID && inMonth(it.date) },
+            "child quick marks" to quickMarks.filter { it.targetUid == SECOND_PERSON_UID && inMonth(it.date) }
+        ).mapValues { (_, records) ->
+            records.map {
+                when (it) {
+                    is ee.nano.domain.model.DiaryEntry -> it.stationId
+                    is ee.nano.domain.model.SymptomMark -> it.stationId
+                    is ee.nano.domain.model.QuickMark -> it.stationId
+                    else -> error("unexpected record type")
+                }
+            }.toSet()
+        }
+    }
 }
 
 class FixedOieRepository(private val fixture: SeasonFixture) : IOieRepository {
