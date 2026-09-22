@@ -10,7 +10,9 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.OieStats
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.Result
@@ -28,6 +30,7 @@ import ee.nano.testsupport.SeasonFixture
 import ee.nano.ui.diary.CalendarDay
 import ee.nano.ui.diary.CalendarUiState
 import ee.nano.ui.diary.CalendarViewModel
+import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.oie.OieUiState
 import ee.nano.ui.oie.OieViewModel
 import ee.nano.sync.SyncService
@@ -62,6 +65,8 @@ class StationInvarianceTest {
 
     private val tallinn = 23
     private val tartu = 25
+
+    private val everyStation = OieStation.entries
 
     @Test(timeout = 60_000)
     fun `the analysis table and trends graph read identical merged oie`() {
@@ -109,55 +114,97 @@ class StationInvarianceTest {
         assertEquals(a, b)
     }
 
-    @Test(timeout = 60_000)
+    @Test(timeout = 180_000)
     fun `a linked child's records stay visible whichever station they carry`() {
-        val a = calendarDays(SeasonFixture.createRich(tallinn), OieStation.TALLINN, SECOND_PERSON_UID)
-        val b = calendarDays(SeasonFixture.createRich(tartu), OieStation.TARTU, SECOND_PERSON_UID)
+        val june = "2026-06"
+        for (fixture in listOf(SeasonFixture.createRich(tallinn), SeasonFixture.createRich(tartu), SeasonFixture.createMixed())) {
+            val childMarks = fixture.evidence.symptomMarks.filter { it.targetUid == SECOND_PERSON_UID }
+            val childQuick = fixture.quickMarks.filter { it.targetUid == SECOND_PERSON_UID }
+            val juneMarkIds = childMarks.filter { it.date.startsWith(june) }.map { it.id }.toSet()
+            val juneQuickIcons = childQuick.filter { it.date.startsWith(june) }.groupBy({ it.date }, { it.icon })
+            assertTrue("the child has no day marks in June - the assertion would be vacuous", juneMarkIds.isNotEmpty())
+            assertTrue("the child has no quick marks in June - the assertion would be vacuous", juneQuickIcons.isNotEmpty())
 
-        val childRecordDays = a.count { it.recordBearing() }
-        assertTrue(
-            "the child had no records in the rendered month - the assertion would be vacuous",
-            childRecordDays > 0
-        )
-        assertEquals(a, b)
+            for (selected in everyStation) {
+                val at = "with $selected selected"
 
-        val ownerRecordDays = calendarDays(SeasonFixture.createRich(tallinn), OieStation.TALLINN)
-            .count { it.recordBearing() }
-        assertTrue(
-            "owner and child grids did not differ - the uid scoping is not being exercised",
-            ownerRecordDays != childRecordDays
-        )
+                val diary = diaryView(fixture, selected, SECOND_PERSON_UID)
+                assertEquals("Päevik lost a child's day mark $at", juneMarkIds, diary.dayMarkIds)
+                assertEquals("Päevik lost a child's quick mark $at", juneQuickIcons, diary.quickMarkIconsByDate)
+                assertTrue("the owner's diary entries leaked into the child's grid $at", diary.days.none { it.hasDiaryEntry })
+
+                val forecast = forecastOverlays(fixture, selected, PersonTarget.LinkedChild(SECOND_PERSON_UID))
+                assertEquals("Prognoos lost a child's day mark $at", childMarks.map { it.date }.toSet(), forecast.markedDates)
+                assertEquals("Prognoos lost a child's quick mark $at", childQuick.groupBy({ it.date }, { it.icon }), forecast.iconsByDate)
+
+                val oie = oieState(fixture, selected, externalMarks = childMarks, wholeSeason = true).second
+                assertTrue(
+                    "Õietolm lost a child's day mark $at: missing ${childMarks.map { it.date }.toSet() - oie.markedDates}",
+                    oie.markedDates.containsAll(childMarks.map { it.date })
+                )
+
+                val analysis = analysisRecords(fixture, selected, childMarks = childMarks)
+                assertEquals("Analüüs lost a child's day mark $at", childMarks.map { it.date }.toSet(), analysis.markedDates)
+            }
+        }
     }
 
-    @Test(timeout = 60_000)
+    @Test(timeout = 180_000)
+    fun `the analysis table's records are identical whichever station they carry or is selected`() {
+        val baseline = analysisRecords(SeasonFixture.createRich(tallinn), OieStation.DEFAULT)
+        assertTrue("no marked dates - the assertion would be vacuous", baseline.markedDates.isNotEmpty())
+        assertTrue("no severities - the assertion would be vacuous", baseline.severityByDate.isNotEmpty())
+        assertTrue("no symptom ids - the assertion would be vacuous", baseline.symptomIdsByDate.isNotEmpty())
+        assertTrue("no medication periods - the assertion would be vacuous", baseline.medicationPeriods.isNotEmpty())
+
+        for (selected in everyStation) {
+            for ((name, fixture) in listOf(
+                "all at Tallinn" to SeasonFixture.createRich(tallinn),
+                "all at Tartu" to SeasonFixture.createRich(tartu),
+                "mixed cities" to SeasonFixture.createMixed()
+            )) {
+                assertEquals("Analüüs records moved: $name, $selected selected", baseline, analysisRecords(fixture, selected))
+            }
+        }
+    }
+
+    @Test(timeout = 180_000)
     fun `a mixed-city dataset produces the same record-bearing output as a single-city one`() {
         val mixed = SeasonFixture.createMixed()
         val single = SeasonFixture.createRich(tallinn)
-        val selected = OieStation.TALLINN
 
-        assertTrue(
-            "the mixed fixture used only one station - the assertion would be vacuous",
-            mixed.recordStationIds().size > 1
-        )
+        mixed.stationIdsByKind("2026-06").forEach { (kind, stations) ->
+            assertTrue("the mixed fixture's $kind in June use only $stations - the assertion would be vacuous", stations.size > 1)
+        }
 
-        assertEquals(
-            "Tabel/Trendid",
-            mergedOie(single, selected),
-            mergedOie(mixed, selected)
+        val reference = mapOf(
+            "Päevik" to diaryView(single, OieStation.DEFAULT),
+            "Päevik, linked child" to diaryView(single, OieStation.DEFAULT, SECOND_PERSON_UID),
+            "Õietolm records" to oieRecordOverlay(single, OieStation.DEFAULT),
+            "Prognoos" to forecastOverlays(single),
+            "Prognoos, linked child" to forecastOverlays(single, OieStation.DEFAULT, PersonTarget.LinkedChild(SECOND_PERSON_UID))
         )
-        assertEquals("Päevik", calendarDays(single, selected), calendarDays(mixed, selected))
-        assertEquals("Õietolm statistics", oieStats(single, selected), oieStats(mixed, selected))
-        assertEquals(
-            "Õietolm record overlay",
-            oieRecordOverlay(single, selected),
-            oieRecordOverlay(mixed, selected)
-        )
-        assertEquals("Prognoos", forecastOverlays(single), forecastOverlays(mixed))
-        assertEquals(
-            "a linked child's grid",
-            calendarDays(single, selected, SECOND_PERSON_UID),
-            calendarDays(mixed, selected, SECOND_PERSON_UID)
-        )
+        assertTrue("Päevik: no records rendered", (reference.getValue("Päevik") as DiaryView).dayMarkIds.isNotEmpty())
+        assertTrue("Päevik, child: no records rendered", (reference.getValue("Päevik, linked child") as DiaryView).dayMarkIds.isNotEmpty())
+        assertTrue("Õietolm: no records drawn", (reference.getValue("Õietolm records") as OieOverlay).isNotEmpty())
+        assertTrue("Prognoos: no records drawn", (reference.getValue("Prognoos") as ForecastOverlays).markedDates.isNotEmpty())
+        assertTrue("Prognoos, child: no records drawn", (reference.getValue("Prognoos, linked child") as ForecastOverlays).markedDates.isNotEmpty())
+
+        for (selected in everyStation) {
+            for (fixture in listOf(single, mixed)) {
+                val which = if (fixture === mixed) "mixed" else "single-city"
+                val actual = mapOf(
+                    "Päevik" to diaryView(fixture, selected),
+                    "Päevik, linked child" to diaryView(fixture, selected, SECOND_PERSON_UID),
+                    "Õietolm records" to oieRecordOverlay(fixture, selected),
+                    "Prognoos" to forecastOverlays(fixture, selected),
+                    "Prognoos, linked child" to forecastOverlays(fixture, selected, PersonTarget.LinkedChild(SECOND_PERSON_UID))
+                )
+                reference.forEach { (surface, expected) ->
+                    assertEquals("$surface moved: $which fixture, $selected selected", expected, actual.getValue(surface))
+                }
+            }
+        }
     }
 
     @Test(timeout = 60_000)
@@ -279,12 +326,21 @@ class StationInvarianceTest {
     private fun oieRecordOverlay(
         fixture: SeasonFixture,
         selected: OieStation
-    ): Map<String, List<String>> = oieState(fixture, selected).second
+    ): OieOverlay = oieState(fixture, selected).second
+
+    private data class OieOverlay(
+        val markedDates: Set<String>,
+        val symptomsByDate: Map<String, List<String>>
+    ) {
+        fun isNotEmpty() = markedDates.isNotEmpty() || symptomsByDate.isNotEmpty()
+    }
 
     private fun oieState(
         fixture: SeasonFixture,
-        selected: OieStation
-    ): Pair<Map<Int, OieStats>, Map<String, List<String>>> {
+        selected: OieStation,
+        externalMarks: List<SymptomMark> = emptyList(),
+        wholeSeason: Boolean = false
+    ): Pair<Map<Int, OieStats>, OieOverlay> {
         val dispatcher = StandardTestDispatcher()
         Dispatchers.setMain(dispatcher)
         try {
@@ -292,7 +348,7 @@ class StationInvarianceTest {
         coEvery { dao.getAllSymptomsOnce() } returns fixture.evidence.symptomRecords
         coEvery { dao.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
         coEvery { dao.getMarkedDatesInRange(any(), any(), any()) } returns
-            fixture.evidence.symptomMarks.map { it.date }
+            fixture.evidence.symptomMarks.filter { it.targetUid == null }.map { it.date }
         coEvery { dao.getDiarySymptomsInRange(any(), any(), any()) } returns fixture.evidence.diarySymptoms
         coEvery { dao.getEntriesInRange(any(), any(), any()) } returns fixture.evidence.diaryEntries
         coEvery { dao.getMedicationEntriesInRange(any(), any(), any()) } returns fixture.evidence.medicationEntries
@@ -302,12 +358,15 @@ class StationInvarianceTest {
         every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
 
         val viewModel = OieViewModel(FixedOieRepository(fixture), dao, profileStore)
+        if (wholeSeason) viewModel.setCustomDateRange(SEASON_START_DATE, SEASON_END_DATE)
+        viewModel.setExternalSymptomData(externalMarks)
         viewModel.fetchOieData()
         dispatcher.scheduler.advanceUntilIdle()
 
         val state = viewModel.uiState.value
         assertTrue("oie state never became Success: $state", state is OieUiState.Success)
-        return (state as OieUiState.Success).stats to viewModel.symptomsByDate.value
+        return (state as OieUiState.Success).stats to
+            OieOverlay(viewModel.symptomMarkedDates.value, viewModel.symptomsByDate.value)
         } finally {
             Dispatchers.resetMain()
         }
@@ -320,7 +379,19 @@ class StationInvarianceTest {
         fixture: SeasonFixture,
         selected: OieStation,
         targetUid: String? = null
-    ): List<CalendarDay> {
+    ): List<CalendarDay> = diaryView(fixture, selected, targetUid).days
+
+    private data class DiaryView(
+        val days: List<CalendarDay>,
+        val dayMarkIds: Set<Long>,
+        val quickMarkIconsByDate: Map<String, List<String>>
+    )
+
+    private fun diaryView(
+        fixture: SeasonFixture,
+        selected: OieStation,
+        targetUid: String? = null
+    ): DiaryView {
         val dispatcher = StandardTestDispatcher()
         Dispatchers.setMain(dispatcher)
         try {
@@ -342,15 +413,20 @@ class StationInvarianceTest {
                 val uid = secondArg<String?>()
                 fixture.quickMarks.filter { it.targetUid == uid }
             }
-            coEvery { dao.getSymptomMarksInRange(any(), any(), isNull()) } returns
-                fixture.evidence.symptomMarks.filter { it.targetUid == null }
-            coEvery { dao.getSymptomMarksInRange(any(), any(), not(isNull<String>())) } answers {
-                val uid = thirdArg<String?>()
-                fixture.evidence.symptomMarks.filter { it.targetUid == uid }
+            coEvery { dao.getSymptomMarksInRange(any(), any(), any()) } answers {
+                val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
+                fixture.evidence.symptomMarks.filter { it.targetUid == uid && it.date in start..end }
             }
-            coEvery { dao.getEntriesInRange(any(), any(), any()) } returns fixture.evidence.diaryEntries
+            coEvery { dao.getEntriesInRange(any(), any(), any()) } answers {
+                val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
+                fixture.evidence.diaryEntries.filter { it.targetUid == uid && it.date in start..end }
+            }
             coEvery { dao.getAllSymptomsOnce() } returns fixture.evidence.symptomRecords
-            coEvery { dao.getDiarySymptomsInRange(any(), any(), any()) } returns fixture.evidence.diarySymptoms
+            coEvery { dao.getDiarySymptomsInRange(any(), any(), any()) } answers {
+                val uid = thirdArg<String?>()
+                val entryIds = fixture.evidence.diaryEntries.filter { it.targetUid == uid }.map { it.id }.toSet()
+                fixture.evidence.diarySymptoms.filter { it.diaryEntryId in entryIds }
+            }
             coEvery { dao.getMedicationEntriesForMonthOwn(any(), any()) } returns fixture.evidence.medicationEntries
             coEvery { dao.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
             coEvery { dao.getActiveMedicationEntriesOwn() } returns fixture.evidence.medicationEntries
@@ -372,7 +448,13 @@ class StationInvarianceTest {
 
             val state = viewModel.calendarState.value
             assertTrue("calendar never became Ready: $state", state is CalendarUiState.Ready)
-            return (state as CalendarUiState.Ready).days
+            val days = (state as CalendarUiState.Ready).days
+            return DiaryView(
+                days = days,
+                dayMarkIds = viewModel.localSymptomMarks.value.map { it.id }.toSet(),
+                quickMarkIconsByDate = days.filter { it.quickMarkIcons.isNotEmpty() }
+                    .associate { it.dateStr to it.quickMarkIcons }
+            )
         } finally {
             Dispatchers.resetMain()
         }
@@ -390,6 +472,7 @@ class StationInvarianceTest {
 
     private fun forecastOverlays(
         fixture: SeasonFixture,
+        selected: OieStation = OieStation.DEFAULT,
         activePerson: PersonTarget = PersonTarget.Self
     ): ForecastOverlays {
         val dispatcher = StandardTestDispatcher()
@@ -402,7 +485,9 @@ class StationInvarianceTest {
             coEvery { dao.getEntriesInRange(any(), any(), any()) } returns fixture.evidence.diaryEntries
             coEvery { dao.getAllSymptomsOnce() } returns fixture.evidence.symptomRecords
             coEvery { dao.getDiarySymptomsInRange(any(), any(), any()) } returns fixture.evidence.diarySymptoms
-            coEvery { dao.getQuickMarksInRange(any(), any(), any()) } returns fixture.quickMarks
+            coEvery { dao.getQuickMarksInRange(any(), any(), any()) } answers {
+                fixture.quickMarks.filter { it.targetUid == thirdArg<String?>() }
+            }
             coEvery { dao.getMedicationEntriesInRange(any(), any(), any()) } returns
                 fixture.evidence.medicationEntries
             coEvery { dao.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
@@ -412,7 +497,7 @@ class StationInvarianceTest {
 
             val contextRepo = mockk<ISelectedContextRepository>(relaxed = true)
             every { contextRepo.selectedContext } returns
-                MutableStateFlow(SelectedAppContext(activePerson = activePerson))
+                MutableStateFlow(SelectedAppContext(activePerson = activePerson, station = selected))
 
             val syncService = mockk<SyncService>(relaxed = true)
             every { syncService.isAvailable } returns MutableStateFlow(true)
@@ -424,11 +509,15 @@ class StationInvarianceTest {
             every { syncService.linkedParentsList } returns MutableStateFlow(emptyList())
             every { syncService.dependents } returns MutableStateFlow(emptyList())
             every { syncService.lastError } returns MutableStateFlow(null)
-            every { syncService.childrenQuickMarks } returns MutableStateFlow(emptyMap())
+            every { syncService.childrenQuickMarks } returns MutableStateFlow(
+                mapOf(SECOND_PERSON_UID to fixture.quickMarks.filter { it.targetUid == SECOND_PERSON_UID })
+            )
             every { syncService.childrenDiaryEntries } returns MutableStateFlow(emptyMap())
             every { syncService.childrenDiaryDetails } returns
                 MutableStateFlow<Map<String, List<DiaryEntryWithDetails>>>(emptyMap())
-            every { syncService.childrenSymptomMarks } returns MutableStateFlow(emptyMap())
+            every { syncService.childrenSymptomMarks } returns MutableStateFlow(
+                mapOf(SECOND_PERSON_UID to fixture.evidence.symptomMarks.filter { it.targetUid == SECOND_PERSON_UID })
+            )
             every { syncService.childrenMedicationEntries } returns MutableStateFlow(emptyMap())
             every { syncService.childrenMedicationRecords } returns MutableStateFlow(emptyMap())
             every { syncService.childrenMedicationTakenLogs } returns MutableStateFlow(emptyMap())
@@ -459,6 +548,81 @@ class StationInvarianceTest {
                 iconsByDate = viewModel.forecastMarkIconsByDate.value,
                 symptomsByDate = viewModel.forecastSymptomsByDate.value,
                 medicationPeriods = viewModel.forecastMedicationPeriods.value
+            )
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    private data class AnalysisRecords(
+        val markedDates: Set<String>,
+        val severityByDate: Map<String, Int>,
+        val healthEventsByDate: Map<String, Any?>,
+        val medicationPeriods: List<MedicationPeriodDisplay>,
+        val symptomIdsByDate: Map<String, List<Long>>
+    )
+
+    private fun analysisRecords(
+        fixture: SeasonFixture,
+        selected: OieStation,
+        childMarks: List<SymptomMark>? = null
+    ): AnalysisRecords {
+        val dispatcher = StandardTestDispatcher()
+        Dispatchers.setMain(dispatcher)
+        try {
+            val dao = mockk<DiaryDao>()
+            coEvery { dao.getAllSymptomsOnce() } returns fixture.evidence.symptomRecords
+            coEvery { dao.getMarkedDatesInRange(any(), any(), any()) } answers {
+                val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
+                fixture.evidence.symptomMarks.filter { it.targetUid == uid && it.date in start..end }.map { it.date }
+            }
+            coEvery { dao.getEntriesInRange(any(), any(), any()) } answers {
+                val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
+                fixture.evidence.diaryEntries.filter { it.targetUid == uid && it.date in start..end }
+            }
+            coEvery { dao.getDiarySymptomsInRange(any(), any(), any()) } answers {
+                val uid = thirdArg<String?>()
+                val entryIds = fixture.evidence.diaryEntries.filter { it.targetUid == uid }.map { it.id }.toSet()
+                fixture.evidence.diarySymptoms.filter { it.diaryEntryId in entryIds }
+            }
+            coEvery { dao.getAllergensInRange(any(), any()) } returns fixture.allergens
+            coEvery { dao.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
+            coEvery { dao.getMedicationEntriesInRange(any(), any(), any()) } returns fixture.evidence.medicationEntries
+            coEvery { dao.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
+
+            val profileStore = mockk<UserProfileStore>(relaxed = true)
+            every { profileStore.getSelectedStation() } returns selected
+            every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
+
+            val viewModel = AnalysisDataViewModel(
+                dao = dao,
+                repo = mockk(relaxed = true),
+                profileStore = profileStore,
+                forecastRepo = NoForecastRepository,
+                clock = FixedClock,
+                getMergedOieData = GetMergedOieDataUseCase(
+                    oieRepo = FixedOieRepository(fixture),
+                    forecastRepo = NoForecastRepository,
+                    clock = FixedClock
+                )
+            )
+            viewModel.setStation(selected)
+            viewModel.setDateRange(SEASON_START_DATE, SEASON_END_DATE)
+            if (childMarks != null) {
+                viewModel.setShowOwnData(false)
+                viewModel.setExternalSymptomData(childMarks, emptyList())
+            }
+            viewModel.fetchData()
+            dispatcher.scheduler.advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertTrue("analysis never finished loading: $state", !state.isLoading && state.errorMessage == null)
+            return AnalysisRecords(
+                markedDates = state.symptomMarkedDates,
+                severityByDate = state.symptomSeverityByDate,
+                healthEventsByDate = state.healthEventsByDate,
+                medicationPeriods = state.medicationPeriods,
+                symptomIdsByDate = state.symptomIdsByDate
             )
         } finally {
             Dispatchers.resetMain()
