@@ -2,6 +2,7 @@ package ee.nano.sharedcontext
 
 import ee.nano.domain.model.UserProfile
 import ee.nano.ui.common.shouldShowOwnPersonChip
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,6 +32,36 @@ class SharedContextSourceTest {
         assertTrue(source.contains("private val _selectedContext = MutableStateFlow"))
         assertTrue(source.contains("val selectedContext: StateFlow<SelectedAppContext> = _selectedContext.asStateFlow()"))
         assertFalse(source.contains("val selectedContext: MutableStateFlow<SelectedAppContext>"))
+    }
+
+    @Test
+    fun `location buttons carry an always-visible explanation, emitted exactly once`() {
+        val controls = sourceFile("src/main/kotlin/ee/nano/ui/common/SharedContextExpandedControls.kt").readText()
+        val key = "\"context.place_info\""
+
+        assertEquals("the explanation must be emitted exactly once", 1, Regex(Regex.escape(key)).findAll(controls).count())
+        val mainRoot = listOf(File("src/main/kotlin"), File("oie/src/main/kotlin")).first { it.isDirectory }
+        val otherUsers = mainRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" && key in it.readText() }
+            .map { it.name }
+            .filterNot { it == "SharedContextExpandedControls.kt" || it == "CommonStrings.kt" }
+            .toList()
+        assertEquals("the explanation is rendered outside the expanded controls", emptyList<String>(), otherUsers)
+
+        assertTrue(
+            "the explanation must sit directly under an `if (showPlace)` guard",
+            Regex("""if\s*\(\s*showPlace\s*\)\s*\{\s*Text\(\s*text\s*=\s*AppStrings\.get\(\s*${Regex.escape(key)}""")
+                .containsMatchIn(controls)
+        )
+
+        val lineAt = controls.indexOf(key)
+        val rowAt = controls.indexOf("Date & Place row")
+        val horizonAt = controls.indexOf("forecast.date.horizon_info")
+        assertTrue("layout anchors not found - the placement check would be vacuous", rowAt >= 0 && horizonAt >= 0)
+        fun depthAt(index: Int) = controls.substring(0, index).let { it.count { c -> c == '{' } - it.count { c -> c == '}' } }
+        assertEquals("the explanation must be a sibling of the chip Row, under showPlace alone", depthAt(rowAt) + 1, depthAt(lineAt))
+        assertTrue("the explanation must follow the chip Row", lineAt > controls.indexOf("onSelectedStationChanged(station)"))
+        assertTrue("the explanation must precede the forecast-horizon note", lineAt < horizonAt)
     }
 
     @Test

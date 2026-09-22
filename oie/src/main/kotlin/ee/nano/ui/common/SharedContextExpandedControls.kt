@@ -200,6 +200,15 @@ fun SharedContextExpandedControls(
             }
         }
 
+        if (showPlace) {
+            Text(
+                text = AppStrings.get("context.place_info", lang),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
+
         if (showDateRange && forecastMode) {
             Text(
                 text = AppStrings.get("forecast.date.horizon_info", lang),
