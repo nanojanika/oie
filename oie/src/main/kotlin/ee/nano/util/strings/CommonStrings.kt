@@ -108,6 +108,10 @@ internal val CommonStrings = mapOf(
     "context.person" to mapOf(AppLanguage.ET to "Isik", AppLanguage.EN to "Person"),
     "context.period" to mapOf(AppLanguage.ET to "Periood", AppLanguage.EN to "Period"),
     "context.place" to mapOf(AppLanguage.ET to "Asukoht", AppLanguage.EN to "Place"),
+    "context.place_info" to mapOf(
+        AppLanguage.ET to "Valitud asukoht määrab, millise linna õietolmu väärtusi näidatakse ja millise linnaga uued kirjed salvestatakse. Selle muutmine ei peida ühtegi kirjet.",
+        AppLanguage.EN to "The selected location sets which city's oie values are shown and which city new records are saved with. Changing it never hides a record."
+    ),
     "context.summary_cd" to mapOf(AppLanguage.ET to "Valitud kontekst", AppLanguage.EN to "Selected context"),
     "context.person.guest" to mapOf(AppLanguage.ET to "Külaline", AppLanguage.EN to "Guest")
 )
