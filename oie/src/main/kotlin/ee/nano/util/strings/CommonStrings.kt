@@ -37,9 +37,27 @@ internal val CommonStrings = mapOf(
     "legend.trend.stable" to mapOf(AppLanguage.ET to "Stabiilne", AppLanguage.EN to "Stable"),
     "legend.forecast.title" to mapOf(AppLanguage.ET to "Prognoosi legend", AppLanguage.EN to "Forecast legend"),
     "legend.oie.title" to mapOf(AppLanguage.ET to "Õietolmu legend", AppLanguage.EN to "Oie legend"),
-    "legend.severity.low" to mapOf(AppLanguage.ET to "Madal (≤ 10 tk/m³)", AppLanguage.EN to "Low (≤ 10 grains/m³)"),
-    "legend.severity.moderate" to mapOf(AppLanguage.ET to "Mõõdukas (10–30 tk/m³)", AppLanguage.EN to "Moderate (10–30 grains/m³)"),
-    "legend.severity.high" to mapOf(AppLanguage.ET to "Kõrge (> 30 tk/m³)", AppLanguage.EN to "High (> 30 grains/m³)"),
+    "severity.thresholds.title" to mapOf(
+        AppLanguage.ET to "Tasemete piirid liigiti",
+        AppLanguage.EN to "Level thresholds by species"
+    ),
+    "severity.thresholds.intro" to mapOf(
+        AppLanguage.ET to "Igal liigil on oma skaala, seega sama arv võib ühe liigi puhul olla madal ja teise puhul kõrge.",
+        AppLanguage.EN to "Each species has its own scale, so the same number can be low for one species and high for another."
+    ),
+    "severity.thresholds.unit_note" to mapOf(
+        AppLanguage.ET to "Kõik väärtused ühikus {unit} — õietolmuteradena, Alternaria puhul eostena.",
+        AppLanguage.EN to "All values in particles per m³ — oie grains, or spores in the case of Alternaria."
+    ),
+    "severity.thresholds.col_species" to mapOf(AppLanguage.ET to "Liik", AppLanguage.EN to "Species"),
+    "severity.thresholds.source" to mapOf(
+        AppLanguage.ET to "Allikas: Eesti aerobioloogilise seire aruanne (ohuseire.ee).",
+        AppLanguage.EN to "Source: Estonian Aerobiological Monitoring Report (ohuseire.ee)."
+    ),
+    "severity.thresholds.info_cd" to mapOf(
+        AppLanguage.ET to "Vaata liigipõhiseid tasemete piire",
+        AppLanguage.EN to "View per-species level thresholds"
+    ),
     "preset.7days"  to mapOf(AppLanguage.ET to "7 päeva",  AppLanguage.EN to "7 days"),
     "preset.30days" to mapOf(AppLanguage.ET to "30 päeva", AppLanguage.EN to "30 days"),
     "preset.season" to mapOf(AppLanguage.ET to "3 kuud",    AppLanguage.EN to "3 months"),

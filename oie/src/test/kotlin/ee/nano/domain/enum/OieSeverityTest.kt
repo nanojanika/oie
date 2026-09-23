@@ -48,6 +48,31 @@ class OieSeverityTest {
     }
 
     @Test
+    fun testMeasuredUnknownSpeciesFallsBackToGenericBands() {
+        assertEquals(OieSeverity.NONE, OieSeverity.fromMeasured("not a number", null))
+        assertEquals(OieSeverity.NONE, OieSeverity.fromMeasured("0", null))
+        assertEquals(OieSeverity.LOW, OieSeverity.fromMeasured("9.9", null))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromMeasured("15", null))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromMeasured("100.0", null))
+        assertEquals(OieSeverity.HIGH, OieSeverity.fromMeasured("100.1", null))
+    }
+
+    @Test
+    fun testForecastWithIndicatorMatchesMeasured() {
+        OieIndicator.entries.forEach { indicator ->
+            listOf("0", "6.9", "9.9", "15", "30", "80.1", "100.1", "500").forEach { value ->
+                assertEquals(
+                    OieSeverity.fromMeasured(value, indicator),
+                    OieSeverity.fromForecast(value, indicator)
+                )
+            }
+        }
+        assertEquals(OieSeverity.HIGH, OieSeverity.fromForecast("45", OieIndicator.GRASS))
+        assertEquals(OieSeverity.HIGH, OieSeverity.fromForecast("15", OieIndicator.GOOSEFOOT))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromForecast("15", null))
+    }
+
+    @Test
     fun testForecastRiskBands() {
         assertEquals(OieSeverity.NONE, OieSeverity.fromForecast("0"))
         assertEquals(OieSeverity.LOW, OieSeverity.fromForecast("5"))

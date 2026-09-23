@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
@@ -49,7 +50,6 @@ fun SeasonBanner(
     showLegend: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
-    val unit = AppStrings.get("season.unit", lang)
     val uriHandler = LocalUriHandler.current
     val isLandscape = rememberIsLandscape()
 
@@ -58,6 +58,11 @@ fun SeasonBanner(
         if (iso.length == 10) DateUtils.isoToDisplay(iso) else date
     }
     val periodText = oiePeriodText(dateRange, measurements, lang)
+    val legendIndicator = measurements
+        .map { it.indicator }
+        .distinct()
+        .singleOrNull()
+        ?.let { OieIndicator.fromId(it) }
 
     Card(
         modifier = Modifier
@@ -124,9 +129,10 @@ fun SeasonBanner(
                         horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
                         verticalArrangement   = Arrangement.spacedBy(8.dp)
                     ) {
-                        OieSeverityLegendItem(OieSeverity.LOW,      "${OieSeverity.LOW.label(lang)} (< 10 $unit)")
-                        OieSeverityLegendItem(OieSeverity.MODERATE, "${OieSeverity.MODERATE.label(lang)} (10–100 $unit)")
-                        OieSeverityLegendItem(OieSeverity.HIGH,     "${OieSeverity.HIGH.label(lang)} (> 100 $unit)")
+                        OieSeverityLegendItem(OieSeverity.LOW,      severityRangeLabel(OieSeverity.LOW, legendIndicator, lang))
+                        OieSeverityLegendItem(OieSeverity.MODERATE, severityRangeLabel(OieSeverity.MODERATE, legendIndicator, lang))
+                        OieSeverityLegendItem(OieSeverity.HIGH,     severityRangeLabel(OieSeverity.HIGH, legendIndicator, lang))
+                        SeverityInfoButton()
                     }
                     
                     FlowRow(

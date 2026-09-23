@@ -45,6 +45,7 @@ import ee.nano.domain.analysis.CorrelationResult
 import ee.nano.domain.analysis.CorrelationStrength
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.DailyEffectiveness
 import ee.nano.domain.model.MedicationCohort
@@ -52,6 +53,8 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.analysis.components.DailySummaryBottomSheet
 import ee.nano.ui.analysis.components.EffectivenessTimeline
 import ee.nano.ui.analysis.components.MedicationComparisonOverview
+import ee.nano.ui.oie.SeverityInfoButton
+import ee.nano.ui.oie.severityRangeLabel
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -448,10 +451,10 @@ private fun ColorLegend() {
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            LegendItem(ee.nano.ui.theme.SeverityLow, AppStrings.get("analysis.color_legend.low", lang))
-            LegendItem(ee.nano.ui.theme.SeverityModerate, AppStrings.get("analysis.color_legend.mod", lang))
-            LegendItem(ee.nano.ui.theme.SeverityHigh, AppStrings.get("analysis.color_legend.high", lang))
-            LegendItem(ee.nano.ui.theme.SeverityVeryHigh, AppStrings.get("analysis.color_legend.very_high", lang))
+            LegendItem(ee.nano.ui.theme.SeverityLow, severityRangeLabel(OieSeverity.LOW, null, lang))
+            LegendItem(ee.nano.ui.theme.SeverityModerate, severityRangeLabel(OieSeverity.MODERATE, null, lang))
+            LegendItem(ee.nano.ui.theme.SeverityHigh, severityRangeLabel(OieSeverity.HIGH, null, lang))
+            SeverityInfoButton()
         }
     }
 }

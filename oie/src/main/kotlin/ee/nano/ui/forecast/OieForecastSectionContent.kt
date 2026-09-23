@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.OieForecastLocation
+import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieForecastDay
@@ -82,8 +83,10 @@ import ee.nano.ui.oie.AllergySymptomsBadge
 import ee.nano.ui.oie.MedicationDayBadge
 import ee.nano.ui.oie.OhuseireOieLevelBadge
 import ee.nano.ui.oie.OieCard
+import ee.nano.ui.oie.SeverityInfoButton
 import ee.nano.ui.oie.SymptomXBadge
 import ee.nano.ui.oie.TrendArrow
+import ee.nano.ui.oie.severityRangeLabel
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -563,7 +566,10 @@ private fun TotalIndexChip(total: Int, severity: OieSeverity) {
 @Composable
 private fun ForecastIndicatorChip(species: ee.nano.domain.model.OieForecastSpecies) {
     val lang = LocalAppLanguage.current
-    val severity = OieSeverity.fromForecast((species.value ?: 0.0).toFloat().toString())
+    val severity = OieSeverity.fromForecast(
+        (species.value ?: 0.0).toFloat().toString(),
+        OieIndicator.fromSpeciesKey(species.speciesKey)
+    )
 
     Row(
         modifier = Modifier
@@ -668,9 +674,11 @@ private fun ForecastBanner(
                         horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        ForecastLegendSeverityItem(OieSeverity.LOW, AppStrings.get("legend.severity.low", lang))
-                        ForecastLegendSeverityItem(OieSeverity.MODERATE, AppStrings.get("legend.severity.moderate", lang))
-                        ForecastLegendSeverityItem(OieSeverity.HIGH, AppStrings.get("legend.severity.high", lang))
+                        ForecastLegendSeverityItem(OieSeverity.LOW, severityRangeLabel(OieSeverity.LOW, null, lang))
+                        ForecastLegendSeverityItem(OieSeverity.MODERATE, severityRangeLabel(OieSeverity.MODERATE, null, lang))
+                        ForecastLegendSeverityItem(OieSeverity.HIGH, severityRangeLabel(OieSeverity.HIGH, null, lang))
+                        ForecastLegendSeverityItem(OieSeverity.VERY_HIGH, severityRangeLabel(OieSeverity.VERY_HIGH, null, lang))
+                        SeverityInfoButton()
                     }
 
                     FlowRow(

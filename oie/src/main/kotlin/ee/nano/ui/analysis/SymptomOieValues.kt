@@ -32,10 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.analysis.OieValueSummary
 import ee.nano.domain.analysis.SymptomOieSummary
-import ee.nano.ui.theme.SeverityHigh
-import ee.nano.ui.theme.SeverityLow
-import ee.nano.ui.theme.SeverityModerate
-import ee.nano.ui.theme.SeverityVeryHigh
+import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieSeverity
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -337,7 +335,7 @@ private fun OieValueItem(
                         text = "$formattedValue $unit",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
-                        color = oieValueColor(oieValue.averageValue),
+                        color = oieValueColor(oieValue.averageValue, oieValue.indicator),
                         modifier = Modifier.align(Alignment.CenterVertically)
                     )
                     if (oieValue.medicatedCount > 0 || oieValue.nonMedicatedCount > 0) {
@@ -375,9 +373,5 @@ private fun OieValueItem(
 }
 
 @Composable
-private fun oieValueColor(value: Float): Color = when {
-    value <= 10f -> SeverityLow
-    value <= 100f -> SeverityModerate
-    value <= 500f -> SeverityHigh
-    else -> SeverityVeryHigh
-}
+private fun oieValueColor(value: Float, indicator: OieIndicator): Color =
+    OieSeverity.fromMeasured(value.toString(), indicator).color

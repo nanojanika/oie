@@ -254,7 +254,7 @@ fun AnalysisDataTable(
                     selectedIndicators.forEach { ind ->
                         val v           = byDate[date]?.get(ind.id)
                         val oieLevel = v?.let { 
-                            if (isForecastRow) OieSeverity.fromForecast(it.toString())
+                            if (isForecastRow) OieSeverity.fromForecast(it.toString(), ind)
                             else OieSeverity.fromMeasured(it.toString(), ind)
                         }
                         StickyCell(

@@ -9,6 +9,8 @@ import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.symptomDisplayName
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.oie.OhuseireOieLevelBadge
+import ee.nano.ui.oie.SeverityInfoButton
+import ee.nano.ui.oie.severityRangeLabel
 import ee.nano.ui.theme.MedicationBandAlpha
 import ee.nano.ui.theme.SeverityHigh
 import ee.nano.ui.theme.SeverityLow
@@ -216,7 +218,7 @@ fun AnalysisLineChart(
                             }
                         }
 
-                        val singleIndicator = if (activeSeries.size == 1) activeSeries.first().indicator else null
+                        val singleIndicator = activeSeries.map { it.indicator }.distinct().singleOrNull()
                         val (t1, t2) = singleIndicator?.getThresholds() ?: (null to null)
 
                         if (t1 != null && t2 != null) {
@@ -357,7 +359,7 @@ fun AnalysisLineChart(
                                 val isStalePoint    = date in chartSeries.staleDates
 
                                 val sevColor = if (isForecastPoint) {
-                                    OieSeverity.fromForecast(v.toString()).color
+                                    OieSeverity.fromForecast(v.toString(), chartSeries.indicator).color
                                 } else {
                                     OieSeverity.fromMeasured(v.toString(), chartSeries.indicator).color
                                 }
@@ -678,18 +680,12 @@ private fun ChartLegend(
                     lineThicknessDp = 1.0f
                 )
             }
-            val singleIndicator = if (activeSeries.size == 1) activeSeries.first().indicator else null
-            val (t1, t2) = singleIndicator?.getThresholds() ?: (null to null)
+            val singleIndicator = activeSeries.map { it.indicator }.distinct().singleOrNull()
 
-            if (t1 != null && t2 != null) {
-                OhusereLegendItem(OieSeverity.LOW,      AppStrings.get("severity.low", lang) + " (< ${t1.toInt()} tk/m³)")
-                OhusereLegendItem(OieSeverity.MODERATE, AppStrings.get("severity.moderate", lang) + " (${t1.toInt()}–${t2.toInt()})")
-                OhusereLegendItem(OieSeverity.HIGH,     AppStrings.get("severity.high", lang) + " (> ${t2.toInt()})")
-            } else {
-                OhusereLegendItem(OieSeverity.LOW,      AppStrings.get("severity.low", lang))
-                OhusereLegendItem(OieSeverity.MODERATE, AppStrings.get("severity.moderate", lang))
-                OhusereLegendItem(OieSeverity.HIGH,     AppStrings.get("severity.high", lang))
-            }
+            OhusereLegendItem(OieSeverity.LOW,      severityRangeLabel(OieSeverity.LOW, singleIndicator, lang))
+            OhusereLegendItem(OieSeverity.MODERATE, severityRangeLabel(OieSeverity.MODERATE, singleIndicator, lang))
+            OhusereLegendItem(OieSeverity.HIGH,     severityRangeLabel(OieSeverity.HIGH, singleIndicator, lang))
+            SeverityInfoButton()
             if (showSymptoms) {
                 LegendItem(
                     color           = SymptomVerticalColor,

@@ -119,10 +119,6 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.ET to "Väärtus näitab positiivsete päevaste mõõtmiste keskmist kontsentratsiooni märkimise päevadel:",
         AppLanguage.EN to "The value is the average concentration across positive daily measurements on recorded days:"
     ),
-    "analysis.color_legend.low"   to mapOf(AppLanguage.ET to "Madal kontsentratsioon (kuni 10 tk/m³)", AppLanguage.EN to "Low concentration (up to 10 grains/m³)"),
-    "analysis.color_legend.mod"   to mapOf(AppLanguage.ET to "Mõõdukas kontsentratsioon (10–100 tk/m³)", AppLanguage.EN to "Moderate concentration (10–100 grains/m³)"),
-    "analysis.color_legend.high"  to mapOf(AppLanguage.ET to "Kõrge kontsentratsioon (> 100 tk/m³)", AppLanguage.EN to "High concentration (> 100 grains/m³)"),
-    "analysis.color_legend.very_high" to mapOf(AppLanguage.ET to "Väga kõrge kontsentratsioon (> 500 tk/m³)", AppLanguage.EN to "Very high concentration (> 500 grains/m³)"),
     "analysis.symptom_context" to mapOf(
         AppLanguage.ET to "Sümptomitega päevi: {days} / {total}",
         AppLanguage.EN to "Days with symptoms: {days} / {total}"

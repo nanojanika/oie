@@ -155,6 +155,36 @@ class AppStringsTest {
     }
 
     @Test
+    fun `severity threshold sheet copy is localized`() {
+        val keys = listOf(
+            "severity.thresholds.title",
+            "severity.thresholds.intro",
+            "severity.thresholds.unit_note",
+            "severity.thresholds.col_species",
+            "severity.thresholds.source",
+            "severity.thresholds.info_cd"
+        )
+
+        keys.forEach { key ->
+            assertNotEquals(key, AppStrings.get(key, AppLanguage.ET))
+            assertNotEquals(key, AppStrings.get(key, AppLanguage.EN))
+            assertNotEquals(
+                AppStrings.get(key, AppLanguage.ET),
+                AppStrings.get(key, AppLanguage.EN)
+            )
+        }
+    }
+
+    @Test
+    fun `threshold numbers never live in the string table`() {
+        listOf("legend.severity.low", "legend.severity.moderate", "legend.severity.high",
+               "analysis.color_legend.low", "analysis.color_legend.mod",
+               "analysis.color_legend.high", "analysis.color_legend.very_high").forEach { key ->
+            assertEquals(key, AppStrings.get(key, AppLanguage.ET))
+        }
+    }
+
+    @Test
     fun `recorded patterns timeline title is localized`() {
         val key = "analysis.recorded_patterns_timeline"
 
@@ -166,8 +196,7 @@ class AppStringsTest {
     fun `per symptom oie value copy is localized`() {
         val keys = listOf(
             "analysis.symptom_oie.no_positive_values",
-            "analysis.symptom_oie.accessibility",
-            "analysis.color_legend.very_high"
+            "analysis.symptom_oie.accessibility"
         )
 
         keys.forEach { key ->
