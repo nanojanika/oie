@@ -401,6 +401,11 @@ private fun QuickMarksSection(
     val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionLabel(AppStrings.get("entry.quick_marks", lang))
+        Text(
+            text  = AppStrings.get("entry.quick_marks_hint", lang),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+        )
 
         if (marks.isEmpty()) {
             Text(
