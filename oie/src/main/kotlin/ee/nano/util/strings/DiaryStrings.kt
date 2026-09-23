@@ -58,6 +58,7 @@ internal val DiaryStrings = mapOf(
     "entry.delete"           to mapOf(AppLanguage.ET to "Kustuta",             AppLanguage.EN to "Delete"),
     "entry.no_active_meds"   to mapOf(AppLanguage.ET to "Selle päeva jaoks pole aktiivseid ravimeid.", AppLanguage.EN to "No active medications for this day."),
     "entry.quick_marks"      to mapOf(AppLanguage.ET to "Kiirmärgised",        AppLanguage.EN to "Quick marks"),
+    "entry.quick_marks_hint" to mapOf(AppLanguage.ET to "Kehtib kogu päeva kohta, salvestub kohe.", AppLanguage.EN to "Applies to the entire day, saves immediately."),
     "entry.no_quick_marks"   to mapOf(AppLanguage.ET to "Selle päeva kiirmärgiseid pole.", AppLanguage.EN to "No quick marks for this day."),
     "entry.add_quick_mark"   to mapOf(AppLanguage.ET to "Lisa kiirmärgis",     AppLanguage.EN to "Add quick mark"),
     "entry.oie_today"     to mapOf(AppLanguage.ET to "Õietolm sel päeval", AppLanguage.EN to "Oie today"),
