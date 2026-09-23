@@ -197,7 +197,7 @@ fun OieSparkline(
         val peakV        = dataPoints[peakIndex].value
         val peakIsForecast = dataPoints[peakIndex].isForecast
         val peakDotColor = if (useSeverityColoring) {
-            if (peakIsForecast) OieSeverity.fromForecast(peakV.toString()).color
+            if (peakIsForecast) OieSeverity.fromForecast(peakV.toString(), indicator).color
             else OieSeverity.fromMeasured(peakV.toString(), indicator).color
         } else lineColor
         drawCircle(
@@ -210,7 +210,7 @@ fun OieSparkline(
         val lastV        = dataPoints[lastIndex].value
         val lastIsForecast = dataPoints[lastIndex].isForecast
         val lastDotColor = if (useSeverityColoring) {
-            if (lastIsForecast) OieSeverity.fromForecast(lastV.toString()).color
+            if (lastIsForecast) OieSeverity.fromForecast(lastV.toString(), indicator).color
             else OieSeverity.fromMeasured(lastV.toString(), indicator).color
         } else lineColor
         drawCircle(
@@ -225,7 +225,7 @@ fun OieSparkline(
 private fun severityColorForSegment(v1: Float, v2: Float, isForecast: Boolean, indicator: OieIndicator?): Color {
     val m = maxOf(v1, v2)
     return if (isForecast) {
-        OieSeverity.fromForecast(m.toString())
+        OieSeverity.fromForecast(m.toString(), indicator)
     } else {
         OieSeverity.fromMeasured(m.toString(), indicator)
     }.color
