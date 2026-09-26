@@ -192,13 +192,62 @@ class FirestoreListenerManagerTest {
     }
 
     @Test
+    fun `role change request listener uses the child's request document and ignores duplicates`() {
+        val requests = mockk<CollectionReference>(relaxed = true)
+        val requestDoc = mockk<DocumentReference>(relaxed = true)
+        every { db.collection("roleChangeRequests") } returns requests
+        every { requests.document("child1") } returns requestDoc
+        every { requestDoc.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) } returns registration
+
+        manager.listenToRoleChangeRequest(db, "child1") { _, _ -> }
+        manager.listenToRoleChangeRequest(db, "child1") { _, _ -> }
+
+        verify(exactly = 1) { requestDoc.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) }
+        verify(exactly = 0) { requests.addSnapshotListener(any<EventListener<QuerySnapshot>>()) }
+    }
+
+    @Test
+    fun `removeRoleChangeRequestListener removes only that child's registration`() {
+        val requests = mockk<CollectionReference>(relaxed = true)
+        val doc1 = mockk<DocumentReference>(relaxed = true)
+        val doc2 = mockk<DocumentReference>(relaxed = true)
+        val reg1 = mockk<ListenerRegistration>(relaxed = true)
+        val reg2 = mockk<ListenerRegistration>(relaxed = true)
+        every { db.collection("roleChangeRequests") } returns requests
+        every { requests.document("child1") } returns doc1
+        every { requests.document("child2") } returns doc2
+        every { doc1.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) } returns reg1
+        every { doc2.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) } returns reg2
+
+        manager.listenToRoleChangeRequest(db, "child1") { _, _ -> }
+        manager.listenToRoleChangeRequest(db, "child2") { _, _ -> }
+        manager.removeRoleChangeRequestListener("child1")
+        manager.removeRoleChangeRequestListener("child1")
+
+        verify(exactly = 1) { reg1.remove() }
+        verify(exactly = 0) { reg2.remove() }
+
+        manager.listenToRoleChangeRequest(db, "child1") { _, _ -> }
+        verify(exactly = 2) { doc1.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) }
+    }
+
+    @Test
     fun `resetAll removes all listeners`() {
+        val requests = mockk<CollectionReference>(relaxed = true)
+        val requestDoc = mockk<DocumentReference>(relaxed = true)
+        every { db.collection("roleChangeRequests") } returns requests
+        every { requests.document("child1") } returns requestDoc
+        every { requestDoc.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) } returns registration
+
         manager.setPairingCodeListener(registration)
         manager.setMessagesListener(registration)
-        manager.setRoleChangeRequestsListener(registration)
+        manager.listenToRoleChangeRequest(db, "child1") { _, _ -> }
 
         manager.resetAll()
 
         verify(exactly = 3) { registration.remove() }
+
+        manager.listenToRoleChangeRequest(db, "child1") { _, _ -> }
+        verify(exactly = 2) { requestDoc.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) }
     }
 }

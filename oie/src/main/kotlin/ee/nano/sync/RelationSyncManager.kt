@@ -149,6 +149,24 @@ class RelationSyncManager(
                 _roleChangePending.value = true
             } catch (e: Exception) {
                 Log.w(TAG, "Role change request failed: ${e.message}")
+                return@launch
+            }
+            try {
+                val batch = db.batch()
+                val parentsSnap = db.collection("users").document(uid)
+                    .collection("linkedParents").get().await()
+                parentsSnap.documents.forEach { parentDoc ->
+                    val pMsgRef = db.collection("users").document(parentDoc.id).collection("messages").document()
+                    batch.set(pMsgRef, mapOf(
+                        "type" to "role_request",
+                        "childUid" to uid,
+                        "childNickname" to profile.nickname,
+                        "timestamp" to FieldValue.serverTimestamp()
+                    ))
+                }
+                if (parentsSnap.documents.isNotEmpty()) batch.commit().await()
+            } catch (e: Exception) {
+                Log.w(TAG, "Role change request messages failed: ${e.message}")
             }
         }
     }

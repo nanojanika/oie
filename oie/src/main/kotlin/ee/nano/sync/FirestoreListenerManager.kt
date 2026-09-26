@@ -11,8 +11,8 @@ internal class FirestoreListenerManager {
     private val dependentListeners = mutableMapOf<String, ListenerRegistration>()
     private val ownRemoteListeners = mutableMapOf<String, ListenerRegistration>()
     private val accountDeletionListeners = mutableMapOf<String, ListenerRegistration>()
+    private val roleChangeRequestListeners = mutableMapOf<String, ListenerRegistration>()
     
-    private var roleChangeRequestsListener: ListenerRegistration? = null
     private var messagesListener: ListenerRegistration? = null
     private var pairingCodeListener: ListenerRegistration? = null
 
@@ -69,14 +69,23 @@ internal class FirestoreListenerManager {
         synchronized(lock) { accountDeletionListeners.remove(childUid)?.remove() }
     }
 
+    fun listenToRoleChangeRequest(
+        db: FirebaseFirestore,
+        childUid: String,
+        listener: (DocumentSnapshot?, FirebaseFirestoreException?) -> Unit
+    ) {
+        synchronized(lock) { if (roleChangeRequestListeners.containsKey(childUid)) return }
+        val reg = db.collection("roleChangeRequests").document(childUid).addSnapshotListener(listener)
+        synchronized(lock) { roleChangeRequestListeners[childUid] = reg }
+    }
+
+    fun removeRoleChangeRequestListener(childUid: String) {
+        synchronized(lock) { roleChangeRequestListeners.remove(childUid)?.remove() }
+    }
+
     fun setPairingCodeListener(reg: ListenerRegistration?) {
         pairingCodeListener?.remove()
         pairingCodeListener = reg
-    }
-
-    fun setRoleChangeRequestsListener(reg: ListenerRegistration?) {
-        roleChangeRequestsListener?.remove()
-        roleChangeRequestsListener = reg
     }
 
     fun setMessagesListener(reg: ListenerRegistration?) {
@@ -115,9 +124,8 @@ internal class FirestoreListenerManager {
             dependentListeners.values.forEach { it.remove() }; dependentListeners.clear()
             ownRemoteListeners.values.forEach { it.remove() }; ownRemoteListeners.clear()
             accountDeletionListeners.values.forEach { it.remove() }; accountDeletionListeners.clear()
+            roleChangeRequestListeners.values.forEach { it.remove() }; roleChangeRequestListeners.clear()
         }
-        roleChangeRequestsListener?.remove()
-        roleChangeRequestsListener = null
         messagesListener?.remove()
         messagesListener = null
     }
