@@ -27,7 +27,6 @@ internal val AnalysisStrings = mapOf(
     "analysis.filter_title"    to mapOf(AppLanguage.ET to "Filtrid",          AppLanguage.EN to "Filters"),
     "analysis.prognosed_label" to mapOf(AppLanguage.ET to "Prognoositud",    AppLanguage.EN to "Prognosed"),
     "analysis.measured_label"  to mapOf(AppLanguage.ET to "Mõõdetud",       AppLanguage.EN to "Measured"),
-    "analysis.stale_forecast_label" to mapOf(AppLanguage.ET to "Prognoositud (aegunud)", AppLanguage.EN to "Forecast (stale)"),
     "analysis.data_type_header" to mapOf(AppLanguage.ET to "Andmete tüüp", AppLanguage.EN to "Data type"),
     "analysis.allergies_header" to mapOf(AppLanguage.ET to "Allergiad", AppLanguage.EN to "Allergies"),
     "analysis.all_indicators"       to mapOf(AppLanguage.ET to "Kõik indikaatorid",  AppLanguage.EN to "All indicators"),

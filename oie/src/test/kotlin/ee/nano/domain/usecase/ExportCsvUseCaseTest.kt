@@ -4,6 +4,7 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.util.AppLanguage
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -15,12 +16,10 @@ class ExportCsvUseCaseTest {
     fun `export includes data source column and correct labels`() {
         val dateMeasured = "2026-07-20"
         val dateForecast = "2026-07-21"
-        val dateStale = "2026-07-22"
         
         val measurements = listOf(
             OieMeasurement(measured = "$dateMeasured 00:00:00", value = "10", station = 23, indicator = 48, isForecast = false),
-            OieMeasurement(measured = "$dateForecast 00:00:00", value = "20", station = 23, indicator = 48, isForecast = true, isStale = false),
-            OieMeasurement(measured = "$dateStale 00:00:00", value = "30", station = 23, indicator = 48, isForecast = true, isStale = true)
+            OieMeasurement(measured = "$dateForecast 00:00:00", value = "20", station = 23, indicator = 48, isForecast = true)
         )
 
         val input = ExportInput(
@@ -29,7 +28,7 @@ class ExportCsvUseCaseTest {
             symptomMarkedDates = emptySet(),
             symptomSeverityByDate = emptyMap(),
             medicationPeriods = emptyList(),
-            dateRange = DateRange(startIso = dateMeasured, endIso = dateStale),
+            dateRange = DateRange(startIso = dateMeasured, endIso = dateForecast),
             stationName = "Tallinn"
         )
 
@@ -39,6 +38,6 @@ class ExportCsvUseCaseTest {
         
         assertTrue(csv.contains("Mõõdetud"))
         assertTrue(csv.contains("Prognoositud"))
-        assertTrue(csv.contains("Prognoositud (aegunud)"))
+        assertFalse("Forecast rows are never labelled stale", csv.contains("aegunud"))
     }
 }

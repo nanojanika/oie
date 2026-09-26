@@ -306,8 +306,7 @@ class StationInvarianceTest {
     private fun mergedOie(fixture: SeasonFixture, selected: OieStation) = runBlocking {
         val useCase = GetMergedOieDataUseCase(
             oieRepo = FixedOieRepository(fixture),
-            forecastRepo = NoForecastRepository,
-            clock = FixedClock
+            forecastRepo = NoForecastRepository
         )
         useCase(
             indicatorIds = OieIndicator.entries.map { it.id }.toSet(),
@@ -603,8 +602,7 @@ class StationInvarianceTest {
                 clock = FixedClock,
                 getMergedOieData = GetMergedOieDataUseCase(
                     oieRepo = FixedOieRepository(fixture),
-                    forecastRepo = NoForecastRepository,
-                    clock = FixedClock
+                    forecastRepo = NoForecastRepository
                 )
             )
             viewModel.setStation(selected)

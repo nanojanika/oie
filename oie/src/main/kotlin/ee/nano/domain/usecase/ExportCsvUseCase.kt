@@ -103,7 +103,6 @@ class ExportCsvUseCase {
 
         val measurementsForDate = oieByDate[date].orEmpty()
         val sourceLabel = when {
-            measurementsForDate.any { it.isForecast && it.isStale } -> AppStrings.get("analysis.stale_forecast_label", lang)
             measurementsForDate.any { it.isForecast } -> AppStrings.get("analysis.prognosed_label", lang)
             measurementsForDate.isNotEmpty() -> AppStrings.get("analysis.measured_label", lang)
             else -> ""

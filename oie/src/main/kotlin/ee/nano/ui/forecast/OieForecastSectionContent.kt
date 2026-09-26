@@ -392,10 +392,6 @@ private fun TrendsView(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (snapshot.isStale) {
-            item { StaleBanner() }
-        }
-
         item {
             ForecastBanner(
                 modelRun = lastMeasuredDate ?: snapshot.modelRunAt,
@@ -802,33 +798,6 @@ private fun ForecastLegendTrendItem(trend: OieTrend, label: String) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-    }
-}
-
-@Composable
-private fun StaleBanner() {
-    val lang = LocalAppLanguage.current
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.tertiaryContainer
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = AppStrings.get("forecast.stale.title", lang),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onTertiaryContainer
-            )
-            Text(
-                text = AppStrings.get("forecast.stale.body", lang),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onTertiaryContainer
-            )
-        }
     }
 }
 

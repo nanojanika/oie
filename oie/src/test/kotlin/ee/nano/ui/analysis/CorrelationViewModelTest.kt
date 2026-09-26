@@ -399,8 +399,7 @@ class CorrelationViewModelTest {
 
         val realUseCase = GetMergedOieDataUseCase(
             FailingForTartuRepository(day),
-            TartuForecastRepository(day),
-            FixedClock
+            TartuForecastRepository(day)
         )
         val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, realUseCase)
         viewModel.setDateRange(day, day)
@@ -612,8 +611,7 @@ class CorrelationViewModelTest {
             return OieForecastSnapshot(
                 locationId = "tartu", locationName = "Tartu", source = "Open-Meteo", runId = "1",
                 modelRunAt = day, generatedAt = day, updatedAt = day, expectedNextUpdateAt = null,
-                staleAfter = null, hardExpiresAt = null, validFrom = day, validTo = day,
-                isStale = false, staleReason = null, aggregationMethod = "max",
+                validFrom = day, validTo = day, aggregationMethod = "max",
                 thresholdVersion = "1", disclaimerEt = "", disclaimerEn = "", coverageStatus = "",
                 partial = false, speciesDispositions = emptyMap(), missingSpecies = emptyList(),
                 failedSpecies = emptyList(), failedLocations = emptyList(),

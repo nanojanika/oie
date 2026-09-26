@@ -590,18 +590,12 @@ private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.Ap
             .map { it.measured.take(10) }
             .toSet()
 
-        val staleDates = relevantMeasurements
-            .filter { it.isForecast && it.isStale }
-            .map { it.measured.take(10) }
-            .toSet()
-
         ChartSeries(
             indicator = indicator,
             label     = "${indicator.icon} ${indicator.displayName(lang)}",
             points    = points,
             color     = IndicatorSeriesColors[idx % IndicatorSeriesColors.size],
-            forecastDates = forecastDates,
-            staleDates = staleDates
+            forecastDates = forecastDates
         )
     }
 
@@ -624,19 +618,13 @@ private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.Ap
         .map { it.measured.take(10) }
         .toSet()
 
-    val staleDatesAll = uiState.measurements
-        .filter { it.isForecast && it.isStale }
-        .map { it.measured.take(10) }
-        .toSet()
-
     return if (sumPoints.size >= 2) {
         indicatorSeries + ChartSeries(
             indicator = null,
             label     = AppStrings.get("analysis.sum_total", lang),
             points    = sumPoints,
             color     = Color(0xFF424242),
-            forecastDates = forecastDatesAll,
-            staleDates = staleDatesAll
+            forecastDates = forecastDatesAll
         )
     } else {
         indicatorSeries

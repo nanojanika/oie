@@ -11,9 +11,7 @@ import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
-import ee.nano.util.IClock
 import java.io.File
-import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -209,11 +207,7 @@ class MeasuredForecastSeparationTest {
     private fun useCase(
         repo: IOieRepository,
         forecast: IOieForecastRepository
-    ) = GetMergedOieDataUseCase(repo, forecast, FixedTestClock)
-
-    private object FixedTestClock : IClock {
-        override fun nowInstant(): Instant = Instant.parse("2026-07-20T00:00:00Z")
-    }
+    ) = GetMergedOieDataUseCase(repo, forecast)
 
     private class CountingOieRepository : IOieRepository {
         val dataByStation = mutableMapOf<OieStation, List<OieMeasurement>>()
@@ -250,12 +244,8 @@ class MeasuredForecastSeparationTest {
             generatedAt = date,
             updatedAt = date,
             expectedNextUpdateAt = null,
-            staleAfter = null,
-            hardExpiresAt = null,
             validFrom = date,
             validTo = date,
-            isStale = false,
-            staleReason = null,
             aggregationMethod = "max",
             thresholdVersion = "1",
             disclaimerEt = "",

@@ -58,7 +58,6 @@ internal val ForecastStrings = mapOf(
     "forecast.generated" to mapOf(AppLanguage.ET to "Uuendatud", AppLanguage.EN to "Generated"),
     "forecast.source" to mapOf(AppLanguage.ET to "Allikas", AppLanguage.EN to "Source"),
     "forecast.freshness.fresh" to mapOf(AppLanguage.ET to "Värske prognoos", AppLanguage.EN to "Fresh forecast"),
-    "forecast.freshness.stale" to mapOf(AppLanguage.ET to "Aegunud prognoos", AppLanguage.EN to "Stale forecast"),
     "forecast.freshness.updated" to mapOf(AppLanguage.ET to "Uuendatud", AppLanguage.EN to "Updated"),
     "forecast.freshness.validFrom" to mapOf(AppLanguage.ET to "Kehtib alates", AppLanguage.EN to "Valid from"),
     "forecast.freshness.validTo" to mapOf(AppLanguage.ET to "Kehtib kuni", AppLanguage.EN to "Valid to"),
@@ -82,11 +81,6 @@ internal val ForecastStrings = mapOf(
     "forecast.preset.2days" to mapOf(AppLanguage.ET to "2 päeva", AppLanguage.EN to "2 days"),
     "forecast.preset.4days" to mapOf(AppLanguage.ET to "4 päeva", AppLanguage.EN to "4 days"),
     "forecast.fresh" to mapOf(AppLanguage.ET to "Värske prognoos", AppLanguage.EN to "Fresh forecast"),
-    "forecast.stale.title" to mapOf(AppLanguage.ET to "Aegunud prognoos", AppLanguage.EN to "Stale forecast"),
-    "forecast.stale.body" to mapOf(
-        AppLanguage.ET to "Prognoos on märgitud aegunuks, kuid jääb veel kuvatavasse ajavahemikku.",
-        AppLanguage.EN to "This forecast is marked stale but still falls within the display window."
-    ),
     "forecast.partial.title" to mapOf(AppLanguage.ET to "Osalised andmed", AppLanguage.EN to "Partial data"),
     "forecast.partial.body" to mapOf(
         AppLanguage.ET to "Mõne oodatud liigi prognoos puudub:",
@@ -115,7 +109,6 @@ internal val ForecastStrings = mapOf(
     ),
     "forecast.unavailable.no_data" to mapOf(AppLanguage.ET to "Kehtivat prognoosi ei leitud.", AppLanguage.EN to "No valid forecast was found."),
     "forecast.unavailable.no_day" to mapOf(AppLanguage.ET to "Valitud päeva prognoos puudub.", AppLanguage.EN to "Forecast for the selected day is missing."),
-    "forecast.unavailable.stale" to mapOf(AppLanguage.ET to "Prognoos on kuvamiseks liiga vana.", AppLanguage.EN to "The forecast is too old to display."),
     "forecast.unavailable.stale_expired" to mapOf(AppLanguage.ET to "Prognoos on kuvamiseks liiga vana.", AppLanguage.EN to "The forecast is too old to display."),
     "forecast.unavailable.no_coverage" to mapOf(AppLanguage.ET to "Selle päeva kohta pole kasutatavat katvust.", AppLanguage.EN to "No usable coverage for this day."),
     "forecast.unavailable.source_species" to mapOf(
@@ -152,7 +145,6 @@ internal val ForecastStrings = mapOf(
     "forecast.accessibility.severity" to mapOf(AppLanguage.ET to "Prognoositud riskitase", AppLanguage.EN to "Forecast risk level"),
     "forecast.accessibility.openDetail" to mapOf(AppLanguage.ET to "Ava liigi prognoosi detailid", AppLanguage.EN to "Open species forecast details"),
     "forecast.accessibility.closeDetail" to mapOf(AppLanguage.ET to "Sulge liigi prognoosi detailid", AppLanguage.EN to "Close species forecast details"),
-    "forecast.accessibility.stale" to mapOf(AppLanguage.ET to "Aegunud prognoos", AppLanguage.EN to "Stale forecast"),
     "forecast.accessibility.partial" to mapOf(AppLanguage.ET to "Osaline prognoos", AppLanguage.EN to "Partial forecast"),
     "forecast.accessibility.unavailable" to mapOf(AppLanguage.ET to "Prognoos pole saadaval", AppLanguage.EN to "Forecast unavailable"),
     "forecast.accessibility.locationSelector" to mapOf(AppLanguage.ET to "Prognoosi linna valik", AppLanguage.EN to "Forecast city selector"),

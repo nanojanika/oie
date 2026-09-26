@@ -55,46 +55,6 @@ class OieForecastViewModelTest {
     }
 
     @Test
-    fun `stale forecast remains content when days are available`() = runBlocking {
-        val today = DateUtils.today()
-        val viewModel = OieForecastViewModel(
-            repository = FakeForecastRepository(
-                snapshot = forecastSnapshot(
-                    date = today,
-                    isStale = true,
-                    dayValidTo = "${today}T00:00:00Z"
-                )
-            ),
-            profileRepository = FakeProfileRepository()
-        )
-
-        viewModel.loadLatestForecast()
-
-        val state = viewModel.uiState.value
-        assertTrue(state is OieForecastUiState.Content)
-    }
-
-    @Test
-    fun `hard expired forecast still emits content if days available`() = runBlocking {
-        val today = DateUtils.today()
-        val viewModel = OieForecastViewModel(
-            repository = FakeForecastRepository(
-                snapshot = forecastSnapshot(
-                    date = today,
-                    hardExpiresAt = DateUtils.addDays(today, 13) + "T09:00:00Z",
-                    dayValidTo = DateUtils.addDays(today, 15) + "T00:00:00Z"
-                )
-            ),
-            profileRepository = FakeProfileRepository()
-        )
-
-        viewModel.loadLatestForecast()
-
-        val state = viewModel.uiState.value
-        assertTrue(state is OieForecastUiState.Content)
-    }
-
-    @Test
     fun `repository failure emits forecast error`() = runBlocking {
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(error = IllegalStateException("boom")),
@@ -150,27 +110,6 @@ class OieForecastViewModelTest {
         assertEquals(listOf("tallinn", "tartu"), repository.requestedLocationIds)
         assertEquals(0, profileRepository.stationWrites)
         assertEquals(OieStation.TALLINN, profileRepository.getSelectedStation())
-    }
-
-    @Test
-    fun `stale forecast inside display window remains content with stale metadata`() = runBlocking {
-        val today = DateUtils.today()
-        val viewModel = OieForecastViewModel(
-            repository = FakeForecastRepository(
-                snapshot = forecastSnapshot(
-                    date = today,
-                    isStale = true,
-                    dayValidTo = "${today}T00:00:00Z"
-                )
-            ),
-            profileRepository = FakeProfileRepository()
-        )
-
-        viewModel.loadLatestForecast()
-
-        val state = viewModel.uiState.value
-        assertTrue(state is OieForecastUiState.Content)
-        assertEquals(true, (state as OieForecastUiState.Content).snapshot.isStale)
     }
 
     @Test
@@ -652,10 +591,8 @@ class OieForecastViewModelTest {
     private fun forecastSnapshot(
         locationId: String = "tallinn",
         locationName: String = "Tallinn",
-        isStale: Boolean = false,
         date: String = DateUtils.today(),
         dayValidTo: String = "${date}T23:59:59Z",
-        hardExpiresAt: String = DateUtils.addDays(date, 13) + "T08:00:00Z",
         days: List<OieForecastDay> = listOf(forecastDay(date, validTo = dayValidTo))
     ): OieForecastSnapshot = OieForecastSnapshot(
         locationId = locationId,
@@ -666,12 +603,8 @@ class OieForecastViewModelTest {
         generatedAt = "${date}T08:00:00Z",
         updatedAt = "${date}T08:00:00Z",
         expectedNextUpdateAt = "2026-07-11T08:00:00Z",
-        staleAfter = "2026-07-11T14:00:00Z",
-        hardExpiresAt = hardExpiresAt,
         validFrom = "${date}T00:00:00Z",
         validTo = "2026-07-12T00:00:00Z",
-        isStale = isStale,
-        staleReason = if (isStale) "SOURCE_DELAYED" else null,
         aggregationMethod = "daily_max",
         thresholdVersion = "oie-oie-severity-2026-06",
         disclaimerEt = null,
