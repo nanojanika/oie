@@ -26,6 +26,8 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import ee.nano.domain.enum.OieStation
 import org.junit.Test
@@ -41,6 +43,7 @@ class SyncViewModelTest {
     private val childMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
     private val dependentMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
     private val currentUid = MutableStateFlow<String?>("parent")
+    private val storedProfile = MutableStateFlow(UserProfile())
 
     @Before
     fun setup() {
@@ -48,7 +51,9 @@ class SyncViewModelTest {
         currentUid.value = "parent"
         childMarks.value = emptyMap()
         dependentMarks.value = emptyMap()
-        every { profileStore.get() } returns UserProfile()
+        storedProfile.value = UserProfile()
+        every { profileStore.get() } answers { storedProfile.value }
+        every { profileStore.profileFlow } returns storedProfile
         every { dao.getAllSymptoms() } returns flowOf(emptyList())
         every { contextRepository.selectedContext } returns MutableStateFlow(SelectedAppContext())
         every { syncService.currentUid } returns currentUid
@@ -146,7 +151,7 @@ class SyncViewModelTest {
 
     @Test
     fun `inactive profile blocks linked-person toggles`() {
-        every { profileStore.get() } returns UserProfile(isInactive = true)
+        storedProfile.value = UserProfile(isInactive = true)
         childMarks.value = mapOf("child" to listOf(SymptomMark(id = 7L, date = TEST_DATE)))
         dependentMarks.value = mapOf("dependent" to listOf(SymptomMark(id = 9L, date = TEST_DATE)))
         val viewModel = createViewModel()
@@ -198,6 +203,36 @@ class SyncViewModelTest {
                 "dependent",
                 match { it.stationId == OieStation.JOHVI.id }
             )
+        }
+    }
+
+    @Test
+    fun `listener-driven inactive flags reach profile and activeProfile live`() {
+        val viewModel = createViewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertFalse(viewModel.profile.value.isInactive)
+
+        storedProfile.value = UserProfile(isInactive = true, pendingDeletion = true)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.profile.value.isInactive)
+        assertTrue(viewModel.profile.value.pendingDeletion)
+        assertTrue(viewModel.activeProfile.value.isInactive)
+        assertTrue(viewModel.activeProfile.value.pendingDeletion)
+
+        viewModel.toggleChildSymptomMark("child", TEST_DATE)
+        verify(exactly = 0) { syncService.uploadSymptomMark(any(), any()) }
+    }
+
+    @Test
+    fun `saving an edited profile keeps the stored deletion flags`() {
+        storedProfile.value = UserProfile(nickname = "Mari", isInactive = true, pendingDeletion = true)
+        val viewModel = createViewModel()
+
+        viewModel.saveProfile(UserProfile(nickname = "Mari-Liis"))
+
+        verify {
+            profileStore.save(UserProfile(nickname = "Mari-Liis", isInactive = true, pendingDeletion = true))
         }
     }
 

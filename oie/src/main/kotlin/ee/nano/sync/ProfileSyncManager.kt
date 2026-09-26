@@ -3,6 +3,7 @@ package ee.nano.sync
 import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.SetOptions
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.*
 import kotlinx.coroutines.CoroutineScope
@@ -77,7 +78,7 @@ class ProfileSyncManager(
                     "nickname" to profile.nickname,
                     "avatar"   to profile.avatar,
                     "role"     to profile.role
-                ))
+                ), SetOptions.merge())
                 .await()
             updateLinkedParentProfileCopies(db, uid, profile.nickname, profile.avatar)
         } catch (e: Exception) {

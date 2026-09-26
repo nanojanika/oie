@@ -827,7 +827,8 @@ class SyncViewModel(
     }
 
     fun saveProfile(profile: UserProfile) {
-        profileStore.save(profile)
+        val stored = profileStore.get()
+        profileStore.save(profile.copy(isInactive = stored.isInactive, pendingDeletion = stored.pendingDeletion))
         _profile.value = profileStore.get()
         syncService.uploadCurrentProfile()
     }
@@ -1000,6 +1001,10 @@ class SyncViewModel(
         }
 
     init {
+        viewModelScope.launch {
+            profileStore.profileFlow.collect { _profile.value = it }
+        }
+
         viewModelScope.launch {
             contextRepo.selectedContext.collect { 
                 if (_selectedContext.value != it) {
