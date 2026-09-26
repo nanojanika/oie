@@ -27,13 +27,50 @@ test("forecast rules keep existing private owner and linked-parent semantics", (
   assert.match(marksBlock, /allow read,\s*write:\s*if isSignedIn\(\) && isOwner\(uid\);/);
   assert.match(marksBlock, /allow read:\s*if isSignedIn\(\) && isLinkedParent\(uid\);/);
   assert.match(linkedParentProfileBlock, /allow read:\s*if isSignedIn\(\) && isLinkedParent\(childUid\);/);
-  assert.match(linkedParentMarksWriteBlock, /allow write:\s*if isSignedIn\(\) && isLinkedParent\(childUid\);/);
+  assert.match(
+    linkedParentMarksWriteBlock,
+    /allow write:\s*if isSignedIn\(\) && isLinkedParent\(childUid\) && isChildActive\(childUid\);/,
+  );
+});
+
+test("pairing codes can be fetched by exact code but never listed, and only owner or linked parent deletes", () => {
+  const pairingBlock = blockFor("match /pairingCodes/{code}");
+
+  assert.match(pairingBlock, /allow get:\s*if isSignedIn\(\);/);
+  assert.doesNotMatch(pairingBlock, /allow read\b/);
+  assert.doesNotMatch(pairingBlock, /allow [^:]*\blist\b/);
+  assert.doesNotMatch(pairingBlock, /allow delete:\s*if isSignedIn\(\);/);
+  assert.match(pairingBlock, /resource\.data\.uid == request\.auth\.uid/);
+  assert.match(pairingBlock, /allow update:\s*if false;/);
+});
+
+test("creating a parent link requires the child's pairing code", () => {
+  const linkedParentsBlock = blockFor("match /users/{childUid}/linkedParents/{parentUid}");
+  const helper = functionBody("presentsChildPairingCode");
+
+  assert.doesNotMatch(linkedParentsBlock, /allow write\b/);
+  assert.match(linkedParentsBlock, /allow create:[^;]*request\.auth\.uid == parentUid[^;]*presentsChildPairingCode\(childUid\)/);
+  assert.match(helper, /pairingCodes\/\$\(code\)\)\.data\.uid == childUid/);
+});
+
+test("linkedChildren entries cannot be deleted by arbitrary signed-in users", () => {
+  const linkedChildrenBlock = blockFor("match /users/{parentUid}/linkedChildren/{childUid}");
+
+  assert.doesNotMatch(rules, /match \/users\/\{childUid\}\/linkedChildren\/\{otherUid\}/);
+  assert.doesNotMatch(linkedChildrenBlock, /allow delete:\s*if isSignedIn\(\);/);
+  for (const [, condition] of linkedChildrenBlock.matchAll(/allow (?:delete|update):([^;]*);/g)) {
+    assert.match(condition, /request\.auth\.uid == childUid|isLinkedParent\(childUid\)/);
+  }
 });
 
 test("rules end with deny-all fallback", () => {
   const fallbackBlock = blockFor("match /{document=**}");
   assert.match(fallbackBlock, /allow read,\s*write:\s*if false;/);
 });
+
+function functionBody(name: string): string {
+  return blockFor(`function ${name}(childUid)`);
+}
 
 function blockFor(header: string): string {
   const start = rules.indexOf(header);
