@@ -397,6 +397,84 @@ class CalendarViewModelTest {
     }
 
     @Test
+    fun `a locally saved quick mark is uploaded under the id Room kept`() {
+        val inserted = slot<QuickMark>()
+        coEvery { dao.insertQuickMark(capture(inserted)) } coAnswers { firstArg<QuickMark>().id }
+        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+        val uploaded = mutableListOf<QuickMark>()
+        viewModel.onQuickMarkInserted = { mark ->
+            coVerify(exactly = 1) { dao.insertQuickMark(any()) }
+            uploaded += mark
+        }
+
+        viewModel.insertQuickMark(
+            TEST_DATE, TimeSlot.MORNING, 8, "\uD83E\uDD27",
+            stationId = OieStation.TARTU.id
+        )
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(1, uploaded.size)
+        assertEquals(inserted.captured, uploaded.single())
+        assertNotEquals(0L, uploaded.single().id)
+        assertEquals(OieStation.TARTU.id, uploaded.single().stationId)
+        assertNull(uploaded.single().targetUid)
+    }
+
+    @Test
+    fun `a quick mark saved for another person is uploaded with that person as target`() {
+        coEvery { dao.insertQuickMark(any()) } coAnswers { firstArg<QuickMark>().id }
+        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        coEvery { dao.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
+        coEvery { dao.getActiveMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { dao.getAllMedicationEntriesTarget(any()) } returns emptyList()
+        val viewModel = createViewModel().apply { setActiveTargetUid("child-uid", "Kid") }
+        testDispatcher.scheduler.runCurrent()
+        var uploaded: QuickMark? = null
+        viewModel.onQuickMarkInserted = { mark -> uploaded = mark }
+
+        viewModel.insertQuickMark(
+            TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27",
+            stationId = OieStation.PARNU.id
+        )
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals("child-uid", uploaded?.targetUid)
+        assertEquals(OieStation.PARNU.id, uploaded?.stationId)
+    }
+
+    @Test
+    fun `deleting a local quick mark also deletes the remote copy`() {
+        val mark = QuickMark(id = 77L, date = TEST_DATE, timeSlot = TimeSlot.FULL_DAY, hour = null, icon = "\uD83E\uDD27")
+        coEvery { dao.deleteQuickMark(mark) } returns Unit
+        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+        val deleted = mutableListOf<Long>()
+        viewModel.onQuickMarkDeleted = { id -> deleted += id }
+
+        viewModel.deleteQuickMark(mark)
+        testDispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 1) { dao.deleteQuickMark(mark) }
+        assertEquals(listOf(77L), deleted)
+    }
+
+    @Test
+    fun `local quick mark ids of the shown month are exposed`() {
+        coEvery { dao.getQuickMarksForMonth(any(), any()) } returns listOf(
+            QuickMark(id = 5L, date = TEST_DATE, timeSlot = TimeSlot.FULL_DAY, hour = null, icon = "a"),
+            QuickMark(id = 6L, date = TEST_DATE, timeSlot = TimeSlot.FULL_DAY, hour = null, icon = "b")
+        )
+
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(setOf(5L, 6L), viewModel.localQuickMarkIds.value)
+    }
+
+    @Test
     fun `a day mark stored as a diary entry takes the preselected station`() {
         every { profileStore.getSelectedStation() } returns OieStation.JOHVI
         val inserted = slot<DiaryEntry>()

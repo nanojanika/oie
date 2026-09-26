@@ -268,7 +268,9 @@ fun rememberCalendarSectionState(
         useRemoteOwnData         -> rawRemoteOwnQuickMarks
         else                     -> emptyList()
     }
+    val localQuickMarkIds by viewModel.localQuickMarkIds.collectAsState()
     val activeRemoteQuickMarksByDate = activeRemoteQuickMarks
+        .filter { it.id !in localQuickMarkIds }
         .groupBy { it.date }
         .mapValues { (_, marks) -> marks.map { it.icon } }
 

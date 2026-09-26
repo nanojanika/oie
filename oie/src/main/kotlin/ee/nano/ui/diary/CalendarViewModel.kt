@@ -127,6 +127,9 @@ class CalendarViewModel(
         loadCalendar()
     }
 
+    private val _localQuickMarkIds = MutableStateFlow<Set<Long>>(emptySet())
+    val localQuickMarkIds: StateFlow<Set<Long>> = _localQuickMarkIds
+
     private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
     val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates
 
@@ -604,9 +607,9 @@ class CalendarViewModel(
                 loadCalendar()
                 return@launch
             }
-            dao.insertQuickMark(
-                QuickMark(id = newRecordId(), date = date, timeSlot = timeSlot, hour = hour, icon = icon, targetUid = _activeTargetUid, stationId = stationId)
-            )
+            val mark = QuickMark(id = newRecordId(), date = date, timeSlot = timeSlot, hour = hour, icon = icon, targetUid = _activeTargetUid, stationId = stationId)
+            val rowId = dao.insertQuickMark(mark)
+            onQuickMarkInserted?.invoke(mark.copy(id = rowId))
             loadCalendar()
             refreshSelectedDayQuickMarks(date)
         }
@@ -641,6 +644,7 @@ class CalendarViewModel(
                 return@launch
             }
             dao.deleteQuickMark(mark)
+            onQuickMarkDeleted?.invoke(mark.id)
             loadCalendar()
             refreshSelectedDayQuickMarks(mark.date)
         }
@@ -966,10 +970,15 @@ class CalendarViewModel(
             syncMedicationStatuses()
 
             if (_isGuestMode) {
+                _localQuickMarkIds.value = emptySet()
                 renderEmptyCalendar(oieForMonth)
             } else {
                 val datesWithEntries = dao.getDatesWithEntries(cacheKey, _activeTargetUid).toSet()
-                val quickMarksByDate = loadQuickMarksByDate(cacheKey)
+                val monthQuickMarks = dao.getQuickMarksForMonth(cacheKey, _activeTargetUid)
+                _localQuickMarkIds.value = monthQuickMarks.map { it.id }.toSet()
+                val quickMarksByDate = monthQuickMarks
+                    .groupBy { it.date }
+                    .mapValues { (_, marks) -> marks.map { it.icon } }
                 val symptomMarks = loadSymptomMarksForMonth(cacheKey)
                 val symptomIconsByDate = loadSymptomIconsByDate(cacheKey)
                 val medicationData = loadMedicationDataForMonth(cacheKey)
@@ -1031,11 +1040,6 @@ class CalendarViewModel(
             days       = days
         )
     }
-
-    private suspend fun loadQuickMarksByDate(cacheKey: String): Map<String, List<String>> =
-        dao.getQuickMarksForMonth(cacheKey, _activeTargetUid)
-            .groupBy { it.date }
-            .mapValues { (_, marks) -> marks.map { it.icon } }
 
     private data class SymptomMarksResult(val dates: Set<String>, val marks: List<SymptomMark>)
 
