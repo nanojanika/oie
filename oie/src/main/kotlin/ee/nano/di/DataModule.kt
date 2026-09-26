@@ -2,6 +2,7 @@ package ee.nano.di
 
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.google.firebase.firestore.FirebaseFirestore
+import ee.nano.BuildConfig
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.remote.OpenMeteoRemoteDataSource
 import ee.nano.data.remote.OieApiService
@@ -28,7 +29,7 @@ val dataModule = module {
 
     single {
         HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
+            level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
         }
     }
 
