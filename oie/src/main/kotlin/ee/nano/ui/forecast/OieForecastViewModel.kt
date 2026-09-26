@@ -268,15 +268,17 @@ class OieForecastViewModel(
         val basisTimestamp = lastMeasuredDate ?: modelRunAt?.let(DateUtils::parseIsoUtcInstantToBasis)
             ?: "${DateUtils.today()} 00:00:00"
 
-        return EXPECTED_VISIBLE_SPECIES_ORDER.associateWith { key ->
-            OieMeasurement(
-                measured = basisTimestamp,
-                value = (stats[key]?.maxValue ?: 0f).toString(),
-                station = stationId,
-                indicator = speciesKeyToIndicatorId(key),
-                isForecast = true
-            )
-        }
+        return EXPECTED_VISIBLE_SPECIES_ORDER
+            .filter { key -> (stats[key]?.totalReadings ?: 0) > 0 }
+            .associateWith { key ->
+                OieMeasurement(
+                    measured = basisTimestamp,
+                    value = (stats[key]?.maxValue ?: 0f).toString(),
+                    station = stationId,
+                    indicator = speciesKeyToIndicatorId(key),
+                    isForecast = true
+                )
+            }
     }
 
     private fun sortSpeciesKeys(

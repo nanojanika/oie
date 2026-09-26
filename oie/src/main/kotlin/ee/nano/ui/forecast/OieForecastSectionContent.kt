@@ -64,6 +64,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.OieForecastLocation
@@ -404,15 +406,17 @@ private fun TrendsView(
         items(state.sortedSpeciesKeys) { key ->
             val measurement = state.latestMeasurements[key]
             val stats = state.stats[key]
-            measurement?.let {
+            if (measurement != null) {
                 OieCard(
-                    measurement = it,
+                    measurement = measurement,
                     stats = stats,
                     markedDates = markedDates,
                     medicationPeriods = medicationPeriods,
                     symptomsByDate = symptomsByDate,
                     timeLabelOverride = ""
                 )
+            } else {
+                ForecastSpeciesMissingRow(key)
             }
         }
 
@@ -473,7 +477,9 @@ private fun ForecastDayValueCard(
 ) {
     val lang = LocalAppLanguage.current
     val displayDate = DateUtils.isoToDisplay(day.date)
-    val readings = day.species.filter { (it.visibility != "hidden") && it.isAvailable }
+    val visible = day.species.filter { it.visibility != "hidden" }
+    val readings = visible.filter { it.isAvailable && it.value != null }
+    val missing = visible.filterNot { it.isAvailable && it.value != null }
     val totalIndex = readings.sumOf { it.value ?: 0.0 }
     val totalSeverity = OieSeverity.fromForecast(totalIndex.toFloat().toString())
     val activeMeds = medicationPeriods.filter { it.isActiveOnDate(day.date) }
@@ -510,7 +516,9 @@ private fun ForecastDayValueCard(
                         MedicationDayBadge(activeMeds)
                     }
                 }
-                TotalIndexChip(total = totalIndex.toInt(), severity = totalSeverity)
+                if (readings.isNotEmpty()) {
+                    TotalIndexChip(total = totalIndex.toInt(), severity = totalSeverity)
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -525,13 +533,27 @@ private fun ForecastDayValueCard(
                         ForecastIndicatorChip(species = s)
                     }
 
-                if (readings.all { (it.value ?: 0.0) == 0.0 }) {
+                if (readings.isNotEmpty() && missing.isEmpty() && readings.all { (it.value ?: 0.0) == 0.0 }) {
                     Text(
                         text = AppStrings.get("severity.none", lang),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f)
                     )
                 }
+            }
+
+            if (missing.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (readings.isEmpty()) {
+                        AppStrings.get("forecast.value.missing", lang)
+                    } else {
+                        "${AppStrings.get("forecast.value.missing", lang)}: " +
+                            missing.joinToString(", ") { speciesNameForKey(it.speciesKey, lang) }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f)
+                )
             }
         }
     }
@@ -834,6 +856,41 @@ private fun PartialDataNote(speciesKeys: List<String>) {
                 text = AppStrings.get("forecast.partial.footer", lang),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+        }
+    }
+}
+
+@Composable
+private fun ForecastSpeciesMissingRow(speciesKey: String) {
+    val lang = LocalAppLanguage.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f)
+    ) {
+        Row(
+            modifier = Modifier
+                .semantics(mergeDescendants = true) {}
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = OieIndicator.fromSpeciesKey(speciesKey)?.icon ?: "🌿",
+                fontSize = 16.sp,
+                modifier = Modifier.clearAndSetSemantics {}
+            )
+            Text(
+                text = speciesNameForKey(speciesKey, lang),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = AppStrings.get("forecast.value.missing", lang),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f)
             )
         }
     }

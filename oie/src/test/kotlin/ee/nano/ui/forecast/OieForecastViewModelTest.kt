@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -375,7 +376,8 @@ class OieForecastViewModelTest {
         assertEquals("16.0", state.latestMeasurements["ALDER"]?.value)
         assertEquals("9.0", state.latestMeasurements["BIRCH"]?.value)
         assertEquals("0.0", state.latestMeasurements["GRASS"]?.value)
-        assertEquals("0.0", state.latestMeasurements["MUGWORT"]?.value)
+        assertNull(state.latestMeasurements["MUGWORT"])
+        assertEquals(0, state.stats["MUGWORT"]?.totalReadings)
         assertEquals(2, state.stats["ALDER"]?.dataPoints?.size)
         assertEquals(0, state.stats["MUGWORT"]?.dataPoints?.size)
     }
