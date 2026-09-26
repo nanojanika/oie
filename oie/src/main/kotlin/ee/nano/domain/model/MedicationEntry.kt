@@ -38,33 +38,44 @@ data class MedicationEntry(
     @ColumnInfo(name = "reminder_weekdays")      val reminderWeekdays: String = "",
     @ColumnInfo(name = "remote_id")              val remoteId: Long? = null
 ) {
-    fun isActiveOnDate(dateIso: String): Boolean {
-        if (dateIso < startDate) return false
-        if (endDate != null && dateIso > endDate) return false
+    fun isActiveOnDate(dateIso: String): Boolean = isMedicationScheduledOn(
+        startDate = startDate,
+        endDate = endDate,
+        reminderType = reminderType,
+        intervalDays = reminderIntervalDays,
+        weekdays = reminderWeekdays,
+        dateIso = dateIso
+    )
+}
 
-        return when (reminderType) {
-            ReminderType.DAYS -> {
-                val diffDays = DateUtils.daysBetween(startDate, dateIso)
-                diffDays % reminderIntervalDays == 0
-            }
-            ReminderType.WEEKLY, ReminderType.WEEKDAYS -> {
-                val dayList = reminderWeekdays.split(",")
-                    .mapNotNull { it.trim().toIntOrNull() }
-                
-                if (dayList.isEmpty() && reminderType == ReminderType.WEEKLY) {
-                    val diffDays = DateUtils.daysBetween(startDate, dateIso)
-                    diffDays % 7 == 0
-                } else {
-                    val date = LocalDate.parse(dateIso)
-                    val isoDow = date.dayOfWeek.value
-                    dayList.contains(isoDow)
-                }
-            }
-            ReminderType.MONTHLY -> {
-                val targetDay = if (reminderIntervalDays in 1..31) reminderIntervalDays else startDate.split("-").last().toInt()
-                val currentDay = dateIso.split("-").last().toInt()
-                currentDay == targetDay
-            }
+fun isMedicationScheduledOn(
+    startDate: String,
+    endDate: String?,
+    reminderType: ReminderType,
+    intervalDays: Int,
+    weekdays: String,
+    dateIso: String
+): Boolean {
+    val date = dateIso.take(10)
+    if (startDate.isNotBlank() && date < startDate) return false
+    if (endDate != null && date > endDate) return false
+
+    val dayList = weekdays.split(",")
+        .mapNotNull { it.trim().toIntOrNull() }
+        .filter { it in 1..7 }
+
+    return when (reminderType) {
+        ReminderType.DAYS ->
+            DateUtils.daysBetween(startDate, date) % intervalDays.coerceAtLeast(1) == 0
+        ReminderType.WEEKLY ->
+            if (dayList.isEmpty()) DateUtils.daysBetween(startDate, date) % 7 == 0
+            else LocalDate.parse(date).dayOfWeek.value in dayList
+        ReminderType.WEEKDAYS ->
+            dayList.isEmpty() || LocalDate.parse(date).dayOfWeek.value in dayList
+        ReminderType.MONTHLY -> {
+            val startDay = startDate.split("-").getOrNull(2)?.toIntOrNull() ?: 1
+            val targetDay = intervalDays.takeIf { it in 1..31 } ?: startDay
+            LocalDate.parse(date).dayOfMonth == targetDay
         }
     }
 }

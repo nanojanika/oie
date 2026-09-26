@@ -1,7 +1,6 @@
 package ee.nano.notification
 
 import ee.nano.data.local.DiaryDatabase
-import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationReminderTime
 
@@ -89,43 +88,13 @@ object MedicationReminderScheduler {
         while (true) {
             val date = candidate.toLocalDate().toString()
             if (entry.endDate != null && date > entry.endDate) return null
-            if (isValidOccurrenceDate(entry, date, candidate)) return candidate.toInstant().toEpochMilli()
+            if (isValidOccurrenceDate(entry, date)) return candidate.toInstant().toEpochMilli()
             candidate = candidate.plusDays(1)
         }
     }
 
-    internal fun isValidOccurrenceDate(
-        entry: MedicationEntry,
-        dateIso: String,
-        dateTime: ZonedDateTime = LocalDate.parse(dateIso).atStartOfDay(ZoneId.systemDefault())
-    ): Boolean {
-        if (entry.startDate.isNotBlank() && dateIso < entry.startDate) return false
-        if (entry.endDate != null && dateIso > entry.endDate) return false
-
-        val weekdays = entry.reminderWeekdays.split(",")
-            .mapNotNull { it.trim().toIntOrNull() }
-            .filter { it in 1..7 }
-        val isoDay = dateTime.dayOfWeek.value
-        
-        return when (entry.reminderType) {
-            ReminderType.DAYS -> {
-                val days = ChronoUnit.DAYS.between(LocalDate.parse(entry.startDate), LocalDate.parse(dateIso))
-                days % entry.reminderIntervalDays.coerceAtLeast(1) == 0L
-            }
-            ReminderType.WEEKLY -> if (weekdays.isNotEmpty()) {
-                isoDay in weekdays
-            } else {
-                val days = ChronoUnit.DAYS.between(LocalDate.parse(entry.startDate), LocalDate.parse(dateIso))
-                days % 7 == 0L
-            }
-            ReminderType.WEEKDAYS -> weekdays.isEmpty() || isoDay in weekdays
-            ReminderType.MONTHLY -> {
-                val startDay = entry.startDate.split("-").getOrNull(2)?.toIntOrNull() ?: 1
-                val targetDay = entry.reminderIntervalDays.takeIf { it in 1..31 } ?: startDay
-                dateTime.dayOfMonth == targetDay
-            }
-        }
-    }
+    internal fun isValidOccurrenceDate(entry: MedicationEntry, dateIso: String): Boolean =
+        entry.isActiveOnDate(dateIso)
 
     private fun calendarDaysBetween(startDate: String, endDate: String): Long {
         if (startDate.isBlank()) return 0L
