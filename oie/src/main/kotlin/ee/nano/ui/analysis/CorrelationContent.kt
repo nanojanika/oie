@@ -5,8 +5,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,7 +51,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.analysis.components.DailySummaryBottomSheet
 import ee.nano.ui.analysis.components.EffectivenessTimeline
 import ee.nano.ui.analysis.components.MedicationComparisonOverview
-import ee.nano.ui.oie.SeverityInfoButton
+import ee.nano.ui.oie.SeverityLegendRow
 import ee.nano.ui.oie.severityRangeLabel
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -427,7 +425,6 @@ private fun DominantTriggerHeader(result: CorrelationResult) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColorLegend() {
     val lang = LocalAppLanguage.current
@@ -446,15 +443,10 @@ private fun ColorLegend() {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        SeverityLegendRow(spacing = 16.dp) {
             LegendItem(ee.nano.ui.theme.SeverityLow, severityRangeLabel(OieSeverity.LOW, null, lang))
             LegendItem(ee.nano.ui.theme.SeverityModerate, severityRangeLabel(OieSeverity.MODERATE, null, lang))
             LegendItem(ee.nano.ui.theme.SeverityHigh, severityRangeLabel(OieSeverity.HIGH, null, lang))
-            SeverityInfoButton()
         }
     }
 }

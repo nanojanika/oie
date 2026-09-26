@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieIndicator
@@ -93,21 +94,13 @@ fun SeasonBanner(
                             color      = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Text(
-                        text  = if (formattedLastMeasured != null) {
-                            "${AppStrings.get("oie.source.latestMeasured", lang)} $formattedLastMeasured"
-                        } else {
-                            "${AppStrings.get("oie.source.measured", lang)}  •  ${station.name(lang)}"
-                        },
-                        style = if (!showLegend) {
-                            if (isLandscape) MaterialTheme.typography.titleSmall
-                            else MaterialTheme.typography.titleMedium
-                        } else {
-                            MaterialTheme.typography.bodySmall
-                        },
-                        fontWeight = if (!showLegend) FontWeight.Bold else FontWeight.Normal,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (!showLegend) 1.0f else 0.75f)
+                    BannerSourceLocationLine(
+                        text = "${AppStrings.get("oie.source.brand", lang)}  •  ${station.name(lang)}",
+                        isHeadline = !showLegend
                     )
+                    formattedLastMeasured?.let {
+                        BannerLastMeasuredLine("${AppStrings.get("oie.source.latestMeasured", lang)} $it")
+                    }
                 }
             }
 
@@ -124,15 +117,10 @@ fun SeasonBanner(
                 Spacer(Modifier.height(if (isLandscape) 10.dp else 14.dp))
                 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FlowRow(
-                        modifier              = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
-                        verticalArrangement   = Arrangement.spacedBy(8.dp)
-                    ) {
+                    SeverityLegendRow(spacing = if (isLandscape) 16.dp else 20.dp) {
                         OieSeverityLegendItem(OieSeverity.LOW,      severityRangeLabel(OieSeverity.LOW, legendIndicator, lang))
                         OieSeverityLegendItem(OieSeverity.MODERATE, severityRangeLabel(OieSeverity.MODERATE, legendIndicator, lang))
                         OieSeverityLegendItem(OieSeverity.HIGH,     severityRangeLabel(OieSeverity.HIGH, legendIndicator, lang))
-                        SeverityInfoButton()
                     }
                     
                     FlowRow(
@@ -175,6 +163,48 @@ private fun oiePeriodText(dateRange: DateRange?, measurements: List<OieMeasureme
         AppStrings.get("oie.trends.period_info", lang)
             .replace("{start}", DateUtils.isoToDisplay(start))
             .replace("{end}", DateUtils.isoToDisplay(end))
+    }
+}
+
+@Composable
+internal fun BannerSourceLocationLine(text: String, isHeadline: Boolean) {
+    val isLandscape = rememberIsLandscape()
+    Text(
+        text       = text,
+        style      = when {
+            !isHeadline -> MaterialTheme.typography.bodyMedium
+            isLandscape -> MaterialTheme.typography.titleSmall
+            else        -> MaterialTheme.typography.titleMedium
+        },
+        fontWeight = if (isHeadline) FontWeight.Bold else FontWeight.Normal,
+        color      = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isHeadline) 1.0f else 0.75f)
+    )
+}
+
+@Composable
+internal fun BannerLastMeasuredLine(text: String) {
+    Text(
+        text  = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SeverityLegendRow(spacing: Dp, items: @Composable () -> Unit) {
+    Row(
+        modifier          = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FlowRow(
+            modifier              = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+            verticalArrangement   = Arrangement.spacedBy(8.dp)
+        ) {
+            items()
+        }
+        SeverityInfoButton()
     }
 }
 

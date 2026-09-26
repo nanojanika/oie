@@ -73,14 +73,18 @@ class OieSeverityTest {
     }
 
     @Test
-    fun testForecastRiskBands() {
+    fun testForecastTotalUsesGenericThreeLevelScale() {
         assertEquals(OieSeverity.NONE, OieSeverity.fromForecast("0"))
         assertEquals(OieSeverity.LOW, OieSeverity.fromForecast("5"))
-        assertEquals(OieSeverity.LOW, OieSeverity.fromForecast("10"))
-        assertEquals(OieSeverity.MODERATE, OieSeverity.fromForecast("10.1"))
-        assertEquals(OieSeverity.MODERATE, OieSeverity.fromForecast("30"))
-        assertEquals(OieSeverity.HIGH, OieSeverity.fromForecast("30.1"))
-        assertEquals(OieSeverity.HIGH, OieSeverity.fromForecast("100"))
-        assertEquals(OieSeverity.VERY_HIGH, OieSeverity.fromForecast("100.1"))
+        assertEquals(OieSeverity.LOW, OieSeverity.fromForecast("9.9"))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromForecast("10"))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromForecast("30.1"))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromForecast("100"))
+        assertEquals(OieSeverity.HIGH, OieSeverity.fromForecast("100.1"))
+        assertEquals(OieSeverity.HIGH, OieSeverity.fromForecast("150"))
+        assertEquals(OieSeverity.HIGH, OieSeverity.fromForecast("10000"))
+        assertEquals(OieSeverity.NONE, OieSeverity.fromForecast("-5"))
+        assertEquals(OieSeverity.NONE, OieSeverity.fromForecast("abc"))
+        assertEquals(OieSeverity.NONE, OieSeverity.fromForecast("NaN"))
     }
 }

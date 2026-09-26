@@ -24,7 +24,7 @@ enum class OieSeverity(
 
         fun fromMeasured(value: String, indicator: OieIndicator?): OieSeverity {
             val v = value.toFloatOrNull() ?: return NONE
-            if (v <= 0f) return NONE
+            if (v.isNaN() || v <= 0f) return NONE
             val (lowMod, modHigh) = indicator?.getThresholds() ?: GENERIC_THRESHOLDS
             return when {
                 v < lowMod -> LOW
@@ -33,16 +33,7 @@ enum class OieSeverity(
             }
         }
 
-        fun fromForecast(value: String, indicator: OieIndicator? = null): OieSeverity {
-            if (indicator != null) return fromMeasured(value, indicator)
-            val v = value.toFloatOrNull() ?: return NONE
-            return when {
-                v <= 0f -> NONE
-                v <= 10f -> LOW
-                v <= 30f -> MODERATE
-                v <= 100f -> HIGH
-                else -> VERY_HIGH
-            }
-        }
+        fun fromForecast(value: String, indicator: OieIndicator? = null): OieSeverity =
+            fromMeasured(value, indicator)
     }
 }
