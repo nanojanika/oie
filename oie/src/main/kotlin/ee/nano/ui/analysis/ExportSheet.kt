@@ -51,7 +51,7 @@ fun ExportSetupSheet(
         selectedNames
     )
     val period = "${DateUtils.isoToDisplay(uiState.startDate)} - ${DateUtils.isoToDisplay(uiState.endDate)}"
-    val peopleLabel = selectedNames.joinToString(", ").ifBlank { AppStrings.get("child_filter.own", lang) }
+    val peopleLabel = selectedNames.filter { it.isNotBlank() }.joinToString(", ").ifBlank { AppStrings.get("oie.mine", lang) }
     val groups = listOf(
         AppStrings.get("analysis.export_group_oie", lang),
         AppStrings.get("analysis.export_group_health", lang),
