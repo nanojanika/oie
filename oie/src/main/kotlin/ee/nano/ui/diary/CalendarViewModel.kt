@@ -292,8 +292,9 @@ class CalendarViewModel(
                 dao.updateMedicationEntry(entryWithId)
                 onMedicationEntryUpdated?.invoke(entryWithId)
             } else {
-                val insertedId = dao.insertMedicationEntry(entry)
-                entryWithId = entry.copy(id = insertedId)
+                val newEntry = if (entry.id == 0L) entry.copy(id = newRecordId()) else entry
+                val insertedId = dao.insertMedicationEntry(newEntry)
+                entryWithId = newEntry.copy(id = insertedId)
                 onMedicationEntryInserted?.invoke(entryWithId)
             }
             
@@ -373,8 +374,9 @@ class CalendarViewModel(
                 dao.updateMedication(updated)
                 onMedicationRecordInserted?.invoke(updated)
             } else {
-                val insertedId = dao.insertMedication(tagged)
-                onMedicationRecordInserted?.invoke(tagged.copy(id = insertedId))
+                val newRecord = if (tagged.id == 0L) tagged.copy(id = newRecordId()) else tagged
+                val insertedId = dao.insertMedication(newRecord)
+                onMedicationRecordInserted?.invoke(newRecord.copy(id = insertedId))
             }
         }
     }
