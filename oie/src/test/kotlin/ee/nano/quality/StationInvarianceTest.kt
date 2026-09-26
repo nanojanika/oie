@@ -10,6 +10,7 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.SymptomMark
@@ -270,7 +271,7 @@ class StationInvarianceTest {
     }
 
     @Test(timeout = 60_000)
-    fun `the medication cohort comparison is currently identical whichever station the records carry`() {
+    fun `the medication cohort comparison is identical whichever station the records carry when every city has the same air`() {
         val a = effectiveness(tallinn)
         val b = effectiveness(tartu)
 
@@ -298,6 +299,44 @@ class StationInvarianceTest {
             assertEquals(x.evidence.medicationStats, y.evidence.medicationStats)
             assertEquals(x.evidence.nonMedicationStats, y.evidence.nonMedicationStats)
         }
+    }
+
+    @Test(timeout = 60_000)
+    fun `the medication comparison and timeline now score each record against its own city`() {
+        val single = SeasonFixture.createRich(tallinn)
+        val mixed = SeasonFixture.createMixed()
+        val oie = oiePerCity(single)
+        assertTrue("the mixed fixture used only one station", mixed.recordStationIds().size > 1)
+
+        val a = effectiveness(single, oie)
+        val b = effectiveness(mixed, oie)
+
+        assertEquals(a.timeline.map { it.date }, b.timeline.map { it.date })
+        assertEquals(a.timeline.map { it.hasMarkedDay }, b.timeline.map { it.hasMarkedDay })
+        assertTrue(
+            "the timeline's oie did not move when the records changed city",
+            a.timeline.map { it.oieMeasurements } != b.timeline.map { it.oieMeasurements }
+        )
+        assertTrue(b.unavailableStations.isEmpty())
+    }
+
+    private fun effectiveness(
+        fixture: SeasonFixture,
+        oieByStation: Map<OieStation, List<OieMeasurement>>
+    ) = runBlocking {
+        val repo = object : IOieRepository {
+            override suspend fun getOieData(range: String, station: OieStation) =
+                oieByStation.getValue(station).map { it.copy() }
+            override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) =
+                getOieData(range, station)
+            override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation) =
+                getOieData("", station)
+        }
+        val result = GetEffectivenessTimelineUseCase(repo, FixedEvidenceRepository(fixture))(
+            SEASON_START_DATE, SEASON_END_DATE, PersonTarget.Self, OieStation.TALLINN
+        )
+        assertTrue("effectiveness use case failed: $result", result is Result.Success)
+        (result as Result.Success).data
     }
 
     private fun mergedOie(stationId: Int) =

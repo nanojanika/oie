@@ -9,6 +9,9 @@ import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.DateUtils
 import java.util.EnumMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 
 class GetEffectivenessTimelineUseCase(
@@ -39,7 +42,6 @@ class GetEffectivenessTimelineUseCase(
 
             val apiRange = "${DateUtils.isoToApiFormat(start)},${DateUtils.isoToApiFormat(end)}"
 
-            val oieData = oieRepository.getOieData(apiRange, station)
             val evidenceResult = evidenceRepository.getEvidenceInRange(start, end, target)
             
             if (evidenceResult is Result.Error) return Result.Error(evidenceResult.message, evidenceResult.cause)
@@ -49,19 +51,44 @@ class GetEffectivenessTimelineUseCase(
             
             if (!evidence.isComplete) return Result.Loading
 
+            val recordStationsByDate = HashMap<String, MutableSet<OieStation>>()
+            evidence.diaryEntries.forEach {
+                recordStationsByDate.getOrPut(it.date.take(10)) { linkedSetOf() } += OieStation.fromIdOrDefault(it.stationId)
+            }
+            evidence.symptomMarks.forEach {
+                recordStationsByDate.getOrPut(it.date.take(10)) { linkedSetOf() } += OieStation.fromIdOrDefault(it.stationId)
+            }
+            val stationsToFetch = recordStationsByDate.values.flatten().toSet() + station
+            val fetched = coroutineScope {
+                stationsToFetch.map { st ->
+                    async {
+                        try {
+                            Triple(st, oieRepository.getOieData(apiRange, st), null)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Triple(st, null, e)
+                        }
+                    }
+                }.awaitAll()
+            }
+            val unavailableStations = fetched.filter { it.second == null }.map { it.first }.toSet()
+            if (unavailableStations == stationsToFetch) {
+                val cause = fetched.firstNotNullOfOrNull { it.third }
+                return Result.Error("Failed to fetch effectiveness analysis: ${cause?.message}", cause)
+            }
+            val oieByStationAndDate = fetched.mapNotNull { (st, data, _) -> data?.let { st to indexByDate(it) } }.toMap()
+
             val oieByDate = HashMap<String, EnumMap<OieIndicator, Float>>()
-            oieData.forEach { measurement ->
-                if (measurement.isForecast) return@forEach
-                val indicator = OieIndicator.fromId(measurement.indicator) ?: return@forEach
-                val rawValue = measurement.value
-                val value = (if (',' in rawValue) rawValue.replace(',', '.') else rawValue).toFloatOrNull()
-                    ?.takeIf { it.isFinite() && it > 0f }
-                    ?: return@forEach
-                val rawDate = measurement.measured.take(10)
-                val date = if ('.' in rawDate) DateUtils.apiToIso(rawDate) else rawDate
-                val values = oieByDate.getOrPut(date) { EnumMap(OieIndicator::class.java) }
-                val previous = values[indicator]
-                if (previous == null || value > previous) values[indicator] = value
+            DateUtils.generateDateSequence(start, end).forEach { date ->
+                val dayStations = recordStationsByDate[date] ?: setOf(station)
+                dayStations.forEach { st ->
+                    oieByStationAndDate[st]?.get(date)?.forEach { (indicator, value) ->
+                        val values = oieByDate.getOrPut(date) { EnumMap(OieIndicator::class.java) }
+                        val previous = values[indicator]
+                        if (previous == null || value > previous) values[indicator] = value
+                    }
+                }
             }
             val diaryByDate = evidence.diaryEntries.groupBy { it.date }
             val marksByDate = evidence.symptomMarks.associateBy { it.date }
@@ -240,12 +267,30 @@ class GetEffectivenessTimelineUseCase(
                     .thenBy { it.indicator.ordinal }
             )
 
-            Result.Success(EffectivenessAnalysis(timeline, sortedComparisons))
+            Result.Success(EffectivenessAnalysis(timeline, sortedComparisons, unavailableStations))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.Error("Failed to fetch effectiveness analysis: ${e.message}", e)
         }
+    }
+
+    private fun indexByDate(oieData: List<OieMeasurement>): Map<String, EnumMap<OieIndicator, Float>> {
+        val byDate = HashMap<String, EnumMap<OieIndicator, Float>>()
+        oieData.forEach { measurement ->
+            if (measurement.isForecast) return@forEach
+            val indicator = OieIndicator.fromId(measurement.indicator) ?: return@forEach
+            val rawValue = measurement.value
+            val value = (if (',' in rawValue) rawValue.replace(',', '.') else rawValue).toFloatOrNull()
+                ?.takeIf { it.isFinite() && it > 0f }
+                ?: return@forEach
+            val rawDate = measurement.measured.take(10)
+            val date = if ('.' in rawDate) DateUtils.apiToIso(rawDate) else rawDate
+            val values = byDate.getOrPut(date) { EnumMap(OieIndicator::class.java) }
+            val previous = values[indicator]
+            if (previous == null || value > previous) values[indicator] = value
+        }
+        return byDate
     }
 
     private fun indicatorToPriority(indicator: OieIndicator?): Int = when (indicator) {
