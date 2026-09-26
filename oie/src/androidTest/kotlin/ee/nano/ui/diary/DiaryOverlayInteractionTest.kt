@@ -52,6 +52,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
@@ -167,6 +168,8 @@ class DiaryOverlayInteractionTest {
                         existingLocalMark = null,
                         existingRemoteMark = null,
                         isChildContext = false,
+                        stationId = OieStation.DEFAULT.id,
+                        onStationChange = {},
                         onTextChange = { text = it },
                         onSave = { saved = it },
                         onDelete = {},
@@ -197,6 +200,8 @@ class DiaryOverlayInteractionTest {
                         existingLocalMark = null,
                         existingRemoteMark = null,
                         isChildContext = false,
+                        stationId = OieStation.DEFAULT.id,
+                        onStationChange = {},
                         onTextChange = {},
                         onSave = {},
                         onDelete = {},
@@ -228,6 +233,8 @@ class DiaryOverlayInteractionTest {
                             existingLocalMark = null,
                             existingRemoteMark = null,
                             isChildContext = false,
+                            stationId = OieStation.DEFAULT.id,
+                            onStationChange = {},
                             onTextChange = {},
                             onSave = {},
                             onDelete = {},
@@ -321,8 +328,9 @@ class DiaryOverlayInteractionTest {
                     SymptomMarkCalendar(
                         state = symptomCalendarState(date, mark),
                         actions = noOpCalendarActions().copy(
-                            onUpdateSymptomMarkNote = { updatedDate, note ->
+                            onUpdateSymptomMarkNote = { updatedDate, note, _, onApplied ->
                                 if (updatedDate == date) updatedNote = note
+                                onApplied(updatedDate == date)
                             }
                         )
                     )
@@ -352,9 +360,9 @@ class DiaryOverlayInteractionTest {
                         state = symptomCalendarState(date, mark).copy(activeTargetUid = targetUid.value),
                         actions = noOpCalendarActions().copy(
                             onSymptomDayTap = { mutations++ },
-                            onSymptomDayLongPress = { _, _ -> mutations++ },
+                            onSymptomDayLongPress = { _, _, _ -> mutations++; true },
                             onToggleSymptomMark = { _, _ -> mutations++ },
-                            onUpdateSymptomMarkNote = { _, _ -> mutations++ },
+                            onUpdateSymptomMarkNote = { _, _, _, _ -> mutations++ },
                             onUpdateRemoteOwnMark = { mutations++ }
                         )
                     )
@@ -571,9 +579,9 @@ class DiaryOverlayInteractionTest {
         onSubTabChanged = {},
         onUpdateHeader = {},
         onSymptomDayTap = {},
-        onSymptomDayLongPress = { _, _ -> },
+        onSymptomDayLongPress = { _, _, _ -> false },
         onToggleSymptomMark = { _, _ -> },
-        onUpdateSymptomMarkNote = { _, _ -> },
+        onUpdateSymptomMarkNote = { _, _, _, _ -> },
         onUpdateRemoteOwnMark = {},
         onMarkMedicationTaken = {},
         onMarkMedicationTakenOnDate = { _, _ -> },
@@ -605,6 +613,8 @@ class DiaryOverlayInteractionTest {
         onDeleteDiaryEntry = {},
         onQuickMarkInserted = {},
         onQuickMarkDeleted = {},
+        onQuickMarkUpdated = {},
+        currentPersonKey = { null },
         onDeleteAllTakenLogsInRange = { _, _, _ -> },
         onLoadTakenLogsForEntryInRange = { _, _, _ -> emptyList() }
     )
