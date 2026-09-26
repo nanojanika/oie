@@ -83,7 +83,9 @@ import ee.nano.ui.oie.AllergySymptomsBadge
 import ee.nano.ui.oie.MedicationDayBadge
 import ee.nano.ui.oie.OhuseireOieLevelBadge
 import ee.nano.ui.oie.OieCard
-import ee.nano.ui.oie.SeverityInfoButton
+import ee.nano.ui.oie.BannerLastMeasuredLine
+import ee.nano.ui.oie.BannerSourceLocationLine
+import ee.nano.ui.oie.SeverityLegendRow
 import ee.nano.ui.oie.SymptomXBadge
 import ee.nano.ui.oie.TrendArrow
 import ee.nano.ui.oie.severityRangeLabel
@@ -398,6 +400,7 @@ private fun TrendsView(
             ForecastBanner(
                 modelRun = lastMeasuredDate ?: snapshot.modelRunAt,
                 days = state.selectableDays,
+                location = state.selectedLocation,
                 showLegend = true
             )
         }
@@ -443,6 +446,7 @@ private fun ValuesView(
             ForecastBanner(
                 modelRun = lastMeasuredDate ?: state.snapshot.modelRunAt,
                 days = state.selectableDays,
+                location = state.selectedLocation,
                 showLegend = false
             )
         }
@@ -603,6 +607,7 @@ private fun ForecastIndicatorChip(species: ee.nano.domain.model.OieForecastSpeci
 private fun ForecastBanner(
     modelRun: String?,
     days: List<OieForecastDay>,
+    location: OieForecastLocation,
     showLegend: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
@@ -628,7 +633,6 @@ private fun ForecastBanner(
             ) {
                 Text("🔮", fontSize = emojiSize)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    val sourceText = AppStrings.get("forecast.source.modelForecast", lang)
                     if (showLegend) {
                         Text(
                             text = AppStrings.get("legend.forecast.title", lang),
@@ -638,20 +642,13 @@ private fun ForecastBanner(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Text(
-                        text = if (formatted != null) {
-                            "${AppStrings.get("forecast.source.latestMeasuredForModel", lang)} $formatted"
-                        } else {
-                            sourceText
-                        },
-                        style = if (!showLegend) {
-                            if (isLandscape) MaterialTheme.typography.titleSmall
-                            else MaterialTheme.typography.titleMedium
-                        } else {
-                            MaterialTheme.typography.bodySmall
-                        },
-                        fontWeight = if (!showLegend) FontWeight.Bold else FontWeight.Normal,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (!showLegend) 1.0f else 0.75f)
+                    BannerSourceLocationLine(
+                        text = "${AppStrings.get("forecast.source.brand", lang)}  •  ${location.label(lang)}",
+                        isHeadline = !showLegend
+                    )
+                    BannerLastMeasuredLine(
+                        formatted?.let { "${AppStrings.get("forecast.source.latestMeasuredForModel", lang)} $it" }
+                            ?: AppStrings.get("forecast.source.modelForecast", lang)
                     )
                 }
             }
@@ -669,16 +666,10 @@ private fun ForecastBanner(
                 Spacer(Modifier.height(if (isLandscape) 10.dp else 14.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    SeverityLegendRow(spacing = if (isLandscape) 16.dp else 20.dp) {
                         ForecastLegendSeverityItem(OieSeverity.LOW, severityRangeLabel(OieSeverity.LOW, null, lang))
                         ForecastLegendSeverityItem(OieSeverity.MODERATE, severityRangeLabel(OieSeverity.MODERATE, null, lang))
                         ForecastLegendSeverityItem(OieSeverity.HIGH, severityRangeLabel(OieSeverity.HIGH, null, lang))
-                        ForecastLegendSeverityItem(OieSeverity.VERY_HIGH, severityRangeLabel(OieSeverity.VERY_HIGH, null, lang))
-                        SeverityInfoButton()
                     }
 
                     FlowRow(

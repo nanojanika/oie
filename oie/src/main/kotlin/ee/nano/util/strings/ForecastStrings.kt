@@ -21,6 +21,7 @@ internal val ForecastStrings = mapOf(
         AppLanguage.ET to "Prognoos pärineb Open-Meteo teenusest ja põhineb CAMS-i mudelandmetel.",
         AppLanguage.EN to "The forecast is provided through Open-Meteo and is based on CAMS model data."
     ),
+    "forecast.source.brand" to mapOf(AppLanguage.ET to "Open-Meteo / CAMS", AppLanguage.EN to "Open-Meteo / CAMS"),
     "forecast.source.model" to mapOf(AppLanguage.ET to "Open-Meteo prognoos", AppLanguage.EN to "Open-Meteo forecast"),
     "forecast.source.modelForecast" to mapOf(
         AppLanguage.ET to "Prognoosi arvutamiseks kasutatakse viimati mõõdetud andmeid.",
