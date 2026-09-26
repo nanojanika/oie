@@ -2,6 +2,7 @@ package ee.nano.ui.diary
 
 import ee.nano.util.DateUtils
 import ee.nano.data.local.DiaryDao
+import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.remote.DiaryEntryWithDetails
 import ee.nano.data.remote.OieRepository
 import ee.nano.domain.model.AllergenEntry
@@ -26,6 +27,7 @@ import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.notification.MedicationReminderScheduler
 
 import android.app.Application
+import android.database.sqlite.SQLiteConstraintException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.enum.OieIndicator
@@ -751,7 +753,12 @@ class CalendarViewModel(
         }
 
         val mark = SymptomMark(id = newRecordId(), date = dateStr, notes = note, targetUid = targetUid, stationId = currentStationId())
-        val id = dao.insertSymptomMark(mark)
+        val id = try {
+            dao.insertSymptomMark(mark)
+        } catch (e: SQLiteConstraintException) {
+            if (e.message?.contains(DiaryDatabase.ONE_SELF_MARK_PER_DATE) != true) throw e
+            return
+        }
         onSymptomMarkToggled?.invoke(mark.copy(id = id), null)
     }
 
@@ -797,7 +804,11 @@ class CalendarViewModel(
         viewModelScope.launch {
             val existing = dao.getSymptomMarkForDate(mark.date, mark.targetUid)
             if (existing == null) {
-                dao.insertSymptomMark(mark)
+                try {
+                    dao.insertSymptomMark(mark)
+                } catch (e: SQLiteConstraintException) {
+                    if (e.message?.contains(DiaryDatabase.ONE_SELF_MARK_PER_DATE) != true) throw e
+                }
                 refreshSymptomMarks()
             }
         }
