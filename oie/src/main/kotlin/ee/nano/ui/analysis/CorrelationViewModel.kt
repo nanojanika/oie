@@ -324,7 +324,10 @@ class CorrelationViewModel(
                         category       = record.category,
                         startDate      = entry.startDate,
                         endDate        = entry.endDate,
-                        status         = entry.status
+                        status         = entry.status,
+                        reminderType   = entry.reminderType,
+                        reminderIntervalDays = entry.reminderIntervalDays,
+                        reminderWeekdays = entry.reminderWeekdays
                     )
                 }
 
