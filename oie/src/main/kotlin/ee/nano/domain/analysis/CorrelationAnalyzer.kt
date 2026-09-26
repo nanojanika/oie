@@ -139,7 +139,7 @@ object CorrelationAnalyzer {
                     medicatedExposedCount = medicatedExposedCount,
                     nonMedicatedExposedCount = nonMedicatedExposedCount
                 )
-            }
+            }.sortedWith(OieValueOrdering)
 
         val entryDatesById = entries.associate { it.id to it.date }
         val entryRecordsById = entries.associate {

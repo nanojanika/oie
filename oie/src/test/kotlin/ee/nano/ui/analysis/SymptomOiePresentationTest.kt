@@ -1,9 +1,13 @@
 package ee.nano.ui.analysis
 
 import ee.nano.domain.analysis.OieValueSummary
+import ee.nano.domain.analysis.SymptomOieSummary
 import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.model.SymptomRecord
 import ee.nano.util.AppLanguage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SymptomOiePresentationTest {
@@ -42,5 +46,26 @@ class SymptomOiePresentationTest {
                 AppLanguage.EN
             )
         )
+    }
+
+    @Test
+    fun `strong allergen hint shows when only the marked-day card has a band tie-break`() {
+        val tieBreak = listOf(
+            OieValueSummary(OieIndicator.BIRCH, 5f, totalCount = 2),
+            OieValueSummary(OieIndicator.GRASS, 50f, totalCount = 2)
+        )
+        val noTieBreak = SymptomOieSummary(
+            symptom = SymptomRecord(id = 1, nameEt = "Nohu", icon = ""),
+            oieValues = listOf(
+                OieValueSummary(OieIndicator.BIRCH, 5f, totalCount = 3),
+                OieValueSummary(OieIndicator.GRASS, 50f, totalCount = 1)
+            ),
+            totalCount = 3
+        )
+
+        assertTrue(showStrongAllergenHint(tieBreak, listOf(noTieBreak)))
+        assertTrue(showStrongAllergenHint(emptyList(), listOf(noTieBreak.copy(oieValues = tieBreak))))
+        assertFalse(showStrongAllergenHint(noTieBreak.oieValues, listOf(noTieBreak)))
+        assertFalse(showStrongAllergenHint(emptyList(), emptyList()))
     }
 }
