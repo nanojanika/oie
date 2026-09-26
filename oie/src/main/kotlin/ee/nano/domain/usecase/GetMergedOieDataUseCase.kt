@@ -7,7 +7,6 @@ import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.DateUtils
-import ee.nano.util.IClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -25,8 +24,7 @@ data class MultiStationOie(
 
 class GetMergedOieDataUseCase(
     private val oieRepo: IOieRepository,
-    private val forecastRepo: IOieForecastRepository,
-    private val clock: IClock
+    private val forecastRepo: IOieForecastRepository
 ) {
     suspend operator fun invoke(
         indicatorIds: Set<Int>,
@@ -101,7 +99,6 @@ class GetMergedOieDataUseCase(
         rawMeasured: List<OieMeasurement>
     ): List<OieMeasurement> {
         val today = DateUtils.today()
-        val nowIso = clock.nowIso()
 
         val validMeasured = rawMeasured.filterNot {
             val isPlaceholder = it.value == "0" || it.value == "Ei tuvastatud" || it.value.isBlank()
@@ -118,10 +115,6 @@ class GetMergedOieDataUseCase(
             null
         }
 
-        val hardExpiresAt = forecastSnapshot?.hardExpiresAt
-        val isForecastExpired = hardExpiresAt != null && DateUtils.isAfter(nowIso, hardExpiresAt)
-        val activeSnapshot = if (isForecastExpired) null else forecastSnapshot
-
         val merged = mutableListOf<OieMeasurement>()
         val dateSequence = DateUtils.generateDateSequence(startIso, endIso)
 
@@ -133,22 +126,18 @@ class GetMergedOieDataUseCase(
                     continue
                 }
 
-                if (activeSnapshot != null) {
-                    val day = activeSnapshot.days.find { it.date == date }
+                if (forecastSnapshot != null) {
+                    val day = forecastSnapshot.days.find { it.date == date }
                     val species = day?.species?.find { OieIndicator.fromSpeciesKey(it.speciesKey)?.id == id }
 
                     if (species != null && species.isAvailable && species.value != null) {
-                        val isStale = activeSnapshot.staleAfter?.let { DateUtils.isAfter(nowIso, it) } ?: false
                         merged.add(
                             OieMeasurement(
                                 measured = "${date} 00:00:00",
                                 value = species.value.toString(),
                                 station = station.id,
                                 indicator = id,
-                                isForecast = true,
-                                staleAfter = activeSnapshot.staleAfter,
-                                hardExpiresAt = activeSnapshot.hardExpiresAt,
-                                isStale = isStale
+                                isForecast = true
                             )
                         )
                     }

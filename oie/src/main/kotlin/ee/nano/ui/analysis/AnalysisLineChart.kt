@@ -95,8 +95,7 @@ data class ChartSeries(
     val label:     String,
     val points:    List<Pair<String, Float>>,
     val color:     Color,
-    val forecastDates: Set<String> = emptySet(),
-    val staleDates:    Set<String> = emptySet()
+    val forecastDates: Set<String> = emptySet()
 )
 
 @Composable
@@ -316,7 +315,6 @@ fun AnalysisLineChart(
                             drawPath(fillPath, color = chartSeries.color.copy(alpha = 0.12f))
 
                             val forecastDash = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-                            val staleDash    = PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f)
 
                             val indexedPoints = allDates.mapIndexedNotNull { i, date ->
                                 val v = valueMap[date] ?: return@mapIndexedNotNull null
@@ -328,27 +326,20 @@ fun AnalysisLineChart(
                                 val (x2, y2, date2) = p2
 
                                 val isForecastSegment = date2 in chartSeries.forecastDates
-                                val isStaleSegment    = date2 in chartSeries.staleDates
 
                                 drawLine(
-                                    color = if (isStaleSegment) chartSeries.color.copy(alpha = 0.50f) else chartSeries.color,
+                                    color = chartSeries.color,
                                     start = Offset(x1, y1),
                                     end = Offset(x2, y2),
                                     strokeWidth = 2.dp.toPx(),
                                     cap = StrokeCap.Round,
-                                    pathEffect = when {
-                                        isStaleSegment    -> staleDash
-                                        isForecastSegment -> forecastDash
-                                        else              -> null
-                                    }
+                                    pathEffect = if (isForecastSegment) forecastDash else null
                                 )
                             }
 
                             val peak = points.maxByOrNull { (_, y) -> -y } ?: points.first()
-                            val peakDate = allDates[points.indexOf(peak)]
-                            val isPeakStale = peakDate in chartSeries.staleDates
                             drawCircle(
-                                color  = if (isPeakStale) chartSeries.color.copy(alpha = 0.50f) else chartSeries.color,
+                                color  = chartSeries.color,
                                 radius = 3.5.dp.toPx(),
                                 center = Offset(peak.first, peak.second)
                             )
@@ -356,7 +347,6 @@ fun AnalysisLineChart(
                             allDates.forEachIndexed severityDots@{ i, date ->
                                 val v = valueMap[date] ?: return@severityDots
                                 val isForecastPoint = date in chartSeries.forecastDates
-                                val isStalePoint    = date in chartSeries.staleDates
 
                                 val sevColor = if (isForecastPoint) {
                                     OieSeverity.fromForecast(v.toString(), chartSeries.indicator).color
@@ -364,7 +354,7 @@ fun AnalysisLineChart(
                                     OieSeverity.fromMeasured(v.toString(), chartSeries.indicator).color
                                 }
                                 drawCircle(
-                                    color  = if (isStalePoint) sevColor.copy(alpha = 0.50f) else sevColor,
+                                    color  = sevColor,
                                     radius = 2.5.dp.toPx(),
                                     center = Offset(xOf(i), yOf(v))
                                 )
@@ -670,14 +660,6 @@ private fun ChartLegend(
                     label = AppStrings.get("analysis.prognosed_label", lang),
                     dashed = true,
                     lineThicknessDp = 1.5f
-                )
-            }
-            if (activeSeries.any { it.staleDates.isNotEmpty() }) {
-                LegendItem(
-                    color = Color.Gray.copy(alpha = 0.35f),
-                    label = AppStrings.get("analysis.stale_forecast_label", lang),
-                    dashed = true,
-                    lineThicknessDp = 1.0f
                 )
             }
             val singleIndicator = activeSeries.map { it.indicator }.distinct().singleOrNull()

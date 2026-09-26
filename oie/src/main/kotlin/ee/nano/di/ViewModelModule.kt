@@ -26,7 +26,7 @@ val viewModelModule = module {
 
     single { GetEffectivenessTimelineUseCase(get(), get()) }
 
-    single { GetMergedOieDataUseCase(get(), get(), get()) }
+    single { GetMergedOieDataUseCase(get(), get()) }
     
     viewModel { SyncViewModel(get(), get(), get(), get()) }
     

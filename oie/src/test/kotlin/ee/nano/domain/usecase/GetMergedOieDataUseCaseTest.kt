@@ -6,26 +6,22 @@ import ee.nano.domain.enum.OieForecastRiskLevel
 import ee.nano.domain.model.*
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
-import ee.nano.util.IClock
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
-import java.time.Instant
 
 class GetMergedOieDataUseCaseTest {
 
     private lateinit var useCase: GetMergedOieDataUseCase
     private lateinit var mockOieRepo: MockOieRepository
     private lateinit var mockForecastRepo: MockForecastRepository
-    private lateinit var mockClock: MockClock
 
     @Before
     fun setup() {
         mockOieRepo = MockOieRepository()
         mockForecastRepo = MockForecastRepository()
-        mockClock = MockClock()
-        useCase = GetMergedOieDataUseCase(mockOieRepo, mockForecastRepo, mockClock)
+        useCase = GetMergedOieDataUseCase(mockOieRepo, mockForecastRepo)
     }
 
     @Test
@@ -62,38 +58,21 @@ class GetMergedOieDataUseCaseTest {
     }
 
     @Test
-    fun `expired forecast is not used as fallback`() = runBlocking {
+    fun `forecast is used as fallback whatever its fetch age`() = runBlocking {
         val date = "2026-07-20"
         val indicatorId = 48
-        
-        mockClock.now = Instant.parse("2026-07-22T00:00:00Z")
+
         val snapshot = createSnapshot(date, indicatorId, 25.0).copy(
-            hardExpiresAt = "2026-07-21T00:00:00Z"
-        )
-        mockForecastRepo.snapshot = snapshot
-
-        val result = useCase(setOf(indicatorId), date, date, OieStation.TALLINN)
-
-        assertTrue(result.isEmpty())
-    }
-
-    @Test
-    fun `stale forecast is marked but still used`() = runBlocking {
-        val date = "2026-07-20"
-        val indicatorId = 48
-        
-        mockClock.now = Instant.parse("2026-07-21T10:00:00Z")
-        val snapshot = createSnapshot(date, indicatorId, 25.0).copy(
-            staleAfter = "2026-07-21T00:00:00Z",
-            hardExpiresAt = "2026-07-22T00:00:00Z"
+            generatedAt = "2020-01-01T00:00:00Z",
+            updatedAt = "2020-01-01T00:00:00Z"
         )
         mockForecastRepo.snapshot = snapshot
 
         val result = useCase(setOf(indicatorId), date, date, OieStation.TALLINN)
 
         assertEquals(1, result.size)
+        assertEquals("25.0", result[0].value)
         assertTrue(result[0].isForecast)
-        assertTrue(result[0].isStale)
     }
 
     @Test
@@ -247,12 +226,8 @@ class GetMergedOieDataUseCaseTest {
             generatedAt = date,
             updatedAt = date,
             expectedNextUpdateAt = null,
-            staleAfter = null,
-            hardExpiresAt = null,
             validFrom = date,
             validTo = date,
-            isStale = false,
-            staleReason = null,
             aggregationMethod = "max",
             thresholdVersion = "1",
             disclaimerEt = "",
@@ -314,10 +289,5 @@ class GetMergedOieDataUseCaseTest {
 
         override suspend fun getLatestForecast(locationId: String) =
             snapshotsByLocation[locationId] ?: snapshot
-    }
-
-    class MockClock : IClock {
-        var now: Instant = Instant.now()
-        override fun nowInstant() = now
     }
 }

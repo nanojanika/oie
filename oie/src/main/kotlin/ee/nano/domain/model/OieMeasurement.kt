@@ -11,8 +11,5 @@ data class OieMeasurement(
     val value: String,
     val station: Int,
     val indicator: Int,
-    val isForecast: Boolean = false,
-    val staleAfter: String? = null,
-    val hardExpiresAt: String? = null,
-    val isStale: Boolean = false
+    val isForecast: Boolean = false
 )

@@ -201,7 +201,6 @@ fun AnalysisDataTable(
         ) { sortedDates.forEachIndexed { rowIdx, date ->
             val measurementsForDate = uiState.measurements.filter { it.measured.take(10) == date }
             val isForecastRow = measurementsForDate.any { it.isForecast }
-            val isStaleRow    = measurementsForDate.any { it.isForecast && it.isStale }
             
             val hasSym = uiState.showSymptoms && (date in uiState.symptomMarkedDates || uiState.symptomIdsByDate[date]?.isNotEmpty() == true)
             val symptomSev: Int? = when {
@@ -233,7 +232,6 @@ fun AnalysisDataTable(
                 StickyCell(
                     text     = DateUtils.isoToDisplay(date),
                     subText  = when {
-                        isStaleRow    -> AppStrings.get("analysis.stale_forecast_label", lang)
                         isForecastRow -> AppStrings.get("forecast.label.forecasted", lang)
                         else          -> null
                     },
@@ -241,7 +239,6 @@ fun AnalysisDataTable(
                     fontSize = cellFontSize,
                     padding  = cellPadding,
                     color    = when {
-                        isStaleRow    -> MaterialTheme.colorScheme.error
                         isForecastRow -> MaterialTheme.colorScheme.secondary
                         else          -> null
                     }
