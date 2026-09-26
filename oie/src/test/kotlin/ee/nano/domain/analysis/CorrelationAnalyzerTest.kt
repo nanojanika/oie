@@ -274,8 +274,8 @@ class CorrelationAnalyzerTest {
         )
         assertEquals(
             listOf(
-                OieValueSummary(OieIndicator.BIRCH, 30f, 1, 0, 1),
-                OieValueSummary(OieIndicator.GRASS, 8f, 1, 0, 1)
+                OieValueSummary(OieIndicator.GRASS, 8f, 1, 0, 1),
+                OieValueSummary(OieIndicator.BIRCH, 30f, 1, 0, 1)
             ),
             result.allergySymptomOieValues[1].oieValues
         )
@@ -335,15 +335,15 @@ class CorrelationAnalyzerTest {
 
         assertEquals(
             listOf(
-                OieValueSummary(OieIndicator.GRASS, 99f, 1, 0, 1),
-                OieValueSummary(OieIndicator.MUGWORT, 7f, 1, 0, 1)
+                OieValueSummary(OieIndicator.MUGWORT, 7f, 1, 0, 1),
+                OieValueSummary(OieIndicator.GRASS, 99f, 1, 0, 1)
             ),
             result.allergySymptomOieValues.single().oieValues
         )
     }
 
     @Test
-    fun `summary oie values follow taxonomy order regardless of measurement order`() {
+    fun `summary oie values fall back to taxonomy order when count and band are equal`() {
         val symptom = symptom(1, "Nohu")
         val result = analyze(
             entries = listOf(DiaryEntry(id = 11, date = "2026-06-01")),
@@ -358,6 +358,32 @@ class CorrelationAnalyzerTest {
 
         assertEquals(
             listOf(OieIndicator.ALTERNARIA, OieIndicator.BIRCH, OieIndicator.HAZEL),
+            result.allergySymptomOieValues.single().oieValues.map { it.indicator }
+        )
+    }
+
+    @Test
+    fun `summary oie values put the most frequent overlap first`() {
+        val symptom = symptom(1, "Nohu")
+        val result = analyze(
+            entries = listOf(
+                DiaryEntry(id = 11, date = "2026-06-01"),
+                DiaryEntry(id = 12, date = "2026-06-02")
+            ),
+            symptoms = listOf(symptom),
+            allDiarySymptoms = listOf(
+                DiarySymptom(diaryEntryId = 11, symptomId = symptom.id),
+                DiarySymptom(diaryEntryId = 12, symptomId = symptom.id)
+            ),
+            oieMeasurements = listOf(
+                measured("2026-06-01T10:00:00Z", "5", OieIndicator.ALTERNARIA.id),
+                measured("2026-06-01T10:00:00Z", "3", OieIndicator.GRASS.id),
+                measured("2026-06-02T10:00:00Z", "4", OieIndicator.GRASS.id)
+            )
+        )
+
+        assertEquals(
+            listOf(OieIndicator.GRASS, OieIndicator.ALTERNARIA),
             result.allergySymptomOieValues.single().oieValues.map { it.indicator }
         )
     }

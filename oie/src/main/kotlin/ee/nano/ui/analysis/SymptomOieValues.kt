@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.analysis.OieValueSummary
 import ee.nano.domain.analysis.SymptomOieSummary
+import ee.nano.domain.analysis.hasSeverityTieBreak
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.util.AppLanguage
@@ -83,6 +86,12 @@ internal fun oieValueAccessibilityText(
     
     return "$base ($countBreakdown, $exposureInfo)"
 }
+
+internal fun showStrongAllergenHint(
+    markedDayOieValues: List<OieValueSummary>,
+    allergySymptomOieValues: List<SymptomOieSummary>
+): Boolean = hasSeverityTieBreak(markedDayOieValues) ||
+    allergySymptomOieValues.any { hasSeverityTieBreak(it.oieValues) }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -180,6 +189,29 @@ internal fun SymptomOieValueSections(
                             .weight(1f)
                     )
                 }
+            }
+        }
+
+        if (showStrongAllergenHint(markedDayOieValues, allergySymptomOieValues)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp)
+                    .testTag("strong-allergen-hint"),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = AppStrings.get("analysis.strong_allergen_hint", lang),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

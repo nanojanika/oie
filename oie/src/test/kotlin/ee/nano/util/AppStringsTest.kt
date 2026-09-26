@@ -306,4 +306,16 @@ class AppStringsTest {
         assertEquals("Kattuvuse määr", AppStrings.get("analysis.strength", AppLanguage.ET))
         assertEquals("Overlap level", AppStrings.get("analysis.strength", AppLanguage.EN))
     }
+
+    @Test
+    fun `strong allergen hint is hedged in both languages`() {
+        assertEquals(
+            "Kui sama sagedusega kattuvuste seas on madalama tasemega õietolm eespool, võib see viidata tugevamale allergeenile — juba väike kogus võib sümptomeid põhjustada. See on tõenäosus, mitte kinnitus.",
+            AppStrings.get("analysis.strong_allergen_hint", AppLanguage.ET)
+        )
+        assertEquals(
+            "When oies overlap equally often, the one listed first at a lower level may be a stronger allergen — even a small amount could trigger symptoms. This is a likelihood, not a confirmation.",
+            AppStrings.get("analysis.strong_allergen_hint", AppLanguage.EN)
+        )
+    }
 }

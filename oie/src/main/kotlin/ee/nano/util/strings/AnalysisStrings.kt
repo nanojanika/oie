@@ -80,6 +80,10 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.ET to "{symptom}: {oie}, keskmine mõõdetud väärtus {value} {unit}",
         AppLanguage.EN to "{symptom}: {oie}, average measured value {value} {unit}"
     ),
+    "analysis.strong_allergen_hint" to mapOf(
+        AppLanguage.ET to "Kui sama sagedusega kattuvuste seas on madalama tasemega õietolm eespool, võib see viidata tugevamale allergeenile — juba väike kogus võib sümptomeid põhjustada. See on tõenäosus, mitte kinnitus.",
+        AppLanguage.EN to "When oies overlap equally often, the one listed first at a lower level may be a stronger allergen — even a small amount could trigger symptoms. This is a likelihood, not a confirmation."
+    ),
     "analysis.dominant_trigger" to mapOf(AppLanguage.ET to "Sagedasem kattuvus", AppLanguage.EN to "Frequent overlap"),
     "analysis.several_factors" to mapOf(AppLanguage.ET to "Mitmed tegurid", AppLanguage.EN to "Several factors"),
     "analysis.day_count" to mapOf(AppLanguage.ET to "{count}", AppLanguage.EN to "{count}"),
