@@ -252,7 +252,7 @@ class SyncService(
             db.collection("users").document(parentUid).collection("linkedChildren").document(preview.childUid)
                 .set(mapOf("nickname" to preview.nickname, "avatar" to preview.avatar)).await()
             db.collection("users").document(preview.childUid).collection("linkedParents").document(parentUid)
-                .set(mapOf("nickname" to profileStore.get().nickname, "avatar" to profileStore.get().avatar)).await()
+                .set(mapOf("nickname" to profileStore.get().nickname, "avatar" to profileStore.get().avatar, "pairingCode" to preview.code)).await()
             try { db.collection("pairingCodes").document(preview.code).delete().await() } catch (_: Exception) {}
             try { db.collection("users").document(preview.childUid).collection("profile").document("data").update("pairingCode", null).await() } catch (_: Exception) {}
             val child = LinkedChild(preview.childUid, preview.nickname, preview.avatar, preview.childUid.hashCode().absoluteValue % CHILD_PALETTE.size)

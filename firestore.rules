@@ -14,14 +14,32 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/users/$(childUid)/linkedParents/$(request.auth.uid));
     }
 
+    function presentsChildPairingCode(childUid) {
+      let code = request.resource.data.pairingCode;
+      return code is string
+        && exists(/databases/$(database)/documents/pairingCodes/$(code))
+        && get(/databases/$(database)/documents/pairingCodes/$(code)).data.uid == childUid;
+    }
+
+    function hasRoleChangeRequest(childUid) {
+      return exists(/databases/$(database)/documents/roleChangeRequests/$(childUid));
+    }
+
+    function hasAccountDeletionRequest(childUid) {
+      return exists(/databases/$(database)/documents/accountDeletionRequests/$(childUid));
+    }
+
     function isChildActive(childUid) {
       return get(/databases/$(database)/documents/users/$(childUid)/profile/data).data.isInactive != true;
     }
 
     match /pairingCodes/{code} {
-      allow read: if isSignedIn();
+      allow get: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
-      allow delete: if isSignedIn();
+      allow delete: if isSignedIn() && (
+        resource.data.uid == request.auth.uid
+        || exists(/databases/$(database)/documents/users/$(resource.data.uid)/linkedParents/$(request.auth.uid))
+      );
       allow update: if false;
     }
 
@@ -34,8 +52,10 @@ service cloud.firestore {
     }
 
     match /users/{parentUid}/linkedChildren/{childUid} {
-      allow read, update, delete: if isSignedIn() && isOwner(parentUid);
       allow delete: if isSignedIn() && request.auth.uid == childUid;
+      allow delete: if isSignedIn() && isLinkedParent(childUid) && hasRoleChangeRequest(childUid);
+      allow update: if isSignedIn() && isLinkedParent(childUid) && hasAccountDeletionRequest(childUid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isInactive']);
     }
 
     match /users/{childUid}/profile/{doc} {
@@ -43,12 +63,14 @@ service cloud.firestore {
     }
 
     match /users/{childUid}/linkedParents/{parentUid} {
-      allow write: if isSignedIn() && request.auth.uid == parentUid;
+      allow read: if isSignedIn() && isLinkedParent(childUid);
+      allow create: if isSignedIn() && request.auth.uid == parentUid && parentUid != childUid
+        && request.resource.data.keys().hasOnly(['nickname', 'avatar', 'pairingCode'])
+        && presentsChildPairingCode(childUid);
+      allow update: if isSignedIn() && request.auth.uid == parentUid
+        && request.resource.data.keys().hasOnly(['nickname', 'avatar', 'pairingCode']);
       allow delete: if isSignedIn() && (isOwner(childUid) || request.auth.uid == parentUid);
-    }
-
-    match /users/{childUid}/linkedChildren/{otherUid} {
-      allow delete: if isSignedIn();
+      allow delete: if isSignedIn() && isLinkedParent(childUid) && hasRoleChangeRequest(childUid);
     }
 
     match /roleChangeRequests/{uid} {
