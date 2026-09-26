@@ -1,11 +1,13 @@
 package ee.nano.sync
 
 import android.util.Log
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -261,25 +263,28 @@ class ProfileSyncManager(
         }
     }
 
-    fun deleteDependent(db: FirebaseFirestore, parentUid: String, id: String, onRemoved: (String) -> Unit) {
-        scope.launch {
-            try {
-                val marks = db.collection("marks").document(parentUid)
-                    .collection("dependents").document(id)
-                    .collection("symptomMarks").get().await()
-                marks.documents.forEach { it.reference.delete() }
-                val meds = db.collection("marks").document(parentUid)
-                    .collection("dependents").document(id)
-                    .collection("medicationEntries").get().await()
-                meds.documents.forEach { it.reference.delete() }
-                db.collection("users").document(parentUid)
-                    .collection("dependents").document(id).delete().await()
-            } catch (e: Exception) {
-                Log.w(TAG, "deleteDependent failed: ${e.message}")
+    suspend fun deleteDependent(
+        db: FirebaseFirestore, parentUid: String, id: String,
+        onLastError: (String) -> Unit, onRemoved: suspend (String) -> Unit
+    ): Boolean {
+        try {
+            val depMarks = db.collection("marks").document(parentUid).collection("dependents").document(id)
+            val refs = mutableListOf<DocumentReference>()
+            MARK_COLLECTIONS.forEach { coll ->
+                depMarks.collection(coll).serverDocs().forEach { refs.add(it.reference) }
             }
+            refs.add(db.collection("users").document(parentUid).collection("dependents").document(id))
+            deleteInBatches(db, refs)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "deleteDependent failed: ${e.message}")
+            onLastError("Isiku kustutamine ebaõnnestus: ${e.message}")
+            return false
         }
         onRemoved(id)
         _dependents.value = _dependents.value.filter { it.id != id }
+        return true
     }
 
     fun listenToDependents(db: FirebaseFirestore, parentUid: String, onDependentAdded: (String, String) -> Unit) {

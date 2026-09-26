@@ -10,11 +10,13 @@ import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.ISelectedContextRepository
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -26,6 +28,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -234,6 +237,44 @@ class SyncViewModelTest {
         verify {
             profileStore.save(UserProfile(nickname = "Mari-Liis", isInactive = true, pendingDeletion = true))
         }
+    }
+
+    @Test
+    fun `a failed account deletion restores the blanked profile`() {
+        storedProfile.value = UserProfile(nickname = "Mari")
+        coEvery { syncService.deleteAccount() } returns false
+        val viewModel = createViewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.deleteAccount())
+        assertEquals("", viewModel.profile.value.nickname)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("Mari", viewModel.profile.value.nickname)
+    }
+
+    @Test
+    fun `a failed dependent deletion keeps the dependent selected`() {
+        coEvery { syncService.deleteDependent(any(), any()) } returns false
+        val viewModel = createViewModel()
+        viewModel.setActivePerson(PersonTarget.ManagedDependent("dependent"))
+
+        viewModel.deleteDependent("dependent")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(setOf("dependent"), viewModel.selectedDependentIds.value)
+    }
+
+    @Test
+    fun `a successful dependent deletion clears the selection`() {
+        coEvery { syncService.deleteDependent(any(), any()) } returns true
+        val viewModel = createViewModel()
+        viewModel.setActivePerson(PersonTarget.ManagedDependent("dependent"))
+
+        viewModel.deleteDependent("dependent")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.selectedDependentIds.value.isEmpty())
     }
 
     private fun createViewModel() = SyncViewModel(profileStore, dao, contextRepository, syncService)

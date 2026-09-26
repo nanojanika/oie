@@ -666,10 +666,12 @@ class SyncViewModel(
 
     fun deleteDependent(id: String) {
         val parentUid = syncService.currentUid.value ?: return
-        syncService.deleteDependent(parentUid, id)
-        _selectedDependentIds.value = _selectedDependentIds.value - id
-        if (_selectedContext.value.activePerson == PersonTarget.ManagedDependent(id)) {
-            setActivePerson(PersonTarget.Self)
+        viewModelScope.launch {
+            if (!syncService.deleteDependent(parentUid, id)) return@launch
+            _selectedDependentIds.value = _selectedDependentIds.value - id
+            if (_selectedContext.value.activePerson == PersonTarget.ManagedDependent(id)) {
+                setActivePerson(PersonTarget.Self)
+            }
         }
     }
 
@@ -812,10 +814,8 @@ class SyncViewModel(
         ))
 
         viewModelScope.launch {
-            val success = syncService.deleteAccount()
-            if (success) {
-                _profile.value = profileStore.get()
-            }
+            syncService.deleteAccount()
+            _profile.value = profileStore.get()
         }
         return true
     }
