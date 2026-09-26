@@ -24,9 +24,10 @@ internal val ForecastStrings = mapOf(
     "forecast.source.brand" to mapOf(AppLanguage.ET to "Open-Meteo / CAMS", AppLanguage.EN to "Open-Meteo / CAMS"),
     "forecast.source.model" to mapOf(AppLanguage.ET to "Open-Meteo prognoos", AppLanguage.EN to "Open-Meteo forecast"),
     "forecast.source.modelForecast" to mapOf(
-        AppLanguage.ET to "Prognoosi arvutamiseks kasutatakse viimati mõõdetud andmeid.",
-        AppLanguage.EN to "The forecast is calculated using the last measured data."
+        AppLanguage.ET to "CAMS-i mudelprognoos, ei põhine ohuseire.ee mõõtmistel.",
+        AppLanguage.EN to "CAMS model forecast, not based on ohuseire.ee measurements."
     ),
+    "forecast.value.missing" to mapOf(AppLanguage.ET to "Prognoos puudub", AppLanguage.EN to "No forecast"),
     "forecast.source.latestMeasuredForModel" to mapOf(
         AppLanguage.ET to "Viimased mõõdetud andmed:",
         AppLanguage.EN to "Latest measured data:"
@@ -109,7 +110,7 @@ internal val ForecastStrings = mapOf(
     ),
     "forecast.unavailable.no_data" to mapOf(AppLanguage.ET to "Kehtivat prognoosi ei leitud.", AppLanguage.EN to "No valid forecast was found."),
     "forecast.unavailable.no_day" to mapOf(AppLanguage.ET to "Valitud päeva prognoos puudub.", AppLanguage.EN to "Forecast for the selected day is missing."),
-    "forecast.unavailable.stale_expired" to mapOf(AppLanguage.ET to "Prognoos on kuvamiseks liiga vana.", AppLanguage.EN to "The forecast is too old to display."),
+    "forecast.unavailable.stale_expired" to mapOf(AppLanguage.ET to "Prognoosis pole kuvatavaid päevi.", AppLanguage.EN to "The forecast has no days to show."),
     "forecast.unavailable.no_coverage" to mapOf(AppLanguage.ET to "Selle päeva kohta pole kasutatavat katvust.", AppLanguage.EN to "No usable coverage for this day."),
     "forecast.unavailable.source_species" to mapOf(
         AppLanguage.ET to "Praegune prognoosiallikas seda liiki ei paku.",
