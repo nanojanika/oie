@@ -3,6 +3,7 @@ package ee.nano.ui.analysis
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
+import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieForecastRiskLevel
 import ee.nano.domain.model.OieForecastDay
@@ -17,7 +18,11 @@ import org.junit.Assert.assertFalse
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.usecase.MultiStationOie
 import io.mockk.coEvery
@@ -58,7 +63,7 @@ class CorrelationViewModelTest {
         coEvery { dao.getEntriesInRange(any(), any(), null) } returns emptyList()
         coEvery { dao.getAllSymptomsOnce() } returns emptyList()
         coEvery { dao.getDiarySymptomsInRange(any(), any(), null) } returns emptyList()
-        coEvery { dao.getAllergensInRange(any(), any()) } returns emptyList()
+        coEvery { dao.getAllergensInRange(any(), any(), null) } returns emptyList()
         coEvery { dao.getMedicationEntriesInRange(any(), any(), null) } returns emptyList()
         coEvery { dao.getAllMedicationsOnce(null) } returns emptyList()
         coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns emptyList()
@@ -457,6 +462,127 @@ class CorrelationViewModelTest {
         val state = viewModel.uiState.value as CorrelationUiState.Ready
         assertEquals(setOf(OieStation.TARTU, OieStation.PARNU), state.unavailableStations)
         assertEquals(2, state.excludedRecordCount)
+    }
+
+    private val allergenDay = "2026-08-30"
+    private val dependentUid = "dependent-uid"
+    private val linkedChildUid = "linked-child-uid"
+
+    private fun stubOwnerAndDependentAllergens() {
+        coEvery { dao.getEntriesInRange(any(), any(), null) } returns listOf(
+            DiaryEntry(id = 1, date = allergenDay, overallSeverity = 5, stationId = OieStation.TALLINN.id)
+        )
+        coEvery { dao.getAllergensInRange(any(), any(), null) } returns listOf(
+            AllergenEntry(id = 10, diaryEntryId = 1, name = "Kass", category = AllergenCategory.ANIMAL)
+        )
+        coEvery { dao.getEntriesInRange(any(), any(), dependentUid) } returns listOf(
+            DiaryEntry(id = 2, date = allergenDay, overallSeverity = 5, stationId = OieStation.TALLINN.id, targetUid = dependentUid)
+        )
+        coEvery { dao.getAllergensInRange(any(), any(), dependentUid) } returns listOf(
+            AllergenEntry(id = 20, diaryEntryId = 2, name = "Maapähkel", category = AllergenCategory.FOOD)
+        )
+        coEvery { dao.getSymptomMarksInRange(any(), any(), dependentUid) } returns emptyList()
+        coEvery { dao.getDiarySymptomsInRange(any(), any(), dependentUid) } returns emptyList()
+        coEvery { dao.getMedicationEntriesInRange(any(), any(), dependentUid) } returns emptyList()
+        coEvery { dao.getAllMedicationsOnce(dependentUid) } returns emptyList()
+    }
+
+    private fun allergenNames(viewModel: CorrelationViewModel): List<String> {
+        val state = viewModel.uiState.value
+        assertTrue("expected Ready, got $state", state is CorrelationUiState.Ready)
+        return (state as CorrelationUiState.Ready).result.allergenFrequency.map { it.first }
+    }
+
+    @Test
+    fun `viewing the owner counts only the owner's allergens`() = runTest {
+        stubOwnerAndDependentAllergens()
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(allergenDay, allergenDay)
+        advanceUntilIdle()
+
+        assertEquals(listOf("Kass"), allergenNames(viewModel))
+        coVerify(exactly = 0) { dao.getAllergensInRange(any(), any(), dependentUid) }
+    }
+
+    @Test
+    fun `viewing a dependent counts only that dependent's allergens`() = runTest {
+        stubOwnerAndDependentAllergens()
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(allergenDay, allergenDay)
+        viewModel.setActiveTargetUid(dependentUid)
+        advanceUntilIdle()
+
+        assertEquals(listOf("Maapähkel"), allergenNames(viewModel))
+        coVerify(atLeast = 1) { dao.getAllergensInRange(allergenDay, allergenDay, dependentUid) }
+    }
+
+    @Test
+    fun `own data hidden loads no local allergens`() = runTest {
+        stubOwnerAndDependentAllergens()
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(allergenDay, allergenDay)
+        viewModel.setShowOwnData(false)
+        viewModel.setOwnRemoteData(
+            listOf(symptomMark(date = allergenDay, stationId = OieStation.TALLINN.id)),
+            emptyList(), emptyList(), emptyMap(), emptyMap()
+        )
+        advanceUntilIdle()
+
+        assertTrue(allergenNames(viewModel).isEmpty())
+        coVerify(exactly = 0) { dao.getAllergensInRange(any(), any(), any()) }
+    }
+
+    @Test
+    fun `own data hidden loads no local diary symptoms`() = runTest {
+        stubOwnerAndDependentAllergens()
+        coEvery { dao.getAllSymptomsOnce() } returns listOf(SymptomRecord(id = 5, nameEt = "Nohu", icon = "🤧"))
+        coEvery { dao.getDiarySymptomsInRange(any(), any(), null) } returns listOf(
+            DiarySymptom(diaryEntryId = 1, symptomId = 5)
+        )
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(allergenDay, allergenDay)
+        viewModel.setShowOwnData(false)
+        viewModel.setOwnRemoteData(
+            listOf(symptomMark(date = allergenDay, stationId = OieStation.TALLINN.id)),
+            emptyList(), emptyList(), emptyMap(), emptyMap()
+        )
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as CorrelationUiState.Ready
+        assertTrue(state.result.symptomFrequency.isEmpty())
+        coVerify(exactly = 0) { dao.getDiarySymptomsInRange(any(), any(), any()) }
+    }
+
+    @Test
+    fun `viewing a linked child counts the child's synced allergens and none of the owner's`() = runTest {
+        stubOwnerAndDependentAllergens()
+        coEvery { dao.getEntriesInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dao.getAllergensInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dao.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dao.getDiarySymptomsInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dao.getMedicationEntriesInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dao.getAllMedicationsOnce(linkedChildUid) } returns emptyList()
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(allergenDay, allergenDay)
+        viewModel.setExternalSymptomData(
+            marks = emptyList(),
+            entries = listOf(
+                DiaryEntry(id = 3, date = allergenDay, overallSeverity = 5, stationId = OieStation.TALLINN.id, targetUid = linkedChildUid)
+            ),
+            allergensByDate = mapOf(allergenDay to listOf(AllergenEvent("Tolmulest", 3, AllergenCategory.DUST))),
+            symptomIdsByDate = emptyMap()
+        )
+        viewModel.setActiveTargetUid(linkedChildUid)
+        advanceUntilIdle()
+
+        assertEquals(listOf("Tolmulest"), allergenNames(viewModel))
+        coVerify(exactly = 0) { dao.getAllergensInRange(any(), any(), null) }
+        coVerify(atLeast = 1) { dao.getAllergensInRange(allergenDay, allergenDay, linkedChildUid) }
     }
 
     private object FixedClock : IClock {

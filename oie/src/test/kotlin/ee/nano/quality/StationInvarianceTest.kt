@@ -586,7 +586,7 @@ class StationInvarianceTest {
                 val entryIds = fixture.evidence.diaryEntries.filter { it.targetUid == uid }.map { it.id }.toSet()
                 fixture.evidence.diarySymptoms.filter { it.diaryEntryId in entryIds }
             }
-            coEvery { dao.getAllergensInRange(any(), any()) } returns fixture.allergens
+            coEvery { dao.getAllergensInRange(any(), any(), any()) } returns fixture.allergens
             coEvery { dao.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
             coEvery { dao.getMedicationEntriesInRange(any(), any(), any()) } returns fixture.evidence.medicationEntries
             coEvery { dao.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords

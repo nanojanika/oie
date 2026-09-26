@@ -60,8 +60,9 @@ interface DiaryDao : SymptomDao, MedicationDao {
         SELECT ae.* FROM allergen_entries ae
         INNER JOIN diary_entries de ON ae.diary_entry_id = de.id
         WHERE de.date BETWEEN :start AND :end
+          AND (de.target_uid = :targetUid OR (:targetUid IS NULL AND de.target_uid IS NULL))
     """)
-    suspend fun getAllergensInRange(start: String, end: String): List<AllergenEntry>
+    suspend fun getAllergensInRange(start: String, end: String, targetUid: String?): List<AllergenEntry>
 
     @Insert
     suspend fun insertQuickMark(mark: QuickMark): Long

@@ -258,8 +258,13 @@ class CorrelationViewModel(
                 val oieByStation = multiStationOie.perStation
 
                 val symptoms      = dao.getAllSymptomsOnce()
-                val localDiarySymptoms = dao.getDiarySymptomsInRange(startIso, endIso, activeTargetUid)
-                val localAllergens     = dao.getAllergensInRange(startIso, endIso)
+                val loadLocal = showOwnData || activeTargetUid != null
+                val localDiarySymptoms = if (loadLocal) {
+                    dao.getDiarySymptomsInRange(startIso, endIso, activeTargetUid)
+                } else emptyList()
+                val localAllergens     = if (loadLocal) {
+                    dao.getAllergensInRange(startIso, endIso, activeTargetUid)
+                } else emptyList()
 
                 val dateToIdMap = scoredEntries.associateBy { it.date }
 

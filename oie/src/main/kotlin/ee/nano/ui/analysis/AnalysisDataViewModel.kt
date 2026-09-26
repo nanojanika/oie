@@ -383,7 +383,7 @@ class AnalysisDataViewModel(
 
                 val localAllergensByDate: Map<String, List<AllergenEvent>> = if (shouldLoadLocalData && (symptomIds.isEmpty() || -1L in symptomIds)) try {
                     val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
-                    dao.getAllergensInRange(state.startDate, state.endDate)
+                    dao.getAllergensInRange(state.startDate, state.endDate, activeTargetUid)
                         .mapNotNull { allergen ->
                             entryIdToDate[allergen.diaryEntryId]?.let { date ->
                                 date to AllergenEvent(allergen.name, allergen.severity)
@@ -584,7 +584,7 @@ class AnalysisDataViewModel(
                 }
 
                 val localAllergens = if (shouldLoadLocal) {
-                    dao.getAllergensInRange(state.startDate, state.endDate)
+                    dao.getAllergensInRange(state.startDate, state.endDate, null)
                         .mapNotNull { a -> entryIdToDate[a.diaryEntryId]?.let { it to AllergenEvent(a.name, a.severity) } }
                         .groupBy({ it.first }, { it.second })
                 } else emptyMap()

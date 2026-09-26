@@ -37,7 +37,7 @@ class DiaryRepositoryImpl(
     override suspend fun deleteAllergen(allergen: AllergenEntry) = diaryDao.deleteAllergen(allergen)
     override suspend fun getAllergensForEntryOnce(entryId: Long) = diaryDao.getAllergensForEntryOnce(entryId)
     override suspend fun deleteAllergensByEntry(entryId: Long) = diaryDao.deleteAllergensByEntry(entryId)
-    override suspend fun getAllergensInRange(start: String, end: String) = diaryDao.getAllergensInRange(start, end)
+    override suspend fun getAllergensInRange(start: String, end: String, targetUid: String?) = diaryDao.getAllergensInRange(start, end, targetUid)
 
     override suspend fun insertQuickMark(mark: QuickMark): Long = diaryDao.insertQuickMark(mark)
     override suspend fun deleteQuickMark(mark: QuickMark) = diaryDao.deleteQuickMark(mark)
