@@ -1,10 +1,12 @@
 package ee.nano.domain.model
 
 import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieStation
 
 data class EffectivenessAnalysis(
     val timeline: List<DailyEffectiveness>,
-    val oieComparisons: List<OieComparison>
+    val oieComparisons: List<OieComparison>,
+    val unavailableStations: Set<OieStation> = emptySet()
 )
 
 const val MIN_EXPOSURE_DAYS = 1

@@ -9,8 +9,8 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.EN to "Could not load oie data for %1\$s. Records made there are missing from the figures below, so they are partial. Records excluded: %2\$d."
     ),
     "analysis.overlaps_location_info" to mapOf(
-        AppLanguage.ET to "Kattuvused võrdlevad iga kirjet selle enda asukoha õietolmuga. Allpool olevad ravimivõrdlus ja märgitud mustrite ajajoon järgivad valitud asukohta.",
-        AppLanguage.EN to "Overlaps compare each record against its own location's oie. The medication comparison and recorded patterns timeline below follow the selected location."
+        AppLanguage.ET to "Kattuvused, ravimivõrdlus ja märgitud mustrite ajajoon võrdlevad iga kirjet selle enda asukoha õietolmuga. Päevad, mil kirjeid pole, kasutavad valitud asukohta.",
+        AppLanguage.EN to "Overlaps, the medication comparison and the recorded patterns timeline compare each record against its own location's oie. Days without records use the selected location."
     ),
     "analysis.graph"         to mapOf(AppLanguage.ET to "Graafik",             AppLanguage.EN to "Graph"),
     "analysis.table"         to mapOf(AppLanguage.ET to "Tabel",              AppLanguage.EN to "Table"),

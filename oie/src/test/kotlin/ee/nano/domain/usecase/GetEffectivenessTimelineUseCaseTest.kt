@@ -2,6 +2,7 @@ package ee.nano.domain.usecase
 
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.*
 import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IOieRepository
@@ -297,6 +298,7 @@ class GetEffectivenessTimelineUseCaseTest {
     @Test
     fun `use case preserves cancellation`() = runBlocking {
         coEvery { oieRepository.getOieData(any(), any()) } throws CancellationException("context changed")
+        mockEvidence()
 
         try {
             useCase("2026-06-01", "2026-06-10", PersonTarget.Self)
@@ -430,5 +432,76 @@ class GetEffectivenessTimelineUseCaseTest {
         assertEquals("Should show marked day on timeline", true, analysis.timeline.single().hasMarkedDay)
         assertEquals("Marked day alone should NOT make hasSymptoms true", false, analysis.timeline.single().hasSymptoms)
         assertEquals("Enesetunne alone should NOT increment numerator", 0, stats.numerator)
+    }
+
+    private fun birch(date: String, value: String, station: OieStation) =
+        OieMeasurement(measured = "$date 00:00:00", value = value, station = station.id, indicator = OieIndicator.BIRCH.id)
+
+    private fun stubCity(station: OieStation, vararg rows: OieMeasurement) {
+        coEvery { oieRepository.getOieData(any(), station) } returns rows.toList()
+    }
+
+    @Test
+    fun `a record made in another city is scored against that city, days without records use the selected one`() = runBlocking {
+        stubCity(OieStation.TALLINN, birch("2026-05-10", "300", OieStation.TALLINN), birch("2026-05-11", "300", OieStation.TALLINN))
+        stubCity(OieStation.TARTU, birch("2026-05-10", "5", OieStation.TARTU), birch("2026-05-11", "5", OieStation.TARTU))
+        mockEvidence(marks = listOf(SymptomMark(date = "2026-05-10", stationId = OieStation.TALLINN.id)))
+
+        val analysis = (useCase("2026-05-10", "2026-05-11", PersonTarget.Self, OieStation.TARTU) as Result.Success).data
+
+        assertEquals(300f, analysis.timeline[0].oieMeasurements[OieIndicator.BIRCH])
+        assertEquals(OieSeverity.HIGH, analysis.timeline[0].oieSeverity)
+        assertEquals("a day without records follows the selected city", 5f, analysis.timeline[1].oieMeasurements[OieIndicator.BIRCH])
+        assertTrue(analysis.unavailableStations.isEmpty())
+    }
+
+    @Test
+    fun `records from two cities on one day take the higher value per species`() = runBlocking {
+        stubCity(OieStation.TALLINN, birch("2026-05-10", "40", OieStation.TALLINN))
+        stubCity(OieStation.TARTU, birch("2026-05-10", "90", OieStation.TARTU))
+        mockEvidence(
+            entries = listOf(DiaryEntry(date = "2026-05-10", stationId = OieStation.TALLINN.id)),
+            marks = listOf(SymptomMark(date = "2026-05-10", stationId = OieStation.TARTU.id))
+        )
+
+        val analysis = (useCase("2026-05-10", "2026-05-10", PersonTarget.Self, OieStation.TALLINN) as Result.Success).data
+
+        assertEquals(90f, analysis.timeline.single().oieMeasurements[OieIndicator.BIRCH])
+    }
+
+    @Test
+    fun `a city that fails is reported and never replaced by another city`() = runBlocking {
+        coEvery { oieRepository.getOieData(any(), OieStation.TALLINN) } throws RuntimeException("offline")
+        stubCity(OieStation.TARTU, birch("2026-05-10", "90", OieStation.TARTU), birch("2026-05-11", "90", OieStation.TARTU))
+        mockEvidence(marks = listOf(SymptomMark(date = "2026-05-10", stationId = OieStation.TALLINN.id)))
+
+        val result = useCase("2026-05-10", "2026-05-11", PersonTarget.Self, OieStation.TARTU)
+
+        val analysis = (result as Result.Success).data
+        assertEquals(setOf(OieStation.TALLINN), analysis.unavailableStations)
+        assertTrue("the Tallinn record day has no oie", analysis.timeline[0].oieMeasurements.isEmpty())
+        assertEquals(90f, analysis.timeline[1].oieMeasurements[OieIndicator.BIRCH])
+    }
+
+    @Test
+    fun `every city failing is an error`() = runBlocking {
+        coEvery { oieRepository.getOieData(any(), any()) } throws RuntimeException("offline")
+        mockEvidence(marks = listOf(SymptomMark(date = "2026-05-10", stationId = OieStation.TALLINN.id)))
+
+        val result = useCase("2026-05-10", "2026-05-11", PersonTarget.Self, OieStation.TARTU)
+
+        assertTrue(result is Result.Error)
+        assertEquals("offline", (result as Result.Error).cause?.message)
+    }
+
+    @Test
+    fun `without records only the selected city is fetched`() = runBlocking {
+        coEvery { oieRepository.getOieData(any(), any()) } returns emptyList()
+        mockEvidence()
+
+        useCase("2026-05-10", "2026-05-11", PersonTarget.Self, OieStation.PARNU)
+
+        coVerify(exactly = 1) { oieRepository.getOieData(any(), OieStation.PARNU) }
+        coVerify(exactly = 1) { oieRepository.getOieData(any(), any()) }
     }
 }

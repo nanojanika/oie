@@ -67,7 +67,7 @@ class KattuvusedLocationControlsSourceTest {
     }
 
     @Test
-    fun `the explanation states the split, not only the per-record rule`() {
+    fun `the explanation names the medication comparison and what the buttons still decide`() {
         val text = repoFile("oie/src/main/kotlin/ee/nano/util/strings/AnalysisStrings.kt").readText()
         val key = "\"analysis.overlaps_location_info\""
         assertTrue("the key is missing from AnalysisStrings", text.contains(key))
@@ -76,12 +76,20 @@ class KattuvusedLocationControlsSourceTest {
         assertTrue("the Estonian copy is missing", entry.contains("AppLanguage.ET"))
         assertTrue("the English copy is missing", entry.contains("AppLanguage.EN"))
         assertTrue(
-            "the English copy must mention the medication comparison, which still follows the buttons",
+            "the English copy must mention the medication comparison and how it uses location",
             entry.contains("medication comparison", ignoreCase = true)
         )
         assertTrue(
             "the Estonian copy must mention the medication comparison too",
             entry.contains("ravimivõrdlus", ignoreCase = true)
+        )
+        assertTrue(
+            "the English copy must say days without records use the selected location",
+            entry.contains("Days without records", ignoreCase = true)
+        )
+        assertTrue(
+            "the Estonian copy must say days without records use the selected location",
+            entry.contains("kirjeid pole", ignoreCase = true)
         )
     }
 
