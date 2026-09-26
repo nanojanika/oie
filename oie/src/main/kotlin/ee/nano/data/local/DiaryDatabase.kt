@@ -22,7 +22,7 @@ import ee.nano.domain.model.*
         MedicationEntry::class,
         MedicationTakenLog::class
     ],
-    version   = 12,
+    version   = 13,
     exportSchema = true
 )
 @TypeConverters(DiaryConverters::class)
@@ -46,9 +46,54 @@ abstract class DiaryDatabase : RoomDatabase() {
                 DiaryDatabase::class.java,
                 "pollen_diary.db"
             )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
             .addCallback(PrepopulateCallback())
             .build()
+
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP INDEX IF EXISTS index_symptom_marks_date_uid")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_symptom_marks_date_target_uid ON symptom_marks (date, target_uid)")
+                db.execSQL("DROP INDEX IF EXISTS index_medication_taken_log_entry_date")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_medication_taken_log_medication_entry_id_date ON medication_taken_log (medication_entry_id, date)")
+                collapseDuplicateSelfSymptomMarks(db)
+                createSelfSymptomMarkGuards(db)
+            }
+        }
+
+        private fun collapseDuplicateSelfSymptomMarks(db: SupportSQLiteDatabase) {
+            data class Row(val id: Long, val date: String, val notes: String)
+            val rows = db.query(
+                "SELECT id, date, notes FROM symptom_marks WHERE target_uid IS NULL ORDER BY date, created_at, id"
+            ).use { c ->
+                buildList { while (c.moveToNext()) add(Row(c.getLong(0), c.getString(1), c.getString(2))) }
+            }
+            rows.groupBy { it.date }.values.filter { it.size > 1 }.forEach { group ->
+                val survivor = group.first()
+                val notes = group.map { it.notes.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n")
+                if (notes != survivor.notes) {
+                    db.execSQL("UPDATE symptom_marks SET notes = ? WHERE id = ?", arrayOf<Any>(notes, survivor.id))
+                }
+                group.drop(1).forEach { db.execSQL("DELETE FROM symptom_marks WHERE id = ?", arrayOf<Any>(it.id)) }
+            }
+        }
+
+        const val ONE_SELF_MARK_PER_DATE = "one self symptom mark per date"
+
+        internal fun createSelfSymptomMarkGuards(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS symptom_marks_one_self_mark_per_date_insert " +
+                    "BEFORE INSERT ON symptom_marks WHEN NEW.target_uid IS NULL " +
+                    "BEGIN SELECT RAISE(ABORT, '$ONE_SELF_MARK_PER_DATE') " +
+                    "WHERE EXISTS (SELECT 1 FROM symptom_marks WHERE date = NEW.date AND target_uid IS NULL AND id != NEW.id); END"
+            )
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS symptom_marks_one_self_mark_per_date_update " +
+                    "BEFORE UPDATE OF date, target_uid ON symptom_marks WHEN NEW.target_uid IS NULL " +
+                    "BEGIN SELECT RAISE(ABORT, '$ONE_SELF_MARK_PER_DATE') " +
+                    "WHERE EXISTS (SELECT 1 FROM symptom_marks WHERE date = NEW.date AND target_uid IS NULL AND id NOT IN (NEW.id, OLD.id)); END"
+            )
+        }
 
         val MIGRATION_11_12 = object : Migration(11, 12) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -263,7 +308,12 @@ abstract class DiaryDatabase : RoomDatabase() {
             Triple("Kromoglitsiinhape",            "EYE_DROPS",     "👁")
         )
 
-        private class PrepopulateCallback : Callback() {
+        internal class PrepopulateCallback : Callback() {
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                super.onOpen(db)
+                createSelfSymptomMarkGuards(db)
+            }
+
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
                 PREDEFINED_SYMPTOMS.forEach { (name, icon) ->

@@ -1,11 +1,15 @@
 package ee.nano.data.local
 
+import android.database.sqlite.SQLiteConstraintException
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_11_12
+import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_12_13
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -111,6 +115,136 @@ class DiaryDatabaseMigrationTest {
             }
         }
     }
+
+    @Test
+    fun migration12To13_collapsesDuplicateSelfMarksOntoTheEarliestAndKeepsEveryNote() {
+        helper.createDatabase(TEST_DB, 12).apply {
+            recreateSymptomMarksIndexUnderLegacyName()
+            execSQL(selfMark(id = 10, date = "2026-05-03", notes = "", createdAt = 1000))
+            execSQL(selfMark(id = 11, date = "2026-05-03", notes = "itchy", createdAt = 2000))
+            execSQL(selfMark(id = 12, date = "2026-05-03", notes = " later ", createdAt = 3000))
+            execSQL(selfMark(id = 13, date = "2026-05-03", notes = "itchy", createdAt = 3500))
+            execSQL(selfMark(id = 20, date = "2026-05-04", notes = "only one", createdAt = 4000))
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 13, true, MIGRATION_12_13)
+
+        db.query("SELECT id, notes, created_at FROM symptom_marks WHERE date = '2026-05-03'").use { c ->
+            assertEquals("duplicate self marks must collapse to one row", 1, c.count)
+            c.moveToFirst()
+            assertEquals("the earliest recorded mark survives", 10L, c.getLong(0))
+            assertEquals("the survivor keeps every distinct note, oldest first", "itchy\nlater", c.getString(1))
+            assertEquals(1000L, c.getLong(2))
+        }
+        db.query("SELECT notes FROM symptom_marks WHERE date = '2026-05-04'").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals("only one", c.getString(0))
+        }
+    }
+
+    @Test
+    fun migration12To13_breaksACreatedAtTieByIdAndKeepsTheSurvivorsOwnNoteFirst() {
+        helper.createDatabase(TEST_DB, 12).apply {
+            recreateSymptomMarksIndexUnderLegacyName()
+            execSQL(selfMark(id = 7, date = "2026-05-03", notes = "second", createdAt = 1000))
+            execSQL(selfMark(id = 5, date = "2026-05-03", notes = "first", createdAt = 1000))
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 13, true, MIGRATION_12_13)
+
+        db.query("SELECT id, notes FROM symptom_marks").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals("equal created_at: the lower id survives", 5L, c.getLong(0))
+            assertEquals("first\nsecond", c.getString(1))
+        }
+    }
+
+    @Test
+    fun migration12To13_leavesLinkedPersonMarksAlone() {
+        helper.createDatabase(TEST_DB, 12).apply {
+            execSQL(selfMark(id = 1, date = "2026-05-03", notes = "", createdAt = 1000))
+            execSQL(
+                "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id) VALUES " +
+                    "(2, '2026-05-03', 'a', 900, 'child-a', 23), (3, '2026-05-03', 'b', 800, 'child-b', 23)"
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 13, true, MIGRATION_12_13)
+
+        db.query("SELECT id, notes FROM symptom_marks ORDER BY id").use { c ->
+            val rows = generateSequence { if (c.moveToNext()) c.getLong(0) to c.getString(1) else null }.toList()
+            assertEquals(listOf(1L to "", 2L to "a", 3L to "b"), rows)
+        }
+    }
+
+    @Test
+    fun migration12To13_renamesTheLegacyIndexesToTheSchemaNames() {
+        helper.createDatabase(TEST_DB, 12).apply {
+            recreateSymptomMarksIndexUnderLegacyName()
+            execSQL("DROP INDEX IF EXISTS index_medication_taken_log_medication_entry_id_date")
+            execSQL("CREATE UNIQUE INDEX index_medication_taken_log_entry_date ON medication_taken_log (medication_entry_id, date)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 13, true, MIGRATION_12_13)
+
+        val symptomIndexes = indexNames(db, "symptom_marks")
+        assertTrue(symptomIndexes.toString(), "index_symptom_marks_date_target_uid" in symptomIndexes)
+        assertTrue(symptomIndexes.toString(), "index_symptom_marks_date_uid" !in symptomIndexes)
+        val takenIndexes = indexNames(db, "medication_taken_log")
+        assertTrue(takenIndexes.toString(), "index_medication_taken_log_medication_entry_id_date" in takenIndexes)
+        assertTrue(takenIndexes.toString(), "index_medication_taken_log_entry_date" !in takenIndexes)
+    }
+
+    @Test
+    fun migration12To13_rejectsASecondSelfMarkOnADate() {
+        helper.createDatabase(TEST_DB, 12).close()
+        val db = helper.runMigrationsAndValidate(TEST_DB, 13, true, MIGRATION_12_13)
+
+        db.execSQL(selfMark(id = 1, date = "2026-05-03", notes = "", createdAt = 1000))
+        db.execSQL(
+            "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id) " +
+                "VALUES (2, '2026-05-03', '', 1000, 'child-a', 23)"
+        )
+        try {
+            db.execSQL(selfMark(id = 3, date = "2026-05-03", notes = "", createdAt = 2000))
+            fail("a second self mark on one date must be rejected")
+        } catch (expected: SQLiteConstraintException) {
+        }
+        db.execSQL(selfMark(id = 4, date = "2026-05-04", notes = "", createdAt = 2000))
+        try {
+            db.execSQL("UPDATE symptom_marks SET date = '2026-05-03' WHERE id = 4")
+            fail("moving a self mark onto a date that already has one must be rejected")
+        } catch (expected: SQLiteConstraintException) {
+        }
+        db.execSQL("UPDATE symptom_marks SET notes = 'edited', date = '2026-05-03' WHERE id = 1")
+        db.execSQL("INSERT OR REPLACE INTO symptom_marks (id, date, notes, created_at, target_uid, station_id) VALUES (1, '2026-05-03', 'again', 1000, NULL, 23)")
+        db.query("SELECT COUNT(*) FROM symptom_marks WHERE target_uid IS NULL").use { c ->
+            c.moveToFirst()
+            assertEquals(2, c.getInt(0))
+        }
+    }
+
+    private fun SupportSQLiteDatabase.recreateSymptomMarksIndexUnderLegacyName() {
+        execSQL("DROP INDEX IF EXISTS index_symptom_marks_date_target_uid")
+        execSQL("CREATE UNIQUE INDEX index_symptom_marks_date_uid ON symptom_marks (date, target_uid)")
+    }
+
+    private fun selfMark(id: Long, date: String, notes: String, createdAt: Long) =
+        "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id) " +
+            "VALUES ($id, '$date', '$notes', $createdAt, NULL, 23)"
+
+    private fun indexNames(db: SupportSQLiteDatabase, table: String): Set<String> =
+        db.query("PRAGMA index_list('$table')").use { c ->
+            generateSequence { if (c.moveToNext()) c else null }
+                .map { it.getString(it.getColumnIndexOrThrow("name")) }
+                .toSet()
+        }
 
     private companion object {
         const val TEST_DB = "migration-test-pollen_diary.db"
