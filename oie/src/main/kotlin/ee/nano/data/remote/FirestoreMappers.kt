@@ -139,7 +139,7 @@ fun symptomMarkToFirestore(mark: SymptomMark): Map<String, Any?> = mapOf(
     "date"      to mark.date,
     "notes"     to mark.notes,
     "stationId" to mark.stationId,
-    "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+    "createdAt" to createdAtForUpload(mark.createdAt)
 )
 
 fun diaryEntryToFirestore(
@@ -154,7 +154,7 @@ fun diaryEntryToFirestore(
     "overallSeverity" to entry.overallSeverity,
     "notes"           to entry.notes,
     "stationId"       to entry.stationId,
-    "createdAt"       to com.google.firebase.firestore.FieldValue.serverTimestamp(),
+    "createdAt"       to createdAtForUpload(entry.createdAt),
     "symptoms"        to symptoms.map { symptom ->
         val record = symptomRecords.firstOrNull { it.id == symptom.symptomId }
         buildMap<String, Any> {
@@ -239,6 +239,15 @@ fun DocumentSnapshot.toDiaryEntryWithDetails(): DiaryEntryWithDetails? =
 fun DocumentSnapshot.toDiaryEntry(): DiaryEntry? {
     return toDiaryEntryWithDetails()?.entry
 }
+
+internal fun firestoreTimestampOf(millis: Long): Timestamp =
+    Timestamp(Math.floorDiv(millis, 1000L), (Math.floorMod(millis, 1000L) * 1_000_000L).toInt())
+
+private const val MAX_FIRESTORE_MILLIS = 253_402_300_799_999L
+
+internal fun createdAtForUpload(millis: Long): Any =
+    if (millis in 1..MAX_FIRESTORE_MILLIS) firestoreTimestampOf(millis)
+    else com.google.firebase.firestore.FieldValue.serverTimestamp()
 
 fun DocumentSnapshot.getSafeTimestamp(field: String): Long {
     val value = get(field)

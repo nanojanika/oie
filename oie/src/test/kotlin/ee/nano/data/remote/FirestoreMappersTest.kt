@@ -8,8 +8,8 @@ import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FieldValue
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
@@ -53,7 +53,7 @@ class FirestoreMappersTest {
         assertEquals(9, data["hour"])
         assertEquals(7, data["overallSeverity"])
         assertEquals("itchy eyes", data["notes"])
-        assertEquals(FieldValue.serverTimestamp(), data["createdAt"])
+        assertEquals(Timestamp(1L, 234_000_000), data["createdAt"])
 
         val symptomMaps = data["symptoms"] as List<*>
         assertEquals(1, symptomMaps.size)
@@ -308,5 +308,71 @@ class FirestoreMappersTest {
         assertEquals("🤧", correction["icon"])
 
         assertTrue(quickMarkToFirestore(mark).containsKey("createdAt"))
+    }
+
+    @Test
+    fun `a day mark keeps its createdAt through a write and read round trip`() {
+        val recordedAt = 1_750_489_261_789L
+        val mark = SymptomMark(id = 5L, date = "2026-06-21", notes = "rough day", createdAt = recordedAt)
+
+        val parsed = snapshot("5", symptomMarkToFirestore(mark)).toSymptomMark()!!
+
+        assertEquals(recordedAt, parsed.createdAt)
+    }
+
+    @Test
+    fun `an edited day mark writes its original createdAt`() {
+        val recordedAt = 1_750_489_261_789L
+        val original = SymptomMark(id = 5L, date = "2026-06-21", notes = "", createdAt = recordedAt, stationId = 23)
+        val edited = original.copy(notes = "worse after lunch", stationId = 29)
+
+        assertEquals(symptomMarkToFirestore(original)["createdAt"], symptomMarkToFirestore(edited)["createdAt"])
+        assertEquals(recordedAt, snapshot("5", symptomMarkToFirestore(edited)).toSymptomMark()!!.createdAt)
+    }
+
+    @Test
+    fun `a diary entry keeps its createdAt through a write and read round trip`() {
+        val recordedAt = 1_750_489_261_789L
+        val entry = DiaryEntry(id = 42L, date = "2026-06-21", createdAt = recordedAt)
+
+        val parsed = diaryEntryWithDetailsFromFirestore("42", diaryEntryToFirestore(entry, emptyList(), emptyList()))!!
+
+        assertEquals(recordedAt, parsed.entry.createdAt)
+    }
+
+    @Test
+    fun `an edited diary entry writes its original createdAt`() {
+        val recordedAt = 1_750_489_261_789L
+        val original = DiaryEntry(id = 42L, date = "2026-06-21", overallSeverity = 3, createdAt = recordedAt)
+        val edited = original.copy(overallSeverity = 8, notes = "itchy eyes")
+        val editedWire = diaryEntryToFirestore(
+            edited,
+            listOf(DiarySymptom(diaryEntryId = 42L, symptomId = 3L, severity = 4)),
+            listOf(AllergenEntry(diaryEntryId = 42L, name = "Dust", category = AllergenCategory.DUST, severity = 5))
+        )
+
+        assertEquals(diaryEntryToFirestore(original, emptyList(), emptyList())["createdAt"], editedWire["createdAt"])
+        assertEquals(recordedAt, diaryEntryWithDetailsFromFirestore("42", editedWire)!!.entry.createdAt)
+    }
+
+    @Test
+    fun `the timestamp helper splits pre-1970 millis without negative nanos`() {
+        assertEquals(Timestamp(-2L, 999_000_000), firestoreTimestampOf(-1_001L))
+    }
+
+    @Test
+    fun `an implausible createdAt falls back to the server clock instead of 1970 or a failed upload`() {
+        listOf(0L, -1_001L, Long.MAX_VALUE).forEach { bad ->
+            assertEquals(
+                "createdAt=$bad",
+                com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                symptomMarkToFirestore(SymptomMark(id = 1L, date = "2026-06-01", createdAt = bad))["createdAt"]
+            )
+            assertEquals(
+                "createdAt=$bad",
+                com.google.firebase.firestore.FieldValue.serverTimestamp(),
+                diaryEntryToFirestore(DiaryEntry(id = 1L, date = "2026-06-01", createdAt = bad), emptyList(), emptyList())["createdAt"]
+            )
+        }
     }
 }
