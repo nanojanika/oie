@@ -31,7 +31,7 @@ interface IDiaryRepository {
     suspend fun deleteAllergen(allergen: AllergenEntry)
     suspend fun getAllergensForEntryOnce(entryId: Long): List<AllergenEntry>
     suspend fun deleteAllergensByEntry(entryId: Long)
-    suspend fun getAllergensInRange(start: String, end: String): List<AllergenEntry>
+    suspend fun getAllergensInRange(start: String, end: String, targetUid: String?): List<AllergenEntry>
 
     suspend fun insertQuickMark(mark: QuickMark): Long
     suspend fun deleteQuickMark(mark: QuickMark)
