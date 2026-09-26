@@ -50,7 +50,7 @@ fun ChildFilterBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (showOwnChip) {
-            val ownName = profile.nickname.ifBlank { AppStrings.get("child_filter.own", lang) }
+            val ownName = profile.nickname.ifBlank { AppStrings.get("oie.mine", lang) }
             val ownLabel = "${profile.avatar} $ownName"
             FilterChip(
                 selected = showOwnData,

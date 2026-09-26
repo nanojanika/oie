@@ -157,7 +157,7 @@ fun AnalysisDataTable(
                                     SymptomMarkX(fontSize = cellFontSize)
                                     Spacer(Modifier.width(2.dp))
                                     Text(
-                                        text       = AppStrings.get("csv.enesetunne_header", lang),
+                                        text       = AppStrings.get("csv.marked_day_header", lang),
                                         style      = MaterialTheme.typography.bodySmall,
                                         fontSize   = cellFontSize,
                                         fontWeight = FontWeight.SemiBold,

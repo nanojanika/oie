@@ -340,4 +340,23 @@ class AppStringsTest {
             AppStrings.get("sync.write_rejected", AppLanguage.EN)
         )
     }
+
+    @Test
+    fun `keys that used to show raw on screen resolve in Estonian and English`() {
+        val translations = mapOf(
+            "csv.marked_day_header" to ("Päevamärge" to "Marked day"),
+            "oie.mine" to ("Minu" to "Mine"),
+            "allergen.level_info" to (
+                "Liuguriga märgi, kui tugevalt sümptomit tundsid: 1 – kerge, 5 – väga tugev." to
+                    "Use the slider to mark how strongly you felt the symptom: 1 – mild, 5 – very strong."
+                ),
+            "context.no_period" to ("Periood valimata" to "No period selected"),
+            "allergen.name_label" to ("Allergeen" to "Allergen")
+        )
+
+        translations.forEach { (key, values) ->
+            assertEquals(values.first, AppStrings.get(key, AppLanguage.ET))
+            assertEquals(values.second, AppStrings.get(key, AppLanguage.EN))
+        }
+    }
 }

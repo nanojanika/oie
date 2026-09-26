@@ -516,7 +516,7 @@ class AnalysisDataViewModel(
             dateRange = DateRange.of(state.startDate, state.endDate),
             stationName = state.selectedStation.name(lang),
             people = people,
-            defaultPersonName = AppStrings.get("child_filter.own", lang)
+            defaultPersonName = AppStrings.get("oie.mine", lang)
         )
     }
 
@@ -642,8 +642,9 @@ class AnalysisDataViewModel(
                 )
 
                 PersonExportBlock(
-                    displayName = syncViewModel?.activeProfile?.value?.avatar?.let { "$it ${syncViewModel.activeProfile.value.nickname}" }
-                        ?: AppStrings.get("child_filter.own", lang),
+                    displayName = syncViewModel?.activeProfile?.value
+                        ?.let { "${it.avatar} ${it.nickname.ifBlank { AppStrings.get("oie.mine", lang) }}" }
+                        ?: AppStrings.get("oie.mine", lang),
                     symptomMarkedDates = combinedMarks,
                     symptomSeverityByDate = severityByDate,
                     enesetunneMarkedDates = combinedMarks,
@@ -704,7 +705,7 @@ class AnalysisDataViewModel(
                 }
 
                 PersonExportBlock(
-                    displayName = syncViewModel?.getPersonName(uid) ?: uid,
+                    displayName = syncViewModel?.getPersonName(uid)?.takeIf { it.isNotBlank() } ?: uid,
                     symptomMarkedDates = marks,
                     symptomSeverityByDate = severity,
                     enesetunneMarkedDates = marks,
@@ -750,7 +751,7 @@ class AnalysisDataViewModel(
                 }
 
                 PersonExportBlock(
-                    displayName = syncViewModel?.getPersonName(id) ?: id,
+                    displayName = syncViewModel?.getPersonName(id)?.takeIf { it.isNotBlank() } ?: id,
                     symptomMarkedDates = marks,
                     enesetunneMarkedDates = marks,
                     medicationPeriods = medPeriods,

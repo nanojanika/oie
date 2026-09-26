@@ -8,7 +8,7 @@ import org.junit.Test
 class AppStringsModularParityTest {
 
     @Test
-    fun `modular string maps contain all 674 unique keys`() {
+    fun `modular string maps contain all 677 unique keys`() {
         val allMaps = listOf(
             NavStrings, 
             ForecastStrings, 
@@ -24,7 +24,7 @@ class AppStringsModularParityTest {
 
         val combinedKeys = allMaps.flatMap { it.keys }.toSet()
         
-        assertEquals("Total unique key count mismatch", 674, combinedKeys.size)
+        assertEquals("Total unique key count mismatch", 677, combinedKeys.size)
     }
 
     @Test

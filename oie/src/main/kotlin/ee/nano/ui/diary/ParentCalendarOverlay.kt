@@ -102,7 +102,7 @@ fun DiaryPersonSelector(syncViewModel: SyncViewModel) {
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
             )
 
-            val ownLabel = "${profile.avatar} ${profile.nickname.ifBlank { AppStrings.get("child_filter.own", lang) }}"
+            val ownLabel = "${profile.avatar} ${profile.nickname.ifBlank { AppStrings.get("oie.mine", lang) }}"
             FilterChip(
                 selected    = selectedId == null,
                 onClick     = { syncViewModel.selectExclusivePerson(null) },

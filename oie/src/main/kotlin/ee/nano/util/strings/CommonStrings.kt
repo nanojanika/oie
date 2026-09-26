@@ -125,6 +125,7 @@ internal val CommonStrings = mapOf(
     "datepicker.date_label"    to mapOf(AppLanguage.ET to "Kuupäev",          AppLanguage.EN to "Date"),
     "context.person" to mapOf(AppLanguage.ET to "Isik", AppLanguage.EN to "Person"),
     "context.period" to mapOf(AppLanguage.ET to "Periood", AppLanguage.EN to "Period"),
+    "context.no_period" to mapOf(AppLanguage.ET to "Periood valimata", AppLanguage.EN to "No period selected"),
     "context.place" to mapOf(AppLanguage.ET to "Asukoht", AppLanguage.EN to "Place"),
     "context.place_info" to mapOf(
         AppLanguage.ET to "Valitud asukoht määrab, millise linna õietolmu väärtusi näidatakse ja millise linnaga uued kirjed salvestatakse. Selle muutmine ei peida ühtegi kirjet.",
