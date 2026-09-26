@@ -71,6 +71,7 @@ class SyncViewModel(
     val dependentQuickMarks:   StateFlow<Map<String, List<QuickMark>>>   = syncService.dependentQuickMarks
     val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = syncService.dependentDiaryDetails
     val lastError:            StateFlow<String?>                        = syncService.lastError
+    val writeRejected:        StateFlow<Boolean>                        = syncService.writeRejected
 
     val hasLinkedParents: StateFlow<Boolean> = syncService.hasLinkedParents
 
@@ -820,6 +821,7 @@ class SyncViewModel(
     }
 
     fun clearLastError() = syncService.clearLastError()
+    fun dismissWriteRejected() = syncService.dismissWriteRejected()
 
     fun onGoogleSignInComplete(uid: String) {
         syncService.onGoogleSignInComplete(uid)

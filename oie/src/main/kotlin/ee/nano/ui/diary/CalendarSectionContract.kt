@@ -66,8 +66,16 @@ data class CalendarSectionState(
     val linkedChildren: List<LinkedChild>,
     val dependents: List<DependentPerson>,
     val activeProfile: UserProfile,
-    val selectedContext: SelectedAppContext
+    val selectedContext: SelectedAppContext,
+    val readOnlyReason: DiaryReadOnlyReason = DiaryReadOnlyReason.None,
+    val writeRejected: Boolean = false
 )
+
+sealed interface DiaryReadOnlyReason {
+    data object None : DiaryReadOnlyReason
+    data object OwnAccountInactive : DiaryReadOnlyReason
+    data class ChildInactive(val childName: String) : DiaryReadOnlyReason
+}
 
 data class CalendarSectionActions(
     val onNavigateMonth: (Int) -> Unit,
@@ -118,5 +126,6 @@ data class CalendarSectionActions(
     val currentPersonKey: () -> String?,
 
     val onDeleteAllTakenLogsInRange: (Long, String, String) -> Unit,
-    val onLoadTakenLogsForEntryInRange: suspend (Long, String, String) -> List<MedicationTakenLog>
+    val onLoadTakenLogsForEntryInRange: suspend (Long, String, String) -> List<MedicationTakenLog>,
+    val onDismissWriteRejected: () -> Unit = {}
 )

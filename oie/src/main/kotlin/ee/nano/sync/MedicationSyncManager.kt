@@ -13,7 +13,8 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
 class MedicationSyncManager(
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val onWriteRejected: () -> Unit = {}
 ) {
     private val _childrenMedicationEntries = MutableStateFlow<Map<String, List<MedicationEntry>>>(emptyMap())
     val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = _childrenMedicationEntries
@@ -114,7 +115,7 @@ class MedicationSyncManager(
                     ))
                     .await()
             } catch (e: Exception) {
-                Log.w(TAG, "MedicationRecord upload failed: ${e.message}")
+                logWriteFailure("MedicationRecord upload failed", e)
             }
         }
     }
@@ -127,7 +128,7 @@ class MedicationSyncManager(
                     .delete()
                     .await()
             } catch (e: Exception) {
-                Log.w(TAG, "MedicationRecord delete failed: ${e.message}")
+                logWriteFailure("MedicationRecord delete failed", e)
             }
         }
     }
@@ -181,11 +182,11 @@ class MedicationSyncManager(
                             )).await()
                         }
                     } catch (e: Exception) {
-                        Log.w(TAG, "Auto-upload medication record failed: ${e.message}")
+                        logWriteFailure("Auto-upload medication record failed", e)
                     }
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "MedicationEntry upload failed: ${e.message}")
+                logWriteFailure("MedicationEntry upload failed", e)
             }
         }
     }
@@ -203,7 +204,7 @@ class MedicationSyncManager(
                     .delete()
                     .await()
             } catch (e: Exception) {
-                Log.w(TAG, "MedicationEntry delete failed: ${e.message}")
+                logWriteFailure("MedicationEntry delete failed", e)
             }
         }
     }
@@ -246,9 +247,14 @@ class MedicationSyncManager(
                     .delete()
                     .await()
             } catch (e: Exception) {
-                Log.w(TAG, "MedicationTakenLog delete failed: ${e.message}")
+                logWriteFailure("MedicationTakenLog delete failed", e)
             }
         }
+    }
+
+    private fun logWriteFailure(what: String, e: Exception) {
+        Log.w(TAG, "$what: ${e.message}")
+        if (e.isPermissionDenied()) onWriteRejected()
     }
 
     companion object {

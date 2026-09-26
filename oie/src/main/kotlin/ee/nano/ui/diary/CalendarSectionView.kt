@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Pending
@@ -126,11 +128,45 @@ fun CalendarSectionView(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Default.Pending, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                            val reason = state.readOnlyReason
                             Text(
-                                text = AppStrings.get("settings.account.inactive_msg", lang),
+                                text = if (reason is DiaryReadOnlyReason.ChildInactive) {
+                                    AppStrings.get("calendar.child_inactive_msg", lang)
+                                        .replace("{name}", reason.childName.ifBlank { AppStrings.get("setup.role.child", lang) })
+                                } else {
+                                    AppStrings.get("settings.account.inactive_msg", lang)
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
+                        }
+                    }
+                }
+
+                if (state.writeRejected) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            Text(
+                                text = AppStrings.get("sync.write_rejected", lang),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = actions.onDismissWriteRejected) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = AppStrings.get("action.close", lang),
+                                    tint = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
                         }
                     }
                 }

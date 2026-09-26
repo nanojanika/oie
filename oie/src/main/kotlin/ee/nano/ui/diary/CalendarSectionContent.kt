@@ -15,6 +15,7 @@ import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -109,7 +110,6 @@ fun rememberCalendarSectionState(
     val headerExpanded = syncViewModel?.diaryHeaderExpanded?.collectAsState()?.value ?: localHeaderExpanded
 
     val activeProfile by syncViewModel?.activeProfile?.collectAsState() ?: remember { mutableStateOf(UserProfile()) }
-    val isInactive = activeProfile.isInactive
 
     val selectedChildUid = syncViewModel?.let { svm ->
         val selectedUids by svm.selectedChildUids.collectAsState()
@@ -421,6 +421,10 @@ fun rememberCalendarSectionState(
         SelectedAppContext()
     ) }
 
+    val readOnlyReason = resolveDiaryReadOnlyReason(activeProfile.isInactive, selectedChildUid, linkedChildren)
+    val isInactive = readOnlyReason != DiaryReadOnlyReason.None
+    val writeRejected = syncViewModel?.writeRejected?.collectAsState()?.value ?: false
+
     val localMarkedDates by viewModel.symptomMarkedDates.collectAsState()
     val localMarks       by viewModel.localSymptomMarks.collectAsState()
     val customIcons      by viewModel.allCustomIcons.collectAsState()
@@ -471,8 +475,21 @@ fun rememberCalendarSectionState(
         linkedChildren = linkedChildren,
         dependents = managedDependents,
         activeProfile = activeProfile,
-        selectedContext = selectedContext
+        selectedContext = selectedContext,
+        readOnlyReason = readOnlyReason,
+        writeRejected = writeRejected
     )
+}
+
+internal fun resolveDiaryReadOnlyReason(
+    ownInactive: Boolean,
+    selectedChildUid: String?,
+    linkedChildren: List<LinkedChild>
+): DiaryReadOnlyReason {
+    if (ownInactive) return DiaryReadOnlyReason.OwnAccountInactive
+    val child = selectedChildUid?.let { uid -> linkedChildren.find { it.uid == uid } }
+    return if (child?.isInactive == true) DiaryReadOnlyReason.ChildInactive(child.nickname)
+    else DiaryReadOnlyReason.None
 }
 
 @Composable
@@ -507,7 +524,7 @@ fun rememberCalendarSectionActions(
         onSubTabChanged = onSubTabChanged,
         onUpdateHeader = onUpdateHeader,
         onSymptomDayTap = { dateStr ->
-            if (syncViewModel != null) {
+            if (syncViewModel != null && !state.isInactive) {
                 val childUid = state.selectedChildUid
                 val depId = state.selectedDependentId
                 when {
@@ -518,7 +535,7 @@ fun rememberCalendarSectionActions(
             }
         },
         onSymptomDayLongPress = { dateStr, note, stationId ->
-            if (syncViewModel == null) {
+            if (syncViewModel == null || state.isInactive) {
                 false
             } else {
                 val childUid = state.selectedChildUid
@@ -548,12 +565,15 @@ fun rememberCalendarSectionActions(
                 }
             }
         },
-        onToggleSymptomMark = { date, note -> viewModel.toggleSymptomMark(date, note ?: "") },
+        onToggleSymptomMark = { date, note ->
+            if (!state.isInactive) viewModel.toggleSymptomMark(date, note ?: "")
+        },
         onUpdateSymptomMarkNote = { date, note, stationId, onApplied ->
-            viewModel.updateSymptomMarkNote(date, note, stationId, onApplied)
+            if (state.isInactive) onApplied(false)
+            else viewModel.updateSymptomMarkNote(date, note, stationId, onApplied)
         },
         onUpdateRemoteOwnMark = { mark ->
-            syncViewModel?.currentUid?.value?.let { uid ->
+            if (!state.isInactive) syncViewModel?.currentUid?.value?.let { uid ->
                 syncViewModel.onSymptomMarkToggled(uid, mark, null)
             }
         },
@@ -625,6 +645,7 @@ fun rememberCalendarSectionActions(
             }
         },
         onEditMedicationEntry = { id, target ->
+            if (state.isInactive) return@CalendarSectionActions
             setEditingEntryId(id)
             setSelectedDateForEntry(null)
             setShowMedicationPicker(true)
@@ -639,11 +660,18 @@ fun rememberCalendarSectionActions(
             }
         },
         onAddMedicationEntry = {
+            if (state.isInactive) return@CalendarSectionActions
             setEditingEntryId(null)
             setSelectedDateForEntry(null)
             setShowMedicationPicker(true)
         },
-        onSaveMedicationEntry = { entry ->
+        onSaveMedicationEntry = save@{ entry ->
+            if (state.isInactive) {
+                setShowMedicationPicker(false)
+                setEditingEntryId(null)
+                setSelectedDateForEntry(null)
+                return@save
+            }
             val taggedEntry = entry.copy(targetUid = state.activeTargetUid)
             if (state.editingEntryId != null) {
                 if (state.editingEntryId in state.localEntryIds) {
@@ -659,7 +687,7 @@ fun rememberCalendarSectionActions(
             }
             setShowMedicationPicker(false)
         },
-        onAddCustomMedication = { viewModel.insertMedicationRecord(it) },
+        onAddCustomMedication = { if (!state.isInactive) viewModel.insertMedicationRecord(it) },
         onDismissMedicationPicker = {
             setShowMedicationPicker(false)
             setEditingEntryId(null)
@@ -692,9 +720,10 @@ fun rememberCalendarSectionActions(
         onAddCustomIcon = { icon -> viewModel.addCustomIcon(icon) },
         onUpdateSymptomRecord = { record -> viewModel.updateSymptomRecord(record) },
         onDeleteSymptomRecord = { record -> viewModel.deleteSymptomRecord(record) },
-        onUpdateMedicationRecord = { record -> viewModel.updateMedicationRecord(record) },
-        onDeleteMedicationRecord = { record -> viewModel.deleteMedicationRecord(record) },
-        onSaveDiaryEntry = { entry, symptoms, allergens ->
+        onUpdateMedicationRecord = { record -> if (!state.isInactive) viewModel.updateMedicationRecord(record) },
+        onDeleteMedicationRecord = { record -> if (!state.isInactive) viewModel.deleteMedicationRecord(record) },
+        onSaveDiaryEntry = save@{ entry, symptoms, allergens ->
+            if (state.isInactive) return@save
             viewModel.saveEntry(
                 dateStr = entry.date,
                 existingEntry = entry.asExistingEntryOrNull(),
@@ -708,26 +737,27 @@ fun rememberCalendarSectionActions(
             )
         },
         onDeleteDiaryEntry = { _ ->
-            state.selectedDay?.existingEntry?.let { viewModel.deleteEntry(it) }
+            if (!state.isInactive) state.selectedDay?.existingEntry?.let { viewModel.deleteEntry(it) }
         },
         onQuickMarkInserted = { mark ->
-            viewModel.insertQuickMark(mark.date, mark.timeSlot, mark.hour, mark.icon, mark.stationId)
+            if (!state.isInactive) viewModel.insertQuickMark(mark.date, mark.timeSlot, mark.hour, mark.icon, mark.stationId)
         },
         onQuickMarkDeleted = { markId ->
-            state.selectedDay?.quickMarks?.find { it.id == markId }?.let { viewModel.deleteQuickMark(it) }
+            if (!state.isInactive) state.selectedDay?.quickMarks?.find { it.id == markId }?.let { viewModel.deleteQuickMark(it) }
         },
-        onQuickMarkUpdated = { mark -> viewModel.updateQuickMark(mark) },
+        onQuickMarkUpdated = { mark -> if (!state.isInactive) viewModel.updateQuickMark(mark) },
         currentPersonKey = {
             syncViewModel?.let { svm ->
                 svm.selectedChildUids.value.firstOrNull() ?: svm.selectedDependentIds.value.firstOrNull()
             }
         },
         onDeleteAllTakenLogsInRange = { entryId, start, end ->
-            viewModel.deleteAllTakenLogsInRange(entryId, start, end)
+            if (!state.isInactive) viewModel.deleteAllTakenLogsInRange(entryId, start, end)
         },
         onLoadTakenLogsForEntryInRange = { entryId, start, end ->
             viewModel.loadTakenLogsForEntryInRange(entryId, start, end)
-        }
+        },
+        onDismissWriteRejected = { syncViewModel?.dismissWriteRejected() }
     )
 }
 

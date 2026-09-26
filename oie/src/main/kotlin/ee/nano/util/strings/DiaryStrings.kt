@@ -6,6 +6,14 @@ internal val DiaryStrings = mapOf(
     "calendar.title"               to mapOf(AppLanguage.ET to "Päevik",               AppLanguage.EN to "Diary"),
     "calendar.collapse_header"     to mapOf(AppLanguage.ET to "Ahenda päis",          AppLanguage.EN to "Collapse header"),
     "calendar.expand_header"       to mapOf(AppLanguage.ET to "Laienda päis",         AppLanguage.EN to "Expand header"),
+    "calendar.child_inactive_msg" to mapOf(
+        AppLanguage.ET to "Kasutaja {name} konto on suletud, seega tema päevikut ei saa muuta.",
+        AppLanguage.EN to "The account of {name} is closed, so their diary can't be changed."
+    ),
+    "calendar.monitored_symptom_info" to mapOf(
+        AppLanguage.ET to "Päevamärkeid ei saa praegu muuta.",
+        AppLanguage.EN to "Day marks can't be changed right now."
+    ),
     "calendar.prev_month"          to mapOf(AppLanguage.ET to "Eelmine kuu",          AppLanguage.EN to "Previous month"),
     "calendar.next_month"          to mapOf(AppLanguage.ET to "Järgmine kuu",         AppLanguage.EN to "Next month"),
     "calendar.prev_year"           to mapOf(AppLanguage.ET to "Eelmine aasta",        AppLanguage.EN to "Previous year"),
