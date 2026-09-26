@@ -33,9 +33,9 @@ class DiaryDatabaseMigrationRegistrationTest {
 
         declared.forEach { name ->
             assertTrue(
-                "$name is declared but never passed to addMigrations(...). On upgrade Room would " +
-                    "fall through to fallbackToDestructiveMigration(dropAllTables = true) and " +
-                    "delete every user's health history.",
+                "$name is declared but never passed to addMigrations(...). Room would find no " +
+                    "migration path and every device upgrading through that step would crash at " +
+                    "database open.",
                 registrationLine.contains(name)
             )
         }
@@ -51,9 +51,63 @@ class DiaryDatabaseMigrationRegistrationTest {
 
         assertEquals(
             "Schema version $version has no migration ending at it. Any device on an older " +
-                "version would be wiped by the destructive fallback.",
+                "version would crash at database open.",
             version,
             highestMigrationTarget
+        )
+    }
+
+    @Test
+    fun `the database builder has no destructive migration fallback`() {
+        val builder = source.substringAfter("Room.databaseBuilder(").substringBefore(".build()")
+
+        assertTrue(
+            "No addMigrations(...) in the builder — the parse is wrong, not the code",
+            builder.contains(".addMigrations(")
+        )
+        assertTrue(
+            "The DiaryDatabase builder must not call any fallbackToDestructiveMigration variant. " +
+                "The Room database is the only copy of most users' health history; a missing " +
+                "migration must fail loudly at open, not silently drop every table.",
+            !builder.contains("fallbackToDestructiveMigration")
+        )
+    }
+
+    @Test
+    fun `the declared migrations form a contiguous chain from version 1 to the schema version`() {
+        val steps = Regex("""val MIGRATION_(\d+)_(\d+)\s*=\s*object\s*:\s*Migration\(\s*(\d+)\s*,\s*(\d+)\s*\)""")
+            .findAll(source)
+            .map { match ->
+                val (nameFrom, nameTo, from, to) = match.destructured
+                assertEquals(
+                    "MIGRATION_${nameFrom}_$nameTo is named for a different step than Migration($from, $to)",
+                    "$nameFrom->$nameTo",
+                    "$from->$to"
+                )
+                from.toInt() to to.toInt()
+            }
+            .toList()
+
+        assertTrue("No migrations found — the parse is wrong, not the code", steps.isNotEmpty())
+
+        steps.forEach { (from, to) ->
+            assertEquals(
+                "Migration $from→$to skips a version; each step must go up by exactly one",
+                from + 1,
+                to
+            )
+        }
+
+        val version = declaredVersion
+        val froms = steps.map { it.first }
+        val duplicated = froms.groupBy { it }.filterValues { it.size > 1 }.keys
+        val expected = (1 until version).toList()
+        assertEquals(
+            "Every step from 1→2 to ${version - 1}→$version must be declared exactly once. " +
+                "Missing: ${expected - froms.toSet()}, duplicated: $duplicated. " +
+                "A device on a version with no path would crash at database open.",
+            expected,
+            froms.sorted()
         )
     }
 
