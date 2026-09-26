@@ -9,9 +9,12 @@ import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
+import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.util.DateUtils
 import io.mockk.coEvery
@@ -20,6 +23,8 @@ import io.mockk.clearMocks
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import io.mockk.slot
 import io.mockk.verify
 import ee.nano.ui.common.UndoController
@@ -939,6 +944,120 @@ class CalendarViewModelTest {
         coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns emptyList()
         coEvery { dao.getQuickMarksForDate(TEST_DATE, null) } returns emptyList()
         coEvery { dao.getMedicationEntriesForDate(TEST_DATE, null) } returns emptyList()
+    }
+
+    @Test
+    fun `a new medication course gets a minted id shared by Room and the upload`() {
+        val inserted = slot<MedicationEntry>()
+        coEvery { dao.insertMedicationEntry(capture(inserted)) } coAnswers {
+            firstArg<MedicationEntry>().id.takeIf { it != 0L } ?: 1L
+        }
+        coEvery { dao.getMedicationEntryByMatch(any(), any(), any()) } returns null
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+        val uploaded = mutableListOf<MedicationEntry>()
+        viewModel.onMedicationEntryInserted = { uploaded += it }
+
+        viewModel.insertMedicationEntry(MedicationEntry(medicationId = 3L, startDate = TEST_DATE))
+        testDispatcher.scheduler.runCurrent()
+
+        val id = uploaded.single().id
+        assertNotEquals(0L, id)
+        assertNotEquals(1L, id)
+        assertEquals(id, inserted.captured.id)
+    }
+
+    @Test
+    fun `a new course with a reminder is scheduled under the minted id`() {
+        mockkObject(MedicationReminderScheduler)
+        try {
+            val scheduled = slot<MedicationEntry>()
+            every { MedicationReminderScheduler.scheduleReminder(any(), capture(scheduled), any(), any()) } returns Unit
+            val inserted = slot<MedicationEntry>()
+            coEvery { dao.insertMedicationEntry(capture(inserted)) } coAnswers {
+                firstArg<MedicationEntry>().id.takeIf { it != 0L } ?: 1L
+            }
+            coEvery { dao.getMedicationEntryByMatch(any(), any(), any()) } returns null
+            val viewModel = createViewModel()
+            testDispatcher.scheduler.runCurrent()
+            var uploaded: MedicationEntry? = null
+            viewModel.onMedicationEntryInserted = { uploaded = it }
+
+            viewModel.insertMedicationEntry(
+                MedicationEntry(medicationId = 3L, startDate = TEST_DATE, reminderEnabled = true)
+            )
+            testDispatcher.scheduler.runCurrent()
+
+            assertNotEquals(0L, scheduled.captured.id)
+            assertNotEquals(1L, scheduled.captured.id)
+            assertEquals(inserted.captured.id, scheduled.captured.id)
+            assertEquals(uploaded?.id, scheduled.captured.id)
+        } finally {
+            unmockkObject(MedicationReminderScheduler)
+        }
+    }
+
+    @Test
+    fun `a matching or explicitly keyed medication course keeps its id`() {
+        coEvery { dao.getMedicationEntryByMatch(3L, TEST_DATE, null) } returns
+            MedicationEntry(id = 11L, medicationId = 3L, startDate = TEST_DATE)
+        coEvery { dao.getMedicationEntryByMatch(4L, TEST_DATE, null) } returns null
+        coEvery { dao.updateMedicationEntry(any()) } returns Unit
+        coEvery { dao.insertMedicationEntry(any()) } coAnswers { firstArg<MedicationEntry>().id }
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+        var updated: MedicationEntry? = null
+        var inserted: MedicationEntry? = null
+        viewModel.onMedicationEntryUpdated = { updated = it }
+        viewModel.onMedicationEntryInserted = { inserted = it }
+
+        viewModel.insertMedicationEntry(MedicationEntry(medicationId = 3L, startDate = TEST_DATE))
+        viewModel.insertMedicationEntry(MedicationEntry(id = 22L, medicationId = 4L, startDate = TEST_DATE))
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(11L, updated?.id)
+        assertEquals(22L, inserted?.id)
+        coVerify(exactly = 1) { dao.insertMedicationEntry(match { it.id == 22L }) }
+    }
+
+    @Test
+    fun `a new custom medication gets a minted id shared by Room and the upload`() {
+        val inserted = slot<MedicationRecord>()
+        coEvery { dao.insertMedication(capture(inserted)) } coAnswers {
+            firstArg<MedicationRecord>().id.takeIf { it != 0L } ?: 1L
+        }
+        coEvery { dao.getMedicationByName(any(), any()) } returns null
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+        val uploaded = mutableListOf<MedicationRecord>()
+        viewModel.onMedicationRecordInserted = { uploaded += it }
+
+        viewModel.insertMedicationRecord(MedicationRecord(name = "Oma rohi", isCustom = true))
+        testDispatcher.scheduler.runCurrent()
+
+        val id = uploaded.single().id
+        assertNotEquals(0L, id)
+        assertNotEquals(1L, id)
+        assertEquals(id, inserted.captured.id)
+    }
+
+    @Test
+    fun `an existing or explicitly keyed custom medication keeps its id`() {
+        coEvery { dao.getMedicationByName("Olemas", null) } returns MedicationRecord(id = 11L, name = "Olemas", isCustom = true)
+        coEvery { dao.getMedicationByName("Uus", null) } returns null
+        coEvery { dao.updateMedication(any()) } returns Unit
+        coEvery { dao.insertMedication(any()) } coAnswers { firstArg<MedicationRecord>().id }
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+        val uploaded = mutableListOf<MedicationRecord>()
+        viewModel.onMedicationRecordInserted = { uploaded += it }
+
+        viewModel.insertMedicationRecord(MedicationRecord(name = "Olemas", isCustom = true))
+        viewModel.insertMedicationRecord(MedicationRecord(id = 22L, name = "Uus", isCustom = true))
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(listOf(11L, 22L), uploaded.map { it.id })
+        coVerify(exactly = 1) { dao.insertMedication(match { it.id == 22L }) }
     }
 
     private fun createViewModel() =
