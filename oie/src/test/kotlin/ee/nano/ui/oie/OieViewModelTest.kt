@@ -369,6 +369,12 @@ class OieViewModelTest {
         override suspend fun deleteAllDiaryEntries() {}
         override suspend fun deleteAllQuickMarks() {}
         override suspend fun deleteAllSymptomMarks() {}
+        override suspend fun deleteMedicationTakenLogsForTarget(targetUid: String) {}
+        override suspend fun deleteMedicationEntriesForTarget(targetUid: String) {}
+        override suspend fun deleteCustomMedicationRecordsForTarget(targetUid: String) {}
+        override suspend fun deleteDiaryEntriesForTarget(targetUid: String) {}
+        override suspend fun deleteQuickMarksForTarget(targetUid: String) {}
+        override suspend fun deleteSymptomMarksForTarget(targetUid: String) {}
         override suspend fun deleteAllMedicationEntries() {}
         override suspend fun deleteAllMedicationTakenLogs() {}
         override suspend fun deleteAllCustomIcons() {}

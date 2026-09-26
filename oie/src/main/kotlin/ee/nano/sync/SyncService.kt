@@ -14,13 +14,16 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Source
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.*
 import ee.nano.domain.enum.*
 import ee.nano.domain.model.*
+import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.notification.ReminderSyncManager
 import ee.nano.util.AppStrings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -303,27 +306,44 @@ class SyncService(
     suspend fun deleteAccount(): Boolean {
         val uid = currentUid.value ?: return false
         val db = dbOrThrow()
-        val refs = mutableListOf<DocumentReference>()
         try {
-            refs.add(db.collection("users").document(uid).collection("profile").document("data"))
-            db.collection("users").document(uid).collection("linkedChildren").get().await().documents.forEach {
-                refs.add(it.reference); refs.add(db.collection("users").document(it.id).collection("linkedParents").document(uid))
-            }
-            db.collection("users").document(uid).collection("linkedParents").get().await().documents.forEach {
-                refs.add(it.reference); refs.add(db.collection("users").document(it.id).collection("linkedChildren").document(uid))
-            }
-            refs.add(db.collection("roleChangeRequests").document(uid))
-            db.collection("users").document(uid).collection("dependents").get().await().documents.forEach { dep ->
-                listOf("symptomMarks", "medicationEntries", "medicationRecords", "medicationTakenLogs").forEach { coll ->
-                    db.collection("marks").document(uid).collection("dependents").document(dep.id).collection(coll).get().await().documents.forEach { refs.add(it.reference) }
+            val userDoc = db.collection("users").document(uid)
+            val ownMarks = db.collection("marks").document(uid)
+            val data = mutableListOf<DocumentReference>()
+            MARK_COLLECTIONS.forEach { coll -> ownMarks.collection(coll).serverDocs().forEach { data.add(it.reference) } }
+            val dependentDocs = userDoc.collection("dependents").serverDocs().map { it.reference }
+            dependentDocs.forEach { dep ->
+                MARK_COLLECTIONS.forEach { coll ->
+                    ownMarks.collection("dependents").document(dep.id).collection(coll).serverDocs().forEach { data.add(it.reference) }
                 }
-                refs.add(dep.reference)
             }
-            listOf("quickMarks", "symptomMarks", "diaryEntries", "medicationEntries", "medicationRecords", "medicationTakenLogs").forEach { coll ->
-                db.collection("marks").document(uid).collection(coll).get().await().documents.forEach { refs.add(it.reference) }
+            userDoc.collection("messages").serverDocs().forEach { data.add(it.reference) }
+            data.add(db.collection("roleChangeRequests").document(uid))
+            data.add(db.collection("accountDeletionRequests").document(uid))
+
+            val links = mutableListOf<DocumentReference>()
+            userDoc.collection("linkedChildren").serverDocs().forEach {
+                links.add(it.reference); links.add(db.collection("users").document(it.id).collection("linkedParents").document(uid))
             }
-        } catch (_: Exception) {}
-        refs.chunked(500).forEach { chunk -> try { val b = db.batch(); chunk.forEach { b.delete(it) }; b.commit().await() } catch (_: Exception) {} }
+            userDoc.collection("linkedParents").serverDocs().forEach {
+                links.add(it.reference); links.add(db.collection("users").document(it.id).collection("linkedChildren").document(uid))
+            }
+            setOfNotNull(profileStore.get().pairingCode, remoteProfile.value?.pairingCode).forEach { code ->
+                val codeDoc = db.collection("pairingCodes").document(code).get(Source.SERVER).await()
+                if (codeDoc.exists() && codeDoc.getString("uid") == uid) links.add(codeDoc.reference)
+            }
+
+            deleteInBatches(db, data)
+            deleteInBatches(db, dependentDocs)
+            deleteInBatches(db, links)
+            deleteInBatches(db, listOf(userDoc.collection("profile").document("data")))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "deleteAccount failed: ${e.message}")
+            authManager.setLastError("Konto kustutamine ebaõnnestus: ${e.message}")
+            return false
+        }
         dao.clearAllUserData()
         profileStore.clearProfile()
         signOutAndRestore()
@@ -332,12 +352,26 @@ class SyncService(
 
     fun createDependent(parentUid: String, nickname: String, avatar: String) = profileManager.createDependent(dbOrThrow(), parentUid, nickname, avatar, { authManager.setLastError(it) })
     fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String) = profileManager.updateDependent(dbOrThrow(), parentUid, depId, nickname, avatar, { authManager.setLastError(it) })
-    fun deleteDependent(parentUid: String, depId: String) {
-        profileManager.deleteDependent(dbOrThrow(), parentUid, depId) {
+    suspend fun deleteDependent(parentUid: String, depId: String): Boolean =
+        profileManager.deleteDependent(dbOrThrow(), parentUid, depId, { authManager.setLastError(it) }) {
             listenerManager.removeDependentListeners(depId)
+            try {
+                cancelDependentReminders(depId)
+                dao.deleteAllForTarget(depId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "deleteDependent local cleanup failed: ${e.message}")
+                authManager.setLastError("Isiku kohalike andmete kustutamine ebaõnnestus: ${e.message}")
+            }
             diaryManager.onDependentRemoved(depId)
             medicationManager.onDependentRemoved(depId)
         }
+
+    private suspend fun cancelDependentReminders(depId: String) {
+        val ids = dao.getAllMedicationEntriesTarget(depId).flatMap { listOfNotNull(it.id, it.remoteId) } +
+            dependentMedicationEntries.value[depId].orEmpty().map { it.id }
+        ids.toSet().forEach { MedicationReminderScheduler.cancelReminder(context, it, depId) }
     }
     fun uploadDependentSymptomMark(pUid: String, dId: String, mark: SymptomMark) = diaryManager.uploadDependentSymptomMark(dbOrThrow(), pUid, dId, mark)
     fun deleteDependentSymptomMark(pUid: String, dId: String, mId: Long) = diaryManager.deleteDependentSymptomMark(dbOrThrow(), pUid, dId, mId)

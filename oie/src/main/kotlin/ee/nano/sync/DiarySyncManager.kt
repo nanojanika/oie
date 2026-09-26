@@ -109,6 +109,8 @@ class DiarySyncManager(
         _childrenEvidenceErrors.value = emptyMap()
         clearOwn()
         _dependentSymptomMarks.value = emptyMap()
+        _dependentQuickMarks.value = emptyMap()
+        _dependentDiaryDetails.value = emptyMap()
     }
 
     fun clearOwn() {
@@ -128,6 +130,8 @@ class DiarySyncManager(
 
     fun onDependentRemoved(dependentId: String) {
         _dependentSymptomMarks.value = _dependentSymptomMarks.value - dependentId
+        _dependentQuickMarks.value = _dependentQuickMarks.value - dependentId
+        _dependentDiaryDetails.value = _dependentDiaryDetails.value - dependentId
     }
 
     fun uploadQuickMark(

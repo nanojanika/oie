@@ -122,4 +122,32 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Query("DELETE FROM symptom_marks")
     suspend fun deleteAllSymptomMarks()
+
+    @Transaction
+    suspend fun deleteAllForTarget(targetUid: String) {
+        deleteMedicationTakenLogsForTarget(targetUid)
+        deleteMedicationEntriesForTarget(targetUid)
+        deleteCustomMedicationRecordsForTarget(targetUid)
+        deleteDiaryEntriesForTarget(targetUid)
+        deleteQuickMarksForTarget(targetUid)
+        deleteSymptomMarksForTarget(targetUid)
+    }
+
+    @Query("DELETE FROM medication_taken_log WHERE medication_entry_id IN (SELECT id FROM medication_entries WHERE target_uid = :targetUid)")
+    suspend fun deleteMedicationTakenLogsForTarget(targetUid: String)
+
+    @Query("DELETE FROM medication_entries WHERE target_uid = :targetUid")
+    suspend fun deleteMedicationEntriesForTarget(targetUid: String)
+
+    @Query("DELETE FROM medication_records WHERE is_custom = 1 AND target_uid = :targetUid")
+    suspend fun deleteCustomMedicationRecordsForTarget(targetUid: String)
+
+    @Query("DELETE FROM diary_entries WHERE target_uid = :targetUid")
+    suspend fun deleteDiaryEntriesForTarget(targetUid: String)
+
+    @Query("DELETE FROM quick_marks WHERE target_uid = :targetUid")
+    suspend fun deleteQuickMarksForTarget(targetUid: String)
+
+    @Query("DELETE FROM symptom_marks WHERE target_uid = :targetUid")
+    suspend fun deleteSymptomMarksForTarget(targetUid: String)
 }
