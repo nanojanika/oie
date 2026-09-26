@@ -5,6 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
     id("com.google.gms.google-services")
+    id("org.jetbrains.kotlinx.kover")
 }
 
 android {
@@ -64,6 +65,21 @@ android {
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+kover {
+    reports {
+        filters {
+            excludes {
+                classes("*_Impl", "*_Impl\$*", "*.BuildConfig", "*ComposableSingletons*")
+            }
+        }
+        verify {
+            rule {
+                minBound(33)
+            }
+        }
+    }
 }
 
 dependencies {
