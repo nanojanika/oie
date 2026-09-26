@@ -137,7 +137,7 @@ class ProfileSyncManager(
         }
     }
 
-    fun listenToLinkedChildren(db: FirebaseFirestore, parentUid: String, onChildAdded: (String) -> Unit, onAccountDeletionListen: (String) -> Unit, onAccountDeletionListenerRemove: (String) -> Unit) {
+    fun listenToLinkedChildren(db: FirebaseFirestore, parentUid: String, onChildAdded: (String) -> Unit, onChildRequestsListen: (String) -> Unit, onChildRequestsListenerRemove: (String) -> Unit) {
         linkedChildrenListener?.remove()
         linkedChildrenListener = db.collection("users").document(parentUid)
             .collection("linkedChildren")
@@ -159,14 +159,14 @@ class ProfileSyncManager(
                         .filter { it !in childIds }
                         .forEach { removedUid ->
                             linkedChildProfileListeners.remove(removedUid)?.remove()
-                            onAccountDeletionListenerRemove(removedUid)
+                            onChildRequestsListenerRemove(removedUid)
                         }
                 }
                 _linkedChildren.value = children
                 children.forEach {
                     onChildAdded(it.uid)
                     listenToLinkedChildProfile(db, it.uid)
-                    onAccountDeletionListen(it.uid)
+                    onChildRequestsListen(it.uid)
                 }
             }
     }

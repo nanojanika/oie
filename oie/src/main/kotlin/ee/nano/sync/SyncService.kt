@@ -157,7 +157,6 @@ class SyncService(
         listenToLinkedChildren(uid)
         listenToDependents(uid)
         listenToLinkedParents(uid)
-        listenToRoleChangeRequests(uid)
         listenToMessages(uid)
         profileManager.listenToOwnProfile(dbOrThrow(), uid) { relationManager.setRoleChangePending(it) }
     }
@@ -347,9 +346,16 @@ class SyncService(
 
     private fun listenToLinkedChildren(parentUid: String) = profileManager.listenToLinkedChildren(dbOrThrow(), parentUid,
         onChildAdded = { listenToChildMarks(it) },
-        onAccountDeletionListen = { listenToAccountDeletionRequest(it) },
-        onAccountDeletionListenerRemove = { listenerManager.removeAccountDeletionListener(it) }
+        onChildRequestsListen = { listenToAccountDeletionRequest(it); listenToRoleChangeRequest(it) },
+        onChildRequestsListenerRemove = { removeChildRequestListeners(it) }
     )
+
+    private fun removeChildRequestListeners(childUid: String) {
+        listenerManager.removeAccountDeletionListener(childUid)
+        listenerManager.removeRoleChangeRequestListener(childUid)
+        relationManager.setRoleChangeRequests(roleChangeRequests.value.filter { it.uid != childUid })
+        relationManager.setAccountDeletionRequests(accountDeletionRequests.value.filter { it.uid != childUid })
+    }
 
     private fun listenToDependents(parentUid: String) = profileManager.listenToDependents(dbOrThrow(), parentUid) { p, d -> listenToDependentMarks(p, d) }
 
@@ -401,18 +407,17 @@ class SyncService(
         )
     }
 
-    private fun listenToRoleChangeRequests(uid: String) {
-        val reg = dbOrThrow().collection("roleChangeRequests").addSnapshotListener { snap, err ->
-            if (err != null || snap == null) return@addSnapshotListener
-            val childrenIds = linkedChildren.value.map { it.uid }.toSet()
-            val requests = snap.documents.filter { it.id in childrenIds }.map { doc ->
-                RoleChangeRequest(doc.id, doc.getString("nickname") ?: "Laps", doc.getString("avatar") ?: "🦊", doc.getLong("timestamp") ?: 0L)
+    private fun listenToRoleChangeRequest(childUid: String) {
+        listenerManager.listenToRoleChangeRequest(dbOrThrow(), childUid) { doc, err ->
+            if (err != null) {
+                Log.w(TAG, "roleChangeRequests/$childUid: $err")
+                listenerManager.removeRoleChangeRequestListener(childUid)
+                return@listenToRoleChangeRequest
             }
-            val oldIds = roleChangeRequests.value.map { it.uid }.toSet()
-            requests.forEach { if (it.uid !in oldIds) showSystemNotification("role_request", it.nickname) }
-            relationManager.setRoleChangeRequests(requests)
+            if (doc == null) return@listenToRoleChangeRequest
+            val req = if (doc.exists()) RoleChangeRequest(doc.id, doc.getString("nickname") ?: "Laps", doc.getString("avatar") ?: "🦊", doc.getSafeTimestamp("timestamp")) else null
+            relationManager.setRoleChangeRequests(upsertRoleChangeRequest(roleChangeRequests.value, childUid, req))
         }
-        listenerManager.setRoleChangeRequestsListener(reg)
     }
 
     private fun listenToAccountDeletionRequest(childUid: String) {
@@ -433,10 +438,7 @@ class SyncService(
             if (err != null || snap == null) return@addSnapshotListener
             val messages = snap.documents.map { SystemMessage(it.id, it.getString("type") ?: "unknown", it.data?.filterKeys { k -> k != "type" } ?: emptyMap()) }
             val oldIds = systemMessages.value.map { it.id }.toSet()
-            messages.forEach { if (it.id !in oldIds) {
-                val name = when (it.type) { "delete_request", "child_deletion_approved" -> it.payload["childNickname"] as? String ?: ""; else -> "" }
-                showSystemNotification(it.type, name); deleteMessage(it.id)
-            } }
+            newMessageNotifications(messages, oldIds).forEach { (msg, name) -> showSystemNotification(msg.type, name); deleteMessage(msg.id) }
             relationManager.setSystemMessages(messages)
         }
         listenerManager.setMessagesListener(reg)
@@ -487,3 +489,18 @@ class SyncService(
 
     companion object { private const val TAG = "SyncService" }
 }
+
+internal fun upsertRoleChangeRequest(current: List<RoleChangeRequest>, childUid: String, request: RoleChangeRequest?): List<RoleChangeRequest> {
+    val others = current.filter { it.uid != childUid }
+    if (request == null) return others
+    val idx = current.indexOfFirst { it.uid == childUid }
+    return if (idx < 0) current + request else current.toMutableList().also { it[idx] = request }
+}
+
+internal fun newMessageNotifications(messages: List<SystemMessage>, seenIds: Set<String>): List<Pair<SystemMessage, String>> =
+    messages.filter { it.id !in seenIds }.map { msg ->
+        msg to when (msg.type) {
+            "delete_request", "child_deletion_approved", "role_request" -> msg.payload["childNickname"] as? String ?: ""
+            else -> ""
+        }
+    }
