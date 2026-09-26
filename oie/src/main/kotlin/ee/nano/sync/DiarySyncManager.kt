@@ -15,7 +15,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 class DiarySyncManager(
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val onWriteRejected: () -> Unit = {}
 ) {
     private val _childrenQuickMarks = MutableStateFlow<Map<String, List<QuickMark>>>(emptyMap())
     val childrenQuickMarks: StateFlow<Map<String, List<QuickMark>>> = _childrenQuickMarks
@@ -148,7 +149,7 @@ class DiarySyncManager(
                 val payload = quickMarkToFirestore(mark, isCorrection)
                 if (isCorrection) doc.set(payload, SetOptions.merge()).await() else doc.set(payload).await()
             } catch (e: Exception) {
-                Log.w(TAG, "QuickMark upload failed: ${e.message}")
+                logWriteFailure("QuickMark upload failed", e)
             }
         }
     }
@@ -165,7 +166,7 @@ class DiarySyncManager(
                     .delete()
                     .await()
             } catch (e: Exception) {
-                Log.w(TAG, "QuickMark delete failed: ${e.message}")
+                logWriteFailure("QuickMark delete failed", e)
             }
         }
     }
@@ -178,7 +179,7 @@ class DiarySyncManager(
                     .set(symptomMarkToFirestore(mark))
                     .await()
             } catch (e: Exception) {
-                Log.w(TAG, "SymptomMark upload failed: ${e.message}")
+                logWriteFailure("SymptomMark upload failed", e)
             }
         }
     }
@@ -191,7 +192,7 @@ class DiarySyncManager(
                     .delete()
                     .await()
             } catch (e: Exception) {
-                Log.w(TAG, "SymptomMark delete failed: ${e.message}")
+                logWriteFailure("SymptomMark delete failed", e)
             }
         }
     }
@@ -217,7 +218,7 @@ class DiarySyncManager(
                     .set(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords))
                     .await()
             } catch (e: Exception) {
-                Log.w(TAG, "DiaryEntry upload failed: ${e.message}")
+                logWriteFailure("DiaryEntry upload failed", e)
             }
         }
     }
@@ -234,7 +235,7 @@ class DiarySyncManager(
                     .delete()
                     .await()
             } catch (e: Exception) {
-                Log.w(TAG, "DiaryEntry delete failed: ${e.message}")
+                logWriteFailure("DiaryEntry delete failed", e)
             }
         }
     }
@@ -248,7 +249,7 @@ class DiarySyncManager(
                     .set(symptomMarkToFirestore(mark))
                     .await()
             } catch (e: Exception) {
-                Log.w(TAG, "uploadDependentSymptomMark failed: ${e.message}")
+                logWriteFailure("uploadDependentSymptomMark failed", e)
             }
         }
     }
@@ -261,9 +262,14 @@ class DiarySyncManager(
                     .collection("symptomMarks").document(markId.toString())
                     .delete().await()
             } catch (e: Exception) {
-                Log.w(TAG, "deleteDependentSymptomMark failed: ${e.message}")
+                logWriteFailure("deleteDependentSymptomMark failed", e)
             }
         }
+    }
+
+    private fun logWriteFailure(what: String, e: Exception) {
+        Log.w(TAG, "$what: ${e.message}")
+        if (e.isPermissionDenied()) onWriteRejected()
     }
 
     companion object {

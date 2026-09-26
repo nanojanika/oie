@@ -22,6 +22,7 @@ import ee.nano.domain.model.*
 import ee.nano.notification.ReminderSyncManager
 import ee.nano.util.AppStrings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -37,8 +38,9 @@ class SyncService(
 ) {
     private val authManager = AuthSyncManager(scope, profileStore)
     private val profileManager = ProfileSyncManager(scope, profileStore)
-    private val diaryManager = DiarySyncManager(scope)
-    private val medicationManager = MedicationSyncManager(scope)
+    private val _writeRejected = MutableStateFlow(false)
+    private val diaryManager = DiarySyncManager(scope) { _writeRejected.value = true }
+    private val medicationManager = MedicationSyncManager(scope) { _writeRejected.value = true }
     private val relationManager = RelationSyncManager(scope, profileStore)
 
     val isAvailable: StateFlow<Boolean> = authManager.isAvailable
@@ -75,6 +77,7 @@ class SyncService(
     val lastError: StateFlow<String?> = authManager.lastError
     val remoteProfile: StateFlow<UserProfile?> = profileManager.remoteProfile
     val isGuestSession: StateFlow<Boolean> = authManager.isGuestSession
+    val writeRejected: StateFlow<Boolean> = _writeRejected
 
     private val listenerManager = FirestoreListenerManager()
 
@@ -160,6 +163,7 @@ class SyncService(
     }
 
     private fun clearRemoteDataFlows() {
+        _writeRejected.value = false
         profileManager.clear()
         diaryManager.clear()
         medicationManager.clear()
@@ -204,7 +208,10 @@ class SyncService(
         scope.launch {
             try {
                 medicationManager.uploadMedicationTakenLogAwait(dbOrThrow(), current, uid, log) { u, c -> resolveDependentTarget(u, c) }
-            } catch (e: Exception) { Log.w(TAG, "Log upload failed: ${e.message}") }
+            } catch (e: Exception) {
+                Log.w(TAG, "Log upload failed: ${e.message}")
+                if (e.isPermissionDenied()) _writeRejected.value = true
+            }
         }
     }
     suspend fun uploadMedicationTakenLogAwait(uid: String, log: MedicationTakenLog) {
@@ -474,6 +481,8 @@ class SyncService(
     }
 
     fun clearLastError() = authManager.setLastError(null)
+
+    fun dismissWriteRejected() { _writeRejected.value = false }
     private fun dbOrThrow() = authManager.db ?: error("Firestore unavailable")
 
     companion object { private const val TAG = "SyncService" }

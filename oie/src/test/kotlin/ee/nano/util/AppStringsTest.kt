@@ -318,4 +318,26 @@ class AppStringsTest {
             AppStrings.get("analysis.strong_allergen_hint", AppLanguage.EN)
         )
     }
+
+    @Test
+    fun `read-only diary and write rejection strings exist in both languages`() {
+        assertEquals(
+            "Kasutaja Mari konto on suletud, seega tema päevikut ei saa muuta.",
+            AppStrings.get("calendar.child_inactive_msg", AppLanguage.ET).replace("{name}", "Mari")
+        )
+        assertEquals(
+            "The account of Mari is closed, so their diary can't be changed.",
+            AppStrings.get("calendar.child_inactive_msg", AppLanguage.EN).replace("{name}", "Mari")
+        )
+        assertEquals("Päevamärkeid ei saa praegu muuta.", AppStrings.get("calendar.monitored_symptom_info", AppLanguage.ET))
+        assertEquals("Day marks can't be changed right now.", AppStrings.get("calendar.monitored_symptom_info", AppLanguage.EN))
+        assertEquals(
+            "Muudatust ei salvestatud: server keeldus sellest (puudub õigus).",
+            AppStrings.get("sync.write_rejected", AppLanguage.ET)
+        )
+        assertEquals(
+            "The change was not saved: the server rejected it (no permission).",
+            AppStrings.get("sync.write_rejected", AppLanguage.EN)
+        )
+    }
 }

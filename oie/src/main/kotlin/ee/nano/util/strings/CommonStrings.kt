@@ -131,5 +131,9 @@ internal val CommonStrings = mapOf(
         AppLanguage.EN to "The selected location sets which city's oie values are shown and which city new records are saved with. Changing it never hides a record."
     ),
     "context.summary_cd" to mapOf(AppLanguage.ET to "Valitud kontekst", AppLanguage.EN to "Selected context"),
-    "context.person.guest" to mapOf(AppLanguage.ET to "Külaline", AppLanguage.EN to "Guest")
+    "context.person.guest" to mapOf(AppLanguage.ET to "Külaline", AppLanguage.EN to "Guest"),
+    "sync.write_rejected" to mapOf(
+        AppLanguage.ET to "Muudatust ei salvestatud: server keeldus sellest (puudub õigus).",
+        AppLanguage.EN to "The change was not saved: the server rejected it (no permission)."
+    )
 )
