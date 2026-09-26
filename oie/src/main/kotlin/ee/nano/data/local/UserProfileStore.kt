@@ -18,6 +18,9 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
     private val _showSymptomsFlow = MutableStateFlow(getShowSymptoms())
     override val showSymptomsFlow: StateFlow<Boolean> = _showSymptomsFlow.asStateFlow()
 
+    private val _profileFlow = MutableStateFlow(get())
+    val profileFlow: StateFlow<UserProfile> = _profileFlow.asStateFlow()
+
     override fun get(): UserProfile = UserProfile(
         nickname         = prefs.getString(KEY_NICKNAME, "") ?: "",
         avatar           = prefs.getString(KEY_AVATAR, "🦊") ?: "🦊",
@@ -26,8 +29,14 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         pairingCode      = prefs.getString(KEY_PAIRING_CODE, null),
         defaultTab       = prefs.getString(KEY_DEFAULT_TAB, "") ?: "",
         selectedStation  = prefs.getInt(KEY_SELECTED_STATION, OieStation.DEFAULT.id),
-        showSymptoms     = prefs.getBoolean(KEY_SHOW_SYMPTOMS, true)
+        showSymptoms     = prefs.getBoolean(KEY_SHOW_SYMPTOMS, true),
+        isInactive       = prefs.getBoolean(KEY_IS_INACTIVE, false),
+        pendingDeletion  = prefs.getBoolean(KEY_PENDING_DELETION, false)
     )
+
+    private fun publishProfile() {
+        _profileFlow.value = get()
+    }
 
     override fun getLanguage(): AppLanguage =
         if (prefs.getString(KEY_LANGUAGE, "et") == "en") AppLanguage.EN else AppLanguage.ET
@@ -48,8 +57,11 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         ed.putString(KEY_DEFAULT_TAB, profile.defaultTab)
         ed.putInt(KEY_SELECTED_STATION, profile.selectedStation)
         ed.putBoolean(KEY_SHOW_SYMPTOMS, profile.showSymptoms)
+        ed.putBoolean(KEY_IS_INACTIVE, profile.isInactive)
+        ed.putBoolean(KEY_PENDING_DELETION, profile.pendingDeletion)
         ed.apply()
         _showSymptomsFlow.value = profile.showSymptoms
+        publishProfile()
     }
 
     override fun isSetupComplete(): Boolean =
@@ -57,15 +69,18 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
 
     override fun setFirebaseUid(uid: String) {
         prefs.edit().putString(KEY_FIREBASE_UID, uid).apply()
+        publishProfile()
     }
 
     fun setPairingCode(code: String?) {
         if (code != null) prefs.edit().putString(KEY_PAIRING_CODE, code).apply()
         else              prefs.edit().remove(KEY_PAIRING_CODE).apply()
+        publishProfile()
     }
 
     fun setDefaultTab(tab: String) {
         prefs.edit().putString(KEY_DEFAULT_TAB, tab).apply()
+        publishProfile()
     }
 
     fun savePersonName(uid: String, name: String) {
@@ -87,6 +102,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
 
     override fun setSelectedStation(stationId: Int) {
         prefs.edit().putInt(KEY_SELECTED_STATION, stationId).apply()
+        publishProfile()
     }
 
     override fun getSelectedStation(): OieStation =
@@ -97,12 +113,14 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
     override fun setShowSymptoms(show: Boolean) {
         prefs.edit().putBoolean(KEY_SHOW_SYMPTOMS, show).apply()
         _showSymptomsFlow.value = show
+        publishProfile()
     }
 
     fun clearProfile() {
         val lang = prefs.getString(KEY_LANGUAGE, "et") ?: "et"
         prefs.edit().clear().putString(KEY_LANGUAGE, lang).apply()
         _showSymptomsFlow.value = true
+        publishProfile()
     }
 
     fun getMonitoredSymptomIds(): Set<Long> {
@@ -177,6 +195,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
             ed.putBoolean(KEY_IS_GUEST_SESSION, false)
             clearBackupKeys(ed)
         }.apply()
+        publishProfile()
     }
 
     fun neutralizeLegacyGuestSession(): Boolean {
@@ -238,6 +257,8 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         const val KEY_SHOW_SYMPTOMS           = "show_symptoms"
         const val KEY_LANGUAGE                = "language"
         const val KEY_MONITORED_SYMPTOM_IDS   = "monitored_symptom_ids"
+        const val KEY_IS_INACTIVE             = "is_inactive"
+        const val KEY_PENDING_DELETION        = "pending_deletion"
         const val KEY_IS_GUEST_SESSION        = "is_guest_session"
         const val KEY_BACKUP_NICKNAME         = "backup_nickname"
         const val KEY_BACKUP_AVATAR           = "backup_avatar"

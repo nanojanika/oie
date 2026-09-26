@@ -1,0 +1,156 @@
+package ee.nano.data.local
+
+import android.content.Context
+import android.content.SharedPreferences
+import ee.nano.domain.model.UserProfile
+import io.mockk.every
+import io.mockk.mockk
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class UserProfileStoreTest {
+
+    private lateinit var prefs: FakeSharedPreferences
+    private lateinit var store: UserProfileStore
+
+    @Before
+    fun setup() {
+        prefs = FakeSharedPreferences()
+        val context = mockk<Context>()
+        every { context.getSharedPreferences(any(), any()) } returns prefs
+        store = UserProfileStore(context)
+    }
+
+    @Test
+    fun `status flags default to false on an old install`() {
+        prefs.edit().putString("nickname", "Mari").apply()
+
+        val profile = UserProfileStore(contextFor(prefs)).get()
+
+        assertFalse(profile.isInactive)
+        assertFalse(profile.pendingDeletion)
+    }
+
+    @Test
+    fun `status flags round-trip through save and survive a restart`() {
+        store.save(UserProfile(nickname = "Mari", isInactive = true, pendingDeletion = true))
+
+        val restarted = UserProfileStore(contextFor(prefs)).get()
+
+        assertTrue(restarted.isInactive)
+        assertTrue(restarted.pendingDeletion)
+        assertEquals("Mari", restarted.nickname)
+    }
+
+    @Test
+    fun `denied deletion stores pendingDeletion false`() {
+        store.save(UserProfile(nickname = "Mari", isInactive = true, pendingDeletion = true))
+        store.save(store.get().copy(isInactive = false, pendingDeletion = false))
+
+        assertFalse(store.get().isInactive)
+        assertFalse(store.get().pendingDeletion)
+    }
+
+    @Test
+    fun `clearProfile wipes the status flags`() {
+        store.save(UserProfile(nickname = "Mari", isInactive = true, pendingDeletion = true))
+
+        store.clearProfile()
+
+        assertFalse(store.get().isInactive)
+        assertFalse(store.get().pendingDeletion)
+        assertEquals(UserProfile(), store.profileFlow.value)
+    }
+
+    @Test
+    fun `profileFlow starts from the stored profile`() {
+        store.save(UserProfile(nickname = "Mari", isInactive = true))
+
+        val flow = UserProfileStore(contextFor(prefs)).profileFlow
+
+        assertTrue(flow.value.isInactive)
+        assertEquals("Mari", flow.value.nickname)
+    }
+
+    @Test
+    fun `profileFlow publishes every write that changes get`() {
+        store.save(UserProfile(nickname = "Mari", isInactive = true, pendingDeletion = true))
+        assertEquals(store.get(), store.profileFlow.value)
+        assertTrue(store.profileFlow.value.isInactive)
+
+        store.setPairingCode("ABCD1234")
+        assertEquals("ABCD1234", store.profileFlow.value.pairingCode)
+
+        store.setDefaultTab(UserProfile.DEFAULT_TAB_OIE)
+        assertEquals(UserProfile.DEFAULT_TAB_OIE, store.profileFlow.value.defaultTab)
+
+        store.setSelectedStation(3)
+        assertEquals(3, store.profileFlow.value.selectedStation)
+
+        store.setShowSymptoms(false)
+        assertFalse(store.profileFlow.value.showSymptoms)
+
+        store.setFirebaseUid("uid-1")
+        assertEquals("uid-1", store.profileFlow.value.firebaseUid)
+
+        assertEquals(store.get(), store.profileFlow.value)
+    }
+
+    @Test
+    fun `profileFlow publishes a restored guest backup`() {
+        store.save(UserProfile(nickname = "Owner"))
+        store.backupForGuestSession()
+        store.save(UserProfile(nickname = "Guest"))
+
+        store.restoreFromBackup()
+
+        assertEquals("Owner", store.profileFlow.value.nickname)
+    }
+
+    private fun contextFor(prefs: SharedPreferences): Context =
+        mockk<Context>().also { every { it.getSharedPreferences(any(), any()) } returns prefs }
+
+    private class FakeSharedPreferences : SharedPreferences {
+        private val values = mutableMapOf<String, Any?>()
+
+        override fun getAll(): MutableMap<String, *> = values.toMutableMap()
+        override fun getString(key: String, defValue: String?): String? =
+            if (values.containsKey(key)) values[key] as String? else defValue
+        @Suppress("UNCHECKED_CAST")
+        override fun getStringSet(key: String, defValues: MutableSet<String>?): MutableSet<String>? =
+            if (values.containsKey(key)) (values[key] as Set<String>?)?.toMutableSet() else defValues
+        override fun getInt(key: String, defValue: Int): Int = values[key] as Int? ?: defValue
+        override fun getLong(key: String, defValue: Long): Long = values[key] as Long? ?: defValue
+        override fun getFloat(key: String, defValue: Float): Float = values[key] as Float? ?: defValue
+        override fun getBoolean(key: String, defValue: Boolean): Boolean = values[key] as Boolean? ?: defValue
+        override fun contains(key: String): Boolean = values.containsKey(key)
+        override fun edit(): SharedPreferences.Editor = FakeEditor()
+        override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+        override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+
+        private inner class FakeEditor : SharedPreferences.Editor {
+            private val pending = mutableMapOf<String, Any?>()
+            private val removals = mutableSetOf<String>()
+            private var clear = false
+
+            override fun putString(key: String, value: String?) = apply { pending[key] = value }
+            override fun putStringSet(key: String, values: MutableSet<String>?) = apply { pending[key] = values?.toSet() }
+            override fun putInt(key: String, value: Int) = apply { pending[key] = value }
+            override fun putLong(key: String, value: Long) = apply { pending[key] = value }
+            override fun putFloat(key: String, value: Float) = apply { pending[key] = value }
+            override fun putBoolean(key: String, value: Boolean) = apply { pending[key] = value }
+            override fun remove(key: String) = apply { removals += key }
+            override fun clear() = apply { clear = true }
+            override fun commit(): Boolean { apply(); return true }
+
+            override fun apply() {
+                if (clear) values.clear()
+                removals.forEach { values.remove(it) }
+                values.putAll(pending)
+            }
+        }
+    }
+}

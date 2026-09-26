@@ -494,6 +494,7 @@ class StationInvarianceTest {
 
             val profileStore = mockk<UserProfileStore>(relaxed = true)
             every { profileStore.get() } returns ee.nano.domain.model.UserProfile()
+            every { profileStore.profileFlow } returns MutableStateFlow(ee.nano.domain.model.UserProfile())
 
             val contextRepo = mockk<ISelectedContextRepository>(relaxed = true)
             every { contextRepo.selectedContext } returns
