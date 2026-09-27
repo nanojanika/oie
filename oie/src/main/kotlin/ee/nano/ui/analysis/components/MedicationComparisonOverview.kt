@@ -41,6 +41,7 @@ import ee.nano.ui.theme.SeverityLow
 import ee.nano.ui.theme.SeverityModerate
 import ee.nano.ui.theme.SeverityHigh
 import ee.nano.ui.theme.SeverityVeryHigh
+import ee.nano.ui.theme.subtleDivider
 
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -378,7 +379,7 @@ private fun DetailedComparisonSection(evidence: ComparisonEvidence.Comparable) {
             
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 4.dp, horizontal = 12.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                color = MaterialTheme.colorScheme.subtleDivider,
                 thickness = 0.5.dp
             )
         }

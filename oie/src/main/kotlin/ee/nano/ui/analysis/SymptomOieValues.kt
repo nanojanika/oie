@@ -38,6 +38,7 @@ import ee.nano.domain.analysis.hasSeverityTieBreak
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.common.MARKED_DAY_ICON
+import ee.nano.ui.theme.subtleDivider
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -137,7 +138,7 @@ internal fun SymptomOieValueSections(
 
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 4.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            color = MaterialTheme.colorScheme.subtleDivider
         )
 
         Text(

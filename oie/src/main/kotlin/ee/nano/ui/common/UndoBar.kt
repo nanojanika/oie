@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,7 +41,10 @@ fun BoxScope.UndoBar(modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .padding(16.dp),
         action = {
-            TextButton(onClick = { scope.launch { controller.undo() } }) {
+            TextButton(
+                onClick = { scope.launch { controller.undo() } },
+                colors  = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor)
+            ) {
                 Text(pending.actionLabel)
             }
         }

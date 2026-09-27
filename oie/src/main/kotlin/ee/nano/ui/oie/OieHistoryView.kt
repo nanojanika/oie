@@ -11,6 +11,7 @@ import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationGrey
 import ee.nano.ui.theme.SymptomMarkColor
+import ee.nano.ui.theme.subtleDivider
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
@@ -379,7 +380,7 @@ fun WeekOverviewCard(
                             .fillMaxWidth()
                             .height(0.5.dp)
                             .padding(horizontal = 12.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            .background(MaterialTheme.colorScheme.subtleDivider)
                     )
                 }
             }

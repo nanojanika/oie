@@ -312,7 +312,7 @@ fun AnalysisDataTable(
                         StickyCell(
                             text     = symptomText,
                             width    = dataCellWidth,
-                            color    = if (isMarked) Color(0xFFE53935) else null,
+                            color    = if (isMarked) SymptomMarkColor else null,
                             isBold   = isMarked,
                             fontSize = if (isMarked) (cellFontSize.value * 1.2f).sp else cellFontSize,
                             padding  = cellPadding
@@ -337,7 +337,7 @@ fun AnalysisDataTable(
                                 StickyCell(
                                     text     = symptomText,
                                     width    = dataCellWidth,
-                                    color    = if (isMarked) Color(0xFFE53935) else null,
+                                    color    = if (isMarked) SymptomMarkColor else null,
                                     isBold   = isMarked,
                                     fontSize = if (isMarked) (cellFontSize.value * 1.2f).sp else cellFontSize,
                                     padding  = cellPadding

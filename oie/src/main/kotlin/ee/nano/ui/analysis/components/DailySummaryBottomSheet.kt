@@ -29,6 +29,7 @@ import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.ui.analysis.isExposed
 import ee.nano.ui.analysis.isOverlap
 import ee.nano.ui.common.LanguageSwitcher
+import ee.nano.ui.theme.subtleDivider
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -127,7 +128,7 @@ private fun DailySummaryContent(
             }
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        HorizontalDivider(color = MaterialTheme.colorScheme.subtleDivider)
 
         selectedEvidence?.let { evidence ->
             val isOverlap = evidence.isOverlap(dayData.date)
@@ -141,7 +142,7 @@ private fun DailySummaryContent(
                     measurement = dayData.oieMeasurements[evidence.indicator],
                     lang = lang
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.subtleDivider)
             }
         }
 
@@ -159,7 +160,7 @@ private fun DailySummaryContent(
                 },
                 labelProvider = { it }
             )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.subtleDivider)
         }
 
         SummarySection(

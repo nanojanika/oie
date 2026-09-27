@@ -54,6 +54,7 @@ import ee.nano.ui.analysis.components.MedicationComparisonOverview
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.oie.SeverityLegendRow
 import ee.nano.ui.oie.severityRangeLabel
+import ee.nano.ui.theme.subtleDivider
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -196,7 +197,7 @@ internal fun CorrelationResultCard(
 
                         DominantTriggerHeader(result)
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.subtleDivider)
 
                         SymptomOieValueSections(
                             markedDayOieValues = result.markedDayOieValues,
@@ -206,7 +207,7 @@ internal fun CorrelationResultCard(
                             allergySymptomOieValues = result.allergySymptomOieValues
                         )
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.subtleDivider)
 
                         ColorLegend()
 
@@ -221,7 +222,7 @@ internal fun CorrelationResultCard(
                                 Triple(info, it.totalCount, it.medicatedCount to it.nonMedicatedCount)
                             }.sortedByDescending { it.second }
 
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.subtleDivider)
                             FrequencySection(
                                 title = AppStrings.get("analysis.symptoms_and_wellbeing", lang),
                                 markedDayItem = markedDayItem,
@@ -229,7 +230,7 @@ internal fun CorrelationResultCard(
                             )
                         }
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.subtleDivider)
 
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -489,7 +490,7 @@ private fun FrequencySection(
             if (symptomItems.isNotEmpty()) {
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = 4.dp, horizontal = 16.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    color = MaterialTheme.colorScheme.subtleDivider,
                     thickness = 0.5.dp
                 )
             }

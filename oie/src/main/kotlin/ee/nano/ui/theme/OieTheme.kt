@@ -3,6 +3,7 @@ package ee.nano.ui.theme
 
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -32,6 +33,18 @@ val NeutralGreen20 = Color(0xFF2F3127)
 val NeutralGreen90 = Color(0xFFE4E3D8)
 val NeutralGreen95 = Color(0xFFF2F1E6)
 val NeutralGreen99 = Color(0xFFF9FAF2)
+
+val NeutralGreen97  = Color(0xFFF7F7ED)
+val NeutralGreen92  = Color(0xFFECEBE0)
+val NeutralGreen87  = Color(0xFFDAD9CE)
+val NeutralVariant80 = Color(0xFFC5C8B9)
+
+val Magenta10 = Color(0xFF4A0E2B)
+val Magenta40 = Color(0xFFAD1457)
+val Magenta90 = Color(0xFFF8BBD0)
+
+val Red10 = Color(0xFF410002)
+val Red90 = Color(0xFFFFDAD6)
 
 val MedicationBlue   = Color(0xFF42A5F5)
 val MedicationTeal   = Color(0xFF26A69A)
@@ -69,19 +82,19 @@ val SeverityVeryHigh = Color(0xFFC62828)
 val SymptomMarkColor = Color(0xFFE53935)
 
 val SymptomFeelingColors = listOf(
-    Color(0xFFF8BBD0),
+    Magenta90,
     Color(0xFFF48FB1),
     Color(0xFFD81B60),
-    Color(0xFFAD1457),
+    Magenta40,
     Color(0xFF880E4F)
 )
 
 fun symptomFeelingColor(feeling: Int): Color = SymptomFeelingColors[feeling.coerceIn(1, 5) - 1]
 
 fun symptomFeelingTextColor(feeling: Int): Color =
-    if (feeling.coerceIn(1, 5) <= 2) Color(0xFF4A0E2B) else Color.White
+    if (feeling.coerceIn(1, 5) <= 2) Magenta10 else Color.White
 
-private val LightColors = lightColorScheme(
+internal val LightColors = lightColorScheme(
     primary             = Green40,
     onPrimary           = Color.White,
     primaryContainer    = Green90,
@@ -90,16 +103,39 @@ private val LightColors = lightColorScheme(
     onSecondary         = Color.White,
     secondaryContainer  = Amber90,
     onSecondaryContainer = Amber10,
+    tertiary            = Magenta40,
+    onTertiary          = Color.White,
+    tertiaryContainer   = Magenta90,
+    onTertiaryContainer = Magenta10,
     error               = Color(0xFFBA1A1A),
     onError             = Color.White,
+    errorContainer      = Red90,
+    onErrorContainer    = Red10,
     background          = NeutralGreen99,
     onBackground        = NeutralGreen10,
     surface             = Color.White,
     onSurface           = NeutralGreen10,
     surfaceVariant      = NeutralGreen95,
     onSurfaceVariant    = Color(0xFF44483D),
-    outline             = Color(0xFF74796C)
+    surfaceTint         = Green40,
+    inverseSurface      = NeutralGreen20,
+    inverseOnSurface    = NeutralGreen95,
+    inversePrimary      = Green80,
+    outline             = Color(0xFF74796C),
+    outlineVariant      = NeutralVariant80,
+    surfaceBright       = Color.White,
+    surfaceDim          = NeutralGreen87,
+    surfaceContainerLowest  = Color.White,
+    surfaceContainerLow     = NeutralGreen97,
+    surfaceContainer        = NeutralGreen95,
+    surfaceContainerHigh    = NeutralGreen92,
+    surfaceContainerHighest = NeutralGreen90
 )
+
+const val SubtleDividerAlpha = 0.5f
+
+val ColorScheme.subtleDivider: Color
+    get() = outlineVariant.copy(alpha = SubtleDividerAlpha)
 
 private val DarkColors = darkColorScheme(
     primary             = Green80,
