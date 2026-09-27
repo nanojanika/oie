@@ -7,6 +7,7 @@ import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.PersonExportBlock
@@ -105,12 +106,14 @@ class AnalysisDataViewModel(
     private var externalDiaryEntries: List<DiaryEntry>  = emptyList()
     private var externalAllergensByDate: Map<String, List<AllergenEvent>> = emptyMap()
     private var externalSymptomIdsByDate: Map<String, List<Long>> = emptyMap()
+    private var externalDiarySymptomsByDate: Map<String, List<DiarySymptom>> = emptyMap()
 
     private var ownRemoteSymptomMarks:      List<SymptomMark>      = emptyList()
     private var ownRemoteMedicationEntries: List<MedicationEntry>  = emptyList()
     private var ownRemoteMedicationRecords: List<MedicationRecord> = emptyList()
     private var ownRemoteAllergensByDate: Map<String, List<AllergenEvent>> = emptyMap()
     private var ownRemoteSymptomIdsByDate: Map<String, List<Long>> = emptyMap()
+    private var ownRemoteDiarySymptomsByDate: Map<String, List<DiarySymptom>> = emptyMap()
 
     private var externalMedicationEntries: List<MedicationEntry>  = emptyList()
     private var externalMedicationRecords: List<MedicationRecord> = emptyList()
@@ -281,16 +284,19 @@ class AnalysisDataViewModel(
         marks: List<SymptomMark>,
         diaryEntries: List<DiaryEntry>,
         allergensByDate: Map<String, List<AllergenEvent>> = emptyMap(),
-        symptomIdsByDate: Map<String, List<Long>> = emptyMap()
+        symptomIdsByDate: Map<String, List<Long>> = emptyMap(),
+        diarySymptomsByDate: Map<String, List<DiarySymptom>> = emptyMap()
     ) {
         if (marks == externalSymptomMarks &&
             diaryEntries == externalDiaryEntries &&
             allergensByDate == externalAllergensByDate &&
-            symptomIdsByDate == externalSymptomIdsByDate) return
+            symptomIdsByDate == externalSymptomIdsByDate &&
+            diarySymptomsByDate == externalDiarySymptomsByDate) return
         externalSymptomMarks = marks
         externalDiaryEntries = diaryEntries
         externalAllergensByDate = allergensByDate
         externalSymptomIdsByDate = symptomIdsByDate
+        externalDiarySymptomsByDate = diarySymptomsByDate
         fetchData()
     }
 
@@ -309,18 +315,21 @@ class AnalysisDataViewModel(
         medicationEntries: List<MedicationEntry>,
         medicationRecords: List<MedicationRecord>,
         allergensByDate: Map<String, List<AllergenEvent>> = emptyMap(),
-        symptomIdsByDate: Map<String, List<Long>> = emptyMap()
+        symptomIdsByDate: Map<String, List<Long>> = emptyMap(),
+        diarySymptomsByDate: Map<String, List<DiarySymptom>> = emptyMap()
     ) {
         if (marks == ownRemoteSymptomMarks &&
             medicationEntries == ownRemoteMedicationEntries &&
             medicationRecords == ownRemoteMedicationRecords &&
             allergensByDate == ownRemoteAllergensByDate &&
-            symptomIdsByDate == ownRemoteSymptomIdsByDate) return
+            symptomIdsByDate == ownRemoteSymptomIdsByDate &&
+            diarySymptomsByDate == ownRemoteDiarySymptomsByDate) return
         ownRemoteSymptomMarks      = marks
         ownRemoteMedicationEntries = medicationEntries
         ownRemoteMedicationRecords = medicationRecords
         ownRemoteAllergensByDate = allergensByDate
         ownRemoteSymptomIdsByDate = symptomIdsByDate
+        ownRemoteDiarySymptomsByDate = diarySymptomsByDate
         fetchData()
     }
 
@@ -370,21 +379,6 @@ class AnalysisDataViewModel(
                 } catch (_: Exception) {
                     emptyList()
                 } else emptyList()
-                
-                val childDiaryEntries = externalDiaryEntries
-                    .filter { it.date in state.startDate..state.endDate }
-                
-                val diaryEntries = ownDiaryEntries + childDiaryEntries
-                
-                val specificIds = symptomIds.filter { it > 0 }
-                val severityByDate: Map<String, Int> = if (symptomIds.isEmpty()) {
-                    diaryEntries.groupBy { it.date }.mapValues { (_, entries) -> entries.maxOf { it.overallSeverity } }
-                } else if (specificIds.isNotEmpty()) {
-                    val entriesWithSymptoms = try {
-                        dao.getEntriesWithSymptomsInRange(specificIds, state.startDate, state.endDate, activeTargetUid)
-                    } catch (_: Exception) { emptyList() }
-                    entriesWithSymptoms.groupBy { it.date }.mapValues { (_, entries) -> entries.maxOf { it.overallSeverity } }
-                } else emptyMap()
 
                 val localAllergensByDate: Map<String, List<AllergenEvent>> = if (shouldLoadLocalData && (symptomIds.isEmpty() || -1L in symptomIds)) try {
                     val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
@@ -399,19 +393,27 @@ class AnalysisDataViewModel(
                     emptyMap()
                 } else emptyMap()
 
-                val localSymptomIdsByDate: Map<String, List<Long>> = if (shouldLoadLocalData) try {
-                    val diarySymptomsInRange = dao.getDiarySymptomsInRange(state.startDate, state.endDate, activeTargetUid)
-                    val entryIdToDate   = ownDiaryEntries.associate { it.id to it.date }
-                    diarySymptomsInRange
-                        .filter { symptomIds.isEmpty() || it.symptomId in symptomIds }
-                        .mapNotNull { ds ->
-                            val date   = entryIdToDate[ds.diaryEntryId] ?: return@mapNotNull null
-                            date to ds.symptomId
-                        }
+                val localDiarySymptomsByDate: Map<String, List<DiarySymptom>> = if (shouldLoadLocalData) try {
+                    val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
+                    dao.getDiarySymptomsInRange(state.startDate, state.endDate, activeTargetUid)
+                        .mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { date -> date to ds } }
                         .groupBy({ it.first }, { it.second })
                 } catch (_: Exception) {
                     emptyMap()
                 } else emptyMap()
+
+                val localSymptomIdsByDate: Map<String, List<Long>> = localDiarySymptomsByDate
+                    .mapValues { (_, ds) -> ds.filter { symptomIds.isEmpty() || it.symptomId in symptomIds }.map { it.symptomId } }
+                    .filterValues { it.isNotEmpty() }
+
+                val severityByDate: Map<String, Int> = symptomFeelingByDate(
+                    listOf(
+                        localDiarySymptomsByDate,
+                        externalDiarySymptomsByDate.filterKeys { it in state.startDate..state.endDate },
+                        ownRemoteDiarySymptomsByDate.filterKeys { it in state.startDate..state.endDate }
+                    ),
+                    symptomIds
+                )
 
                 val allergensByDate = mergeAllergensByDate(
                     localAllergensByDate,
@@ -514,7 +516,7 @@ class AnalysisDataViewModel(
             measurements = state.measurements,
             selectedIndicatorIds = state.selectedIndicatorIds,
             symptomMarkedDates = state.symptomMarkedDates,
-            symptomSeverityByDate = state.symptomSeverityByDate,
+            symptomSeverityByDate = emptyMap(),
             medicationPeriods = state.medicationPeriods,
             enesetunneMarkedDates = state.symptomMarkedDates,
             symptomsByDate = emptyMap(),
@@ -876,6 +878,17 @@ private fun mergeAllergensByDate(
         .flatMap { it.entries }
         .groupBy({ it.key }, { it.value })
         .mapValues { (_, lists) -> lists.flatten() }
+
+internal fun symptomFeelingByDate(
+    sources: List<Map<String, List<DiarySymptom>>>,
+    monitoredIds: Set<Long>
+): Map<String, Int> =
+    sources
+        .flatMap { it.entries }
+        .flatMap { (date, symptoms) -> symptoms.map { date to it } }
+        .filter { (_, s) -> (monitoredIds.isEmpty() || s.symptomId in monitoredIds) && s.severity in 1..5 }
+        .groupBy({ it.first }, { it.second.severity })
+        .mapValues { (_, feelings) -> feelings.max() }
 
 private fun mergeSymptomIdsByDate(
     vararg sources: Map<String, List<Long>>
