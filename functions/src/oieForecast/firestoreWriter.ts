@@ -2,7 +2,11 @@ import type { Firestore } from "firebase-admin/firestore";
 import type { ForecastImportWriter, OieForecastSnapshotDocument } from "./forecastTypes.ts";
 
 export class FirestoreForecastWriter implements ForecastImportWriter {
-  constructor(private readonly firestore: Firestore) {}
+  private readonly firestore: Firestore;
+
+  constructor(firestore: Firestore) {
+    this.firestore = firestore;
+  }
 
   async readLatestSnapshot(locationId: string): Promise<OieForecastSnapshotDocument | null> {
     const snapshot = await this.firestore
