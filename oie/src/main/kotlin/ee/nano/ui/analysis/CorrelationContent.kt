@@ -118,6 +118,8 @@ fun CorrelationContent(
                     selectedEvidence = selectedEvidence,
                     onTimelineRetry = { timelineViewModel?.retry() },
                     onTimelineDayClick = { timelineViewModel?.selectDay(it) },
+                    onSelectEvidence = { indicator, cohort -> timelineViewModel?.selectEvidence(indicator, cohort) },
+                    onClearEvidence = { timelineViewModel?.clearEvidenceSelection() },
                     unavailableStations = state.unavailableStations,
                     excludedRecordCount = state.excludedRecordCount
                 )
@@ -129,7 +131,9 @@ fun CorrelationContent(
                     selectedEvidence = selectedEvidence,
                     onOpenDiary = onOpenDiary,
                     onTimelineRetry = { timelineViewModel?.retry() },
-                    onTimelineDayClick = { timelineViewModel?.selectDay(it) }
+                    onTimelineDayClick = { timelineViewModel?.selectDay(it) },
+                    onSelectEvidence = { indicator, cohort -> timelineViewModel?.selectEvidence(indicator, cohort) },
+                    onClearEvidence = { timelineViewModel?.clearEvidenceSelection() }
                 )
             }
         }
@@ -154,6 +158,8 @@ internal fun CorrelationResultCard(
     selectedEvidence: SelectedComparisonEvidence?,
     onTimelineRetry: () -> Unit,
     onTimelineDayClick: (DailyEffectiveness) -> Unit,
+    onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit = { _, _ -> },
+    onClearEvidence: () -> Unit = {},
     unavailableStations: Set<OieStation> = emptySet(),
     excludedRecordCount: Int = 0
 ) {
@@ -254,7 +260,13 @@ internal fun CorrelationResultCard(
         }
 
         item(key = "medication-comparison") {
-            MedicationComparisonSection(timelineState, onTimelineRetry)
+            MedicationComparisonSection(
+                timelineState = timelineState,
+                onTimelineRetry = onTimelineRetry,
+                selectedEvidence = selectedEvidence,
+                onSelectEvidence = onSelectEvidence,
+                onClearEvidence = onClearEvidence
+            )
         }
 
         item(key = "recorded-patterns-timeline") {
@@ -291,7 +303,9 @@ internal fun CorrelationEmptyContent(
     selectedEvidence: SelectedComparisonEvidence?,
     onOpenDiary: () -> Unit,
     onTimelineRetry: () -> Unit,
-    onTimelineDayClick: (DailyEffectiveness) -> Unit
+    onTimelineDayClick: (DailyEffectiveness) -> Unit,
+    onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit = { _, _ -> },
+    onClearEvidence: () -> Unit = {}
 ) {
     val successfulTimeline = (timelineState as? EffectivenessTimelineUiState.Success)
         ?.analysis?.timeline
@@ -314,7 +328,13 @@ internal fun CorrelationEmptyContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(key = "medication-comparison") {
-            MedicationComparisonSection(timelineState, onTimelineRetry)
+            MedicationComparisonSection(
+                timelineState = timelineState,
+                onTimelineRetry = onTimelineRetry,
+                selectedEvidence = selectedEvidence,
+                onSelectEvidence = onSelectEvidence,
+                onClearEvidence = onClearEvidence
+            )
         }
         item(key = "recorded-patterns-timeline") {
             RecordedPatternsTimelineSection(
@@ -330,7 +350,10 @@ internal fun CorrelationEmptyContent(
 @Composable
 private fun MedicationComparisonSection(
     timelineState: EffectivenessTimelineUiState,
-    onTimelineRetry: () -> Unit
+    onTimelineRetry: () -> Unit,
+    selectedEvidence: SelectedComparisonEvidence?,
+    onSelectEvidence: (OieIndicator, MedicationCohort) -> Unit,
+    onClearEvidence: () -> Unit
 ) {
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         MedicationComparisonOverview(
@@ -338,7 +361,10 @@ private fun MedicationComparisonSection(
             onRetry = onTimelineRetry,
             modifier = Modifier
                 .widthIn(max = 600.dp)
-                .fillMaxWidth()
+                .fillMaxWidth(),
+            selectedEvidence = selectedEvidence,
+            onSelectEvidence = onSelectEvidence,
+            onClearSelection = onClearEvidence
         )
     }
 }

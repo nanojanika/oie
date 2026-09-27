@@ -39,7 +39,8 @@ fun MedicationListSection(
     onAdd:           () -> Unit,
     takenToday:      Set<Long>               = emptySet(),
     onMarkTaken:     ((Long) -> Unit)?       = null,
-    onUnmarkTaken:   ((Long) -> Unit)?       = null
+    onUnmarkTaken:   ((Long) -> Unit)?       = null,
+    onManageTakenLogs: (() -> Unit)?         = null
 ) {
     val lang = LocalAppLanguage.current
     val medMap = medications.associateBy { it.id }
@@ -90,19 +91,26 @@ fun MedicationListSection(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
+        FlowRow(
             modifier              = Modifier.fillMaxWidth(),
-            verticalAlignment     = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text       = AppStrings.get("med.title", lang),
                 style      = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
+                color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
+                modifier   = Modifier.align(Alignment.CenterVertically)
             )
-            TextButton(onClick = onAdd) {
-                Text(AppStrings.get("med.add_course", lang), style = MaterialTheme.typography.labelMedium)
+            FlowRow(modifier = Modifier.align(Alignment.CenterVertically)) {
+                if (onManageTakenLogs != null && sorted.isNotEmpty()) {
+                    TextButton(onClick = onManageTakenLogs) {
+                        Text(AppStrings.get("med.manage_doses", lang), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                TextButton(onClick = onAdd) {
+                    Text(AppStrings.get("med.add_course", lang), style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
 

@@ -281,7 +281,9 @@ fun CalendarSectionView(
                                                     onAdd          = { actions.onAddMedicationEntry() },
                                                     takenToday     = state.mergedTakenIds,
                                                     onMarkTaken    = { actions.onMarkMedicationTaken(it) },
-                                                    onUnmarkTaken  = { actions.onUnmarkMedicationTaken(it) }
+                                                    onUnmarkTaken  = { actions.onUnmarkMedicationTaken(it) },
+                                                    onManageTakenLogs = if (state.isInactive) null
+                                                                        else actions.onManageTakenLogsTap
                                                 )
                                                 MedicationCatalogSection(
                                                     medications = state.mergedMedications,
@@ -295,7 +297,7 @@ fun CalendarSectionView(
                                     }
                                 }
 
-                                if (state.showManageTakenLogs) {
+                                if (state.showManageTakenLogs && !state.isInactive) {
                                     MedicationTakenLogManagementOverlay(
                                         entries                      = state.mergedEntries,
                                         medications                  = state.mergedMedications,
