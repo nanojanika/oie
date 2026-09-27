@@ -12,9 +12,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.ui.common.MonthNavigationHeader
+import ee.nano.ui.common.oieLevelLabel
 import ee.nano.ui.theme.*
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -77,17 +79,20 @@ fun CalendarGrid(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CalendarLegend() {
     val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
+        FlowRow(
             modifier              = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement   = Arrangement.spacedBy(4.dp)
         ) {
             EmojiLegendItem(symbol = "📝", label = AppStrings.get("calendar.legend.diary_entry", lang))
-            LegendItem(color = SeverityLow,      label = AppStrings.get("calendar.legend.oie_low", lang))
-            LegendItem(color = SeverityHigh,     label = AppStrings.get("calendar.legend.oie_high", lang))
+            OieSeverity.entries.forEach { severity ->
+                oieLevelLabel(severity, lang)?.let { label -> LegendItem(color = severity.color, label = label) }
+            }
         }
         Row(
             modifier              = Modifier.fillMaxWidth(),

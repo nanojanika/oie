@@ -61,6 +61,7 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -460,6 +461,33 @@ class DiaryOverlayInteractionTest {
 
         assertTrue(labelBounds.right <= oieBounds.left)
         assertTrue(oieBounds.right <= rootBounds.right)
+    }
+
+    @Test
+    fun calendarLegendShowsAllThreeOieLevelsAndWrapsAtLargeText() {
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalAppLanguage provides AppLanguage.ET,
+                LocalDensity provides Density(density = 1f, fontScale = 2f)
+            ) {
+                MaterialTheme {
+                    Box(Modifier.width(240.dp).testTag("calendar-legend-root")) {
+                        CalendarLegend()
+                    }
+                }
+            }
+        }
+
+        val rootBounds = composeRule.onNodeWithTag("calendar-legend-root").fetchSemanticsNode().boundsInRoot
+        val labelBounds = listOf("oie_low", "oie_mod", "oie_high").map { key ->
+            val label = AppStrings.get("calendar.legend.$key", AppLanguage.ET)
+            val bounds = composeRule.onNodeWithText(label).assertIsDisplayed()
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue("$label overflows the legend", bounds.right <= rootBounds.right)
+            assertTrue("$label is squeezed", bounds.width > 0f)
+            bounds
+        }
+        assertTrue(labelBounds.map { it.top }.distinct().size > 1)
     }
 
     @Test
