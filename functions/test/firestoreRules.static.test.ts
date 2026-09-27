@@ -7,11 +7,17 @@ import { fileURLToPath } from "node:url";
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const rules = readFileSync(resolve(repoRoot, "firestore.rules"), "utf8");
 
-test("forecast cache rules allow public reads and deny all client writes", () => {
+test("forecast cache rules deny all client reads and writes", () => {
   const forecastBlock = blockFor("match /oieForecasts/{locationId}");
 
-  assert.match(forecastBlock, /allow read,\s*list:\s*if true;/);
-  assert.match(forecastBlock, /allow write:\s*if false;/);
+  assert.match(forecastBlock, /allow read,\s*write:\s*if false;/);
+  assert.equal(forecastBlock.match(/\ballow\b/g)?.length, 1, "the forecast block has exactly one allow");
+});
+
+test("no rule allows access unconditionally", () => {
+  assert.doesNotMatch(rules, /\bif\s+true\b/);
+  assert.doesNotMatch(rules, /\|\|\s*true\b/);
+  assert.doesNotMatch(rules, /\ballow\s+[a-z,\s]+;/);
 });
 
 test("forecast rules keep existing private owner and linked-parent semantics", () => {
@@ -58,6 +64,14 @@ test("linkedChildren entries cannot be deleted by arbitrary signed-in users", ()
   for (const [, condition] of linkedChildrenBlock.matchAll(/allow (?:delete|update):([^;]*);/g)) {
     assert.match(condition, /request\.auth\.uid == childUid|isLinkedParent\(childUid\)/);
   }
+});
+
+test("a child without an isInactive flag counts as active, a missing profile does not", () => {
+  const body = blockFor("function isChildActive(childUid)");
+
+  assert.match(body, /return exists\(profile\) && /);
+  assert.match(body, /\.data\.get\('isInactive', false\) == false;/);
+  assert.doesNotMatch(body, /\.data\.isInactive/);
 });
 
 test("rules end with deny-all fallback", () => {

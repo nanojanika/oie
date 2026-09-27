@@ -29,8 +29,16 @@ require_text() {
 }
 
 require_text 'match /oieForecasts/{locationId}' 'forecast snapshot rule block'
-require_text 'allow read, list: if true;' 'public forecast read rule'
-require_text 'allow write: if false;' 'denied forecast write rule'
+if grep -Eq '(if|\|\|)[[:space:]]+true([^[:alnum:]_]|$)|allow[[:space:]]+[a-z, ]+;' "$rules_file"; then
+  echo "Forbidden: a rule that allows access unconditionally" >&2
+  exit 1
+fi
+forecast_block="$(sed -n '/match \/oieForecasts\/{locationId}/,/^    }/p' "$rules_file")"
+if [ "$(printf '%s\n' "$forecast_block" | grep -c 'allow')" -ne 1 ] \
+  || ! printf '%s\n' "$forecast_block" | grep -Eq 'allow[[:space:]]+read,[[:space:]]*write:[[:space:]]*if[[:space:]]+false;'; then
+  echo "Missing: the forecast cache must deny all client access and allow nothing else" >&2
+  exit 1
+fi
 
 require_text 'match /pairingCodes/{code}' 'pairing code rules'
 require_text 'match /users/{uid}/{document=**}' 'owner user data rules'

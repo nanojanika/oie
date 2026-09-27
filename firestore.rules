@@ -30,7 +30,8 @@ service cloud.firestore {
     }
 
     function isChildActive(childUid) {
-      return get(/databases/$(database)/documents/users/$(childUid)/profile/data).data.isInactive != true;
+      let profile = /databases/$(database)/documents/users/$(childUid)/profile/data;
+      return exists(profile) && get(profile).data.get('isInactive', false) == false;
     }
 
     match /pairingCodes/{code} {
@@ -120,8 +121,7 @@ service cloud.firestore {
     }
 
     match /oieForecasts/{locationId} {
-      allow read, list: if true;
-      allow write: if false;
+      allow read, write: if false;
     }
 
     match /{document=**} {
