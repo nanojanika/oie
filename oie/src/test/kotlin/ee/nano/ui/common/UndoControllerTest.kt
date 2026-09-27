@@ -1,13 +1,16 @@
 package ee.nano.ui.common
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -15,7 +18,7 @@ class UndoControllerTest {
 
     @Test
     fun `request makes a request pending with its message and label`() = runTest {
-        val controller = UndoController()
+        val controller = UndoController(backgroundScope)
 
         controller.request("Asukoht muudetud: Tartu", "Võta tagasi") { }
 
@@ -27,12 +30,12 @@ class UndoControllerTest {
 
     @Test
     fun `there is nothing pending before the first request`() = runTest {
-        assertNull(UndoController().pending.value)
+        assertNull(UndoController(backgroundScope).pending.value)
     }
 
     @Test
     fun `a second request replaces the first without undoing it`() = runTest {
-        val controller = UndoController()
+        val controller = UndoController(backgroundScope)
         var firstUndone = false
 
         controller.request("first", "Undo") { firstUndone = true }
@@ -47,7 +50,7 @@ class UndoControllerTest {
 
     @Test
     fun `each request gets a distinct increasing id`() = runTest {
-        val controller = UndoController()
+        val controller = UndoController(backgroundScope)
 
         controller.request("a", "Undo") { }
         val first = controller.pending.value!!.id
@@ -59,7 +62,7 @@ class UndoControllerTest {
 
     @Test
     fun `undo invokes the restore once and clears the pending request`() = runTest {
-        val controller = UndoController()
+        val controller = UndoController(backgroundScope)
         var undoCount = 0
 
         controller.request("first", "Undo") { undoCount++ }
@@ -71,7 +74,7 @@ class UndoControllerTest {
 
     @Test
     fun `undo with nothing pending does nothing`() = runTest {
-        val controller = UndoController()
+        val controller = UndoController(backgroundScope)
 
         controller.undo()
 
@@ -80,7 +83,7 @@ class UndoControllerTest {
 
     @Test
     fun `dismissing the current request clears it without undoing`() = runTest {
-        val controller = UndoController()
+        val controller = UndoController(backgroundScope)
         var undone = false
 
         controller.request("first", "Undo") { undone = true }
@@ -92,7 +95,7 @@ class UndoControllerTest {
 
     @Test
     fun `a stale dismiss leaves a newer pending request alone`() = runTest {
-        val controller = UndoController()
+        val controller = UndoController(backgroundScope)
 
         controller.request("first", "Undo") { }
         val staleId = controller.pending.value!!.id
@@ -105,7 +108,7 @@ class UndoControllerTest {
 
     @Test
     fun `undo is not repeatable`() = runTest {
-        val controller = UndoController()
+        val controller = UndoController(backgroundScope)
         var undoCount = 0
 
         controller.request("first", "Undo") { undoCount++ }
@@ -116,8 +119,8 @@ class UndoControllerTest {
     }
 
     @Test
-    fun `a restore whose context has changed is dropped rather than applied`() = runBlocking {
-        val controller = UndoController()
+    fun `a restore whose context has changed is dropped rather than applied`() = runTest {
+        val controller = UndoController(backgroundScope)
         var activePerson: String? = null
         var restored = false
 
@@ -136,8 +139,8 @@ class UndoControllerTest {
     }
 
     @Test
-    fun `a restore whose context is unchanged is applied`() = runBlocking {
-        val controller = UndoController()
+    fun `a restore whose context is unchanged is applied`() = runTest {
+        val controller = UndoController(backgroundScope)
         val activePerson: String? = "child-1"
         var restored = false
 
@@ -152,5 +155,84 @@ class UndoControllerTest {
 
         assertTrue(restored)
         assertNull(controller.pending.value)
+    }
+
+    @Test
+    fun `an offer times out on its own and the change stands`() = runTest {
+        val controller = UndoController(backgroundScope)
+        var undone = false
+
+        controller.request("first", "Undo") { undone = true }
+        advanceTimeBy(UNDO_TIMEOUT_MS - 1)
+        runCurrent()
+        assertNotNull("Still up just before the timeout.", controller.pending.value)
+
+        advanceTimeBy(2)
+        runCurrent()
+        assertNull(controller.pending.value)
+        assertFalse(undone)
+    }
+
+    @Test
+    fun `a replacing request restarts the timeout`() = runTest {
+        val controller = UndoController(backgroundScope)
+
+        controller.request("first", "Undo") { }
+        advanceTimeBy(3_000)
+        runCurrent()
+        controller.request("second", "Undo") { }
+        advanceTimeBy(3_000)
+        runCurrent()
+        assertEquals("second", controller.pending.value?.message)
+
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertNull(controller.pending.value)
+    }
+
+    @Test
+    fun `an offer raised after an undo gets its full timeout`() = runTest {
+        val controller = UndoController(backgroundScope)
+
+        controller.request("first", "Undo") { }
+        advanceTimeBy(3_000)
+        runCurrent()
+        controller.undo()
+        controller.request("second", "Undo") { }
+        advanceTimeBy(3_999)
+        runCurrent()
+        assertEquals("second", controller.pending.value?.message)
+
+        advanceTimeBy(2)
+        runCurrent()
+        assertNull(controller.pending.value)
+    }
+
+    @Test
+    fun `replace undo and dismiss leave no stale timer running`() = runTest {
+        val controller = UndoController(backgroundScope)
+        fun runningTimers() = backgroundScope.coroutineContext[Job]!!.children.count { it.isActive }
+
+        controller.request("first", "Undo") { }
+        controller.request("second", "Undo") { }
+        assertEquals(1, runningTimers())
+
+        controller.undo()
+        assertEquals(0, runningTimers())
+
+        controller.request("third", "Undo") { }
+        controller.dismiss(controller.pending.value!!.id)
+        assertEquals(0, runningTimers())
+    }
+
+    @Test
+    fun `a controller on a cancelled scope still takes requests`() = runTest {
+        val controller = UndoController(CoroutineScope(Job().apply { cancel() }))
+
+        controller.request("first", "Undo") { }
+        advanceTimeBy(UNDO_TIMEOUT_MS + 1)
+        runCurrent()
+
+        assertEquals("first", controller.pending.value?.message)
     }
 }

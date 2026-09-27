@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -56,6 +57,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -64,6 +66,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,6 +110,9 @@ fun DiaryEntrySheet(
     var editingQuickMark by remember { mutableStateOf<QuickMark?>(null) }
 
     var saving          by remember { mutableStateOf(false) }
+
+    var confirmingEntryDeleteId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var confirmingQuickMarkId   by rememberSaveable { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(initialData.quickMarks) {
         quickMarks = initialData.quickMarks
@@ -277,10 +283,7 @@ fun DiaryEntrySheet(
 
                     QuickMarksSection(
                         marks          = quickMarks,
-                        onDelete       = { mark ->
-                            onQuickMarkDeleted(mark.id)
-                            quickMarks = quickMarks.filter { it.id != mark.id }
-                        },
+                        onDelete       = { mark -> confirmingQuickMarkId = mark.id },
                         onAddRequested = { showMarkPicker = true },
                         onEditRequested = { mark -> editingQuickMark = mark }
                     )
@@ -314,7 +317,8 @@ fun DiaryEntrySheet(
                     ) {
                         if (initialData.existingEntry != null) {
                             OutlinedButton(
-                                onClick = { onDelete(initialData.existingEntry.id) },
+                                enabled = !saving,
+                                onClick = { confirmingEntryDeleteId = initialData.existingEntry.id },
                                 colors  = ButtonDefaults.outlinedButtonColors(
                                     contentColor = MaterialTheme.colorScheme.error
                                 )
@@ -351,6 +355,67 @@ fun DiaryEntrySheet(
             }
         }
     }
+
+    val entryToDelete = initialData.existingEntry?.takeIf { it.id == confirmingEntryDeleteId }
+    if (entryToDelete != null) {
+        DeleteConfirmDialog(
+            title        = AppStrings.get("calendar.delete_confirm", lang),
+            body         = AppStrings.get("calendar.delete_confirm_body", lang),
+            confirmLabel = AppStrings.get("calendar.delete", lang),
+            cancelLabel  = AppStrings.get("calendar.cancel", lang),
+            onConfirm    = {
+                if (confirmingEntryDeleteId == entryToDelete.id && !saving) {
+                    confirmingEntryDeleteId = null
+                    onDelete(entryToDelete.id)
+                }
+            },
+            onDismiss    = { confirmingEntryDeleteId = null }
+        )
+    }
+
+    val quickMarkToDelete = confirmingQuickMarkId?.let { id -> quickMarks.find { it.id == id } }
+    if (quickMarkToDelete != null) {
+        DeleteConfirmDialog(
+            title        = AppStrings.get("entry.quick_mark_delete_title", lang),
+            body         = AppStrings.get("entry.quick_mark_delete_body", lang)
+                .replace("{mark}", "${quickMarkToDelete.icon} ${quickMarkToDelete.timeSlot.label(lang)}"),
+            confirmLabel = AppStrings.get("action.delete", lang),
+            cancelLabel  = AppStrings.get("action.cancel", lang),
+            onConfirm    = {
+                if (confirmingQuickMarkId == quickMarkToDelete.id) {
+                    confirmingQuickMarkId = null
+                    onQuickMarkDeleted(quickMarkToDelete.id)
+                    quickMarks = quickMarks.filter { it.id != quickMarkToDelete.id }
+                }
+            },
+            onDismiss    = { confirmingQuickMarkId = null }
+        )
+    }
+}
+
+@Composable
+private fun DeleteConfirmDialog(
+    title:        String,
+    body:         String,
+    confirmLabel: String,
+    cancelLabel:  String,
+    onConfirm:    () -> Unit,
+    onDismiss:    () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title            = { Text(title) },
+        text             = { Text(body) },
+        confirmButton    = {
+            Button(
+                onClick = onConfirm,
+                colors  = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+            ) { Text(confirmLabel) }
+        },
+        dismissButton    = {
+            TextButton(onClick = onDismiss) { Text(cancelLabel) }
+        }
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

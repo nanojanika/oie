@@ -28,6 +28,7 @@ import io.mockk.unmockkObject
 import io.mockk.slot
 import io.mockk.verify
 import ee.nano.ui.common.UndoController
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -696,7 +697,7 @@ class CalendarViewModelTest {
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
-        val controller = UndoController()
+        val controller = UndoController(CoroutineScope(testDispatcher))
         var persisted: QuickMark? = null
         val onUpdated: (QuickMark) -> Unit = { mark ->
             persisted = mark

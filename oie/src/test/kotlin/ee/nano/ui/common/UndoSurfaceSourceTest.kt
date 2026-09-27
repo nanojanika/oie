@@ -44,7 +44,8 @@ class UndoSurfaceSourceTest {
             .filter { it.isFile && it.extension == "kt" }
             .filterNot { it.name == "UndoController.kt" }
 
-        val constructing = mainSources.filter { it.readText().contains("UndoController()") }.toList()
+        val construction = Regex("""(?<![A-Za-z])UndoController\(""")
+        val constructing = mainSources.filter { construction.containsMatchIn(it.readText()) }.toList()
 
         assertEquals(
             "Expected only AppShell.kt to construct an UndoController, found: " +
@@ -82,6 +83,37 @@ class UndoSurfaceSourceTest {
         assertTrue(
             "The long press needs an accessibility label.",
             source.contains("onLongClickLabel")
+        )
+    }
+
+    @Test
+    fun `undo bar hosts are timer free`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/ui/common/UndoBar.kt").readText()
+
+        assertFalse("UndoBar must not delay: the controller times offers out.", source.contains("delay("))
+        assertFalse("UndoBar must not dismiss: the controller times offers out.", source.contains(".dismiss("))
+    }
+
+    @Test
+    fun `destructive deletes ask for confirmation`() {
+        val sheet = sourceFile("src/main/kotlin/ee/nano/ui/diary/DiaryEntrySheet.kt").readText()
+        assertTrue(sheet.contains("\"calendar.delete_confirm\""))
+        assertTrue(sheet.contains("\"calendar.delete_confirm_body\""))
+        assertTrue(sheet.contains("\"entry.quick_mark_delete_title\""))
+        assertTrue(
+            "The entry Kustuta must open the confirmation, not delete.",
+            Regex("""onClick\s*=\s*\{\s*confirmingEntryDeleteId = initialData.existingEntry.id\s*\}""").containsMatchIn(sheet)
+        )
+        assertTrue(
+            "The quick-mark cross must open the confirmation, not delete.",
+            Regex("""onDelete\s*=\s*\{\s*mark -> confirmingQuickMarkId = mark.id\s*\}""").containsMatchIn(sheet)
+        )
+
+        val settings = sourceFile("src/main/kotlin/ee/nano/ui/settings/SettingsSectionContent.kt").readText()
+        assertTrue(settings.contains("\"settings.delete_managed_title\""))
+        assertTrue(
+            "The managed-person delete must open the confirmation, not delete.",
+            Regex("""onDelete\s*=\s*\{\s*dependentToDeleteId = dep.id\s*\}""").containsMatchIn(settings)
         )
     }
 
