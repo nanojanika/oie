@@ -37,7 +37,7 @@ fun calendarDayDescription(
     return parts.joinToString(", ")
 }
 
-private fun oieLevelLabel(severity: OieSeverity, lang: AppLanguage): String? = when (severity) {
+internal fun oieLevelLabel(severity: OieSeverity, lang: AppLanguage): String? = when (severity) {
     OieSeverity.NONE     -> null
     OieSeverity.LOW      -> AppStrings.get("calendar.legend.oie_low", lang)
     OieSeverity.MODERATE -> AppStrings.get("calendar.legend.oie_mod", lang)
