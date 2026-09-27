@@ -2,19 +2,24 @@
   "name": "oie-functions",
   "private": true,
   "type": "module",
+  "main": "lib/index.js",
   "engines": {
     "node": "22"
   },
   "scripts": {
+    "prebuild": "node -e \"require('fs').rmSync('lib', { recursive: true, force: true })\"",
+    "build": "tsc -p tsconfig.build.json",
+    "gcp-build": "",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "import:manual": "npx tsx src/manualRun.ts"
+    "import:manual": "tsx src/manualRun.ts"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
     "firebase-functions": "^6.0.0"
   },
   "devDependencies": {
+    "tsx": "^4.23.15",
     "typescript": "^5.7.0"
   }
 }
