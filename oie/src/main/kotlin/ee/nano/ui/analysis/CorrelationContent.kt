@@ -51,6 +51,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.analysis.components.DailySummaryBottomSheet
 import ee.nano.ui.analysis.components.EffectivenessTimeline
 import ee.nano.ui.analysis.components.MedicationComparisonOverview
+import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.oie.SeverityLegendRow
 import ee.nano.ui.oie.severityRangeLabel
 import ee.nano.util.AppLanguage
@@ -210,7 +211,7 @@ internal fun CorrelationResultCard(
 
                         if (result.symptomFrequency.isNotEmpty() || result.markedDayCount > 0) {
                             val markedDayItem = if (result.markedDayCount > 0) {
-                                val wbInfo = ("❌" to AppStrings.get("oie.marked_day_default", lang))
+                                val wbInfo = (MARKED_DAY_ICON to AppStrings.get("oie.marked_day_default", lang))
                                 Triple(wbInfo, result.markedDayCount, result.markedDayMedicatedCount to result.markedDayNonMedicatedCount)
                             } else null
 

@@ -15,13 +15,15 @@ import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
+const val MARKED_DAY_ICON = "❌"
+
 @Composable
 fun SymptomMarkX(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = MaterialTheme.typography.titleMedium.fontSize
 ) {
     Text(
-        text       = "❌",
+        text       = MARKED_DAY_ICON,
         style      = MaterialTheme.typography.titleMedium,
         color      = SymptomMarkColor,
         fontWeight = FontWeight.ExtraBold,

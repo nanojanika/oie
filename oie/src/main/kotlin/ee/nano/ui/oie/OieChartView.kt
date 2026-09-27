@@ -5,6 +5,7 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieDataPoint
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.diary.medicationCategoryColor
 
 import androidx.compose.foundation.Canvas
@@ -58,6 +59,29 @@ fun OieSparkline(
             textAlign = android.graphics.Paint.Align.CENTER
             isAntiAlias = true
         }
+        val markPaint = android.graphics.Paint().apply {
+            textSize = 10.dp.toPx()
+            textAlign = android.graphics.Paint.Align.CENTER
+            isAntiAlias = true
+        }
+        val markHalfWidth = markPaint.measureText(MARKED_DAY_ICON) / 2f
+
+        fun drawDayIcons(x: Float, isMarked: Boolean, symptoms: List<String>, maxSymptoms: Int) {
+            val canvas = drawContext.canvas.nativeCanvas
+            var slot = 0
+            if (isMarked) {
+                canvas.drawText(MARKED_DAY_ICON, x.coerceIn(markHalfWidth, (w - markHalfWidth).coerceAtLeast(markHalfWidth)), 10.dp.toPx(), markPaint)
+                slot++
+            }
+            symptoms
+                .map { s -> s.takeWhile { !it.isLetterOrDigit() && !it.isWhitespace() }.trim() }
+                .filter { it.isNotEmpty() && it != MARKED_DAY_ICON }
+                .take(minOf(maxSymptoms, 2 - slot))
+                .forEach { icon ->
+                    canvas.drawText(icon, x, (10 + slot * 12).dp.toPx(), symptomPaint)
+                    slot++
+                }
+        }
 
         if (medicationPeriods.isNotEmpty() && count >= 2) {
             val bandH        = 4.dp.toPx()
@@ -96,34 +120,7 @@ fun OieSparkline(
                         pathEffect  = dashEffect
                     )
 
-                    symptoms.take(2).forEachIndexed { idx, s ->
-                        val icon = s.takeWhile { !it.isLetterOrDigit() && !it.isWhitespace() }.trim()
-                        if (icon.isNotEmpty()) {
-                            drawContext.canvas.nativeCanvas.drawText(
-                                icon,
-                                x,
-                                (10 + idx * 12).dp.toPx(),
-                                symptomPaint
-                            )
-                        }
-                    }
-
-                    if (isMarked) {
-                        val xSize = 4.dp.toPx()
-                        val yTop  = 2.dp.toPx()
-                        drawLine(
-                            color       = SymptomOverlayColor,
-                            start       = Offset(x - xSize, yTop),
-                            end         = Offset(x + xSize, yTop + xSize * 2),
-                            strokeWidth = 2.dp.toPx()
-                        )
-                        drawLine(
-                            color       = SymptomOverlayColor,
-                            start       = Offset(x + xSize, yTop),
-                            end         = Offset(x - xSize, yTop + xSize * 2),
-                            strokeWidth = 2.dp.toPx()
-                        )
-                    }
+                    drawDayIcons(x, isMarked, symptoms, maxSymptoms = 2)
                 }
             }
         }
@@ -156,12 +153,7 @@ fun OieSparkline(
                             pathEffect  = dashEffect
                         )
                         
-                        symptoms.take(1).forEach { s ->
-                            val icon = s.takeWhile { !it.isLetterOrDigit() && !it.isWhitespace() }.trim()
-                            if (icon.isNotEmpty()) {
-                                drawContext.canvas.nativeCanvas.drawText(icon, x, 10.dp.toPx(), symptomPaint)
-                            }
-                        }
+                        drawDayIcons(x, isMarked, symptoms, maxSymptoms = 1)
                     }
                 }
             }

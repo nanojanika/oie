@@ -6,6 +6,7 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationGrey
@@ -311,7 +312,7 @@ internal fun SymptomXBadge() {
         color = SymptomMarkColor.copy(alpha = 0.12f)
     ) {
         Text(
-            text     = "✕",
+            text     = MARKED_DAY_ICON,
             style    = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.ExtraBold,
             color    = SymptomMarkColor,

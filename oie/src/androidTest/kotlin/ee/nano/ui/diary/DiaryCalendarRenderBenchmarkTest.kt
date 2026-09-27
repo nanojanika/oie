@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.theme.SymptomMarkColor
 import java.util.Locale.ROOT
 import org.junit.Assert.assertTrue
@@ -124,7 +125,7 @@ class DiaryCalendarRenderBenchmarkTest {
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = if (marked) "✕" else day.dayNum.toString(),
+                        text = if (marked) MARKED_DAY_ICON else day.dayNum.toString(),
                         fontSize = if (marked) 14.sp else MaterialTheme.typography.bodySmall.fontSize,
                         color = if (marked) SymptomMarkColor else MaterialTheme.colorScheme.onSurface
                     )

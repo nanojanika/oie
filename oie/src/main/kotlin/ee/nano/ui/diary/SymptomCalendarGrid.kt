@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.MonthNavigationHeader
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
@@ -151,7 +152,7 @@ fun SymptomDayCell(
             ) {
                 if (isMarked) {
                     Text(
-                        text     = "✕",
+                        text     = MARKED_DAY_ICON,
                         color    = SymptomMarkColor,
                         fontSize = if (isLandscape) SymptomCalendarDefaults.X_MARK_SIZE_LANDSCAPE else SymptomCalendarDefaults.X_MARK_SIZE_PORTRAIT,
                         lineHeight = if (isLandscape) SymptomCalendarDefaults.X_MARK_SIZE_LANDSCAPE else SymptomCalendarDefaults.X_MARK_SIZE_PORTRAIT,
@@ -194,7 +195,7 @@ fun SymptomCalendarLegend(monitoredSymptomLabel: String?) {
                 horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)
             ) {
                 Text(
-                    text     = "✕",
+                    text     = MARKED_DAY_ICON,
                     color    = SymptomMarkColor,
                     fontSize = SymptomCalendarDefaults.X_MARK_SIZE_LEGEND.value.sp,
                     fontWeight = FontWeight.Black

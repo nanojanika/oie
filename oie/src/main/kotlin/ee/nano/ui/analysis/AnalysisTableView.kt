@@ -23,6 +23,7 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.analysis.AnalysisDataUiState
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.SymptomMarkX
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBlue
@@ -313,7 +314,7 @@ fun AnalysisDataTable(
                 if (uiState.showSymptoms) {
                     if (monitoredSymptomIdsList.isEmpty()) {
                         val isMarked = date in uiState.symptomMarkedDates
-                        val symptomText = if (isMarked) "❌" else "–"
+                        val symptomText = if (isMarked) MARKED_DAY_ICON else "–"
                         StickyCell(
                             text     = symptomText,
                             width    = dataCellWidth,
@@ -338,7 +339,7 @@ fun AnalysisDataTable(
                         monitoredSymptomIdsList.forEach { id ->
                             if (id == -1L) {
                                 val isMarked = date in uiState.symptomMarkedDates
-                                val symptomText = if (isMarked) "❌" else "–"
+                                val symptomText = if (isMarked) MARKED_DAY_ICON else "–"
                                 StickyCell(
                                     text     = symptomText,
                                     width    = dataCellWidth,

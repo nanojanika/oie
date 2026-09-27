@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.util.AppLanguage
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.OieIndicator
@@ -367,7 +368,7 @@ private fun DetailedComparisonSection(evidence: ComparisonEvidence.Comparable) {
 
         if (medStats.markedDayCount > 0 || nonMedStats.markedDayCount > 0) {
             ComparisonItemRow(
-                icon = "❌",
+                icon = MARKED_DAY_ICON,
                 name = AppStrings.get("oie.marked_day_default", lang),
                 medCount = medStats.markedDayCount,
                 medDenominator = medDenominator,
