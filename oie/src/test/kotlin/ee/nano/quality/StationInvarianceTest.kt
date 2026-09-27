@@ -637,7 +637,6 @@ class StationInvarianceTest {
                 dao = dao,
                 repo = mockk(relaxed = true),
                 profileStore = profileStore,
-                forecastRepo = NoForecastRepository,
                 clock = FixedClock,
                 getMergedOieData = GetMergedOieDataUseCase(
                     oieRepo = FixedOieRepository(fixture),

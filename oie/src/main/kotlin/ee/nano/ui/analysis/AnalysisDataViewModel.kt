@@ -23,7 +23,6 @@ import ee.nano.domain.enum.TimeSlot
 import java.util.Locale
 import ee.nano.data.remote.DiaryEntryWithDetails
 import ee.nano.domain.enum.OieForecastLocation
-import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.ExportInput
 import ee.nano.domain.enum.AnalysisViewMode
@@ -87,7 +86,6 @@ class AnalysisDataViewModel(
     private val dao:          DiaryDao,
     private val repo:         OieRepository,
     private val profileStore: UserProfileStore,
-    private val forecastRepo: IOieForecastRepository,
     private val clock:        IClock,
     private val getMergedOieData: GetMergedOieDataUseCase
 ) : ViewModel() {
