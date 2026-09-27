@@ -17,7 +17,10 @@ import ee.nano.ui.theme.SeverityHigh
 import ee.nano.ui.theme.SeverityLow
 import ee.nano.ui.theme.SeverityModerate
 import ee.nano.ui.theme.SeverityVeryHigh
+import ee.nano.ui.theme.SymptomFeelingColors
 import ee.nano.ui.theme.SymptomMarkColor
+import ee.nano.ui.theme.symptomFeelingColor
+import ee.nano.ui.theme.symptomFeelingTextColor
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -58,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -84,12 +88,6 @@ val IndicatorSeriesColors: List<Color> = listOf(
 )
 
 private val SymptomVerticalColor = SymptomMarkColor
-
-private fun severityColor(severity: Int): Color = when (severity) {
-    in 0..3 -> Color(0xFF66BB6A)
-    in 4..6 -> Color(0xFFFFA726)
-    else    -> Color(0xFFE53935)
-}
 
 data class ChartSeries(
     val indicator: OieIndicator?,
@@ -259,7 +257,7 @@ fun AnalysisLineChart(
                                     val severity = symptomSeverityByDate[date]
                                     if (severity != null && severity > 0) {
                                         val x = xOf(i)
-                                        val stripOpacity = 0.08f + (severity / 10f) * 0.22f
+                                        val stripOpacity = 0.08f + (severity.coerceIn(1, 5) / 5f) * 0.22f
                                         val halfStep     = stepX / 2f
                                         val stripH       = 8.dp.toPx()
                                         drawRect(
@@ -280,7 +278,7 @@ fun AnalysisLineChart(
                                     val opacity: Float
                                     val strokeWidthPx: Float
                                     if (severity != null) {
-                                        val t = (severity / 10f).coerceIn(0f, 1f)
+                                        val t = (severity.coerceIn(1, 5) / 5f)
                                         opacity       = 0.30f + t * 0.55f
                                         strokeWidthPx = (1f + 1.5f * t).dp.toPx()
                                     } else {
@@ -399,6 +397,7 @@ fun AnalysisLineChart(
                                     }
 
                                     val badgeCenterY = 10.dp.toPx()
+                                    val isMarkedDay  = event != null && event.hasQuickMark
                                     if (event != null && event.hasQuickMark) {
                                         val monitoredIcon = monitoredSymptomIds.firstOrNull()?.let { id ->
                                             if (id == -1L) null else allSymptoms.find { it.id == id }?.icon
@@ -421,18 +420,21 @@ fun AnalysisLineChart(
                                         }
                                     }
 
-                                    if (severity != null) {
+                                    if (severity != null && !isMarkedDay) {
                                         drawCircle(
-                                            color  = severityColor(severity),
+                                            color  = symptomFeelingColor(severity),
                                             radius = 8.dp.toPx(),
                                             center = Offset(x, badgeCenterY)
                                         )
+                                        badgePaint.color = symptomFeelingTextColor(severity).toArgb()
                                         val textY = badgeCenterY -
                                             (badgePaint.ascent() + badgePaint.descent()) / 2f
                                         drawContext.canvas.nativeCanvas.drawText(
-                                            "$severity", x, textY, badgePaint
+                                            "${severity.coerceIn(1, 5)}", x, textY, badgePaint
                                         )
-                                        
+                                    }
+
+                                    if (severity != null || isMarkedDay) {
                                         val extraIcons = mutableListOf<String>()
                                         if (event?.hasAllergenEvent == true) extraIcons.add(if (event.allergens.size > 1) "🤧+" else "🤧")
                                         event?.symptomIds?.forEach { id ->
@@ -672,17 +674,10 @@ private fun ChartLegend(
             if (showSymptoms) {
                 LegendItem(
                     color           = SymptomVerticalColor,
-                    label           = AppStrings.get("chart.symptom_day_mild", lang),
-                    lineThicknessDp = 1f
+                    label           = AppStrings.get("chart.symptom_day", lang),
+                    lineThicknessDp = 1.5f
                 )
-                LegendItem(
-                    color           = SymptomVerticalColor,
-                    label           = AppStrings.get("chart.symptom_day_severe", lang),
-                    lineThicknessDp = 2.5f
-                )
-                LegendItem(color = Color(0xFF66BB6A), label = AppStrings.get("chart.severity_mild", lang))
-                LegendItem(color = Color(0xFFFFA726), label = AppStrings.get("chart.severity_moderate", lang))
-                LegendItem(color = Color(0xFFE53935), label = AppStrings.get("chart.severity_severe", lang))
+                SymptomFeelingLegendItem(label = AppStrings.get("chart.feeling_scale", lang))
                 LegendItem(
                     color = SymptomMarkColor,
                     label = monitoredLabel,
@@ -704,6 +699,40 @@ private fun ChartLegend(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SymptomFeelingLegendItem(label: String) {
+    Row(
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            SymptomFeelingColors.indices.forEach { idx ->
+                val feeling = idx + 1
+                Box(
+                    modifier         = Modifier
+                        .size(14.dp)
+                        .clip(CircleShape)
+                        .background(symptomFeelingColor(feeling)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text       = "$feeling",
+                        color      = symptomFeelingTextColor(feeling),
+                        fontSize   = 8.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+        Text(
+            text       = label,
+            style      = MaterialTheme.typography.labelSmall,
+            color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
+            fontWeight = FontWeight.Medium
+        )
     }
 }
 

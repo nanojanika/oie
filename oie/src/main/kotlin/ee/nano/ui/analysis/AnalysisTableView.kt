@@ -24,6 +24,8 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.analysis.AnalysisDataUiState
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.MARKED_DAY_ICON
+import ee.nano.ui.theme.SymptomMarkColor
+import ee.nano.ui.theme.symptomFeelingColor
 import ee.nano.ui.common.SymptomMarkX
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBlue
@@ -204,20 +206,12 @@ fun AnalysisDataTable(
             val isForecastRow = measurementsForDate.any { it.isForecast }
             
             val hasSym = uiState.showSymptoms && (date in uiState.symptomMarkedDates || uiState.symptomIdsByDate[date]?.isNotEmpty() == true)
-            val symptomSev: Int? = when {
-                !hasSym -> null
-                uiState.symptomSeverityByDate.containsKey(date) -> uiState.symptomSeverityByDate[date]
-                else -> -1
-            }
+            val symptomFeeling: Int? = if (hasSym) uiState.symptomSeverityByDate[date] else null
             val hasMed = uiState.showMedications && uiState.medicationPeriods.any { it.isActiveOnDate(date) }
             val rowBg = when {
-                isForecastRow      -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.20f)
-                symptomSev != null -> when {
-                    symptomSev < 0     -> Color(0xFFE53935).copy(alpha = 0.08f)
-                    symptomSev in 0..3 -> Color(0xFF66BB6A).copy(alpha = 0.15f)
-                    symptomSev in 4..6 -> Color(0xFFFFA726).copy(alpha = 0.15f)
-                    else               -> Color(0xFFE53935).copy(alpha = 0.15f)
-                }
+                isForecastRow          -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.20f)
+                symptomFeeling != null -> symptomFeelingColor(symptomFeeling).copy(alpha = 0.20f)
+                hasSym                 -> SymptomMarkColor.copy(alpha = 0.08f)
                 hasMed          -> MedicationBlue.copy(alpha = MedicationRowAlpha)
                 rowIdx % 2 == 0 -> evenRowBg
                 else            -> Color.Transparent

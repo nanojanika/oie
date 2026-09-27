@@ -23,11 +23,11 @@ internal val CommonStrings = mapOf(
     "chart.no_data" to mapOf(AppLanguage.ET to "Andmed puuduvad",  AppLanguage.EN to "No data available"),
     "chart.date"    to mapOf(AppLanguage.ET to "Kuupäev",           AppLanguage.EN to "Date"),
     "chart.value"   to mapOf(AppLanguage.ET to "Väärtus",           AppLanguage.EN to "Value"),
-    "chart.symptom_day_mild"   to mapOf(AppLanguage.ET to "Päevamärge (kerge)", AppLanguage.EN to "Marked day (mild)"),
-    "chart.symptom_day_severe" to mapOf(AppLanguage.ET to "Päevamärge (tugev)", AppLanguage.EN to "Marked day (severe)"),
-    "chart.severity_mild"      to mapOf(AppLanguage.ET to "Kerge (0–3)",         AppLanguage.EN to "Mild (0–3)"),
-    "chart.severity_moderate"  to mapOf(AppLanguage.ET to "Mõõdukas (4–6)",      AppLanguage.EN to "Moderate (4–6)"),
-    "chart.severity_severe"    to mapOf(AppLanguage.ET to "Tugev (7–10)",        AppLanguage.EN to "Severe (7–10)"),
+    "chart.symptom_day"   to mapOf(AppLanguage.ET to "Sümptomipäev", AppLanguage.EN to "Symptom day"),
+    "chart.feeling_scale" to mapOf(
+        AppLanguage.ET to "Sinu sümptomi tunne (1 – kerge, 5 – väga tugev)",
+        AppLanguage.EN to "Your symptom feeling (1 – mild, 5 – very strong)"
+    ),
     "sort.value"   to mapOf(AppLanguage.ET to "Väärtus",   AppLanguage.EN to "Value"),
     "sort.name"    to mapOf(AppLanguage.ET to "Nimi",       AppLanguage.EN to "Name"),
     "sort.trend"   to mapOf(AppLanguage.ET to "Trend",      AppLanguage.EN to "Trend"),

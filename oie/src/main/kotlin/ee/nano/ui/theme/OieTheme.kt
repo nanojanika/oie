@@ -68,6 +68,19 @@ val SeverityVeryHigh = Color(0xFFC62828)
 
 val SymptomMarkColor = Color(0xFFE53935)
 
+val SymptomFeelingColors = listOf(
+    Color(0xFFF8BBD0),
+    Color(0xFFF48FB1),
+    Color(0xFFD81B60),
+    Color(0xFFAD1457),
+    Color(0xFF880E4F)
+)
+
+fun symptomFeelingColor(feeling: Int): Color = SymptomFeelingColors[feeling.coerceIn(1, 5) - 1]
+
+fun symptomFeelingTextColor(feeling: Int): Color =
+    if (feeling.coerceIn(1, 5) <= 2) Color(0xFF4A0E2B) else Color.White
+
 private val LightColors = lightColorScheme(
     primary             = Green40,
     onPrimary           = Color.White,
