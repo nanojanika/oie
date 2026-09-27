@@ -100,14 +100,14 @@ class UserProfileStoreTest {
     }
 
     @Test
-    fun `profileFlow publishes a restored guest backup`() {
-        store.save(UserProfile(nickname = "Owner"))
-        store.backupForGuestSession()
+    fun `profileFlow publishes a legacy guest backup restored at startup`() {
         store.save(UserProfile(nickname = "Guest"))
+        prefs.edit().putBoolean("is_guest_session", true).putString("backup_nickname", "Owner").apply()
 
-        store.restoreFromBackup()
+        assertTrue(store.neutralizeLegacyGuestSession())
 
         assertEquals("Owner", store.profileFlow.value.nickname)
+        assertFalse(store.neutralizeLegacyGuestSession())
     }
 
     private fun contextFor(prefs: SharedPreferences): Context =

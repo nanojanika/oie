@@ -49,9 +49,6 @@ class ExportRenderSnapshotRegressionTest {
         val inputFromUi = ExportInput(
             measurements = uiState.measurements,
             selectedIndicatorIds = uiState.selectedIndicatorIds,
-            symptomMarkedDates = uiState.symptomMarkedDates,
-            symptomSeverityByDate = uiState.symptomSeverityByDate,
-            medicationPeriods = uiState.medicationPeriods,
             stationName = OieStation.DEFAULT.name(AppLanguage.EN),
             people = listOf(person),
             dateRange = DateRange.of(uiState.startDate, uiState.endDate)
@@ -61,9 +58,6 @@ class ExportRenderSnapshotRegressionTest {
         val inputFromRender = ExportInput(
             measurements = render.measurements,
             selectedIndicatorIds = render.selectedIndicatorIds,
-            symptomMarkedDates = render.symptomMarkedDates,
-            symptomSeverityByDate = render.symptomSeverityByDate,
-            medicationPeriods = render.medicationPeriods,
             stationName = render.selectedStation.name(AppLanguage.EN),
             people = listOf(person),
             dateRange = DateRange.of(render.startDate, render.endDate)

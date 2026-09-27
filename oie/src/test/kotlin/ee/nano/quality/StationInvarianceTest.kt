@@ -540,9 +540,7 @@ class StationInvarianceTest {
 
             val syncService = mockk<SyncService>(relaxed = true)
             every { syncService.isAvailable } returns MutableStateFlow(true)
-            every { syncService.isGuestSession } returns MutableStateFlow(false)
             every { syncService.hasLinkedParents } returns MutableStateFlow(false)
-            every { syncService.remoteProfile } returns MutableStateFlow(null)
             every { syncService.currentUid } returns MutableStateFlow<String?>("owner")
             every { syncService.linkedChildren } returns MutableStateFlow(emptyList())
             every { syncService.linkedParentsList } returns MutableStateFlow(emptyList())

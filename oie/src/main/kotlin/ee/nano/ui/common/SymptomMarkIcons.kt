@@ -18,7 +18,7 @@ import ee.nano.util.LocalAppLanguage
 const val MARKED_DAY_ICON = "❌"
 
 @Composable
-fun SymptomMarkX(
+fun MarkedDayMark(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = MaterialTheme.typography.titleMedium.fontSize
 ) {
@@ -57,7 +57,7 @@ fun DynamicSymptomMarkIcon(
             SymptomMarkAll(modifier = modifier, fontSize = fontSize)
         }
         symptoms.size == 1 && symptoms.contains(-1L) -> {
-            SymptomMarkX(modifier = modifier, fontSize = fontSize)
+            MarkedDayMark(modifier = modifier, fontSize = fontSize)
         }
         symptoms.size == 1 -> {
             val sId = symptoms.first()
@@ -70,7 +70,7 @@ fun DynamicSymptomMarkIcon(
                     modifier = modifier
                 )
             } else {
-                SymptomMarkX(modifier = modifier, fontSize = fontSize)
+                MarkedDayMark(modifier = modifier, fontSize = fontSize)
             }
         }
         else -> {

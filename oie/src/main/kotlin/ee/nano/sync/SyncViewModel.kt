@@ -15,9 +15,7 @@ import androidx.lifecycle.viewModelScope
 import ee.nano.data.remote.DiaryEntryWithDetails
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,21 +41,6 @@ class SyncViewModel(
     suspend fun getLocalMedicationRecord(id: Long): MedicationRecord? = dao.getMedicationRecord(id)
 
     fun getPersonName(uid: String?): String? = profileStore.getPersonName(uid)
-
-    val isGuestSession: StateFlow<Boolean> = syncService.isGuestSession
-
-    val remoteProfile: StateFlow<UserProfile?> = syncService.remoteProfile
-
-    val activeProfile: StateFlow<UserProfile> = combine(
-        _profile,
-        remoteProfile,
-        isGuestSession
-    ) { localProfile, guestProfile, guest ->
-        if (guest && guestProfile != null) guestProfile else localProfile
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, profileStore.get())
-
-    private val _authSignOutRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val authSignOutRequest: SharedFlow<Unit> = _authSignOutRequest
 
     val isFirebaseAvailable:  StateFlow<Boolean>                        = syncService.isAvailable
     val currentUid:           StateFlow<String?>                        = syncService.currentUid
@@ -352,10 +335,9 @@ class SyncViewModel(
                         }
                     }
                     PersonTarget.Self -> {
-                        val isGuest = isGuestSession.value
                         val hasParents = hasLinkedParents.value
                         
-                        if (isGuest || hasParents) {
+                        if (hasParents) {
                             trendDates = when {
                                 symptomIds.isEmpty() -> {
                                     val smDates = remoteOwnSymptomMarks.value.filter { it.date in start..end }.map { it.date }.toSet()
@@ -823,31 +805,11 @@ class SyncViewModel(
     fun clearLastError() = syncService.clearLastError()
     fun dismissWriteRejected() = syncService.dismissWriteRejected()
 
-    fun onGoogleSignInComplete(uid: String) {
-        syncService.onGoogleSignInComplete(uid)
-        _profile.value = profileStore.get()
-    }
-
     fun saveProfile(profile: UserProfile) {
         val stored = profileStore.get()
         profileStore.save(profile.copy(isInactive = stored.isInactive, pendingDeletion = stored.pendingDeletion))
         _profile.value = profileStore.get()
         syncService.uploadCurrentProfile()
-    }
-
-    fun onGuestSignInComplete(uid: String) {
-        syncService.onGuestSignedIn(uid)
-        _profile.value = profileStore.get()
-    }
-
-    fun signOutAndRestoreSession() {
-        syncService.signOutAndRestore()
-        _profile.value = profileStore.get()
-    }
-
-    fun signOut() {
-        signOutAndRestoreSession()
-        _authSignOutRequest.tryEmit(Unit)
     }
 
     fun selectedChildEntries(): List<DiaryEntry> =

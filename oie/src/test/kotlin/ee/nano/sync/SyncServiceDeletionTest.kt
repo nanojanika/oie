@@ -206,12 +206,20 @@ class SyncServiceDeletionTest {
     }
 
     @Test
-    fun `a consumed or foreign pairing code is not deleted`() = runTest {
+    fun `a consumed pairing code is not deleted`() = runTest {
         seedAccount()
         every { profileStore.get() } returns UserProfile(pairingCode = "GONE0000")
+
+        assertTrue(syncService.deleteAccount())
+
+        assertFalse(store.deleted.any { it.startsWith("pairingCodes/") })
+    }
+
+    @Test
+    fun `a foreign pairing code is not deleted`() = runTest {
+        seedAccount()
+        every { profileStore.get() } returns UserProfile(pairingCode = "FOREIGN1")
         store.existing["pairingCodes/FOREIGN1"] = "someone-else"
-        (getPrivateField(getPrivateField(syncService, "profileManager"), "_remoteProfile") as MutableStateFlow<UserProfile?>)
-            .value = UserProfile(pairingCode = "FOREIGN1")
 
         assertTrue(syncService.deleteAccount())
 

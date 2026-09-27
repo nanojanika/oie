@@ -80,7 +80,6 @@ fun CorrelationSectionContent(
         val dependentMedEntries    by syncViewModel.dependentMedicationEntries.collectAsState()
         val dependentMedRecords    by syncViewModel.dependentMedicationRecords.collectAsState()
         val hasLinkedParents       by syncViewModel.hasLinkedParents.collectAsState()
-        val isGuestSession         by syncViewModel.isGuestSession.collectAsState()
         val remoteOwnSymptomMarks  by syncViewModel.remoteOwnSymptomMarks.collectAsState()
         val remoteOwnMedEntries    by syncViewModel.remoteOwnMedicationEntries.collectAsState()
         val remoteOwnMedRecords    by syncViewModel.remoteOwnMedicationRecords.collectAsState()
@@ -119,11 +118,11 @@ fun CorrelationSectionContent(
         val depMarks         = selectedDependentIds.flatMap { id -> dependentSymptomMarks[id] ?: emptyList() }
         val allExternalMarks = childMarks + depMarks
 
-        val effectiveExternalDataEntries = if (hasLinkedParents || isGuestSession)
+        val effectiveExternalDataEntries = if (hasLinkedParents)
             childDataEntries + dependentDataEntries + remoteOwnDiaryEntries
         else
             childDataEntries + dependentDataEntries
-        val ownRemoteAllergensByDate = if (hasLinkedParents || isGuestSession) {
+        val ownRemoteAllergensByDate = if (hasLinkedParents) {
             remoteOwnDiaryDetails
                 .flatMap { detail ->
                     detail.allergens.map { allergen ->
@@ -134,7 +133,7 @@ fun CorrelationSectionContent(
         } else {
             emptyMap()
         }
-        val ownRemoteSymptomIdsByDate = if (hasLinkedParents || isGuestSession) {
+        val ownRemoteSymptomIdsByDate = if (hasLinkedParents) {
             remoteOwnDiaryDetails
                 .flatMap { detail ->
                     detail.symptoms.map { symptom ->
@@ -145,7 +144,7 @@ fun CorrelationSectionContent(
         } else {
             emptyMap()
         }
-        val ownRemoteDiarySymptomsByDate = if (hasLinkedParents || isGuestSession) {
+        val ownRemoteDiarySymptomsByDate = if (hasLinkedParents) {
             remoteOwnDiaryDetails
                 .flatMap { detail -> detail.symptoms.map { detail.entry.date to it } }
                 .groupBy({ it.first }, { it.second })
@@ -179,7 +178,7 @@ fun CorrelationSectionContent(
             correlationViewModel?.setLastMeasuredDate(selectedContext.lastMeasuredDate)
         }
 
-        if (hasLinkedParents || isGuestSession) {
+        if (hasLinkedParents) {
             dataViewModel?.setOwnRemoteData(
                 remoteOwnSymptomMarks,
                 remoteOwnMedEntries,
@@ -240,7 +239,7 @@ fun CorrelationSectionContent(
             centerContent = {
                 if (syncViewModel != null) {
                     val selectedContext by syncViewModel.selectedContext.collectAsState()
-                    val profile by syncViewModel.activeProfile.collectAsState()
+                    val profile by syncViewModel.profile.collectAsState()
                     val linkedChildren by syncViewModel.linkedChildren.collectAsState()
                     val dependents by syncViewModel.dependents.collectAsState()
 
@@ -274,7 +273,7 @@ fun CorrelationSectionContent(
         ) {
             if (syncViewModel != null) {
                 val selectedContext by syncViewModel.selectedContext.collectAsState()
-                val profile by syncViewModel.activeProfile.collectAsState()
+                val profile by syncViewModel.profile.collectAsState()
                 val linkedChildren by syncViewModel.linkedChildren.collectAsState()
                 val dependents by syncViewModel.dependents.collectAsState()
 

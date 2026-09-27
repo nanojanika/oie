@@ -33,7 +33,6 @@ class OpenMeteoRemoteDataSource(
             )
         }.sortedBy { it.date }
 
-        val nowIso = DateUtils.nowIsoInstant()
         val nowBasis = DateUtils.today()
 
         return OieForecastSnapshot(
@@ -42,9 +41,6 @@ class OpenMeteoRemoteDataSource(
             source = "Open-Meteo/CAMS",
             runId = "remote-${System.currentTimeMillis()}",
             modelRunAt = nowBasis,
-            generatedAt = nowIso,
-            updatedAt = nowIso,
-            expectedNextUpdateAt = DateUtils.addHoursToInstant(nowIso, 24),
             validFrom = days.firstOrNull()?.date,
             validTo = days.lastOrNull()?.date,
             aggregationMethod = "daily_max",

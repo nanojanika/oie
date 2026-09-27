@@ -159,8 +159,8 @@ fun SymptomDayCell(
             ) {
                 if (isMarked) {
                     val xMarkSize = with(LocalDensity.current) {
-                        (if (isLandscape) SymptomCalendarDefaults.X_MARK_SIZE_LANDSCAPE
-                         else SymptomCalendarDefaults.X_MARK_SIZE_PORTRAIT).toSp()
+                        (if (isLandscape) SymptomCalendarDefaults.MARKED_DAY_SIZE_LANDSCAPE
+                         else SymptomCalendarDefaults.MARKED_DAY_SIZE_PORTRAIT).toSp()
                     }
                     Text(
                         text     = MARKED_DAY_ICON,
@@ -208,7 +208,7 @@ fun SymptomCalendarLegend(monitoredSymptomLabel: String?) {
                 Text(
                     text     = MARKED_DAY_ICON,
                     color    = SymptomMarkColor,
-                    fontSize = SymptomCalendarDefaults.X_MARK_SIZE_LEGEND.value.sp,
+                    fontSize = SymptomCalendarDefaults.MARKED_DAY_SIZE_LEGEND.value.sp,
                     fontWeight = FontWeight.Black
                 )
                 Text(

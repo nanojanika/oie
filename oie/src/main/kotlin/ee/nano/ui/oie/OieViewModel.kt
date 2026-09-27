@@ -12,10 +12,8 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.OieStats
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.DateRangePreset
-import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
-import ee.nano.domain.enum.SortMode
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.repository.IOieRepository
@@ -56,9 +54,6 @@ class OieViewModel(
     private val _selectedPreset = MutableStateFlow(DateRangePreset.DAYS_30)
     val selectedPreset: StateFlow<DateRangePreset> = _selectedPreset
 
-    private val _sortMode = MutableStateFlow(SortMode.BY_VALUE)
-    val sortMode: StateFlow<SortMode> = _sortMode
-
     private val _activeTab = MutableStateFlow(ActiveTab.CURRENT)
     val activeTab: StateFlow<ActiveTab> = _activeTab
 
@@ -95,19 +90,6 @@ class OieViewModel(
         if (_activeTargetUid == uid) return
         _activeTargetUid = uid
         loadAllMedicationRecords()
-        if (showSymptoms.value)    loadSymptomMarks()
-        if (_showMedications.value) loadMedicationPeriods()
-    }
-
-    private val _isGuestMode = MutableStateFlow(false)
-
-    fun setGuestMode(enabled: Boolean) {
-        if (_isGuestMode.value == enabled) return
-        _isGuestMode.value = enabled
-        if (enabled) {
-            _symptomMarkedDates.value = emptySet()
-            _medicationPeriods.value  = emptyList()
-        }
         if (showSymptoms.value)    loadSymptomMarks()
         if (_showMedications.value) loadMedicationPeriods()
     }
@@ -198,16 +180,6 @@ class OieViewModel(
         fetchOieData()
     }
 
-    fun setSortMode(mode: SortMode) {
-        _sortMode.value = mode
-        val current = _uiState.value
-        if (current is OieUiState.Success) {
-            _uiState.value = current.copy(
-                sortedIndicatorIds = sortIndicators(current.stats, mode)
-            )
-        }
-    }
-
     fun setTab(tab: ActiveTab) {
         _activeTab.value = tab
     }
@@ -272,7 +244,7 @@ class OieViewModel(
                 val data = rawData.filter { it.measured.take(10) in effectiveStart..effectiveEnd }
 
                 val stats   = computeStats(data)
-                val sorted  = sortIndicators(stats, _sortMode.value)
+                val sorted  = sortIndicators(stats)
                 _uiState.value = OieUiState.Success(data, stats, sorted, station, lastMeasuredIso)
                 
                 if (showSymptoms.value)    loadSymptomMarks()
@@ -287,11 +259,6 @@ class OieViewModel(
     }
 
     private fun loadSymptomMarks() {
-        if (_isGuestMode.value) {
-            _symptomMarkedDates.value = emptySet()
-            _symptomsByDate.value = emptyMap()
-            return
-        }
         viewModelScope.launch {
             try {
                 val (startIso, endIso) = effectiveDateRange()
@@ -342,10 +309,6 @@ class OieViewModel(
     }
 
     private fun loadMedicationPeriods() {
-        if (_isGuestMode.value) {
-            _medicationPeriods.value = emptyList()
-            return
-        }
         viewModelScope.launch {
             try {
                 val (startIso, endIso) = effectiveDateRange()
@@ -427,21 +390,7 @@ class OieViewModel(
             }
     }
 
-    private fun sortIndicators(stats: Map<Int, OieStats>, mode: SortMode): List<Int> =
-        when (mode) {
-            SortMode.BY_VALUE -> stats.keys.sortedByDescending { stats[it]?.maxValue ?: 0f }
-            SortMode.BY_NAME  -> stats.keys.sortedBy {
-                OieIndicator.fromId(it)?.displayNameEt ?: "Ω$it"
-            }
-            SortMode.BY_TREND -> stats.keys.sortedWith(
-                compareByDescending<Int> {
-                    when (stats[it]?.trend) {
-                        OieTrend.UP     -> 2
-                        OieTrend.STABLE -> 1
-                        else               -> 0
-                    }
-                }.thenByDescending { stats[it]?.maxValue ?: 0f }
-            )
-        }
+    private fun sortIndicators(stats: Map<Int, OieStats>): List<Int> =
+        stats.keys.sortedByDescending { stats[it]?.maxValue ?: 0f }
 
 }

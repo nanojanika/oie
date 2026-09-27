@@ -135,14 +135,6 @@ class AnalysisDataViewModel(
         fetchData()
     }
 
-    private var isGuestMode: Boolean = false
-
-    fun setGuestMode(enabled: Boolean) {
-        if (enabled == isGuestMode) return
-        isGuestMode = enabled
-        fetchData()
-    }
-
     private val _uiState = MutableStateFlow(
         AnalysisDataUiState(
             selectedStation = profileStore.getSelectedStation()
@@ -349,7 +341,7 @@ class AnalysisDataViewModel(
                     )
                 }
 
-                val shouldLoadLocalData = !isGuestMode && (showOwnData || activeTargetUid != null)
+                val shouldLoadLocalData = showOwnData || activeTargetUid != null
                 val symptomIds = currentMonitoredSymptomIds
                 
                 val showQuickMarks = symptomIds.isEmpty() || -1L in symptomIds
@@ -456,7 +448,6 @@ class AnalysisDataViewModel(
                     .associateBy { it.id }
                 val allKnownEntryIds    = localEntryIds + extraRemoteEntries.map { it.id }
                 val allKnownRecordIds   = localRecordIds + extraRemoteRecords.keys
-                val allKnownRecordNames = localRecordNames + extraRemoteRecords.values.map { it.name }
                 val extraExternalEntries = externalMedicationEntries
                     .filter { it.id !in allKnownEntryIds &&
                         it.startDate <= state.endDate &&
@@ -515,12 +506,6 @@ class AnalysisDataViewModel(
         return ExportInput(
             measurements = state.measurements,
             selectedIndicatorIds = state.selectedIndicatorIds,
-            symptomMarkedDates = state.symptomMarkedDates,
-            symptomSeverityByDate = emptyMap(),
-            medicationPeriods = state.medicationPeriods,
-            enesetunneMarkedDates = state.symptomMarkedDates,
-            symptomsByDate = emptyMap(),
-            enesetunneHeaderOverride = null,
             dateRange = DateRange.of(state.startDate, state.endDate),
             stationName = state.selectedStation.name(lang),
             people = people,
@@ -539,17 +524,12 @@ class AnalysisDataViewModel(
         return when {
             key == "self" -> {
                 val symptomRecords = dao.getAllSymptomsOnce().associateBy { it.id }
-                val shouldLoadLocal = !isGuestMode
-                val localMarks = if (shouldLoadLocal) {
-                    dao.getMarkedDatesInRange(state.startDate, state.endDate, null).toSet()
-                } else emptySet()
+                val localMarks = dao.getMarkedDatesInRange(state.startDate, state.endDate, null).toSet()
                 val remoteOwnMarks = syncViewModel?.remoteOwnSymptomMarks?.value
                     ?.filter { it.date in state.startDate..state.endDate }?.map { it.date }?.toSet() ?: emptySet()
                 val combinedMarks = localMarks + remoteOwnMarks
 
-                val localDiaryEntries = if (shouldLoadLocal) {
-                    dao.getEntriesInRange(state.startDate, state.endDate, null)
-                } else emptyList()
+                val localDiaryEntries = dao.getEntriesInRange(state.startDate, state.endDate, null)
                 val remoteOwnDiaryEntries = syncViewModel?.remoteOwnDiaryEntries?.value
                     ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
                 val diaryEntries = localDiaryEntries + remoteOwnDiaryEntries
@@ -558,7 +538,7 @@ class AnalysisDataViewModel(
                     diaryEntries.groupBy { it.date }.mapValues { (_, es) -> es.maxOf { it.overallSeverity } }
                 } else {
                     val specificIds = activeSymptomIds.filter { it > 0 }
-                    val localEntriesWithSymptoms = if (shouldLoadLocal && specificIds.isNotEmpty()) {
+                    val localEntriesWithSymptoms = if (specificIds.isNotEmpty()) {
                         dao.getEntriesWithSymptomsInRange(specificIds, state.startDate, state.endDate, null)
                     } else emptyList()
                     val remoteEntriesWithSymptoms = syncViewModel?.remoteOwnDiaryDetails?.value
@@ -567,9 +547,7 @@ class AnalysisDataViewModel(
                     (localEntriesWithSymptoms + remoteEntriesWithSymptoms).groupBy { it.date }.mapValues { (_, es) -> es.maxOf { it.overallSeverity } }
                 }
 
-                val localDiarySymptoms = if (shouldLoadLocal) {
-                    dao.getDiarySymptomsInRange(state.startDate, state.endDate, null)
-                } else emptyList()
+                val localDiarySymptoms = dao.getDiarySymptomsInRange(state.startDate, state.endDate, null)
                 val entryIdToDate = localDiaryEntries.associate { it.id to it.date }
                 val localSymptomIdsByDate = localDiarySymptoms
                     .mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { it to ds.symptomId } }
@@ -591,11 +569,9 @@ class AnalysisDataViewModel(
                     }.distinct()
                 }
 
-                val localAllergens = if (shouldLoadLocal) {
-                    dao.getAllergensInRange(state.startDate, state.endDate, null)
-                        .mapNotNull { a -> entryIdToDate[a.diaryEntryId]?.let { it to AllergenEvent(a.name, a.severity) } }
-                        .groupBy({ it.first }, { it.second })
-                } else emptyMap()
+                val localAllergens = dao.getAllergensInRange(state.startDate, state.endDate, null)
+                    .mapNotNull { a -> entryIdToDate[a.diaryEntryId]?.let { it to AllergenEvent(a.name, a.severity) } }
+                    .groupBy({ it.first }, { it.second })
                 val remoteAllergens = syncViewModel?.remoteOwnDiaryDetails?.value
                     ?.filter { it.entry.date in state.startDate..state.endDate }
                     ?.associate { d -> d.entry.date to d.allergens.map { AllergenEvent(it.name, it.severity) } }
@@ -604,12 +580,8 @@ class AnalysisDataViewModel(
                     (localAllergens[date].orEmpty() + remoteAllergens[date].orEmpty())
                 }
 
-                val localMedEntries = if (shouldLoadLocal) {
-                    dao.getMedicationEntriesInRange(state.startDate, state.endDate, null)
-                } else emptyList()
-                val localMedRecords = if (shouldLoadLocal) {
-                    dao.getAllMedicationsOnce(null).associateBy { it.id }
-                } else emptyMap()
+                val localMedEntries = dao.getMedicationEntriesInRange(state.startDate, state.endDate, null)
+                val localMedRecords = dao.getAllMedicationsOnce(null).associateBy { it.id }
                 val remoteMedEntries = syncViewModel?.remoteOwnMedicationEntries?.value
                     ?.filter { it.startDate <= state.endDate && (it.endDate == null || it.endDate >= state.startDate) } ?: emptyList()
                 val remoteMedRecords = syncViewModel?.remoteOwnMedicationRecords?.value?.associateBy { it.id } ?: emptyMap()
@@ -639,15 +611,12 @@ class AnalysisDataViewModel(
                         MedicationTakenFact(date = log.date, medicationName = record.name, takenByUid = log.takenByUid)
                     } ?: emptyList()
 
-                val quickMarks = ((if (shouldLoadLocal) {
-                    dao.getQuickMarksInRange(state.startDate, state.endDate, null)
-                } else emptyList()) + syncViewModel?.remoteOwnQuickMarks?.value
+                val quickMarks = (dao.getQuickMarksInRange(state.startDate, state.endDate, null) +
+                    syncViewModel?.remoteOwnQuickMarks?.value
                     ?.filter { it.date in state.startDate..state.endDate }.orEmpty())
                     .distinctBy { it.id }
 
-                val localSymptomMarkRecords = if (shouldLoadLocal) {
-                    dao.getSymptomMarksInRange(state.startDate, state.endDate, null)
-                } else emptyList()
+                val localSymptomMarkRecords = dao.getSymptomMarksInRange(state.startDate, state.endDate, null)
                 val remoteOwnSymptomMarkRecords = syncViewModel?.remoteOwnSymptomMarks?.value
                     ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
                 val stationIds = groupStationIdsByDate(
@@ -657,12 +626,12 @@ class AnalysisDataViewModel(
                 )
 
                 PersonExportBlock(
-                    displayName = syncViewModel?.activeProfile?.value
+                    displayName = syncViewModel?.profile?.value
                         ?.let { "${it.avatar} ${it.nickname.ifBlank { AppStrings.get("oie.mine", lang) }}" }
                         ?: AppStrings.get("oie.mine", lang),
                     symptomMarkedDates = combinedMarks,
                     symptomSeverityByDate = severityByDate,
-                    enesetunneMarkedDates = combinedMarks,
+                    markedDayDates = combinedMarks,
                     symptomsByDate = symptomsByDateLabel,
                     allergensByDate = combinedAllergens,
                     quickMarksByDate = quickMarkLabelsByDate(quickMarks, lang),
@@ -727,7 +696,7 @@ class AnalysisDataViewModel(
                     displayName = syncViewModel?.getPersonName(uid)?.takeIf { it.isNotBlank() } ?: uid,
                     symptomMarkedDates = marks,
                     symptomSeverityByDate = severity,
-                    enesetunneMarkedDates = marks,
+                    markedDayDates = marks,
                     symptomsByDate = symptomsByDate,
                     allergensByDate = allergens,
                     quickMarksByDate = quickMarkLabelsByDate(quickMarks, lang),
@@ -742,20 +711,15 @@ class AnalysisDataViewModel(
             }
             key.startsWith("dependent:") -> {
                 val id = key.removePrefix("dependent:")
-                val loadLocal = !isGuestMode
-                val markRecords = ((if (loadLocal) dao.getSymptomMarksInRange(state.startDate, state.endDate, id) else emptyList()) +
+                val markRecords = (dao.getSymptomMarksInRange(state.startDate, state.endDate, id) +
                     syncViewModel?.dependentSymptomMarks?.value?.get(id)
                         ?.filter { it.date in state.startDate..state.endDate }.orEmpty())
                     .distinctBy { it.id }
                 val marks = markRecords.map { it.date }.toSet()
 
-                val localEntries = if (loadLocal) dao.getEntriesInRange(state.startDate, state.endDate, id) else emptyList()
-                val localSymptoms = if (loadLocal) {
-                    dao.getDiarySymptomsInRange(state.startDate, state.endDate, id).groupBy { it.diaryEntryId }
-                } else emptyMap()
-                val localAllergens = if (loadLocal) {
-                    dao.getAllergensInRange(state.startDate, state.endDate, id).groupBy { it.diaryEntryId }
-                } else emptyMap()
+                val localEntries = dao.getEntriesInRange(state.startDate, state.endDate, id)
+                val localSymptoms = dao.getDiarySymptomsInRange(state.startDate, state.endDate, id).groupBy { it.diaryEntryId }
+                val localAllergens = dao.getAllergensInRange(state.startDate, state.endDate, id).groupBy { it.diaryEntryId }
                 val details = (localEntries.map { entry ->
                     DiaryEntryWithDetails(entry, localSymptoms[entry.id].orEmpty(), localAllergens[entry.id].orEmpty())
                 } + syncViewModel?.dependentDiaryDetails?.value?.get(id)
@@ -775,7 +739,7 @@ class AnalysisDataViewModel(
                 val allergens = details.groupBy { it.entry.date }.mapValues { (_, ds) ->
                     ds.flatMap { d -> d.allergens.map { AllergenEvent(it.name, it.severity) } }
                 }.filterValues { it.isNotEmpty() }
-                val quickMarks = ((if (loadLocal) dao.getQuickMarksInRange(state.startDate, state.endDate, id) else emptyList()) +
+                val quickMarks = (dao.getQuickMarksInRange(state.startDate, state.endDate, id) +
                     syncViewModel?.dependentQuickMarks?.value?.get(id)
                         ?.filter { it.date in state.startDate..state.endDate }.orEmpty())
                     .distinctBy { it.id }
@@ -809,7 +773,7 @@ class AnalysisDataViewModel(
                     displayName = syncViewModel?.getPersonName(id)?.takeIf { it.isNotBlank() } ?: id,
                     symptomMarkedDates = marks,
                     symptomSeverityByDate = severity,
-                    enesetunneMarkedDates = marks,
+                    markedDayDates = marks,
                     symptomsByDate = symptomsByDate,
                     allergensByDate = allergens,
                     quickMarksByDate = quickMarkLabelsByDate(quickMarks, lang),

@@ -422,55 +422,6 @@ class OieForecastViewModelTest {
         assertEquals("65.0", state.latestMeasurements["BIRCH"]?.value)
     }
 
-    @Test
-    fun `species detail open close preserves selected location and day`() = runBlocking {
-        val today = DateUtils.today()
-        val viewModel = OieForecastViewModel(
-            repository = FakeForecastRepository(snapshot = forecastSnapshot(date = today)),
-            profileRepository = FakeProfileRepository(OieStation.KURESSAARE)
-        )
-
-        viewModel.loadLatestForecast()
-        viewModel.openSpeciesDetail("BIRCH")
-        var state = viewModel.uiState.value as OieForecastUiState.Content
-        assertEquals("BIRCH", state.selectedSpeciesDetail?.speciesKey)
-        assertEquals(OieForecastLocation.KURESSAARE, state.selectedLocation)
-        assertEquals(today, state.selectedDay.date)
-
-        viewModel.closeSpeciesDetail()
-        state = viewModel.uiState.value as OieForecastUiState.Content
-        assertEquals(null, state.selectedSpeciesDetail)
-        assertEquals(OieForecastLocation.KURESSAARE, state.selectedLocation)
-        assertEquals(today, state.selectedDay.date)
-    }
-
-    @Test
-    fun `setDateRange is ignored if it would filter out all days`() = runBlocking {
-        val today = DateUtils.today()
-        val tomorrow = DateUtils.addDays(today, 1)
-        val dayAfter = DateUtils.addDays(today, 2)
-        val viewModel = OieForecastViewModel(
-            repository = FakeForecastRepository(
-                snapshot = forecastSnapshot(
-                    days = listOf(
-                        forecastDay(today),
-                        forecastDay(tomorrow),
-                        forecastDay(dayAfter)
-                    )
-                )
-            ),
-            profileRepository = FakeProfileRepository()
-        )
-
-        viewModel.loadLatestForecast()
-        var state = viewModel.uiState.value as OieForecastUiState.Content
-        assertEquals(3, state.selectableDays.size)
-
-        viewModel.setDateRange(tomorrow, tomorrow)
-        state = viewModel.uiState.value as OieForecastUiState.Content
-        assertEquals(3, state.selectableDays.size) 
-    }
-
 
     @Test
     fun `a forecast run covering a past date still renders the forecast value`() = runBlocking {
@@ -566,10 +517,7 @@ class OieForecastViewModelTest {
             stationWrites += 1
         }
         override fun isSetupComplete(): Boolean = true
-        override fun isGuestSession(): Boolean = false
         override fun setFirebaseUid(uid: String) = Unit
-        override fun backupForGuestSession() = Unit
-        override fun restoreFromBackup() = Unit
 
         private val _showSymptomsFlow = MutableStateFlow(true)
         override val showSymptomsFlow: StateFlow<Boolean> = _showSymptomsFlow.asStateFlow()
@@ -601,9 +549,6 @@ class OieForecastViewModelTest {
         source = "Open-Meteo/CAMS",
         runId = "forecast-20260710T0900",
         modelRunAt = "${date}T08:00:00Z",
-        generatedAt = "${date}T08:00:00Z",
-        updatedAt = "${date}T08:00:00Z",
-        expectedNextUpdateAt = "2026-07-11T08:00:00Z",
         validFrom = "${date}T00:00:00Z",
         validTo = "2026-07-12T00:00:00Z",
         aggregationMethod = "daily_max",

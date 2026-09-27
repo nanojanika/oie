@@ -56,24 +56,6 @@ class GetMergedOieDataUseCaseTest {
         assertTrue(result[0].isForecast)
     }
 
-    @Test
-    fun `forecast is used as fallback whatever its fetch age`() = runBlocking {
-        val date = "2026-07-20"
-        val indicatorId = 48
-
-        val snapshot = createSnapshot(date, indicatorId, 25.0).copy(
-            generatedAt = "2020-01-01T00:00:00Z",
-            updatedAt = "2020-01-01T00:00:00Z"
-        )
-        mockForecastRepo.snapshot = snapshot
-
-        val result = useCase(setOf(indicatorId), date, date, OieStation.TALLINN)
-
-        assertEquals(1, result.size)
-        assertEquals("25.0", result[0].value)
-        assertTrue(result[0].isForecast)
-    }
-
     private val birch = 48
     private fun day(offset: Int) = ee.nano.util.DateUtils.addDays(ee.nano.util.DateUtils.today(), offset)
     private fun measured(date: String, value: String = "10.0") =
@@ -313,9 +295,6 @@ class GetMergedOieDataUseCaseTest {
             source = "Open-Meteo",
             runId = "1",
             modelRunAt = date,
-            generatedAt = date,
-            updatedAt = date,
-            expectedNextUpdateAt = null,
             validFrom = date,
             validTo = date,
             aggregationMethod = "max",

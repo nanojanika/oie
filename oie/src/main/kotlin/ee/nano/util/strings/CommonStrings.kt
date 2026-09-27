@@ -19,7 +19,6 @@ internal val CommonStrings = mapOf(
     "stats.avg"      to mapOf(AppLanguage.ET to "Keskmine",  AppLanguage.EN to "Avg"),
     "stats.peak"     to mapOf(AppLanguage.ET to "Haripunkt", AppLanguage.EN to "Peak"),
     "stats.readings" to mapOf(AppLanguage.ET to "Mõõtmisi",  AppLanguage.EN to "Readings"),
-    "stats.sort"     to mapOf(AppLanguage.ET to "Järjesta:",  AppLanguage.EN to "Sort:"),
     "chart.no_data" to mapOf(AppLanguage.ET to "Andmed puuduvad",  AppLanguage.EN to "No data available"),
     "chart.date"    to mapOf(AppLanguage.ET to "Kuupäev",           AppLanguage.EN to "Date"),
     "chart.value"   to mapOf(AppLanguage.ET to "Väärtus",           AppLanguage.EN to "Value"),

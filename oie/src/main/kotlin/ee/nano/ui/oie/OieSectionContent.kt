@@ -113,8 +113,7 @@ fun OieSectionContent(
     val remoteOwnMedRecords  by syncViewModel.remoteOwnMedicationRecords.collectAsState()
     val childrenMedEntries   by syncViewModel.childrenMedicationEntries.collectAsState()
     val childrenMedRecords   by syncViewModel.childrenMedicationRecords.collectAsState()
-    val ownProfile           by syncViewModel.activeProfile.collectAsState()
-    val isGuestSession       by syncViewModel.isGuestSession.collectAsState()
+    val ownProfile           by syncViewModel.profile.collectAsState()
     val selectedContext      by syncViewModel.selectedContext.collectAsState()
     val allSymptoms          by syncViewModel.allSymptoms.collectAsState()
     val monitoredSymptomIds  by syncViewModel.monitoredSymptomIds.collectAsState()
@@ -123,16 +122,16 @@ fun OieSectionContent(
     val selectedChildUid = selectedChildUids.firstOrNull()
     val selectedDepId    = selectedDependentIds.firstOrNull()
 
-    LaunchedEffect(selectedChildUid, selectedDepId, childrenSymptomMarks, dependentSymptomMarks, remoteOwnSymptomMarks, showOwnData, hasLinkedParents, isGuestSession) {
+    LaunchedEffect(selectedChildUid, selectedDepId, childrenSymptomMarks, dependentSymptomMarks, remoteOwnSymptomMarks, showOwnData, hasLinkedParents) {
         viewModel.setExternalSymptomData(
             (childrenSymptomMarks[selectedChildUid] ?: emptyList()) +
             (dependentSymptomMarks[selectedDepId]    ?: emptyList()) +
-            (if ((hasLinkedParents || isGuestSession) && selectedChildUid == null && selectedDepId == null && showOwnData)
+            (if (hasLinkedParents && selectedChildUid == null && selectedDepId == null && showOwnData)
                 remoteOwnSymptomMarks else emptyList())
         )
     }
 
-    LaunchedEffect(selectedChildUid, selectedDepId, childrenMedEntries, childrenMedRecords, dependentMedEntries, dependentMedRecords, remoteOwnMedEntries, remoteOwnMedRecords, showOwnData, hasLinkedParents, isGuestSession) {
+    LaunchedEffect(selectedChildUid, selectedDepId, childrenMedEntries, childrenMedRecords, dependentMedEntries, dependentMedRecords, remoteOwnMedEntries, remoteOwnMedRecords, showOwnData, hasLinkedParents) {
         val extEntries = mutableListOf<MedicationEntry>()
         val extRecords = mutableListOf<MedicationRecord>()
 
@@ -142,7 +141,7 @@ fun OieSectionContent(
         } else if (selectedDepId != null) {
             extEntries.addAll(dependentMedEntries[selectedDepId] ?: emptyList())
             extRecords.addAll(dependentMedRecords[selectedDepId] ?: emptyList())
-        } else if (showOwnData && (hasLinkedParents || isGuestSession)) {
+        } else if (showOwnData && hasLinkedParents) {
             extEntries.addAll(remoteOwnMedEntries)
             extRecords.addAll(remoteOwnMedRecords)
         }

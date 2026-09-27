@@ -8,7 +8,6 @@ import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.OieDataPoint
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
-import ee.nano.domain.model.OieForecastSpecies
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.OieStats
 import ee.nano.domain.repository.IOieForecastRepository
@@ -18,9 +17,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
 
 sealed interface OieForecastUiState {
     data class Loading(
@@ -37,8 +33,7 @@ sealed interface OieForecastUiState {
         val partialSpeciesKeys: List<String>,
         val stats: Map<String, OieStats> = emptyMap(),
         val latestMeasurements: Map<String, OieMeasurement> = emptyMap(),
-        val sortedSpeciesKeys: List<String> = emptyList(),
-        val selectedSpeciesDetail: OieForecastSpecies? = null
+        val sortedSpeciesKeys: List<String> = emptyList()
     ) : OieForecastUiState
 
     data class Unavailable(
@@ -62,9 +57,6 @@ class OieForecastViewModel(
     private var selectedLocation = OieForecastLocation.fromStation(profileRepository.getSelectedStation())
     private var selectedDayDate: String? = null
     private var lastMeasuredDate: String? = null
-
-    private var startDate: String? = null
-    private var endDate: String? = null
 
     private val _uiState = MutableStateFlow<OieForecastUiState>(
         OieForecastUiState.Loading(selectedLocation, locations)
@@ -99,16 +91,6 @@ class OieForecastViewModel(
         }
     }
 
-    fun setDateRange(start: String, end: String) {
-        if (start == startDate && end == endDate) return
-        startDate = start
-        endDate = end
-        val current = uiState.value
-        if (current is OieForecastUiState.Content) {
-            _uiState.value = current.snapshot.toUiState(selectedLocation)
-        }
-    }
-
     fun selectLocation(location: OieForecastLocation) {
         if ((location == selectedLocation) && (uiState.value !is OieForecastUiState.Error)) return
         updateSelectedLocation(location)
@@ -130,22 +112,8 @@ class OieForecastViewModel(
             selectedDay = day,
             partialSpeciesKeys = partialSpeciesKeys(day, content.snapshot),
             latestMeasurements = trendMeasurements,
-            sortedSpeciesKeys = sortSpeciesKeys(content.stats, trendMeasurements),
-            selectedSpeciesDetail = null
+            sortedSpeciesKeys = sortSpeciesKeys(content.stats, trendMeasurements)
         )
-    }
-
-    fun openSpeciesDetail(speciesKey: String) {
-        val content = uiState.value as? OieForecastUiState.Content ?: return
-        val species = content.selectedDay.species
-            .firstOrNull { it.speciesKey == speciesKey && it.visibility != "hidden" }
-            ?: return
-        _uiState.value = content.copy(selectedSpeciesDetail = species)
-    }
-
-    fun closeSpeciesDetail() {
-        val content = uiState.value as? OieForecastUiState.Content ?: return
-        _uiState.value = content.copy(selectedSpeciesDetail = null)
     }
 
     suspend fun loadLatestForecast(
@@ -187,7 +155,7 @@ class OieForecastViewModel(
 
         if (selectableDays.isEmpty() && snapshot.days.isNotEmpty()) {
             val hasFutureDays = snapshot.days.any { it.date >= minSelectableDate }
-            val reason = if (!hasFutureDays) "forecast.unavailable.stale_expired" else "forecast.unavailable.no_day"
+            val reason = if (!hasFutureDays) "forecast.unavailable.no_days_to_show" else "forecast.unavailable.no_day"
             return OieForecastUiState.Unavailable(location, locations, reason)
         } else if (selectableDays.isEmpty()) {
             return OieForecastUiState.Unavailable(location, locations, "forecast.unavailable.no_data")

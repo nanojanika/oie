@@ -23,9 +23,6 @@ class ExportCsvBaselineGeneratorTest {
         val input = ExportInput(
             measurements = measurements,
             selectedIndicatorIds = setOf(OieIndicator.BIRCH.id),
-            symptomMarkedDates = setOf("2026-06-21"),
-            symptomSeverityByDate = mapOf("2026-06-21" to 5),
-            medicationPeriods = emptyList(),
             stationName = "Tallinn",
             people = listOf(person),
             dateRange = DateRange.of("2026-06-21", "2026-06-21")
@@ -40,9 +37,6 @@ class ExportCsvBaselineGeneratorTest {
         val inputMulti = ExportInput(
             measurements = measurements,
             selectedIndicatorIds = setOf(OieIndicator.BIRCH.id),
-            symptomMarkedDates = emptySet(),
-            symptomSeverityByDate = emptyMap(),
-            medicationPeriods = emptyList(),
             stationName = "Tallinn",
             people = listOf(PersonExportBlock(displayName = "Parent"), PersonExportBlock(displayName = "Child")),
             dateRange = DateRange.of("2026-06-21", "2026-06-21")

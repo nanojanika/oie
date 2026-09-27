@@ -1,7 +1,6 @@
 package ee.nano.di
 
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
-import com.google.firebase.firestore.FirebaseFirestore
 import ee.nano.BuildConfig
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.remote.OpenMeteoRemoteDataSource
@@ -54,15 +53,6 @@ val dataModule = module {
     }
 
     single { OpenMeteoRemoteDataSource(get(named("openMeteo"))) }
-
-    single<FirebaseFirestore?> {
-        try {
-            com.google.firebase.FirebaseApp.getInstance()
-            FirebaseFirestore.getInstance()
-        } catch (e: Exception) {
-            null
-        }
-    }
 }
 
 private inline fun <reified T> createRetrofitService(baseUrl: String, client: OkHttpClient): T {

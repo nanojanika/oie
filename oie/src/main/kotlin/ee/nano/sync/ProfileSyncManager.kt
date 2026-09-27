@@ -19,9 +19,6 @@ class ProfileSyncManager(
     private val scope: CoroutineScope,
     private val profileStore: UserProfileStore
 ) {
-    private val _remoteProfile = MutableStateFlow<UserProfile?>(null)
-    val remoteProfile: StateFlow<UserProfile?> = _remoteProfile
-
     private val _linkedChildren = MutableStateFlow<List<LinkedChild>>(emptyList())
     val linkedChildren: StateFlow<List<LinkedChild>> = _linkedChildren
 
@@ -37,7 +34,6 @@ class ProfileSyncManager(
     private val _dependentsLoaded = MutableStateFlow(false)
     val dependentsLoaded: StateFlow<Boolean> = _dependentsLoaded
 
-    fun setRemoteProfile(profile: UserProfile?) { _remoteProfile.value = profile }
     fun setLinkedChildren(list: List<LinkedChild>) { _linkedChildren.value = list }
 
     private var linkedChildrenListener: ListenerRegistration? = null
@@ -51,7 +47,6 @@ class ProfileSyncManager(
         _linkedChildren.value = emptyList()
         _linkedParentsList.value = emptyList()
         _hasLinkedParents.value = false
-        _remoteProfile.value = null
         _dependents.value = emptyList()
         _dependentsLoaded.value = false
     }
@@ -101,25 +96,6 @@ class ProfileSyncManager(
             }
         } catch (e: Exception) {
             Log.w(TAG, "Linked profile copy update failed: ${e.message}")
-        }
-    }
-
-    fun fetchRemoteProfile(db: FirebaseFirestore, uid: String) {
-        scope.launch {
-            try {
-                val doc = db.collection("users").document(uid)
-                    .collection("profile").document("data").get().await()
-                if (doc.exists()) {
-                    _remoteProfile.value = UserProfile(
-                        nickname = doc.getString("nickname") ?: "",
-                        avatar = doc.getString("avatar") ?: "🦊",
-                        role = doc.getString("role") ?: UserProfile.ROLE_CHILD,
-                        firebaseUid = uid
-                    )
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "fetchRemoteProfile failed: ${e.message}")
-            }
         }
     }
 
@@ -192,7 +168,7 @@ class ProfileSyncManager(
         synchronized(listenerLock) { linkedChildProfileListeners[childUid] = reg }
     }
 
-    fun listenToLinkedParents(db: FirebaseFirestore, ownUid: String, isGuestSession: Boolean, onHasParents: (String) -> Unit, onNoParents: () -> Unit) {
+    fun listenToLinkedParents(db: FirebaseFirestore, ownUid: String, onHasParents: (String) -> Unit, onNoParents: () -> Unit) {
         linkedParentsListener?.remove()
         linkedParentsListener = db.collection("users").document(ownUid)
             .collection("linkedParents")
@@ -210,7 +186,7 @@ class ProfileSyncManager(
                 }
                 if (hasParents) {
                     onHasParents(ownUid)
-                } else if (!isGuestSession) {
+                } else {
                     onNoParents()
                 }
             }

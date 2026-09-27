@@ -22,9 +22,7 @@ class ExportCsvEdgeCasesTest {
                     OieMeasurement(measured = "2026-06-21T08:00:00Z", value = "Ei tuvastatud", station = 1, indicator = OieIndicator.ALTERNARIA.id)
                 ),
                 selectedIndicatorIds = setOf(OieIndicator.BIRCH.id, OieIndicator.ALTERNARIA.id),
-                symptomMarkedDates = emptySet(),
-                symptomSeverityByDate = emptyMap(),
-                medicationPeriods = emptyList(),
+                people = listOf(PersonExportBlock(displayName = "Person")),
                 dateRange = DateRange.of("2026-06-21", "2026-06-21")
             ),
             lang = AppLanguage.EN
@@ -55,9 +53,6 @@ class ExportCsvEdgeCasesTest {
             input = ExportInput(
                 measurements = emptyList(),
                 selectedIndicatorIds = emptySet(),
-                symptomMarkedDates = emptySet(),
-                symptomSeverityByDate = emptyMap(),
-                medicationPeriods = emptyList(),
                 people = listOf(person),
                 dateRange = DateRange.of("2026-06-21", "2026-06-21")
             ),

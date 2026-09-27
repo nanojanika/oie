@@ -86,10 +86,8 @@ forecast_body='{"fields":{"schemaVersion":{"integerValue":"1"}}}'
 private_body='{"fields":{"nickname":{"stringValue":"Test"}}}'
 
 expect_allowed_read 'oieForecasts/tallinn'
-expect_allowed_read 'oieForecastCatalog/locations'
 
 expect_status 403 PATCH 'oieForecasts/tallinn' "$forecast_body"
-expect_status 403 PATCH 'oieForecastCatalog/locations' "$forecast_body"
 
 expect_status 403 GET 'users/public-user/profile/default'
 expect_status 403 PATCH 'users/public-user/profile/default' "$private_body"

@@ -63,15 +63,14 @@ fun SharedContextExpandedControls(
     showPlace: Boolean = true,
     showDateRange: Boolean = true,
     showPerson: Boolean = true,
-    showPresets: Boolean = true,
-    forecastMode: Boolean = false
+    showPresets: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
     
     val selectedPreset = selectedContext.dateRangePreset
     val useCustomRange = selectedContext.useCustomRange
     
-    val usesForecastDates = forecastMode || !showPresets
+    val usesForecastDates = !showPresets
     val effectiveDateRange = when {
         usesForecastDates -> selectedContext.forecastDateRange
         useCustomRange -> selectedContext.dateRange
@@ -140,25 +139,6 @@ fun SharedContextExpandedControls(
                             .background(MaterialTheme.colorScheme.outlineVariant)
                     )
                 }
-                if (forecastMode) {
-                    val forecastStartIso = minSelectableIso ?: DateUtils.today()
-                    ForecastRangePresetChip(
-                        label = AppStrings.get("forecast.preset.2days", lang),
-                        selected = effectiveStartIso == forecastStartIso && effectiveEndIso == DateUtils.addDays(forecastStartIso, 1),
-                        onClick = { onSharedDateRangeChanged(forecastStartIso, DateUtils.addDays(forecastStartIso, 1), true) }
-                    )
-                    ForecastRangePresetChip(
-                        label = AppStrings.get("forecast.preset.4days", lang),
-                        selected = effectiveStartIso == forecastStartIso && effectiveEndIso == DateUtils.addDays(forecastStartIso, FORECAST_HORIZON_DAYS - 1),
-                        onClick = { onSharedDateRangeChanged(forecastStartIso, DateUtils.addDays(forecastStartIso, FORECAST_HORIZON_DAYS - 1), true) }
-                    )
-                    Box(
-                        modifier = Modifier
-                            .height(24.dp)
-                            .width(1.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant)
-                    )
-                }
                 InputChip(
                     selected = useCustomRange || usesForecastDates,
                     onClick = { showStartDatePicker = true },
@@ -209,15 +189,6 @@ fun SharedContextExpandedControls(
             )
         }
 
-        if (showDateRange && forecastMode) {
-            Text(
-                text = AppStrings.get("forecast.date.horizon_info", lang),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-            )
-        }
-
         if (showDateRange && showStartDatePicker) {
             DateInputDialog(
                 title = AppStrings.get("oie.start_date", lang),
@@ -249,28 +220,3 @@ fun SharedContextExpandedControls(
 
 internal fun shouldShowOwnPersonChip(profile: UserProfile): Boolean =
     profile.nickname.isNotBlank()
-
-private const val FORECAST_HORIZON_DAYS = 4
-
-@Composable
-private fun ForecastRangePresetChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-            )
-        },
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-        )
-    )
-}

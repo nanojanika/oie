@@ -637,7 +637,6 @@ class DiaryOverlayInteractionTest {
         showDayMedicationsDialog = false,
         selectedDateStr = null,
         showManageTakenLogs = false,
-        isGuestSession = false,
         selectedChildUid = null,
         selectedDependentId = null,
         localMarkedDates = setOf(date),

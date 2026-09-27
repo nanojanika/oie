@@ -19,9 +19,6 @@ class ExportCsvQuickMarksTest {
             ExportInput(
                 measurements = emptyList(),
                 selectedIndicatorIds = emptySet(),
-                symptomMarkedDates = emptySet(),
-                symptomSeverityByDate = emptyMap(),
-                medicationPeriods = emptyList(),
                 people = listOf(person),
                 dateRange = DateRange.of(date, date),
                 stationName = "Tallinn"

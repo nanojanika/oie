@@ -100,7 +100,7 @@ fun MonitoredSymptomSelector(
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             androidx.compose.material3.Checkbox(checked = -1L in monitoredSymptomIds, onCheckedChange = null)
-                            SymptomMarkX()
+                            MarkedDayMark()
                             Text(AppStrings.get("oie.marked_day_default", lang), style = MaterialTheme.typography.labelSmall)
                         }
                     },

@@ -19,9 +19,6 @@ class ExportCsvLocationTest {
     ) = ExportInput(
         measurements = emptyList(),
         selectedIndicatorIds = emptySet(),
-        symptomMarkedDates = emptySet(),
-        symptomSeverityByDate = emptyMap(),
-        medicationPeriods = emptyList(),
         people = people,
         dateRange = DateRange.of(start, end),
         stationName = "Tallinn"

@@ -294,10 +294,7 @@ class OieViewModelTest {
         override fun getSelectedStation() = OieStation.TALLINN
         override fun setSelectedStation(stationId: Int) {}
         override fun isSetupComplete() = true
-        override fun isGuestSession() = false
         override fun setFirebaseUid(uid: String) {}
-        override fun backupForGuestSession() {}
-        override fun restoreFromBackup() {}
 
         private val _showSymptomsFlow = MutableStateFlow(true)
         override val showSymptomsFlow: StateFlow<Boolean> = _showSymptomsFlow.asStateFlow()

@@ -616,7 +616,7 @@ class CorrelationViewModelTest {
             if (locationId != "tartu") return null
             return OieForecastSnapshot(
                 locationId = "tartu", locationName = "Tartu", source = "Open-Meteo", runId = "1",
-                modelRunAt = day, generatedAt = day, updatedAt = day, expectedNextUpdateAt = null,
+                modelRunAt = day,
                 validFrom = day, validTo = day, aggregationMethod = "max",
                 thresholdVersion = "1", disclaimerEt = "", disclaimerEn = "", coverageStatus = "",
                 partial = false, speciesDispositions = emptyMap(), missingSpecies = emptyList(),
