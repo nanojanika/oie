@@ -289,7 +289,7 @@ fun OieSectionContent(
         Box(modifier = Modifier.weight(1f)) {
             when (val state = uiState) {
                 is OieUiState.Loading -> LoadingState()
-                is OieUiState.Error   -> ErrorState(state.message) { viewModel.fetchOieData() }
+                is OieUiState.Error   -> ErrorState { viewModel.fetchOieData() }
                 is OieUiState.Success -> when (activeTab) {
                     ActiveTab.CURRENT -> {
                         CurrentTab(

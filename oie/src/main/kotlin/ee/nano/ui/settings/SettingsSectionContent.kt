@@ -235,18 +235,13 @@ fun SettingsSectionContent(
             title = {
                 Text(
                     if (hasData) AppStrings.get("settings.unlink_child_title", lang)
-                    else AppStrings.get("action.delete", lang) + " " + AppStrings.get("setup.role.child", lang).lowercase() + "?"
+                    else AppStrings.get("settings.delete_child_no_data_title", lang)
                 )
             },
             text = {
                 Text(
-                    if (hasData) {
-                        AppStrings.get("settings.unlink_child_body", lang)
-                            .replace("{name}", "${child.avatar} ${child.nickname}")
-                    } else {
-                        if (lang == AppLanguage.ET) "Kas soovid kustutada lapse ${child.avatar} ${child.nickname}? Kuna tal andmeid pole, eemaldatakse ta nimekirjast kohe."
-                        else "Do you want to delete child ${child.avatar} ${child.nickname}? Since they have no data, they will be removed from the list immediately."
-                    }
+                    AppStrings.get(if (hasData) "settings.unlink_child_body" else "settings.delete_child_no_data_body", lang)
+                        .replace("{name}", "${child.avatar} ${child.nickname}")
                 )
             },
             confirmButton = {

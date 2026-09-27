@@ -11,7 +11,6 @@ import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -106,7 +105,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         val lang = if (context.resources.configuration.locales[0].language == "en") AppLanguage.EN else AppLanguage.ET
         val medName = payload.medicationName.ifBlank { AppStrings.get("notif.med_default_name", lang) }
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        ensureChannel(manager, lang)
+        NotificationChannels.ensureMedication(context, lang, renameExisting = false)
 
         val takenPending = PendingIntent.getBroadcast(
             context,
@@ -282,25 +281,6 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             context,
             android.Manifest.permission.POST_NOTIFICATIONS
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-    }
-
-    private fun ensureChannel(manager: NotificationManager, lang: AppLanguage = AppLanguage.ET) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            if (manager.getNotificationChannel(CHANNEL_ID) == null) {
-                manager.createNotificationChannel(
-                    NotificationChannel(
-                        CHANNEL_ID,
-                        AppStrings.get("notif.med_channel_name", lang),
-                        NotificationManager.IMPORTANCE_HIGH
-                    ).apply {
-                        description = AppStrings.get("notif.med_channel_desc", lang)
-                        enableLights(true)
-                        enableVibration(true)
-                        lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
-                    }
-                )
-            }
-        }
     }
 
     companion object {

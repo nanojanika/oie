@@ -299,7 +299,7 @@ fun MonthYearPickerDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(selectedYear, selectedMonth) }) { Text("OK") }
+            Button(onClick = { onConfirm(selectedYear, selectedMonth) }) { Text(AppStrings.get("datepicker.ok", lang)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(AppStrings.get("action.cancel", lang)) }

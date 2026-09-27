@@ -218,7 +218,7 @@ private fun personLabel(
         if (profile?.nickname?.isBlank() == true) {
             "👤 ${AppStrings.get("context.person.guest", lang)}"
         } else {
-            "${profile?.avatar ?: "👤"} ${profile?.nickname?.ifBlank { "Minu" } ?: "Minu"}"
+            "${profile?.avatar ?: "👤"} ${profile?.nickname?.ifBlank { null } ?: AppStrings.get("oie.mine", lang)}"
         }
     }
     is PersonTarget.LinkedChild -> linkedChildren

@@ -796,7 +796,7 @@ private fun EmptyChartPlaceholder(modifier: Modifier) {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text  = "Andmeid pole valitud vahemiku jaoks",
+            text  = AppStrings.get("analysis.no_data_period", LocalAppLanguage.current),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
         )

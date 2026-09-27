@@ -285,6 +285,7 @@ fun AppShell(
                         onLanguageChanged   = { newLang ->
                             currentLanguage = newLang
                             profileStore.setLanguage(newLang)
+                            ee.nano.notification.NotificationChannels.refresh(context, newLang)
                         },
                         onDefaultTabChanged = { newTab ->
                             val (_, subTab) = when (newTab) {

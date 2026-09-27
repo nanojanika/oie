@@ -359,4 +359,24 @@ class AppStringsTest {
             assertEquals(values.second, AppStrings.get(key, AppLanguage.EN))
         }
     }
+
+    @Test
+    fun `texts that used to be hard-coded in one language resolve in both`() {
+        val translations = mapOf(
+            "error.generic" to ("Midagi läks valesti." to "Something went wrong."),
+            "settings.attribution" to (
+                "Allikad: ohuseire.ee (mõõdetud), Open-Meteo / CAMS (prognoos)" to
+                    "Sources: ohuseire.ee (measured), Open-Meteo / CAMS (forecast)"
+                ),
+            "oie.symptoms_selected_count" to ("{count} valitud" to "{count} selected"),
+            "analysis.indicators_selected_count" to ("{selected}/{total} indikaatorit" to "{selected}/{total} indicators"),
+            "notif.system_channel_name" to ("Konto ja seoste muudatused" to "Account and link changes"),
+            "diary.person_chip.linked_child" to ("seotud laps" to "linked child")
+        )
+
+        translations.forEach { (key, values) ->
+            assertEquals(values.first, AppStrings.get(key, AppLanguage.ET))
+            assertEquals(values.second, AppStrings.get(key, AppLanguage.EN))
+        }
+    }
 }

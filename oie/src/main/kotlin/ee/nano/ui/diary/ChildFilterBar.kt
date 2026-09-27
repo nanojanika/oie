@@ -3,6 +3,7 @@ package ee.nano.ui.diary
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.UserProfile
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -57,7 +58,7 @@ fun ChildFilterBar(
                 onClick  = { onSelectPerson(null) },
                 label    = { Text(ownLabel, style = MaterialTheme.typography.labelMedium) },
                 modifier = Modifier.semantics {
-                    contentDescription = personChipContentDescription(ownLabel, showOwnData, "self")
+                    contentDescription = personChipContentDescription(ownLabel, showOwnData, "diary.person_chip.self", lang)
                 },
                 colors   = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -95,11 +96,12 @@ private fun ChildChip(
     selected: Boolean,
     onClick:  () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     FilterChip(
         selected = selected,
         onClick  = onClick,
         modifier = Modifier.semantics {
-            contentDescription = personChipContentDescription("${child.avatar} ${child.nickname}", selected, "linked child")
+            contentDescription = personChipContentDescription("${child.avatar} ${child.nickname}", selected, "diary.person_chip.linked_child", lang)
         },
         label    = {
             Text(
@@ -123,11 +125,12 @@ private fun DependentChip(
     selected:  Boolean,
     onClick:   () -> Unit
 ) {
+    val lang = LocalAppLanguage.current
     FilterChip(
         selected = selected,
         onClick  = onClick,
         modifier = Modifier.semantics {
-            contentDescription = personChipContentDescription("${dependent.avatar} ${dependent.nickname}", selected, "managed dependent")
+            contentDescription = personChipContentDescription("${dependent.avatar} ${dependent.nickname}", selected, "diary.person_chip.managed", lang)
         },
         label    = {
             Text(
@@ -144,7 +147,7 @@ private fun DependentChip(
     )
 }
 
-private fun personChipContentDescription(label: String, selected: Boolean, type: String): String {
-    val state = if (selected) "selected" else "not selected"
-    return "$label, $type, $state"
+private fun personChipContentDescription(label: String, selected: Boolean, typeKey: String, lang: AppLanguage): String {
+    val state = AppStrings.get(if (selected) "diary.person_chip.selected" else "diary.person_chip.not_selected", lang)
+    return "$label, ${AppStrings.get(typeKey, lang)}, $state"
 }

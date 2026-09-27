@@ -58,7 +58,7 @@ internal val SettingsStrings = mapOf(
     "settings.language"          to mapOf(AppLanguage.ET to "Vaikimisi keel / Default language", AppLanguage.EN to "Default language / Vaikimisi keel"),
     "settings.lang.et"           to mapOf(AppLanguage.ET to "🇪🇪",                 AppLanguage.EN to "🇪🇪"),
     "settings.lang.en"           to mapOf(AppLanguage.ET to "🇬🇧",               AppLanguage.EN to "🇬🇧"),
-    "settings.attribution"       to mapOf(AppLanguage.ET to "Allikas: ohuseire.ee", AppLanguage.EN to "Source: ohuseire.ee"),
+    "settings.attribution"       to mapOf(AppLanguage.ET to "Allikad: ohuseire.ee (mõõdetud), Open-Meteo / CAMS (prognoos)", AppLanguage.EN to "Sources: ohuseire.ee (measured), Open-Meteo / CAMS (forecast)"),
     "settings.link_child_title"  to mapOf(AppLanguage.ET to "Lisa laps",             AppLanguage.EN to "Add child"),
     "settings.link_child_prompt" to mapOf(AppLanguage.ET to "Sisesta lapse jagamiskood:", AppLanguage.EN to "Enter child's sharing code:"),
     "settings.link_btn"          to mapOf(AppLanguage.ET to "Seo",                   AppLanguage.EN to "Link"),
@@ -129,6 +129,11 @@ internal val SettingsStrings = mapOf(
     "settings.unlink_child_body" to mapOf(
         AppLanguage.ET to "Kas soovid eemaldada seose kasutajaga {name}? See ei kustuta tema kontot, kuid te ei näe enam üksteise andmeid.",
         AppLanguage.EN to "Do you want to remove the link with {name}? This will not delete their account, but you will no longer see each other's data."
+    ),
+    "settings.delete_child_no_data_title" to mapOf(AppLanguage.ET to "Kustuta laps?", AppLanguage.EN to "Delete child?"),
+    "settings.delete_child_no_data_body" to mapOf(
+        AppLanguage.ET to "Kas soovid kustutada lapse {name}? Kuna tal andmeid pole, eemaldatakse ta nimekirjast kohe.",
+        AppLanguage.EN to "Do you want to delete child {name}? Since they have no data, they will be removed from the list immediately."
     ),
     "settings.unlink_child_confirm" to mapOf(AppLanguage.ET to "Eemalda seos", AppLanguage.EN to "Remove link"),
     "settings.account.delete_approved_body" to mapOf(
