@@ -174,5 +174,7 @@ internal val SettingsStrings = mapOf(
     ),
     "catalog.predefined"          to mapOf(AppLanguage.ET to "Vaikimisi",                   AppLanguage.EN to "Predefined"),
     "catalog.no_medications"      to mapOf(AppLanguage.ET to "Ravimeid pole lisatud.",       AppLanguage.EN to "No medications added."),
-    "catalog.no_symptoms"         to mapOf(AppLanguage.ET to "Sümptomeid pole lisatud.",     AppLanguage.EN to "No symptoms added.")
+    "catalog.no_symptoms"         to mapOf(AppLanguage.ET to "Sümptomeid pole lisatud.",     AppLanguage.EN to "No symptoms added."),
+    "settings.lang.et_name" to mapOf(AppLanguage.ET to "Eesti",   AppLanguage.EN to "Eesti"),
+    "settings.lang.en_name" to mapOf(AppLanguage.ET to "English", AppLanguage.EN to "English")
 )

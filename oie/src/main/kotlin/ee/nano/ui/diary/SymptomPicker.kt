@@ -50,6 +50,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -135,7 +138,8 @@ fun SymptomPicker(
                 }
                 if (symptom.isCustom) {
                     ChipWithTrailingAction(
-                        actionLabel   = AppStrings.get("symptom.edit_dialog", lang),
+                        actionLabel   = "${AppStrings.get("symptom.edit_dialog", lang)}: " +
+                                        "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
                         onAction      = { symptomToEdit = symptom },
                         onLongAction  = { symptomToEdit = symptom },
                         actionTestTag = "symptom-edit-${symptom.id}",
@@ -184,21 +188,29 @@ fun SymptomPicker(
                         color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = { showInfo = !showInfo }) {
+                    val infoState = AppStrings.get(if (showInfo) "a11y.expanded" else "a11y.collapsed", lang)
+                    IconButton(
+                        onClick  = { showInfo = !showInfo },
+                        modifier = Modifier.semantics { stateDescription = infoState }
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Info,
-                            contentDescription = null,
+                            contentDescription = AppStrings.get("allergen.level_info_button", lang),
                             tint       = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
                             modifier   = Modifier.size(14.dp)
                         )
                     }
                 }
+                val sliderName = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}"
                 Slider(
                     value         = sev.toFloat(),
                     onValueChange = { onToggle(sid, it.toInt().coerceIn(1, 5)) },
                     valueRange    = 1f..5f,
                     steps         = 3,
-                    modifier      = Modifier.weight(0.6f),
+                    modifier      = Modifier.weight(0.6f).semantics {
+                        contentDescription = sliderName
+                        stateDescription   = "$sev/5"
+                    },
                     colors        = SliderDefaults.colors(
                         thumbColor       = MaterialTheme.colorScheme.primary,
                         activeTrackColor = MaterialTheme.colorScheme.primary

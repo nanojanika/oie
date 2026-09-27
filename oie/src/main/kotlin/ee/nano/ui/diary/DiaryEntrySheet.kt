@@ -420,7 +420,7 @@ private fun QuickMarksSection(
                 marks.forEach { mark ->
                     val interactionSource = remember(mark.id) { MutableInteractionSource() }
                     ChipWithTrailingAction(
-                        actionLabel       = AppStrings.get("entry.delete", lang),
+                        actionLabel       = "${AppStrings.get("entry.delete", lang)}: ${mark.icon} ${mark.timeSlot.label(lang)}",
                         onAction          = { onDelete(mark) },
                         onLongAction      = { onEditRequested(mark) },
                         onLongActionLabel = AppStrings.get("entry.location", lang),

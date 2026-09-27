@@ -492,7 +492,7 @@ class DiaryOverlayInteractionTest {
             "symptom-medication-strip-2026-09-03",
             useUnmergedTree = true
         ).assertExists()
-        composeRule.onNodeWithContentDescription("Cetirizine", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithContentDescription("Cetirizine", substring = true).assertExists()
     }
 
     @Test

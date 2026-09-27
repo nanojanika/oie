@@ -21,6 +21,8 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,6 +80,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -472,16 +477,23 @@ fun SettingsSectionContent(
                 UserProfile.DEFAULT_TAB_ALLERGY to AppStrings.get("settings.default_allergy", lang),
                 UserProfile.DEFAULT_TAB_OIE  to AppStrings.get("settings.default_oie", lang)
             )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                modifier            = Modifier.selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 tabOptions.forEach { (tabKey, tabLabel) ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                currentDefaultTab = tabKey
-                                profileStore.setDefaultTab(tabKey)
-                                onDefaultTabChanged?.invoke(tabKey)
-                            }
+                            .selectable(
+                                selected = currentDefaultTab == tabKey,
+                                role     = Role.RadioButton,
+                                onClick  = {
+                                    currentDefaultTab = tabKey
+                                    profileStore.setDefaultTab(tabKey)
+                                    onDefaultTabChanged?.invoke(tabKey)
+                                }
+                            )
                             .padding(vertical = 8.dp),
                         verticalAlignment     = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -512,17 +524,23 @@ fun SettingsSectionContent(
             SectionLabel(AppStrings.get("settings.language", lang))
 
             val langOptions = listOf(
-                AppLanguage.ET to AppStrings.get("settings.lang.et", lang),
-                AppLanguage.EN to AppStrings.get("settings.lang.en", lang)
+                Triple(AppLanguage.ET, AppStrings.get("settings.lang.et", lang), AppStrings.get("settings.lang.et_name", lang)),
+                Triple(AppLanguage.EN, AppStrings.get("settings.lang.en", lang), AppStrings.get("settings.lang.en_name", lang))
             )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                langOptions.forEach { (langKey, langLabel) ->
+            Column(
+                modifier            = Modifier.selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                langOptions.forEach { (langKey, langLabel, langName) ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                onLanguageChanged?.invoke(langKey)
-                            }
+                            .selectable(
+                                selected = lang == langKey,
+                                role     = Role.RadioButton,
+                                onClick  = { onLanguageChanged?.invoke(langKey) }
+                            )
+                            .semantics { contentDescription = langName }
                             .padding(vertical = 4.dp),
                         verticalAlignment     = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -778,7 +796,10 @@ if (profile.isParent) {
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { uriHandler.openUri("https://ohuseire.ee/oie") }
+                    .clickable(
+                        role         = Role.Button,
+                        onClickLabel = AppStrings.get("oie.source.open_site", lang)
+                    ) { uriHandler.openUri("https://ohuseire.ee/oie") }
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -804,7 +825,7 @@ private fun copyToClipboard(context: Context, text: String) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DependentAvatarPicker(selected: String, onSelect: (String) -> Unit) {
-    FlowRow(modifier = Modifier.fillMaxWidth()) {
+    FlowRow(modifier = Modifier.fillMaxWidth().selectableGroup()) {
         AVATAR_OPTIONS.forEach { emoji ->
             Box(
                 modifier = Modifier
@@ -826,7 +847,11 @@ internal fun DependentAvatarPicker(selected: String, onSelect: (String) -> Unit)
                             MaterialTheme.colorScheme.outlineVariant,
                         CircleShape
                     )
-                    .clickable { onSelect(emoji) },
+                    .selectable(
+                        selected = emoji == selected,
+                        role     = Role.RadioButton,
+                        onClick  = { onSelect(emoji) }
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(emoji, fontSize = 20.sp)

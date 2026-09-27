@@ -89,5 +89,7 @@ internal val OieStrings = mapOf(
         AppLanguage.ET to "Maltsalised on rohttaimede sugukond, mis on Eestis väga sage. Õitseb juulist septembrini. Malts on nõrk allergeen.",
         AppLanguage.EN to "Goosefoot is a family of herbaceous plants that is very common in Estonia. It blooms from July to September. Goosefoot is a weak allergen."
     ),
-    "history.daily_readings" to mapOf(AppLanguage.ET to "Päevased mõõtmised", AppLanguage.EN to "Daily measurements")
+    "history.daily_readings" to mapOf(AppLanguage.ET to "Päevased mõõtmised", AppLanguage.EN to "Daily measurements"),
+    "oie.info_about"       to mapOf(AppLanguage.ET to "Teave: {name}",   AppLanguage.EN to "About {name}"),
+    "oie.source.open_site" to mapOf(AppLanguage.ET to "Ava ohuseire.ee", AppLanguage.EN to "Open ohuseire.ee")
 )

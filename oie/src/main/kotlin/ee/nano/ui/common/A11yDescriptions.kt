@@ -1,0 +1,111 @@
+package ee.nano.ui.common
+
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.model.OieDataPoint
+import ee.nano.ui.analysis.ChartSeries
+import ee.nano.ui.diary.CalendarDay
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
+import ee.nano.util.DateUtils
+import java.util.Locale
+
+fun calendarDayDescription(
+    day: CalendarDay,
+    lang: AppLanguage,
+    isMarked: Boolean = false,
+    markedLabel: String? = null,
+    hasDiaryEntry: Boolean = false,
+    symptomIcons: List<String> = emptyList(),
+    quickMarkIcons: List<String> = emptyList()
+): String {
+    val parts = mutableListOf(DateUtils.formatFullDate(day.dateStr, lang))
+    if (day.isToday) parts += AppStrings.get("forecast.day.today", lang)
+    if (isMarked) parts += markedLabel ?: AppStrings.get("calendar.legend.symptom", lang)
+    oieLevelLabel(day.oieMaxSeverity, lang)?.let { parts += it }
+    if (hasDiaryEntry) parts += AppStrings.get("calendar.legend.diary_entry", lang)
+    symptomIcons.distinct().takeIf { it.isNotEmpty() }?.let { parts += it.joinToString(" ") }
+    quickMarkIcons.distinct().takeIf { it.isNotEmpty() }?.let { parts += it.joinToString(" ") }
+    listOf(
+        MedicationStatus.ACTIVE    to "calendar.legend.medication",
+        MedicationStatus.COMPLETED to "entry.medications",
+        MedicationStatus.PLANNED   to "calendar.med_planned_legend"
+    ).forEach { (status, key) ->
+        val names = day.activeMedications.filter { it.status == status }.map { it.name }.distinct()
+        if (names.isNotEmpty()) parts += "${AppStrings.get(key, lang)}: ${names.joinToString(", ")}"
+    }
+    return parts.joinToString(", ")
+}
+
+private fun oieLevelLabel(severity: OieSeverity, lang: AppLanguage): String? = when (severity) {
+    OieSeverity.NONE     -> null
+    OieSeverity.LOW      -> AppStrings.get("calendar.legend.oie_low", lang)
+    OieSeverity.MODERATE -> AppStrings.get("calendar.legend.oie_mod", lang)
+    OieSeverity.HIGH     -> AppStrings.get("calendar.legend.oie_high", lang)
+}
+
+fun sparklineDescription(
+    dataPoints: List<OieDataPoint>,
+    markedDates: Set<String>,
+    lang: AppLanguage
+): String {
+    val finite = dataPoints.filter { it.value.isFinite() }
+    val summarised = finite.filterNot { it.isForecast }.ifEmpty { finite }
+    val values = summarised.map { it.value }
+    if (values.isEmpty()) return ""
+    val summary = AppStrings.get("chart.a11y.sparkline", lang)
+        .replace("{days}", summarised.map { it.date }.distinct().size.toString())
+        .replace("{min}", formatA11yValue(values.min()))
+        .replace("{max}", formatA11yValue(values.max()))
+        .replace("{last}", formatA11yValue(values.last()))
+        .replace("{unit}", AppStrings.get("season.unit", lang))
+    val marked = dataPoints.map { it.date }.toSet().count { it in markedDates }
+    return if (marked > 0) "$summary, ${markedDaysText(marked, lang)}" else summary
+}
+
+fun analysisChartDescription(
+    series: List<ChartSeries>,
+    dates: List<String>,
+    markedDates: Set<String>,
+    symptomSeverityByDate: Map<String, Int>,
+    showSymptoms: Boolean,
+    lang: AppLanguage
+): String {
+    val sentences = mutableListOf<String>()
+    if (dates.isNotEmpty()) {
+        sentences += AppStrings.get("chart.a11y.analysis", lang)
+            .replace("{start}", DateUtils.isoToDisplay(dates.first()))
+            .replace("{end}", DateUtils.isoToDisplay(dates.last()))
+    }
+    val inRange = dates.toSet()
+    series.forEach { s ->
+        val peak = s.points
+            .filter { it.second.isFinite() && (inRange.isEmpty() || it.first in inRange) }
+            .maxByOrNull { it.second } ?: return@forEach
+        var sentence = AppStrings.get("chart.a11y.series", lang)
+            .replace("{label}", s.label)
+            .replace("{max}", formatA11yValue(peak.second))
+            .replace("{date}", DateUtils.isoToDisplay(peak.first))
+        if (peak.first in s.forecastDates) sentence += ", ${AppStrings.get("forecast.label.forecasted", lang)}"
+        sentences += sentence
+    }
+    if (showSymptoms) {
+        val symptomParts = mutableListOf<String>()
+        val marked = markedDates.count { it in inRange }
+        if (marked > 0) symptomParts += markedDaysText(marked, lang)
+        symptomSeverityByDate
+            .filterKeys { it in inRange }
+            .values.filter { it in 1..5 }
+            .maxOrNull()
+            ?.let { symptomParts += AppStrings.get("chart.a11y.feeling_max", lang).replace("{value}", it.toString()) }
+        if (symptomParts.isNotEmpty()) sentences += symptomParts.joinToString(", ").replaceFirstChar { it.uppercase() }
+    }
+    return sentences.joinToString(". ")
+}
+
+private fun markedDaysText(count: Int, lang: AppLanguage): String =
+    AppStrings.get("chart.a11y.marked_days", lang).replace("{count}", count.toString())
+
+internal fun formatA11yValue(value: Float): String =
+    if (value == value.toLong().toFloat()) value.toLong().toString()
+    else String.format(Locale.ROOT, "%.1f", value)

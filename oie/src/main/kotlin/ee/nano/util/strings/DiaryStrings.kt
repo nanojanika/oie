@@ -104,5 +104,8 @@ internal val DiaryStrings = mapOf(
     "diary.person_chip.linked_child" to mapOf(AppLanguage.ET to "seotud laps",   AppLanguage.EN to "linked child"),
     "diary.person_chip.managed"      to mapOf(AppLanguage.ET to "hallatav isik", AppLanguage.EN to "managed person"),
     "diary.person_chip.selected"     to mapOf(AppLanguage.ET to "valitud",       AppLanguage.EN to "selected"),
-    "diary.person_chip.not_selected" to mapOf(AppLanguage.ET to "valimata",      AppLanguage.EN to "not selected")
+    "diary.person_chip.not_selected" to mapOf(AppLanguage.ET to "valimata",      AppLanguage.EN to "not selected"),
+    "allergen.level_info_button" to mapOf(AppLanguage.ET to "Teave sümptomi tugevuse kohta", AppLanguage.EN to "About symptom strength"),
+    "calendar.choose_month"      to mapOf(AppLanguage.ET to "Vali kuu ja aasta",             AppLanguage.EN to "Choose month and year"),
+    "calendar.day.note_action"   to mapOf(AppLanguage.ET to "Lisa või muuda märkust",        AppLanguage.EN to "Add or edit note")
 )

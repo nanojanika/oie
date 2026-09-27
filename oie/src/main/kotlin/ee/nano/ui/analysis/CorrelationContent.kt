@@ -64,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -568,11 +569,11 @@ private fun UnavailableLocationsNote(
         color = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(12.dp).semantics(mergeDescendants = true) {},
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("ℹ️", fontSize = 20.sp)
+            Text("ℹ️", fontSize = 20.sp, modifier = Modifier.clearAndSetSemantics {})
             Text(
                 text = String.format(
                     Locale.ROOT,
@@ -595,11 +596,11 @@ private fun MissingOieDataInfo(lang: AppLanguage) {
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(12.dp).semantics(mergeDescendants = true) {},
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("ℹ️", fontSize = 20.sp)
+            Text("ℹ️", fontSize = 20.sp, modifier = Modifier.clearAndSetSemantics {})
             Text(
                 text = AppStrings.get("analysis.missing_oie_data", lang),
                 style = MaterialTheme.typography.bodySmall,

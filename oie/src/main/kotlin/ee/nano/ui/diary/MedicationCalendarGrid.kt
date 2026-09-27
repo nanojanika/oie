@@ -9,6 +9,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import ee.nano.ui.common.calendarDayDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -94,6 +97,7 @@ fun MedicationDayCell(
     modifier: Modifier = Modifier,
     onClick:  () -> Unit
 ) {
+    val lang           = LocalAppLanguage.current
     val isLandscape    = rememberIsLandscape()
     val isActualTablet = rememberIsActualTablet()
     val cellRatio      = when {
@@ -112,7 +116,11 @@ fun MedicationDayCell(
                     1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)
                 ) else Modifier
             )
-            .clickable(enabled = !day.isPadding, onClick = onClick),
+            .clickable(enabled = !day.isPadding, onClick = onClick)
+            .then(
+                if (day.isPadding) Modifier
+                else Modifier.semantics { contentDescription = calendarDayDescription(day = day, lang = lang) }
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (!day.isPadding && day.activeMedications.isNotEmpty()) {

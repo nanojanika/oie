@@ -6,12 +6,17 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieDataPoint
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.MARKED_DAY_ICON
+import ee.nano.ui.common.sparklineDescription
+import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.diary.medicationCategoryColor
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -44,8 +49,13 @@ fun OieSparkline(
     val maxValue = dataPoints.maxOf { it.value }.coerceAtLeast(1f)
     val padding  = 0.08f
     val density  = androidx.compose.ui.platform.LocalDensity.current
+    val lang        = LocalAppLanguage.current
+    val description = remember(dataPoints, markedDates, lang) { sparklineDescription(dataPoints, markedDates, lang) }
 
-    Canvas(modifier = modifier) {
+    Canvas(
+        modifier = if (description.isBlank()) modifier
+                   else modifier.semantics { contentDescription = description }
+    ) {
         val w       = size.width
         val h       = size.height
         val count   = dataPoints.size
