@@ -30,6 +30,7 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 import ee.nano.sync.SyncViewModel
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.analysis.AnalysisOrchestrator
@@ -45,9 +46,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+private const val TAG = "AnalysisDataViewModel"
+
 data class AnalysisDataUiState(
     val isLoading: Boolean = false,
-    val errorMessage: String? = null,
+    val loadFailed: Boolean = false,
     val measurements: List<OieMeasurement> = emptyList(),
     val selectedStation: OieStation = OieStation.DEFAULT,
     val selectedIndicatorIds: Set<Int> = OieIndicator.values().map { it.id }.toSet(),
@@ -324,7 +327,7 @@ class AnalysisDataViewModel(
     fun fetchData() {
         orchestrator.loadAnalysis {
             val state = _uiState.value
-            _uiState.value = state.copy(isLoading = true, errorMessage = null)
+            _uiState.value = state.copy(isLoading = true, loadFailed = false)
             try {
                 val measurements = if (state.selectedIndicatorIds.isEmpty()) {
                     emptyList()
@@ -487,9 +490,10 @@ class AnalysisDataViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                Log.w(TAG, "analysis data load failed", e)
                 _uiState.value = _uiState.value.copy(
-                    isLoading    = false,
-                    errorMessage = e.localizedMessage ?: "Tundmatu viga"
+                    isLoading  = false,
+                    loadFailed = true
                 )
             }
         }

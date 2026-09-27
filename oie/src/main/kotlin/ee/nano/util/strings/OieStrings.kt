@@ -4,6 +4,7 @@ import ee.nano.util.AppLanguage
 
 internal val OieStrings = mapOf(
     "oie.title"           to mapOf(AppLanguage.ET to "Õietolm",          AppLanguage.EN to "Oie"),
+    "oie.symptoms_selected_count" to mapOf(AppLanguage.ET to "{count} valitud", AppLanguage.EN to "{count} selected"),
     "oie.all_symptoms"    to mapOf(AppLanguage.ET to "Kõik",               AppLanguage.EN to "All"),
     "oie.marked_day_default" to mapOf(AppLanguage.ET to "Päevamärge",      AppLanguage.EN to "Marked day"),
     "oie.refresh"         to mapOf(AppLanguage.ET to "Uuenda andmeid",    AppLanguage.EN to "Refresh data"),

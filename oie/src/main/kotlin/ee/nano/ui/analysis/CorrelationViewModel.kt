@@ -19,6 +19,7 @@ import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
@@ -27,6 +28,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+
+private const val TAG = "CorrelationViewModel"
 
 sealed class CorrelationUiState {
     data class Empty(val hasAnyDataOverall: Boolean) : CorrelationUiState()
@@ -39,7 +42,7 @@ sealed class CorrelationUiState {
         val excludedRecordCount: Int = 0
     ) : CorrelationUiState()
 
-    data class Error(val message: String) : CorrelationUiState()
+    object Error : CorrelationUiState()
 }
 
 class CorrelationViewModel(
@@ -243,7 +246,8 @@ class CorrelationViewModel(
                 val unavailableStations = multiStationOie.failedStations
 
                 if (unavailableStations.isNotEmpty() && multiStationOie.perStation.isEmpty()) {
-                    _uiState.value = CorrelationUiState.Error("oie retrieval failed for every location")
+                    Log.w(TAG, "oie retrieval failed for every location: $unavailableStations")
+                    _uiState.value = CorrelationUiState.Error
                     return@launch
                 }
 
@@ -351,7 +355,8 @@ class CorrelationViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.value = CorrelationUiState.Error(e.localizedMessage ?: "Tundmatu viga")
+                Log.w(TAG, "correlation load failed", e)
+                _uiState.value = CorrelationUiState.Error
             }
         }
     }

@@ -1,5 +1,6 @@
 package ee.nano.ui.analysis
 
+import android.util.Log
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
@@ -28,6 +29,9 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import io.mockk.verify
 import io.mockk.slot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -54,6 +58,9 @@ class CorrelationViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
+        mockkStatic(Log::class)
+        every { Log.w(any(), any<String>()) } returns 0
+        every { Log.w(any(), any<String>(), any()) } returns 0
         every { profileStore.getSelectedStation() } returns OieStation.DEFAULT
         coEvery { getMergedOieData(any(), any(), any(), any()) } returns emptyList()
         coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
@@ -73,6 +80,7 @@ class CorrelationViewModelTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
+        unmockkStatic(Log::class)
     }
 
     @Test
@@ -96,15 +104,14 @@ class CorrelationViewModelTest {
 
     @Test
     fun `local marked day query failure is recoverable error`() = runTest {
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } throws
-            IllegalStateException("mark query failed")
+        val failure = IllegalStateException("mark query failed")
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } throws failure
 
         val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value
-        assertTrue(state is CorrelationUiState.Error)
-        assertTrue((state as CorrelationUiState.Error).message.contains("mark query failed"))
+        assertEquals(CorrelationUiState.Error, viewModel.uiState.value)
+        verify { Log.w(any(), any<String>(), failure) }
     }
 
     @Test

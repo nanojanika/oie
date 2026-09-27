@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.*
 import ee.nano.domain.usecase.ExportCsvUseCase
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
@@ -217,11 +218,12 @@ fun exportPersonOptions(
     activePerson: PersonTarget,
     profile: UserProfile?,
     linkedChildren: List<LinkedChild>,
-    dependents: List<DependentPerson>
+    dependents: List<DependentPerson>,
+    lang: AppLanguage
 ): List<ExportPersonOption> {
     val selfName = listOfNotNull(profile?.avatar, profile?.nickname?.ifBlank { null })
         .joinToString(" ")
-        .ifBlank { "Minu" }
+        .ifBlank { AppStrings.get("oie.mine", lang) }
     val options = mutableListOf(
         ExportPersonOption(EXPORT_SELF_KEY, selfName, activePerson == PersonTarget.Self)
     )

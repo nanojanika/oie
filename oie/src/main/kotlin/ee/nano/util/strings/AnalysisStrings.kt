@@ -29,6 +29,7 @@ internal val AnalysisStrings = mapOf(
     "analysis.measured_label"  to mapOf(AppLanguage.ET to "Mõõdetud",       AppLanguage.EN to "Measured"),
     "analysis.data_type_header" to mapOf(AppLanguage.ET to "Andmete tüüp", AppLanguage.EN to "Data type"),
     "analysis.allergies_header" to mapOf(AppLanguage.ET to "Allergiad", AppLanguage.EN to "Allergies"),
+    "analysis.indicators_selected_count" to mapOf(AppLanguage.ET to "{selected}/{total} indikaatorit", AppLanguage.EN to "{selected}/{total} indicators"),
     "analysis.all_indicators"       to mapOf(AppLanguage.ET to "Kõik indikaatorid",  AppLanguage.EN to "All indicators"),
     "analysis.quick_mark_header"    to mapOf(AppLanguage.ET to "✕ Päevamärge",          AppLanguage.EN to "✕ Marked day"),
     "analysis.select_all"     to mapOf(AppLanguage.ET to "Vali kõik",           AppLanguage.EN to "Select all"),

@@ -5,6 +5,8 @@ import ee.nano.util.AppLanguage
 internal val NotificationStrings = mapOf(
     "notif.med_channel_name" to mapOf(AppLanguage.ET to "Ravimi meeldetuletused",    AppLanguage.EN to "Medication reminders"),
     "notif.med_channel_desc" to mapOf(AppLanguage.ET to "Meeldetuletused planeeritud ravimite võtmiseks", AppLanguage.EN to "Reminders for scheduled medications"),
+    "notif.system_channel_name" to mapOf(AppLanguage.ET to "Konto ja seoste muudatused", AppLanguage.EN to "Account and link changes"),
+    "notif.system_channel_desc" to mapOf(AppLanguage.ET to "Teated rollitaotluste, konto kustutamise ja seoste kohta", AppLanguage.EN to "Notices about role requests, account deletion and links"),
     "notif.med_default_name" to mapOf(AppLanguage.ET to "Ravim",              AppLanguage.EN to "Medication"),
     "notif.med_body_default" to mapOf(AppLanguage.ET to "Aeg ravimit võtta",  AppLanguage.EN to "Time to take medication"),
     "notif.med_taken_btn"    to mapOf(AppLanguage.ET to "Võetud",             AppLanguage.EN to "Taken"),

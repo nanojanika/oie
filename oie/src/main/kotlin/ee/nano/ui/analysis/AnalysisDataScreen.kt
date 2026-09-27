@@ -139,7 +139,8 @@ fun AnalysisDataContent(
         activePerson = selectedContext?.activePerson ?: PersonTarget.Self,
         profile = activeProfile,
         linkedChildren = linkedChildren,
-        dependents = dependents
+        dependents = dependents,
+        lang = lang
     )
     val activeExportKey = exportPeople.firstOrNull { it.isActive }?.key ?: EXPORT_SELF_KEY
     var showExportSheet by remember { mutableStateOf(false) }
@@ -372,7 +373,9 @@ private fun IndicatorSelector(
     val allIndicators = OieIndicator.entries
     val selCount = allIndicators.count { it.id in selectedIds }
     val label    = if (selCount == allIndicators.size) AppStrings.get("analysis.all_indicators", lang)
-                   else "$selCount/${allIndicators.size} ${if (lang == ee.nano.util.AppLanguage.EN) "indicators" else "indikaatorit"}"
+                   else AppStrings.get("analysis.indicators_selected_count", lang)
+                       .replace("{selected}", selCount.toString())
+                       .replace("{total}", allIndicators.size.toString())
 
     Box(modifier = Modifier.wrapContentSize(Alignment.TopStart)) {
         FilterChip(
@@ -499,7 +502,7 @@ private fun DataContentArea(
                     )
                 }
 
-                uiState.errorMessage != null -> Box(
+                uiState.loadFailed -> Box(
                     modifier         = Modifier
                         .fillMaxWidth()
                         .height(200.dp)

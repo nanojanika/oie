@@ -1,7 +1,6 @@
 package ee.nano.sync
 
 import android.Manifest
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -492,8 +491,8 @@ class SyncService(
         val title = AppStrings.get(titleKey, lang)
         val body = AppStrings.get(bodyKey, lang).replace("{name}", name)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = "system_changes"
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) manager.createNotificationChannel(NotificationChannel(channelId, "System Changes", NotificationManager.IMPORTANCE_DEFAULT))
+        val channelId = ee.nano.notification.NotificationChannels.SYSTEM_CHANNEL_ID
+        ee.nano.notification.NotificationChannels.ensureSystem(context, lang, renameExisting = false)
         val builder = NotificationCompat.Builder(context, channelId).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(body).setPriority(NotificationCompat.PRIORITY_DEFAULT).setAutoCancel(true)
         val id = when(type) { "role_request" -> 1001; "delete_request" -> 1002; "delete_approved" -> 1003; "child_deletion_approved" -> 1004; "removal" -> 1005; else -> type.hashCode() }
         manager.notify(id, builder.build())

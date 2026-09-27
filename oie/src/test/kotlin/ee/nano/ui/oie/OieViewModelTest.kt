@@ -1,6 +1,11 @@
 package ee.nano.ui.oie
 
+import android.util.Log
 import ee.nano.data.local.DiaryDao
+import io.mockk.every
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import io.mockk.verify
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.UserProfile
@@ -79,6 +84,29 @@ class OieViewModelTest {
         val state = viewModel.uiState.value as OieUiState.Success
         
         assertEquals(dayBefore, state.lastMeasuredDate)
+    }
+
+    @Test
+    fun `a failed load shows the error state and logs the cause instead of carrying it`() = runTest {
+        val failure = IllegalStateException("socket closed at ohuseire")
+        val repository = object : IOieRepository {
+            override suspend fun getOieData(range: String, station: OieStation): List<OieMeasurement> = throw failure
+            override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation): List<OieMeasurement> = throw failure
+            override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation): List<OieMeasurement> = throw failure
+        }
+        mockkStatic(Log::class)
+        try {
+            every { Log.w(any(), any<String>(), any()) } returns 0
+            val viewModel = OieViewModel(repository, FakeDiaryDao(), FakeUserProfileRepository())
+
+            viewModel.fetchOieData()
+            advanceUntilIdle()
+
+            assertEquals(OieUiState.Error, viewModel.uiState.value)
+            verify { Log.w(any(), any<String>(), failure) }
+        } finally {
+            unmockkStatic(Log::class)
+        }
     }
 
     @Test

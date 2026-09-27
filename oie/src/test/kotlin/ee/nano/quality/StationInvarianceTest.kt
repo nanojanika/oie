@@ -653,7 +653,7 @@ class StationInvarianceTest {
             dispatcher.scheduler.advanceUntilIdle()
 
             val state = viewModel.uiState.value
-            assertTrue("analysis never finished loading: $state", !state.isLoading && state.errorMessage == null)
+            assertTrue("analysis never finished loading: $state", !state.isLoading && !state.loadFailed)
             return AnalysisRecords(
                 markedDates = state.symptomMarkedDates,
                 severityByDate = state.symptomSeverityByDate,

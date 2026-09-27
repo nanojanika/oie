@@ -2,6 +2,7 @@ package ee.nano.ui.oie
 
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.SortMode
+import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.horizontalScroll
@@ -73,7 +74,7 @@ fun OieFilterBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text  = "Järjesta:",
+                text  = AppStrings.get("stats.sort", lang),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 modifier = Modifier.padding(end = 2.dp)

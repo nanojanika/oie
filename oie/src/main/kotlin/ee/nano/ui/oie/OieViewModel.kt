@@ -20,12 +20,16 @@ import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.IUserProfileRepository
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.asStateFlow
+
+private const val TAG = "OieViewModel"
 
 sealed class OieUiState {
     object Loading : OieUiState()
@@ -37,7 +41,7 @@ sealed class OieUiState {
         val lastMeasuredDate: String?,
         val symptomsByDate: Map<String, List<String>> = emptyMap()
     ) : OieUiState()
-    data class Error(val message: String) : OieUiState()
+    object Error : OieUiState()
 }
 
 class OieViewModel(
@@ -273,8 +277,11 @@ class OieViewModel(
                 
                 if (showSymptoms.value)    loadSymptomMarks()
                 if (_showMedications.value) loadMedicationPeriods()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _uiState.value = OieUiState.Error(e.localizedMessage ?: "Tundmatu viga")
+                Log.w(TAG, "fetchOieData failed", e)
+                _uiState.value = OieUiState.Error
             }
         }
     }

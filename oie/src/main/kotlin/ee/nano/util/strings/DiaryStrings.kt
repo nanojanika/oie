@@ -99,5 +99,10 @@ internal val DiaryStrings = mapOf(
     "quickmark.custom_title" to mapOf(AppLanguage.ET to "Lisa oma märgis",   AppLanguage.EN to "Add custom mark"),
     "quickmark.custom_hint"  to mapOf(AppLanguage.ET to "Sisesta emoji (kopeerige kleepimine on OK):", AppLanguage.EN to "Enter emoji (copy-paste is OK):"),
     "diary.entry_for"       to mapOf(AppLanguage.ET to "Sisestus:",                               AppLanguage.EN to "Entry:"),
-    "diary.data_for_person" to mapOf(AppLanguage.ET to "Andmed sisestatakse valitud isiku jaoks", AppLanguage.EN to "Data will be entered for the selected person")
+    "diary.data_for_person" to mapOf(AppLanguage.ET to "Andmed sisestatakse valitud isiku jaoks", AppLanguage.EN to "Data will be entered for the selected person"),
+    "diary.person_chip.self"         to mapOf(AppLanguage.ET to "sinu andmed",   AppLanguage.EN to "your data"),
+    "diary.person_chip.linked_child" to mapOf(AppLanguage.ET to "seotud laps",   AppLanguage.EN to "linked child"),
+    "diary.person_chip.managed"      to mapOf(AppLanguage.ET to "hallatav isik", AppLanguage.EN to "managed person"),
+    "diary.person_chip.selected"     to mapOf(AppLanguage.ET to "valitud",       AppLanguage.EN to "selected"),
+    "diary.person_chip.not_selected" to mapOf(AppLanguage.ET to "valimata",      AppLanguage.EN to "not selected")
 )

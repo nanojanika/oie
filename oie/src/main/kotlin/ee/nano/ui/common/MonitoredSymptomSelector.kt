@@ -60,7 +60,7 @@ fun MonitoredSymptomSelector(
                                     val id = monitoredSymptomIds.first()
                                     allSymptoms.find { it.id == id }?.let { AppStrings.translateSymptomName(it.nameEt, lang) } ?: ""
                                 }
-                                else -> "${monitoredSymptomIds.size} ${if (lang == ee.nano.util.AppLanguage.EN) "selected" else "valitud"}"
+                                else -> AppStrings.get("oie.symptoms_selected_count", lang).replace("{count}", monitoredSymptomIds.size.toString())
                             },
                             style = MaterialTheme.typography.labelMedium
                         )
