@@ -105,7 +105,7 @@ internal val SettingsStrings = mapOf(
     "settings.account.delete_btn"  to mapOf(AppLanguage.ET to "Kustuta konto",          AppLanguage.EN to "Delete account"),
     "settings.account.delete_title" to mapOf(AppLanguage.ET to "Kustuta konto?",         AppLanguage.EN to "Delete account?"),
     "settings.account.delete_body" to mapOf(
-        AppLanguage.ET to "See kustutab jäädavalt kaikki sinu andmed ja logib sind välja. Seda tegevust ei saa tagasi võtta.",
+        AppLanguage.ET to "See kustutab jäädavalt kõik sinu andmed ja logib sind välja. Seda tegevust ei saa tagasi võtta.",
         AppLanguage.EN to "This will permanently delete all your data and sign you out. This action cannot be undone."
     ),
     "settings.account.delete_confirm" to mapOf(AppLanguage.ET to "Kustuta lõplikult",    AppLanguage.EN to "Delete permanently"),
@@ -161,7 +161,7 @@ internal val SettingsStrings = mapOf(
     "catalog.add_medication"      to mapOf(AppLanguage.ET to "+ Lisa ravim",                AppLanguage.EN to "+ Add medication"),
     "catalog.add_symptom"         to mapOf(AppLanguage.ET to "+ Lisa sümptom",              AppLanguage.EN to "+ Add symptom"),
     "catalog.edit_medication"     to mapOf(AppLanguage.ET to "Muuda ravimit",               AppLanguage.EN to "Edit medication"),
-    "catalog.edit_symptom"        to mapOf(AppLanguage.ET to "Muuda sümptomi",              AppLanguage.EN to "Edit symptom"),
+    "catalog.edit_symptom"        to mapOf(AppLanguage.ET to "Muuda sümptomit",             AppLanguage.EN to "Edit symptom"),
     "catalog.delete_med_title"    to mapOf(AppLanguage.ET to "Kustuta ravim?",              AppLanguage.EN to "Delete medication?"),
     "catalog.delete_med_body"     to mapOf(
         AppLanguage.ET to "Kustutamine eemaldab ka kõik selle ravimiga seotud ravimikuurid ja meeldetuletused.",

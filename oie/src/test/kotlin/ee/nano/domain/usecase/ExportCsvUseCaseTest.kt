@@ -39,5 +39,10 @@ class ExportCsvUseCaseTest {
         assertTrue(csv.contains("Mõõdetud"))
         assertTrue(csv.contains("Prognoositud"))
         assertFalse("Forecast rows are never labelled stale", csv.contains("aegunud"))
+
+        val csvEn = useCase(input, AppLanguage.EN)
+        assertTrue(csvEn.contains("Measured"))
+        assertTrue(csvEn.contains("Forecast"))
+        assertFalse(csvEn.contains("Prognosed"))
     }
 }

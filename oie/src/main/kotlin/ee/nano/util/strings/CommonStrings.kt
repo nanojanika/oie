@@ -48,7 +48,7 @@ internal val CommonStrings = mapOf(
     ),
     "severity.thresholds.unit_note" to mapOf(
         AppLanguage.ET to "Kõik väärtused ühikus {unit} — õietolmuteradena, Alternaria puhul eostena.",
-        AppLanguage.EN to "All values in particles per m³ — oie grains, or spores in the case of Alternaria."
+        AppLanguage.EN to "All values in {unit} — oie grains, or spores for Alternaria."
     ),
     "severity.thresholds.col_species" to mapOf(AppLanguage.ET to "Liik", AppLanguage.EN to "Species"),
     "severity.thresholds.source" to mapOf(
@@ -127,7 +127,7 @@ internal val CommonStrings = mapOf(
     "datepicker.date_label"    to mapOf(AppLanguage.ET to "Kuupäev",          AppLanguage.EN to "Date"),
     "context.person" to mapOf(AppLanguage.ET to "Isik", AppLanguage.EN to "Person"),
     "context.period" to mapOf(AppLanguage.ET to "Periood", AppLanguage.EN to "Period"),
-    "context.no_period" to mapOf(AppLanguage.ET to "Periood valimata", AppLanguage.EN to "No period selected"),
+    "context.no_period" to mapOf(AppLanguage.ET to "valimata", AppLanguage.EN to "not selected"),
     "context.place" to mapOf(AppLanguage.ET to "Asukoht", AppLanguage.EN to "Place"),
     "context.place_info" to mapOf(
         AppLanguage.ET to "Valitud asukoht määrab, millise linna õietolmu väärtusi näidatakse ja millise linnaga uued kirjed salvestatakse. Selle muutmine ei peida ühtegi kirjet.",

@@ -350,8 +350,42 @@ class AppStringsTest {
                 "Liuguriga märgi, kui tugevalt sümptomit tundsid: 1 – kerge, 5 – väga tugev." to
                     "Use the slider to mark how strongly you felt the symptom: 1 – mild, 5 – very strong."
                 ),
-            "context.no_period" to ("Periood valimata" to "No period selected"),
+            "context.no_period" to ("valimata" to "not selected"),
             "allergen.name_label" to ("Allergeen" to "Allergen")
+        )
+
+        translations.forEach { (key, values) ->
+            assertEquals(values.first, AppStrings.get(key, AppLanguage.ET))
+            assertEquals(values.second, AppStrings.get(key, AppLanguage.EN))
+        }
+    }
+
+    @Test
+    fun `reworded Estonian and English texts read as specified`() {
+        val translations = mapOf(
+            "settings.account.delete_body" to (
+                "See kustutab jäädavalt kõik sinu andmed ja logib sind välja. Seda tegevust ei saa tagasi võtta." to
+                    "This will permanently delete all your data and sign you out. This action cannot be undone."
+                ),
+            "catalog.edit_symptom" to ("Muuda sümptomit" to "Edit symptom"),
+            "forecast.date.horizon_info" to (
+                "Prognoos algab valitud asukohas viimasele mõõdetud päevale järgnevast päevast. " +
+                    "Kui Open-Meteo prognoos hõlmab vähem päevi, kuvatakse ainult olemasolevad päevad." to
+                    "The forecast starts after the last measured day for the selected location. " +
+                    "If the Open-Meteo forecast provides fewer days, only available days are shown."
+                ),
+            "quickmark.custom_hint" to (
+                "Sisesta emoji (võid selle ka kopeerida ja kleepida):" to "Enter an emoji (copy and paste works too):"
+                ),
+            "calendar.legend.medication" to ("Aktiivne ravim" to "Active medication"),
+            "analysis.prognosed_label" to ("Prognoositud" to "Forecast"),
+            "severity.thresholds.unit_note" to (
+                "Kõik väärtused ühikus {unit} — õietolmuteradena, Alternaria puhul eostena." to
+                    "All values in {unit} — oie grains, or spores for Alternaria."
+                ),
+            "entry.quick_marks_hint" to (
+                "Vali kellaaeg või kogu päev; salvestub kohe." to "Choose a time of day or the whole day; saves immediately."
+                )
         )
 
         translations.forEach { (key, values) ->
