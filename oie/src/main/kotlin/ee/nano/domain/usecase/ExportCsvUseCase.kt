@@ -10,6 +10,7 @@ import ee.nano.domain.model.OieMeasurement
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
+import java.text.Collator
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.Locale
@@ -85,6 +86,7 @@ class ExportCsvUseCase {
             "$prefix - ${input.enesetunneHeaderOverride ?: AppStrings.get("csv.marked_day_header", lang)}",
             "$prefix - ${AppStrings.get("csv.symptoms_detail_header", lang)}",
             "$prefix - ${AppStrings.get("csv.allergens_header", lang)}",
+            "$prefix - ${AppStrings.get("csv.quick_marks_header", lang)}",
             "$prefix - ${AppStrings.get("csv.medication_periods_header", lang)}",
             "$prefix - ${AppStrings.get("csv.medication_taken_header", lang)}",
             "$prefix - ${AppStrings.get("csv.location_header", lang)}"
@@ -128,6 +130,7 @@ class ExportCsvUseCase {
         allergensByDate[date].orEmpty()
             .distinctBy { it.name to it.severity }
             .joinToString("; ") { "${it.name} (${it.severity}/5)" },
+        quickMarksByDate[date].orEmpty().joinToString("; "),
         medicationPeriods.filter { it.coversDate(date) }
             .joinToString("; ") { period ->
                 val end = period.endDate ?: AppStrings.get("csv.ongoing", lang)
@@ -139,7 +142,8 @@ class ExportCsvUseCase {
             .joinToString("; ") { AppStrings.translateMedicationName(it.medicationName, lang) },
         stationIdsByDate[date].orEmpty()
             .map { OieStation.fromIdOrDefault(it).name(lang) }
-            .sorted()
+            .distinct()
+            .sortedWith(collator(lang))
             .joinToString("; ")
     )
 
@@ -172,6 +176,14 @@ class ExportCsvUseCase {
     }
 
     companion object {
+        private val englishCollator: Collator by lazy { Collator.getInstance(Locale.ENGLISH) }
+        private val estonianCollator: Collator by lazy { Collator.getInstance(Locale.forLanguageTag("et")) }
+
+        private fun collator(lang: AppLanguage): Collator = when (lang) {
+            AppLanguage.EN -> englishCollator
+            else -> estonianCollator
+        }
+
         fun suggestFileName(dateRange: DateRange, people: List<String>): String {
             val start = dateRange.startIso ?: "start"
             val end = dateRange.endIso ?: "end"
@@ -188,9 +200,13 @@ class ExportCsvUseCase {
             .trim('-')
             .ifBlank { "person" }
 
-        private fun csvEscape(value: String): String =
-            if (value.any { it == ',' || it == ';' || it == '"' || it == '\n' || it == '\r' }) {
+        private fun csvEscape(raw: String): String {
+            val value = if (raw.firstOrNull() in FORMULA_TRIGGERS) "'$raw" else raw
+            return if (value.any { it == ',' || it == ';' || it == '"' || it == '\n' || it == '\r' }) {
                 "\"${value.replace("\"", "\"\"")}\""
             } else value
+        }
+
+        private val FORMULA_TRIGGERS = setOf('=', '+', '-', '@', '\t', '\r')
     }
 }
