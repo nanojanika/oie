@@ -16,6 +16,6 @@
     <string name="m3_datepicker_select_date">Selected date</string>
     <string name="m3_datepicker_input_title">Entered date</string>
     <string name="m3_datepicker_input_label">Date</string>
-    <string name="m3_datepicker_input_placeholder">mm/dd/yyyy</string>
+    <string name="m3_datepicker_input_placeholder">dd/mm/yyyy</string>
     <string name="m3_datepicker_today_description">Today</string>
 </resources>
