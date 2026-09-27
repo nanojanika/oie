@@ -1,0 +1,283 @@
+package ee.nano.testsupport
+
+import android.util.SparseArray
+import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.TaskCompletionSource
+import com.google.android.gms.tasks.Tasks
+import com.google.firebase.firestore.CollectionReference
+import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.EventListener
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.QuerySnapshot
+import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.WriteBatch
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkConstructor
+import io.mockk.unmockkConstructor
+
+class FakeFirestore {
+
+    enum class Op { SET, UPDATE, DELETE }
+
+    enum class On {
+        ALL, READ, WRITE, SET, UPDATE, DELETE;
+
+        internal fun matches(access: On): Boolean =
+            this == ALL || this == access || (this == WRITE && access in setOf(SET, UPDATE, DELETE))
+    }
+
+    data class Write(
+        val op: Op,
+        val path: String,
+        val data: Map<String, Any?>? = null,
+        val merge: Boolean = false,
+        val batched: Boolean = false
+    )
+
+    val db: FirebaseFirestore = mockk()
+
+    private val store = mutableMapOf<String, Map<String, Any?>>()
+    private val faults = mutableMapOf<String, Fault>()
+    private val applied = mutableListOf<Write>()
+    private val listeners = mutableListOf<Listener>()
+    private val documentRefs = mutableMapOf<String, DocumentReference>()
+    private val collectionRefs = mutableMapOf<String, CollectionReference>()
+    private var autoIds = 0
+
+    val writes: List<Write> get() = applied.toList()
+
+    val activeListenerPaths: List<String> get() = listeners.filter { !it.removed }.map { it.path }
+
+    val removedListenerPaths: List<String> get() = listeners.filter { it.removed }.map { it.path }
+
+    init {
+        every { db.collection(any()) } answers { collection(firstArg()) }
+        every { db.batch() } answers { newBatch() }
+    }
+
+    fun seed(path: String, data: Map<String, Any?> = emptyMap()) {
+        store[path] = copyOf(data)
+    }
+
+    fun remove(path: String) {
+        store.remove(path)
+    }
+
+    fun data(path: String): Map<String, Any?>? = store[path]?.let(::copyOf)
+
+    fun fail(path: String, error: Exception = RuntimeException("offline"), on: On = On.ALL) {
+        faults[path] = Fault(on, error)
+    }
+
+    fun hang(path: String, on: On = On.ALL) {
+        faults[path] = Fault(on, error = null)
+    }
+
+    fun emit(path: String) = deliver(path, null)
+
+    fun emitError(path: String, error: FirebaseFirestoreException = mockk(name = "listen error")) = deliver(path, error)
+
+    private fun collection(path: String): CollectionReference = collectionRefs.getOrPut(path) {
+        mockk<CollectionReference>().also { c ->
+            every { c.path } returns path
+            every { c.id } returns path.substringAfterLast('/')
+            every { c.document(any()) } answers { document("$path/${firstArg<String>()}") }
+            every { c.document() } answers { document("$path/auto-${++autoIds}") }
+            every { c.get() } answers { read(path) { querySnapshot(path) } }
+            every { c.get(any<Source>()) } answers { read(path) { querySnapshot(path) } }
+            every { c.addSnapshotListener(any<EventListener<QuerySnapshot>>()) } answers {
+                register(path, isDocument = false, firstArg())
+            }
+        }
+    }
+
+    private fun document(path: String): DocumentReference = documentRefs.getOrPut(path) {
+        mockk<DocumentReference>().also { d ->
+            every { d.path } returns path
+            every { d.id } returns path.substringAfterLast('/')
+            every { d.collection(any()) } answers { collection("$path/${firstArg<String>()}") }
+            every { d.set(any()) } answers { commit(listOf(Write(Op.SET, path, copyOf(firstArg())))) }
+            every { d.set(any(), any<SetOptions>()) } answers {
+                commit(listOf(Write(Op.SET, path, copyOf(firstArg()), merge = true)))
+            }
+            every { d.update(any<Map<String, Any>>()) } answers { commit(listOf(Write(Op.UPDATE, path, copyOf(firstArg())))) }
+            every { d.update(any<String>(), any(), *anyVararg()) } answers {
+                commit(listOf(Write(Op.UPDATE, path, fieldPairs(args))))
+            }
+            every { d.delete() } answers { commit(listOf(Write(Op.DELETE, path))) }
+            every { d.get() } answers { read(path) { documentSnapshot(path) } }
+            every { d.get(any<Source>()) } answers { read(path) { documentSnapshot(path) } }
+            every { d.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) } answers {
+                register(path, isDocument = true, firstArg())
+            }
+        }
+    }
+
+    private fun newBatch(): WriteBatch {
+        val pending = mutableListOf<Write>()
+        var committed = false
+        val batch = mockk<WriteBatch>()
+        fun stage(w: Write): WriteBatch {
+            check(!committed) { "A write batch can no longer be used after commit() has been called." }
+            pending += w.copy(batched = true)
+            return batch
+        }
+        every { batch.set(any(), any()) } answers { stage(Write(Op.SET, pathOf(firstArg()), copyOf(secondArg()))) }
+        every { batch.set(any(), any(), any<SetOptions>()) } answers {
+            stage(Write(Op.SET, pathOf(firstArg()), copyOf(secondArg()), merge = true))
+        }
+        every { batch.update(any(), any<Map<String, Any>>()) } answers {
+            stage(Write(Op.UPDATE, pathOf(firstArg()), copyOf(secondArg())))
+        }
+        every { batch.update(any(), any<String>(), any(), *anyVararg()) } answers {
+            stage(Write(Op.UPDATE, pathOf(firstArg()), fieldPairs(args.drop(1))))
+        }
+        every { batch.delete(any()) } answers { stage(Write(Op.DELETE, pathOf(firstArg()))) }
+        every { batch.commit() } answers {
+            check(!committed) { "A write batch can no longer be used after commit() has been called." }
+            committed = true
+            if (pending.size > MAX_BATCH_WRITES) {
+                Tasks.forException(firestoreError("INVALID_ARGUMENT", "Maximum $MAX_BATCH_WRITES writes allowed per request"))
+            } else {
+                commit(pending.toList())
+            }
+        }
+        return batch
+    }
+
+    private fun commit(ws: List<Write>): Task<Void> {
+        val staged = HashMap(store)
+        for (w in ws) {
+            faultAt(w.path)?.takeIf { it.on.matches(accessOf(w.op)) }?.let { return it.task() }
+            if (!apply(staged, w)) {
+                return Tasks.forException(firestoreError("NOT_FOUND", "No document to update: ${w.path}"))
+            }
+        }
+        store.clear()
+        store.putAll(staged)
+        applied += ws
+        return Tasks.forResult(null)
+    }
+
+    private fun apply(target: MutableMap<String, Map<String, Any?>>, w: Write): Boolean {
+        when (w.op) {
+            Op.SET -> target[w.path] = if (w.merge) target[w.path].orEmpty() + w.data!! else w.data!!
+            Op.UPDATE -> target[w.path] = (target[w.path] ?: return false) + w.data!!
+            Op.DELETE -> target.remove(w.path)
+        }
+        return true
+    }
+
+    private fun <T> read(path: String, result: () -> T): Task<T> =
+        faultAt(path)?.takeIf { it.on.matches(On.READ) }?.task() ?: Tasks.forResult(result())
+
+    private fun faultAt(path: String): Fault? = faults[path] ?: faults[path.substringBeforeLast('/') + "/*"]
+
+    private fun accessOf(op: Op): On = when (op) {
+        Op.SET -> On.SET
+        Op.UPDATE -> On.UPDATE
+        Op.DELETE -> On.DELETE
+    }
+
+    private fun documentSnapshot(path: String): DocumentSnapshot {
+        val fields = store[path]?.let(::copyOf)
+        val ref = document(path)
+        val snap = mockk<DocumentSnapshot>()
+        every { snap.id } returns path.substringAfterLast('/')
+        every { snap.reference } returns ref
+        every { snap.exists() } returns (fields != null)
+        @Suppress("UNCHECKED_CAST")
+        every { snap.data } returns fields as Map<String, Any>?
+        every { snap.get(any<String>()) } answers { fields?.get(firstArg()) }
+        every { snap.getString(any()) } answers { fields?.get(firstArg()) as? String }
+        every { snap.getBoolean(any()) } answers { fields?.get(firstArg()) as? Boolean }
+        every { snap.getLong(any()) } answers { (fields?.get(firstArg()) as? Number)?.toLong() }
+        return snap
+    }
+
+    private fun querySnapshot(path: String): QuerySnapshot {
+        val docs = store.keys
+            .filter { it.startsWith("$path/") && '/' !in it.removePrefix("$path/") }
+            .sorted()
+            .map { documentSnapshot(it) }
+        return mockk {
+            every { documents } returns docs
+            every { isEmpty } returns docs.isEmpty()
+            every { size() } returns docs.size
+        }
+    }
+
+    private fun register(path: String, isDocument: Boolean, listener: EventListener<*>): ListenerRegistration {
+        val entry = Listener(path, isDocument, listener)
+        listeners += entry
+        return mockk { every { remove() } answers { entry.removed = true; Unit } }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun deliver(path: String, error: FirebaseFirestoreException?) {
+        val targets = listeners.filter { it.path == path && !it.removed }
+        check(targets.isNotEmpty()) { "No active listener on $path" }
+        targets.forEach { l ->
+            if (l.removed) return@forEach
+            if (l.isDocument) {
+                (l.listener as EventListener<DocumentSnapshot>).onEvent(if (error == null) documentSnapshot(path) else null, error)
+            } else {
+                (l.listener as EventListener<QuerySnapshot>).onEvent(if (error == null) querySnapshot(path) else null, error)
+            }
+        }
+    }
+
+    private class Listener(val path: String, val isDocument: Boolean, val listener: EventListener<*>) {
+        var removed = false
+    }
+
+    private class Fault(val on: On, val error: Exception?) {
+        fun <T> task(): Task<T> = error?.let { Tasks.forException<T>(it) } ?: TaskCompletionSource<T>().task
+    }
+
+    private fun pathOf(ref: DocumentReference): String = ref.path
+
+    private fun fieldPairs(args: List<Any?>): Map<String, Any?> =
+        args.flatMap { if (it is Array<*>) it.toList() else listOf(it) }
+            .chunked(2)
+            .associate { (field, value) -> field as String to copyValue(value) }
+
+    companion object {
+        const val MAX_BATCH_WRITES = 500
+
+        private val codes: Map<String, FirebaseFirestoreException.Code> by lazy {
+            mockkConstructor(SparseArray::class)
+            try {
+                every { anyConstructed<SparseArray<Any>>().get(any()) } returns null
+                every { anyConstructed<SparseArray<Any>>().put(any(), any()) } returns Unit
+                FirebaseFirestoreException.Code.values().associateBy { it.name }
+            } finally {
+                unmockkConstructor(SparseArray::class)
+            }
+        }
+
+        fun firestoreError(codeName: String, message: String = codeName): FirebaseFirestoreException {
+            val code = codes.getValue(codeName)
+            return mockk<FirebaseFirestoreException>(relaxed = true).also {
+                every { it.code } returns code
+                every { it.message } returns message
+            }
+        }
+
+        fun permissionDenied(): FirebaseFirestoreException = firestoreError("PERMISSION_DENIED")
+
+        @Suppress("UNCHECKED_CAST")
+        private fun copyOf(data: Any?): Map<String, Any?> = copyValue(data) as Map<String, Any?>
+
+        private fun copyValue(value: Any?): Any? = when (value) {
+            is Map<*, *> -> value.entries.associateTo(LinkedHashMap()) { (k, v) -> k to copyValue(v) }
+            is List<*> -> value.map(::copyValue)
+            else -> value
+        }
+    }
+}
