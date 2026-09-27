@@ -76,6 +76,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
@@ -133,6 +134,7 @@ fun SettingsSectionContent(
     var depNicknameInput       by remember { mutableStateOf("") }
     var depAvatarInput         by remember { mutableStateOf(AVATAR_OPTIONS.first()) }
     var editingDependent       by remember { mutableStateOf<DependentPerson?>(null) }
+    var dependentToDeleteId    by rememberSaveable { mutableStateOf<String?>(null) }
 
     if (showLinkDialog) {
         AlertDialog(
@@ -267,6 +269,36 @@ fun SettingsSectionContent(
             },
             dismissButton = {
                 TextButton(onClick = { childToUnlink = null }) {
+                    Text(AppStrings.get("action.cancel", lang))
+                }
+            }
+        )
+    }
+
+    val dependentToDelete = dependentToDeleteId?.let { id -> dependents.find { it.id == id } }
+    dependentToDelete?.let { dep ->
+        AlertDialog(
+            onDismissRequest = { dependentToDeleteId = null },
+            title = { Text(AppStrings.get("settings.delete_managed_title", lang)) },
+            text = {
+                Text(
+                    AppStrings.get("settings.delete_managed_body", lang)
+                        .replace("{name}", "${dep.avatar} ${dep.nickname}")
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (dependentToDeleteId == dep.id) {
+                            dependentToDeleteId = null
+                            syncViewModel.deleteDependent(dep.id)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text(AppStrings.get("action.delete", lang)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { dependentToDeleteId = null }) {
                     Text(AppStrings.get("action.cancel", lang))
                 }
             }
@@ -761,7 +793,7 @@ if (profile.isParent) {
                         DependentPersonRow(
                             person    = dep,
                             onEdit    = { editingDependent = dep },
-                            onDelete  = { syncViewModel.deleteDependent(dep.id) }
+                            onDelete  = { dependentToDeleteId = dep.id }
                         )
                     }
                 }

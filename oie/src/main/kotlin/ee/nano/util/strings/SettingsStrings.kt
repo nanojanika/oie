@@ -86,6 +86,11 @@ internal val SettingsStrings = mapOf(
     "settings.pairing_generate_new" to mapOf(AppLanguage.ET to "Genereeri uus kood", AppLanguage.EN to "Generate new code"),
     "settings.managed_person_label" to mapOf(AppLanguage.ET to "Hallatav isik",      AppLanguage.EN to "Managed person"),
     "settings.remove"            to mapOf(AppLanguage.ET to "Eemalda",               AppLanguage.EN to "Remove"),
+    "settings.delete_managed_title" to mapOf(AppLanguage.ET to "Kustuta hallatav isik?", AppLanguage.EN to "Delete managed person?"),
+    "settings.delete_managed_body" to mapOf(
+        AppLanguage.ET to "Kas soovid isiku {name} kustutada? Kõik tema märked, päevikukanded ja ravimid kustutatakse jäädavalt.",
+        AppLanguage.EN to "Do you want to delete {name}? All of their marks, diary entries and medications will be deleted permanently."
+    ),
     "settings.ok"                to mapOf(AppLanguage.ET to "OK",                    AppLanguage.EN to "OK"),
     "settings.cancel"            to mapOf(AppLanguage.ET to "Tühista",               AppLanguage.EN to "Cancel"),
     "settings.role.change_btn"     to mapOf(AppLanguage.ET to "Muuda rolli vanemaks", AppLanguage.EN to "Change role to Parent"),

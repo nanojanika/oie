@@ -1,10 +1,16 @@
 package ee.nano.ui.common
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
+
+const val UNDO_TIMEOUT_MS = 4_000L
 
 data class UndoRequest(
     val id: Long,
@@ -14,9 +20,13 @@ data class UndoRequest(
     val onUndo: suspend () -> Unit
 )
 
-class UndoController {
+class UndoController(
+    private val scope: CoroutineScope,
+    private val timeoutMillis: Long = UNDO_TIMEOUT_MS
+) {
 
     private val nextId = AtomicLong(1L)
+    private var timeout: Job? = null
     private val _pending = MutableStateFlow<UndoRequest?>(null)
     val pending: StateFlow<UndoRequest?> = _pending.asStateFlow()
 
@@ -26,25 +36,34 @@ class UndoController {
         guard: () -> Boolean = { true },
         onUndo: suspend () -> Unit
     ) {
+        val id = nextId.getAndIncrement()
         _pending.value = UndoRequest(
-            id = nextId.getAndIncrement(),
+            id = id,
             message = message,
             actionLabel = actionLabel,
             guard = guard,
             onUndo = onUndo
         )
+        timeout?.cancel()
+        timeout = scope.launch {
+            delay(timeoutMillis)
+            dismiss(id)
+        }
     }
 
     suspend fun undo() {
         val request = _pending.value ?: return
         _pending.value = null
+        timeout?.cancel()
         if (!request.guard()) return
         request.onUndo()
     }
 
     fun dismiss(id: Long) {
-        if (_pending.value?.id == id) _pending.value = null
+        if (_pending.value?.id != id) return
+        _pending.value = null
+        timeout?.cancel()
     }
 }
 
-val LocalUndoController = staticCompositionLocalOf { UndoController() }
+val LocalUndoController = staticCompositionLocalOf { UndoController(CoroutineScope(Job().apply { cancel() })) }

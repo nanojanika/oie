@@ -10,17 +10,13 @@ import androidx.compose.material3.SnackbarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-private const val UNDO_TIMEOUT_MS = 4_000L
 
 @Composable
 fun BoxScope.UndoBar(modifier: Modifier = Modifier) {
@@ -29,11 +25,6 @@ fun BoxScope.UndoBar(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
 
     val pending = request ?: return
-
-    LaunchedEffect(pending.id) {
-        delay(UNDO_TIMEOUT_MS)
-        controller.dismiss(pending.id)
-    }
 
     Snackbar(
         modifier = modifier
