@@ -96,12 +96,9 @@ class AppStringsTest {
             "forecast.title",
             "forecast.source.modelForecast",
             "forecast.source.latestMeasuredForModel",
-            "forecast.freshness.updated",
             "forecast.card.updated",
             "forecast.card.day",
             "forecast.date.future_only",
-            "forecast.date.horizon_info",
-            "forecast.preset.4days",
             "forecast.visible_days_info",
             "forecast.visible_day_info",
             "forecast.trends.period_info",
@@ -120,12 +117,8 @@ class AppStringsTest {
             "forecast.trends.single_day_hint",
             "forecast.day.today",
             "forecast.day.tomorrow",
-            "forecast.species.detailTitle",
-            "forecast.species.closeDetail",
             "forecast.species.unknownRisk",
             "forecast.species.concentrationUnavailable",
-            "forecast.accessibility.openDetail",
-            "forecast.accessibility.closeDetail",
             "forecast.accessibility.partial",
             "forecast.accessibility.unavailable"
         )
@@ -368,12 +361,6 @@ class AppStringsTest {
                     "This will permanently delete all your data and sign you out. This action cannot be undone."
                 ),
             "catalog.edit_symptom" to ("Muuda sümptomit" to "Edit symptom"),
-            "forecast.date.horizon_info" to (
-                "Prognoos algab valitud asukohas viimasele mõõdetud päevale järgnevast päevast. " +
-                    "Kui Open-Meteo prognoos hõlmab vähem päevi, kuvatakse ainult olemasolevad päevad." to
-                    "The forecast starts after the last measured day for the selected location. " +
-                    "If the Open-Meteo forecast provides fewer days, only available days are shown."
-                ),
             "quickmark.custom_hint" to (
                 "Sisesta emoji (võid selle ka kopeerida ja kleepida):" to "Enter an emoji (copy and paste works too):"
                 ),

@@ -145,34 +145,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
     fun getLinkedChildUids(): Set<String> =
         prefs.getStringSet(KEY_LINKED_CHILDREN, emptySet()) ?: emptySet()
 
-    override fun backupForGuestSession() {
-        val profile = get()
-        prefs.edit().also { ed ->
-            ed.putString(KEY_BACKUP_NICKNAME,          profile.nickname)
-            ed.putString(KEY_BACKUP_AVATAR,            profile.avatar)
-            ed.putString(KEY_BACKUP_ROLE,              profile.role)
-            if (profile.firebaseUid != null)
-                ed.putString(KEY_BACKUP_FIREBASE_UID,  profile.firebaseUid)
-            else
-                ed.remove(KEY_BACKUP_FIREBASE_UID)
-            if (profile.pairingCode != null)
-                ed.putString(KEY_BACKUP_PAIRING_CODE,  profile.pairingCode)
-            else
-                ed.remove(KEY_BACKUP_PAIRING_CODE)
-            ed.putString(KEY_BACKUP_DEFAULT_TAB,       profile.defaultTab)
-            ed.putInt(KEY_BACKUP_SELECTED_STATION,     profile.selectedStation)
-            ed.putBoolean(KEY_BACKUP_SHOW_SYMPTOMS,    profile.showSymptoms)
-            ed.putString(KEY_BACKUP_LANGUAGE,          prefs.getString(KEY_LANGUAGE, "et") ?: "et")
-            if (prefs.contains(KEY_MONITORED_SYMPTOM_IDS)) {
-                ed.putString(KEY_BACKUP_MONITORED_SYMPTOM_IDS, prefs.getString(KEY_MONITORED_SYMPTOM_IDS, ""))
-            } else {
-                ed.remove(KEY_BACKUP_MONITORED_SYMPTOM_IDS)
-            }
-            ed.putBoolean(KEY_IS_GUEST_SESSION,        true)
-        }.apply()
-    }
-
-    override fun restoreFromBackup() {
+    private fun restoreFromBackup() {
         prefs.edit().also { ed ->
             ed.putString(KEY_NICKNAME,    prefs.getString(KEY_BACKUP_NICKNAME, "") ?: "")
             ed.putString(KEY_AVATAR,      prefs.getString(KEY_BACKUP_AVATAR, "🦊") ?: "🦊")
@@ -199,7 +172,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
     }
 
     fun neutralizeLegacyGuestSession(): Boolean {
-        val wasGuestSession = isGuestSession()
+        val wasGuestSession = prefs.getBoolean(KEY_IS_GUEST_SESSION, false)
         if (wasGuestSession && hasGuestBackup()) {
             restoreFromBackup()
             return true
@@ -211,12 +184,6 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         }.apply()
 
         return wasGuestSession
-    }
-
-    override fun isGuestSession(): Boolean = prefs.getBoolean(KEY_IS_GUEST_SESSION, false)
-
-    fun clearBackup() {
-        prefs.edit().also { clearBackupKeys(it) }.apply()
     }
 
     private fun hasGuestBackup(): Boolean =

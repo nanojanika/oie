@@ -19,7 +19,6 @@ import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
-import ee.nano.ui.common.SymptomMarkX
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBandAlpha
 import ee.nano.ui.theme.MedicationBlue
@@ -129,7 +128,7 @@ fun AnalysisDataContent(
     val allSymptoms by (syncViewModel?.allSymptoms?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
     val selectedContext    by syncViewModel?.selectedContext?.collectAsState()
         ?: remember { mutableStateOf(null) }
-    val activeProfile      by syncViewModel?.activeProfile?.collectAsState()
+    val activeProfile      by syncViewModel?.profile?.collectAsState()
         ?: remember { mutableStateOf<UserProfile?>(null) }
     val linkedChildren     by syncViewModel?.linkedChildren?.collectAsState()
         ?: remember { mutableStateOf(emptyList<LinkedChild>()) }

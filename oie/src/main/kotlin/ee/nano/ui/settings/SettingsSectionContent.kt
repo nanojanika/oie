@@ -104,7 +104,7 @@ fun SettingsSectionContent(
     val profileStore   = remember { UserProfileStore(context) }
     val lang           = LocalAppLanguage.current
     val uriHandler     = LocalUriHandler.current
-    val profile        by syncViewModel.activeProfile.collectAsState()
+    val profile        by syncViewModel.profile.collectAsState()
     val pairingCode    by syncViewModel.pairingCode.collectAsState()
     val pairingStatus by syncViewModel.pairingStatus.collectAsState()
     val linkedChildren    by syncViewModel.linkedChildren.collectAsState()

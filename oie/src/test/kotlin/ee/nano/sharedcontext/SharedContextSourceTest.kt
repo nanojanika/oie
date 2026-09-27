@@ -56,12 +56,12 @@ class SharedContextSourceTest {
 
         val lineAt = controls.indexOf(key)
         val rowAt = controls.indexOf("Date & Place row")
-        val horizonAt = controls.indexOf("forecast.date.horizon_info")
-        assertTrue("layout anchors not found - the placement check would be vacuous", rowAt >= 0 && horizonAt >= 0)
+        val dialogsAt = controls.indexOf("Date picker dialogs")
+        assertTrue("layout anchors not found - the placement check would be vacuous", rowAt >= 0 && dialogsAt >= 0)
         fun depthAt(index: Int) = controls.substring(0, index).let { it.count { c -> c == '{' } - it.count { c -> c == '}' } }
         assertEquals("the explanation must be a sibling of the chip Row, under showPlace alone", depthAt(rowAt) + 1, depthAt(lineAt))
         assertTrue("the explanation must follow the chip Row", lineAt > controls.indexOf("onSelectedStationChanged(station)"))
-        assertTrue("the explanation must precede the forecast-horizon note", lineAt < horizonAt)
+        assertTrue("the explanation must precede the date picker dialogs", lineAt < dialogsAt)
     }
 
     @Test
@@ -100,14 +100,14 @@ class SharedContextSourceTest {
         val summary = sourceFile("src/main/kotlin/ee/nano/ui/common/SharedContextSummary.kt").readText()
         val oie = sourceFile("src/main/kotlin/ee/nano/ui/oie/OieSectionContent.kt").readText()
         val analysis = sourceFile("src/main/kotlin/ee/nano/ui/analysis/CorrelationSectionContent.kt").readText()
-        val diary = sourceFile("src/main/kotlin/ee/nano/ui/diary/ParentCalendarOverlay.kt").readText()
+        val diary = sourceFile("src/main/kotlin/ee/nano/ui/diary/CalendarSectionView.kt").readText()
         val forecast = sourceFile("src/main/kotlin/ee/nano/ui/forecast/OieForecastSectionContent.kt").readText()
 
         assertTrue(summary.contains("contentDescription = labels.announcement"))
         assertTrue(summary.contains("fun CompactSharedContextSummary("))
         assertTrue(oie.contains("CompactSharedContextSummary("))
         assertTrue(analysis.contains("CompactSharedContextSummary("))
-        assertTrue(diary.contains("SharedContextSummary("))
+        assertTrue(diary.contains("CompactSharedContextSummary("))
         assertTrue(forecast.contains("CompactSharedContextSummary("))
         assertTrue(forecast.contains("showPeriod = false"))
         assertFalse(forecast.contains("ForecastDaySelector("))
@@ -170,9 +170,6 @@ class SharedContextSourceTest {
 
         assertTrue(datePicker.contains("minSelectableIso"))
         assertTrue(datePicker.contains("SelectableDates"))
-        assertTrue(sharedControls.contains("forecast.date.horizon_info"))
-        assertTrue(sharedControls.contains("forecast.preset.2days"))
-        assertTrue(sharedControls.contains("forecast.preset.4days"))
         assertTrue(sharedControls.contains("minSelectableIso = if (usesForecastDates)"))
         assertTrue(sharedControls.contains("selectedContext.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()"))
         assertTrue(syncVm.contains("fun setForecastDateRange(start: String, end: String)"))

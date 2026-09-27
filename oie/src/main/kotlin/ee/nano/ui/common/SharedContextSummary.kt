@@ -3,14 +3,11 @@ package ee.nano.ui.common
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.ElevatedAssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,60 +27,6 @@ import ee.nano.domain.model.UserProfile
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
-
-@Composable
-fun SharedContextSummary(
-    selectedContext: SelectedAppContext,
-    profile: UserProfile,
-    linkedChildren: List<LinkedChild>,
-    dependents: List<DependentPerson>,
-    showPlace: Boolean,
-    modifier: Modifier = Modifier,
-    showPerson: Boolean = true,
-    showPeriod: Boolean = true,
-    useForecastDates: Boolean = false,
-    onEditControls: (() -> Unit)? = null
-) {
-    val lang = LocalAppLanguage.current
-    val labels = contextSummaryLabels(
-        selectedContext = selectedContext,
-        profile = profile,
-        linkedChildren = linkedChildren,
-        dependents = dependents,
-        showPlace = showPlace,
-        lang = lang,
-        useForecastDates = useForecastDates
-    )
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .semantics { contentDescription = labels.announcement }
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (showPerson) {
-            ElevatedAssistChip(
-                onClick = { onEditControls?.invoke() },
-                label = { Text(labels.personPrefixed) }
-            )
-        }
-        if (showPeriod) {
-            AssistChip(
-                onClick = { onEditControls?.invoke() },
-                label = { Text(labels.periodPrefixed) }
-            )
-        }
-        if (showPlace) {
-            AssistChip(
-                onClick = { onEditControls?.invoke() },
-                label = { Text(labels.placePrefixed) }
-            )
-        }
-    }
-}
 
 @Composable
 fun CompactSharedContextSummary(
@@ -156,9 +99,6 @@ private fun CompactChipText(text: String) {
 }
 
 private data class ContextSummaryLabels(
-    val personPrefixed: String,
-    val periodPrefixed: String,
-    val placePrefixed: String,
     val personValue: String,
     val periodValue: String,
     val placeValue: String,
@@ -185,10 +125,6 @@ private fun contextSummaryLabels(
     val period = selectedPeriod ?: AppStrings.get("context.no_period", lang)
     val place = selectedContext.station.name(lang)
     
-    val personPrefixed = "${AppStrings.get("context.person", lang)}: $person"
-    val periodPrefixed = "${AppStrings.get("context.period", lang)}: $period"
-    val placePrefixed = "${AppStrings.get("context.place", lang)}: $place"
-    
     val announcement = buildString {
         append("${AppStrings.get("context.summary_cd", lang)}: ")
         append("${AppStrings.get("context.person", lang)} $person, ")
@@ -197,9 +133,6 @@ private fun contextSummaryLabels(
     }
 
     return ContextSummaryLabels(
-        personPrefixed = personPrefixed,
-        periodPrefixed = periodPrefixed,
-        placePrefixed = placePrefixed,
         personValue = person,
         periodValue = compactPeriodLabel(selectedPeriod, lang),
         placeValue = place,

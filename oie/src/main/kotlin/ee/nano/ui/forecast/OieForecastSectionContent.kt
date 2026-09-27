@@ -88,7 +88,7 @@ import ee.nano.ui.oie.OieCard
 import ee.nano.ui.oie.BannerLastMeasuredLine
 import ee.nano.ui.oie.BannerSourceLocationLine
 import ee.nano.ui.oie.SeverityLegendRow
-import ee.nano.ui.oie.SymptomXBadge
+import ee.nano.ui.oie.MarkedDayBadge
 import ee.nano.ui.oie.TrendArrow
 import ee.nano.ui.oie.severityRangeLabel
 import ee.nano.ui.theme.MedicationBlue
@@ -507,7 +507,7 @@ private fun ForecastDayValueCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     if (isMarked) {
-                        SymptomXBadge()
+                        MarkedDayBadge()
                     }
                     if (symptoms.isNotEmpty()) {
                         AllergySymptomsBadge(symptoms)

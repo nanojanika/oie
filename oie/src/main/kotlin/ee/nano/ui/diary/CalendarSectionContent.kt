@@ -109,7 +109,7 @@ fun rememberCalendarSectionState(
 
     val headerExpanded = syncViewModel?.diaryHeaderExpanded?.collectAsState()?.value ?: localHeaderExpanded
 
-    val activeProfile by syncViewModel?.activeProfile?.collectAsState() ?: remember { mutableStateOf(UserProfile()) }
+    val activeProfile by syncViewModel?.profile?.collectAsState() ?: remember { mutableStateOf(UserProfile()) }
 
     val selectedChildUid = syncViewModel?.let { svm ->
         val selectedUids by svm.selectedChildUids.collectAsState()
@@ -153,12 +153,7 @@ fun rememberCalendarSectionState(
         v
     } ?: false
 
-    val isGuestSession: Boolean = syncViewModel?.let { svm ->
-        val v by svm.isGuestSession.collectAsState()
-        v
-    } ?: false
-
-    val useRemoteOwnData = (hasLinkedParents || isGuestSession) && activeTargetUid == null
+    val useRemoteOwnData = hasLinkedParents && activeTargetUid == null
 
     val rawRemoteOwnSymptomMarks: List<SymptomMark> = syncViewModel?.let { svm ->
         val marks by svm.remoteOwnSymptomMarks.collectAsState()
@@ -463,7 +458,6 @@ fun rememberCalendarSectionState(
         showDayMedicationsDialog = showDayMedicationsDialog,
         selectedDateStr = selectedDateStr,
         showManageTakenLogs = showManageTakenLogs,
-        isGuestSession = isGuestSession,
         selectedChildUid = selectedChildUid,
         selectedDependentId = selectedDependentId,
         localMarkedDates = localMarkedDates,

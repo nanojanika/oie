@@ -2,9 +2,7 @@ package ee.nano.domain.usecase
 
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
-import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.DateRange
-import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.PersonExportBlock
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.util.AppLanguage
@@ -22,7 +20,7 @@ class ExportCsvUseCase {
             .filter { it.id in input.selectedIndicatorIds }
             .sortedBy { it.id }
         val oieByDate = input.measurements.groupBy { it.measured.take(10) }
-        val people = input.people.ifEmpty { listOf(input.legacyPersonBlock(lang)) }
+        val people = input.people
         val allDates = buildDateList(input.dateRange, oieByDate.keys + people.flatMap { it.dates })
         val rows = listOf(input.headerRow(selectedIndicators, people, lang)) +
             allDates.map { date -> input.dataRow(date, selectedIndicators, oieByDate, people, lang) }
@@ -31,38 +29,6 @@ class ExportCsvUseCase {
             row.joinToString(",") { csvEscape(it) }
         }
     }
-
-    fun preview(input: ExportInput, lang: AppLanguage = AppLanguage.ET): ExportPreview {
-        val people = input.people.ifEmpty { listOf(input.legacyPersonBlock(lang)) }
-        val start = input.dateRange.startIso
-        val end = input.dateRange.endIso
-        val rangeLabel = if (start != null && end != null) {
-            "${DateUtils.isoToDisplay(start)} - ${DateUtils.isoToDisplay(end)}"
-        } else {
-            AppStrings.get("context.no_period", lang)
-        }
-        return ExportPreview(
-            fileName = suggestFileName(input.dateRange, people.map { it.displayName }),
-            people = people.map { it.displayName },
-            dateRangeLabel = rangeLabel,
-            dataGroups = listOf(
-                AppStrings.get("analysis.export_group_oie", lang),
-                AppStrings.get("analysis.export_group_health", lang),
-                AppStrings.get("analysis.export_group_med_periods", lang),
-                AppStrings.get("analysis.export_group_med_taken", lang)
-            )
-        )
-    }
-
-    private fun ExportInput.legacyPersonBlock(lang: AppLanguage): PersonExportBlock = PersonExportBlock(
-        displayName = defaultPersonName,
-        symptomMarkedDates = symptomMarkedDates,
-        symptomSeverityByDate = symptomSeverityByDate,
-        enesetunneMarkedDates = enesetunneMarkedDates,
-        symptomsByDate = symptomsByDate,
-        allergensByDate = allergensByDate.mapValues { (_, names) -> names.map { AllergenEvent(it, 0) } },
-        medicationPeriods = medicationPeriods
-    )
 
     private fun ExportInput.headerRow(
         selectedIndicators: List<OieIndicator>,
@@ -83,7 +49,7 @@ class ExportCsvUseCase {
         val prefix = displayName.ifBlank { input.defaultPersonName }
         return listOf(
             "$prefix - ${AppStrings.get("csv.symptom_header", lang)}",
-            "$prefix - ${input.enesetunneHeaderOverride ?: AppStrings.get("csv.marked_day_header", lang)}",
+            "$prefix - ${AppStrings.get("csv.marked_day_header", lang)}",
             "$prefix - ${AppStrings.get("csv.symptoms_detail_header", lang)}",
             "$prefix - ${AppStrings.get("csv.allergens_header", lang)}",
             "$prefix - ${AppStrings.get("csv.quick_marks_header", lang)}",
@@ -125,7 +91,7 @@ class ExportCsvUseCase {
 
     private fun PersonExportBlock.dataCells(date: String, lang: AppLanguage): List<String> = listOf(
         symptomCell(date, lang),
-        if (date in enesetunneMarkedDates) AppStrings.get("csv.yes", lang) else AppStrings.get("csv.no", lang),
+        if (date in markedDayDates) AppStrings.get("csv.yes", lang) else AppStrings.get("csv.no", lang),
         symptomsByDate[date].orEmpty().distinct().joinToString("; "),
         allergensByDate[date].orEmpty()
             .distinctBy { it.name to it.severity }

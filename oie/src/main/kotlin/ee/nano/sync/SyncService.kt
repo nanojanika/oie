@@ -38,7 +38,7 @@ class SyncService(
     private val profileStore: UserProfileStore,
     private val dao: DiaryDao
 ) {
-    private val authManager = AuthSyncManager(scope, profileStore)
+    private val authManager = AuthSyncManager(scope)
     private val profileManager = ProfileSyncManager(scope, profileStore)
     private val _writeRejected = MutableStateFlow(false)
     private val diaryManager = DiarySyncManager(scope) { _writeRejected.value = true }
@@ -77,8 +77,6 @@ class SyncService(
     val systemMessages: StateFlow<List<SystemMessage>> = relationManager.systemMessages
     val roleChangePending: StateFlow<Boolean> = relationManager.roleChangePending
     val lastError: StateFlow<String?> = authManager.lastError
-    val remoteProfile: StateFlow<UserProfile?> = profileManager.remoteProfile
-    val isGuestSession: StateFlow<Boolean> = authManager.isGuestSession
     val writeRejected: StateFlow<Boolean> = _writeRejected
 
     private val listenerManager = FirestoreListenerManager()
@@ -119,23 +117,6 @@ class SyncService(
         }
     }
 
-    fun onGoogleSignInComplete(uid: String) {
-        authManager.onGoogleSignInComplete(uid) { onSignedIn(uid) }
-    }
-
-    fun onGuestSignedIn(uid: String) {
-        authManager.onGuestSignedIn(
-            uid = uid,
-            resetListeners = { resetListeners() },
-            clearRemoteDataFlows = { clearRemoteDataFlows() },
-            fetchRemoteProfile = { profileManager.fetchRemoteProfile(dbOrThrow(), uid) },
-            listenToLinkedChildren = { listenToLinkedChildren(uid) },
-            listenToDependents = { listenToDependents(uid) },
-            listenToLinkedParents = { listenToLinkedParents(uid) },
-            listenToOwnRemoteData = { listenToOwnRemoteData(uid) }
-        )
-    }
-
     fun signOutAndRestore() {
         authManager.signOutAndRestore(
             resetListeners = { resetListeners() },
@@ -152,8 +133,6 @@ class SyncService(
         resetListeners()
         clearRemoteDataFlows()
         authManager.setCurrentUid(uid)
-        profileManager.setRemoteProfile(null)
-        authManager.setGuestSession(false)
         profileStore.setFirebaseUid(uid)
         profileManager.uploadProfile(dbOrThrow(), uid)
         listenToLinkedChildren(uid)
@@ -327,7 +306,7 @@ class SyncService(
             userDoc.collection("linkedParents").serverDocs().forEach {
                 links.add(it.reference); links.add(db.collection("users").document(it.id).collection("linkedChildren").document(uid))
             }
-            setOfNotNull(profileStore.get().pairingCode, remoteProfile.value?.pairingCode).forEach { code ->
+            profileStore.get().pairingCode?.let { code ->
                 val codeDoc = db.collection("pairingCodes").document(code).get(Source.SERVER).await()
                 if (codeDoc.exists() && codeDoc.getString("uid") == uid) links.add(codeDoc.reference)
             }
@@ -392,7 +371,7 @@ class SyncService(
 
     private fun listenToDependents(parentUid: String) = profileManager.listenToDependents(dbOrThrow(), parentUid) { p, d -> listenToDependentMarks(p, d) }
 
-    private fun listenToLinkedParents(ownUid: String) = profileManager.listenToLinkedParents(dbOrThrow(), ownUid, isGuestSession.value,
+    private fun listenToLinkedParents(ownUid: String) = profileManager.listenToLinkedParents(dbOrThrow(), ownUid,
         onHasParents = { listenToOwnRemoteData(it) },
         onNoParents = { removeOwnRemoteDataListeners(); clearOwnRemoteDataFlows() }
     )

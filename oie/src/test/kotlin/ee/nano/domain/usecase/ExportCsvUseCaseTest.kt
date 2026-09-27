@@ -2,6 +2,7 @@ package ee.nano.domain.usecase
 
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.DateRange
+import ee.nano.domain.model.PersonExportBlock
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.util.AppLanguage
 import org.junit.Assert.assertFalse
@@ -25,9 +26,7 @@ class ExportCsvUseCaseTest {
         val input = ExportInput(
             measurements = measurements,
             selectedIndicatorIds = setOf(48),
-            symptomMarkedDates = emptySet(),
-            symptomSeverityByDate = emptyMap(),
-            medicationPeriods = emptyList(),
+            people = listOf(PersonExportBlock(displayName = "Person")),
             dateRange = DateRange(startIso = dateMeasured, endIso = dateForecast),
             stationName = "Tallinn"
         )

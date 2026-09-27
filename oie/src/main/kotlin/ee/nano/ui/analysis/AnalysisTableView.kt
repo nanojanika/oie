@@ -26,7 +26,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.ui.theme.symptomFeelingColor
-import ee.nano.ui.common.SymptomMarkX
+import ee.nano.ui.common.MarkedDayMark
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationRowAlpha
@@ -128,7 +128,7 @@ fun AnalysisDataTable(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            SymptomMarkX(fontSize = cellFontSize)
+                            MarkedDayMark(fontSize = cellFontSize)
                             Spacer(Modifier.width(2.dp))
                             Text(
                                 text       = AppStrings.get("csv.marked_day_header", lang),
@@ -157,7 +157,7 @@ fun AnalysisDataTable(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
-                                    SymptomMarkX(fontSize = cellFontSize)
+                                    MarkedDayMark(fontSize = cellFontSize)
                                     Spacer(Modifier.width(2.dp))
                                     Text(
                                         text       = AppStrings.get("csv.marked_day_header", lang),

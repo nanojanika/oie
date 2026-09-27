@@ -63,8 +63,6 @@ class SyncViewModelTest {
         every { syncService.childrenSymptomMarks } returns childMarks
         every { syncService.dependentSymptomMarks } returns dependentMarks
         every { syncService.isAvailable } returns MutableStateFlow(true)
-        every { syncService.isGuestSession } returns MutableStateFlow(false)
-        every { syncService.remoteProfile } returns MutableStateFlow(null)
         every { syncService.linkedChildren } returns MutableStateFlow(emptyList())
         every { syncService.childrenQuickMarks } returns MutableStateFlow(emptyMap())
         every { syncService.childrenDiaryEntries } returns MutableStateFlow(emptyMap())
@@ -210,7 +208,7 @@ class SyncViewModelTest {
     }
 
     @Test
-    fun `listener-driven inactive flags reach profile and activeProfile live`() {
+    fun `listener-driven inactive flags reach the profile live`() {
         val viewModel = createViewModel()
         dispatcher.scheduler.advanceUntilIdle()
         assertFalse(viewModel.profile.value.isInactive)
@@ -220,8 +218,6 @@ class SyncViewModelTest {
 
         assertTrue(viewModel.profile.value.isInactive)
         assertTrue(viewModel.profile.value.pendingDeletion)
-        assertTrue(viewModel.activeProfile.value.isInactive)
-        assertTrue(viewModel.activeProfile.value.pendingDeletion)
 
         viewModel.toggleChildSymptomMark("child", TEST_DATE)
         verify(exactly = 0) { syncService.uploadSymptomMark(any(), any()) }

@@ -11,7 +11,6 @@ import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationGrey
 import ee.nano.ui.theme.SymptomMarkColor
-import ee.nano.ui.theme.subtleDivider
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
@@ -182,7 +181,7 @@ private fun DayCard(
                         )
                     }
                     if (isMarked) {
-                        SymptomXBadge()
+                        MarkedDayBadge()
                     }
                     if (symptoms.isNotEmpty()) {
                         AllergySymptomsBadge(symptoms)
@@ -307,7 +306,7 @@ internal fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>) {
 }
 
 @Composable
-internal fun SymptomXBadge() {
+internal fun MarkedDayBadge() {
     Surface(
         shape = RoundedCornerShape(4.dp),
         color = SymptomMarkColor.copy(alpha = 0.12f)
@@ -340,148 +339,5 @@ internal fun AllergySymptomsBadge(symptoms: List<String>) {
                 }
             }
         }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun WeekOverviewCard(
-    measurements:      List<OieMeasurement>,
-    markedDates:       Set<String>   = emptySet(),
-    medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
-    symptomsByDate:    Map<String, List<String>> = emptyMap()
-) {
-    val byDate = measurements
-        .groupBy { it.measured.take(10) }
-        .entries
-        .sortedByDescending { it.key }
-        .take(7)
-
-    if (byDate.isEmpty()) return
-
-    Card(
-        modifier  = Modifier.fillMaxWidth(),
-        shape     = MaterialTheme.shapes.medium,
-        colors    = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
-        Column {
-            byDate.forEachIndexed { idx, (dateIso, readings) ->
-                WeekDayRow(
-                    dateIso           = dateIso,
-                    readings          = readings,
-                    isMarked          = dateIso in markedDates,
-                    medicationPeriods = medicationPeriods,
-                    symptoms          = symptomsByDate[dateIso] ?: emptyList()
-                )
-                if (idx < byDate.size - 1) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(0.5.dp)
-                            .padding(horizontal = 12.dp)
-                            .background(MaterialTheme.colorScheme.subtleDivider)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WeekDayRow(
-    dateIso:           String,
-    readings:          List<OieMeasurement>,
-    isMarked:          Boolean = false,
-    medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
-    symptoms:          List<String> = emptyList()
-) {
-    val lang = LocalAppLanguage.current
-    val displayDate   = DateUtils.formatDisplayDate(dateIso, lang)
-    val totalIndex    = readings.sumOf { it.value.toFloatOrNull()?.toDouble() ?: 0.0 }
-    val dominantReading = readings.maxByOrNull { it.value.toFloatOrNull() ?: 0f }
-    val maxVal = dominantReading?.value?.toFloatOrNull() ?: 0f
-    val ind = dominantReading?.let { OieIndicator.fromId(it.indicator) }
-    val totalSeverity = OieSeverity.fromMeasured(maxVal.toString(), ind)
-    val activeMeds    = medicationPeriods.filter { it.isActiveOnDate(dateIso) }
-    val activeReadings = readings.filter { (it.value.toFloatOrNull() ?: 0f) > 0f }
-                                 .sortedByDescending { it.value.toFloatOrNull() ?: 0f }
-
-    Row(
-        modifier              = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment     = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text       = displayDate,
-                    style      = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color      = MaterialTheme.colorScheme.onSurface
-                )
-                if (readings.any { it.isForecast }) {
-                    Text(
-                        text = "(${AppStrings.get("forecast.label.forecasted", lang)})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                if (isMarked) SymptomXBadge()
-                if (symptoms.isNotEmpty()) AllergySymptomsBadge(symptoms)
-                if (activeMeds.isNotEmpty()) MedicationDayBadge(activeMeds)
-            }
-            if (activeReadings.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    activeReadings.take(5).forEach { m ->
-                        CompactOiePill(measurement = m)
-                    }
-                }
-            } else {
-                Text(
-                    text     = AppStrings.get("severity.none", lang),
-                    style    = MaterialTheme.typography.labelSmall,
-                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.40f),
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        TotalIndexChip(total = totalIndex.toInt(), severity = totalSeverity)
-    }
-}
-
-@Composable
-private fun CompactOiePill(measurement: OieMeasurement) {
-    val indicator = OieIndicator.fromId(measurement.indicator)
-    val severity  = OieSeverity.fromMeasured(measurement.value, indicator)
-
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(severity.color.copy(alpha = 0.12f))
-            .padding(horizontal = 5.dp, vertical = 2.dp),
-        verticalAlignment     = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        Text(
-            text     = indicator?.icon ?: "🌿",
-            fontSize = 11.sp
-        )
-        Text(
-            text       = measurement.value,
-            style      = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color      = severity.color,
-            fontSize   = 10.sp
-        )
     }
 }

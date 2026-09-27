@@ -12,10 +12,4 @@
     <string name="forecast_disclaimer">Prognoos pärineb Open-Meteo teenusest ja põhineb CAMS-i mudelandmetel.</string>
     <string name="measured_prefix">Mõõdetud: </string>
     <string name="unit">tk/m³</string>
-
-    <string name="m3_datepicker_select_date">Valitud kuupäev</string>
-    <string name="m3_datepicker_input_title">Sisestatud kuupäev</string>
-    <string name="m3_datepicker_input_label">Kuupäev</string>
-    <string name="m3_datepicker_input_placeholder">pp.kk.aaaa</string>
-    <string name="m3_datepicker_today_description">Täna</string>
 </resources>

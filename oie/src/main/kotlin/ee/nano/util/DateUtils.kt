@@ -35,12 +35,6 @@ object DateUtils {
         return date.plusDays(days.toLong()).format(isoFormatter)
     }
 
-    fun addHoursToInstant(isoInstant: String, hours: Int): String = try {
-        Instant.parse(isoInstant).plus(hours.toLong(), ChronoUnit.HOURS).toString()
-    } catch (_: Exception) {
-        isoInstant
-    }
-
     fun daysBetween(iso1: String, iso2: String): Int {
         val d1 = LocalDate.parse(iso1.take(10), isoFormatter)
         val d2 = LocalDate.parse(iso2.take(10), isoFormatter)
@@ -67,8 +61,6 @@ object DateUtils {
             null
         }
     }
-
-    fun nowIsoInstant(): String = Instant.now().toString()
 
     fun isAfter(iso1: String, iso2: String): Boolean = try {
         Instant.parse(iso1).isAfter(Instant.parse(iso2))

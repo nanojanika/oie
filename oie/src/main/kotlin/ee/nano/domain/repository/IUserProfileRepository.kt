@@ -12,10 +12,7 @@ interface IUserProfileRepository {
     fun getSelectedStation(): OieStation
     fun setSelectedStation(stationId: Int)
     fun isSetupComplete(): Boolean
-    fun isGuestSession(): Boolean
     fun setFirebaseUid(uid: String)
-    fun backupForGuestSession()
-    fun restoreFromBackup()
 
     fun getShowSymptoms(): Boolean
     fun setShowSymptoms(show: Boolean)

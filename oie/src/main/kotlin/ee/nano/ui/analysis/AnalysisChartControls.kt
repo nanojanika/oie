@@ -3,96 +3,16 @@ package ee.nano.ui.analysis
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ee.nano.domain.enum.OieIndicator
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import java.util.Locale
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-fun IndicatorBottomSheet(
-    selectedIndicatorIds: Set<Int>,
-    onToggleIndicator: (Int) -> Unit,
-    onSelectAll: () -> Unit,
-    onDeselectAll: () -> Unit,
-    isOieDataAvailable: Boolean,
-    onDismiss: () -> Unit
-) {
-    val lang = LocalAppLanguage.current
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = { BottomSheetDefaults.DragHandle() }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = AppStrings.get("analysis.filter_title", lang),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onSelectAll) {
-                        Text(AppStrings.get("analysis.select_all", lang))
-                    }
-                    TextButton(onClick = onDeselectAll) {
-                        Text(AppStrings.get("analysis.deselect_all", lang))
-                    }
-                }
-            }
-
-            if (!isOieDataAvailable) {
-                Text(
-                    text = AppStrings.get("analysis.missing_oie_data", lang),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                OieIndicator.entries.forEach { indicator ->
-                    FilterChip(
-                        selected = indicator.id in selectedIndicatorIds,
-                        onClick = { onToggleIndicator(indicator.id) },
-                        label = { Text(indicator.displayName(lang)) }
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Text(AppStrings.get("action.ok", lang))
-            }
-        }
-    }
-}
 
 @Composable
 fun ActionBar(

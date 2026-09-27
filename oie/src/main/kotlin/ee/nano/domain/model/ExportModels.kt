@@ -4,7 +4,7 @@ data class PersonExportBlock(
     val displayName: String,
     val symptomMarkedDates: Set<String> = emptySet(),
     val symptomSeverityByDate: Map<String, Int> = emptyMap(),
-    val enesetunneMarkedDates: Set<String> = emptySet(),
+    val markedDayDates: Set<String> = emptySet(),
     val symptomsByDate: Map<String, List<String>> = emptyMap(),
     val allergensByDate: Map<String, List<AllergenEvent>> = emptyMap(),
     val quickMarksByDate: Map<String, List<String>> = emptyMap(),
@@ -14,7 +14,7 @@ data class PersonExportBlock(
 ) {
     val dates: Set<String> = symptomMarkedDates +
         symptomSeverityByDate.keys +
-        enesetunneMarkedDates +
+        markedDayDates +
         symptomsByDate.keys +
         allergensByDate.keys +
         quickMarksByDate.keys +

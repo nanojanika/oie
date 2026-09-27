@@ -54,7 +54,6 @@ data class CalendarSectionState(
     val showDayMedicationsDialog: Boolean,
     val selectedDateStr: String?,
     val showManageTakenLogs: Boolean,
-    val isGuestSession: Boolean,
     val selectedChildUid: String?,
     val selectedDependentId: String?,
     val localMarkedDates: Set<String>,

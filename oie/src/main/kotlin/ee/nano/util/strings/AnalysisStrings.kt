@@ -24,7 +24,6 @@ internal val AnalysisStrings = mapOf(
     "analysis.expand_header"   to mapOf(AppLanguage.ET to "Laienda päis",     AppLanguage.EN to "Expand header"),
     "analysis.hide_filters"    to mapOf(AppLanguage.ET to "Peida filtrid",    AppLanguage.EN to "Hide filters"),
     "analysis.show_filters"    to mapOf(AppLanguage.ET to "Näita filtreid",   AppLanguage.EN to "Show filters"),
-    "analysis.filter_title"    to mapOf(AppLanguage.ET to "Filtrid",          AppLanguage.EN to "Filters"),
     "analysis.prognosed_label" to mapOf(AppLanguage.ET to "Prognoositud",    AppLanguage.EN to "Forecast"),
     "analysis.measured_label"  to mapOf(AppLanguage.ET to "Mõõdetud",       AppLanguage.EN to "Measured"),
     "analysis.data_type_header" to mapOf(AppLanguage.ET to "Andmete tüüp", AppLanguage.EN to "Data type"),
@@ -273,18 +272,6 @@ internal val AnalysisStrings = mapOf(
     "analysis.effectiveness.not_ready.body" to mapOf(
         AppLanguage.ET to "Vali pikem ajavahemik või lisa andmeid, et näha seoseid ravimite ja sümptomite vahel.",
         AppLanguage.EN to "Select a longer period or add more data to see associations between medication and symptoms."
-    ),
-    "analysis.effectiveness.legend.title" to mapOf(
-        AppLanguage.ET to "Esiletõstetud päevad",
-        AppLanguage.EN to "Highlighted days"
-    ),
-    "analysis.effectiveness.legend.overlap" to mapOf(
-        AppLanguage.ET to "Sümptomitega kokkupuude",
-        AppLanguage.EN to "Exposure with symptoms"
-    ),
-    "analysis.effectiveness.legend.exposure" to mapOf(
-        AppLanguage.ET to "Ilma sümptomiteta kokkupuude",
-        AppLanguage.EN to "Exposure without symptoms"
     ),
     "analysis.effectiveness.action.clear" to mapOf(
         AppLanguage.ET to "Tühista valik",

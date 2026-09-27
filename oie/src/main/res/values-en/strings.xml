@@ -12,10 +12,4 @@
     <string name="forecast_disclaimer">The forecast is provided through Open-Meteo and is based on CAMS model data.</string>
     <string name="measured_prefix">Measured: </string>
     <string name="unit">grains/m³</string>
-
-    <string name="m3_datepicker_select_date">Selected date</string>
-    <string name="m3_datepicker_input_title">Entered date</string>
-    <string name="m3_datepicker_input_label">Date</string>
-    <string name="m3_datepicker_input_placeholder">dd/mm/yyyy</string>
-    <string name="m3_datepicker_today_description">Today</string>
 </resources>

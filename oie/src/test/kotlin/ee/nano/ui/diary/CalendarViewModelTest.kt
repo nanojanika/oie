@@ -245,25 +245,6 @@ class CalendarViewModelTest {
     }
 
     @Test
-    fun `monitored symptom remains a no-op in remote-only mode`() {
-        val viewModel = createViewModel().apply {
-            setGuestMode(true)
-            setMonitoredSymptomIds(setOf(8L))
-        }
-        testDispatcher.scheduler.runCurrent()
-        clearMocks(dao, answers = false, recordedCalls = true)
-        var callbackCount = 0
-        viewModel.onDiaryEntrySaved = { _, _, _ -> callbackCount++ }
-        viewModel.onSymptomMarkToggled = { _, _ -> callbackCount++ }
-
-        viewModel.toggleSymptomMark(TEST_DATE)
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals(0, callbackCount)
-        confirmVerified(dao)
-    }
-
-    @Test
     fun `legacy local toggle preserves explicit target and callback payloads`() {
         val existing = SymptomMark(id = 31L, date = TEST_DATE, targetUid = "child")
         coEvery { dao.getSymptomMarkForDate(TEST_DATE, "child") } returnsMany listOf(null, existing)
@@ -288,27 +269,6 @@ class CalendarViewModelTest {
     }
 
     @Test
-    fun `legacy remote-only toggle emits generated mark without local refresh`() {
-        val viewModel = createViewModel().apply {
-            setActiveTargetUid("active")
-            setGuestMode(true)
-        }
-        testDispatcher.scheduler.runCurrent()
-        clearMocks(dao, answers = false, recordedCalls = true)
-        var callback: Pair<SymptomMark?, Long?>? = null
-        viewModel.onSymptomMarkToggled = { mark, deletedId -> callback = mark to deletedId }
-
-        viewModel.toggleSymptomMark(TEST_DATE, "remote note", "explicit")
-        testDispatcher.scheduler.runCurrent()
-
-        assertTrue(callback?.first?.id != 0L)
-        assertEquals("explicit", callback?.first?.targetUid)
-        assertEquals("remote note", callback?.first?.notes)
-        assertEquals(null, callback?.second)
-        confirmVerified(dao)
-    }
-
-    @Test
     fun `a day mark takes the preselected station`() {
         every { profileStore.getSelectedStation() } returns OieStation.TARTU
         coEvery { dao.getSymptomMarkForDate(TEST_DATE, null) } returns null
@@ -320,20 +280,6 @@ class CalendarViewModelTest {
 
         assertEquals(OieStation.TARTU.id, inserted.captured.stationId)
         assertNotEquals(0, inserted.captured.stationId)
-    }
-
-    @Test
-    fun `a remote-only day mark takes the preselected station`() {
-        every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
-        val viewModel = createViewModel().apply { setGuestMode(true) }
-        testDispatcher.scheduler.runCurrent()
-        var emitted: SymptomMark? = null
-        viewModel.onSymptomMarkToggled = { mark, _ -> emitted = mark }
-
-        viewModel.toggleSymptomMark(TEST_DATE, "remote note")
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals(OieStation.KURESSAARE.id, emitted?.stationId)
     }
 
     @Test
@@ -383,23 +329,6 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         assertEquals(OieStation.PARNU.id, inserted.captured.stationId)
-    }
-
-    @Test
-    fun `a remote-only quick mark follows the form location`() {
-        every { profileStore.getSelectedStation() } returns OieStation.TALLINN
-        val viewModel = createViewModel().apply { setGuestMode(true) }
-        testDispatcher.scheduler.runCurrent()
-        var emitted: QuickMark? = null
-        viewModel.onQuickMarkInserted = { mark -> emitted = mark }
-
-        viewModel.insertQuickMark(
-            TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27",
-            stationId = OieStation.JOHVI.id
-        )
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals(OieStation.JOHVI.id, emitted?.stationId)
     }
 
     @Test
@@ -741,8 +670,8 @@ class CalendarViewModelTest {
 
     @Test(timeout = 30_000)
     fun `a day-mark correction reports failure when the monitored branch cannot write`() {
+        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns emptyList()
         val viewModel = createViewModel().apply {
-            setGuestMode(true)
             setMonitoredSymptomIds(setOf(7L))
         }
         testDispatcher.scheduler.runCurrent()
@@ -752,6 +681,7 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         assertEquals(false, applied)
+        coVerify(exactly = 0) { dao.updateEntry(any()) }
     }
 
     @Test(timeout = 30_000)
@@ -796,27 +726,6 @@ class CalendarViewModelTest {
 
         assertEquals(4242L, emitted?.id)
         assertEquals(OieStation.PARNU.id, emitted?.stationId)
-    }
-
-    @Test(timeout = 30_000)
-    fun `a remote-only quick mark correction emits without writing to the dao`() {
-        val mark = QuickMark(
-            id = 4242,
-            date = TEST_DATE,
-            timeSlot = TimeSlot.FULL_DAY,
-            icon = "\uD83E\uDD27",
-            stationId = OieStation.JOHVI.id
-        )
-        val viewModel = createViewModel().apply { setGuestMode(true) }
-        var emitted: QuickMark? = null
-        viewModel.onQuickMarkCorrected = { emitted = it }
-        testDispatcher.scheduler.runCurrent()
-
-        viewModel.updateQuickMark(mark)
-        testDispatcher.scheduler.runCurrent()
-
-        assertEquals(OieStation.JOHVI.id, emitted?.stationId)
-        coVerify(exactly = 0) { dao.updateQuickMark(any()) }
     }
 
     @Test(timeout = 30_000)

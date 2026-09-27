@@ -29,7 +29,6 @@ require_text() {
 }
 
 require_text 'match /oieForecasts/{locationId}' 'forecast snapshot rule block'
-require_text 'match /oieForecastCatalog/{document=**}' 'forecast catalog rule block'
 require_text 'allow read, list: if true;' 'public forecast read rule'
 require_text 'allow write: if false;' 'denied forecast write rule'
 
