@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -68,7 +69,10 @@ fun SeasonBanner(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { uriHandler.openUri("https://ohuseire.ee") },
+            .clickable(
+                role         = Role.Button,
+                onClickLabel = AppStrings.get("oie.source.open_site", lang)
+            ) { uriHandler.openUri("https://ohuseire.ee") },
         shape    = MaterialTheme.shapes.large,
         colors   = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)

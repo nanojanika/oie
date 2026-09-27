@@ -241,6 +241,7 @@ fun SymptomMarkCalendar(
                         }
                     },
                     dayFocusRequester = dayFocusRequesters::get,
+                    markedLabel = monitoredSymptomLabel,
                     onMonthSelected = { y, m -> actions.onNavigateToMonth(y, m) }
                 )
 

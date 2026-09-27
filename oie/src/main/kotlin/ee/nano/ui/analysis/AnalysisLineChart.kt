@@ -6,6 +6,7 @@ import ee.nano.domain.model.HealthEvent
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.MARKED_DAY_ICON
+import ee.nano.ui.common.analysisChartDescription
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.symptomDisplayName
 import ee.nano.ui.diary.medicationCategoryColor
@@ -71,6 +72,8 @@ import androidx.compose.ui.graphics.nativeCanvas
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -145,6 +148,11 @@ fun AnalysisLineChart(
         if (localZoom != zoomLevel) localZoom = zoomLevel
     }
 
+    val chartLang = LocalAppLanguage.current
+    val chartDescription = remember(activeSeries, allDates, markedDates, symptomSeverityByDate, showSymptoms, chartLang) {
+        analysisChartDescription(activeSeries, allDates, markedDates, symptomSeverityByDate, showSymptoms, chartLang)
+    }
+
     Column(modifier = modifier) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val screenWidth    = maxWidth
@@ -191,6 +199,10 @@ fun AnalysisLineChart(
                         modifier = Modifier
                             .width(chartBodyWidth)
                             .height(chartHeight)
+                            .then(
+                                if (chartDescription.isBlank()) Modifier
+                                else Modifier.semantics { contentDescription = chartDescription }
+                            )
                     ) {
                         val w     = size.width
                         val h     = size.height

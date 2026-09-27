@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -354,7 +355,10 @@ fun MonthNavigationHeader(
             textAlign  = TextAlign.Center,
             modifier   = Modifier
                 .weight(1f)
-                .clickable { showPicker = true }
+                .clickable(
+                    role         = Role.Button,
+                    onClickLabel = AppStrings.get("calendar.choose_month", lang)
+                ) { showPicker = true }
         )
         IconButton(onClick = onNext) {
             Icon(Icons.Default.ChevronRight, contentDescription = AppStrings.get("calendar.next_month", lang))

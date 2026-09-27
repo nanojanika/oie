@@ -16,6 +16,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,6 +27,8 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.theme.*
+import ee.nano.ui.common.calendarDayDescription
+import ee.nano.util.LocalAppLanguage
 
 @Composable
 fun DayCell(
@@ -44,6 +48,16 @@ fun DayCell(
         isLandscape                   -> 1.8f
         else                          -> 0.85f
     }
+    val lang = LocalAppLanguage.current
+    val showsDiary   = (day.hasDiaryEntry || extraHasDiary) && showOwnData
+    val symptomIcons = day.symptomIcons + extraSymptomIcons
+    val description = if (day.isPadding) null else calendarDayDescription(
+        day            = day,
+        lang           = lang,
+        hasDiaryEntry  = showsDiary,
+        symptomIcons   = if (symptomIcons.size > 1 || showsDiary) symptomIcons else emptyList(),
+        quickMarkIcons = day.quickMarkIcons + extraQuickIcons
+    )
     Box(
         modifier = modifier
             .aspectRatio(cellRatio)
@@ -54,7 +68,8 @@ fun DayCell(
                     1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)
                 ) else Modifier
             )
-            .clickable(enabled = !day.isPadding, onClick = onClick),
+            .clickable(enabled = !day.isPadding, onClick = onClick)
+            .then(description?.let { d -> Modifier.semantics { contentDescription = d } } ?: Modifier),
         contentAlignment = Alignment.Center
     ) {
         if (!day.isPadding && day.activeMedications.isNotEmpty()) {

@@ -29,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -122,11 +124,15 @@ fun OieCard(
                         modifier   = Modifier.weight(1f, fill = false)
                     )
                     if (indicator != null) {
-                        IconButton(onClick = { descriptionExpanded = !descriptionExpanded }) {
+                        val infoState = AppStrings.get(if (descriptionExpanded) "a11y.expanded" else "a11y.collapsed", lang)
+                        IconButton(
+                            onClick  = { descriptionExpanded = !descriptionExpanded },
+                            modifier = Modifier.semantics { stateDescription = infoState }
+                        ) {
                             Icon(
                                 imageVector        = Icons.Outlined.Info,
-                                contentDescription = if (descriptionExpanded) AppStrings.get("oie.collapse_header", lang)
-                                                     else AppStrings.get("oie.expand_header", lang),
+                                contentDescription = AppStrings.get("oie.info_about", lang)
+                                    .replace("{name}", indicator.displayName(lang)),
                                 tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                                 modifier           = Modifier.size(16.dp)
                             )

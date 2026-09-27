@@ -138,5 +138,15 @@ internal val CommonStrings = mapOf(
     "sync.write_rejected" to mapOf(
         AppLanguage.ET to "Muudatust ei salvestatud: server keeldus sellest (puudub õigus).",
         AppLanguage.EN to "The change was not saved: the server rejected it (no permission)."
-    )
+    ),
+    "a11y.expanded"  to mapOf(AppLanguage.ET to "laiendatud", AppLanguage.EN to "expanded"),
+    "a11y.collapsed" to mapOf(AppLanguage.ET to "ahendatud",  AppLanguage.EN to "collapsed"),
+    "chart.a11y.sparkline" to mapOf(
+        AppLanguage.ET to "Õietolmu graafik, {days} päeva: vähim {min}, suurim {max}, viimane {last} {unit}",
+        AppLanguage.EN to "Oie chart, {days} days: lowest {min}, highest {max}, latest {last} {unit}"
+    ),
+    "chart.a11y.marked_days" to mapOf(AppLanguage.ET to "märgitud päevi: {count}", AppLanguage.EN to "marked days: {count}"),
+    "chart.a11y.analysis"    to mapOf(AppLanguage.ET to "Õietolmu graafik {start} – {end}", AppLanguage.EN to "Oie chart {start} – {end}"),
+    "chart.a11y.series"      to mapOf(AppLanguage.ET to "{label}: suurim {max} ({date})", AppLanguage.EN to "{label}: highest {max} ({date})"),
+    "chart.a11y.feeling_max" to mapOf(AppLanguage.ET to "suurim sümptomi tunne {value}/5", AppLanguage.EN to "highest symptom feeling {value}/5")
 )

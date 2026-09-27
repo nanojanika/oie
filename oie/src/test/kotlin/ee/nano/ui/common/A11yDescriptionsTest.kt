@@ -1,0 +1,180 @@
+package ee.nano.ui.common
+
+import androidx.compose.ui.graphics.Color
+import ee.nano.domain.enum.MedicationCategory
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.enum.OieIndicator
+import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.model.OieDataPoint
+import ee.nano.ui.analysis.ChartSeries
+import ee.nano.ui.diary.CalendarDay
+import ee.nano.ui.diary.MedicationDayInfo
+import ee.nano.util.AppLanguage
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class A11yDescriptionsTest {
+
+    private fun med(name: String, status: MedicationStatus = MedicationStatus.ACTIVE) =
+        MedicationDayInfo(entryId = 1, category = MedicationCategory.ANTIHISTAMINE, status = status, name = name)
+
+    @Test
+    fun `marked day today with high oie and a medication reads as one estonian sentence`() {
+        val day = CalendarDay(
+            dateStr = "2026-05-28", dayNum = 28, oieMaxSeverity = OieSeverity.HIGH,
+            isToday = true, activeMedications = listOf(med("Zyrtec"))
+        )
+        assertEquals(
+            "28. mai 2026, Täna, Päevamärge, Kõrge õietolm, Aktiivne ravim: Zyrtec",
+            calendarDayDescription(day, AppLanguage.ET, isMarked = true)
+        )
+    }
+
+    @Test
+    fun `allergia day names the diary entry and keeps the emoji shown in the cell`() {
+        val day = CalendarDay(dateStr = "2026-05-28", dayNum = 28, oieMaxSeverity = OieSeverity.LOW)
+        assertEquals(
+            "28. May 2026, Low oie, Diary entry, 🤧 😷, 🌙",
+            calendarDayDescription(
+                day, AppLanguage.EN,
+                hasDiaryEntry = true,
+                symptomIcons = listOf("🤧", "😷", "🤧"),
+                quickMarkIcons = listOf("🌙")
+            )
+        )
+    }
+
+    @Test
+    fun `planned medications are named apart from active ones`() {
+        val day = CalendarDay(
+            dateStr = "2026-05-28", dayNum = 28,
+            activeMedications = listOf(med("Zyrtec"), med("Nasonex", MedicationStatus.PLANNED))
+        )
+        assertEquals(
+            "28. mai 2026, Aktiivne ravim: Zyrtec, Ravim (planeeritud): Nasonex",
+            calendarDayDescription(day, AppLanguage.ET)
+        )
+    }
+
+    @Test
+    fun `marked day in english uses the monitored symptom label when the legend does`() {
+        val day = CalendarDay(dateStr = "2026-05-28", dayNum = 28, oieMaxSeverity = OieSeverity.MODERATE, isToday = true)
+        assertEquals(
+            "28. May 2026, Today, Marked day, Moderate oie",
+            calendarDayDescription(day, AppLanguage.EN, isMarked = true)
+        )
+        assertEquals(
+            "28. May 2026, Today, 🤧 Sneezing, Moderate oie",
+            calendarDayDescription(day, AppLanguage.EN, isMarked = true, markedLabel = "🤧 Sneezing")
+        )
+    }
+
+    @Test
+    fun `a finished course is not read as active`() {
+        val day = CalendarDay(
+            dateStr = "2026-05-28", dayNum = 28,
+            activeMedications = listOf(med("Nasonex", MedicationStatus.PLANNED), med("Zyrtec", MedicationStatus.COMPLETED), med("Aerius"))
+        )
+        assertEquals(
+            "28. May 2026, Active medication: Aerius, Medications: Zyrtec, Medication (planned): Nasonex",
+            calendarDayDescription(day, AppLanguage.EN)
+        )
+    }
+
+    @Test
+    fun `sparkline summarises measured points and ignores a forecast tail`() {
+        val points = listOf(
+            OieDataPoint("2026-05-01", 5f), OieDataPoint("2026-05-02", 7f),
+            OieDataPoint("2026-05-03", 300f, isForecast = true)
+        )
+        assertEquals(
+            "Oie chart, 2 days: lowest 5, highest 7, latest 7 grains/m³",
+            sparklineDescription(points, emptySet(), AppLanguage.EN)
+        )
+    }
+
+    @Test
+    fun `analysis chart says when a peak is forecast and ignores points outside the period`() {
+        val series = listOf(
+            ChartSeries(
+                null, "Total",
+                listOf("2026-04-20" to 500f, "2026-05-01" to 1f, "2026-05-02" to 9f),
+                Color.Gray, forecastDates = setOf("2026-05-02")
+            )
+        )
+        assertEquals(
+            "Oie chart 01.05.2026 – 02.05.2026. Total: highest 9 (02.05.2026), forecast. Marked days: 1, highest symptom feeling 5/5",
+            analysisChartDescription(
+                series, listOf("2026-05-01", "2026-05-02"),
+                markedDates = setOf("2026-05-01"),
+                symptomSeverityByDate = mapOf("2026-05-02" to 5),
+                showSymptoms = true,
+                lang = AppLanguage.EN
+            )
+        )
+    }
+
+    @Test
+    fun `plain day reads only its date`() {
+        assertEquals("3. May 2026", calendarDayDescription(CalendarDay(dateStr = "2026-05-03", dayNum = 3), AppLanguage.EN))
+    }
+
+    @Test
+    fun `sparkline summary gives days, lowest, highest, latest and marked days`() {
+        val points = (1..14).map { d ->
+            OieDataPoint("2026-05-%02d".format(d), when (d) { 3 -> 3f; 7 -> 120f; 14 -> 45f; else -> 10f })
+        }
+        assertEquals(
+            "Õietolmu graafik, 14 päeva: vähim 3, suurim 120, viimane 45 tk/m³",
+            sparklineDescription(points, emptySet(), AppLanguage.ET)
+        )
+        assertEquals(
+            "Oie chart, 14 days: lowest 3, highest 120, latest 45 grains/m³, marked days: 2",
+            sparklineDescription(points, setOf("2026-05-02", "2026-05-09", "2026-06-01"), AppLanguage.EN)
+        )
+    }
+
+    @Test
+    fun `sparkline keeps one decimal for fractional values`() {
+        val points = listOf(OieDataPoint("2026-05-01", 0.5f), OieDataPoint("2026-05-02", 2f))
+        assertEquals(
+            "Oie chart, 2 days: lowest 0.5, highest 2, latest 2 grains/m³",
+            sparklineDescription(points, emptySet(), AppLanguage.EN)
+        )
+    }
+
+    @Test
+    fun `analysis chart summary lists the period, each series peak and the symptom overlay`() {
+        val series = listOf(
+            ChartSeries(OieIndicator.entries.first(), "Kask", listOf("2026-05-01" to 10f, "2026-05-02" to 88f, "2026-05-03" to 40f), Color.Green),
+            ChartSeries(null, "Kokku", listOf("2026-05-01" to 12f, "2026-05-03" to Float.NaN), Color.Gray)
+        )
+        val dates = listOf("2026-05-01", "2026-05-02", "2026-05-03")
+        assertEquals(
+            "Õietolmu graafik 01.05.2026 – 03.05.2026. Kask: suurim 88 (02.05.2026). " +
+                "Kokku: suurim 12 (01.05.2026). Märgitud päevi: 1, suurim sümptomi tunne 4/5",
+            analysisChartDescription(
+                series, dates,
+                markedDates = setOf("2026-05-02", "2026-04-30"),
+                symptomSeverityByDate = mapOf("2026-05-01" to 2, "2026-05-03" to 4, "2026-04-30" to 5, "2026-05-02" to 7),
+                showSymptoms = true,
+                lang = AppLanguage.ET
+            )
+        )
+    }
+
+    @Test
+    fun `analysis chart summary leaves the symptom overlay out when it is hidden`() {
+        val series = listOf(ChartSeries(null, "Total", listOf("2026-05-01" to 1f, "2026-05-02" to 2f), Color.Gray))
+        assertEquals(
+            "Oie chart 01.05.2026 – 02.05.2026. Total: highest 2 (02.05.2026)",
+            analysisChartDescription(
+                series, listOf("2026-05-01", "2026-05-02"),
+                markedDates = setOf("2026-05-01"),
+                symptomSeverityByDate = mapOf("2026-05-01" to 3),
+                showSymptoms = false,
+                lang = AppLanguage.EN
+            )
+        )
+    }
+}

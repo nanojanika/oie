@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.common.MARKED_DAY_ICON
+import ee.nano.ui.common.calendarDayDescription
 import ee.nano.ui.common.MonthNavigationHeader
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
@@ -48,7 +49,8 @@ fun SymptomCalendarGrid(
     onDayTap:        (String) -> Unit,
     onDayLongPress:  (String) -> Unit,
     dayFocusRequester: (String) -> FocusRequester? = { null },
-    onMonthSelected: ((year: Int, month: Int) -> Unit)? = null
+    onMonthSelected: ((year: Int, month: Int) -> Unit)? = null,
+    markedLabel:     String? = null
 ) {
     val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -79,6 +81,7 @@ fun SymptomCalendarGrid(
                     SymptomDayCell(
                         day      = day,
                         isMarked = day.dateStr in markedDates,
+                        markedLabel = markedLabel,
                         modifier = Modifier.weight(1f),
                         focusRequester = dayFocusRequester(day.dateStr),
                         onClick  = { if (!day.isPadding) onDayTap(day.dateStr) },
@@ -97,6 +100,7 @@ fun SymptomDayCell(
     day:         CalendarDay,
     isMarked:    Boolean,
     modifier:    Modifier = Modifier,
+    markedLabel: String? = null,
     focusRequester: FocusRequester? = null,
     onClick:     () -> Unit,
     onLongClick: () -> Unit
@@ -109,6 +113,10 @@ fun SymptomDayCell(
         isLandscape                   -> SymptomCalendarDefaults.RATIO_PHONE_LANDSCAPE
         else                          -> SymptomCalendarDefaults.RATIO_PHONE_PORTRAIT
     }
+    val lang = LocalAppLanguage.current
+    val description = if (day.isPadding) null else calendarDayDescription(
+        day = day, lang = lang, isMarked = isMarked, markedLabel = markedLabel
+    )
     val backgroundColor = if (isMarked) {
         SymptomMarkColor.copy(alpha = SymptomCalendarDefaults.ALPHA_MARK_BACKGROUND)
     } else {
@@ -130,20 +138,18 @@ fun SymptomDayCell(
             .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
             .focusable(enabled = !day.isPadding)
             .combinedClickable(
-                enabled     = !day.isPadding,
-                onClick     = onClick,
-                onLongClick = onLongClick
-            ),
+                enabled          = !day.isPadding,
+                onLongClickLabel = AppStrings.get("calendar.day.note_action", lang),
+                onClick          = onClick,
+                onLongClick      = onLongClick
+            )
+            .then(description?.let { d -> Modifier.semantics { contentDescription = d } } ?: Modifier),
         contentAlignment = Alignment.Center
     ) {
         if (!day.isPadding && day.activeMedications.isNotEmpty()) {
             MedicationLeftStrip(
                 medications = day.activeMedications,
-                modifier = Modifier
-                    .testTag("symptom-medication-strip-${day.dateStr}")
-                    .semantics {
-                        contentDescription = day.activeMedications.joinToString { it.name }
-                    }
+                modifier = Modifier.testTag("symptom-medication-strip-${day.dateStr}")
             )
         }
         if (!day.isPadding) {
