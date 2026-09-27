@@ -5,6 +5,7 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.HealthEvent
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.symptomDisplayName
 import ee.nano.ui.diary.medicationCategoryColor
@@ -416,7 +417,7 @@ fun AnalysisLineChart(
                                                 textAlign = android.graphics.Paint.Align.CENTER
                                                 isAntiAlias = true
                                             }
-                                            drawContext.canvas.nativeCanvas.drawText("❌", x, badgeCenterY, iconPaint)
+                                            drawContext.canvas.nativeCanvas.drawText(MARKED_DAY_ICON, x, badgeCenterY, iconPaint)
                                         }
                                     }
 
@@ -507,7 +508,7 @@ fun AnalysisLineChart(
                                                         textAlign = android.graphics.Paint.Align.CENTER
                                                         isAntiAlias = true
                                                     }
-                                                    drawContext.canvas.nativeCanvas.drawText("❌", x, 12.dp.toPx(), iconPaint)
+                                                    drawContext.canvas.nativeCanvas.drawText(MARKED_DAY_ICON, x, 12.dp.toPx(), iconPaint)
                                                 }
                                             }
 
@@ -729,7 +730,7 @@ private fun LegendItem(
             }
             label == symptomDisplayName(null) && !isFill && lineThicknessDp == null -> {
                 Text(
-                    text       = "❌",
+                    text       = MARKED_DAY_ICON,
                     style      = MaterialTheme.typography.titleSmall,
                     color      = color,
                     fontWeight = FontWeight.ExtraBold,

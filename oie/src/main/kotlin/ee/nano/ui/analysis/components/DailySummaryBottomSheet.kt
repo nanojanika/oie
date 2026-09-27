@@ -22,6 +22,7 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.DailyEffectiveness
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.oie.SeverityBadge
 import ee.nano.domain.model.MedicationCohort
 import ee.nano.ui.analysis.SelectedComparisonEvidence
@@ -151,7 +152,7 @@ private fun DailySummaryContent(
                 emptyText = "",
                 iconProvider = {
                     Text(
-                        text = "❌",
+                        text = MARKED_DAY_ICON,
                         fontSize = 18.sp,
                         modifier = Modifier.padding(top = 2.dp)
                     )

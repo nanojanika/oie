@@ -59,6 +59,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
+import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.util.AppLanguage
 import ee.nano.util.LocalAppLanguage
 import org.junit.Assert.assertEquals
@@ -416,7 +417,7 @@ class DiaryOverlayInteractionTest {
 
         composeRule.onNodeWithTag("symptom-day-$symptomDate").assertIsDisplayed()
         composeRule.onNode(
-            hasText("✕") and hasAnyAncestor(hasTestTag("symptom-day-$symptomDate")),
+            hasText(MARKED_DAY_ICON) and hasAnyAncestor(hasTestTag("symptom-day-$symptomDate")),
             useUnmergedTree = true
         ).assertExists()
         composeRule.onNode(
@@ -425,7 +426,7 @@ class DiaryOverlayInteractionTest {
         ).assertDoesNotExist()
         composeRule.onNodeWithTag("symptom-day-$diaryDate").assertIsDisplayed()
         composeRule.onNode(
-            hasText("✕") and hasAnyAncestor(hasTestTag("symptom-day-$diaryDate")),
+            hasText(MARKED_DAY_ICON) and hasAnyAncestor(hasTestTag("symptom-day-$diaryDate")),
             useUnmergedTree = true
         ).assertDoesNotExist()
         composeRule.onNode(
@@ -515,7 +516,7 @@ class DiaryOverlayInteractionTest {
         }
 
         composeRule.onNodeWithTag("symptom-day-2026-09-03").assertIsDisplayed()
-        composeRule.onNodeWithText("✕").assertIsDisplayed()
+        composeRule.onNodeWithText(MARKED_DAY_ICON).assertIsDisplayed()
     }
 
     private fun symptomCalendarState(date: String, mark: SymptomMark) = CalendarSectionState(

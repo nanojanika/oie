@@ -37,6 +37,7 @@ import ee.nano.domain.analysis.SymptomOieSummary
 import ee.nano.domain.analysis.hasSeverityTieBreak
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -123,7 +124,7 @@ internal fun SymptomOieValueSections(
         ) {
             SymptomOieValueSection(
                 sectionKey = "markedDay",
-                icon = "❌",
+                icon = MARKED_DAY_ICON,
                 symptomName = markedDayName,
                 oieValues = markedDayOieValues,
                 totalCount = markedDayTotalCount,
