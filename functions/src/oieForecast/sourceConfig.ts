@@ -8,7 +8,7 @@ export const OPEN_METEO_SOURCE_CONFIG = {
   domain: "cams_europe",
   timezone: "Europe/Tallinn",
   forecastDays: 4,
-  pastDays: 3,
+  pastDays: 14,
   aggregationMethod: "daily_max",
   thresholdVersion: "oie-oie-severity-2026-06",
   expectedUpdateIntervalHours: 24,

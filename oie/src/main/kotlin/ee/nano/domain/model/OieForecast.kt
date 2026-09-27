@@ -1,7 +1,8 @@
 package ee.nano.domain.model
 
-import ee.nano.domain.enum.OieForecastRiskLevel
 import ee.nano.domain.enum.OieIndicator
+
+const val FORECAST_PAST_DAYS = 14
 
 data class OieForecastSnapshot(
     val locationId: String,
@@ -40,7 +41,6 @@ data class OieForecastSpecies(
     val labelEn: String,
     val value: Double?,
     val unit: String?,
-    val riskLevel: OieForecastRiskLevel,
     val trend: String?,
     val quality: String?,
     val isAvailable: Boolean,

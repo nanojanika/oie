@@ -60,9 +60,8 @@ class SeverityLegendTest {
     }
 
     @Test
-    fun `levels outside the three-band scale have no range`() {
+    fun `not detected has no range, only a label`() {
         assertNull(severityRange(OieSeverity.NONE, OieIndicator.BIRCH))
-        assertNull(severityRange(OieSeverity.VERY_HIGH, OieIndicator.BIRCH))
         assertEquals(
             "Ei tuvastatud",
             severityRangeLabel(OieSeverity.NONE, OieIndicator.BIRCH, AppLanguage.ET)

@@ -86,12 +86,10 @@ fun TimelineColumn(
             OieSeverity.LOW -> MaterialTheme.colorScheme.surfaceContainerLow
             OieSeverity.MODERATE -> MaterialTheme.colorScheme.secondaryContainer
             OieSeverity.HIGH -> MaterialTheme.colorScheme.errorContainer
-            OieSeverity.VERY_HIGH -> MaterialTheme.colorScheme.error
             OieSeverity.NONE -> MaterialTheme.colorScheme.surfaceContainerHighest
         }
 
         val contentColor = when (dayData.oieSeverity) {
-            OieSeverity.VERY_HIGH -> MaterialTheme.colorScheme.onError
             OieSeverity.HIGH -> MaterialTheme.colorScheme.onErrorContainer
             OieSeverity.MODERATE -> MaterialTheme.colorScheme.onSecondaryContainer
             else -> MaterialTheme.colorScheme.onSurface

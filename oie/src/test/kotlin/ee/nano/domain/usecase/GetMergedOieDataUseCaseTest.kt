@@ -2,7 +2,6 @@ package ee.nano.domain.usecase
 
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieStation
-import ee.nano.domain.enum.OieForecastRiskLevel
 import ee.nano.domain.model.*
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
@@ -73,6 +72,97 @@ class GetMergedOieDataUseCaseTest {
         assertEquals(1, result.size)
         assertEquals("25.0", result[0].value)
         assertTrue(result[0].isForecast)
+    }
+
+    private val birch = 48
+    private fun day(offset: Int) = ee.nano.util.DateUtils.addDays(ee.nano.util.DateUtils.today(), offset)
+    private fun measured(date: String, value: String = "10.0") =
+        OieMeasurement(measured = "$date 12:00:00", value = value, station = 23, indicator = birch)
+    private fun forecastFor(vararg dates: String) = createSnapshot(dates.first(), birch, 99.0).let { base ->
+        base.copy(days = dates.map { date -> base.days.single().copy(date = date) })
+    }
+    private fun List<OieMeasurement>.byDate() = associate { it.measured.take(10) to it.isForecast }
+
+    @Test
+    fun `a publishing lag is filled from the model after the city's last measurement`() = runBlocking {
+        mockOieRepo.data = listOf(measured(day(-8)))
+        mockForecastRepo.snapshot = forecastFor(*(-8..0).map(::day).toTypedArray())
+
+        val result = useCase(setOf(birch), day(-8), day(0), OieStation.PARNU).byDate()
+
+        assertEquals(false, result[day(-8)])
+        (-7..0).forEach { assertEquals("day $it is a lag day", true, result[day(it)]) }
+    }
+
+    @Test
+    fun `a missing day before the last measurement stays empty`() = runBlocking {
+        mockOieRepo.data = listOf(measured(day(-5)), measured(day(-3)))
+        mockForecastRepo.snapshot = forecastFor(*(-5..0).map(::day).toTypedArray())
+
+        val result = useCase(setOf(birch), day(-5), day(0), OieStation.TARTU).byDate()
+
+        assertFalse("mid-period gap must not be model-filled", day(-4) in result)
+        assertEquals(true, result[day(-2)])
+    }
+
+    @Test
+    fun `a period that ends before a later measurement is not a lag`() = runBlocking {
+        mockOieRepo.data = listOf(measured(day(-6)), measured(day(-1)))
+        mockForecastRepo.snapshot = forecastFor(*(-6..0).map(::day).toTypedArray())
+
+        val result = useCase(setOf(birch), day(-6), day(-3), OieStation.TARTU).byDate()
+
+        assertEquals(mapOf(day(-6) to false), result)
+        assertTrue("the lookup must run on to today", mockOieRepo.lastRange.endsWith(
+            ee.nano.util.DateUtils.isoToApiFormat(day(0))
+        ))
+    }
+
+    @Test
+    fun `a city with no measurement in the window is filled throughout`() = runBlocking {
+        mockOieRepo.data = emptyList()
+        mockForecastRepo.snapshot = forecastFor(*(-3..0).map(::day).toTypedArray())
+
+        val result = useCase(setOf(birch), day(-3), day(0), OieStation.JOHVI).byDate()
+
+        assertEquals((-3..0).associate { day(it) to true }, result)
+    }
+
+    @Test
+    fun `the last measurement is the city's, whichever species are selected`() = runBlocking {
+        val grass = 49
+        mockOieRepo.data = listOf(measured(day(-4)), measured(day(-1)))
+        mockForecastRepo.snapshot = forecastFor(*(-4..0).map(::day).toTypedArray()).let { snap ->
+            snap.copy(days = snap.days.map { d -> d.copy(species = d.species.map { it.copy(speciesKey = "GRASS") }) })
+        }
+
+        val result = useCase(setOf(grass), day(-4), day(0), OieStation.TARTU).byDate()
+
+        assertEquals("only the day after the city's last measurement is model-filled", mapOf(day(0) to true), result)
+        assertTrue("every species is looked up", mockOieRepo.lastIndicators.split(",").size > 1)
+    }
+
+    @Test
+    fun `blank rows and future dates are not measurements`() = runBlocking {
+        mockOieRepo.data = listOf(measured(day(-4)), measured(day(-2), value = ""), measured(day(2), value = "40"))
+        mockForecastRepo.snapshot = forecastFor(*(-4..0).map(::day).toTypedArray())
+
+        val result = useCase(setOf(birch), day(-4), day(0), OieStation.TALLINN).byDate()
+
+        assertEquals(true, result[day(-3)])
+        assertEquals(true, result[day(0)])
+    }
+
+    @Test
+    fun `a measured zero counts as a measurement`() = runBlocking {
+        mockOieRepo.data = listOf(measured(day(-5)), measured(day(-2), value = "0"))
+        mockForecastRepo.snapshot = forecastFor(*(-5..0).map(::day).toTypedArray())
+
+        val result = useCase(setOf(birch), day(-5), day(0), OieStation.TALLINN).byDate()
+
+        assertFalse(day(-4) in result)
+        assertEquals(false, result[day(-2)])
+        assertEquals(true, result[day(-1)])
     }
 
     @Test
@@ -250,7 +340,6 @@ class GetMergedOieDataUseCaseTest {
                             labelEn = "",
                             value = value,
                             unit = "grains/m3",
-                            riskLevel = OieForecastRiskLevel.NONE,
                             trend = null,
                             quality = null,
                             isAvailable = true,
@@ -269,6 +358,8 @@ class GetMergedOieDataUseCaseTest {
         val dataByStation: MutableMap<OieStation, List<OieMeasurement>> = mutableMapOf()
         val failingStations: MutableSet<OieStation> = mutableSetOf()
         val callsByStation: MutableMap<OieStation, Int> = mutableMapOf()
+        var lastRange: String = ""
+        var lastIndicators: String = ""
 
         val totalCalls: Int get() = callsByStation.values.sum()
 
@@ -279,7 +370,11 @@ class GetMergedOieDataUseCaseTest {
         }
 
         override suspend fun getOieData(range: String, station: OieStation) = serve(station)
-        override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) = serve(station)
+        override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation): List<OieMeasurement> {
+            lastRange = range
+            lastIndicators = indicators
+            return serve(station)
+        }
         override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation) = serve(station)
     }
 

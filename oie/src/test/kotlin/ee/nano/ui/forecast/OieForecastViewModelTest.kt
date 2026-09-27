@@ -2,7 +2,6 @@ package ee.nano.ui.forecast
 
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.OieForecastLocation
-import ee.nano.domain.enum.OieForecastRiskLevel
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
@@ -419,7 +418,7 @@ class OieForecastViewModelTest {
         val state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals(OieForecastLocation.JOHVI, state.selectedLocation)
         assertEquals(tomorrow, state.selectedDay.date)
-        assertEquals(OieForecastRiskLevel.HIGH, state.selectedDay.species.first { it.speciesKey == "BIRCH" }.riskLevel)
+        assertEquals(65.0, state.selectedDay.species.first { it.speciesKey == "BIRCH" }.value)
         assertEquals("65.0", state.latestMeasurements["BIRCH"]?.value)
     }
 
@@ -658,7 +657,6 @@ class OieForecastViewModelTest {
         labelEn = labelEn,
         value = value,
         unit = value?.let { "grains/m3" },
-        riskLevel = OieForecastRiskLevel.fromConcentration(value),
         trend = null,
         quality = if (value != null) "MODEL_FORECAST" else "UNKNOWN",
         isAvailable = value != null,

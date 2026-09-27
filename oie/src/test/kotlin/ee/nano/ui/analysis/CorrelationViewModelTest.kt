@@ -5,7 +5,6 @@ import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieStation
-import ee.nano.domain.enum.OieForecastRiskLevel
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieForecastSpecies
@@ -621,7 +620,7 @@ class CorrelationViewModelTest {
                         species = listOf(
                             OieForecastSpecies(
                                 speciesKey = "BIRCH", labelEt = "", labelEn = "", value = 500.0,
-                                unit = "grains/m3", riskLevel = OieForecastRiskLevel.NONE,
+                                unit = "grains/m3",
                                 trend = null, quality = null, isAvailable = true,
                                 disposition = "available", visibility = "visible",
                                 forecastLabel = "forecast"
