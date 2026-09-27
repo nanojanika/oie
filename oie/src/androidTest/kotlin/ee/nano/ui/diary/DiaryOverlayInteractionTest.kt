@@ -157,6 +157,57 @@ class DiaryOverlayInteractionTest {
     }
 
     @Test
+    fun manageDosesButtonOpensTakenLogOverlayAndHidesWhenReadOnlyOrEmpty() {
+        val entry = MedicationEntry(
+            id = 7,
+            medicationId = 70,
+            startDate = "2026-09-10",
+            endDate = "2026-09-12"
+        )
+        val medication = MedicationRecord(id = 70, name = "Course")
+        val manageLabel = AppStrings.get("med.manage_doses", AppLanguage.EN)
+        val medicationState = symptomCalendarState("2026-09-03", SymptomMark(id = 1, date = "2026-09-03")).copy(
+            activeSubTab = DiarySubTab.MEDICATION,
+            mergedEntries = listOf(entry),
+            mergedMedications = listOf(medication),
+            localEntryIds = setOf(entry.id)
+        )
+        var state by mutableStateOf(medicationState)
+        var taps = 0
+
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
+                MaterialTheme {
+                    CalendarSectionView(
+                        state = state,
+                        actions = noOpCalendarActions().copy(
+                            onManageTakenLogsTap = {
+                                taps++
+                                state = state.copy(showManageTakenLogs = true)
+                            },
+                            onDismissManageTakenLogs = { state = state.copy(showManageTakenLogs = false) }
+                        )
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText(manageLabel).performScrollTo().assertIsDisplayed().performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, taps)
+            assertTrue(state.showManageTakenLogs)
+        }
+        composeRule.onNodeWithTag("medication-log-select-all").assertExists()
+
+        composeRule.runOnIdle { state = state.copy(isInactive = true) }
+        composeRule.onNodeWithTag("medication-log-select-all").assertDoesNotExist()
+        composeRule.onNodeWithText(manageLabel).assertDoesNotExist()
+
+        composeRule.runOnIdle { state = medicationState.copy(mergedEntries = emptyList()) }
+        composeRule.onNodeWithText(manageLabel).assertDoesNotExist()
+    }
+
+    @Test
     fun symptomNoteDraftSurvivesStateRestorationAndSaves() {
         var saved = ""
         val restorationTester = StateRestorationTester(composeRule)
