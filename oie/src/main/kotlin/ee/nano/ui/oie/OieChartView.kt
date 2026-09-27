@@ -7,6 +7,7 @@ import ee.nano.domain.model.OieDataPoint
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.sparklineDescription
+import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.diary.medicationCategoryColor
 
@@ -28,8 +29,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-private val SymptomOverlayColor = Color(0xFFE53935)
 
 @Composable
 fun OieSparkline(
@@ -123,7 +122,7 @@ fun OieSparkline(
 
                 if (isMarked || symptoms.isNotEmpty()) {
                     drawLine(
-                        color       = SymptomOverlayColor.copy(alpha = if (isMarked) 0.8f else 0.4f),
+                        color       = SymptomMarkColor.copy(alpha = if (isMarked) 0.8f else 0.4f),
                         start       = Offset(x, 0f),
                         end         = Offset(x, h),
                         strokeWidth = 1.5.dp.toPx(),
@@ -156,7 +155,7 @@ fun OieSparkline(
                         val symptoms = symptomsByDate[md] ?: emptyList()
 
                         drawLine(
-                            color       = SymptomOverlayColor.copy(alpha = if (isMarked) 0.8f else 0.4f),
+                            color       = SymptomMarkColor.copy(alpha = if (isMarked) 0.8f else 0.4f),
                             start       = Offset(x, 0f),
                             end         = Offset(x, h),
                             strokeWidth = 1.5.dp.toPx(),
