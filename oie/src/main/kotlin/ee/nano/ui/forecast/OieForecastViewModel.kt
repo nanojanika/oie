@@ -93,6 +93,7 @@ class OieForecastViewModel(
     }
 
     fun retryForecastRead() {
+        repository.invalidate(selectedLocation.locationId)
         viewModelScope.launch {
             loadLatestForecast(selectedLocation.locationId)
         }

@@ -22,6 +22,8 @@ object DateUtils {
 
     fun today(): String = LocalDate.now(estoniaZone).format(isoFormatter)
 
+    fun today(clock: IClock): String = LocalDate.ofInstant(clock.nowInstant(), estoniaZone).format(isoFormatter)
+
     fun daysAgo(days: Int): String = LocalDate.now(estoniaZone).minusDays(days.toLong()).format(isoFormatter)
 
     fun daysAhead(days: Int): String = LocalDate.now(estoniaZone).plusDays(days.toLong()).format(isoFormatter)

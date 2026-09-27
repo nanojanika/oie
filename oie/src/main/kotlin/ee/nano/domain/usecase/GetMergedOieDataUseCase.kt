@@ -8,6 +8,8 @@ import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.DateUtils
+import ee.nano.util.DefaultClock
+import ee.nano.util.IClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -25,7 +27,8 @@ data class MultiStationOie(
 
 class GetMergedOieDataUseCase(
     private val oieRepo: IOieRepository,
-    private val forecastRepo: IOieForecastRepository
+    private val forecastRepo: IOieForecastRepository,
+    private val clock: IClock = DefaultClock()
 ) {
     suspend operator fun invoke(
         indicatorIds: Set<Int>,
@@ -34,7 +37,7 @@ class GetMergedOieDataUseCase(
         station: OieStation
     ): List<OieMeasurement> {
         if (indicatorIds.isEmpty()) return emptyList()
-        val today = DateUtils.today()
+        val today = DateUtils.today(clock)
 
         val measured = try {
             fetchMeasured(startIso, endIso, station, today)
@@ -57,7 +60,7 @@ class GetMergedOieDataUseCase(
         if (indicatorIds.isEmpty() || distinct.isEmpty()) {
             return MultiStationOie(emptyMap(), emptySet())
         }
-        val today = DateUtils.today()
+        val today = DateUtils.today(clock)
 
         val results = coroutineScope {
             distinct.map { station ->

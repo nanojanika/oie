@@ -20,13 +20,13 @@ val viewModelModule = module {
     
     viewModel { CalendarViewModel(get(), get(), androidApplication()) }
     
-    viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get(), get()) }
+    viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get()) }
     
     viewModel { CorrelationViewModel(get(), get(), get(), get()) }
 
     single { GetEffectivenessTimelineUseCase(get(), get()) }
 
-    single { GetMergedOieDataUseCase(get(), get()) }
+    single { GetMergedOieDataUseCase(get(), get(), get()) }
     
     viewModel { SyncViewModel(get(), get(), get(), get()) }
     

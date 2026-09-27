@@ -22,7 +22,7 @@ val repositoryModule = module {
 
     single { OieRepository(get()) } bind IOieRepository::class
 
-    single { OieForecastRepository(get()) } bind IOieForecastRepository::class
+    single { OieForecastRepository(get<ee.nano.data.remote.OpenMeteoRemoteDataSource>(), get()) } bind IOieForecastRepository::class
 
     single<IDiaryRepository> { DiaryRepositoryImpl(get<ee.nano.data.local.DiaryDao>(), get<ee.nano.data.local.SymptomDao>()) }
 
