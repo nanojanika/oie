@@ -21,6 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -96,6 +99,17 @@ fun MedicationPickerSheet(
         )
     }
 
+    if (state.showTimePicker.value) {
+        ReminderTimePickerDialog(
+            initialTime = state.reminderTime.value,
+            onConfirm   = { time ->
+                state.reminderTime.value = time
+                state.showTimePicker.value = false
+            },
+            onDismiss   = { state.showTimePicker.value = false }
+        )
+    }
+
     if (state.showConfirmDelete.value && initialEntry != null && onDelete != null) {
         DeleteMedicationEntryDialog(
             entry       = initialEntry,
@@ -135,11 +149,11 @@ fun MedicationPickerSheet(
 
                 StatusSection(state)
 
-                if (!state.isSingleDay.value && !isPastCourse(state.isoEnd)) {
+                if (state.isScheduleShown) {
                     ScheduleSection(state)
                 }
 
-                if (!isPastCourse(state.isoEnd)) {
+                if (!isPastCourseEnd(state.isoEnd)) {
                     ReminderSection(state, notifPermissionLauncher)
                 }
 
@@ -149,9 +163,12 @@ fun MedicationPickerSheet(
             MedicationPickerActionButtons(
                 isLandscape = isLandscape,
                 isEdit      = initialEntry != null && onDelete != null,
+                errors      = state.visibleErrors,
                 onDelete    = { state.showConfirmDelete.value = true },
                 onSave      = {
-                    if (state.selectedMedicationId.value != 0L && state.isoStart.isNotEmpty()) {
+                    if (state.errors.isNotEmpty()) {
+                        state.showErrors.value = true
+                    } else {
                         val notificationsAvailable = medicationNotificationsAvailable(context)
                         val entry = MedicationEntry(
                             id                   = initialEntry?.id ?: 0L,
@@ -163,7 +180,7 @@ fun MedicationPickerSheet(
                             reminderEnabled      = reminderEnabledForSave(
                                 requested = state.reminderEnabled.value,
                                 notificationsAvailable = notificationsAvailable,
-                                isPastCourse = isPastCourse(state.isoEnd)
+                                isPastCourse = isPastCourseEnd(state.isoEnd)
                             ),
                             reminderIntervalDays = state.reminderIntervalDays.value.toIntOrNull()?.coerceAtLeast(1) ?: 1,
                             reminderTime         = MedicationReminderTime.normalize(state.reminderTime.value),
@@ -246,7 +263,10 @@ private fun MedicationSelectorSection(
     state:       MedicationPickerState
 ) {
     val lang = LocalAppLanguage.current
-    SectionLabel(AppStrings.get("med.picker.medication", lang))
+    SectionLabel(
+        AppStrings.get("med.picker.medication", lang),
+        isError = MedicationCourseError.MEDICATION in state.visibleErrors
+    )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         medications.forEach { med ->
             val displayName = AppStrings.translateMedicationName(med.name, lang, med.isCustom)
@@ -276,6 +296,7 @@ private fun MedicationSelectorSection(
             Text(AppStrings.get("med.picker.add_new", lang), style = MaterialTheme.typography.labelSmall)
         }
     }
+    FieldError(state, MedicationCourseError.MEDICATION)
 }
 
 @Composable
@@ -324,13 +345,16 @@ private fun PeriodSection(state: MedicationPickerState) {
         modifier      = Modifier.fillMaxWidth(),
         singleLine    = true,
         textStyle     = MaterialTheme.typography.bodySmall,
-        isError       = state.startDate.value.isNotBlank() && !state.startDate.value.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}")),
+        isError       = MedicationCourseError.START_DATE in state.visibleErrors ||
+            (state.startDate.value.isNotBlank() && !state.startDate.value.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}"))),
         trailingIcon  = {
             IconButton(onClick = { state.showStartDatePicker.value = true }) {
                 Icon(Icons.Default.DateRange, contentDescription = AppStrings.get("med.picker.pick_date", lang))
             }
         },
-        supportingText = if (state.startDate.value.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}"))) {
+        supportingText = if (MedicationCourseError.START_DATE in state.visibleErrors) {
+            { FieldErrorText(MedicationCourseError.START_DATE) }
+        } else if (state.startDate.value.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}"))) {
             { Text(
                 DateUtils.displayToIso(state.startDate.value)?.let { DateUtils.formatDisplayDate(it, lang) } ?: state.startDate.value,
                 style = MaterialTheme.typography.labelSmall,
@@ -340,6 +364,9 @@ private fun PeriodSection(state: MedicationPickerState) {
     )
 
     if (!state.isSingleDay.value) {
+        val endError = state.visibleErrors.firstOrNull {
+            it == MedicationCourseError.END_DATE || it == MedicationCourseError.END_BEFORE_START
+        }
         OutlinedTextField(
             value         = state.endDate.value ?: "",
             onValueChange = { state.endDate.value = it.ifBlank { null } },
@@ -347,13 +374,16 @@ private fun PeriodSection(state: MedicationPickerState) {
             modifier      = Modifier.fillMaxWidth(),
             singleLine    = true,
             textStyle     = MaterialTheme.typography.bodySmall,
-            isError       = !state.endDate.value.isNullOrBlank() && state.endDate.value?.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}")) == false,
+            isError       = endError != null ||
+                (!state.endDate.value.isNullOrBlank() && state.endDate.value?.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}")) == false),
             trailingIcon  = {
                 IconButton(onClick = { state.showEndDatePicker.value = true }) {
                     Icon(Icons.Default.DateRange, contentDescription = AppStrings.get("med.picker.pick_date", lang))
                 }
             },
-            supportingText = if (state.endDate.value?.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}")) == true) {
+            supportingText = if (endError != null) {
+                { FieldErrorText(endError) }
+            } else if (state.endDate.value?.matches(Regex("\\d{2}\\.\\d{2}\\.\\d{4}")) == true) {
                 { Text(
                     state.endDate.value?.let { DateUtils.displayToIso(it)?.let { iso -> DateUtils.formatDisplayDate(iso, lang) } } ?: "",
                     style = MaterialTheme.typography.labelSmall,
@@ -371,7 +401,7 @@ private fun StatusSection(state: MedicationPickerState) {
 
     SectionLabel(AppStrings.get("med.picker.status", lang))
 
-    val isPast = isPastCourse(state.isoEnd)
+    val isPast = isPastCourseEnd(state.isoEnd)
     val isFuture = state.isoStart > today
 
     val forcedStatus = when {
@@ -420,14 +450,21 @@ private fun ScheduleSection(state: MedicationPickerState) {
             ReminderType.entries.forEach { type ->
                 FilterChip(
                     selected = type == state.reminderType.value,
-                    onClick  = { state.reminderType.value = type },
+                    onClick  = {
+                        if (type == ReminderType.DAYS && type != state.reminderType.value &&
+                            state.reminderIntervalDays.value !in DAYS_INTERVAL_CHOICES.map { it.toString() }
+                        ) {
+                            state.reminderIntervalDays.value = "1"
+                        }
+                        state.reminderType.value = type
+                    },
                     label    = { Text(type.label(lang), style = MaterialTheme.typography.labelSmall) }
                 )
             }
         }
 
         if (state.reminderType.value == ReminderType.DAYS) {
-            val intervals = listOf(1, 2, 3, 7)
+            val intervals = DAYS_INTERVAL_CHOICES
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 intervals.forEach { n ->
                     val label = when {
@@ -442,6 +479,7 @@ private fun ScheduleSection(state: MedicationPickerState) {
                     )
                 }
             }
+            FieldError(state, MedicationCourseError.INTERVAL)
         }
 
         if (state.reminderType.value == ReminderType.WEEKDAYS || state.reminderType.value == ReminderType.WEEKLY) {
@@ -465,6 +503,7 @@ private fun ScheduleSection(state: MedicationPickerState) {
                     )
                 }
             }
+            FieldError(state, MedicationCourseError.WEEKDAY)
         }
 
         if (state.reminderType.value == ReminderType.MONTHLY) {
@@ -484,6 +523,7 @@ private fun ScheduleSection(state: MedicationPickerState) {
                         )
                     }
                 }
+                FieldError(state, MedicationCourseError.MONTH_DAY)
             }
         }
     }
@@ -525,15 +565,17 @@ private fun ReminderSection(
         )
     }
     if (state.reminderEnabled.value) {
-        OutlinedTextField(
-            value         = state.reminderTime.value,
-            onValueChange = { state.reminderTime.value = it },
-            label         = { Text(AppStrings.get("med.picker.time_label", lang)) },
-            modifier      = Modifier.fillMaxWidth(),
-            singleLine    = true,
-            textStyle     = MaterialTheme.typography.bodySmall,
-            isError       = !MedicationReminderTime.isValid(state.reminderTime.value)
-        )
+        OutlinedButton(
+            onClick  = { state.showTimePicker.value = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "${AppStrings.get("med.picker.time_label", lang)}: ${state.reminderTime.value}",
+                modifier = Modifier.weight(1f)
+            )
+        }
     }
 
     val summaryText = formatReminderSummary(state, lang)
@@ -561,16 +603,28 @@ private fun NotesSection(state: MedicationPickerState, isLandscape: Boolean) {
 private fun MedicationPickerActionButtons(
     isLandscape: Boolean,
     isEdit:      Boolean,
+    errors:      Set<MedicationCourseError>,
     onDelete:    () -> Unit,
     onSave:      () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = if (isLandscape) 12.dp else 16.dp, vertical = if (isLandscape) 4.dp else 12.dp)
     ) {
+        if (errors.isNotEmpty()) {
+            Text(
+                text     = errors.joinToString(" · ") { AppStrings.get(it.messageKey, lang) },
+                style    = MaterialTheme.typography.labelMedium,
+                color    = MaterialTheme.colorScheme.error,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 4.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        }
         Row(
             modifier              = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -623,9 +677,20 @@ private fun DeleteMedicationEntryDialog(
     )
 }
 
-private fun isPastCourse(isoEnd: String?): Boolean {
-    if (isoEnd == null) return false
-    return isoEnd < DateUtils.today()
+private val DAYS_INTERVAL_CHOICES = listOf(1, 2, 3, 7)
+
+@Composable
+private fun FieldError(state: MedicationPickerState, error: MedicationCourseError) {
+    if (error in state.visibleErrors) FieldErrorText(error)
+}
+
+@Composable
+private fun FieldErrorText(error: MedicationCourseError) {
+    Text(
+        text  = AppStrings.get(error.messageKey, LocalAppLanguage.current),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.error
+    )
 }
 
 private fun formatReminderSummary(state: MedicationPickerState, lang: AppLanguage): String {

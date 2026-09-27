@@ -49,8 +49,10 @@ fun rememberMedicationPickerState(
 
     val reminderEnabled = rememberSaveable { mutableStateOf(initialEntry?.reminderEnabled ?: false) }
     val reminderTime = rememberSaveable {
-        mutableStateOf(initialEntry?.reminderTime ?: MedicationReminderTime.DEFAULT)
+        mutableStateOf(MedicationReminderTime.normalize(initialEntry?.reminderTime))
     }
+    val showTimePicker = rememberSaveable { mutableStateOf(false) }
+    val showErrors = rememberSaveable { mutableStateOf(false) }
     val reminderIntervalDays = rememberSaveable { mutableStateOf((initialEntry?.reminderIntervalDays ?: 1).toString()) }
     val reminderType = rememberSaveable(
         saver = Saver(
@@ -83,14 +85,14 @@ fun rememberMedicationPickerState(
         showCustomMedicationDialog, showConfirmDelete, isSingleDay,
         showStartDatePicker, showEndDatePicker,
         reminderEnabled, reminderTime, reminderIntervalDays,
-        reminderType, reminderWeekdays
+        reminderType, reminderWeekdays, showTimePicker, showErrors
     ) {
         MedicationPickerState(
             selectedMedicationId, startDate, endDate, status, dosage,
             showCustomMedicationDialog, showConfirmDelete, isSingleDay,
             showStartDatePicker, showEndDatePicker,
             reminderEnabled, reminderTime, reminderIntervalDays,
-            reminderType, reminderWeekdays
+            reminderType, reminderWeekdays, showTimePicker, showErrors
         )
     }
 }
@@ -110,8 +112,27 @@ class MedicationPickerState(
     val reminderTime:               MutableState<String>,
     val reminderIntervalDays:       MutableState<String>,
     val reminderType:               MutableState<ReminderType>,
-    val reminderWeekdays:           MutableState<Set<Int>>
+    val reminderWeekdays:           MutableState<Set<Int>>,
+    val showTimePicker:             MutableState<Boolean>,
+    val showErrors:                 MutableState<Boolean>
 ) {
     val isoStart: String get() = DateUtils.displayToIso(startDate.value) ?: ""
     val isoEnd:   String? get() = if (isSingleDay.value) isoStart else endDate.value?.let { DateUtils.displayToIso(it) }
+
+    val isScheduleShown: Boolean get() = !isSingleDay.value && !isPastCourseEnd(isoEnd)
+
+    val errors: Set<MedicationCourseError> get() = validateMedicationCourse(
+        medicationId  = selectedMedicationId.value,
+        startDisplay  = startDate.value,
+        endDisplay    = endDate.value,
+        isSingleDay   = isSingleDay.value,
+        scheduleShown = isScheduleShown,
+        reminderType  = reminderType.value,
+        intervalText  = reminderIntervalDays.value,
+        weekdays      = reminderWeekdays.value
+    )
+
+    val visibleErrors: Set<MedicationCourseError> get() = if (showErrors.value) errors else emptySet()
 }
+
+internal fun isPastCourseEnd(isoEnd: String?): Boolean = isoEnd != null && isoEnd < DateUtils.today()

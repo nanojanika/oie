@@ -569,12 +569,13 @@ private fun OieDaySummary(oieList: List<OieMeasurement>) {
 }
 
 @Composable
-internal fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String, isError: Boolean = false) {
     Text(
         text       = text,
         style      = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
-        color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+        color      = if (isError) MaterialTheme.colorScheme.error
+                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
     )
 }
 
