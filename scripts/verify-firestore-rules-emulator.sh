@@ -60,20 +60,6 @@ expect_status() {
   fi
 }
 
-expect_allowed_read() {
-  document_path="$1"
-  actual="$(http_status GET "$document_path")"
-
-  case "$actual" in
-    200|404) ;;
-    *)
-      echo "Expected public read for $document_path to be allowed, got $actual" >&2
-      cat "$tmp_file" >&2
-      exit 1
-      ;;
-  esac
-}
-
 seed() {
   expect_status 200 PATCH "$1" "$2" admin
 }
@@ -85,9 +71,13 @@ str() {
 forecast_body='{"fields":{"schemaVersion":{"integerValue":"1"}}}'
 private_body='{"fields":{"nickname":{"stringValue":"Test"}}}'
 
-expect_allowed_read 'oieForecasts/tallinn'
-
-expect_status 403 PATCH 'oieForecasts/tallinn' "$forecast_body"
+seed 'oieForecasts/tallinn' "$forecast_body"
+for caller in '' reader; do
+  expect_status 403 GET 'oieForecasts/tallinn' '' "$caller"
+  expect_status 403 GET 'oieForecasts' '' "$caller"
+  expect_status 403 PATCH 'oieForecasts/tallinn' "$forecast_body" "$caller"
+  expect_status 403 PATCH 'oieForecasts/tartu' "$forecast_body" "$caller"
+done
 
 expect_status 403 GET 'users/public-user/profile/default'
 expect_status 403 PATCH 'users/public-user/profile/default' "$private_body"
@@ -151,5 +141,64 @@ expect_status 200 DELETE 'users/child/linkedParents/coparent' '' parent
 expect_status 200 DELETE 'users/coparent/linkedChildren/child' '' parent
 
 expect_status 200 DELETE 'users/parent/linkedChildren/child' '' child
+
+mark_body="{\"fields\":{\"note\":$(str mark)}}"
+mark_collections='symptomMarks quickMarks diaryEntries medicationEntries medicationRecords medicationTakenLogs'
+
+for collection in $mark_collections; do
+  expect_status 200 PATCH "marks/child/$collection/by-child" "$mark_body" child
+  expect_status 200 GET "marks/child/$collection/by-child" '' child
+  expect_status 200 GET "marks/child/$collection/by-child" '' parent
+  expect_status 200 PATCH "marks/child/$collection/by-parent" "$mark_body" parent
+  expect_status 200 PATCH "marks/child/$collection/by-child" "$mark_body" parent
+  expect_status 200 DELETE "marks/child/$collection/by-parent" '' parent
+  expect_status 403 GET "marks/child/$collection/by-child" '' attacker
+  expect_status 403 PATCH "marks/child/$collection/by-attacker" "$mark_body" attacker
+  expect_status 403 GET "marks/child/$collection/by-child"
+  expect_status 403 PATCH "marks/child/$collection/by-anonymous" "$mark_body"
+done
+
+expect_status 403 PATCH 'marks/child/otherMarks/by-parent' "$mark_body" parent
+expect_status 403 PATCH 'marks/child/dependents/dep1/symptomMarks/by-parent' "$mark_body" parent
+
+seed 'users/noprofile/linkedParents/parent' "$(link_body)"
+seed 'marks/noprofile/quickMarks/m1' "$mark_body"
+expect_status 200 GET 'marks/noprofile/quickMarks/m1' '' parent
+expect_status 403 PATCH 'marks/noprofile/quickMarks/by-parent' "$mark_body" parent
+
+expect_status 200 PATCH 'marks/parent/dependents/dep1/symptomMarks/s1' "$mark_body" parent
+expect_status 200 GET 'marks/parent/dependents/dep1/symptomMarks/s1' '' parent
+expect_status 403 GET 'marks/parent/dependents/dep1/symptomMarks/s1' '' attacker
+expect_status 403 PATCH 'marks/parent/dependents/dep1/symptomMarks/s1' "$mark_body" attacker
+
+seed 'users/child/profile/data' "{\"fields\":{\"nickname\":$(str Kid),\"isInactive\":{\"booleanValue\":true}}}"
+for collection in $mark_collections; do
+  expect_status 403 PATCH "marks/child/$collection/by-parent" "$mark_body" parent
+  expect_status 403 DELETE "marks/child/$collection/by-child" '' parent
+  expect_status 403 PATCH "marks/child/$collection/by-attacker" "$mark_body" attacker
+  expect_status 200 GET "marks/child/$collection/by-child" '' parent
+  expect_status 200 PATCH "marks/child/$collection/by-child" "$mark_body" child
+done
+
+seed 'users/child/profile/data' "{\"fields\":{\"nickname\":$(str Kid),\"isInactive\":$(str true)}}"
+expect_status 403 PATCH 'marks/child/quickMarks/by-parent' "$mark_body" parent
+
+seed 'users/child/profile/data' "{\"fields\":{\"nickname\":$(str Kid),\"isInactive\":{\"booleanValue\":false}}}"
+for collection in $mark_collections; do
+  expect_status 200 PATCH "marks/child/$collection/by-parent" "$mark_body" parent
+done
+
+request_body="{\"fields\":{\"nickname\":$(str Teen)}}"
+expect_status 403 PATCH 'roleChangeRequests/teen' "$request_body" attacker
+expect_status 200 PATCH 'roleChangeRequests/teen' "$request_body" teen
+expect_status 403 PATCH 'roleChangeRequests/teen' "$request_body" teen
+expect_status 403 PATCH 'roleChangeRequests/teen' "$request_body" attacker
+expect_status 403 DELETE 'roleChangeRequests/teen' '' attacker
+expect_status 200 DELETE 'roleChangeRequests/teen' '' teen
+
+expect_status 200 GET 'roleChangeRequests/child' '' parent
+expect_status 403 PATCH 'roleChangeRequests/child' "$request_body" parent
+expect_status 403 GET 'roleChangeRequests/child' '' attacker
+expect_status 200 DELETE 'roleChangeRequests/child' '' parent
 
 echo "Firestore emulator rule checks passed."
