@@ -1,6 +1,7 @@
 package ee.nano.ui.diary
 
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.ui.common.ChipWithTrailingAction
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -97,7 +98,7 @@ fun SymptomPicker(
             allSymptoms.forEach { symptom ->
                 val isSelected = symptom.id in selectedSymptoms
                 
-                Box {
+                val chip: @Composable () -> Unit = {
                     FilterChip(
                         selected = isSelected,
                         onClick  = {
@@ -125,14 +126,23 @@ fun SymptomPicker(
                             {
                                 Icon(
                                     imageVector = Icons.Default.Edit,
-                                    contentDescription = AppStrings.get("symptom.edit_dialog", lang),
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .clickable { symptomToEdit = symptom }
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
                                 )
                             }
                         } else null
                     )
+                }
+                if (symptom.isCustom) {
+                    ChipWithTrailingAction(
+                        actionLabel   = AppStrings.get("symptom.edit_dialog", lang),
+                        onAction      = { symptomToEdit = symptom },
+                        onLongAction  = { symptomToEdit = symptom },
+                        actionTestTag = "symptom-edit-${symptom.id}",
+                        chip          = chip
+                    )
+                } else {
+                    chip()
                 }
             }
 
@@ -174,10 +184,7 @@ fun SymptomPicker(
                         color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(
-                        onClick  = { showInfo = !showInfo },
-                        modifier = Modifier.size(24.dp)
-                    ) {
+                    IconButton(onClick = { showInfo = !showInfo }) {
                         Icon(
                             imageVector = Icons.Outlined.Info,
                             contentDescription = null,

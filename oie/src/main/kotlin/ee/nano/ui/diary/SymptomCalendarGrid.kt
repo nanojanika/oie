@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -151,11 +152,15 @@ fun SymptomDayCell(
                 verticalArrangement = Arrangement.Center
             ) {
                 if (isMarked) {
+                    val xMarkSize = with(LocalDensity.current) {
+                        (if (isLandscape) SymptomCalendarDefaults.X_MARK_SIZE_LANDSCAPE
+                         else SymptomCalendarDefaults.X_MARK_SIZE_PORTRAIT).toSp()
+                    }
                     Text(
                         text     = MARKED_DAY_ICON,
                         color    = SymptomMarkColor,
-                        fontSize = if (isLandscape) SymptomCalendarDefaults.X_MARK_SIZE_LANDSCAPE else SymptomCalendarDefaults.X_MARK_SIZE_PORTRAIT,
-                        lineHeight = if (isLandscape) SymptomCalendarDefaults.X_MARK_SIZE_LANDSCAPE else SymptomCalendarDefaults.X_MARK_SIZE_PORTRAIT,
+                        fontSize = xMarkSize,
+                        lineHeight = xMarkSize,
                         fontWeight = FontWeight.Bold
                     )
                 } else {

@@ -69,7 +69,10 @@ class UndoSurfaceSourceTest {
     fun `the quick marks section keeps its add delete and inert tap affordances`() {
         val source = sourceFile("src/main/kotlin/ee/nano/ui/diary/DiaryEntrySheet.kt").readText()
 
-        assertTrue("Per-chip delete must stay.", source.contains(".clickable { onDelete(mark) }"))
+        assertTrue(
+            "Per-chip delete must stay.",
+            Regex("""onAction\s*=\s*\{ onDelete\(mark\) \}""").containsMatchIn(source)
+        )
         assertTrue("The add button must stay.", source.contains("entry.add_quick_mark"))
         assertTrue("Long press is the new gesture.", source.contains("onLongClick = { onEditRequested(mark) }"))
         assertTrue(
