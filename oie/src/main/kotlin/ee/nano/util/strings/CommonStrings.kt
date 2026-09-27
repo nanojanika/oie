@@ -88,6 +88,7 @@ internal val CommonStrings = mapOf(
     "csv.medication_taken_header" to mapOf(AppLanguage.ET to "Ravim võetud", AppLanguage.EN to "Medication taken"),
     "csv.marked_day_header"  to mapOf(AppLanguage.ET to "Päevamärge", AppLanguage.EN to "Marked day"),
     "csv.allergens_header"   to mapOf(AppLanguage.ET to "Allergeenid", AppLanguage.EN to "Allergens"),
+    "csv.quick_marks_header" to mapOf(AppLanguage.ET to "Kiirmärgised", AppLanguage.EN to "Quick marks"),
     "csv.symptoms_detail_header" to mapOf(AppLanguage.ET to "Sümptomid", AppLanguage.EN to "Symptoms"),
     "csv.station_header"     to mapOf(AppLanguage.ET to "Jaam",       AppLanguage.EN to "Station"),
     "csv.location_header"    to mapOf(AppLanguage.ET to "Asukoht",    AppLanguage.EN to "Location"),
