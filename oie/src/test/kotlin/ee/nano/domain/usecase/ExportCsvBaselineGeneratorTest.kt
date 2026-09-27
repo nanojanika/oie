@@ -29,7 +29,7 @@ class ExportCsvBaselineGeneratorTest {
         )
 
         val csv = ExportCsvUseCase().invoke(input, lang = AppLanguage.EN)
-        val baseDir = Paths.get(System.getProperty("user.dir"), "generated_test_baselines").toAbsolutePath()
+        val baseDir = Paths.get(System.getProperty("user.dir"), "build", "generated_test_baselines").toAbsolutePath()
         if (!Files.exists(baseDir)) Files.createDirectories(baseDir)
         val outPath = baseDir.resolve("oie_baseline_single.csv")
         Files.write(outPath, csv.toByteArray())
