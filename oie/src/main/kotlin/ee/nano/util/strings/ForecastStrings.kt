@@ -121,12 +121,6 @@ internal val ForecastStrings = mapOf(
         AppLanguage.ET to "Prognoos pärineb Open-Meteo teenusest ja põhineb CAMS-i mudelandmetel.",
         AppLanguage.EN to "The forecast is provided through Open-Meteo and is based on CAMS model data."
     ),
-    "forecast.risk.none" to mapOf(AppLanguage.ET to "Puudub", AppLanguage.EN to "None"),
-    "forecast.risk.low" to mapOf(AppLanguage.ET to "Madal", AppLanguage.EN to "Low"),
-    "forecast.risk.moderate" to mapOf(AppLanguage.ET to "Mõõdukas", AppLanguage.EN to "Moderate"),
-    "forecast.risk.high" to mapOf(AppLanguage.ET to "Kõrge", AppLanguage.EN to "High"),
-    "forecast.risk.very_high" to mapOf(AppLanguage.ET to "Väga kõrge", AppLanguage.EN to "Very high"),
-    "forecast.risk.unknown" to mapOf(AppLanguage.ET to "Teadmata", AppLanguage.EN to "Unknown"),
     "forecast.concentration" to mapOf(AppLanguage.ET to "Kontsentratsioon", AppLanguage.EN to "Concentration"),
     "forecast.trend" to mapOf(AppLanguage.ET to "Trend", AppLanguage.EN to "Trend"),
     "forecast.value.unavailable" to mapOf(AppLanguage.ET to "Pole saadaval", AppLanguage.EN to "Unavailable"),

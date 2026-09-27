@@ -3,6 +3,7 @@ package ee.nano.domain.usecase
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieForecastLocation
+import ee.nano.domain.model.FORECAST_PAST_DAYS
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
@@ -33,16 +34,17 @@ class GetMergedOieDataUseCase(
         station: OieStation
     ): List<OieMeasurement> {
         if (indicatorIds.isEmpty()) return emptyList()
+        val today = DateUtils.today()
 
         val measured = try {
-            fetchMeasured(indicatorIds, startIso, endIso, station)
+            fetchMeasured(startIso, endIso, station, today)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             emptyList()
         }
 
-        return mergeWithForecast(indicatorIds, startIso, endIso, station, measured)
+        return mergeWithForecast(indicatorIds, startIso, endIso, station, measured, today)
     }
 
     suspend fun forStations(
@@ -55,19 +57,20 @@ class GetMergedOieDataUseCase(
         if (indicatorIds.isEmpty() || distinct.isEmpty()) {
             return MultiStationOie(emptyMap(), emptySet())
         }
+        val today = DateUtils.today()
 
         val results = coroutineScope {
             distinct.map { station ->
                 async {
                     val measured = try {
-                        fetchMeasured(indicatorIds, startIso, endIso, station)
+                        fetchMeasured(startIso, endIso, station, today)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
                         null
                     }
                     measured?.let {
-                        StationOie(station, mergeWithForecast(indicatorIds, startIso, endIso, station, it))
+                        StationOie(station, mergeWithForecast(indicatorIds, startIso, endIso, station, it, today))
                     }
                 }
             }.awaitAll()
@@ -81,13 +84,14 @@ class GetMergedOieDataUseCase(
     }
 
     private suspend fun fetchMeasured(
-        indicatorIds: Set<Int>,
         startIso: String,
         endIso: String,
-        station: OieStation
+        station: OieStation,
+        today: String
     ): List<OieMeasurement> {
-        val indicatorStr = indicatorIds.sorted().joinToString(",")
-        val range = "${DateUtils.isoToApiFormat(startIso)},${DateUtils.isoToApiFormat(endIso)}"
+        val lookupEnd = if (endIso < today && endIso >= DateUtils.addDays(today, -FORECAST_PAST_DAYS)) today else endIso
+        val indicatorStr = OieIndicator.entries.map { it.id }.sorted().joinToString(",")
+        val range = "${DateUtils.isoToApiFormat(startIso)},${DateUtils.isoToApiFormat(lookupEnd)}"
         return oieRepo.getOieDataCustom(indicatorStr, range, station)
     }
 
@@ -96,9 +100,9 @@ class GetMergedOieDataUseCase(
         startIso: String,
         endIso: String,
         station: OieStation,
-        rawMeasured: List<OieMeasurement>
+        rawMeasured: List<OieMeasurement>,
+        today: String
     ): List<OieMeasurement> {
-        val today = DateUtils.today()
 
         val validMeasured = rawMeasured.filterNot {
             val isPlaceholder = it.value == "0" || it.value == "Ei tuvastatud" || it.value.isBlank()
@@ -115,6 +119,12 @@ class GetMergedOieDataUseCase(
             null
         }
 
+        val lastMeasured = validMeasured
+            .filter { it.value.isNotBlank() }
+            .map { it.measured.take(10) }
+            .filter { it <= today }
+            .maxOrNull()
+
         val merged = mutableListOf<OieMeasurement>()
         val dateSequence = DateUtils.generateDateSequence(startIso, endIso)
 
@@ -126,7 +136,7 @@ class GetMergedOieDataUseCase(
                     continue
                 }
 
-                if (forecastSnapshot != null) {
+                if (forecastSnapshot != null && (lastMeasured == null || date > lastMeasured)) {
                     val day = forecastSnapshot.days.find { it.date == date }
                     val species = day?.species?.find { OieIndicator.fromSpeciesKey(it.speciesKey)?.id == id }
 

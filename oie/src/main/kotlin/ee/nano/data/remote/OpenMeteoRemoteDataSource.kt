@@ -1,7 +1,6 @@
 package ee.nano.data.remote
 
 import ee.nano.domain.enum.OieForecastLocation
-import ee.nano.domain.enum.OieForecastRiskLevel
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieForecastSpecies
@@ -78,7 +77,6 @@ class OpenMeteoRemoteDataSource(
             labelEn = labelEn,
             value = value,
             unit = value?.let { "grains/m3" },
-            riskLevel = OieForecastRiskLevel.fromConcentration(value),
             trend = null,
             quality = if (value != null) "MODEL_FORECAST" else "UNKNOWN",
             isAvailable = value != null,

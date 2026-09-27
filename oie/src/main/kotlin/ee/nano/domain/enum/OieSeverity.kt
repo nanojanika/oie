@@ -14,8 +14,7 @@ enum class OieSeverity(
     NONE("Ei tuvastatud", "Not detected", SeverityNone, 0.02f),
     LOW("Madal",          "Low",          SeverityLow, 0.25f),
     MODERATE("Mõõdukas",  "Moderate",     SeverityModerate, 0.50f),
-    HIGH("Kõrge",         "High",         SeverityHigh, 0.75f),
-    VERY_HIGH("Väga kõrge", "Very high",  SeverityVeryHigh, 1.00f);
+    HIGH("Kõrge",         "High",         SeverityHigh, 0.75f);
 
     fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 

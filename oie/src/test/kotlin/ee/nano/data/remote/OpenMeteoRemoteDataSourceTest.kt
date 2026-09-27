@@ -33,7 +33,7 @@ class OpenMeteoRemoteDataSourceTest {
         assertEquals(59.4370, service.request?.latitude ?: 0.0, 0.0001)
         assertEquals(24.7536, service.request?.longitude ?: 0.0, 0.0001)
         assertEquals(
-            "alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen",
+            "alder_pollen,birch_pollen,grass_pollen,mugwort_pollen",
             service.request?.hourly
         )
         assertEquals("cams_europe", service.request?.domains)

@@ -22,4 +22,5 @@ test("buildOpenMeteoForecastUrl includes fixed MVP coordinates and CAMS oie vari
   assert.equal(url.searchParams.get("domains"), "cams_europe");
   assert.equal(url.searchParams.get("timezone"), "Europe/Tallinn");
   assert.equal(url.searchParams.get("forecast_days"), "4");
+  assert.equal(url.searchParams.get("past_days"), "14");
 });

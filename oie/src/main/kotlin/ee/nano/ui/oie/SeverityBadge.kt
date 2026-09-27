@@ -42,8 +42,7 @@ fun OhuseireOieLevelBadge(
         OieSeverity.NONE,
         OieSeverity.LOW       -> OhuseireGreen  to Icons.Filled.ThumbUp
         OieSeverity.MODERATE  -> OhuseireYellow to null
-        OieSeverity.HIGH,
-        OieSeverity.VERY_HIGH -> OhuseireRed    to Icons.Filled.ThumbDown
+        OieSeverity.HIGH      -> OhuseireRed    to Icons.Filled.ThumbDown
     }
     Box(
         modifier         = modifier

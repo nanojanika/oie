@@ -1,6 +1,5 @@
 package ee.nano.quality
 
-import ee.nano.domain.enum.OieForecastRiskLevel
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieStation
@@ -268,7 +267,6 @@ class MeasuredForecastSeparationTest {
                             labelEn = "",
                             value = value,
                             unit = "grains/m3",
-                            riskLevel = OieForecastRiskLevel.NONE,
                             trend = null,
                             quality = null,
                             isAvailable = true,
