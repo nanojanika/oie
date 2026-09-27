@@ -54,6 +54,14 @@ import java.util.Locale
 private val ESTONIAN_MONTHS_FULL = DateUtils.ESTONIAN_MONTHS_FULL
 private val ENGLISH_MONTHS_FULL = DateUtils.ENGLISH_MONTHS_FULL
 
+internal val ENGLISH_PICKER_LOCALE: Locale = Locale.UK
+internal val ESTONIAN_PICKER_LOCALE: Locale = Locale.forLanguageTag("et-EE")
+
+internal fun datePickerLocale(lang: AppLanguage): Locale = when (lang) {
+    AppLanguage.EN -> ENGLISH_PICKER_LOCALE
+    AppLanguage.ET -> ESTONIAN_PICKER_LOCALE
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateInputDialog(
@@ -117,7 +125,7 @@ fun DateInputDialog(
             }
         }
     }
-    val pickerLocale = if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et", "EE")
+    val pickerLocale = datePickerLocale(lang)
     val currentConfig = LocalConfiguration.current
     val localizedConfig = remember(currentConfig, lang) {
         Configuration(currentConfig).also { it.setLocale(pickerLocale) }
