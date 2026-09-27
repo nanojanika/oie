@@ -76,7 +76,7 @@ internal val ForecastStrings = mapOf(
         AppLanguage.EN to "The forecast covers today and future days. Past dates cannot be selected."
     ),
     "forecast.date.horizon_info" to mapOf(
-        AppLanguage.ET to "Prognoos algab valitud asukohas mõõdetud andmetele järgnevast päevast. Kui Open-Meteo prognoos näitavad vähem päevi, kuvatakse ainult saadaval päevad.",
+        AppLanguage.ET to "Prognoos algab valitud asukohas viimasele mõõdetud päevale järgnevast päevast. Kui Open-Meteo prognoos hõlmab vähem päevi, kuvatakse ainult olemasolevad päevad.",
         AppLanguage.EN to "The forecast starts after the last measured day for the selected location. If the Open-Meteo forecast provides fewer days, only available days are shown."
     ),
     "forecast.preset.2days" to mapOf(AppLanguage.ET to "2 päeva", AppLanguage.EN to "2 days"),

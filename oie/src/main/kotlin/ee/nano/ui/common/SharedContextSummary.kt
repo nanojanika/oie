@@ -176,13 +176,13 @@ private fun contextSummaryLabels(
 ): ContextSummaryLabels {
     val person = personLabel(selectedContext.activePerson, profile, linkedChildren, dependents, lang)
     val dateRange = if (useForecastDates) selectedContext.forecastDateRange else selectedContext.dateRange
-    val period = if (!selectedContext.useCustomRange && !useForecastDates) {
+    val selectedPeriod = if (!selectedContext.useCustomRange && !useForecastDates) {
         selectedContext.dateRangePreset.label(lang)
     } else {
         dateRange.takeIf { it.isComplete }
             ?.let { "${isoToShortDisplay(it.startIso.orEmpty())}-${isoToShortDisplay(it.endIso.orEmpty())}" }
-            ?: AppStrings.get("context.no_period", lang)
     }
+    val period = selectedPeriod ?: AppStrings.get("context.no_period", lang)
     val place = selectedContext.station.name(lang)
     
     val personPrefixed = "${AppStrings.get("context.person", lang)}: $person"
@@ -201,11 +201,15 @@ private fun contextSummaryLabels(
         periodPrefixed = periodPrefixed,
         placePrefixed = placePrefixed,
         personValue = person,
-        periodValue = period,
+        periodValue = compactPeriodLabel(selectedPeriod, lang),
         placeValue = place,
         announcement = announcement
     )
 }
+
+internal fun compactPeriodLabel(selectedPeriod: String?, lang: AppLanguage): String =
+    selectedPeriod
+        ?: "${AppStrings.get("context.period", lang)}: ${AppStrings.get("context.no_period", lang)}"
 
 private fun personLabel(
     target: PersonTarget,
