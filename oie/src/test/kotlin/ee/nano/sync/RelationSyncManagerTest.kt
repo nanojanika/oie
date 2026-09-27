@@ -1,0 +1,385 @@
+package ee.nano.sync
+
+import android.util.Log
+import com.google.firebase.firestore.FieldValue
+import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.UserProfile
+import ee.nano.testsupport.FakeFirestore
+import ee.nano.testsupport.FakeFirestore.Op
+import ee.nano.testsupport.FakeFirestore.Write
+import ee.nano.testsupport.stubAndroidLog
+import ee.nano.testsupport.unstubAndroidLog
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.mockkStatic
+import io.mockk.unmockkObject
+import io.mockk.unmockkStatic
+import io.mockk.verify
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import kotlin.random.Random
+
+class RelationSyncManagerTest {
+
+    private val fake = FakeFirestore()
+    private val db = fake.db
+    private val serverTimestamp = mockk<FieldValue>()
+    private val profileStore = mockk<UserProfileStore>(relaxed = true)
+    private lateinit var manager: RelationSyncManager
+    private val errors = mutableListOf<String?>()
+
+    @Before
+    fun setup() {
+        stubAndroidLog()
+        mockkStatic(FieldValue::class)
+        every { FieldValue.serverTimestamp() } returns serverTimestamp
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🐻", role = UserProfile.ROLE_CHILD)
+    }
+
+    @After
+    fun tearDown() {
+        unmockkObject(Random.Default)
+        unmockkStatic(FieldValue::class)
+        unstubAndroidLog()
+    }
+
+    private fun runManagerTest(body: suspend TestScope.() -> Unit) = runTest {
+        manager = RelationSyncManager(this, profileStore)
+        body()
+    }
+
+    @Test
+    fun `a new pairing code replaces the previous one and is stored on the profile`() = runManagerTest {
+        fixCode()
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🐻", pairingCode = "OLDCODE1")
+        fake.seed("pairingCodes/OLDCODE1", mapOf("uid" to KID))
+        fake.seed("users/$KID/profile/data", mapOf("nickname" to "Mari"))
+
+        val code = manager.generatePairingCode(db, KID) { errors += it }
+
+        assertEquals(CODE, code)
+        assertEquals(
+            listOf(
+                Write(Op.DELETE, "pairingCodes/OLDCODE1"),
+                Write(Op.SET, "pairingCodes/$CODE", mapOf("uid" to KID, "nickname" to "Mari", "avatar" to "🐻")),
+                Write(Op.UPDATE, "users/$KID/profile/data", mapOf("pairingCode" to CODE))
+            ),
+            fake.writes
+        )
+        verify { profileStore.setPairingCode(CODE) }
+        assertTrue(errors.isEmpty())
+    }
+
+    @Test
+    fun `without a profile doc the pairing code is written with the whole profile`() = runManagerTest {
+        fixCode()
+
+        manager.generatePairingCode(db, KID) { errors += it }
+
+        assertEquals(
+            listOf(
+                Write(Op.SET, "pairingCodes/$CODE", mapOf("uid" to KID, "nickname" to "Mari", "avatar" to "🐻")),
+                Write(
+                    Op.SET, "users/$KID/profile/data",
+                    mapOf("nickname" to "Mari", "avatar" to "🐻", "role" to UserProfile.ROLE_CHILD, "pairingCode" to CODE)
+                )
+            ),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `a refused profile update rewrites the whole profile and drops its account flags (known defect)`() = runManagerTest {
+        fixCode()
+        fake.seed(
+            "users/$KID/profile/data",
+            mapOf("nickname" to "Mari", "avatar" to "🐻", "role" to UserProfile.ROLE_CHILD, "isInactive" to true, "pendingDeletion" to true)
+        )
+        fake.fail("users/$KID/profile/data", FakeFirestore.permissionDenied(), on = FakeFirestore.On.UPDATE)
+
+        assertEquals(CODE, manager.generatePairingCode(db, KID) { errors += it })
+
+        assertEquals(
+            mapOf("nickname" to "Mari", "avatar" to "🐻", "role" to UserProfile.ROLE_CHILD, "pairingCode" to CODE),
+            fake.data("users/$KID/profile/data")
+        )
+    }
+
+    @Test
+    fun `a failed pairing code write reports the error and keeps the stored code`() = runManagerTest {
+        fixCode()
+        fake.fail("pairingCodes/$CODE")
+
+        assertNull(manager.generatePairingCode(db, KID) { errors += it })
+
+        assertEquals(listOf("Koodi genereerimine ebaõnnestus: offline"), errors)
+        assertTrue(fake.writes.isEmpty())
+        verify(exactly = 0) { profileStore.setPairingCode(any()) }
+    }
+
+    @Test
+    fun `a random pairing code is eight characters from the unambiguous alphabet`() = runManagerTest {
+        val code = manager.generatePairingCode(db, KID) { errors += it }!!
+
+        assertTrue(code, code.matches(Regex("[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}")))
+        assertEquals("pairingCodes/$code", fake.writes.first().path)
+    }
+
+    @Test
+    fun `previewing a code upper-cases it and reads the child from the code doc`() = runManagerTest {
+        fake.seed("pairingCodes/ABCD1234", mapOf("uid" to KID, "nickname" to "Mari", "avatar" to "🐻"))
+
+        val preview = manager.previewChildByCode(db, PARENT, "abcd1234", emptyList()) { errors += it }
+
+        assertEquals(ChildLinkPreview("ABCD1234", KID, "Mari", "🐻", isAlreadyLinked = false), preview)
+        assertEquals(listOf<String?>(null), errors)
+        assertTrue(fake.writes.isEmpty())
+    }
+
+    @Test
+    fun `a child is already linked by its link doc or by the local list`() = runManagerTest {
+        fake.seed("pairingCodes/ABCD1234", mapOf("uid" to KID))
+
+        val unlinked = manager.previewChildByCode(db, PARENT, "ABCD1234", emptyList()) {}!!
+        val byList = manager.previewChildByCode(db, PARENT, "ABCD1234", listOf(LinkedChild(KID, "Mari", "🐻", 0))) {}!!
+        fake.seed("users/$PARENT/linkedChildren/$KID")
+        val byDoc = manager.previewChildByCode(db, PARENT, "ABCD1234", emptyList()) {}!!
+
+        assertFalse(unlinked.isAlreadyLinked)
+        assertTrue(byList.isAlreadyLinked)
+        assertTrue(byDoc.isAlreadyLinked)
+        assertEquals("Laps" to "🦊", unlinked.nickname to unlinked.avatar)
+    }
+
+    @Test
+    fun `an unknown, broken, own or unreadable code gives no preview and says why`() = runManagerTest {
+        fake.seed("pairingCodes/NOUID000", mapOf("nickname" to "Mari"))
+        fake.seed("pairingCodes/SELF0000", mapOf("uid" to PARENT))
+        fake.seed("pairingCodes/FAIL0000", mapOf("uid" to KID))
+        fake.fail("pairingCodes/FAIL0000")
+
+        listOf("MISSING0", "NOUID000", "SELF0000", "FAIL0000").forEach { code ->
+            assertNull(manager.previewChildByCode(db, PARENT, code, emptyList()) { errors += it })
+        }
+
+        assertEquals(
+            listOf(
+                "Koodi ei leitud. Kontrolli ja proovi uuesti.",
+                "Vigane kood. Proovi uuesti.",
+                "Sa ei saa iseennast lisada.",
+                "Koodi kontrollimine ebaõnnestus: offline"
+            ),
+            errors
+        )
+    }
+
+    @Test
+    fun `approving a role change promotes the child and unlinks every parent in one batch`() = runManagerTest {
+        fake.seed("users/$KID/profile/data", mapOf("role" to UserProfile.ROLE_CHILD))
+        fake.seed("users/$KID/linkedParents/$PARENT")
+        fake.seed("users/$KID/linkedParents/$OTHER_PARENT")
+
+        manager.approveRoleChange(db, PARENT, KID)
+        advanceUntilIdle()
+
+        assertBatch(
+            listOf(
+                Write(Op.UPDATE, "users/$KID/profile/data", mapOf("role" to "parent"), batched = true),
+                Write(Op.DELETE, "roleChangeRequests/$KID", batched = true),
+                Write(Op.DELETE, "users/$PARENT/linkedChildren/$KID", batched = true),
+                Write(Op.DELETE, "users/$KID/linkedParents/$PARENT", batched = true),
+                Write(Op.DELETE, "users/$KID/linkedParents/$OTHER_PARENT", batched = true),
+                Write(Op.DELETE, "users/$OTHER_PARENT/linkedChildren/$KID", batched = true)
+            ),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `a failed role change approval writes nothing and keeps the request card`() = runManagerTest {
+        val request = RoleChangeRequest(KID, "Mari", "🐻", 1L)
+        manager.setRoleChangeRequests(listOf(request))
+        fake.seed("users/$KID/profile/data")
+        fake.fail("roleChangeRequests/$KID")
+
+        manager.approveRoleChange(db, PARENT, KID)
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
+        assertEquals(listOf(request), manager.roleChangeRequests.value)
+        verify(exactly = 1) { Log.w("RelationSyncManager", "Approve role change failed: offline") }
+    }
+
+    @Test
+    fun `denying a role change deletes only the request`() = runManagerTest {
+        manager.denyRoleChange(db, KID)
+        advanceUntilIdle()
+
+        assertEquals(listOf(Write(Op.DELETE, "roleChangeRequests/$KID")), fake.writes)
+    }
+
+    @Test
+    fun `an account deletion request flags the profile, files the request and messages each parent`() = runManagerTest {
+        seedChildWithParents()
+
+        manager.requestAccountDeletion(db, KID)
+        advanceUntilIdle()
+
+        assertBatch(
+            listOf(
+                Write(Op.UPDATE, "users/$KID/profile/data", mapOf("pendingDeletion" to true), batched = true),
+                Write(
+                    Op.SET, "accountDeletionRequests/$KID",
+                    mapOf("nickname" to "Mari", "avatar" to "🐻", "timestamp" to serverTimestamp), batched = true
+                ),
+                Write(Op.SET, "users/$PARENT/messages/$AUTO_ID", deleteRequestMessage(), batched = true),
+                Write(Op.SET, "users/$OTHER_PARENT/messages/$AUTO_ID", deleteRequestMessage(), batched = true)
+            ),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `a refused parent message loses the whole account deletion request (known defect)`() = runManagerTest {
+        seedChildWithParents()
+        fake.fail("users/$OTHER_PARENT/messages/*", FakeFirestore.permissionDenied())
+
+        manager.requestAccountDeletion(db, KID)
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
+        verify(exactly = 1) { Log.w("RelationSyncManager", "Account deletion request failed: PERMISSION_DENIED") }
+    }
+
+    @Test
+    fun `approving an account deletion deactivates the child everywhere and messages child and other parents`() = runManagerTest {
+        fake.seed("users/$KID/profile/data")
+        fake.seed("users/$PARENT/linkedChildren/$KID")
+        fake.seed("users/$OTHER_PARENT/linkedChildren/$KID")
+
+        manager.approveAccountDeletion(db, PARENT, KID, childNickname = null, parentUids = listOf(PARENT, OTHER_PARENT))
+        advanceUntilIdle()
+
+        assertBatch(
+            listOf(
+                Write(Op.UPDATE, "users/$KID/profile/data", mapOf("isInactive" to true, "pendingDeletion" to true), batched = true),
+                Write(Op.UPDATE, "users/$PARENT/linkedChildren/$KID", mapOf("isInactive" to true), batched = true),
+                Write(Op.UPDATE, "users/$OTHER_PARENT/linkedChildren/$KID", mapOf("isInactive" to true), batched = true),
+                Write(Op.DELETE, "accountDeletionRequests/$KID", batched = true),
+                Write(
+                    Op.SET, "users/$KID/messages/$AUTO_ID",
+                    mapOf("type" to "delete_approved", "timestamp" to serverTimestamp), batched = true
+                ),
+                Write(
+                    Op.SET, "users/$OTHER_PARENT/messages/$AUTO_ID",
+                    mapOf(
+                        "type" to "child_deletion_approved", "childUid" to KID,
+                        "childNickname" to "Laps", "timestamp" to serverTimestamp
+                    ),
+                    batched = true
+                )
+            ),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `an account deletion approval naming an unlinked parent writes nothing and keeps the request (known defect)`() = runManagerTest {
+        val request = AccountDeletionRequest(KID, "Mari", "🐻", 1L)
+        manager.setAccountDeletionRequests(listOf(request))
+        fake.seed("users/$KID/profile/data")
+        fake.seed("users/$PARENT/linkedChildren/$KID")
+
+        manager.approveAccountDeletion(db, PARENT, KID, "Mari", parentUids = listOf(PARENT, OTHER_PARENT))
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
+        assertEquals(listOf(request), manager.accountDeletionRequests.value)
+        verify(exactly = 1) {
+            Log.w("RelationSyncManager", "Approve account deletion failed: No document to update: users/$OTHER_PARENT/linkedChildren/$KID")
+        }
+    }
+
+    @Test
+    fun `denying an account deletion clears the flag and deletes the request in one batch`() = runManagerTest {
+        fake.seed("users/$KID/profile/data", mapOf("pendingDeletion" to true))
+
+        manager.denyAccountDeletion(db, KID)
+        advanceUntilIdle()
+
+        assertBatch(
+            listOf(
+                Write(Op.UPDATE, "users/$KID/profile/data", mapOf("pendingDeletion" to false), batched = true),
+                Write(Op.DELETE, "accountDeletionRequests/$KID", batched = true)
+            ),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `deleting a message removes it from the user's messages`() = runManagerTest {
+        manager.deleteMessage(db, KID, "m1")
+        advanceUntilIdle()
+
+        assertEquals(listOf(Write(Op.DELETE, "users/$KID/messages/m1")), fake.writes)
+    }
+
+    @Test
+    fun `clear empties every flow and the pending flag`() = runManagerTest {
+        manager.setRoleChangeRequests(listOf(RoleChangeRequest(KID, "Mari", "🐻", 1L)))
+        manager.setAccountDeletionRequests(listOf(AccountDeletionRequest(KID, "Mari", "🐻", 1L)))
+        manager.setSystemMessages(listOf(SystemMessage("m1", "delete_approved")))
+        manager.setRoleChangePending(true)
+
+        manager.clear()
+
+        assertTrue(manager.roleChangeRequests.value.isEmpty())
+        assertTrue(manager.accountDeletionRequests.value.isEmpty())
+        assertTrue(manager.systemMessages.value.isEmpty())
+        assertFalse(manager.roleChangePending.value)
+    }
+
+    private fun fixCode() {
+        mockkObject(Random.Default)
+        every { Random.Default.nextInt(any<Int>()) } returnsMany (0..7).toList()
+    }
+
+    private fun assertBatch(expected: List<Write>, actual: List<Write>) {
+        val unmatched = actual.toMutableList()
+        expected.forEach { e ->
+            val pattern = Regex(e.path.split(AUTO_ID).joinToString("[^/]+") { Regex.escape(it) })
+            val hit = unmatched.firstOrNull { it.copy(path = e.path) == e && pattern.matches(it.path) }
+            assertTrue("missing $e in $actual", hit != null)
+            unmatched.remove(hit)
+        }
+        assertTrue("unexpected $unmatched", unmatched.isEmpty())
+    }
+
+    private fun seedChildWithParents() {
+        fake.seed("users/$KID/profile/data")
+        fake.seed("users/$KID/linkedParents/$PARENT")
+        fake.seed("users/$KID/linkedParents/$OTHER_PARENT")
+    }
+
+    private fun deleteRequestMessage() = mapOf(
+        "type" to "delete_request", "childUid" to KID, "childNickname" to "Mari", "timestamp" to serverTimestamp
+    )
+
+    private companion object {
+        const val KID = "kid"
+        const val PARENT = "parent"
+        const val OTHER_PARENT = "parent2"
+        const val CODE = "ABCDEFGH"
+        const val AUTO_ID = "{auto-id}"
+    }
+}

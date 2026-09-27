@@ -1,0 +1,348 @@
+package ee.nano.sync
+
+import android.util.Log
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.FieldValue
+import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.enum.AllergenCategory
+import ee.nano.domain.enum.TimeSlot
+import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.SymptomRecord
+import ee.nano.testsupport.FakeFirestore
+import ee.nano.testsupport.FakeFirestore.Op
+import ee.nano.testsupport.FakeFirestore.Write
+import ee.nano.testsupport.stubAndroidLog
+import ee.nano.testsupport.unstubAndroidLog
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import io.mockk.verify
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class DiarySyncManagerTest {
+
+    private val fake = FakeFirestore()
+    private val db = fake.db
+    private val serverTimestamp = mockk<FieldValue>()
+    private var rejections = 0
+    private lateinit var manager: DiarySyncManager
+
+    private fun runManagerTest(body: suspend TestScope.() -> Unit) = runTest {
+        manager = DiarySyncManager(this) { rejections++ }
+        body()
+    }
+
+    @Before
+    fun setup() {
+        stubAndroidLog()
+        mockkStatic(FieldValue::class)
+        every { FieldValue.serverTimestamp() } returns serverTimestamp
+    }
+
+    @After
+    fun tearDown() {
+        unmockkStatic(FieldValue::class)
+        unstubAndroidLog()
+    }
+
+    @Test
+    fun `own quick mark is set under the owner's marks with a server createdAt`() = runManagerTest {
+        manager.uploadQuickMark(db, ME, ME, quickMark, isDependent = false)
+        advanceUntilIdle()
+
+        assertEquals(listOf(Write(Op.SET, "marks/$ME/quickMarks/11", quickMarkPayload + ("createdAt" to serverTimestamp))), fake.writes)
+    }
+
+    @Test
+    fun `linked child quick mark is set under the child's marks`() = runManagerTest {
+        manager.uploadQuickMark(db, ME, CHILD, quickMark, isDependent = false)
+        advanceUntilIdle()
+
+        assertEquals(listOf(Write(Op.SET, "marks/$CHILD/quickMarks/11", quickMarkPayload + ("createdAt" to serverTimestamp))), fake.writes)
+    }
+
+    @Test
+    fun `dependent quick mark is set under the parent's dependents`() = runManagerTest {
+        manager.uploadQuickMark(db, ME, DEP, quickMark, isDependent = true)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(Write(Op.SET, "marks/$ME/dependents/$DEP/quickMarks/11", quickMarkPayload + ("createdAt" to serverTimestamp))),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `quick mark correction merges without createdAt`() = runManagerTest {
+        manager.uploadQuickMark(db, ME, ME, quickMark, isDependent = false, isCorrection = true)
+        advanceUntilIdle()
+
+        assertEquals(listOf(Write(Op.SET, "marks/$ME/quickMarks/11", quickMarkPayload, merge = true)), fake.writes)
+    }
+
+    @Test
+    fun `quick mark deletes use the own and the dependent path`() = runManagerTest {
+        manager.deleteQuickMarkRemote(db, ME, ME, 11L, isDependent = false)
+        manager.deleteQuickMarkRemote(db, ME, DEP, 12L, isDependent = true)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                Write(Op.DELETE, "marks/$ME/quickMarks/11"),
+                Write(Op.DELETE, "marks/$ME/dependents/$DEP/quickMarks/12")
+            ),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `symptom mark is set with its own recording time`() = runManagerTest {
+        manager.uploadSymptomMark(db, CHILD, symptomMark)
+        advanceUntilIdle()
+
+        assertEquals(listOf(Write(Op.SET, "marks/$CHILD/symptomMarks/21", symptomMarkPayload)), fake.writes)
+    }
+
+    @Test
+    fun `symptom mark delete removes the owner's document`() = runManagerTest {
+        manager.deleteSymptomMarkRemote(db, ME, 21L)
+        advanceUntilIdle()
+
+        assertEquals(listOf(Write(Op.DELETE, "marks/$ME/symptomMarks/21")), fake.writes)
+    }
+
+    @Test
+    fun `dependent symptom mark upload and delete use the parent's dependents path`() = runManagerTest {
+        manager.uploadDependentSymptomMark(db, ME, DEP, symptomMark)
+        manager.deleteDependentSymptomMark(db, ME, DEP, 22L)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                Write(Op.SET, "marks/$ME/dependents/$DEP/symptomMarks/21", symptomMarkPayload),
+                Write(Op.DELETE, "marks/$ME/dependents/$DEP/symptomMarks/22")
+            ),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `own diary entry is set with embedded symptoms and allergens`() = runManagerTest {
+        manager.uploadDiaryEntryFull(db, ME, ME, entry, symptoms, allergens, records, isDependent = false)
+        advanceUntilIdle()
+
+        assertEquals(listOf(Write(Op.SET, "marks/$ME/diaryEntries/31", diaryPayload)), fake.writes)
+    }
+
+    @Test
+    fun `dependent diary entry is set under the parent's dependents`() = runManagerTest {
+        manager.uploadDiaryEntryFull(db, ME, DEP, entry, symptoms, allergens, records, isDependent = true)
+        advanceUntilIdle()
+
+        assertEquals(listOf(Write(Op.SET, "marks/$ME/dependents/$DEP/diaryEntries/31", diaryPayload)), fake.writes)
+    }
+
+    @Test
+    fun `diary entry deletes use the own and the dependent path`() = runManagerTest {
+        manager.deleteDiaryEntryRemote(db, ME, CHILD, 31L, isDependent = false)
+        manager.deleteDiaryEntryRemote(db, ME, DEP, 32L, isDependent = true)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                Write(Op.DELETE, "marks/$CHILD/diaryEntries/31"),
+                Write(Op.DELETE, "marks/$ME/dependents/$DEP/diaryEntries/32")
+            ),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `every diary write and delete rejected by the rules is reported once`() = runManagerTest {
+        val cases: List<Pair<String, (DiarySyncManager) -> Unit>> = listOf(
+            "marks/$ME/quickMarks/11" to { m -> m.uploadQuickMark(db, ME, ME, quickMark, isDependent = false) },
+            "marks/$ME/dependents/$DEP/quickMarks/11" to { m -> m.uploadQuickMark(db, ME, DEP, quickMark, isDependent = true) },
+            "marks/$CHILD/quickMarks/11" to { m -> m.uploadQuickMark(db, ME, CHILD, quickMark, isDependent = false, isCorrection = true) },
+            "marks/$ME/quickMarks/12" to { m -> m.deleteQuickMarkRemote(db, ME, ME, 12L, isDependent = false) },
+            "marks/$ME/dependents/$DEP/quickMarks/13" to { m -> m.deleteQuickMarkRemote(db, ME, DEP, 13L, isDependent = true) },
+            "marks/$CHILD/symptomMarks/21" to { m -> m.uploadSymptomMark(db, CHILD, symptomMark) },
+            "marks/$CHILD/symptomMarks/22" to { m -> m.deleteSymptomMarkRemote(db, CHILD, 22L) },
+            "marks/$ME/diaryEntries/31" to { m -> m.uploadDiaryEntryFull(db, ME, ME, entry, symptoms, allergens, records, isDependent = false) },
+            "marks/$ME/dependents/$DEP/diaryEntries/31" to { m -> m.uploadDiaryEntryFull(db, ME, DEP, entry, symptoms, allergens, records, isDependent = true) },
+            "marks/$CHILD/diaryEntries/32" to { m -> m.deleteDiaryEntryRemote(db, ME, CHILD, 32L, isDependent = false) },
+            "marks/$ME/dependents/$DEP/diaryEntries/33" to { m -> m.deleteDiaryEntryRemote(db, ME, DEP, 33L, isDependent = true) },
+            "marks/$ME/dependents/$DEP/symptomMarks/21" to { m -> m.uploadDependentSymptomMark(db, ME, DEP, symptomMark) },
+            "marks/$ME/dependents/$DEP/symptomMarks/23" to { m -> m.deleteDependentSymptomMark(db, ME, DEP, 23L) }
+        )
+        cases.forEach { (path, write) ->
+            val before = rejections
+            fake.fail(path, FakeFirestore.permissionDenied())
+
+            write(manager)
+            advanceUntilIdle()
+
+            assertEquals(path, before + 1, rejections)
+        }
+        assertTrue(fake.writes.isEmpty())
+    }
+
+    @Test
+    fun `quick mark upload failing with a plain exception is only logged`() = runManagerTest {
+        fake.fail("marks/$ME/dependents/$DEP/quickMarks/11")
+
+        manager.uploadQuickMark(db, ME, DEP, quickMark, isDependent = true)
+        advanceUntilIdle()
+
+        assertEquals(0, rejections)
+        assertTrue(fake.writes.isEmpty())
+        verify(exactly = 1) { Log.w("DiarySyncManager", "QuickMark upload failed: offline") }
+    }
+
+    @Test
+    fun `clear empties every flow`() = runManagerTest {
+        populate()
+
+        manager.clear()
+
+        assertTrue(manager.childrenQuickMarks.value.isEmpty())
+        assertTrue(manager.childrenDiaryEntries.value.isEmpty())
+        assertTrue(manager.childrenDiaryDetails.value.isEmpty())
+        assertTrue(manager.childrenSymptomMarks.value.isEmpty())
+        assertTrue(manager.childrenEvidenceErrors.value.isEmpty())
+        assertOwnEmpty()
+        assertTrue(manager.dependentSymptomMarks.value.isEmpty())
+        assertTrue(manager.dependentQuickMarks.value.isEmpty())
+        assertTrue(manager.dependentDiaryDetails.value.isEmpty())
+    }
+
+    @Test
+    fun `clearOwn empties only the own flows`() = runManagerTest {
+        populate()
+
+        manager.clearOwn()
+
+        assertOwnEmpty()
+        assertEquals(setOf(CHILD, OTHER_CHILD), manager.childrenQuickMarks.value.keys)
+        assertEquals(setOf(DEP), manager.dependentQuickMarks.value.keys)
+    }
+
+    @Test
+    fun `onChildRemoved keys out only that child`() = runManagerTest {
+        populate()
+
+        manager.onChildRemoved(CHILD)
+
+        listOf(
+            manager.childrenQuickMarks.value.keys,
+            manager.childrenDiaryEntries.value.keys,
+            manager.childrenDiaryDetails.value.keys,
+            manager.childrenSymptomMarks.value.keys,
+            manager.childrenEvidenceErrors.value.keys
+        ).forEach { assertEquals(setOf(OTHER_CHILD), it) }
+        assertEquals(listOf(symptomMark), manager.remoteOwnSymptomMarks.value)
+        assertEquals(setOf(DEP), manager.dependentSymptomMarks.value.keys)
+    }
+
+    @Test
+    fun `onDependentRemoved keys out only that dependent`() = runManagerTest {
+        populate()
+        manager.setDependentQuickMarks("dep2", listOf(quickMark))
+
+        manager.onDependentRemoved(DEP)
+
+        assertTrue(manager.dependentSymptomMarks.value.isEmpty())
+        assertEquals(setOf("dep2"), manager.dependentQuickMarks.value.keys)
+        assertTrue(manager.dependentDiaryDetails.value.isEmpty())
+        assertEquals(setOf(CHILD, OTHER_CHILD), manager.childrenQuickMarks.value.keys)
+    }
+
+    @Test
+    fun `clearing the last evidence error of a child drops the child's key`() = runManagerTest {
+        manager.recordChildEvidenceError(CHILD, "quickMarks", RuntimeException("denied"))
+        manager.recordChildEvidenceError(CHILD, "diaryEntries", IllegalStateException())
+
+        assertEquals(mapOf("quickMarks" to "denied", "diaryEntries" to "IllegalStateException"), manager.childrenEvidenceErrors.value[CHILD])
+
+        manager.clearChildEvidenceError(CHILD, "quickMarks")
+        assertEquals(mapOf("diaryEntries" to "IllegalStateException"), manager.childrenEvidenceErrors.value[CHILD])
+
+        manager.clearChildEvidenceError(CHILD, "diaryEntries")
+        assertTrue(manager.childrenEvidenceErrors.value.isEmpty())
+    }
+
+    private fun populate() {
+        val details = DiaryEntryWithDetails(entry, symptoms, allergens, records)
+        listOf(CHILD, OTHER_CHILD).forEach { child ->
+            manager.setChildrenQuickMarks(child, listOf(quickMark))
+            manager.setChildrenSymptomMarks(child, listOf(symptomMark))
+            manager.setChildrenDiaryDetails(child, listOf(details))
+            manager.recordChildEvidenceError(child, "quickMarks", RuntimeException("denied"))
+        }
+        manager.setOwnQuickMarks(listOf(quickMark))
+        manager.setOwnSymptomMarks(listOf(symptomMark))
+        manager.setOwnDiaryDetails(listOf(details))
+        manager.setDependentQuickMarks(DEP, listOf(quickMark))
+        manager.setDependentSymptomMarks(DEP, listOf(symptomMark))
+        manager.setDependentDiaryDetails(DEP, listOf(details))
+    }
+
+    private fun assertOwnEmpty() {
+        assertTrue(manager.remoteOwnSymptomMarks.value.isEmpty())
+        assertTrue(manager.remoteOwnQuickMarks.value.isEmpty())
+        assertTrue(manager.remoteOwnDiaryEntries.value.isEmpty())
+        assertTrue(manager.remoteOwnDiaryDetails.value.isEmpty())
+    }
+
+    private companion object {
+        const val ME = "me"
+        const val CHILD = "kid"
+        const val OTHER_CHILD = "kid2"
+        const val DEP = "dep1"
+        const val CREATED_AT = 1_758_000_000_123L
+        val CREATED_AT_TIMESTAMP = Timestamp(1_758_000_000L, 123_000_000)
+
+        val quickMark = QuickMark(id = 11L, date = "2026-05-01", timeSlot = TimeSlot.HOURLY, hour = 9, icon = "🌞", stationId = 23)
+        val quickMarkPayload = mapOf<String, Any?>(
+            "date" to "2026-05-01", "timeSlot" to "HOURLY", "hour" to 9, "icon" to "🌞", "stationId" to 23
+        )
+
+        val symptomMark = SymptomMark(id = 21L, date = "2026-05-02", notes = "itchy", createdAt = CREATED_AT, stationId = 5)
+        val symptomMarkPayload = mapOf<String, Any?>(
+            "date" to "2026-05-02", "notes" to "itchy", "stationId" to 5, "createdAt" to CREATED_AT_TIMESTAMP
+        )
+
+        val entry = DiaryEntry(
+            id = 31L, date = "2026-05-03", timeSlot = TimeSlot.MORNING, overallSeverity = 7,
+            notes = "windy", createdAt = CREATED_AT, stationId = 23
+        )
+        val symptoms = listOf(DiarySymptom(31L, symptomId = 4L, severity = 2), DiarySymptom(31L, symptomId = 5L, severity = 3))
+        val allergens = listOf(AllergenEntry(diaryEntryId = 31L, name = "Kass", category = AllergenCategory.ANIMAL, severity = 4))
+        val records = listOf(SymptomRecord(id = 4L, nameEt = "Nohu", icon = "🤧", isCustom = true))
+        val diaryPayload = mapOf<String, Any?>(
+            "date" to "2026-05-03",
+            "timeSlot" to "MORNING",
+            "hour" to null,
+            "overallSeverity" to 7,
+            "notes" to "windy",
+            "stationId" to 23,
+            "createdAt" to CREATED_AT_TIMESTAMP,
+            "symptoms" to listOf(
+                mapOf("symptomId" to 4L, "severity" to 2, "nameEt" to "Nohu", "icon" to "🤧", "isCustom" to true),
+                mapOf<String, Any>("symptomId" to 5L, "severity" to 3)
+            ),
+            "allergens" to listOf(mapOf("name" to "Kass", "category" to "ANIMAL", "severity" to 4))
+        )
+    }
+}
