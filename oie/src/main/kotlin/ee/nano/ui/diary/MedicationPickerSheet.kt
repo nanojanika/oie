@@ -480,7 +480,7 @@ private fun ScheduleSection(state: MedicationPickerState) {
                             selected = state.reminderIntervalDays.value == d.toString(),
                             onClick  = { state.reminderIntervalDays.value = d.toString() },
                             label    = { Text(d.toString(), style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.size(width = 44.dp, height = 32.dp)
+                            modifier = Modifier.width(44.dp)
                         )
                     }
                 }

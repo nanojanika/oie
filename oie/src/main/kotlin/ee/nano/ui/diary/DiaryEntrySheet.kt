@@ -4,6 +4,7 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
+import ee.nano.ui.common.ChipWithTrailingAction
 import ee.nano.ui.common.UndoBar
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
@@ -32,7 +33,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -419,36 +419,42 @@ private fun QuickMarksSection(
             ) {
                 marks.forEach { mark ->
                     val interactionSource = remember(mark.id) { MutableInteractionSource() }
-                    AssistChip(
-                        onClick  = { },
-                        modifier = Modifier.combinedClickable(
+                    ChipWithTrailingAction(
+                        actionLabel       = AppStrings.get("entry.delete", lang),
+                        onAction          = { onDelete(mark) },
+                        onLongAction      = { onEditRequested(mark) },
+                        onLongActionLabel = AppStrings.get("entry.location", lang),
+                        actionTestTag     = "quick-mark-delete-${mark.id}"
+                    ) {
+                        AssistChip(
+                            onClick  = { },
+                            modifier = Modifier.combinedClickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                onLongClickLabel = AppStrings.get("entry.location", lang),
+                                onClick = {  },
+                                onLongClick = { onEditRequested(mark) }
+                            ),
                             interactionSource = interactionSource,
-                            indication = null,
-                            onLongClickLabel = AppStrings.get("entry.location", lang),
-                            onClick = {  },
-                            onLongClick = { onEditRequested(mark) }
-                        ),
-                        interactionSource = interactionSource,
-                        label    = {
-                            Text(
-                                "${mark.icon} ${mark.timeSlot.label(lang)}",
-                                style = MaterialTheme.typography.labelMedium
+                            label    = {
+                                Text(
+                                    "${mark.icon} ${mark.timeSlot.label(lang)}",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            },
+                            trailingIcon = {
+                                Icon(
+                                    imageVector        = Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier           = Modifier.size(16.dp)
+                                )
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                labelColor     = MaterialTheme.colorScheme.onPrimaryContainer
                             )
-                        },
-                        trailingIcon = {
-                            Icon(
-                                imageVector        = Icons.Default.Close,
-                                contentDescription = AppStrings.get("entry.delete", lang),
-                                modifier           = Modifier
-                                    .size(16.dp)
-                                    .clickable { onDelete(mark) }
-                            )
-                        },
-                        colors = AssistChipDefaults.assistChipColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            labelColor     = MaterialTheme.colorScheme.onPrimaryContainer
                         )
-                    )
+                    }
                 }
             }
         }

@@ -1,7 +1,6 @@
 package ee.nano.ui.diary
 
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 internal object SymptomCalendarDefaults {
     const val NOTE_MAX_LENGTH = 120
@@ -13,8 +12,8 @@ internal object SymptomCalendarDefaults {
     const val RATIO_PHONE_LANDSCAPE = 1.8f
     const val RATIO_PHONE_PORTRAIT = 0.85f
 
-    val X_MARK_SIZE_LANDSCAPE = 11.sp
-    val X_MARK_SIZE_PORTRAIT = 14.sp
+    val X_MARK_SIZE_LANDSCAPE = 11.dp
+    val X_MARK_SIZE_PORTRAIT = 14.dp
     val X_MARK_SIZE_LEGEND = 16.dp
     val OIE_DOT_SIZE = 5.dp
     val LEGEND_ICON_SIZE = 24.dp

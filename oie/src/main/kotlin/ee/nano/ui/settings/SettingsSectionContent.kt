@@ -67,6 +67,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -77,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -289,36 +291,7 @@ fun SettingsSectionContent(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier              = Modifier.fillMaxWidth()
-                    ) {
-                        AVATAR_OPTIONS.forEach { emoji ->
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (emoji == depAvatarInput)
-                                            MaterialTheme.colorScheme.primaryContainer
-                                        else
-                                            MaterialTheme.colorScheme.surfaceVariant
-                                    )
-                                    .border(
-                                        2.dp,
-                                        if (emoji == depAvatarInput)
-                                            MaterialTheme.colorScheme.primary
-                                        else
-                                            MaterialTheme.colorScheme.outlineVariant,
-                                        CircleShape
-                                    )
-                                    .clickable { depAvatarInput = emoji },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(emoji, fontSize = 20.sp)
-                            }
-                        }
-                    }
+                    DependentAvatarPicker(selected = depAvatarInput, onSelect = { depAvatarInput = it })
                 }
             },
             confirmButton = {
@@ -363,36 +336,7 @@ fun SettingsSectionContent(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier              = Modifier.fillMaxWidth()
-                    ) {
-                        AVATAR_OPTIONS.forEach { emoji ->
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (emoji == editAvatarInput)
-                                            MaterialTheme.colorScheme.primaryContainer
-                                        else
-                                            MaterialTheme.colorScheme.surfaceVariant
-                                    )
-                                    .border(
-                                        2.dp,
-                                        if (emoji == editAvatarInput)
-                                            MaterialTheme.colorScheme.primary
-                                        else
-                                            MaterialTheme.colorScheme.outlineVariant,
-                                        CircleShape
-                                    )
-                                    .clickable { editAvatarInput = emoji },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(emoji, fontSize = 20.sp)
-                            }
-                        }
-                    }
+                    DependentAvatarPicker(selected = editAvatarInput, onSelect = { editAvatarInput = it })
                 }
             },
             confirmButton = {
@@ -855,4 +799,38 @@ if (profile.isParent) {
 private fun copyToClipboard(context: Context, text: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     cm.setPrimaryClip(ClipData.newPlainText("Pairing code", text))
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DependentAvatarPicker(selected: String, onSelect: (String) -> Unit) {
+    FlowRow(modifier = Modifier.fillMaxWidth()) {
+        AVATAR_OPTIONS.forEach { emoji ->
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(40.dp)
+                    .testTag("avatar-option-$emoji")
+                    .clip(CircleShape)
+                    .background(
+                        if (emoji == selected)
+                            MaterialTheme.colorScheme.primaryContainer
+                        else
+                            MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    .border(
+                        2.dp,
+                        if (emoji == selected)
+                            MaterialTheme.colorScheme.primary
+                        else
+                            MaterialTheme.colorScheme.outlineVariant,
+                        CircleShape
+                    )
+                    .clickable { onSelect(emoji) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(emoji, fontSize = 20.sp)
+            }
+        }
+    }
 }

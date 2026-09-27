@@ -110,6 +110,7 @@ fun OieCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
+                    modifier             = Modifier.weight(1f, fill = false),
                     verticalAlignment    = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -117,13 +118,11 @@ fun OieCard(
                     Text(
                         text       = indicator?.displayName(lang) ?: "${measurement.indicator}",
                         style      = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        modifier   = Modifier.weight(1f, fill = false)
                     )
                     if (indicator != null) {
-                        IconButton(
-                            onClick  = { descriptionExpanded = !descriptionExpanded },
-                            modifier = Modifier.size(20.dp)
-                        ) {
+                        IconButton(onClick = { descriptionExpanded = !descriptionExpanded }) {
                             Icon(
                                 imageVector        = Icons.Outlined.Info,
                                 contentDescription = if (descriptionExpanded) AppStrings.get("oie.collapse_header", lang)
