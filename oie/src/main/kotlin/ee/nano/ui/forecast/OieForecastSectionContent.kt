@@ -379,7 +379,7 @@ private fun ForecastUnavailableContent(
 }
 
 @Composable
-private fun TrendsView(
+internal fun TrendsView(
     state: OieForecastUiState.Content,
     lastMeasuredDate: String?,
     markedDates: Set<String> = emptySet(),
@@ -429,7 +429,7 @@ private fun TrendsView(
 }
 
 @Composable
-private fun ValuesView(
+internal fun ValuesView(
     state: OieForecastUiState.Content,
     lastMeasuredDate: String?,
     markedDates: Set<String> = emptySet(),
@@ -469,7 +469,7 @@ private fun ValuesView(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ForecastDayValueCard(
+internal fun ForecastDayValueCard(
     day: OieForecastDay,
     isMarked: Boolean = false,
     medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),

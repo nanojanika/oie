@@ -3,19 +3,10 @@ package ee.nano.ui.navigation
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,10 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.koin.androidx.compose.koinViewModel
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
@@ -204,35 +191,11 @@ fun AppShell(
             Scaffold(
             bottomBar = {
                 if (!isTabletLandscape) {
-                    NavigationBar(modifier = if (isLandscape) Modifier.height(40.dp) else Modifier.height(104.dp)) {
-                        NavSection.values().forEach { section ->
-                            val selected = section == activeSection
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick  = { activeSectionName = section.name },
-                                icon     = {
-                                    Icon(
-                                        imageVector        = if (selected) section.filledIcon else section.outlinedIcon,
-                                        contentDescription = section.label(lang)
-                                    )
-                                },
-                                label = if (!isLandscape) {
-                                    {
-                                        Text(
-                                            text = section.bottomNavLabel(lang),
-                                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 10.sp,
-                                                lineHeight = 13.sp
-                                            ),
-                                            textAlign = TextAlign.Center,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Clip
-                                        )
-                                    }
-                                } else null
-                            )
-                        }
-                    }
+                    AppBottomBar(
+                        activeSection = activeSection,
+                        isLandscape   = isLandscape,
+                        onSelect      = { activeSectionName = it.name }
+                    )
                 }
             }
         ) { innerPadding ->
@@ -241,36 +204,10 @@ fun AppShell(
                 modifier = Modifier.fillMaxSize()
             ) {
                 if (isTabletLandscape) {
-                    NavigationRail(modifier = Modifier.width(104.dp)) {
-                        Spacer(Modifier.weight(1f))
-                        NavSection.values().forEach { section ->
-                            val selected = section == activeSection
-                            NavigationRailItem(
-                                modifier = Modifier.heightIn(min = 64.dp),
-                                selected = selected,
-                                onClick  = { activeSectionName = section.name },
-                                icon     = {
-                                    Icon(
-                                        imageVector        = if (selected) section.filledIcon else section.outlinedIcon,
-                                        contentDescription = section.label(lang)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = section.bottomNavLabel(lang),
-                                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 10.sp,
-                                            lineHeight = 13.sp
-                                        ),
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Clip
-                                    )
-                                }
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                    }
+                    AppNavigationRail(
+                        activeSection = activeSection,
+                        onSelect      = { activeSectionName = it.name }
+                    )
                 }
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     SectionContent(
@@ -348,10 +285,3 @@ private fun SectionContent(
         }
     }
 }
-
-private fun NavSection.bottomNavLabel(lang: AppLanguage): String =
-    if (this == NavSection.OIE_FORECAST && lang == AppLanguage.ET) {
-        "Prognoos"
-    } else {
-        label(lang)
-    }
