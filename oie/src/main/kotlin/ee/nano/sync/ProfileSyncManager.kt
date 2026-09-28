@@ -40,6 +40,11 @@ class ProfileSyncManager(
     private val _dependentsLoaded = MutableStateFlow(false)
     val dependentsLoaded: StateFlow<Boolean> = _dependentsLoaded
 
+    private val _linkedParentsSettled = MutableStateFlow(false)
+    val linkedParentsSettled: StateFlow<Boolean> = _linkedParentsSettled
+    private val _dependentsSettled = MutableStateFlow(false)
+    val dependentsSettled: StateFlow<Boolean> = _dependentsSettled
+
     fun setLinkedChildren(list: List<LinkedChild>) { _linkedChildren.value = list }
 
     private var linkedChildrenListener: ListenerRegistration? = null
@@ -57,6 +62,8 @@ class ProfileSyncManager(
         _linkedParentsLoaded.value = false
         _dependents.value = emptyList()
         _dependentsLoaded.value = false
+        _linkedParentsSettled.value = false
+        _dependentsSettled.value = false
     }
 
     fun dispose() {
@@ -202,11 +209,16 @@ class ProfileSyncManager(
         linkedParentsListener = db.collection("users").document(ownUid)
             .collection("linkedParents")
             .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "linkedParents: $err"); return@addSnapshotListener }
+                if (err != null) {
+                    Log.w(TAG, "linkedParents: $err")
+                    _linkedParentsSettled.value = true
+                    return@addSnapshotListener
+                }
                 if (snap == null) return@addSnapshotListener
                 val hasParents = snap.documents.isNotEmpty()
                 _hasLinkedParents.value = hasParents
                 _linkedParentsLoaded.value = true
+                _linkedParentsSettled.value = true
                 _linkedParentsList.value = snap.documents.map { doc ->
                     LinkedParent(
                         uid = doc.id,
@@ -304,7 +316,11 @@ class ProfileSyncManager(
         dependentsListener = db.collection("users").document(parentUid)
             .collection("dependents")
             .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "dependents: $err"); return@addSnapshotListener }
+                if (err != null) {
+                    Log.w(TAG, "dependents: $err")
+                    _dependentsSettled.value = true
+                    return@addSnapshotListener
+                }
                 if (snap == null) return@addSnapshotListener
                 val deps = snap.documents.map { doc ->
                     DependentPerson(
@@ -316,6 +332,7 @@ class ProfileSyncManager(
                 }
                 _dependents.value = deps
                 _dependentsLoaded.value = true
+                _dependentsSettled.value = true
                 deps.forEach { onDependentAdded(parentUid, it.id) }
             }
     }

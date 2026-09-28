@@ -14,6 +14,7 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.usecase.ExportCsvUseCase
+import ee.nano.sync.ExportSyncReadiness
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.MonitoredSymptomSelector
@@ -328,6 +329,8 @@ fun AnalysisDataContent(
     }
 
     if (showExportSheet) {
+        val exportKeys = exportKeysToUse(selectedExportPersonKeys, exportPeople, activeExportKey)
+        val exportSyncReadiness = rememberExportSyncReadiness(syncViewModel)
         val selectedNames = exportPeople
             .filter { it.key in selectedExportPersonKeys }
             .map { it.displayName }
@@ -337,6 +340,7 @@ fun AnalysisDataContent(
             people = exportPeople,
             selectedKeys = selectedExportPersonKeys,
             selectedNames = selectedNames,
+            exportReady = exportSyncReadiness.allSynced(exportKeys),
             onTogglePerson = { key ->
                 selectedExportPersonKeys = if (key in selectedExportPersonKeys) {
                     (selectedExportPersonKeys - key).ifEmpty { setOf(activeExportKey) }
@@ -347,14 +351,33 @@ fun AnalysisDataContent(
             onDismiss = { showExportSheet = false },
             onSave = {
                 showExportSheet = false
-                viewModel.exportCsv(CsvExportAction.SAVE, lang, selectedExportPersonKeys, syncViewModel)
+                viewModel.exportCsv(CsvExportAction.SAVE, lang, exportKeys, syncViewModel)
             },
             onShare = {
                 showExportSheet = false
-                viewModel.exportCsv(CsvExportAction.SHARE, lang, selectedExportPersonKeys, syncViewModel)
+                viewModel.exportCsv(CsvExportAction.SHARE, lang, exportKeys, syncViewModel)
             }
         )
     }
+}
+
+@Composable
+private fun rememberExportSyncReadiness(syncViewModel: SyncViewModel?): ExportSyncReadiness {
+    if (syncViewModel == null) return ExportSyncReadiness()
+    val uid by syncViewModel.currentUid.collectAsState()
+    val parentsSettled by syncViewModel.linkedParentsSettled.collectAsState()
+    val hasParents by syncViewModel.hasLinkedParents.collectAsState()
+    val childrenLoaded by syncViewModel.linkedChildrenLoaded.collectAsState()
+    val dependentsSettled by syncViewModel.dependentsSettled.collectAsState()
+    val settled by syncViewModel.settledListenerKeys.collectAsState()
+    return ExportSyncReadiness(
+        signedIn = uid != null,
+        linkedParentsSettled = parentsSettled,
+        hasLinkedParents = hasParents,
+        linkedChildrenLoaded = childrenLoaded,
+        dependentsSettled = dependentsSettled,
+        settledListenerKeys = settled
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

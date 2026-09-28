@@ -68,6 +68,9 @@ class SyncService(
     val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = diaryManager.remoteOwnDiaryEntries
     val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>> = diaryManager.remoteOwnDiaryDetails
     val dependents: StateFlow<List<DependentPerson>> = profileManager.dependents
+    val linkedParentsSettled: StateFlow<Boolean> get() = profileManager.linkedParentsSettled
+    val dependentsSettled: StateFlow<Boolean> get() = profileManager.dependentsSettled
+    val settledListenerKeys: StateFlow<Set<String>> get() = listenerManager.settledKeys
     val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = diaryManager.dependentSymptomMarks
     val dependentQuickMarks: StateFlow<Map<String, List<QuickMark>>> = diaryManager.dependentQuickMarks
     val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = diaryManager.dependentDiaryDetails

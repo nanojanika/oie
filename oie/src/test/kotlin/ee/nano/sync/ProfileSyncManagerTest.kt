@@ -386,6 +386,29 @@ class ProfileSyncManagerTest {
     }
 
     @Test
+    fun `the linked-parents and dependents listeners settle on a snapshot or an error, while loaded needs a snapshot`() = runManagerTest {
+        manager.listenToLinkedParents(fake.db, CHILD, {}, {})
+        manager.listenToDependents(fake.db, PARENT) { _, _ -> }
+        assertFalse(manager.linkedParentsSettled.value)
+        assertFalse(manager.dependentsSettled.value)
+
+        fake.emitError("users/$CHILD/linkedParents")
+        fake.emitError("users/$PARENT/dependents")
+        assertTrue(manager.linkedParentsSettled.value)
+        assertTrue(manager.dependentsSettled.value)
+        assertFalse(manager.linkedParentsLoaded.value)
+        assertFalse(manager.dependentsLoaded.value)
+
+        manager.clear()
+        assertFalse(manager.linkedParentsSettled.value)
+        assertFalse(manager.dependentsSettled.value)
+        fake.emit("users/$CHILD/linkedParents")
+        fake.emit("users/$PARENT/dependents")
+        assertTrue(manager.linkedParentsSettled.value)
+        assertTrue(manager.dependentsSettled.value)
+    }
+
+    @Test
     fun `a remote promotion to parent is saved and reported once`() = runManagerTest {
         var local = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD)
         every { profileStore.get() } answers { local }

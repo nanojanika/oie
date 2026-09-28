@@ -17,6 +17,7 @@ import ee.nano.domain.model.HealthEvent
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
@@ -87,6 +88,7 @@ class AnalysisDataViewModelTest {
         val medicationRecords = mutableListOf<MedicationRecord>()
         val medicationEntries = mutableListOf<MedicationEntry>()
         val takenLogs = mutableListOf<MedicationTakenLog>()
+        val pendingCleanups = mutableListOf<PendingRemoteCleanup>()
 
         fun entryIdsIn(start: String, end: String, uid: String?) =
             entries.filter { it.targetUid == uid && it.date in start..end }.map { it.id }.toSet()
@@ -136,6 +138,7 @@ class AnalysisDataViewModelTest {
             records.allergens.filter { it.diaryEntryId in ids }
         }
         coEvery { dao.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
+        coEvery { dao.getPendingRemoteCleanups() } answers { records.pendingCleanups.toList() }
         coEvery { dao.getMedicationEntriesInRange(any(), any(), any()) } answers {
             val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
             records.medicationEntries.filter {
@@ -537,7 +540,7 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `self export is one block, a shared-id quick mark appears once as the Room copy and locations come from each record`() = runTest {
+    fun `self export is one block, a shared-id quick mark appears once as the mirror copy and locations come from each record`() = runTest {
         with(records) {
             symptomMarks += SymptomMark(id = 1, date = D2, stationId = TARTU)
             entries += DiaryEntry(id = 1, date = D3, createdAt = 1, stationId = KURESSAARE)
@@ -566,7 +569,7 @@ class AnalysisDataViewModelTest {
         val csv = ExportCsv.parse(event.payload.csv)
         assertEquals(listOf(ANN), csv.people())
         assertEquals(7, csv.rows.size)
-        assertEquals("🤧 Full day", csv.cell(D4, "$ANN - Quick marks"))
+        assertEquals("😷 Full day", csv.cell(D4, "$ANN - Quick marks"))
         assertEquals("😴 14:00", csv.cell(D5, "$ANN - Quick marks"))
         assertEquals("", csv.cell(D6, "$ANN - Quick marks"))
         assertEquals("Yes", csv.cell(D2, "$ANN - Marked day"))
@@ -576,9 +579,91 @@ class AnalysisDataViewModelTest {
         assertEquals("", csv.cell(D1, "$ANN - Location"))
         assertEquals("Tartu", csv.cell(D2, "$ANN - Location"))
         assertEquals("Kuressaare", csv.cell(D3, "$ANN - Location"))
-        assertEquals("Tartu", csv.cell(D4, "$ANN - Location"))
+        assertEquals("Pärnu", csv.cell(D4, "$ANN - Location"))
         assertEquals("Pärnu", csv.cell(D5, "$ANN - Location"))
         assertEquals("", csv.cell(D6, "$ANN - Location"))
+    }
+
+    @Test
+    fun `self export merges Room and own-namespace diary entries and day marks by id, the mirror copy wins`() = runTest {
+        with(records) {
+            symptomMarks += SymptomMark(id = 1, date = D2, stationId = TARTU)
+            entries += DiaryEntry(id = 1, date = D3, createdAt = 1, stationId = KURESSAARE)
+            diarySymptoms += DiarySymptom(diaryEntryId = 1, symptomId = 1, severity = 5)
+            allergens += AllergenEntry(id = 1, diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER, severity = 3)
+            symptomMarks += SymptomMark(id = 3, date = D3, stationId = JOHVI)
+            entries += DiaryEntry(id = 2, date = D5, createdAt = 2, stationId = TARTU)
+            allergens += AllergenEntry(id = 2, diaryEntryId = 2, name = "Tolm", category = AllergenCategory.DUST, severity = 1)
+        }
+        val sync = syncViewModel(
+            remoteOwnSymptomMarks = listOf(SymptomMark(id = 1, date = D2, stationId = PARNU)),
+            remoteOwnDiaryDetails = listOf(
+                DiaryEntryWithDetails(
+                    DiaryEntry(id = 1, date = D3, createdAt = 1, stationId = JOHVI),
+                    listOf(DiarySymptom(1, 1, 4)),
+                    listOf(AllergenEntry(id = 1, diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER, severity = 5))
+                )
+            )
+        )
+        val vm = loaded()
+
+        val csv = ExportCsv.parse(export(vm, setOf("self"), sync).payload.csv)
+        assertEquals("Yes", csv.cell(D2, "$ANN - Marked day"))
+        assertEquals("Pärnu", csv.cell(D2, "$ANN - Location"))
+        assertEquals("Kask (5/5)", csv.cell(D3, "$ANN - Allergens"))
+        assertEquals("Yes (4/5)", csv.cell(D3, "$ANN - Symptom"))
+        assertEquals("Jõhvi", csv.cell(D3, "$ANN - Location"))
+        assertEquals("Tolm (1/5)", csv.cell(D5, "$ANN - Allergens"))
+        assertEquals("Tartu", csv.cell(D5, "$ANN - Location"))
+    }
+
+    @Test
+    fun `a record another device moved across the range edge follows its mirror copy`() = runTest {
+        with(records) {
+            quickMarks += QuickMark(id = 10, date = D4, icon = "🤧", createdAt = 1, stationId = TARTU)
+            symptomMarks += SymptomMark(id = 5, date = OUT_AFTER, stationId = TARTU, targetUid = DEP)
+        }
+        val self = syncViewModel(
+            remoteOwnQuickMarks = listOf(QuickMark(id = 10, date = OUT_AFTER, icon = "🤧", createdAt = 1, stationId = TARTU))
+        )
+        val dependent = syncViewModel(
+            names = mapOf(DEP to "Dep"),
+            dependentSymptomMarks = mapOf(DEP to listOf(SymptomMark(id = 5, date = D6, stationId = PARNU, targetUid = DEP)))
+        )
+        val vm = loaded()
+
+        val own = ExportCsv.parse(export(vm, setOf("self"), self).payload.csv)
+        assertEquals("", own.cell(D4, "$ANN - Quick marks"))
+        assertEquals("", own.cell(D4, "$ANN - Location"))
+        val dep = ExportCsv.parse(export(vm, setOf("dependent:$DEP"), dependent).payload.csv)
+        assertEquals("Yes", dep.cell(D6, "Dep - Marked day"))
+        assertEquals("Pärnu", dep.cell(D6, "Dep - Location"))
+    }
+
+    @Test
+    fun `a diary merge still pending remotely keeps the Room survivor and drops the mirror loser`() = runTest {
+        with(records) {
+            entries += DiaryEntry(id = 1, date = D3, createdAt = 1, stationId = KURESSAARE)
+            allergens += AllergenEntry(id = 1, diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER, severity = 3)
+            pendingCleanups += PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 9, survivorId = 1)
+            pendingCleanups += PendingRemoteCleanup(id = 2, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 7, survivorId = 8, targetUid = DEP)
+        }
+        val sync = syncViewModel(
+            remoteOwnDiaryDetails = listOf(
+                DiaryEntryWithDetails(DiaryEntry(id = 1, date = D3, createdAt = 1, stationId = JOHVI), emptyList(),
+                    listOf(AllergenEntry(id = 1, diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER, severity = 1))),
+                DiaryEntryWithDetails(DiaryEntry(id = 9, date = D3, createdAt = 2, stationId = JOHVI), emptyList(),
+                    listOf(AllergenEntry(id = 9, diaryEntryId = 9, name = "Lepp", category = AllergenCategory.OTHER, severity = 2))),
+                DiaryEntryWithDetails(DiaryEntry(id = 7, date = D5, createdAt = 3, stationId = PARNU), emptyList(),
+                    listOf(AllergenEntry(id = 7, diaryEntryId = 7, name = "Tolm", category = AllergenCategory.DUST, severity = 4)))
+            )
+        )
+        val vm = loaded()
+
+        val csv = ExportCsv.parse(export(vm, setOf("self"), sync).payload.csv)
+        assertEquals("Kask (3/5)", csv.cell(D3, "$ANN - Allergens"))
+        assertEquals("Kuressaare", csv.cell(D3, "$ANN - Location"))
+        assertEquals("Tolm (4/5)", csv.cell(D5, "$ANN - Allergens"))
     }
 
     @Test
@@ -711,7 +796,7 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `dependent export de-duplicates Room and remote rows by id, the Room copy wins, and takes locations from both`() = runTest {
+    fun `dependent export de-duplicates Room and remote rows by id, the mirror copy wins, and takes locations from both`() = runTest {
         with(records) {
             symptomMarks += SymptomMark(id = 5, date = D2, targetUid = DEP, stationId = TARTU)
             entries += DiaryEntry(id = 7, date = D3, createdAt = 1, targetUid = DEP, stationId = KURESSAARE)
@@ -743,16 +828,16 @@ class AnalysisDataViewModelTest {
 
         val csv = ExportCsv.parse(export(vm, setOf("dependent:$DEP"), sync).payload.csv)
         assertEquals(listOf("Dep"), csv.people())
-        assertEquals("🤧 Full day; 😴 14:00", csv.cell(D5, "Dep - Quick marks"))
+        assertEquals("😷 Full day; 😴 14:00", csv.cell(D5, "Dep - Quick marks"))
         assertEquals("", csv.cell(D7, "Dep - Quick marks"))
         assertEquals("🤒 Testsümptom", csv.cell(D3, "Dep - Symptoms"))
-        assertEquals("Kask (3/5)", csv.cell(D3, "Dep - Allergens"))
+        assertEquals("Kask (5/5)", csv.cell(D3, "Dep - Allergens"))
         assertEquals("Yes", csv.cell(D2, "Dep - Marked day"))
         assertEquals("Yes", csv.cell(D4, "Dep - Marked day"))
-        assertEquals("Tartu", csv.cell(D2, "Dep - Location"))
-        assertEquals("Kuressaare", csv.cell(D3, "Dep - Location"))
+        assertEquals("Pärnu", csv.cell(D2, "Dep - Location"))
+        assertEquals("Jõhvi", csv.cell(D3, "Dep - Location"))
         assertEquals("Pärnu", csv.cell(D4, "Dep - Location"))
-        assertEquals("Tallinn; Tartu", csv.cell(D5, "Dep - Location"))
+        assertEquals("Pärnu; Tallinn", csv.cell(D5, "Dep - Location"))
         assertEquals("Jõhvi", csv.cell(D6, "Dep - Location"))
         assertEquals("", csv.cell(D7, "Dep - Location"))
     }
@@ -843,6 +928,7 @@ class AnalysisDataViewModelTest {
     private fun syncViewModel(
         names: Map<String, String> = emptyMap(),
         remoteOwnQuickMarks: List<QuickMark> = emptyList(),
+        remoteOwnSymptomMarks: List<SymptomMark> = emptyList(),
         remoteOwnDiaryDetails: List<DiaryEntryWithDetails> = emptyList(),
         remoteOwnMedicationEntries: List<MedicationEntry> = emptyList(),
         remoteOwnMedicationRecords: List<MedicationRecord> = emptyList(),
@@ -859,7 +945,7 @@ class AnalysisDataViewModelTest {
     ): SyncViewModel = mockk<SyncViewModel>(relaxed = true).also { s ->
         every { s.profile } returns MutableStateFlow(UserProfile(nickname = "Ann", avatar = "🦊"))
         every { s.getPersonName(any()) } answers { names[firstArg<String?>()] }
-        every { s.remoteOwnSymptomMarks } returns MutableStateFlow(emptyList())
+        every { s.remoteOwnSymptomMarks } returns MutableStateFlow(remoteOwnSymptomMarks)
         every { s.remoteOwnDiaryEntries } returns MutableStateFlow(emptyList())
         every { s.remoteOwnDiaryDetails } returns MutableStateFlow(remoteOwnDiaryDetails)
         every { s.remoteOwnMedicationEntries } returns MutableStateFlow(remoteOwnMedicationEntries)

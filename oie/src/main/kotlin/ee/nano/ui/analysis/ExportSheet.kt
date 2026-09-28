@@ -11,7 +11,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,6 +40,7 @@ fun ExportSetupSheet(
     people: List<ExportPersonOption>,
     selectedKeys: Set<String>,
     selectedNames: List<String>,
+    exportReady: Boolean = true,
     onTogglePerson: (String) -> Unit,
     onDismiss: () -> Unit,
     onSave: () -> Unit,
@@ -143,21 +146,29 @@ fun ExportSetupSheet(
                     }
                 }
             }
+            if (!exportReady) {
+                Text(
+                    text = AppStrings.get("analysis.export_still_syncing", lang),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
             if (isLandscape) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    ExportSaveButton(onSave, Modifier.weight(1f))
-                    ExportShareButton(onShare, Modifier.weight(1f))
+                    ExportSaveButton(onSave, Modifier.weight(1f), enabled = exportReady)
+                    ExportShareButton(onShare, Modifier.weight(1f), enabled = exportReady)
                 }
             } else {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    ExportSaveButton(onSave, Modifier.fillMaxWidth())
-                    ExportShareButton(onShare, Modifier.fillMaxWidth())
+                    ExportSaveButton(onSave, Modifier.fillMaxWidth(), enabled = exportReady)
+                    ExportShareButton(onShare, Modifier.fillMaxWidth(), enabled = exportReady)
                 }
             }
         }
@@ -185,10 +196,11 @@ fun ExportPreviewRow(label: String, value: String) {
 }
 
 @Composable
-fun ExportSaveButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ExportSaveButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val lang = LocalAppLanguage.current
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.semantics {
             contentDescription = AppStrings.get("analysis.export_save_cd", lang)
         }
@@ -200,10 +212,11 @@ fun ExportSaveButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ExportShareButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ExportShareButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val lang = LocalAppLanguage.current
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.semantics {
             contentDescription = AppStrings.get("analysis.export_share_cd", lang)
         }
@@ -212,6 +225,11 @@ fun ExportShareButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         Spacer(Modifier.width(8.dp))
         Text(AppStrings.get("analysis.export_share", lang))
     }
+}
+
+fun exportKeysToUse(selectedKeys: Set<String>, people: List<ExportPersonOption>, activeKey: String): Set<String> {
+    val offered = people.map { it.key }.toSet()
+    return selectedKeys.filterTo(LinkedHashSet()) { it in offered }.ifEmpty { linkedSetOf(activeKey) }
 }
 
 fun exportPersonOptions(

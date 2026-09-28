@@ -11,6 +11,7 @@ import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.PersonExportBlock
+import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.HealthEvent
 import ee.nano.domain.model.HealthEventAggregator
 import ee.nano.domain.model.MedicationEntry
@@ -525,39 +526,24 @@ class AnalysisDataViewModel(
         return when {
             key == "self" -> {
                 val catalogue = SyncedSymptomCatalogue(dao.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
-                val localMarks = dao.getMarkedDatesInRange(state.startDate, state.endDate, null).toSet()
-                val remoteOwnMarks = syncViewModel?.remoteOwnSymptomMarks?.value
-                    ?.filter { it.date in state.startDate..state.endDate }?.map { it.date }?.toSet() ?: emptySet()
-                val combinedMarks = localMarks + remoteOwnMarks
+                val symptomMarkRecords = mergeLocalAndMirror(
+                    dao.getSymptomMarksInRange(state.startDate, state.endDate, null),
+                    syncViewModel?.remoteOwnSymptomMarks?.value.orEmpty(),
+                    id = { it.id }
+                ).filter { it.date in state.startDate..state.endDate }
+                val combinedMarks = symptomMarkRecords.map { it.date }.toSet()
 
-                val localDiaryEntries = dao.getEntriesInRange(state.startDate, state.endDate, null)
-                val remoteOwnDiaryEntries = syncViewModel?.remoteOwnDiaryEntries?.value
-                    ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
-                val diaryEntries = localDiaryEntries + remoteOwnDiaryEntries
+                val diaryDetails = mergeLocalAndMirror(
+                    localDiaryDetails(state.startDate, state.endDate, null),
+                    withoutPendingCleanups(syncViewModel?.remoteOwnDiaryDetails?.value.orEmpty(), null),
+                    id = { it.entry.id }
+                ).filter { it.entry.date in state.startDate..state.endDate }
+                val diaryEntries = diaryDetails.map { it.entry }
 
-                val entryIdToDate = localDiaryEntries.associate { it.id to it.date }
-                val localDiarySymptomsByDate = dao.getDiarySymptomsInRange(state.startDate, state.endDate, null)
-                    .mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { it to ds } }
-                    .groupBy({ it.first }, { it.second })
-                val remoteOwnDiarySymptomsByDate = catalogue.symptomsByDate(
-                    syncViewModel?.remoteOwnDiaryDetails?.value
-                        ?.filter { it.entry.date in state.startDate..state.endDate }.orEmpty()
-                )
-                val diarySymptomSources = listOf(localDiarySymptomsByDate, remoteOwnDiarySymptomsByDate)
+                val diarySymptomSources = listOf(catalogue.symptomsByDate(diaryDetails))
                 val severityByDate = symptomFeelingByDate(diarySymptomSources, activeSymptomIds)
                 val symptomsByDateLabel = symptomLabelsByDate(diarySymptomSources, activeSymptomIds, catalogue, lang)
-
-                val localAllergens = dao.getAllergensInRange(state.startDate, state.endDate, null)
-                    .mapNotNull { a -> entryIdToDate[a.diaryEntryId]?.let { it to AllergenEvent(a.name, a.severity) } }
-                    .groupBy({ it.first }, { it.second })
-                val remoteAllergens = syncViewModel?.remoteOwnDiaryDetails?.value
-                    ?.filter { it.entry.date in state.startDate..state.endDate }
-                    ?.flatMap { d -> d.allergens.map { d.entry.date to AllergenEvent(it.name, it.severity) } }
-                    ?.groupBy({ it.first }, { it.second })
-                    ?: emptyMap()
-                val combinedAllergens = (localAllergens.keys + remoteAllergens.keys).associateWith { date ->
-                    (localAllergens[date].orEmpty() + remoteAllergens[date].orEmpty())
-                }
+                val combinedAllergens = allergensByDate(diaryDetails)
 
                 val localMedEntries = dao.getMedicationEntriesInRange(state.startDate, state.endDate, null)
                 val localMedRecords = dao.getAllMedicationsOnce(null).associateBy { it.id }
@@ -590,17 +576,15 @@ class AnalysisDataViewModel(
                         MedicationTakenFact(date = log.date, medicationName = record.name, takenByUid = log.takenByUid)
                     } ?: emptyList()
 
-                val quickMarks = (dao.getQuickMarksInRange(state.startDate, state.endDate, null) +
-                    syncViewModel?.remoteOwnQuickMarks?.value
-                    ?.filter { it.date in state.startDate..state.endDate }.orEmpty())
-                    .distinctBy { it.id }
+                val quickMarks = mergeLocalAndMirror(
+                    dao.getQuickMarksInRange(state.startDate, state.endDate, null),
+                    syncViewModel?.remoteOwnQuickMarks?.value.orEmpty(),
+                    id = { it.id }
+                ).filter { it.date in state.startDate..state.endDate }
 
-                val localSymptomMarkRecords = dao.getSymptomMarksInRange(state.startDate, state.endDate, null)
-                val remoteOwnSymptomMarkRecords = syncViewModel?.remoteOwnSymptomMarks?.value
-                    ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
                 val stationIds = groupStationIdsByDate(
                     diaryEntries.map { it.date to it.stationId } +
-                        (localSymptomMarkRecords + remoteOwnSymptomMarkRecords).map { it.date to it.stationId } +
+                        symptomMarkRecords.map { it.date to it.stationId } +
                         quickMarks.map { it.date to it.stationId }
                 )
 
@@ -684,31 +668,28 @@ class AnalysisDataViewModel(
             }
             key.startsWith("dependent:") -> {
                 val id = key.removePrefix("dependent:")
-                val markRecords = (dao.getSymptomMarksInRange(state.startDate, state.endDate, id) +
-                    syncViewModel?.dependentSymptomMarks?.value?.get(id)
-                        ?.filter { it.date in state.startDate..state.endDate }.orEmpty())
-                    .distinctBy { it.id }
+                val markRecords = mergeLocalAndMirror(
+                    dao.getSymptomMarksInRange(state.startDate, state.endDate, id),
+                    syncViewModel?.dependentSymptomMarks?.value?.get(id).orEmpty(),
+                    id = { it.id }
+                ).filter { it.date in state.startDate..state.endDate }
                 val marks = markRecords.map { it.date }.toSet()
 
-                val localEntries = dao.getEntriesInRange(state.startDate, state.endDate, id)
-                val localSymptoms = dao.getDiarySymptomsInRange(state.startDate, state.endDate, id).groupBy { it.diaryEntryId }
-                val localAllergens = dao.getAllergensInRange(state.startDate, state.endDate, id).groupBy { it.diaryEntryId }
-                val details = (localEntries.map { entry ->
-                    DiaryEntryWithDetails(entry, localSymptoms[entry.id].orEmpty(), localAllergens[entry.id].orEmpty())
-                } + syncViewModel?.dependentDiaryDetails?.value?.get(id)
-                    ?.filter { it.entry.date in state.startDate..state.endDate }.orEmpty())
-                    .distinctBy { it.entry.id }
+                val details = mergeLocalAndMirror(
+                    localDiaryDetails(state.startDate, state.endDate, id),
+                    withoutPendingCleanups(syncViewModel?.dependentDiaryDetails?.value?.get(id).orEmpty(), id),
+                    id = { it.entry.id }
+                ).filter { it.entry.date in state.startDate..state.endDate }
                 val catalogue = SyncedSymptomCatalogue(dao.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
                 val diarySymptomSources = listOf(catalogue.symptomsByDate(details))
                 val severity = symptomFeelingByDate(diarySymptomSources, activeSymptomIds)
                 val symptomsByDate = symptomLabelsByDate(diarySymptomSources, activeSymptomIds, catalogue, lang)
-                val allergens = details.groupBy { it.entry.date }.mapValues { (_, ds) ->
-                    ds.flatMap { d -> d.allergens.map { AllergenEvent(it.name, it.severity) } }
-                }.filterValues { it.isNotEmpty() }
-                val quickMarks = (dao.getQuickMarksInRange(state.startDate, state.endDate, id) +
-                    syncViewModel?.dependentQuickMarks?.value?.get(id)
-                        ?.filter { it.date in state.startDate..state.endDate }.orEmpty())
-                    .distinctBy { it.id }
+                val allergens = allergensByDate(details)
+                val quickMarks = mergeLocalAndMirror(
+                    dao.getQuickMarksInRange(state.startDate, state.endDate, id),
+                    syncViewModel?.dependentQuickMarks?.value?.get(id).orEmpty(),
+                    id = { it.id }
+                ).filter { it.date in state.startDate..state.endDate }
                 
                 val medEntries = syncViewModel?.dependentMedicationEntries?.value?.get(id)
                     ?.filter { it.startDate <= state.endDate && (it.endDate == null || it.endDate >= state.startDate) } ?: emptyList()
@@ -756,6 +737,30 @@ class AnalysisDataViewModel(
         }
     }
 
+    private suspend fun localDiaryDetails(startDate: String, endDate: String, targetUid: String?): List<DiaryEntryWithDetails> {
+        val symptoms = dao.getDiarySymptomsInRange(startDate, endDate, targetUid).groupBy { it.diaryEntryId }
+        val allergens = dao.getAllergensInRange(startDate, endDate, targetUid).groupBy { it.diaryEntryId }
+        return dao.getEntriesInRange(startDate, endDate, targetUid).map { entry ->
+            DiaryEntryWithDetails(entry, symptoms[entry.id].orEmpty(), allergens[entry.id].orEmpty())
+        }
+    }
+
+    private suspend fun withoutPendingCleanups(mirror: List<DiaryEntryWithDetails>, targetUid: String?): List<DiaryEntryWithDetails> {
+        if (mirror.isEmpty()) return mirror
+        val pendingIds = try {
+            dao.getPendingRemoteCleanups()
+                .filter { it.kind == PendingRemoteCleanup.KIND_DIARY_ENTRY && it.targetUid == targetUid }
+                .flatMap { listOf(it.loserId, it.survivorId) }
+                .toSet()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            runCatching { Log.w(TAG, "pending remote cleanups unreadable: ${e.message}") }
+            emptySet()
+        }
+        return if (pendingIds.isEmpty()) mirror else mirror.filterNot { it.entry.id in pendingIds }
+    }
+
     private suspend fun loadMedicationTakenFacts(startDate: String, endDate: String, targetUid: String?): List<MedicationTakenFact> {
         val entries = try {
             dao.getMedicationEntriesInRange(startDate, endDate, targetUid).associateBy { it.id }
@@ -797,6 +802,11 @@ private fun QuickMark.clockHour(): Int = when (timeSlot) {
     TimeSlot.NIGHT -> 22
     TimeSlot.HOURLY -> hour?.takeIf { it in 0..23 } ?: 24
 }
+
+private fun allergensByDate(details: List<DiaryEntryWithDetails>): Map<String, List<AllergenEvent>> =
+    details.groupBy { it.entry.date }
+        .mapValues { (_, ds) -> ds.flatMap { d -> d.allergens.map { AllergenEvent(it.name, it.severity) } } }
+        .filterValues { it.isNotEmpty() }
 
 private fun groupStationIdsByDate(pairs: List<Pair<String, Int>>): Map<String, Set<Int>> =
     pairs.groupBy({ it.first }, { it.second }).mapValues { (_, ids) -> ids.toSet() }
