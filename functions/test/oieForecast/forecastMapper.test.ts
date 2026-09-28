@@ -80,6 +80,67 @@ test("buildSnapshotForLocation aggregates hourly values to daily maximum by Tall
   assert.equal(snapshot.coverageStatus, "complete");
 });
 
+test("days across the spring DST switch follow the real Tallinn date of each hour", () => {
+  const start = epochSeconds("2026-03-27T21:00:00Z");
+  const hours = Array.from({ length: 72 }, (_, index) => index);
+  const response = responseFor({});
+  if (!response.hourly) throw new Error("missing hourly test fixture");
+  response.hourly.time = hours.map((index) => start + index * 3600);
+  for (const variable of ["birch_pollen", "grass_pollen", "mugwort_pollen", "olive_pollen", "ragweed_pollen"]) {
+    response.hourly[variable] = hours;
+  }
+  response.hourly.alder_pollen = hours.map((index) => 100 - index);
+
+  const snapshot = buildSnapshotForLocation(MVP_FORECAST_LOCATIONS[0], response, nowIso);
+  const dailyMax = (date: string, speciesKey: string) =>
+    snapshot.days.find((day) => day.date === date)?.species.find((species) => species.speciesKey === speciesKey)?.value;
+  const birchMax = (date: string) => dailyMax(date, "BIRCH");
+  const firstHour = (date: string) => 100 - (dailyMax(date, "ALDER") ?? Number.NaN);
+
+  assert.deepEqual(snapshot.days.map((day) => day.date), ["2026-03-28", "2026-03-29", "2026-03-30"]);
+  assert.deepEqual([firstHour("2026-03-28"), birchMax("2026-03-28")], [1, 24]);
+  assert.deepEqual([firstHour("2026-03-29"), birchMax("2026-03-29")], [25, 47]);
+  assert.deepEqual([firstHour("2026-03-30"), birchMax("2026-03-30")], [48, 71]);
+  assert.equal(snapshot.days[1].validFrom, "2026-03-28T22:00:00.000Z");
+  assert.equal(snapshot.days[1].validTo, "2026-03-29T21:00:00.000Z");
+});
+
+test("a single-hour date is kept when it is the whole series", () => {
+  const response = responseFor({ birch_pollen: [7] });
+  if (!response.hourly) throw new Error("missing hourly test fixture");
+  response.hourly.time = [epochSeconds("2026-06-21T21:00:00Z")];
+  for (const variable of ["alder_pollen", "grass_pollen", "mugwort_pollen", "olive_pollen", "ragweed_pollen"]) {
+    response.hourly[variable] = [1];
+  }
+
+  const snapshot = buildSnapshotForLocation(MVP_FORECAST_LOCATIONS[0], response, nowIso);
+
+  assert.deepEqual(snapshot.days.map((day) => day.date), ["2026-06-22"]);
+});
+
+test("single-hour dates are kept when no full day is next to them", () => {
+  const response = responseFor({ birch_pollen: [3, 4] });
+  if (!response.hourly) throw new Error("missing hourly test fixture");
+  response.hourly.time = [epochSeconds("2026-06-21T20:00:00Z"), epochSeconds("2026-06-21T21:00:00Z")];
+  for (const variable of ["alder_pollen", "grass_pollen", "mugwort_pollen", "olive_pollen", "ragweed_pollen"]) {
+    response.hourly[variable] = [1, 1];
+  }
+
+  const snapshot = buildSnapshotForLocation(MVP_FORECAST_LOCATIONS[0], response, nowIso);
+
+  assert.deepEqual(snapshot.days.map((day) => day.date), ["2026-06-21", "2026-06-22"]);
+});
+
+test("ISO time labels (no timeformat=unixtime) fail the location instead of being misread", () => {
+  const response = responseFor({});
+  if (!response.hourly) throw new Error("missing hourly test fixture");
+  (response.hourly as Record<string, unknown>).time = ["2026-06-22T00:00", "2026-06-22T01:00", "2026-06-23T00:00", "2026-06-23T01:00"];
+
+  assert.throws(() => buildSnapshotForLocation(MVP_FORECAST_LOCATIONS[0], response, nowIso), /missing_hourly_time_array/);
+  (response.hourly as Record<string, unknown>).time = [1e13, 1e13 + 3600, 1e13 + 7200, 1e13 + 10800];
+  assert.throws(() => buildSnapshotForLocation(MVP_FORECAST_LOCATIONS[0], response, nowIso), /missing_hourly_time_array/);
+});
+
 test("forecast threshold bands preserve the approved MVP severity table", () => {
   const cases: Array<[number, string]> = [
     [0, "NONE"],
@@ -236,6 +297,10 @@ test("public snapshot omits raw source and backend-only fields", () => {
   assert(!encoded.includes("sourceMetadata"));
 });
 
+function epochSeconds(isoInstant: string): number {
+  return Date.parse(isoInstant) / 1000;
+}
+
 function responseFor(
   overrides: Record<string, Array<number | null>>,
   omitVariables: string[] = []
@@ -251,7 +316,9 @@ function responseFor(
   };
 
   const hourly: Record<string, unknown> = {
-    time: ["2026-06-22T00:00", "2026-06-22T01:00", "2026-06-23T00:00", "2026-06-23T01:00"]
+    time: ["2026-06-21T21:00:00Z", "2026-06-21T22:00:00Z", "2026-06-22T21:00:00Z", "2026-06-22T22:00:00Z"].map(
+      epochSeconds
+    )
   };
 
   for (const [variable, values] of Object.entries(baseVariables)) {

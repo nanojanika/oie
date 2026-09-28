@@ -118,6 +118,16 @@ class GetMergedOieDataUseCaseTest {
     }
 
     @Test
+    fun `a failed measured fetch still model-fills the past days (kept on purpose)`() = runBlocking {
+        mockOieRepo.failingStations += OieStation.TARTU
+        mockForecastRepo.snapshot = forecastFor(*(-14..0).map(::day).toTypedArray())
+
+        val result = useCase(setOf(birch), day(-14), day(0), OieStation.TARTU).byDate()
+
+        assertEquals((-14..0).associate { day(it) to true }, result)
+    }
+
+    @Test
     fun `the last measurement is the city's, whichever species are selected`() = runBlocking {
         val grass = 49
         mockOieRepo.data = listOf(measured(day(-4)), measured(day(-1)))

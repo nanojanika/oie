@@ -13,7 +13,7 @@ data class OpenMeteoResponse(
 
 @Serializable
 data class OpenMeteoHourlyData(
-    val time: List<String>,
+    val time: List<Long>,
     @SerialName("alder_pollen") val alderOie: List<Double?>? = null,
     @SerialName("birch_pollen") val birchOie: List<Double?>? = null,
     @SerialName("grass_pollen") val grassOie: List<Double?>? = null,
@@ -28,6 +28,7 @@ interface OieForecastApiService {
         @Query("hourly") hourly: String = "alder_pollen,birch_pollen,grass_pollen,mugwort_pollen",
         @Query("domains") domains: String = "cams_europe",
         @Query("timezone") timezone: String = "Europe/Tallinn",
+        @Query("timeformat") timeformat: String = "unixtime",
         @Query("forecast_days") forecastDays: Int = 4,
         @Query("past_days") pastDays: Int = FORECAST_PAST_DAYS
     ): OpenMeteoResponse

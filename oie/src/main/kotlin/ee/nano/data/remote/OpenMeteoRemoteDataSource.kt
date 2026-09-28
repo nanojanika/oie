@@ -5,19 +5,25 @@ import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieForecastSpecies
 import ee.nano.util.DateUtils
+import java.time.Instant
+import java.time.ZoneId
 
 class OpenMeteoRemoteDataSource(
     private val apiService: OieForecastApiService
 ) {
+    private companion object {
+        val TALLINN: ZoneId = ZoneId.of("Europe/Tallinn")
+
+        const val MIN_FULL_DAY_HOURS = 23
+    }
+
     suspend fun getLatestForecast(locationId: String): OieForecastSnapshot? {
         val location = OieForecastLocation.fromLocationId(locationId) ?: return null
 
         val response = apiService.getForecast(location.latitude, location.longitude)
         val hourly = response.hourly
 
-        val dateToIndices = hourly.time.indices.groupBy { hourly.time[it].take(10) }
-
-        val days = dateToIndices.map { (date, indices) ->
+        val days = tallinnDays(hourly.time).map { (date, indices) ->
             val speciesList = listOf(
                 createSpecies("ALDER", "Lepp", "Alder", hourly.alderOie.dailyMax(indices)),
                 createSpecies("BIRCH", "Kask", "Birch", hourly.birchOie.dailyMax(indices)),
@@ -46,7 +52,7 @@ class OpenMeteoRemoteDataSource(
             aggregationMethod = "daily_max",
             thresholdVersion = "oie-pollen-severity-2026-06",
             disclaimerEt = "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
-            disclaimerEn = "Forecasts are model-based and do not replace measured oie data or medical advice.",
+            disclaimerEn = "Forecasts are model-based and do not replace measured pollen data or medical advice.",
             coverageStatus = "complete",
             partial = false,
             speciesDispositions = emptyMap(),
@@ -55,6 +61,21 @@ class OpenMeteoRemoteDataSource(
             failedLocations = emptyList(),
             days = days
         )
+    }
+
+    private fun tallinnDays(time: List<Long>): List<Pair<String, List<Int>>> {
+        val days = time.indices
+            .groupBy { Instant.ofEpochSecond(time[it]).atZone(TALLINN).toLocalDate().toString() }
+            .toSortedMap()
+            .toList()
+        return days.filterIndexed { position, (_, indices) ->
+            val neighbour = when (position) {
+                0 -> days.getOrNull(1)
+                days.lastIndex -> days.getOrNull(position - 1)
+                else -> null
+            }
+            !(indices.size == 1 && neighbour != null && neighbour.second.size >= MIN_FULL_DAY_HOURS)
+        }
     }
 
     private fun List<Double?>?.dailyMax(indices: List<Int>): Double? =

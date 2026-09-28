@@ -18,6 +18,7 @@ test("runOieForecastImport fetches Open-Meteo and writes latest Firestore cache 
     const requestUrl = new URL(String(url));
     assert.equal(requestUrl.searchParams.get("domains"), "cams_europe");
     assert.equal(requestUrl.searchParams.get("timezone"), "Europe/Tallinn");
+    assert.equal(requestUrl.searchParams.get("timeformat"), "unixtime");
     assert.equal(requestUrl.searchParams.get("forecast_days"), "4");
 
     return {
@@ -269,7 +270,7 @@ class MemoryLogger implements ForecastImportLogger {
 function responseFor(seed: number, omitVariables: string[] = []) {
   const values = [seed, seed + 1];
   const hourly: Record<string, unknown> = {
-    time: ["2026-06-22T00:00", "2026-06-22T01:00"],
+    time: [Date.parse("2026-06-21T21:00:00Z") / 1000, Date.parse("2026-06-21T22:00:00Z") / 1000],
     alder_pollen: values,
     birch_pollen: values,
     grass_pollen: values,

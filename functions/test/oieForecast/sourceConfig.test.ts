@@ -6,7 +6,7 @@ import {
   buildOpenMeteoForecastUrl
 } from "../../src/oieForecast/sourceConfig.ts";
 
-test("buildOpenMeteoForecastUrl includes fixed MVP coordinates and CAMS oie variables", () => {
+test("buildOpenMeteoForecastUrl includes fixed MVP coordinates and CAMS pollen variables", () => {
   const url = new URL(buildOpenMeteoForecastUrl());
 
   assert.equal(url.origin + url.pathname, "https://air-quality-api.open-meteo.com/v1/air-quality");
@@ -21,6 +21,7 @@ test("buildOpenMeteoForecastUrl includes fixed MVP coordinates and CAMS oie vari
   assert.equal(url.searchParams.get("hourly"), OPEN_METEO_HOURLY_VARIABLES.join(","));
   assert.equal(url.searchParams.get("domains"), "cams_europe");
   assert.equal(url.searchParams.get("timezone"), "Europe/Tallinn");
+  assert.equal(url.searchParams.get("timeformat"), "unixtime");
   assert.equal(url.searchParams.get("forecast_days"), "4");
   assert.equal(url.searchParams.get("past_days"), "14");
 });
