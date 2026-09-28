@@ -36,6 +36,7 @@ import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationStripAlpha
 import ee.nano.ui.theme.SeverityHigh
 import ee.nano.ui.theme.SymptomMarkColor
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
@@ -50,7 +51,8 @@ fun SymptomCalendarGrid(
     onDayLongPress:  (String) -> Unit,
     dayFocusRequester: (String) -> FocusRequester? = { null },
     onMonthSelected: ((year: Int, month: Int) -> Unit)? = null,
-    markedLabel:     String? = null
+    markedLabel:     String? = null,
+    isReadOnly:      Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -82,6 +84,7 @@ fun SymptomCalendarGrid(
                         day      = day,
                         isMarked = day.dateStr in markedDates,
                         markedLabel = markedLabel,
+                        isReadOnly = isReadOnly,
                         modifier = Modifier.weight(1f),
                         focusRequester = dayFocusRequester(day.dateStr),
                         onClick  = { if (!day.isPadding) onDayTap(day.dateStr) },
@@ -101,6 +104,7 @@ fun SymptomDayCell(
     isMarked:    Boolean,
     modifier:    Modifier = Modifier,
     markedLabel: String? = null,
+    isReadOnly:  Boolean = false,
     focusRequester: FocusRequester? = null,
     onClick:     () -> Unit,
     onLongClick: () -> Unit
@@ -137,11 +141,14 @@ fun SymptomDayCell(
             )
             .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
             .focusable(enabled = !day.isPadding)
-            .combinedClickable(
-                enabled          = !day.isPadding,
-                onLongClickLabel = AppStrings.get("calendar.day.note_action", lang),
-                onClick          = onClick,
-                onLongClick      = onLongClick
+            .then(
+                if (day.isPadding || isReadOnly) Modifier
+                else Modifier.combinedClickable(
+                    onClickLabel     = symptomDayClickLabel(isMarked, isReadOnly, lang),
+                    onLongClickLabel = AppStrings.get("calendar.day.note_action", lang),
+                    onClick          = onClick,
+                    onLongClick      = onLongClick
+                )
             )
             .then(description?.let { d -> Modifier.semantics { contentDescription = d } } ?: Modifier),
         contentAlignment = Alignment.Center
@@ -190,6 +197,12 @@ fun SymptomDayCell(
             }
         }
     }
+}
+
+internal fun symptomDayClickLabel(isMarked: Boolean, isReadOnly: Boolean, lang: AppLanguage): String? = when {
+    isReadOnly -> null
+    isMarked   -> AppStrings.get("calendar.day.unmark_action", lang)
+    else       -> AppStrings.get("calendar.day.mark_action", lang)
 }
 
 @Composable

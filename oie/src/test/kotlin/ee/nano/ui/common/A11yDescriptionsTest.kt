@@ -5,6 +5,7 @@ import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieDataPoint
 import ee.nano.ui.analysis.ChartSeries
 import ee.nano.ui.diary.CalendarDay
@@ -103,7 +104,7 @@ class A11yDescriptionsTest {
             )
         )
         assertEquals(
-            "Pollen chart 01.05.2026 – 02.05.2026. Total: highest 9 (02.05.2026), forecast. Marked days: 1, highest symptom feeling 5/5",
+            "Pollen chart 1. May 2026 – 2. May 2026. Total: highest 9 (2. May 2026), forecast. Marked days: 1, highest symptom feeling 5/5",
             analysisChartDescription(
                 series, listOf("2026-05-01", "2026-05-02"),
                 markedDates = setOf("2026-05-01"),
@@ -151,8 +152,8 @@ class A11yDescriptionsTest {
         )
         val dates = listOf("2026-05-01", "2026-05-02", "2026-05-03")
         assertEquals(
-            "Õietolmu graafik 01.05.2026 – 03.05.2026. Kask: suurim 88 (02.05.2026). " +
-                "Kokku: suurim 12 (01.05.2026). Märgitud päevi: 1, suurim sümptomi tunne 4/5",
+            "Õietolmu graafik 1. mai 2026 – 3. mai 2026. Kask: suurim 88 (2. mai 2026). " +
+                "Kokku: suurim 12 (1. mai 2026). Märgitud päevi: 1, suurim sümptomi tunne 4/5",
             analysisChartDescription(
                 series, dates,
                 markedDates = setOf("2026-05-02", "2026-04-30"),
@@ -167,13 +168,57 @@ class A11yDescriptionsTest {
     fun `analysis chart summary leaves the symptom overlay out when it is hidden`() {
         val series = listOf(ChartSeries(null, "Total", listOf("2026-05-01" to 1f, "2026-05-02" to 2f), Color.Gray))
         assertEquals(
-            "Pollen chart 01.05.2026 – 02.05.2026. Total: highest 2 (02.05.2026)",
+            "Pollen chart 1. May 2026 – 2. May 2026. Total: highest 2 (2. May 2026)",
             analysisChartDescription(
                 series, listOf("2026-05-01", "2026-05-02"),
                 markedDates = setOf("2026-05-01"),
                 symptomSeverityByDate = mapOf("2026-05-01" to 3),
                 showSymptoms = false,
                 lang = AppLanguage.EN
+            )
+        )
+    }
+
+    @Test
+    fun `sparkline names symptom days and the medications its bands show`() {
+        val points = listOf(
+            OieDataPoint("2026-05-01", 5f), OieDataPoint("2026-05-03", 7f), OieDataPoint("2026-05-05", 9f)
+        )
+        val periods = listOf(
+            MedicationPeriodDisplay("Cetirizine", MedicationCategory.ANTIHISTAMINE, "2026-05-03", "2026-05-04", MedicationStatus.ACTIVE),
+            MedicationPeriodDisplay("Cetirizine", MedicationCategory.ANTIHISTAMINE, "2026-05-05", null, MedicationStatus.ACTIVE),
+            MedicationPeriodDisplay("Avamys", MedicationCategory.ANTIHISTAMINE, "2026-05-02", "2026-05-02", MedicationStatus.COMPLETED),
+            MedicationPeriodDisplay("Zyrtec", MedicationCategory.ANTIHISTAMINE, "2026-06-01", null, MedicationStatus.PLANNED)
+        )
+        assertEquals(
+            "Pollen chart, 3 days: lowest 5, highest 9, latest 9 particles/m³, marked days: 2, " +
+                "symptom days: 2, medications: Cetirizine",
+            sparklineDescription(
+                points,
+                markedDates = setOf("2026-05-02", "2026-05-05", "2026-04-30"),
+                lang = AppLanguage.EN,
+                symptomsByDate = mapOf(
+                    "2026-05-01" to listOf("🤧 Aevastamine"),
+                    "2026-05-04" to listOf("👁️ Silmad"),
+                    "2026-05-03" to emptyList(),
+                    "2026-05-09" to listOf("🤧 Aevastamine")
+                ),
+                medicationPeriods = periods
+            )
+        )
+    }
+
+    @Test
+    fun `sparkline overlays read in estonian`() {
+        val points = listOf(OieDataPoint("2026-05-01", 1f), OieDataPoint("2026-05-02", 2f))
+        assertEquals(
+            "Õietolmu graafik, 2 päeva: vähim 1, suurim 2, viimane 2 tk/m³, sümptomiga päevi: 1, ravimid: Cetirizine",
+            sparklineDescription(
+                points, emptySet(), AppLanguage.ET,
+                symptomsByDate = mapOf("2026-05-02" to listOf("🤧 Aevastamine")),
+                medicationPeriods = listOf(
+                    MedicationPeriodDisplay("Cetirizine", MedicationCategory.ANTIHISTAMINE, "2026-05-01", null, MedicationStatus.ACTIVE)
+                )
             )
         )
     }

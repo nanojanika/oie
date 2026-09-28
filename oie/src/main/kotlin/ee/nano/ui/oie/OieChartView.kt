@@ -49,7 +49,9 @@ fun OieSparkline(
     val padding  = 0.08f
     val density  = androidx.compose.ui.platform.LocalDensity.current
     val lang        = LocalAppLanguage.current
-    val description = remember(dataPoints, markedDates, lang) { sparklineDescription(dataPoints, markedDates, lang) }
+    val description = remember(dataPoints, markedDates, symptomsByDate, medicationPeriods, lang) {
+        sparklineDescription(dataPoints, markedDates, lang, symptomsByDate, medicationPeriods)
+    }
 
     Canvas(
         modifier = if (description.isBlank()) modifier
@@ -137,7 +139,8 @@ fun OieSparkline(
         if (markedDates.isNotEmpty() || symptomsByDate.isNotEmpty()) {
             val dpDates = dataPoints.map { it.date }
             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
-            val allAffectedDates = (markedDates + symptomsByDate.keys).filter { it !in dpDates && dpDates.isNotEmpty() }
+            val symptomDates = symptomsByDate.filterValues { it.isNotEmpty() }.keys
+            val allAffectedDates = (markedDates + symptomDates).filter { it !in dpDates && dpDates.isNotEmpty() }
             
             allAffectedDates.forEach { md ->
                 val first = dpDates.first()

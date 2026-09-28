@@ -1,17 +1,27 @@
 package ee.nano.ui.diary
 
 import ee.nano.domain.enum.ReminderType
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 
-enum class MedicationCourseError(val messageKey: String) {
-    MEDICATION("med.picker.error.medication"),
-    START_DATE("med.picker.error.start_date"),
-    END_DATE("med.picker.error.end_date"),
-    END_BEFORE_START("med.picker.error.end_before_start"),
-    INTERVAL("med.picker.error.interval"),
-    MONTH_DAY("med.picker.error.month_day"),
-    WEEKDAY("med.picker.error.weekday")
+enum class MedicationEditorArea { MEDICATION, START_DATE, END_DATE, SCHEDULE }
+
+enum class MedicationCourseError(val messageKey: String, val area: MedicationEditorArea) {
+    MEDICATION("med.picker.error.medication", MedicationEditorArea.MEDICATION),
+    START_DATE("med.picker.error.start_date", MedicationEditorArea.START_DATE),
+    END_DATE("med.picker.error.end_date", MedicationEditorArea.END_DATE),
+    END_BEFORE_START("med.picker.error.end_before_start", MedicationEditorArea.END_DATE),
+    INTERVAL("med.picker.error.interval", MedicationEditorArea.SCHEDULE),
+    MONTH_DAY("med.picker.error.month_day", MedicationEditorArea.SCHEDULE),
+    WEEKDAY("med.picker.error.weekday", MedicationEditorArea.SCHEDULE)
 }
+
+internal fun firstErrorArea(errors: Set<MedicationCourseError>): MedicationEditorArea? =
+    errors.minOfOrNull { it.area }
+
+internal fun medicationErrorLine(errors: Set<MedicationCourseError>, lang: AppLanguage): String =
+    errors.sortedBy { it.ordinal }.joinToString(" · ") { AppStrings.get(it.messageKey, lang) }
 
 private val DISPLAY_DATE = Regex("\\d{2}\\.\\d{2}\\.\\d{4}")
 

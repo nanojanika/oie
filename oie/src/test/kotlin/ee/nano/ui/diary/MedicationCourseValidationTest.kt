@@ -2,6 +2,8 @@ package ee.nano.ui.diary
 
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationReminderTime
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -124,5 +126,30 @@ class MedicationCourseValidationTest {
         assertEquals("21:30", formatReminderTime(21, 30))
         assertEquals("00:00", formatReminderTime(0, 0))
         assertTrue(MedicationReminderTime.isValid(formatReminderTime(23, 59)))
+    }
+
+    @Test
+    fun `the first error area is the topmost one on screen`() {
+        assertEquals(null, firstErrorArea(emptySet()))
+        assertEquals(
+            MedicationEditorArea.END_DATE,
+            firstErrorArea(setOf(MedicationCourseError.WEEKDAY, MedicationCourseError.END_BEFORE_START))
+        )
+        assertEquals(
+            MedicationEditorArea.MEDICATION,
+            firstErrorArea(setOf(MedicationCourseError.INTERVAL, MedicationCourseError.MEDICATION))
+        )
+        assertEquals(MedicationEditorArea.SCHEDULE, firstErrorArea(setOf(MedicationCourseError.MONTH_DAY)))
+    }
+
+    @Test
+    fun `the error line lists every error in screen order`() {
+        val errors = linkedSetOf(MedicationCourseError.WEEKDAY, MedicationCourseError.MEDICATION)
+        assertEquals(
+            "${AppStrings.get("med.picker.error.medication", AppLanguage.EN)} · " +
+                AppStrings.get("med.picker.error.weekday", AppLanguage.EN),
+            medicationErrorLine(errors, AppLanguage.EN)
+        )
+        assertEquals("", medicationErrorLine(emptySet(), AppLanguage.ET))
     }
 }

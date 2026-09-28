@@ -2,6 +2,7 @@ package ee.nano.ui.common
 
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieDataPoint
 import ee.nano.ui.analysis.ChartSeries
 import ee.nano.ui.diary.CalendarDay
@@ -47,20 +48,40 @@ internal fun oieLevelLabel(severity: OieSeverity, lang: AppLanguage): String? = 
 fun sparklineDescription(
     dataPoints: List<OieDataPoint>,
     markedDates: Set<String>,
-    lang: AppLanguage
+    lang: AppLanguage,
+    symptomsByDate: Map<String, List<String>> = emptyMap(),
+    medicationPeriods: List<MedicationPeriodDisplay> = emptyList()
 ): String {
     val finite = dataPoints.filter { it.value.isFinite() }
     val summarised = finite.filterNot { it.isForecast }.ifEmpty { finite }
     val values = summarised.map { it.value }
     if (values.isEmpty()) return ""
-    val summary = AppStrings.get("chart.a11y.sparkline", lang)
-        .replace("{days}", summarised.map { it.date }.distinct().size.toString())
-        .replace("{min}", formatA11yValue(values.min()))
-        .replace("{max}", formatA11yValue(values.max()))
-        .replace("{last}", formatA11yValue(values.last()))
-        .replace("{unit}", AppStrings.get("season.unit", lang))
-    val marked = dataPoints.map { it.date }.toSet().count { it in markedDates }
-    return if (marked > 0) "$summary, ${markedDaysText(marked, lang)}" else summary
+    val parts = mutableListOf(
+        AppStrings.get("chart.a11y.sparkline", lang)
+            .replace("{days}", summarised.map { it.date }.distinct().size.toString())
+            .replace("{min}", formatA11yValue(values.min()))
+            .replace("{max}", formatA11yValue(values.max()))
+            .replace("{last}", formatA11yValue(values.last()))
+            .replace("{unit}", AppStrings.get("season.unit", lang))
+    )
+    val pointDates = dataPoints.map { it.date }
+    val first = pointDates.firstOrNull()
+    val last = pointDates.lastOrNull()
+    fun inRange(date: String) = first != null && last != null && date in first..last
+    val marked = markedDates.count(::inRange)
+    if (marked > 0) parts += markedDaysText(marked, lang)
+    val symptomDays = symptomsByDate.count { (date, symptoms) -> symptoms.isNotEmpty() && inRange(date) }
+    if (symptomDays > 0) {
+        parts += AppStrings.get("chart.a11y.symptom_days", lang).replace("{count}", symptomDays.toString())
+    }
+    val medications = medicationPeriods
+        .filter { period -> pointDates.any(period::isActiveOnDate) }
+        .map { AppStrings.translateMedicationName(it.medicationName, lang) }
+        .distinct()
+    if (medications.isNotEmpty()) {
+        parts += AppStrings.get("chart.a11y.medications", lang).replace("{names}", medications.joinToString(", "))
+    }
+    return parts.joinToString(", ")
 }
 
 fun analysisChartDescription(
@@ -74,8 +95,8 @@ fun analysisChartDescription(
     val sentences = mutableListOf<String>()
     if (dates.isNotEmpty()) {
         sentences += AppStrings.get("chart.a11y.analysis", lang)
-            .replace("{start}", DateUtils.isoToDisplay(dates.first()))
-            .replace("{end}", DateUtils.isoToDisplay(dates.last()))
+            .replace("{start}", DateUtils.formatFullDate(dates.first(), lang))
+            .replace("{end}", DateUtils.formatFullDate(dates.last(), lang))
     }
     val inRange = dates.toSet()
     series.forEach { s ->
@@ -85,7 +106,7 @@ fun analysisChartDescription(
         var sentence = AppStrings.get("chart.a11y.series", lang)
             .replace("{label}", s.label)
             .replace("{max}", formatA11yValue(peak.second))
-            .replace("{date}", DateUtils.isoToDisplay(peak.first))
+            .replace("{date}", DateUtils.formatFullDate(peak.first, lang))
         if (peak.first in s.forecastDates) sentence += ", ${AppStrings.get("forecast.label.forecasted", lang)}"
         sentences += sentence
     }

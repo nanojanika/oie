@@ -1,5 +1,6 @@
 package ee.nano.ui.common
 
+import androidx.compose.ui.platform.AccessibilityManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -234,5 +235,47 @@ class UndoControllerTest {
         runCurrent()
 
         assertEquals("first", controller.pending.value?.message)
+    }
+
+    @Test
+    fun `each request uses the timeout supplied at request time`() = runTest {
+        var timeout = 20_000L
+        val controller = UndoController(backgroundScope) { timeout }
+
+        controller.request("stretched", "Undo") { }
+        advanceTimeBy(UNDO_TIMEOUT_MS + 1)
+        runCurrent()
+        assertEquals("stretched", controller.pending.value?.message)
+        advanceTimeBy(20_000L - UNDO_TIMEOUT_MS)
+        runCurrent()
+        assertNull(controller.pending.value)
+
+        timeout = UNDO_TIMEOUT_MS
+        controller.request("flat", "Undo") { }
+        advanceTimeBy(UNDO_TIMEOUT_MS + 1)
+        runCurrent()
+        assertNull(controller.pending.value)
+    }
+
+    @Test
+    fun `the undo timeout is stretched by the accessibility manager within its bounds`() {
+        var asked: List<Any>? = null
+        fun manager(result: Long) = object : AccessibilityManager {
+            override fun calculateRecommendedTimeoutMillis(
+                originalTimeoutMillis: Long,
+                containsIcons: Boolean,
+                containsText: Boolean,
+                containsControls: Boolean
+            ): Long {
+                asked = listOf(originalTimeoutMillis, containsIcons, containsText, containsControls)
+                return result
+            }
+        }
+
+        assertEquals(30_000L, undoTimeoutMillis(manager(30_000L)))
+        assertEquals(listOf<Any>(UNDO_TIMEOUT_MS, false, true, true), asked)
+        assertEquals(UNDO_TIMEOUT_MS, undoTimeoutMillis(manager(1_000L)))
+        assertEquals(UNDO_MAX_TIMEOUT_MS, undoTimeoutMillis(manager(Long.MAX_VALUE)))
+        assertEquals(UNDO_TIMEOUT_MS, undoTimeoutMillis(null))
     }
 }
