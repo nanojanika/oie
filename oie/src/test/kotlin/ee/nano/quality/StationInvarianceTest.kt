@@ -1,5 +1,11 @@
 package ee.nano.quality
 
+import ee.nano.testsupport.NoForecastRepository
+import ee.nano.testsupport.unstubAndroidLog
+import ee.nano.testsupport.stubAndroidLog
+import org.junit.After
+import org.junit.Before
+import ee.nano.testsupport.TestClock
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.DiaryEntryWithDetails
@@ -8,16 +14,13 @@ import ee.nano.domain.analysis.DatedStation
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.PersonTarget
-import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.repository.IOieRepository
-import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.OieStats
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.Result
-import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
@@ -36,11 +39,9 @@ import ee.nano.ui.oie.OieUiState
 import ee.nano.ui.oie.OieViewModel
 import ee.nano.sync.SyncService
 import ee.nano.sync.SyncViewModel
-import ee.nano.util.IClock
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
-import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,16 +54,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-private object NoForecastRepository : IOieForecastRepository {
-    override suspend fun getLatestForecast(locationId: String): OieForecastSnapshot? = null
-}
 
-private object FixedClock : IClock {
-    override fun nowInstant(): Instant = Instant.parse("2026-08-14T00:00:00Z")
-}
+private val fixedClock get() = TestClock("2026-08-14T00:00:00Z")
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StationInvarianceTest {
+
+    @Before
+    fun stubLog() = stubAndroidLog()
+
+    @After
+    fun unstubLog() = unstubAndroidLog()
 
     private val tallinn = 23
     private val tartu = 25
@@ -635,7 +637,7 @@ class StationInvarianceTest {
                 dao = dao,
                 repo = mockk(relaxed = true),
                 profileStore = profileStore,
-                clock = FixedClock,
+                clock = fixedClock,
                 getMergedOieData = GetMergedOieDataUseCase(
                     oieRepo = FixedOieRepository(fixture),
                     forecastRepo = NoForecastRepository

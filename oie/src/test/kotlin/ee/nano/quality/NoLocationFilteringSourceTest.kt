@@ -1,5 +1,6 @@
 package ee.nano.quality
 
+import ee.nano.testsupport.repoFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -112,8 +113,7 @@ class NoLocationFilteringSourceTest {
     }
 
     private fun mainKotlinFiles(): List<File> =
-        listOf(File("src/main/kotlin"), File("oie/src/main/kotlin"))
-            .first { it.isDirectory }
+        repoFile("oie/src/main/kotlin")
             .walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .toList()

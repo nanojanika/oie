@@ -6,6 +6,7 @@ import ee.nano.domain.model.PersonExportBlock
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.util.AppLanguage
 import ee.nano.domain.enum.OieIndicator
+import ee.nano.testsupport.ExportCsv
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,14 +29,11 @@ class ExportCsvEdgeCasesTest {
             lang = AppLanguage.EN
         )
 
-        val header = csv.lineSequence().first()
-        val row = csv.lineSequence().drop(1).first()
-        assertTrue("data row should contain consecutive commas for empty indicator values", row.contains(",,") )
-        assertEquals(
-            "header and data row must have the same number of columns",
-            header.split(",").size,
-            row.split(",").size
-        )
+        val parsed = ExportCsv.parse(csv)
+        val row = parsed.rows.single()
+        assertEquals("header and data row must have the same number of columns", parsed.header.size, row.size)
+        assertEquals("", row[parsed.header.indexOf("Birch")])
+        assertEquals("", row[parsed.header.indexOf("Alternaria")])
     }
 
     @Test

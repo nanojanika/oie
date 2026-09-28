@@ -13,7 +13,6 @@ import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
-import ee.nano.util.IClock
 import org.junit.Assert.assertFalse
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.OieMeasurement
@@ -590,8 +589,35 @@ class CorrelationViewModelTest {
         coVerify(atLeast = 1) { dao.getAllergensInRange(allergenDay, allergenDay, linkedChildUid) }
     }
 
-    private object FixedClock : IClock {
-        override fun nowInstant(): java.time.Instant = java.time.Instant.parse("2026-08-30T00:00:00Z")
+    @Test
+    fun `a linked child's synced marks and entries decide the cities to fetch`() = runTest {
+        every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
+        coEvery { dao.getEntriesInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dao.getAllergensInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dao.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dao.getDiarySymptomsInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dao.getMedicationEntriesInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dao.getAllMedicationsOnce(linkedChildUid) } returns emptyList()
+        coEvery { dao.getQuickMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dao.hasAnyDiaryData(linkedChildUid) } returns false
+        val stations = mutableListOf<Collection<OieStation>>()
+        coEvery { getMergedOieData.forStations(any(), any(), any(), capture(stations)) } returns
+            MultiStationOie(emptyMap(), emptySet())
+
+        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        viewModel.setDateRange(allergenDay, allergenDay)
+        viewModel.setExternalSymptomData(
+            marks = listOf(SymptomMark(date = allergenDay, targetUid = linkedChildUid, stationId = OieStation.PARNU.id)),
+            entries = listOf(
+                DiaryEntry(id = 3, date = allergenDay, overallSeverity = 5, stationId = OieStation.JOHVI.id, targetUid = linkedChildUid)
+            ),
+            allergensByDate = emptyMap(),
+            symptomIdsByDate = emptyMap()
+        )
+        viewModel.setActiveTargetUid(linkedChildUid)
+        advanceUntilIdle()
+
+        assertEquals(setOf(OieStation.PARNU, OieStation.JOHVI), stations.last().toSet())
     }
 
     private class FailingForTartuRepository(private val day: String) : IOieRepository {

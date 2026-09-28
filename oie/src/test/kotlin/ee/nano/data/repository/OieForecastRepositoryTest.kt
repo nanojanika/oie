@@ -1,5 +1,6 @@
 package ee.nano.data.repository
 
+import ee.nano.testsupport.TestClock
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.util.IClock
 import io.mockk.mockk
@@ -18,9 +19,6 @@ import java.time.Instant
 
 class OieForecastRepositoryTest {
 
-    private class SettableClock(var now: Instant) : IClock {
-        override fun nowInstant(): Instant = now
-    }
 
     private val snapshot = mockk<OieForecastSnapshot>()
     private val calls = mutableMapOf<String, Int>()
@@ -32,7 +30,7 @@ class OieForecastRepositoryTest {
 
     @Test
     fun `a reload the same day within 30 minutes reuses the snapshot`() = runBlocking {
-        val clock = SettableClock(tenAm)
+        val clock = TestClock(tenAm)
         val repo = repository(clock)
 
         repo.getLatestForecast("tallinn")
@@ -44,7 +42,7 @@ class OieForecastRepositoryTest {
 
     @Test
     fun `a snapshot older than 30 minutes is fetched again`() = runBlocking {
-        val clock = SettableClock(tenAm)
+        val clock = TestClock(tenAm)
         val repo = repository(clock)
 
         repo.getLatestForecast("tallinn")
@@ -56,7 +54,7 @@ class OieForecastRepositoryTest {
 
     @Test
     fun `a snapshot never outlives its Tallinn day`() = runBlocking {
-        val clock = SettableClock(Instant.parse("2026-07-20T20:50:00Z"))
+        val clock = TestClock(Instant.parse("2026-07-20T20:50:00Z"))
         val repo = repository(clock)
 
         repo.getLatestForecast("tallinn")
@@ -68,7 +66,7 @@ class OieForecastRepositoryTest {
 
     @Test
     fun `locations are cached separately`() = runBlocking {
-        val repo = repository(SettableClock(tenAm))
+        val repo = repository(TestClock(tenAm))
 
         repo.getLatestForecast("tallinn")
         repo.getLatestForecast("tartu")
@@ -80,7 +78,7 @@ class OieForecastRepositoryTest {
     @Test
     fun `concurrent requests for one city share one fetch`() = runBlocking {
         val gate = CompletableDeferred<Unit>()
-        val repo = repository(SettableClock(tenAm)) { gate.await(); snapshot }
+        val repo = repository(TestClock(tenAm)) { gate.await(); snapshot }
 
         val results = (1..3).map { async(start = CoroutineStart.UNDISPATCHED) { repo.getLatestForecast("tartu") } }
         assertEquals(1, calls["tartu"])
@@ -93,7 +91,7 @@ class OieForecastRepositoryTest {
     @Test
     fun `failures and empty results are not cached`() = runBlocking {
         var offline = true
-        val repo = repository(SettableClock(tenAm)) { if (offline) throw IllegalStateException("offline") else null }
+        val repo = repository(TestClock(tenAm)) { if (offline) throw IllegalStateException("offline") else null }
 
         try {
             repo.getLatestForecast("parnu")
@@ -109,7 +107,7 @@ class OieForecastRepositoryTest {
 
     @Test
     fun `the refresh button bypasses the cache`() = runBlocking {
-        val repo = repository(SettableClock(tenAm))
+        val repo = repository(TestClock(tenAm))
 
         repo.getLatestForecast("tallinn")
         repo.invalidate("tallinn")
