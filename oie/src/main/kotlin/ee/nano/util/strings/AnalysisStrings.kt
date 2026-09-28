@@ -6,11 +6,11 @@ internal val AnalysisStrings = mapOf(
     "analysis.title"         to mapOf(AppLanguage.ET to "Analüüs",            AppLanguage.EN to "Analysis"),
     "analysis.overlaps_location_unavailable" to mapOf(
         AppLanguage.ET to "Õietolmuandmeid ei õnnestunud laadida: %1\$s. Sealsed kirjed puuduvad allolevatest arvudest, seega on arvud osalised. Välja jäi kirjeid: %2\$d.",
-        AppLanguage.EN to "Could not load oie data for %1\$s. Records made there are missing from the figures below, so they are partial. Records excluded: %2\$d."
+        AppLanguage.EN to "Could not load pollen data for %1\$s. Records made there are missing from the figures below, so they are partial. Records excluded: %2\$d."
     ),
     "analysis.overlaps_location_info" to mapOf(
         AppLanguage.ET to "Kattuvused, ravimivõrdlus ja märgitud mustrite ajajoon võrdlevad iga kirjet selle enda asukoha õietolmuga. Päevad, mil kirjeid pole, kasutavad valitud asukohta.",
-        AppLanguage.EN to "Overlaps, the medication comparison and the recorded patterns timeline compare each record against its own location's oie. Days without records use the selected location."
+        AppLanguage.EN to "Overlaps, the medication comparison and the recorded patterns timeline compare each record against its own location's pollen. Days without records use the selected location."
     ),
     "analysis.graph"         to mapOf(AppLanguage.ET to "Graafik",             AppLanguage.EN to "Graph"),
     "analysis.table"         to mapOf(AppLanguage.ET to "Tabel",              AppLanguage.EN to "Table"),
@@ -36,14 +36,14 @@ internal val AnalysisStrings = mapOf(
     "analysis.no_data_period" to mapOf(AppLanguage.ET to "Valitud perioodil pole andmeid", AppLanguage.EN to "No data for the selected period"),
     "analysis.zoom_out"       to mapOf(AppLanguage.ET to "Vähenda",             AppLanguage.EN to "Zoom out"),
     "analysis.zoom_in"        to mapOf(AppLanguage.ET to "Suurenda",            AppLanguage.EN to "Zoom in"),
-    "analysis.csv_subject"    to mapOf(AppLanguage.ET to "Õietolmu andmed",     AppLanguage.EN to "Oie data"),
+    "analysis.csv_subject"    to mapOf(AppLanguage.ET to "Õietolmu andmed",     AppLanguage.EN to "Pollen data"),
     "analysis.csv_export"     to mapOf(AppLanguage.ET to "Ekspordi CSV",        AppLanguage.EN to "Export CSV"),
     "analysis.csv_failed"     to mapOf(AppLanguage.ET to "CSV eksport ebaõnnestus", AppLanguage.EN to "CSV export failed"),
     "analysis.csv_chooser"    to mapOf(AppLanguage.ET to "Ekspordi CSV",        AppLanguage.EN to "Export CSV"),
     "analysis.export_setup_title" to mapOf(AppLanguage.ET to "Ekspordi arsti jaoks", AppLanguage.EN to "Export for doctor"),
     "analysis.export_privacy"  to mapOf(AppLanguage.ET to "Fail sisaldab valitud inimeste tervise- ja ravimiandmeid. Salvesta või jaga seda ainult usaldusväärsesse kohta.", AppLanguage.EN to "This file contains selected people's health and medication data. Save or share it only to a trusted place."),
     "analysis.export_preview_cd" to mapOf(AppLanguage.ET to "Ekspordi eelvaade", AppLanguage.EN to "Export preview"),
-    "analysis.export_oie_station" to mapOf(AppLanguage.ET to "Õietolmu jaam", AppLanguage.EN to "Oie station"),
+    "analysis.export_oie_station" to mapOf(AppLanguage.ET to "Õietolmu jaam", AppLanguage.EN to "Pollen station"),
     "analysis.export_place_note" to mapOf(AppLanguage.ET to "Iga kirje enda asukoht on failis omaette veerus.", AppLanguage.EN to "Each record's own location is in its own column in the file."),
     "analysis.export_groups"   to mapOf(AppLanguage.ET to "Andmerühmad",        AppLanguage.EN to "Data groups"),
     "analysis.export_filename" to mapOf(AppLanguage.ET to "Failinimi",          AppLanguage.EN to "Filename"),
@@ -59,7 +59,7 @@ internal val AnalysisStrings = mapOf(
     "analysis.export_show_advanced" to mapOf(AppLanguage.ET to "Vali mitu inimest", AppLanguage.EN to "Select multiple people"),
     "analysis.export_hide_advanced" to mapOf(AppLanguage.ET to "Peida mitme inimese valik", AppLanguage.EN to "Hide multi-person selection"),
     "analysis.export_active_person" to mapOf(AppLanguage.ET to "aktiivne", AppLanguage.EN to "active"),
-    "analysis.export_group_oie" to mapOf(AppLanguage.ET to "õietolm", AppLanguage.EN to "oie"),
+    "analysis.export_group_oie" to mapOf(AppLanguage.ET to "õietolm", AppLanguage.EN to "pollen"),
     "analysis.export_group_health" to mapOf(AppLanguage.ET to "sümptomid ja allergeenid", AppLanguage.EN to "symptoms and allergens"),
     "analysis.export_group_med_periods" to mapOf(AppLanguage.ET to "ravimiperioodid", AppLanguage.EN to "medication periods"),
     "analysis.export_group_med_taken" to mapOf(AppLanguage.ET to "ravimi võtmise logid", AppLanguage.EN to "medication taken logs"),
@@ -68,11 +68,11 @@ internal val AnalysisStrings = mapOf(
     "analysis.trends_tab" to mapOf(AppLanguage.ET to "Trendid", AppLanguage.EN to "Trends"),
     "analysis.table_tab" to mapOf(AppLanguage.ET to "Tabel", AppLanguage.EN to "Table"),
     "analysis.overlaps_tab" to mapOf(AppLanguage.ET to "Kattuvused", AppLanguage.EN to "Overlaps"),
-    "analysis.oie_impact" to mapOf(AppLanguage.ET to "Sümptomid õietolmu päevadel", AppLanguage.EN to "Symptoms on oie days"),
-    "analysis.marked_day_impact" to mapOf(AppLanguage.ET to "Päevamärge õietolmu päevadel", AppLanguage.EN to "Marked day on oie days"),
+    "analysis.oie_impact" to mapOf(AppLanguage.ET to "Sümptomid õietolmu päevadel", AppLanguage.EN to "Symptoms on pollen days"),
+    "analysis.marked_day_impact" to mapOf(AppLanguage.ET to "Päevamärge õietolmu päevadel", AppLanguage.EN to "Marked day on pollen days"),
     "analysis.symptom_oie.no_positive_values" to mapOf(
         AppLanguage.ET to "Positiivseid mõõdetud õietolmuväärtusi pole",
-        AppLanguage.EN to "No positive measured oie values"
+        AppLanguage.EN to "No positive measured pollen values"
     ),
     "analysis.symptom_oie.accessibility" to mapOf(
         AppLanguage.ET to "{symptom}: {oie}, keskmine mõõdetud väärtus {value} {unit}",
@@ -80,7 +80,7 @@ internal val AnalysisStrings = mapOf(
     ),
     "analysis.strong_allergen_hint" to mapOf(
         AppLanguage.ET to "Kui sama sagedusega kattuvuste seas on madalama tasemega õietolm eespool, võib see viidata tugevamale allergeenile — juba väike kogus võib sümptomeid põhjustada. See on tõenäosus, mitte kinnitus.",
-        AppLanguage.EN to "When oies overlap equally often, the one listed first at a lower level may be a stronger allergen — even a small amount could trigger symptoms. This is a likelihood, not a confirmation."
+        AppLanguage.EN to "When pollens overlap equally often, the one listed first at a lower level may be a stronger allergen — even a small amount could trigger symptoms. This is a likelihood, not a confirmation."
     ),
     "analysis.dominant_trigger" to mapOf(AppLanguage.ET to "Sagedasem kattuvus", AppLanguage.EN to "Frequent overlap"),
     "analysis.several_factors" to mapOf(AppLanguage.ET to "Mitmed tegurid", AppLanguage.EN to "Several factors"),
@@ -131,11 +131,11 @@ internal val AnalysisStrings = mapOf(
     ),
     "analysis.logic_desc" to mapOf(
         AppLanguage.ET to "Märgitud sümptomeid on võrreldud õietolmu tasemetega ning esile on toodud kattuvustega päevad. Sümptomite all on näidatud õietolmu esinemiskorrad sümptomi märkimise ajal (kattuvus), õietolmu esinemiste arv kokku ning esinemiskorrad päevadel, mil võeti ravimeid (💊) ja mil mitte (🧪). Kattuvused võivad viidata võimalikele seostele, kuid ei tõenda põhjuslikkust.",
-        AppLanguage.EN to "Recorded symptoms have been compared with oie levels, and days where they overlap are highlighted. Under symptoms, you can see oie occurrences at the time of symptom recording (overlap), total oie occurrences, and occurrences on days with medication (💊) and without (🧪). Overlaps may help to identify possible relationships, but they do not confirm causation."
+        AppLanguage.EN to "Recorded symptoms have been compared with pollen levels, and days where they overlap are highlighted. Under symptoms, you can see pollen occurrences at the time of symptom recording (overlap), total pollen occurrences, and occurrences on days with medication (💊) and without (🧪). Overlaps may help to identify possible relationships, but they do not confirm causation."
     ),
     "analysis.missing_oie_data" to mapOf(
         AppLanguage.ET to "Valitud perioodil puuduvad mõõdetud õietolmu andmed, mistõttu ei saa leida seoseid sümptomite ja õietolmu vahel.",
-        AppLanguage.EN to "Measured oie data is missing for the selected period, so associations between symptoms and oie cannot be identified."
+        AppLanguage.EN to "Measured pollen data is missing for the selected period, so associations between symptoms and pollen cannot be identified."
     ),
     "analysis.horizontal_scroll_hint" to mapOf(
         AppLanguage.ET to "Libista horisontaalselt",
@@ -147,7 +147,7 @@ internal val AnalysisStrings = mapOf(
     ),
     "analysis.overlaps.description" to mapOf(
         AppLanguage.ET to "Kattuvuste alt leiad peamised õietolmu liigid ja muud tegurid, mis võivad mõjutada sinu päevamärke. Märgi päevikusse oma sümptomeid ja allergeene, et näha personaliseeritud analüüsi.",
-        AppLanguage.EN to "Under Overlaps, you'll find the main types of oie and other factors that may affect your marked days. Mark your symptoms and allergens in the diary to see a personalized analysis."
+        AppLanguage.EN to "Under Overlaps, you'll find the main types of pollen and other factors that may affect your marked days. Mark your symptoms and allergens in the diary to see a personalized analysis."
     ),
     "analysis.overlaps.no_data_period.title" to mapOf(
         AppLanguage.ET to "Perioodil puuduvad andmed",
@@ -179,7 +179,7 @@ internal val AnalysisStrings = mapOf(
     ),
     "analysis.effectiveness.avg_oie" to mapOf(
         AppLanguage.ET to "Keskmine õietolm: {value} {unit}",
-        AppLanguage.EN to "Average oie: {value} {unit}"
+        AppLanguage.EN to "Average pollen: {value} {unit}"
     ),
     "analysis.effectiveness.action.view_details" to mapOf(
         AppLanguage.ET to "Vaata detaile",
@@ -219,7 +219,7 @@ internal val AnalysisStrings = mapOf(
     ),
     "analysis.effectiveness.interpretation.association" to mapOf(
         AppLanguage.ET to "märgitud sümptomite kattuvus õietolmuga kokkupuute päevadel",
-        AppLanguage.EN to "recorded symptom overlap on oie-exposure days"
+        AppLanguage.EN to "recorded symptom overlap on pollen-exposure days"
     ),
     "analysis.effectiveness.interpretation.worth_monitoring" to mapOf(
         AppLanguage.ET to "võib olla väärt jälgimist",
@@ -295,7 +295,7 @@ internal val AnalysisStrings = mapOf(
     ),
     "analysis.effectiveness.selected_oie" to mapOf(
         AppLanguage.ET to "Valitud õietolmu tõend",
-        AppLanguage.EN to "Selected oie evidence"
+        AppLanguage.EN to "Selected pollen evidence"
     )
 )
 

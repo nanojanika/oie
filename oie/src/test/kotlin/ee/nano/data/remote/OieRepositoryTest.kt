@@ -9,7 +9,7 @@ import org.junit.Test
 class OieRepositoryTest {
 
     @Test
-    fun `default measured fetch uses ohuseire measured oie indicators only`() = runBlocking {
+    fun `default measured fetch uses ohuseire measured pollen indicators only`() = runBlocking {
         val api = RecordingOieApiService()
         val repository = OieRepository(api)
 
@@ -23,7 +23,7 @@ class OieRepositoryTest {
     }
 
     @Test
-    fun `custom measured fetch keeps selected indicator ids and measured oie type`() = runBlocking {
+    fun `custom measured fetch keeps selected indicator ids and measured pollen type`() = runBlocking {
         val api = RecordingOieApiService()
         val repository = OieRepository(api)
 

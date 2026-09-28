@@ -15,7 +15,7 @@ import ee.nano.testsupport.analyzeAtTallinn
 class CorrelationAnalyzerCountsTest {
 
     @Test
-    fun `verify symptom and oie occurrence counts with medication breakdown`() {
+    fun `verify symptom and pollen occurrence counts with medication breakdown`() {
         val sneezing = SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧")
         
         val entries = listOf(

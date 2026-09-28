@@ -14,7 +14,7 @@ internal val ForecastStrings = mapOf(
     "forecast.empty.title" to mapOf(AppLanguage.ET to "Prognoos pole veel saadaval", AppLanguage.EN to "Forecast is not available yet"),
     "forecast.empty.body" to mapOf(
         AppLanguage.ET to "Õietolmu prognoos ei ole selle asukoha või päeva jaoks saadaval. Mõõdetud õietolmuandmed on vaates Õietolm.",
-        AppLanguage.EN to "The oie forecast is not available for this location or day. Measured oie data remains available in Oie."
+        AppLanguage.EN to "The pollen forecast is not available for this location or day. Measured pollen data remains available in Pollen."
     ),
     "forecast.source.provider" to mapOf(AppLanguage.ET to "Prognoosi allikas: Open-Meteo / CAMS", AppLanguage.EN to "Forecast source: Open-Meteo / CAMS"),
     "forecast.source.cams" to mapOf(
@@ -34,7 +34,7 @@ internal val ForecastStrings = mapOf(
     ),
     "forecast.label.forecasted" to mapOf(AppLanguage.ET to "prognoositud", AppLanguage.EN to "forecast"),
     "forecast.retry" to mapOf(AppLanguage.ET to "Proovi prognoosi uuesti", AppLanguage.EN to "Retry forecast"),
-    "forecast.open_measured" to mapOf(AppLanguage.ET to "Ava mõõdetud õietolm", AppLanguage.EN to "Open measured oie"),
+    "forecast.open_measured" to mapOf(AppLanguage.ET to "Ava mõõdetud õietolm", AppLanguage.EN to "Open measured pollen"),
     "forecast.location" to mapOf(AppLanguage.ET to "Asukoht", AppLanguage.EN to "Location"),
     "forecast.location.selector" to mapOf(AppLanguage.ET to "Vali prognoosi linn", AppLanguage.EN to "Choose forecast city"),
     "forecast.location.tallinn" to mapOf(AppLanguage.ET to "Tallinn", AppLanguage.EN to "Tallinn"),

@@ -17,7 +17,7 @@ class PerCityMatchingTest {
     private val day = "2026-06-01"
 
     @Test
-    fun `on one date, only the record in the city with oie scores`() {
+    fun `on one date, only the record in the city with pollen scores`() {
         val result = CorrelationAnalyzer.analyze(
             entries = emptyList(),
             symptomMarks = listOf(
@@ -41,7 +41,7 @@ class PerCityMatchingTest {
     }
 
     @Test
-    fun `swapping which city has the oie swaps which record scores`() {
+    fun `swapping which city has the pollen swaps which record scores`() {
         fun run(cityWithOie: OieStation) = CorrelationAnalyzer.analyze(
             entries = listOf(
                 DiaryEntry(id = 1, date = day, overallSeverity = 8, stationId = OieStation.TARTU.id)
@@ -108,7 +108,7 @@ class PerCityMatchingTest {
     }
 
     @Test
-    fun `symptom frequencies on oie days keep each entry's own symptoms`() {
+    fun `symptom frequencies on pollen days keep each entry's own symptoms`() {
         val result = sameDayTwoCityEntries(tartuBirch = "80", tallinnBirch = "30")
 
         val frequencies = result.allergyImpacts.single { it.indicatorId == birch }
@@ -212,7 +212,7 @@ class PerCityMatchingTest {
         assertEquals(0, correlation.overlapCount)
         assertEquals(CorrelationStrength.NONE, correlation.strength)
         assertTrue(
-            "a mark in an unretrieved city must produce no oie summary",
+            "a mark in an unretrieved city must produce no pollen summary",
             onlyAbsentCityRecords.markedDayOieValues.isEmpty()
         )
     }

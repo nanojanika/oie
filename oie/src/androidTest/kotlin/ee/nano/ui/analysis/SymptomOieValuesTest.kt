@@ -84,11 +84,11 @@ class SymptomOieValuesTest {
             "Köha: Positiivseid mõõdetud õietolmuväärtusi pole"
         ).assertIsDisplayed()
 
-        val markedDayTop = composeRule.onNodeWithTag("symptom-oie-section-markedDay")
+        val markedDayTop = composeRule.onNodeWithTag("symptom-pollen-section-markedDay")
             .fetchSemanticsNode().boundsInRoot.top
-        val sneezingTop = composeRule.onNodeWithTag("symptom-oie-section-symptom-1")
+        val sneezingTop = composeRule.onNodeWithTag("symptom-pollen-section-symptom-1")
             .fetchSemanticsNode().boundsInRoot.top
-        val coughTop = composeRule.onNodeWithTag("symptom-oie-section-symptom-2")
+        val coughTop = composeRule.onNodeWithTag("symptom-pollen-section-symptom-2")
             .fetchSemanticsNode().boundsInRoot.top
         assertTrue(markedDayTop < coughTop)
         assertTrue(coughTop < sneezingTop)
@@ -134,7 +134,7 @@ class SymptomOieValuesTest {
             }
         }
 
-        val section = composeRule.onNodeWithTag("symptom-oie-section-symptom-7")
+        val section = composeRule.onNodeWithTag("symptom-pollen-section-symptom-7")
         val sectionBounds = section.fetchSemanticsNode().boundsInRoot
         values.forEach { oieValue ->
             val description = oieValueAccessibilityText(

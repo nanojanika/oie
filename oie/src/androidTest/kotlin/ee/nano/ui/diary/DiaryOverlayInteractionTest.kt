@@ -507,7 +507,7 @@ class DiaryOverlayInteractionTest {
         val rootBounds = composeRule.onNodeWithTag("legend-root").fetchSemanticsNode().boundsInRoot
         val labelBounds = composeRule.onNodeWithTag("symptom-legend-label").assertIsDisplayed()
             .fetchSemanticsNode().boundsInRoot
-        val oieBounds = composeRule.onNodeWithTag("symptom-oie-legend").assertIsDisplayed()
+        val oieBounds = composeRule.onNodeWithTag("symptom-pollen-legend").assertIsDisplayed()
             .fetchSemanticsNode().boundsInRoot
 
         assertTrue(labelBounds.right <= oieBounds.left)

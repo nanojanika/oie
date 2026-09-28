@@ -24,7 +24,7 @@ class NavSectionTest {
     @Test
     fun `existing nav labels remain localized`() {
         assertEquals("Õietolm", NavSection.OIE.label(AppLanguage.ET))
-        assertEquals("Oie", NavSection.OIE.label(AppLanguage.EN))
+        assertEquals("Pollen", NavSection.OIE.label(AppLanguage.EN))
         assertEquals("Päevik", NavSection.DIARY.label(AppLanguage.ET))
         assertEquals("Diary", NavSection.DIARY.label(AppLanguage.EN))
     }

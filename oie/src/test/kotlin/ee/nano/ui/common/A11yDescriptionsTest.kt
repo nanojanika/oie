@@ -19,7 +19,7 @@ class A11yDescriptionsTest {
         MedicationDayInfo(entryId = 1, category = MedicationCategory.ANTIHISTAMINE, status = status, name = name)
 
     @Test
-    fun `marked day today with high oie and a medication reads as one estonian sentence`() {
+    fun `marked day today with high pollen and a medication reads as one estonian sentence`() {
         val day = CalendarDay(
             dateStr = "2026-05-28", dayNum = 28, oieMaxSeverity = OieSeverity.HIGH,
             isToday = true, activeMedications = listOf(med("Zyrtec"))
@@ -34,7 +34,7 @@ class A11yDescriptionsTest {
     fun `allergia day names the diary entry and keeps the emoji shown in the cell`() {
         val day = CalendarDay(dateStr = "2026-05-28", dayNum = 28, oieMaxSeverity = OieSeverity.LOW)
         assertEquals(
-            "28. May 2026, Low oie, Diary entry, 🤧 😷, 🌙",
+            "28. May 2026, Low pollen, Diary entry, 🤧 😷, 🌙",
             calendarDayDescription(
                 day, AppLanguage.EN,
                 hasDiaryEntry = true,
@@ -60,11 +60,11 @@ class A11yDescriptionsTest {
     fun `marked day in english uses the monitored symptom label when the legend does`() {
         val day = CalendarDay(dateStr = "2026-05-28", dayNum = 28, oieMaxSeverity = OieSeverity.MODERATE, isToday = true)
         assertEquals(
-            "28. May 2026, Today, Marked day, Moderate oie",
+            "28. May 2026, Today, Marked day, Moderate pollen",
             calendarDayDescription(day, AppLanguage.EN, isMarked = true)
         )
         assertEquals(
-            "28. May 2026, Today, 🤧 Sneezing, Moderate oie",
+            "28. May 2026, Today, 🤧 Sneezing, Moderate pollen",
             calendarDayDescription(day, AppLanguage.EN, isMarked = true, markedLabel = "🤧 Sneezing")
         )
     }
@@ -88,7 +88,7 @@ class A11yDescriptionsTest {
             OieDataPoint("2026-05-03", 300f, isForecast = true)
         )
         assertEquals(
-            "Oie chart, 2 days: lowest 5, highest 7, latest 7 grains/m³",
+            "Pollen chart, 2 days: lowest 5, highest 7, latest 7 grains/m³",
             sparklineDescription(points, emptySet(), AppLanguage.EN)
         )
     }
@@ -103,7 +103,7 @@ class A11yDescriptionsTest {
             )
         )
         assertEquals(
-            "Oie chart 01.05.2026 – 02.05.2026. Total: highest 9 (02.05.2026), forecast. Marked days: 1, highest symptom feeling 5/5",
+            "Pollen chart 01.05.2026 – 02.05.2026. Total: highest 9 (02.05.2026), forecast. Marked days: 1, highest symptom feeling 5/5",
             analysisChartDescription(
                 series, listOf("2026-05-01", "2026-05-02"),
                 markedDates = setOf("2026-05-01"),
@@ -129,7 +129,7 @@ class A11yDescriptionsTest {
             sparklineDescription(points, emptySet(), AppLanguage.ET)
         )
         assertEquals(
-            "Oie chart, 14 days: lowest 3, highest 120, latest 45 grains/m³, marked days: 2",
+            "Pollen chart, 14 days: lowest 3, highest 120, latest 45 grains/m³, marked days: 2",
             sparklineDescription(points, setOf("2026-05-02", "2026-05-09", "2026-06-01"), AppLanguage.EN)
         )
     }
@@ -138,7 +138,7 @@ class A11yDescriptionsTest {
     fun `sparkline keeps one decimal for fractional values`() {
         val points = listOf(OieDataPoint("2026-05-01", 0.5f), OieDataPoint("2026-05-02", 2f))
         assertEquals(
-            "Oie chart, 2 days: lowest 0.5, highest 2, latest 2 grains/m³",
+            "Pollen chart, 2 days: lowest 0.5, highest 2, latest 2 grains/m³",
             sparklineDescription(points, emptySet(), AppLanguage.EN)
         )
     }
@@ -167,7 +167,7 @@ class A11yDescriptionsTest {
     fun `analysis chart summary leaves the symptom overlay out when it is hidden`() {
         val series = listOf(ChartSeries(null, "Total", listOf("2026-05-01" to 1f, "2026-05-02" to 2f), Color.Gray))
         assertEquals(
-            "Oie chart 01.05.2026 – 02.05.2026. Total: highest 2 (02.05.2026)",
+            "Pollen chart 01.05.2026 – 02.05.2026. Total: highest 2 (02.05.2026)",
             analysisChartDescription(
                 series, listOf("2026-05-01", "2026-05-02"),
                 markedDates = setOf("2026-05-01"),

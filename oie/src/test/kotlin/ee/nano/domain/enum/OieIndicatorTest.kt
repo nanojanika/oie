@@ -12,7 +12,7 @@ class OieIndicatorTest {
     }
 
     @Test
-    fun `measured oie catalog preserves all ohuseire indicator ids`() {
+    fun `measured pollen catalog preserves all ohuseire indicator ids`() {
         assertEquals(44, OieIndicator.ALTERNARIA.id)
         assertEquals(47, OieIndicator.JUNIPER.id)
         assertEquals(48, OieIndicator.BIRCH.id)

@@ -13,8 +13,8 @@ const nowIso = "2026-06-22T09:00:00.000Z";
 test("normalizeOpenMeteoForecasts parses multi-location response", () => {
   const snapshots = normalizeOpenMeteoForecasts(
     [
-      responseFor({ birch_oie: [1, 2] }),
-      responseFor({ birch_oie: [3, 4] })
+      responseFor({ birch_pollen: [1, 2] }),
+      responseFor({ birch_pollen: [3, 4] })
     ],
     nowIso,
     MVP_FORECAST_LOCATIONS.slice(0, 2)
@@ -51,12 +51,12 @@ test("buildSnapshotForLocation aggregates hourly values to daily maximum by Tall
   const snapshot = buildSnapshotForLocation(
     MVP_FORECAST_LOCATIONS[0],
     responseFor({
-      alder_oie: [1, 12, 4, 2],
-      birch_oie: [4, 41, 6, 3],
-      grass_oie: [0, 9, 11, 2],
-      mugwort_oie: [null, 5, null, 7],
-      olive_oie: [1, 1, 1, 1],
-      ragweed_oie: [2, 2, 2, 2]
+      alder_pollen: [1, 12, 4, 2],
+      birch_pollen: [4, 41, 6, 3],
+      grass_pollen: [0, 9, 11, 2],
+      mugwort_pollen: [null, 5, null, 7],
+      olive_pollen: [1, 1, 1, 1],
+      ragweed_pollen: [2, 2, 2, 2]
     }),
     nowIso
   );
@@ -95,11 +95,11 @@ test("forecast threshold bands preserve the approved MVP severity table", () => 
   for (const [value, expectedSeverity] of cases) {
     const snapshot = buildSnapshotForLocation(
       MVP_FORECAST_LOCATIONS[0],
-      responseFor({ birch_oie: [value, value, value, value] }),
+      responseFor({ birch_pollen: [value, value, value, value] }),
       nowIso
     );
 
-    assert.equal(snapshot.thresholdVersion, "oie-oie-severity-2026-06");
+    assert.equal(snapshot.thresholdVersion, "oie-pollen-severity-2026-06");
     assert.equal(snapshot.aggregationMethod, "daily_max");
     assert.equal(
       snapshot.days[0].species.find((species) => species.speciesKey === "BIRCH")?.severity,
@@ -111,7 +111,7 @@ test("forecast threshold bands preserve the approved MVP severity table", () => 
 test("missing source variable maps species to UNKNOWN unavailable", () => {
   const snapshot = buildSnapshotForLocation(
     MVP_FORECAST_LOCATIONS[0],
-    responseFor({ birch_oie: [1, 2] }, ["alder_oie"]),
+    responseFor({ birch_pollen: [1, 2] }, ["alder_pollen"]),
     nowIso
   );
 
@@ -126,8 +126,8 @@ test("null-only day maps to UNKNOWN unavailable while mixed null values keep num
   const snapshot = buildSnapshotForLocation(
     MVP_FORECAST_LOCATIONS[0],
     responseFor({
-      alder_oie: [null, null, null, null],
-      birch_oie: [null, 8, null, 4]
+      alder_pollen: [null, null, null, null],
+      birch_pollen: [null, 8, null, 4]
     }),
     nowIso
   );
@@ -147,7 +147,7 @@ test("null-only day maps to UNKNOWN unavailable while mixed null values keep num
 test("unparsable source values map to UNKNOWN and never measured NONE", () => {
   const response = responseFor({}) as unknown as OpenMeteoLocationResponse;
   if (!response.hourly) throw new Error("missing hourly test fixture");
-  response.hourly.birch_oie = ["not-a-number", null, Number.NaN, undefined];
+  response.hourly.birch_pollen = ["not-a-number", null, Number.NaN, undefined];
 
   const snapshot = buildSnapshotForLocation(MVP_FORECAST_LOCATIONS[0], response, nowIso);
   const birch = snapshot.days[0].species.find((species) => species.speciesKey === "BIRCH");
@@ -162,8 +162,8 @@ test("hidden species are kept out of default available forecast rows", () => {
   const snapshot = buildSnapshotForLocation(
     MVP_FORECAST_LOCATIONS[0],
     responseFor({
-      olive_oie: [100, 120],
-      ragweed_oie: [40, 50]
+      olive_pollen: [100, 120],
+      ragweed_pollen: [40, 50]
     }),
     nowIso
   );
@@ -197,7 +197,7 @@ test("stale metadata follows 24h expected update, 30h stale, and 48h hard expiry
 test("missing species does not fail the whole location snapshot", () => {
   const snapshot = buildSnapshotForLocation(
     MVP_FORECAST_LOCATIONS[0],
-    responseFor({ birch_oie: [1, 2] }, ["grass_oie"]),
+    responseFor({ birch_pollen: [1, 2] }, ["grass_pollen"]),
     nowIso
   );
 
@@ -211,9 +211,9 @@ test("missing species does not fail the whole location snapshot", () => {
 test("one failed city does not prevent successful city snapshots", () => {
   const result = normalizeOpenMeteoForecastRun(
     [
-      responseFor({ birch_oie: [1, 2] }),
-      { hourly: { birch_oie: [1, 2] } },
-      responseFor({ birch_oie: [5, 6] })
+      responseFor({ birch_pollen: [1, 2] }),
+      { hourly: { birch_pollen: [1, 2] } },
+      responseFor({ birch_pollen: [5, 6] })
     ],
     nowIso,
     MVP_FORECAST_LOCATIONS.slice(0, 3)
@@ -231,7 +231,7 @@ test("public snapshot omits raw source and backend-only fields", () => {
   assert(!encoded.includes("https://"));
   assert(!encoded.includes("air-quality-api"));
   assert(!encoded.includes("sourceVariable"));
-  assert(!encoded.includes("alder_oie"));
+  assert(!encoded.includes("alder_pollen"));
   assert(!encoded.includes("cams_europe"));
   assert(!encoded.includes("sourceMetadata"));
 });
@@ -241,12 +241,12 @@ function responseFor(
   omitVariables: string[] = []
 ): OpenMeteoLocationResponse {
   const baseVariables = {
-    alder_oie: [1, 2, 3, 4],
-    birch_oie: [1, 2, 3, 4],
-    grass_oie: [1, 2, 3, 4],
-    mugwort_oie: [1, 2, 3, 4],
-    olive_oie: [1, 2, 3, 4],
-    ragweed_oie: [1, 2, 3, 4],
+    alder_pollen: [1, 2, 3, 4],
+    birch_pollen: [1, 2, 3, 4],
+    grass_pollen: [1, 2, 3, 4],
+    mugwort_pollen: [1, 2, 3, 4],
+    olive_pollen: [1, 2, 3, 4],
+    ragweed_pollen: [1, 2, 3, 4],
     ...overrides
   };
 
@@ -267,12 +267,12 @@ function responseFor(
     timezone: "Europe/Tallinn",
     hourly,
     hourly_units: {
-      alder_oie: "Grains/m³",
-      birch_oie: "Grains/m³",
-      grass_oie: "Grains/m³",
-      mugwort_oie: "Grains/m³",
-      olive_oie: "Grains/m³",
-      ragweed_oie: "Grains/m³"
+      alder_pollen: "Grains/m³",
+      birch_pollen: "Grains/m³",
+      grass_pollen: "Grains/m³",
+      mugwort_pollen: "Grains/m³",
+      olive_pollen: "Grains/m³",
+      ragweed_pollen: "Grains/m³"
     }
   };
 }

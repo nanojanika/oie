@@ -70,7 +70,7 @@ class StationInvarianceTest {
     private val everyStation = OieStation.entries
 
     @Test(timeout = 60_000)
-    fun `the analysis table and trends graph read identical merged oie`() {
+    fun `the analysis table and trends graph read identical merged pollen`() {
         val a = mergedOie(tallinn)
         val b = mergedOie(tartu)
 
@@ -92,7 +92,7 @@ class StationInvarianceTest {
     }
 
     @Test(timeout = 60_000)
-    fun `measured oie statistics are identical whichever station the records carry`() {
+    fun `measured pollen statistics are identical whichever station the records carry`() {
         val a = oieStats(tallinn)
         val b = oieStats(tartu)
 
@@ -314,7 +314,7 @@ class StationInvarianceTest {
         assertEquals(a.timeline.map { it.date }, b.timeline.map { it.date })
         assertEquals(a.timeline.map { it.hasMarkedDay }, b.timeline.map { it.hasMarkedDay })
         assertTrue(
-            "the timeline's oie did not move when the records changed city",
+            "the timeline's pollen did not move when the records changed city",
             a.timeline.map { it.oieMeasurements } != b.timeline.map { it.oieMeasurements }
         )
         assertTrue(b.unavailableStations.isEmpty())
@@ -402,7 +402,7 @@ class StationInvarianceTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         val state = viewModel.uiState.value
-        assertTrue("oie state never became Success: $state", state is OieUiState.Success)
+        assertTrue("pollen state never became Success: $state", state is OieUiState.Success)
         return (state as OieUiState.Success).stats to
             OieOverlay(viewModel.symptomMarkedDates.value, viewModel.symptomsByDate.value)
         } finally {

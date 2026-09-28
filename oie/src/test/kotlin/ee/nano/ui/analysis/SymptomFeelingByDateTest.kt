@@ -61,7 +61,7 @@ class SymptomFeelingByDateTest {
     }
 
     @Test
-    fun `feeling colours are five distinct steps and never a oie level or medication colour`() {
+    fun `feeling colours are five distinct steps and never a pollen level or medication colour`() {
         assertEquals(5, SymptomFeelingColors.distinct().size)
         val taken = setOf(SeverityNone, SeverityLow, SeverityModerate, SeverityHigh, SeverityVeryHigh) +
             MedicationDistinctColors

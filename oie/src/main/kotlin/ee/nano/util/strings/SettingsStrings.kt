@@ -41,7 +41,7 @@ internal val SettingsStrings = mapOf(
     "settings.default_view"      to mapOf(AppLanguage.ET to "Vali avavaade",       AppLanguage.EN to "Choose home view"),
     "settings.default_symptom"   to mapOf(AppLanguage.ET to "Päevamärge",     AppLanguage.EN to "Marked day"),
     "settings.default_allergy"   to mapOf(AppLanguage.ET to "Allergia päevik",       AppLanguage.EN to "Allergy diary"),
-    "settings.default_oie"    to mapOf(AppLanguage.ET to "Õietolm",               AppLanguage.EN to "Oie"),
+    "settings.default_oie"    to mapOf(AppLanguage.ET to "Õietolm",               AppLanguage.EN to "Pollen"),
     "settings.my_children"       to mapOf(AppLanguage.ET to "Minu lapsed",           AppLanguage.EN to "My children"),
     "settings.add_child"         to mapOf(AppLanguage.ET to "Lisa laps",             AppLanguage.EN to "Add child"),
     "settings.no_children"       to mapOf(AppLanguage.ET to "Ühtegi last pole veel seotud.", AppLanguage.EN to "No children linked yet."),

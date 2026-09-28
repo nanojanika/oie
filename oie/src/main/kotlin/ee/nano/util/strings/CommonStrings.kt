@@ -11,7 +11,7 @@ internal val CommonStrings = mapOf(
         AppLanguage.ET to "Kontrolli internetiühendust ja proovi uuesti. Prognoosi andmed laaditakse Open-Meteo teenusest.",
         AppLanguage.EN to "Check your internet connection and try again. Forecast data loads from the Open-Meteo service."
     ),
-    "season.title"    to mapOf(AppLanguage.ET to "Õietolmu hooaeg",    AppLanguage.EN to "Oie season"),
+    "season.title"    to mapOf(AppLanguage.ET to "Õietolmu hooaeg",    AppLanguage.EN to "Pollen season"),
     "season.measured" to mapOf(AppLanguage.ET to "Mõõdetud: ",         AppLanguage.EN to "Measured: "),
     "season.unit"     to mapOf(AppLanguage.ET to "tk/m³",              AppLanguage.EN to "grains/m³"),
     "season.station"  to mapOf(AppLanguage.ET to "jaam",               AppLanguage.EN to "station"),
@@ -36,7 +36,7 @@ internal val CommonStrings = mapOf(
     "legend.trend.down"  to mapOf(AppLanguage.ET to "Langev", AppLanguage.EN to "Falling"),
     "legend.trend.stable" to mapOf(AppLanguage.ET to "Stabiilne", AppLanguage.EN to "Stable"),
     "legend.forecast.title" to mapOf(AppLanguage.ET to "Prognoosi legend", AppLanguage.EN to "Forecast legend"),
-    "legend.oie.title" to mapOf(AppLanguage.ET to "Õietolmu legend", AppLanguage.EN to "Oie legend"),
+    "legend.oie.title" to mapOf(AppLanguage.ET to "Õietolmu legend", AppLanguage.EN to "Pollen legend"),
     "severity.thresholds.title" to mapOf(
         AppLanguage.ET to "Tasemete piirid liigiti",
         AppLanguage.EN to "Level thresholds by species"
@@ -47,7 +47,7 @@ internal val CommonStrings = mapOf(
     ),
     "severity.thresholds.unit_note" to mapOf(
         AppLanguage.ET to "Kõik väärtused ühikus {unit} — õietolmuteradena, Alternaria puhul eostena.",
-        AppLanguage.EN to "All values in {unit} — oie grains, or spores for Alternaria."
+        AppLanguage.EN to "All values in {unit} — pollen grains, or spores for Alternaria."
     ),
     "severity.thresholds.col_species" to mapOf(AppLanguage.ET to "Liik", AppLanguage.EN to "Species"),
     "severity.thresholds.source" to mapOf(
@@ -130,7 +130,7 @@ internal val CommonStrings = mapOf(
     "context.place" to mapOf(AppLanguage.ET to "Asukoht", AppLanguage.EN to "Place"),
     "context.place_info" to mapOf(
         AppLanguage.ET to "Valitud asukoht määrab, millise linna õietolmu väärtusi näidatakse ja millise linnaga uued kirjed salvestatakse. Selle muutmine ei peida ühtegi kirjet.",
-        AppLanguage.EN to "The selected location sets which city's oie values are shown and which city new records are saved with. Changing it never hides a record."
+        AppLanguage.EN to "The selected location sets which city's pollen values are shown and which city new records are saved with. Changing it never hides a record."
     ),
     "context.summary_cd" to mapOf(AppLanguage.ET to "Valitud kontekst", AppLanguage.EN to "Selected context"),
     "context.person.guest" to mapOf(AppLanguage.ET to "Külaline", AppLanguage.EN to "Guest"),
@@ -142,10 +142,10 @@ internal val CommonStrings = mapOf(
     "a11y.collapsed" to mapOf(AppLanguage.ET to "ahendatud",  AppLanguage.EN to "collapsed"),
     "chart.a11y.sparkline" to mapOf(
         AppLanguage.ET to "Õietolmu graafik, {days} päeva: vähim {min}, suurim {max}, viimane {last} {unit}",
-        AppLanguage.EN to "Oie chart, {days} days: lowest {min}, highest {max}, latest {last} {unit}"
+        AppLanguage.EN to "Pollen chart, {days} days: lowest {min}, highest {max}, latest {last} {unit}"
     ),
     "chart.a11y.marked_days" to mapOf(AppLanguage.ET to "märgitud päevi: {count}", AppLanguage.EN to "marked days: {count}"),
-    "chart.a11y.analysis"    to mapOf(AppLanguage.ET to "Õietolmu graafik {start} – {end}", AppLanguage.EN to "Oie chart {start} – {end}"),
+    "chart.a11y.analysis"    to mapOf(AppLanguage.ET to "Õietolmu graafik {start} – {end}", AppLanguage.EN to "Pollen chart {start} – {end}"),
     "chart.a11y.series"      to mapOf(AppLanguage.ET to "{label}: suurim {max} ({date})", AppLanguage.EN to "{label}: highest {max} ({date})"),
     "chart.a11y.feeling_max" to mapOf(AppLanguage.ET to "suurim sümptomi tunne {value}/5", AppLanguage.EN to "highest symptom feeling {value}/5")
 )

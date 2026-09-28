@@ -8,7 +8,7 @@ import org.junit.Test
 class ForecastBoundarySourceTest {
 
     @Test
-    fun `measured oie source files do not depend on forecast models or repositories`() {
+    fun `measured pollen source files do not depend on forecast models or repositories`() {
         val measuredFiles = listOf(
             "oie/src/main/kotlin/ee/nano/data/remote/OieRepository.kt",
             "oie/src/main/kotlin/ee/nano/data/remote/OieApiService.kt"
