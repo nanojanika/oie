@@ -13,6 +13,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.SnapshotMetadata
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.WriteBatch
 import io.mockk.every
@@ -78,7 +79,7 @@ class FakeFirestore {
         faults[path] = Fault(on, error = null)
     }
 
-    fun emit(path: String) = deliver(path, null)
+    fun emit(path: String, fromCache: Boolean = false) = deliver(path, null, fromCache)
 
     fun emitError(path: String, error: FirebaseFirestoreException = mockk(name = "listen error")) = deliver(path, error)
 
@@ -184,10 +185,11 @@ class FakeFirestore {
         Op.DELETE -> On.DELETE
     }
 
-    private fun documentSnapshot(path: String): DocumentSnapshot {
+    private fun documentSnapshot(path: String, fromCache: Boolean = false): DocumentSnapshot {
         val fields = store[path]?.let(::copyOf)
         val ref = document(path)
         val snap = mockk<DocumentSnapshot>()
+        every { snap.metadata } returns mockk<SnapshotMetadata> { every { isFromCache } returns fromCache }
         every { snap.id } returns path.substringAfterLast('/')
         every { snap.reference } returns ref
         every { snap.exists() } returns (fields != null)
@@ -219,13 +221,13 @@ class FakeFirestore {
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun deliver(path: String, error: FirebaseFirestoreException?) {
+    private fun deliver(path: String, error: FirebaseFirestoreException?, fromCache: Boolean = false) {
         val targets = listeners.filter { it.path == path && !it.removed }
         check(targets.isNotEmpty()) { "No active listener on $path" }
         targets.forEach { l ->
             if (l.removed) return@forEach
             if (l.isDocument) {
-                (l.listener as EventListener<DocumentSnapshot>).onEvent(if (error == null) documentSnapshot(path) else null, error)
+                (l.listener as EventListener<DocumentSnapshot>).onEvent(if (error == null) documentSnapshot(path, fromCache) else null, error)
             } else {
                 (l.listener as EventListener<QuerySnapshot>).onEvent(if (error == null) querySnapshot(path) else null, error)
             }

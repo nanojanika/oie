@@ -3,6 +3,8 @@ package ee.nano.sync
 import android.util.Log
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.WriteBatch
 import ee.nano.data.local.UserProfileStore
@@ -11,11 +13,14 @@ import ee.nano.domain.enum.UserRole
 import ee.nano.util.AppStrings
 import ee.nano.util.AppLanguage
 import ee.nano.data.remote.getSafeTimestamp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.absoluteValue
 
@@ -53,13 +58,6 @@ class RelationSyncManager(
                 .map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }
                 .joinToString("")
 
-            val prev = profileStore.get().pairingCode
-            if (prev != null) {
-                try {
-                    db.collection("pairingCodes").document(prev).delete().await()
-                } catch (_: Exception) { }
-            }
-
             db.collection("pairingCodes").document(code)
                 .set(mapOf(
                     "uid"      to currentUid,
@@ -69,27 +67,50 @@ class RelationSyncManager(
                 .await()
 
             try {
-                db.collection("users").document(currentUid)
-                    .collection("profile").document("data")
-                    .update("pairingCode", code)
-                    .await()
-            } catch (_: Exception) {
-                db.collection("users").document(currentUid)
-                    .collection("profile").document("data")
-                    .set(mapOf(
-                        "nickname"    to profile.nickname,
-                        "avatar"      to profile.avatar,
-                        "role"        to profile.role,
-                        "pairingCode" to code
-                    ))
-                    .await()
+                publishPairingCodeInProfile(db, currentUid, profile, code)
+            } catch (e: Exception) {
+                withContext(NonCancellable) {
+                    try { db.collection("pairingCodes").document(code).delete().await() }
+                    catch (cleanup: Exception) { Log.w(TAG, "Withdrawing an unsaved pairing code failed: ${cleanup.message}") }
+                }
+                throw e
+            }
+
+            val prev = profileStore.get().pairingCode
+            if (prev != null && prev != code) {
+                try {
+                    db.collection("pairingCodes").document(prev).delete().await()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) { }
             }
 
             profileStore.setPairingCode(code)
             code
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             onLastError("Koodi genereerimine ebaõnnestus: ${e.message}")
             null
+        }
+    }
+
+    private suspend fun publishPairingCodeInProfile(db: FirebaseFirestore, currentUid: String, profile: UserProfile, code: String) {
+        try {
+            db.collection("users").document(currentUid)
+                .collection("profile").document("data")
+                .update("pairingCode", code)
+                .await()
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code != FirebaseFirestoreException.Code.NOT_FOUND) throw e
+            db.collection("users").document(currentUid)
+                .collection("profile").document("data")
+                .set(mapOf(
+                    "nickname"    to profile.nickname,
+                    "avatar"      to profile.avatar,
+                    "pairingCode" to code
+                ), SetOptions.merge())
+                .await()
         }
     }
 

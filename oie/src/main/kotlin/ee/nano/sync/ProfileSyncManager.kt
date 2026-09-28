@@ -77,33 +77,49 @@ class ProfileSyncManager(
     suspend fun uploadProfile(db: FirebaseFirestore, uid: String) {
         val profile = profileStore.get()
         try {
-            db.collection("users").document(uid)
+            val profileRef = db.collection("users").document(uid)
                 .collection("profile").document("data")
-                .set(mapOf(
-                    "nickname" to profile.nickname,
-                    "avatar"   to profile.avatar,
-                    "role"     to profile.role
-                ), SetOptions.merge())
-                .await()
+            val writeRole = profileStore.isSetupComplete() && try {
+                profileRef.get().await().getString("role") == null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Profile read before upload failed: ${e.message}")
+                false
+            }
+            val fields = mutableMapOf<String, Any>("nickname" to profile.nickname, "avatar" to profile.avatar)
+            if (writeRole) fields["role"] = profile.role
+            profileRef.set(fields, SetOptions.merge()).await()
             updateLinkedParentProfileCopies(db, uid, profile.nickname, profile.avatar)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Profile upload failed: ${e.message}")
         }
     }
 
     private suspend fun updateLinkedParentProfileCopies(db: FirebaseFirestore, uid: String, nickname: String, avatar: String) {
-        try {
-            val snapshot = db.collection("users").document(uid)
+        val snapshot = try {
+            db.collection("users").document(uid)
                 .collection("linkedChildren").get().await()
-            val fields = mapOf("nickname" to nickname, "avatar" to avatar)
-            snapshot.documents.forEach { doc ->
-                db.collection("users").document(doc.id)
-                    .collection("linkedParents").document(uid)
-                    .set(fields)
-                    .await()
-            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Linked profile copy update failed: ${e.message}")
+            return
+        }
+        val fields = mapOf("nickname" to nickname, "avatar" to avatar)
+        snapshot.documents.forEach { doc ->
+            try {
+                db.collection("users").document(doc.id)
+                    .collection("linkedParents").document(uid)
+                    .set(fields, SetOptions.merge())
+                    .await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Linked profile copy for ${doc.id} failed: ${e.message}")
+            }
         }
     }
 
@@ -212,11 +228,17 @@ class ProfileSyncManager(
             .collection("profile").document("data")
             .addSnapshotListener { doc, err ->
                 if (err != null) { Log.w(TAG, "ownProfileListener: $err"); return@addSnapshotListener }
-                if (doc == null || !doc.exists()) return@addSnapshotListener
-                val remoteRole = doc.getString("role") ?: UserProfile.ROLE_CHILD
+                if (doc == null) return@addSnapshotListener
+                val local = profileStore.get()
+                if (!doc.exists()) {
+                    if (!doc.metadata.isFromCache && (local.isInactive || local.pendingDeletion)) {
+                        profileStore.save(local.copy(isInactive = false, pendingDeletion = false))
+                    }
+                    return@addSnapshotListener
+                }
+                val remoteRole = doc.getString("role") ?: local.role
                 val isInactive = doc.getBoolean("isInactive") ?: false
                 val pendingDeletion = doc.getBoolean("pendingDeletion") ?: false
-                val local = profileStore.get()
                 if (remoteRole != local.role || isInactive != local.isInactive || pendingDeletion != local.pendingDeletion) {
                     profileStore.save(local.copy(role = remoteRole, isInactive = isInactive, pendingDeletion = pendingDeletion))
                     if (remoteRole == UserProfile.ROLE_PARENT) onRoleChange(false)

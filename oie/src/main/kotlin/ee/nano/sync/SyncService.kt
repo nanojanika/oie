@@ -92,7 +92,7 @@ class SyncService(
 
     private fun tryInit() {
         try {
-            val hadLegacyGuestSession = profileStore.neutralizeLegacyGuestSession()
+            profileStore.restoreLegacyGuestBackup()
             val app = context.applicationContext as? ee.nano.app.OieApp
             if (app != null && !app.firebaseAvailable) {
                 authManager.setAvailable(false)
@@ -100,6 +100,7 @@ class SyncService(
             }
 
             authManager.initialize(FirebaseAuth.getInstance(), FirebaseFirestore.getInstance())
+            val hadLegacyGuestSession = profileStore.neutralizeLegacyGuestSession()
             val currentUser = authManager.auth?.currentUser
             if (currentUser != null) {
                 scope.launch {

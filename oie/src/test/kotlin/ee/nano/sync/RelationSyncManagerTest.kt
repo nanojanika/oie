@@ -70,9 +70,9 @@ class RelationSyncManagerTest {
         assertEquals(CODE, code)
         assertEquals(
             listOf(
-                Write(Op.DELETE, "pairingCodes/OLDCODE1"),
                 Write(Op.SET, "pairingCodes/$CODE", mapOf("uid" to KID, "nickname" to "Mari", "avatar" to "🐻")),
-                Write(Op.UPDATE, "users/$KID/profile/data", mapOf("pairingCode" to CODE))
+                Write(Op.UPDATE, "users/$KID/profile/data", mapOf("pairingCode" to CODE)),
+                Write(Op.DELETE, "pairingCodes/OLDCODE1")
             ),
             fake.writes
         )
@@ -81,7 +81,7 @@ class RelationSyncManagerTest {
     }
 
     @Test
-    fun `without a profile doc the pairing code is written with the whole profile`() = runManagerTest {
+    fun `without a profile doc the pairing code is merged in with the whole profile`() = runManagerTest {
         fixCode()
 
         manager.generatePairingCode(db, KID) { errors += it }
@@ -91,7 +91,8 @@ class RelationSyncManagerTest {
                 Write(Op.SET, "pairingCodes/$CODE", mapOf("uid" to KID, "nickname" to "Mari", "avatar" to "🐻")),
                 Write(
                     Op.SET, "users/$KID/profile/data",
-                    mapOf("nickname" to "Mari", "avatar" to "🐻", "role" to UserProfile.ROLE_CHILD, "pairingCode" to CODE)
+                    mapOf("nickname" to "Mari", "avatar" to "🐻", "pairingCode" to CODE),
+                    merge = true
                 )
             ),
             fake.writes
@@ -99,20 +100,33 @@ class RelationSyncManagerTest {
     }
 
     @Test
-    fun `a refused profile update rewrites the whole profile and drops its account flags (known defect)`() = runManagerTest {
+    fun `a refused profile update keeps the profile and its account flags and withdraws the code`() = runManagerTest {
         fixCode()
-        fake.seed(
-            "users/$KID/profile/data",
-            mapOf("nickname" to "Mari", "avatar" to "🐻", "role" to UserProfile.ROLE_CHILD, "isInactive" to true, "pendingDeletion" to true)
-        )
+        val stored = mapOf("nickname" to "Mari", "avatar" to "🐻", "role" to UserProfile.ROLE_CHILD, "isInactive" to true, "pendingDeletion" to true)
+        fake.seed("users/$KID/profile/data", stored)
         fake.fail("users/$KID/profile/data", FakeFirestore.permissionDenied(), on = FakeFirestore.On.UPDATE)
 
-        assertEquals(CODE, manager.generatePairingCode(db, KID) { errors += it })
+        assertNull(manager.generatePairingCode(db, KID) { errors += it })
 
-        assertEquals(
-            mapOf("nickname" to "Mari", "avatar" to "🐻", "role" to UserProfile.ROLE_CHILD, "pairingCode" to CODE),
-            fake.data("users/$KID/profile/data")
-        )
+        assertEquals(stored, fake.data("users/$KID/profile/data"))
+        assertNull(fake.data("pairingCodes/$CODE"))
+        assertEquals(1, errors.size)
+        verify(exactly = 0) { profileStore.setPairingCode(any()) }
+    }
+
+    @Test
+    fun `a failed profile write keeps the previous code working`() = runManagerTest {
+        fixCode()
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🐻", pairingCode = "OLDCODE1")
+        fake.seed("pairingCodes/OLDCODE1", mapOf("uid" to KID))
+        fake.seed("users/$KID/profile/data", mapOf("nickname" to "Mari", "pairingCode" to "OLDCODE1"))
+        fake.fail("users/$KID/profile/data", RuntimeException("offline"), on = FakeFirestore.On.UPDATE)
+
+        assertNull(manager.generatePairingCode(db, KID) { errors += it })
+
+        assertEquals(mapOf("uid" to KID), fake.data("pairingCodes/OLDCODE1"))
+        assertNull(fake.data("pairingCodes/$CODE"))
+        assertEquals(listOf("Koodi genereerimine ebaõnnestus: offline"), errors)
     }
 
     @Test
