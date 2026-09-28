@@ -37,7 +37,7 @@ class PerCityMatchingTest {
 
         val correlation = result.markedDayCorrelations.single { it.indicatorId == birch }
         assertEquals(1, correlation.overlapCount)
-        assertEquals(40f, correlation.markedDayAvg, 0.001f)
+        assertEquals(80f, correlation.markedDayAvg, 0.001f)
     }
 
     @Test
@@ -117,7 +117,7 @@ class PerCityMatchingTest {
     }
 
     @Test
-    fun `the marked-day total counts the same records the overlaps score`() {
+    fun `the marked-day total counts the same days the overlaps score`() {
         val mark = DatedStation(day, OieStation.TARTU)
         val result = CorrelationAnalyzer.analyze(
             entries = emptyList(),
@@ -131,7 +131,7 @@ class PerCityMatchingTest {
         )
 
         assertEquals(1, result.markedDayCorrelations.single { it.indicatorId == birch }.overlapCount)
-        assertEquals("a duplicated mark is still one record", 1, result.markedDayCount)
+        assertEquals("a duplicated mark is still one day", 1, result.markedDayCount)
     }
 
     @Test
@@ -190,7 +190,7 @@ class PerCityMatchingTest {
         assertEquals(1, summary.totalCount)
         assertEquals(80f, summary.averageValue, 0.001f)
 
-        assertEquals(2, result.markedDayCount)
+        assertEquals(1, result.markedDayCount)
     }
 
     @Test
