@@ -1,0 +1,931 @@
+package ee.nano.ui.analysis
+
+import android.util.Log
+import ee.nano.data.local.DiaryDao
+import ee.nano.data.local.UserProfileStore
+import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.enum.AllergenCategory
+import ee.nano.domain.enum.OieStation
+import ee.nano.domain.enum.TimeSlot
+import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.AllergenEvent
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.HealthEvent
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.OieForecastSnapshot
+import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.model.UserProfile
+import ee.nano.domain.repository.IOieForecastRepository
+import ee.nano.domain.repository.IOieRepository
+import ee.nano.domain.usecase.GetMergedOieDataUseCase
+import ee.nano.sync.SyncViewModel
+import ee.nano.testsupport.SeasonFixture
+import ee.nano.testsupport.stubAndroidLog
+import ee.nano.testsupport.unstubAndroidLog
+import ee.nano.util.AppLanguage
+import ee.nano.util.IClock
+import io.mockk.clearMocks
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.confirmVerified
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import java.time.Instant
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AnalysisDataViewModelTest {
+
+    private object FixedClock : IClock {
+        override fun nowInstant(): Instant = Instant.parse("2026-08-14T00:00:00Z")
+    }
+
+    private object NoForecast : IOieForecastRepository {
+        override suspend fun getLatestForecast(locationId: String): OieForecastSnapshot? = null
+    }
+
+    private class RecordingOieRepository(private val fixture: SeasonFixture) : IOieRepository {
+        val requestedStations = mutableListOf<OieStation>()
+        override suspend fun getOieData(range: String, station: OieStation): List<OieMeasurement> {
+            requestedStations += station
+            return fixture.oie.map { it.copy(station = station.id) }
+        }
+        override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) =
+            getOieData(range, station)
+        override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation) =
+            getOieData("", station)
+    }
+
+    private class Records {
+        val symptomRecords = mutableListOf(SymptomRecord(id = 1, nameEt = "Testsümptom", icon = "🤒"))
+        val entries = mutableListOf<DiaryEntry>()
+        val diarySymptoms = mutableListOf<DiarySymptom>()
+        val allergens = mutableListOf<AllergenEntry>()
+        val symptomMarks = mutableListOf<SymptomMark>()
+        val quickMarks = mutableListOf<QuickMark>()
+        val medicationRecords = mutableListOf<MedicationRecord>()
+        val medicationEntries = mutableListOf<MedicationEntry>()
+        val takenLogs = mutableListOf<MedicationTakenLog>()
+
+        fun entryIdsIn(start: String, end: String, uid: String?) =
+            entries.filter { it.targetUid == uid && it.date in start..end }.map { it.id }.toSet()
+    }
+
+    private val dispatcher = StandardTestDispatcher()
+    private val records = Records()
+    private val dao = mockk<DiaryDao>()
+    private val profileStore = mockk<UserProfileStore>(relaxed = true)
+    private val fixture = SeasonFixture.create()
+    private val oieRepo = RecordingOieRepository(fixture)
+
+    private val expectedMeasurementCount =
+        fixture.oie.count { it.indicator in INDICATORS && it.measured.take(10) in START..END }
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+        stubAndroidLog()
+        every { profileStore.getSelectedStation() } returns OieStation.TALLINN
+        every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
+        every { profileStore.getMonitoredSymptomIds() } returns emptySet()
+
+        coEvery { dao.getAllSymptomsOnce() } answers { records.symptomRecords.toList() }
+        coEvery { dao.getMarkedDatesInRange(any(), any(), any()) } answers {
+            val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
+            records.symptomMarks.filter { it.targetUid == uid && it.date in start..end }.map { it.date }
+        }
+        coEvery { dao.getSymptomMarksInRange(any(), any(), any()) } answers {
+            val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
+            records.symptomMarks.filter { it.targetUid == uid && it.date in start..end }
+        }
+        coEvery { dao.getQuickMarksInRange(any(), any(), any()) } answers {
+            val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
+            records.quickMarks.filter { it.targetUid == uid && it.date in start..end }
+        }
+        coEvery { dao.getEntriesInRange(any(), any(), any()) } answers {
+            val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
+            records.entries.filter { it.targetUid == uid && it.date in start..end }
+        }
+        coEvery { dao.getDiarySymptomsInRange(any(), any(), any()) } answers {
+            val ids = records.entryIdsIn(firstArg(), secondArg(), thirdArg())
+            records.diarySymptoms.filter { it.diaryEntryId in ids }
+        }
+        coEvery { dao.getAllergensInRange(any(), any(), any()) } answers {
+            val ids = records.entryIdsIn(firstArg(), secondArg(), thirdArg())
+            records.allergens.filter { it.diaryEntryId in ids }
+        }
+        coEvery { dao.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
+        coEvery { dao.getMedicationEntriesInRange(any(), any(), any()) } answers {
+            val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
+            records.medicationEntries.filter {
+                it.targetUid == uid && it.startDate <= end && (it.endDate == null || it.endDate >= start)
+            }
+        }
+        coEvery { dao.getAllMedicationsOnce(any()) } answers {
+            records.medicationRecords.filter { it.targetUid == firstArg<String?>() }
+        }
+        coEvery { dao.getMedicationTakenLogsInRange(any(), any(), any()) } answers {
+            val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
+            val entryIds = records.medicationEntries.filter { it.targetUid == uid }.map { it.id }.toSet()
+            records.takenLogs.filter { it.date in start..end && it.medicationEntryId in entryIds }
+        }
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+        unstubAndroidLog()
+    }
+
+    private fun realUseCase() = GetMergedOieDataUseCase(oieRepo, NoForecast, FixedClock)
+
+    private fun viewModel(useCase: GetMergedOieDataUseCase = realUseCase()) =
+        AnalysisDataViewModel(dao, mockk(relaxed = true), profileStore, FixedClock, useCase)
+
+    private fun TestScope.loaded(
+        useCase: GetMergedOieDataUseCase = realUseCase(),
+        indicators: Set<Int> = INDICATORS
+    ): AnalysisDataViewModel {
+        val vm = viewModel(useCase)
+        vm.setIndicators(indicators)
+        vm.setDateRange(START, END)
+        advanceUntilIdle()
+        return vm
+    }
+
+    private fun seedOwnRecords() = with(records) {
+        symptomMarks += SymptomMark(id = 1, date = D2, targetUid = null, stationId = TARTU)
+        symptomMarks += SymptomMark(id = 2, date = OUT_AFTER, targetUid = null)
+        symptomMarks += SymptomMark(id = 3, date = D3, targetUid = DEP)
+        entries += DiaryEntry(id = 1, date = D3, createdAt = 1, targetUid = null, stationId = KURESSAARE)
+        entries += DiaryEntry(id = 2, date = OUT_AFTER, createdAt = 2, targetUid = null)
+        entries += DiaryEntry(id = 3, date = D4, createdAt = 3, targetUid = DEP)
+        diarySymptoms += DiarySymptom(diaryEntryId = 1, symptomId = 1, severity = 4)
+        diarySymptoms += DiarySymptom(diaryEntryId = 1, symptomId = 2, severity = 2)
+        diarySymptoms += DiarySymptom(diaryEntryId = 2, symptomId = 1, severity = 5)
+        diarySymptoms += DiarySymptom(diaryEntryId = 3, symptomId = 1, severity = 3)
+        allergens += AllergenEntry(id = 1, diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER, severity = 3)
+        allergens += AllergenEntry(id = 2, diaryEntryId = 2, name = "Tolm", category = AllergenCategory.DUST, severity = 5)
+        medicationRecords += MedicationRecord(id = 1, name = "Testravim", createdAt = 0)
+        medicationEntries += MedicationEntry(id = 1, medicationId = 1, startDate = D1, endDate = D5, createdAt = 0)
+        medicationEntries += MedicationEntry(id = 2, medicationId = 1, startDate = OUT_AFTER, createdAt = 0)
+    }
+
+    private fun AnalysisDataUiState.recordFields() = listOf(
+        symptomMarkedDates, symptomSeverityByDate, healthEventsByDate, medicationPeriods, symptomIdsByDate
+    )
+
+    private fun measurement(date: String, value: String) =
+        OieMeasurement(measured = "${date}T10:00:00Z", value = value, station = 23, indicator = 48)
+
+    @Test
+    fun `a successful fetch fills measurements and every record type for the range only`() = runTest {
+        seedOwnRecords()
+        val state = loaded().uiState.value
+
+        assertFalse(state.isLoading)
+        assertFalse(state.loadFailed)
+        assertEquals(14, expectedMeasurementCount)
+        assertEquals(expectedMeasurementCount, state.measurements.size)
+        assertTrue(state.measurements.all { it.indicator in INDICATORS && it.measured.take(10) in START..END })
+        assertEquals(setOf(D2), state.symptomMarkedDates)
+        assertEquals(mapOf(D3 to 4), state.symptomSeverityByDate)
+        assertEquals(mapOf(D3 to listOf(1L, 2L)), state.symptomIdsByDate)
+        assertEquals(
+            mapOf(
+                D2 to HealthEvent(D2, hasQuickMark = true),
+                D3 to HealthEvent(D3, symptomSeverity = 4, symptomIds = listOf(1L, 2L), allergens = listOf(AllergenEvent("Kask", 3)))
+            ),
+            state.healthEventsByDate
+        )
+        assertEquals(listOf("Testravim" to D1), state.medicationPeriods.map { it.medicationName to it.startDate })
+    }
+
+    @Test
+    fun `with no indicator selected pollen is never requested and records still load`() = runTest {
+        seedOwnRecords()
+        val vm = loaded(indicators = emptySet())
+
+        val state = vm.uiState.value
+        assertTrue(state.measurements.isEmpty())
+        assertFalse(state.loadFailed)
+        assertEquals(setOf(D2), state.symptomMarkedDates)
+        assertEquals(mapOf(D3 to 4), state.symptomSeverityByDate)
+        assertEquals(1, state.medicationPeriods.size)
+        assertTrue(oieRepo.requestedStations.isEmpty())
+
+        vm.deselectAllIndicators()
+        advanceUntilIdle()
+        assertTrue(oieRepo.requestedStations.isEmpty())
+        assertEquals(setOf(D2), vm.uiState.value.symptomMarkedDates)
+    }
+
+    @Test
+    fun `deselecting all indicators empties measurements without another pollen request`() = runTest {
+        seedOwnRecords()
+        val vm = loaded()
+        val requests = oieRepo.requestedStations.size
+        assertEquals(expectedMeasurementCount, vm.uiState.value.measurements.size)
+
+        vm.deselectAllIndicators()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.measurements.isEmpty())
+        assertEquals(requests, oieRepo.requestedStations.size)
+    }
+
+    @Test
+    fun `a failing pollen load sets loadFailed, logs, keeps the last data and recovers on retry`() = runTest {
+        seedOwnRecords()
+        val useCase = mockk<GetMergedOieDataUseCase>()
+        var fail = false
+        var rows = listOf(measurement(D1, "5"))
+        coEvery { useCase(any(), any(), any(), any()) } answers {
+            if (fail) throw IllegalStateException("boom") else rows
+        }
+        val vm = loaded(useCase)
+        val before = vm.uiState.value
+
+        records.symptomMarks += SymptomMark(id = 40, date = D5)
+        fail = true
+        vm.fetchData()
+        advanceUntilIdle()
+        val failed = vm.uiState.value
+        assertTrue(failed.loadFailed)
+        assertFalse(failed.isLoading)
+        assertEquals(listOf(measurement(D1, "5")), failed.measurements)
+        assertEquals(setOf(D2), failed.symptomMarkedDates)
+        assertEquals(before.recordFields(), failed.recordFields())
+        verify { Log.w("AnalysisDataViewModel", any<String>(), any<Throwable>()) }
+
+        fail = false
+        rows = listOf(measurement(D2, "7"))
+        vm.fetchData()
+        advanceUntilIdle()
+        val retried = vm.uiState.value
+        assertFalse(retried.loadFailed)
+        assertFalse(retried.isLoading)
+        assertEquals(rows, retried.measurements)
+        assertEquals(setOf(D2, D5), retried.symptomMarkedDates)
+    }
+
+    @Test
+    fun `a second fetch cancels the suspended first so only the second result lands`() = runTest {
+        val useCase = mockk<GetMergedOieDataUseCase>()
+        val initial = listOf(measurement(D1, "9"))
+        val first = listOf(measurement(D1, "1"))
+        val second = listOf(measurement(D2, "2"))
+        val gate = CompletableDeferred<List<OieMeasurement>>()
+        var firstCancelled = false
+        var phase = 0
+        coEvery { useCase(any(), any(), any(), any()) } coAnswers {
+            when (phase) {
+                0 -> initial
+                1 -> try {
+                    gate.await()
+                } catch (e: CancellationException) {
+                    firstCancelled = true
+                    throw e
+                }
+                else -> second
+            }
+        }
+        val vm = loaded(useCase)
+        assertEquals(initial, vm.uiState.value.measurements)
+
+        phase = 1
+        vm.fetchData()
+        advanceUntilIdle()
+        assertTrue("first fetch should be suspended", vm.uiState.value.isLoading)
+
+        phase = 2
+        vm.fetchData()
+        advanceUntilIdle()
+        assertTrue("the suspended first fetch was not cancelled", firstCancelled)
+        gate.complete(first)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(second, state.measurements)
+        assertFalse(state.isLoading)
+        assertFalse(state.loadFailed)
+    }
+
+    @Test
+    fun `a throwing DAO range query empties only that record type without flagging loadFailed`() = runTest {
+        seedOwnRecords()
+        coEvery { dao.getDiarySymptomsInRange(any(), any(), any()) } throws IllegalStateException("db")
+        val state = loaded().uiState.value
+
+        assertFalse(state.loadFailed)
+        assertTrue(state.symptomSeverityByDate.isEmpty())
+        assertTrue(state.symptomIdsByDate.isEmpty())
+        assertEquals(setOf(D2), state.symptomMarkedDates)
+        assertEquals(listOf(AllergenEvent("Kask", 3)), state.healthEventsByDate.getValue(D3).allergens)
+        assertEquals(1, state.medicationPeriods.size)
+        assertEquals(expectedMeasurementCount, state.measurements.size)
+    }
+
+    @Test
+    fun `a linked child shows only the child's injected records and reads no own data from the DAO`() = runTest {
+        seedOwnRecords()
+        val vm = loaded()
+        vm.setShowOwnData(false)
+        vm.setExternalSymptomData(
+            marks = listOf(SymptomMark(id = 80, date = D5), SymptomMark(id = 81, date = OUT_AFTER)),
+            diaryEntries = listOf(DiaryEntry(id = 70, date = D3, createdAt = 0)),
+            allergensByDate = mapOf(D3 to listOf(AllergenEvent("Lepp", 4)), OUT_AFTER to listOf(AllergenEvent("X", 1))),
+            symptomIdsByDate = mapOf(D3 to listOf(1L), OUT_AFTER to listOf(9L)),
+            diarySymptomsByDate = mapOf(D3 to listOf(DiarySymptom(70, 1, 5)), OUT_AFTER to listOf(DiarySymptom(71, 1, 1)))
+        )
+        vm.setExternalMedicationData(
+            entries = listOf(MedicationEntry(id = 60, medicationId = 61, startDate = D2, endDate = D6, createdAt = 0)),
+            records = listOf(MedicationRecord(id = 61, name = "Lapseravim", createdAt = 0))
+        )
+        advanceUntilIdle()
+        clearMocks(dao, answers = false)
+        vm.fetchData()
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(setOf(D5), state.symptomMarkedDates)
+        assertEquals(mapOf(D3 to 5), state.symptomSeverityByDate)
+        assertEquals(mapOf(D3 to listOf(1L)), state.symptomIdsByDate)
+        assertEquals(listOf(AllergenEvent("Lepp", 4)), state.healthEventsByDate.getValue(D3).allergens)
+        assertEquals(listOf("Lapseravim"), state.medicationPeriods.map { it.medicationName })
+        confirmVerified(dao)
+    }
+
+    @Test
+    fun `an active target uid routes all six fetch DAO reads to that uid, even with own data off`() = runTest {
+        seedOwnRecords()
+        records.medicationRecords += MedicationRecord(id = 5, name = "Sõltlaseravim", targetUid = DEP, createdAt = 0)
+        records.medicationEntries += MedicationEntry(id = 5, medicationId = 5, startDate = D3, targetUid = DEP, createdAt = 0)
+        val vm = loaded()
+        vm.setShowOwnData(false)
+        vm.setActiveTargetUid(DEP)
+        advanceUntilIdle()
+        clearMocks(dao, answers = false)
+        vm.fetchData()
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(setOf(D3), state.symptomMarkedDates)
+        assertEquals(mapOf(D4 to 3), state.symptomSeverityByDate)
+        assertEquals(listOf("Sõltlaseravim"), state.medicationPeriods.map { it.medicationName })
+        coVerify(exactly = 1) { dao.getMarkedDatesInRange(START, END, DEP) }
+        coVerify(exactly = 1) { dao.getEntriesInRange(START, END, DEP) }
+        coVerify(exactly = 1) { dao.getAllergensInRange(START, END, DEP) }
+        coVerify(exactly = 1) { dao.getDiarySymptomsInRange(START, END, DEP) }
+        coVerify(exactly = 1) { dao.getMedicationEntriesInRange(START, END, DEP) }
+        coVerify(exactly = 1) { dao.getAllMedicationsOnce(DEP) }
+        confirmVerified(dao)
+    }
+
+    @Test
+    fun `own remote data merges with local, local wins a shared medication entry id`() = runTest {
+        seedOwnRecords()
+        val vm = loaded()
+        vm.setOwnRemoteData(
+            marks = listOf(SymptomMark(id = 9, date = D2), SymptomMark(id = 10, date = D5), SymptomMark(id = 11, date = OUT_AFTER)),
+            medicationEntries = listOf(
+                MedicationEntry(id = 1, medicationId = 1, startDate = D1, endDate = D7, createdAt = 0),
+                MedicationEntry(id = 2, medicationId = 2, startDate = D4, createdAt = 0),
+                MedicationEntry(id = 3, medicationId = 2, startDate = OUT_AFTER, createdAt = 0)
+            ),
+            medicationRecords = listOf(
+                MedicationRecord(id = 1, name = "Testravim", createdAt = 0),
+                MedicationRecord(id = 2, name = "Teineravim", createdAt = 0)
+            ),
+            allergensByDate = mapOf(D5 to listOf(AllergenEvent("Kask", 2))),
+            symptomIdsByDate = mapOf(D3 to listOf(1L, 3L)),
+            diarySymptomsByDate = mapOf(D5 to listOf(DiarySymptom(99, 1, 2)), OUT_AFTER to listOf(DiarySymptom(98, 1, 5)))
+        )
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(setOf(D2, D5), state.symptomMarkedDates)
+        assertEquals(mapOf(D3 to 4, D5 to 2), state.symptomSeverityByDate)
+        assertEquals(listOf(1L, 2L, 3L), state.symptomIdsByDate.getValue(D3))
+        assertEquals(listOf(AllergenEvent("Kask", 2)), state.healthEventsByDate.getValue(D5).allergens)
+        assertEquals(
+            listOf(Triple("Teineravim", D4, null), Triple("Testravim", D1, D5)),
+            state.medicationPeriods.map { Triple(it.medicationName, it.startDate, it.endDate) }
+        )
+    }
+
+    @Test
+    fun `a remote medication record sharing a local name is dropped with its period (known defect)`() = runTest {
+        seedOwnRecords()
+        val vm = loaded()
+        vm.setOwnRemoteData(
+            marks = emptyList(),
+            medicationEntries = listOf(MedicationEntry(id = 4, medicationId = 3, startDate = D2, endDate = D3, createdAt = 0)),
+            medicationRecords = listOf(MedicationRecord(id = 3, name = "Testravim", createdAt = 0))
+        )
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("Testravim" to D1),
+            vm.uiState.value.medicationPeriods.map { it.medicationName to it.startDate }
+        )
+    }
+
+    @Test
+    fun `switching station fetches that station's pollen and leaves the records unchanged`() = runTest {
+        seedOwnRecords()
+        val vm = loaded()
+        val before = vm.uiState.value
+        assertTrue(before.measurements.all { it.station == OieStation.TALLINN.id })
+
+        vm.setStation(OieStation.TARTU)
+        advanceUntilIdle()
+
+        val after = vm.uiState.value
+        assertEquals(OieStation.TARTU, oieRepo.requestedStations.last())
+        assertEquals(OieStation.TARTU, after.selectedStation)
+        assertEquals(expectedMeasurementCount, after.measurements.size)
+        assertTrue(after.measurements.all { it.station == OieStation.TARTU.id })
+        assertEquals(before.recordFields(), after.recordFields())
+    }
+
+    @Test
+    fun `monitored symptoms without -1 exclude quick marks and local allergens from the chart data`() = runTest {
+        seedOwnRecords()
+        val vm = loaded()
+        vm.setOwnRemoteData(listOf(SymptomMark(id = 10, date = D5)), emptyList(), emptyList())
+        advanceUntilIdle()
+        clearMocks(dao, answers = false)
+
+        vm.updateMonitoredSymptomIds(setOf(1L))
+        advanceUntilIdle()
+        val gated = vm.uiState.value
+        assertTrue(gated.symptomMarkedDates.isEmpty())
+        assertEquals(mapOf(D3 to HealthEvent(D3, symptomSeverity = 4, symptomIds = listOf(1L))), gated.healthEventsByDate)
+        assertEquals(mapOf(D3 to 4), gated.symptomSeverityByDate)
+        assertEquals(mapOf(D3 to listOf(1L)), gated.symptomIdsByDate)
+        coVerify(exactly = 0) { dao.getMarkedDatesInRange(any(), any(), any()) }
+        coVerify(exactly = 0) { dao.getAllergensInRange(any(), any(), any()) }
+
+        vm.updateMonitoredSymptomIds(setOf(1L, -1L))
+        advanceUntilIdle()
+        val restored = vm.uiState.value
+        assertEquals(setOf(D2, D5), restored.symptomMarkedDates)
+        assertEquals(
+            mapOf(
+                D2 to HealthEvent(D2, hasQuickMark = true),
+                D3 to HealthEvent(D3, symptomSeverity = 4, symptomIds = listOf(1L), allergens = listOf(AllergenEvent("Kask", 3))),
+                D5 to HealthEvent(D5, hasQuickMark = true)
+            ),
+            restored.healthEventsByDate
+        )
+    }
+
+    @Test
+    fun `the quick-mark gate drops local allergens but keeps own-remote ones (known defect)`() = runTest {
+        seedOwnRecords()
+        val vm = loaded()
+        vm.setOwnRemoteData(emptyList(), emptyList(), emptyList(), allergensByDate = mapOf(D5 to listOf(AllergenEvent("Lepp", 2))))
+        vm.updateMonitoredSymptomIds(setOf(1L))
+        advanceUntilIdle()
+
+        val events = vm.uiState.value.healthEventsByDate
+        assertTrue(events.getValue(D3).allergens.isEmpty())
+        assertEquals(listOf(AllergenEvent("Lepp", 2)), events.getValue(D5).allergens)
+    }
+
+    @Test
+    fun `own-remote symptom ids are not filtered by the monitored set (known defect)`() = runTest {
+        seedOwnRecords()
+        val vm = loaded()
+        vm.setOwnRemoteData(emptyList(), emptyList(), emptyList(), symptomIdsByDate = mapOf(D3 to listOf(1L, 3L)))
+        vm.updateMonitoredSymptomIds(setOf(1L))
+        advanceUntilIdle()
+
+        assertEquals(listOf(1L, 3L), vm.uiState.value.symptomIdsByDate.getValue(D3))
+    }
+
+    @Test
+    fun `self export is one block, a shared-id quick mark appears once as the Room copy and locations come from each record`() = runTest {
+        with(records) {
+            symptomMarks += SymptomMark(id = 1, date = D2, stationId = TARTU)
+            entries += DiaryEntry(id = 1, date = D3, createdAt = 1, stationId = KURESSAARE)
+            diarySymptoms += DiarySymptom(diaryEntryId = 1, symptomId = 1, severity = 4)
+            quickMarks += QuickMark(id = 10, date = D4, icon = "🤧", createdAt = 1, stationId = TARTU)
+            medicationRecords += MedicationRecord(id = 1, name = "Testravim", createdAt = 0)
+            medicationEntries += MedicationEntry(id = 1, medicationId = 1, startDate = D1, endDate = D2, createdAt = 0)
+            takenLogs += MedicationTakenLog(id = 1, medicationEntryId = 1, date = D2, takenAt = 0)
+            quickMarks += QuickMark(id = 50, date = D6, icon = "🤧", createdAt = 1, targetUid = DEP)
+            medicationRecords += MedicationRecord(id = 5, name = "Sõltlaseravim", targetUid = DEP, createdAt = 0)
+            medicationEntries += MedicationEntry(id = 5, medicationId = 5, startDate = D1, targetUid = DEP, createdAt = 0)
+            takenLogs += MedicationTakenLog(id = 5, medicationEntryId = 5, date = D3, takenAt = 0)
+        }
+        val sync = syncViewModel(
+            remoteOwnQuickMarks = listOf(
+                QuickMark(id = 10, date = D4, icon = "😷", createdAt = 1, stationId = PARNU),
+                QuickMark(id = 11, date = D5, timeSlot = TimeSlot.HOURLY, hour = 14, icon = "😴", createdAt = 2, stationId = PARNU),
+                QuickMark(id = 12, date = OUT_AFTER, icon = "🤧", createdAt = 3)
+            )
+        )
+        val vm = loaded()
+
+        val event = export(vm, setOf("self"), sync, CsvExportAction.SAVE)
+        assertTrue(event is CsvExportEvent.Save)
+        assertEquals("oie-export-ann-$START-$END.csv", event.payload.fileName)
+        val csv = Csv.parse(event.payload.csv)
+        assertEquals(listOf(ANN), csv.people())
+        assertEquals(7, csv.rows.size)
+        assertEquals("🤧 Full day", csv.cell(D4, "$ANN - Quick marks"))
+        assertEquals("😴 14:00", csv.cell(D5, "$ANN - Quick marks"))
+        assertEquals("", csv.cell(D6, "$ANN - Quick marks"))
+        assertEquals("Yes", csv.cell(D2, "$ANN - Marked day"))
+        assertEquals("🤒 Testsümptom", csv.cell(D3, "$ANN - Symptoms"))
+        assertEquals("Testravim", csv.cell(D2, "$ANN - Medication taken"))
+        assertEquals("", csv.cell(D3, "$ANN - Medication taken"))
+        assertEquals("", csv.cell(D1, "$ANN - Location"))
+        assertEquals("Tartu", csv.cell(D2, "$ANN - Location"))
+        assertEquals("Kuressaare", csv.cell(D3, "$ANN - Location"))
+        assertEquals("Tartu", csv.cell(D4, "$ANN - Location"))
+        assertEquals("Pärnu", csv.cell(D5, "$ANN - Location"))
+        assertEquals("", csv.cell(D6, "$ANN - Location"))
+    }
+
+    @Test
+    fun `self export repeats a medication entry and taken log shared by Room and remote (known defect)`() = runTest {
+        with(records) {
+            medicationRecords += MedicationRecord(id = 1, name = "Testravim", createdAt = 0)
+            medicationEntries += MedicationEntry(id = 1, medicationId = 1, startDate = D1, endDate = D3, createdAt = 0)
+            takenLogs += MedicationTakenLog(id = 1, medicationEntryId = 1, date = D2, takenAt = 0)
+        }
+        val sync = syncViewModel(
+            remoteOwnMedicationEntries = records.medicationEntries.toList(),
+            remoteOwnMedicationRecords = records.medicationRecords.toList(),
+            remoteOwnMedicationTakenLogs = records.takenLogs.toList()
+        )
+        val vm = loaded()
+
+        val csv = Csv.parse(export(vm, setOf("self"), sync).payload.csv)
+        val period = "Testravim $D1-$D3 Active"
+        assertEquals("$period; $period", csv.cell(D2, "$ANN - Medication periods"))
+        assertEquals("Testravim; Testravim", csv.cell(D2, "$ANN - Medication taken"))
+    }
+
+    @Test
+    fun `self export keeps only the last remote diary entry of a day (known defect)`() = runTest {
+        val sync = syncViewModel(
+            remoteOwnDiaryDetails = listOf(
+                DiaryEntryWithDetails(
+                    DiaryEntry(id = 1, date = D3, createdAt = 1),
+                    listOf(DiarySymptom(1, 1, 3)),
+                    listOf(AllergenEntry(id = 1, diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER, severity = 3))
+                ),
+                DiaryEntryWithDetails(
+                    DiaryEntry(id = 2, date = D3, createdAt = 2),
+                    emptyList(),
+                    listOf(AllergenEntry(id = 2, diaryEntryId = 2, name = "Lepp", category = AllergenCategory.OTHER, severity = 2))
+                )
+            )
+        )
+        val vm = loaded()
+
+        val csv = Csv.parse(export(vm, setOf("self"), sync).payload.csv)
+        assertEquals("", csv.cell(D3, "$ANN - Symptoms"))
+        assertEquals("Lepp (2/5)", csv.cell(D3, "$ANN - Allergens"))
+    }
+
+    @Test
+    fun `child export is named after the child and reads only that child's flows`() = runTest {
+        with(records) {
+            symptomMarks += SymptomMark(id = 1, date = D6)
+            quickMarks += QuickMark(id = 1, date = D6, icon = "🤧", createdAt = 1)
+        }
+        val sync = childSync()
+        val vm = loaded()
+
+        val event = export(vm, setOf("child:kid"), sync, CsvExportAction.SHARE)
+        assertTrue(event is CsvExportEvent.Share)
+        val csv = Csv.parse(event.payload.csv)
+        assertEquals(listOf("Kid"), csv.people())
+        assertEquals("Yes", csv.cell(D2, "Kid - Marked day"))
+        assertEquals("No", csv.cell(D3, "Kid - Marked day"))
+        assertEquals("No", csv.cell(D6, "Kid - Marked day"))
+        assertEquals("🤒 Testsümptom", csv.cell(D3, "Kid - Symptoms"))
+        assertEquals("Lepp (2/5)", csv.cell(D3, "Kid - Allergens"))
+        assertEquals("🤧 Morning", csv.cell(D4, "Kid - Quick marks"))
+        assertEquals("", csv.cell(D6, "Kid - Quick marks"))
+        assertEquals("Lapseravim $D1-$D3 Active", csv.cell(D2, "Kid - Medication periods"))
+        assertEquals("", csv.cell(D4, "Kid - Medication periods"))
+        assertEquals("Lapseravim", csv.cell(D2, "Kid - Medication taken"))
+        for (date in listOf(D1, D3, D4, D5, D6, D7)) assertEquals("", csv.cell(date, "Kid - Medication taken"))
+        assertEquals("Jõhvi", csv.cell(D2, "Kid - Location"))
+        assertEquals("Tartu", csv.cell(D3, "Kid - Location"))
+        assertEquals("Pärnu", csv.cell(D4, "Kid - Location"))
+        assertEquals("", csv.cell(D6, "Kid - Location"))
+    }
+
+    @Test
+    fun `child export keeps only the last diary entry of a day (known defect)`() = runTest {
+        val sync = syncViewModel(
+            names = mapOf("kid" to "Kid"),
+            childrenDiaryDetails = mapOf("kid" to listOf(
+                DiaryEntryWithDetails(
+                    DiaryEntry(id = 1, date = D3, createdAt = 1),
+                    listOf(DiarySymptom(1, 1, 3)),
+                    listOf(AllergenEntry(id = 1, diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER, severity = 3))
+                ),
+                DiaryEntryWithDetails(
+                    DiaryEntry(id = 2, date = D3, createdAt = 2),
+                    emptyList(),
+                    listOf(AllergenEntry(id = 2, diaryEntryId = 2, name = "Lepp", category = AllergenCategory.OTHER, severity = 2))
+                )
+            ))
+        )
+        val vm = loaded()
+
+        val csv = Csv.parse(export(vm, setOf("child:kid"), sync).payload.csv)
+        assertEquals("", csv.cell(D3, "Kid - Symptoms"))
+        assertEquals("Lepp (2/5)", csv.cell(D3, "Kid - Allergens"))
+    }
+
+    @Test
+    fun `child export drops the child's custom symptoms (known defect)`() = runTest {
+        val custom = SymptomRecord(id = 77, nameEt = "Omasümptom", icon = "🧪", isCustom = true)
+        val sync = syncViewModel(
+            names = mapOf("kid" to "Kid"),
+            childrenDiaryDetails = mapOf("kid" to listOf(
+                DiaryEntryWithDetails(DiaryEntry(id = 1, date = D3, createdAt = 1), listOf(DiarySymptom(1, 77, 3)), emptyList(), listOf(custom))
+            ))
+        )
+        val vm = loaded()
+
+        val csv = Csv.parse(export(vm, setOf("child:kid"), sync).payload.csv)
+        assertEquals("", csv.cell(D3, "Kid - Symptoms"))
+    }
+
+    @Test
+    fun `dependent export de-duplicates Room and remote rows by id, the Room copy wins, and takes locations from both`() = runTest {
+        with(records) {
+            symptomMarks += SymptomMark(id = 5, date = D2, targetUid = DEP, stationId = TARTU)
+            entries += DiaryEntry(id = 7, date = D3, createdAt = 1, targetUid = DEP, stationId = KURESSAARE)
+            diarySymptoms += DiarySymptom(diaryEntryId = 7, symptomId = 1, severity = 4)
+            allergens += AllergenEntry(id = 1, diaryEntryId = 7, name = "Kask", category = AllergenCategory.OTHER, severity = 3)
+            quickMarks += QuickMark(id = 20, date = D5, icon = "🤧", createdAt = 1, targetUid = DEP, stationId = TARTU)
+            quickMarks += QuickMark(id = 30, date = D7, icon = "🤧", createdAt = 1)
+        }
+        val sync = syncViewModel(
+            names = mapOf(DEP to "Dep"),
+            dependentSymptomMarks = mapOf(DEP to listOf(
+                SymptomMark(id = 5, date = D2, targetUid = DEP, stationId = PARNU),
+                SymptomMark(id = 6, date = D4, targetUid = DEP, stationId = PARNU)
+            )),
+            dependentDiaryDetails = mapOf(DEP to listOf(
+                DiaryEntryWithDetails(
+                    DiaryEntry(id = 7, date = D3, createdAt = 1, targetUid = DEP, stationId = JOHVI),
+                    listOf(DiarySymptom(7, 1, 4)),
+                    listOf(AllergenEntry(id = 1, diaryEntryId = 7, name = "Kask", category = AllergenCategory.OTHER, severity = 5))
+                ),
+                DiaryEntryWithDetails(DiaryEntry(id = 8, date = D6, createdAt = 2, targetUid = DEP, stationId = JOHVI), emptyList(), emptyList())
+            )),
+            dependentQuickMarks = mapOf(DEP to listOf(
+                QuickMark(id = 20, date = D5, icon = "😷", createdAt = 1, targetUid = DEP, stationId = PARNU),
+                QuickMark(id = 21, date = D5, timeSlot = TimeSlot.HOURLY, hour = 14, icon = "😴", createdAt = 2, targetUid = DEP, stationId = OieStation.TALLINN.id)
+            ))
+        )
+        val vm = loaded()
+
+        val csv = Csv.parse(export(vm, setOf("dependent:$DEP"), sync).payload.csv)
+        assertEquals(listOf("Dep"), csv.people())
+        assertEquals("🤧 Full day; 😴 14:00", csv.cell(D5, "Dep - Quick marks"))
+        assertEquals("", csv.cell(D7, "Dep - Quick marks"))
+        assertEquals("🤒 Testsümptom", csv.cell(D3, "Dep - Symptoms"))
+        assertEquals("Kask (3/5)", csv.cell(D3, "Dep - Allergens"))
+        assertEquals("Yes", csv.cell(D2, "Dep - Marked day"))
+        assertEquals("Yes", csv.cell(D4, "Dep - Marked day"))
+        assertEquals("Tartu", csv.cell(D2, "Dep - Location"))
+        assertEquals("Kuressaare", csv.cell(D3, "Dep - Location"))
+        assertEquals("Pärnu", csv.cell(D4, "Dep - Location"))
+        assertEquals("Tallinn; Tartu", csv.cell(D5, "Dep - Location"))
+        assertEquals("Jõhvi", csv.cell(D6, "Dep - Location"))
+        assertEquals("", csv.cell(D7, "Dep - Location"))
+    }
+
+    @Test
+    fun `dependent export ignores Room medications (known defect)`() = runTest {
+        with(records) {
+            medicationRecords += MedicationRecord(id = 5, name = "Sõltlaseravim", targetUid = DEP, createdAt = 0)
+            medicationEntries += MedicationEntry(id = 5, medicationId = 5, startDate = D2, endDate = D4, targetUid = DEP, createdAt = 0)
+            takenLogs += MedicationTakenLog(id = 5, medicationEntryId = 5, date = D3, takenAt = 0)
+        }
+        val vm = loaded()
+
+        val csv = Csv.parse(export(vm, setOf("dependent:$DEP"), syncViewModel(names = mapOf(DEP to "Dep"))).payload.csv)
+        assertEquals("", csv.cell(D3, "Dep - Medication periods"))
+        assertEquals("", csv.cell(D3, "Dep - Medication taken"))
+    }
+
+    @Test
+    fun `multi-person export writes one block per selected key in selection order`() = runTest {
+        val vm = loaded()
+        val event = export(vm, linkedSetOf("self", "child:kid"), childSync())
+
+        val csv = Csv.parse(event.payload.csv)
+        assertEquals(listOf(ANN, "Kid"), csv.people())
+        assertEquals(3 + INDICATORS.size + 2 * 8, csv.header.size)
+        assertEquals("oie-export-2-people-$START-$END.csv", event.payload.fileName)
+        assertEquals("🤧 Morning", csv.cell(D4, "Kid - Quick marks"))
+        assertEquals("", csv.cell(D4, "$ANN - Quick marks"))
+
+        val reversed = Csv.parse(export(vm, linkedSetOf("child:kid", "self"), childSync()).payload.csv)
+        assertEquals(listOf("Kid", ANN), reversed.people())
+        assertEquals("🤧 Morning", reversed.cell(D4, "Kid - Quick marks"))
+    }
+
+    @Test
+    fun `an unknown key exports an empty block titled with the key`() = runTest {
+        val vm = loaded()
+        val event = export(vm, setOf("nobody"), syncViewModel())
+
+        val csv = Csv.parse(event.payload.csv)
+        assertEquals(listOf("nobody"), csv.people())
+        assertEquals("oie-export-nobody-$START-$END.csv", event.payload.fileName)
+        for (date in listOf(D1, D2, D3, D4, D5, D6, D7)) {
+            assertEquals("No", csv.cell(date, "nobody - Symptom"))
+            assertEquals("No", csv.cell(date, "nobody - Marked day"))
+            assertEquals("", csv.cell(date, "nobody - Quick marks"))
+            assertEquals("", csv.cell(date, "nobody - Location"))
+        }
+    }
+
+    private suspend fun TestScope.export(
+        vm: AnalysisDataViewModel,
+        keys: Set<String>,
+        sync: SyncViewModel,
+        action: CsvExportAction = CsvExportAction.SAVE
+    ): CsvExportEvent {
+        val event = async { vm.csvExportEvent.first() }
+        runCurrent()
+        vm.exportCsv(action, AppLanguage.EN, keys, sync)
+        advanceUntilIdle()
+        return withTimeout(5_000) { event.await() }
+    }
+
+    private fun childSync() = syncViewModel(
+        names = mapOf("kid" to "Kid"),
+        childrenSymptomMarks = mapOf(
+            "kid" to listOf(SymptomMark(id = 1, date = D2, stationId = JOHVI), SymptomMark(id = 2, date = OUT_AFTER)),
+            "other" to listOf(SymptomMark(id = 3, date = D3))
+        ),
+        childrenDiaryDetails = mapOf("kid" to listOf(
+            DiaryEntryWithDetails(
+                DiaryEntry(id = 50, date = D3, createdAt = 1, stationId = TARTU),
+                listOf(DiarySymptom(50, 1, 3)),
+                listOf(AllergenEntry(id = 1, diaryEntryId = 50, name = "Lepp", category = AllergenCategory.OTHER, severity = 2))
+            )
+        )),
+        childrenQuickMarks = mapOf("kid" to listOf(
+            QuickMark(id = 30, date = D4, timeSlot = TimeSlot.MORNING, icon = "🤧", createdAt = 1, stationId = PARNU)
+        )),
+        childrenMedicationEntries = mapOf("kid" to listOf(
+            MedicationEntry(id = 40, medicationId = 41, startDate = D1, endDate = D3, createdAt = 0)
+        )),
+        childrenMedicationRecords = mapOf("kid" to listOf(MedicationRecord(id = 41, name = "Lapseravim", createdAt = 0))),
+        childrenMedicationTakenLogs = mapOf("kid" to listOf(MedicationTakenLog(id = 1, medicationEntryId = 40, date = D2, takenAt = 0)))
+    )
+
+    private fun syncViewModel(
+        names: Map<String, String> = emptyMap(),
+        remoteOwnQuickMarks: List<QuickMark> = emptyList(),
+        remoteOwnDiaryDetails: List<DiaryEntryWithDetails> = emptyList(),
+        remoteOwnMedicationEntries: List<MedicationEntry> = emptyList(),
+        remoteOwnMedicationRecords: List<MedicationRecord> = emptyList(),
+        remoteOwnMedicationTakenLogs: List<MedicationTakenLog> = emptyList(),
+        childrenSymptomMarks: Map<String, List<SymptomMark>> = emptyMap(),
+        childrenDiaryDetails: Map<String, List<DiaryEntryWithDetails>> = emptyMap(),
+        childrenQuickMarks: Map<String, List<QuickMark>> = emptyMap(),
+        childrenMedicationEntries: Map<String, List<MedicationEntry>> = emptyMap(),
+        childrenMedicationRecords: Map<String, List<MedicationRecord>> = emptyMap(),
+        childrenMedicationTakenLogs: Map<String, List<MedicationTakenLog>> = emptyMap(),
+        dependentSymptomMarks: Map<String, List<SymptomMark>> = emptyMap(),
+        dependentDiaryDetails: Map<String, List<DiaryEntryWithDetails>> = emptyMap(),
+        dependentQuickMarks: Map<String, List<QuickMark>> = emptyMap()
+    ): SyncViewModel = mockk<SyncViewModel>(relaxed = true).also { s ->
+        every { s.profile } returns MutableStateFlow(UserProfile(nickname = "Ann", avatar = "🦊"))
+        every { s.getPersonName(any()) } answers { names[firstArg<String?>()] }
+        every { s.remoteOwnSymptomMarks } returns MutableStateFlow(emptyList())
+        every { s.remoteOwnDiaryEntries } returns MutableStateFlow(emptyList())
+        every { s.remoteOwnDiaryDetails } returns MutableStateFlow(remoteOwnDiaryDetails)
+        every { s.remoteOwnMedicationEntries } returns MutableStateFlow(remoteOwnMedicationEntries)
+        every { s.remoteOwnMedicationRecords } returns MutableStateFlow(remoteOwnMedicationRecords)
+        every { s.remoteOwnMedicationTakenLogs } returns MutableStateFlow(remoteOwnMedicationTakenLogs)
+        every { s.remoteOwnQuickMarks } returns MutableStateFlow(remoteOwnQuickMarks)
+        every { s.childrenSymptomMarks } returns MutableStateFlow(childrenSymptomMarks)
+        every { s.childrenDiaryDetails } returns MutableStateFlow(childrenDiaryDetails)
+        every { s.childrenQuickMarks } returns MutableStateFlow(childrenQuickMarks)
+        every { s.childrenMedicationEntries } returns MutableStateFlow(childrenMedicationEntries)
+        every { s.childrenMedicationRecords } returns MutableStateFlow(childrenMedicationRecords)
+        every { s.childrenMedicationTakenLogs } returns MutableStateFlow(childrenMedicationTakenLogs)
+        every { s.dependentSymptomMarks } returns MutableStateFlow(dependentSymptomMarks)
+        every { s.dependentDiaryDetails } returns MutableStateFlow(dependentDiaryDetails)
+        every { s.dependentQuickMarks } returns MutableStateFlow(dependentQuickMarks)
+        every { s.dependentMedicationEntries } returns MutableStateFlow(emptyMap())
+        every { s.dependentMedicationRecords } returns MutableStateFlow(emptyMap())
+        every { s.dependentMedicationTakenLogs } returns MutableStateFlow(emptyMap())
+    }
+
+    private class Csv(val header: List<String>, val rows: List<List<String>>) {
+        init {
+            rows.forEachIndexed { i, row ->
+                require(row.size == header.size) { "row $i has ${row.size} cells, header has ${header.size}: $row" }
+            }
+        }
+
+        fun people(): List<String> = header.filter { it.endsWith(" - Symptom") }.map { it.removeSuffix(" - Symptom") }
+
+        fun cell(isoDate: String, column: String): String {
+            val index = header.indexOf(column)
+            require(index >= 0) { "no column '$column' in $header" }
+            val display = LocalDate.parse(isoDate).format(DISPLAY)
+            val row = rows.single { it[0] == display }
+            return row[index]
+        }
+
+        companion object {
+            private val DISPLAY: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
+            fun parse(text: String): Csv {
+                val records = mutableListOf<List<String>>()
+                var cells = mutableListOf<String>()
+                val cell = StringBuilder()
+                var quoted = false
+                var i = 0
+                while (i < text.length) {
+                    val c = text[i]
+                    when {
+                        quoted && c == '"' && text.getOrNull(i + 1) == '"' -> { cell.append('"'); i++ }
+                        c == '"' -> quoted = !quoted
+                        quoted -> cell.append(c)
+                        c == ',' -> { cells += cell.toString(); cell.clear() }
+                        c == '\r' && text.getOrNull(i + 1) == '\n' -> Unit
+                        c == '\n' -> {
+                            cells += cell.toString(); cell.clear()
+                            records += cells; cells = mutableListOf()
+                        }
+                        else -> cell.append(c)
+                    }
+                    i++
+                }
+                require(!quoted) { "unterminated quoted field" }
+                if (cell.isNotEmpty() || cells.isNotEmpty()) { cells += cell.toString(); records += cells }
+                return Csv(records.first(), records.drop(1))
+            }
+        }
+    }
+
+    private companion object {
+        const val START = "2026-06-01"
+        const val END = "2026-06-07"
+        const val D1 = "2026-06-01"
+        const val D2 = "2026-06-02"
+        const val D3 = "2026-06-03"
+        const val D4 = "2026-06-04"
+        const val D5 = "2026-06-05"
+        const val D6 = "2026-06-06"
+        const val D7 = "2026-06-07"
+        const val OUT_AFTER = "2026-06-20"
+        const val DEP = "dep1"
+        const val ANN = "🦊 Ann"
+        val INDICATORS = setOf(48, 49)
+        val TARTU = OieStation.TARTU.id
+        val PARNU = OieStation.PARNU.id
+        val JOHVI = OieStation.JOHVI.id
+        val KURESSAARE = OieStation.KURESSAARE.id
+    }
+}
