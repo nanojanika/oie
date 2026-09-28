@@ -40,6 +40,14 @@ abstract class DiaryDatabase : RoomDatabase() {
                 INSTANCE ?: buildDatabase(context).also { INSTANCE = it }
             }
 
+        @androidx.annotation.VisibleForTesting
+        fun resetInstanceForTests() {
+            synchronized(this) {
+                INSTANCE?.close()
+                INSTANCE = null
+            }
+        }
+
         private fun buildDatabase(context: Context): DiaryDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
