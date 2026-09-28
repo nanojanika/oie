@@ -1,9 +1,20 @@
 package ee.nano.sync
 
+import android.util.Log
 import com.google.firebase.firestore.*
+import ee.nano.testsupport.FakeFirestore
+import ee.nano.testsupport.stubAndroidLog
+import ee.nano.testsupport.unstubAndroidLog
 import io.mockk.*
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicReference
 
 class FirestoreListenerManagerTest {
 
@@ -14,6 +25,157 @@ class FirestoreListenerManagerTest {
     @Before
     fun setup() {
         manager = FirestoreListenerManager()
+        stubAndroidLog()
+    }
+
+    @After
+    fun tearDown() = unstubAndroidLog()
+
+    private class Delivery {
+        val updates = mutableListOf<List<String>>()
+        val errors = mutableListOf<Throwable>()
+        var cleared = 0
+    }
+
+    private fun listenToQuickMarks(fake: FakeFirestore, mapper: (DocumentSnapshot) -> String?): Delivery {
+        val delivery = Delivery()
+        manager.listenToCollection(
+            db = fake.db,
+            currentUid = "u1",
+            target = SyncTarget.Self,
+            collection = "quickMarks",
+            mapper = mapper,
+            onError = { delivery.errors += it },
+            onUpdate = { delivery.updates += it },
+            onClearError = { delivery.cleared++ }
+        )
+        return delivery
+    }
+
+    private fun seedQuickMarks(fake: FakeFirestore) {
+        fake.seed("marks/u1/quickMarks/a", mapOf("emoji" to "A"))
+        fake.seed("marks/u1/quickMarks/b", mapOf("emoji" to 42L))
+        fake.seed("marks/u1/quickMarks/c", mapOf("emoji" to "C"))
+    }
+
+    private val strictMapper: (DocumentSnapshot) -> String? = { doc ->
+        doc.get("emoji") as? String ?: throw IllegalArgumentException("emoji is not a String")
+    }
+
+    @Test
+    fun `a throwing mapper skips only that document and the rest still reaches onUpdate`() {
+        val fake = FakeFirestore()
+        seedQuickMarks(fake)
+        val delivery = listenToQuickMarks(fake, strictMapper)
+
+        fake.emit("marks/u1/quickMarks")
+
+        assertEquals(listOf(listOf("A", "C")), delivery.updates)
+        assertEquals(1, delivery.cleared)
+        assertTrue(delivery.errors.isEmpty())
+        verify(exactly = 1) { Log.w("FirestoreListenerManager", match<String> { "self:quickMarks" in it && "document b" in it }, any<IllegalArgumentException>()) }
+    }
+
+    @Test
+    fun `a mapper returning null skips the document without logging`() {
+        val fake = FakeFirestore()
+        seedQuickMarks(fake)
+        val delivery = listenToQuickMarks(fake) { doc -> doc.get("emoji") as? String }
+
+        fake.emit("marks/u1/quickMarks")
+
+        assertEquals(listOf(listOf("A", "C")), delivery.updates)
+        verify(exactly = 0) { Log.w(any(), any<String>()) }
+        verify(exactly = 0) { Log.w(any(), any<String>(), any()) }
+        assertEquals(1, delivery.cleared)
+    }
+
+    @Test
+    fun `when every document is malformed onUpdate receives an empty list`() {
+        val fake = FakeFirestore()
+        seedQuickMarks(fake)
+        val delivery = listenToQuickMarks(fake) { throw IllegalStateException("broken") }
+
+        fake.emit("marks/u1/quickMarks")
+
+        assertEquals(listOf(emptyList<String>()), delivery.updates)
+        assertEquals(1, delivery.cleared)
+        verify(exactly = 3) { Log.w("FirestoreListenerManager", any<String>(), any()) }
+    }
+
+    @Test
+    fun `a listen error still reaches onError and not onUpdate`() {
+        val fake = FakeFirestore()
+        seedQuickMarks(fake)
+        val delivery = listenToQuickMarks(fake, strictMapper)
+
+        fake.emitError("marks/u1/quickMarks")
+
+        assertEquals(1, delivery.errors.size)
+        assertTrue(delivery.updates.isEmpty())
+        assertEquals(0, delivery.cleared)
+    }
+
+    @Test
+    fun `double registration of role change and account deletion listeners adds one listener each`() {
+        val fake = FakeFirestore()
+
+        repeat(2) {
+            manager.listenToRoleChangeRequest(fake.db, "child1") { _, _ -> }
+            manager.listenToAccountDeletionRequest(fake.db, "child1") { _, _ -> }
+        }
+
+        assertEquals(
+            listOf("roleChangeRequests/child1", "accountDeletionRequests/child1"),
+            fake.activeListenerPaths
+        )
+
+        manager.removeRoleChangeRequestListener("child1")
+        manager.removeAccountDeletionListener("child1")
+        assertTrue(fake.activeListenerPaths.isEmpty())
+
+        manager.listenToRoleChangeRequest(fake.db, "child1") { _, _ -> }
+        manager.listenToAccountDeletionRequest(fake.db, "child1") { _, _ -> }
+        assertEquals(
+            listOf("roleChangeRequests/child1", "accountDeletionRequests/child1"),
+            fake.activeListenerPaths
+        )
+    }
+
+    @Test
+    fun `a registration racing an in-flight one for the same child does not add a second listener`() {
+        assertRacingRegistrationAddsOneListener("roleChangeRequests") { manager.listenToRoleChangeRequest(db, "child1") { _, _ -> } }
+        assertRacingRegistrationAddsOneListener("accountDeletionRequests") { manager.listenToAccountDeletionRequest(db, "child1") { _, _ -> } }
+    }
+
+    private fun assertRacingRegistrationAddsOneListener(collection: String, listen: () -> Unit) {
+        val requests = mockk<CollectionReference>(relaxed = true)
+        val requestDoc = mockk<DocumentReference>(relaxed = true)
+        val racer = AtomicReference<Thread?>(null)
+        val racerFailure = AtomicReference<Throwable?>(null)
+        every { db.collection(collection) } returns requests
+        every { requests.document("child1") } returns requestDoc
+        every { requestDoc.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) } answers {
+            if (racer.get() == null) {
+                val t = Thread { try { listen() } catch (e: Throwable) { racerFailure.set(e) } }
+                racer.set(t)
+                t.start()
+                val deadline = System.currentTimeMillis() + 5_000
+                while (t.state != Thread.State.BLOCKED && t.state != Thread.State.TERMINATED &&
+                    System.currentTimeMillis() < deadline
+                ) Thread.sleep(1)
+            }
+            registration
+        }
+
+        listen()
+        val t = racer.get()
+        assertNotNull("the first registration never reached addSnapshotListener", t)
+        t!!.join(5_000)
+
+        assertFalse("racer thread still running", t.isAlive)
+        assertNull(racerFailure.get())
+        verify(exactly = 1) { requestDoc.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) }
     }
 
     @Test
