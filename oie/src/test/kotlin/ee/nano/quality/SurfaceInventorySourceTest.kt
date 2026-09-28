@@ -34,7 +34,7 @@ class SurfaceInventorySourceTest {
             Triple("dialog month year", "src/main/kotlin/ee/nano/ui/common/DatePickerUtils.kt", "fun MonthYearPickerDialog("),
             Triple("dialog catalog medication", "src/main/kotlin/ee/nano/ui/diary/CatalogTabContent.kt", "fun MedicationCatalogEditDialog("),
             Triple("dialog catalog symptom", "src/main/kotlin/ee/nano/ui/diary/CatalogTabContent.kt", "fun SymptomCatalogEditDialog("),
-            Triple("dialog system message", "src/main/kotlin/ee/nano/ui/navigation/AppShell.kt", "systemMessages.firstOrNull()"),
+            Triple("dialog system message", "src/main/kotlin/ee/nano/ui/navigation/AppShell.kt", "systemMessages.firstOrNull { it.type in ee.nano.sync.DIALOG_MESSAGE_TYPES }"),
             Triple("menu language", "src/main/kotlin/ee/nano/ui/common/LanguageSwitcher.kt", "fun LanguageSwitcher("),
             Triple("menu person", "src/main/kotlin/ee/nano/ui/common/SharedContextExpandedControls.kt", "fun SharedContextExpandedControls("),
             Triple("menu indicator", "src/main/kotlin/ee/nano/ui/analysis/AnalysisDataScreen.kt", "fun IndicatorSelector(")

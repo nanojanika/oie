@@ -19,5 +19,7 @@ internal val NotificationStrings = mapOf(
     "notif.child_deletion_title" to mapOf(AppLanguage.ET to "Lapse konto kustutamine", AppLanguage.EN to "Child account deletion"),
     "notif.child_deletion_body"  to mapOf(AppLanguage.ET to "Lapse {name} konto kustutamine on kinnitatud.", AppLanguage.EN to "Child {name}'s account deletion has been approved."),
     "notif.removal_title" to mapOf(AppLanguage.ET to "Seos eemaldatud", AppLanguage.EN to "Link removed"),
-    "notif.removal_body"  to mapOf(AppLanguage.ET to "Vanem eemaldas seose sinu kontoga.", AppLanguage.EN to "Parent removed the link to your account.")
+    "notif.removal_body"  to mapOf(AppLanguage.ET to "Vanem eemaldas seose sinu kontoga.", AppLanguage.EN to "Parent removed the link to your account."),
+    "notif.role_denied_title" to mapOf(AppLanguage.ET to "Rolli taotlus tagasi lükatud", AppLanguage.EN to "Role request denied"),
+    "notif.role_denied_body"  to mapOf(AppLanguage.ET to "Vanem lükkas sinu taotluse vanemaks saada tagasi.", AppLanguage.EN to "A parent denied your request to become a parent.")
 )

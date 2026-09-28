@@ -60,6 +60,8 @@ class SyncViewModel(
 
     val hasLinkedParents: StateFlow<Boolean> = syncService.hasLinkedParents
 
+    val linkedParentsLoaded: StateFlow<Boolean> get() = syncService.linkedParentsLoaded
+
     val linkedParentsList: StateFlow<List<LinkedParent>> = syncService.linkedParentsList
 
     val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = syncService.remoteOwnSymptomMarks

@@ -25,5 +25,6 @@ data class AccountDeletionRequest(
 data class SystemMessage(
     val id: String,
     val type: String,
-    val payload: Map<String, Any> = emptyMap()
+    val payload: Map<String, Any> = emptyMap(),
+    val timestamp: Long? = null
 )

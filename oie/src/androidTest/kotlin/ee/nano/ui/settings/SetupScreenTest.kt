@@ -60,7 +60,8 @@ class SetupScreenTest {
                         existingProfile = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD),
                         onCancel = {},
                         roleChangePending = false,
-                        onRequestRoleChange = {}
+                        onRequestRoleChange = {},
+                        hasLinkedParents = true
                     ) {}
                 }
             }
@@ -71,10 +72,19 @@ class SetupScreenTest {
     }
 
     @Test
+    fun withoutALinkedParentTheRoleChangeIsDisabledAndSaysWhy() {
+        val lang = AppLanguage.EN
+        setScreen(lang, UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD), hasLinkedParents = false)
+
+        composeRule.onNodeWithText(s("settings.role.change_btn", lang)).performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText(s("settings.role.needs_parent", lang)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun confirmingTheRoleChangeDialogSendsOneRequest() {
         val lang = AppLanguage.ET
         var requests = 0
-        setScreen(lang, UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD), onRequestRoleChange = { requests++ })
+        setScreen(lang, UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD), onRequestRoleChange = { requests++ }, hasLinkedParents = true)
 
         composeRule.onNodeWithText(s("settings.role.change_btn", lang)).performScrollTo().performClick()
         composeRule.onNodeWithText(s("settings.role.change_title", lang)).assertIsDisplayed()

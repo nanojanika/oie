@@ -151,6 +151,15 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
     fun getLinkedChildUids(): Set<String> =
         prefs.getStringSet(KEY_LINKED_CHILDREN, emptySet()) ?: emptySet()
 
+    fun getShownMessageIds(uid: String): Set<String> =
+        prefs.getStringSet(shownMessageIdsKey(uid), emptySet())?.toSet() ?: emptySet()
+
+    fun setShownMessageIds(uid: String, ids: Set<String>) {
+        prefs.edit().putStringSet(shownMessageIdsKey(uid), ids.toSet()).apply()
+    }
+
+    private fun shownMessageIdsKey(uid: String) = "${KEY_SHOWN_MESSAGE_IDS}_$uid"
+
     private fun restoreFromBackup() {
         prefs.edit().also { ed ->
             ed.putString(KEY_NICKNAME,    prefs.getString(KEY_BACKUP_NICKNAME, "") ?: "")
@@ -224,6 +233,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         const val KEY_ROLE                    = "role"
         const val KEY_FIREBASE_UID            = "firebase_uid"
         const val KEY_PAIRING_CODE            = "pairing_code"
+        const val KEY_SHOWN_MESSAGE_IDS       = "shown_message_ids"
         const val KEY_LINKED_CHILDREN         = "linked_children"
         const val KEY_DEFAULT_TAB             = "default_tab"
         const val KEY_SELECTED_STATION        = "selected_station"

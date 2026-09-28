@@ -186,6 +186,7 @@ class RelationSyncManagerTest {
     @Test
     fun `approving a role change promotes the child and unlinks every parent in one batch`() = runManagerTest {
         fake.seed("users/$KID/profile/data", mapOf("role" to UserProfile.ROLE_CHILD))
+        fake.seed("roleChangeRequests/$KID", mapOf("nickname" to "Mari"))
         fake.seed("users/$KID/linkedParents/$PARENT")
         fake.seed("users/$KID/linkedParents/$OTHER_PARENT")
 
@@ -199,10 +200,38 @@ class RelationSyncManagerTest {
                 Write(Op.DELETE, "users/$PARENT/linkedChildren/$KID", batched = true),
                 Write(Op.DELETE, "users/$KID/linkedParents/$PARENT", batched = true),
                 Write(Op.DELETE, "users/$KID/linkedParents/$OTHER_PARENT", batched = true),
-                Write(Op.DELETE, "users/$OTHER_PARENT/linkedChildren/$KID", batched = true)
+                Write(Op.DELETE, "users/$OTHER_PARENT/linkedChildren/$KID", batched = true),
+                Write(Op.DELETE, "users/$PARENT/messages/role_request_$KID", batched = true),
+                Write(Op.DELETE, "users/$OTHER_PARENT/messages/role_request_$KID", batched = true)
             ),
             fake.writes
         )
+    }
+
+    @Test
+    fun `a request that is already decided is neither approved nor denied again`() = runManagerTest {
+        seedChildWithParents()
+
+        manager.approveRoleChange(db, PARENT, KID)
+        manager.denyRoleChange(db, PARENT, KID)
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
+        verify(exactly = 1) { Log.w("RelationSyncManager", "Approve role change skipped: request already decided") }
+        verify(exactly = 1) { Log.w("RelationSyncManager", "Deny role change skipped: request already decided") }
+    }
+
+    @Test
+    fun `without a signed-in user nothing is requested, approved or denied`() = runManagerTest {
+        seedChildWithParents()
+        fake.seed("roleChangeRequests/$KID", mapOf("nickname" to "Mari"))
+
+        manager.requestRoleChange(db, "")
+        manager.approveRoleChange(db, "", KID)
+        manager.denyRoleChange(db, "", KID)
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
     }
 
     @Test
@@ -221,11 +250,192 @@ class RelationSyncManagerTest {
     }
 
     @Test
-    fun `denying a role change deletes only the request`() = runManagerTest {
-        manager.denyRoleChange(db, KID)
+    fun `denying a role change deletes the request, tells the child and withdraws every parent's message in one batch`() = runManagerTest {
+        seedChildWithParents()
+        fake.seed("roleChangeRequests/$KID", mapOf("nickname" to "Mari"))
+        fake.seed("users/$PARENT/messages/role_request_$KID", roleRequestMessage())
+        fake.seed("users/$OTHER_PARENT/messages/role_request_$KID", roleRequestMessage())
+
+        manager.denyRoleChange(db, PARENT, KID)
+        advanceUntilIdle()
+
+        assertBatch(
+            listOf(
+                Write(Op.DELETE, "roleChangeRequests/$KID", batched = true),
+                Write(Op.SET, "users/$KID/messages/$AUTO_ID", mapOf("type" to "role_denied", "timestamp" to serverTimestamp), batched = true),
+                Write(Op.DELETE, "users/$PARENT/messages/role_request_$KID", batched = true),
+                Write(Op.DELETE, "users/$OTHER_PARENT/messages/role_request_$KID", batched = true)
+            ),
+            fake.writes
+        )
+        assertNull(fake.data("users/$OTHER_PARENT/messages/role_request_$KID"))
+    }
+
+    @Test
+    fun `a failed denial writes nothing, so the request and the child's state stay`() = runManagerTest {
+        seedChildWithParents()
+        fake.seed("roleChangeRequests/$KID", mapOf("nickname" to "Mari"))
+        fake.fail("users/$KID/messages/*", FakeFirestore.permissionDenied())
+
+        manager.denyRoleChange(db, PARENT, KID)
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
+        verify(exactly = 1) { Log.w("RelationSyncManager", match<String> { it.startsWith("Deny role change failed") }) }
+    }
+
+    @Test
+    fun `a denial whose co-parents cannot be read still denies and withdraws the own message`() = runManagerTest {
+        seedChildWithParents()
+        fake.seed("roleChangeRequests/$KID", mapOf("nickname" to "Mari"))
+        fake.fail("users/$KID/linkedParents")
+
+        manager.denyRoleChange(db, PARENT, KID)
+        advanceUntilIdle()
+
+        assertBatch(
+            listOf(
+                Write(Op.DELETE, "roleChangeRequests/$KID", batched = true),
+                Write(Op.SET, "users/$KID/messages/$AUTO_ID", mapOf("type" to "role_denied", "timestamp" to serverTimestamp), batched = true),
+                Write(Op.DELETE, "users/$PARENT/messages/role_request_$KID", batched = true)
+            ),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `a request files the document, then clears and rewrites each parent's role_request message`() = runManagerTest {
+        seedChildWithParents()
+
+        manager.requestRoleChange(db, KID)
+        advanceUntilIdle()
+
+        val request = mapOf("nickname" to "Mari", "avatar" to "🐻", "timestamp" to serverTimestamp)
+        assertEquals(
+            listOf(
+                Write(Op.SET, "roleChangeRequests/$KID", request),
+                Write(Op.DELETE, "users/$PARENT/messages/role_request_$KID"),
+                Write(Op.SET, "users/$PARENT/messages/role_request_$KID", roleRequestMessage()),
+                Write(Op.DELETE, "users/$OTHER_PARENT/messages/role_request_$KID"),
+                Write(Op.SET, "users/$OTHER_PARENT/messages/role_request_$KID", roleRequestMessage())
+            ),
+            fake.writes
+        )
+        assertFalse(manager.roleChangePending.value)
+    }
+
+    @Test
+    fun `a request whose linked parents cannot be read writes nothing`() = runManagerTest {
+        seedChildWithParents()
+        fake.fail("users/$KID/linkedParents")
+
+        manager.requestRoleChange(db, KID)
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
+        verify(exactly = 1) { Log.w("RelationSyncManager", "Role change request failed: offline") }
+    }
+
+    @Test
+    fun `without a linked parent nothing is written and nothing is pending`() = runManagerTest {
+        fake.seed("users/$KID/profile/data")
+
+        manager.requestRoleChange(db, KID)
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
+        assertFalse(manager.roleChangePending.value)
+        verify(exactly = 1) { Log.w("RelationSyncManager", "Role change request skipped: no linked parent") }
+    }
+
+    @Test
+    fun `a request that is still open is left untouched and its messages sent again`() = runManagerTest {
+        seedChildWithParents()
+        fake.seed("roleChangeRequests/$KID", mapOf("nickname" to "Mari", "timestamp" to 5L))
+
+        manager.requestRoleChange(db, KID)
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.none { it.path == "roleChangeRequests/$KID" })
+        assertEquals(mapOf<String, Any?>("nickname" to "Mari", "timestamp" to 5L), fake.data("roleChangeRequests/$KID"))
+        assertEquals(roleRequestMessage(), fake.data("users/$PARENT/messages/role_request_$KID"))
+        assertEquals(roleRequestMessage(), fake.data("users/$OTHER_PARENT/messages/role_request_$KID"))
+    }
+
+    @Test
+    fun `after a denial the child can request again`() = runManagerTest {
+        seedChildWithParents()
+        manager.requestRoleChange(db, KID)
+        advanceUntilIdle()
+        manager.denyRoleChange(db, PARENT, KID)
+        advanceUntilIdle()
+        assertNull(fake.data("roleChangeRequests/$KID"))
+        assertNull(fake.data("users/$OTHER_PARENT/messages/role_request_$KID"))
+
+        manager.requestRoleChange(db, KID)
+        advanceUntilIdle()
+
+        assertEquals("Mari", fake.data("roleChangeRequests/$KID")?.get("nickname"))
+        assertEquals(roleRequestMessage(), fake.data("users/$OTHER_PARENT/messages/role_request_$KID"))
+    }
+
+    @Test
+    fun `a refused message keeps the request and the other parent's message`() = runManagerTest {
+        seedChildWithParents()
+        fake.fail("users/$OTHER_PARENT/messages/role_request_$KID", on = FakeFirestore.On.SET)
+
+        manager.requestRoleChange(db, KID)
+        advanceUntilIdle()
+
+        assertEquals("Mari", fake.data("roleChangeRequests/$KID")?.get("nickname"))
+        assertEquals(roleRequestMessage(), fake.data("users/$PARENT/messages/role_request_$KID"))
+        assertNull(fake.data("users/$OTHER_PARENT/messages/role_request_$KID"))
+        verify(exactly = 1) { Log.w("RelationSyncManager", "Role change request message failed: offline") }
+    }
+
+    @Test
+    fun `a refused request sends no messages`() = runManagerTest {
+        seedChildWithParents()
+        fake.fail("roleChangeRequests/$KID", FakeFirestore.permissionDenied(), on = FakeFirestore.On.SET)
+
+        manager.requestRoleChange(db, KID)
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
+        assertFalse(manager.roleChangePending.value)
+    }
+
+    @Test
+    fun `pending follows the own request document`() = runManagerTest {
+        manager.onOwnRoleChangeRequest(exists = true)
+        assertTrue(manager.roleChangePending.value)
+        manager.onOwnRoleChangeRequest(exists = false)
+        assertFalse(manager.roleChangePending.value)
+    }
+
+    @Test
+    fun `a pending request is withdrawn once the server confirms no linked parent is left`() = runManagerTest {
+        fake.seed("roleChangeRequests/$KID", mapOf("nickname" to "Mari"))
+        manager.onOwnRoleChangeRequest(exists = true)
+
+        manager.withdrawOrphanedRoleChangeRequest(db, KID)
         advanceUntilIdle()
 
         assertEquals(listOf(Write(Op.DELETE, "roleChangeRequests/$KID")), fake.writes)
+    }
+
+    @Test
+    fun `a request with a linked parent, or nothing pending, is not withdrawn`() = runManagerTest {
+        seedChildWithParents()
+        fake.seed("roleChangeRequests/$KID", mapOf("nickname" to "Mari"))
+
+        manager.withdrawOrphanedRoleChangeRequest(db, KID)
+        advanceUntilIdle()
+        manager.onOwnRoleChangeRequest(exists = true)
+        manager.withdrawOrphanedRoleChangeRequest(db, KID)
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
     }
 
     @Test
@@ -339,7 +549,7 @@ class RelationSyncManagerTest {
         manager.setRoleChangeRequests(listOf(RoleChangeRequest(KID, "Mari", "🐻", 1L)))
         manager.setAccountDeletionRequests(listOf(AccountDeletionRequest(KID, "Mari", "🐻", 1L)))
         manager.setSystemMessages(listOf(SystemMessage("m1", "delete_approved")))
-        manager.setRoleChangePending(true)
+        manager.onOwnRoleChangeRequest(exists = true)
 
         manager.clear()
 
@@ -370,6 +580,10 @@ class RelationSyncManagerTest {
         fake.seed("users/$KID/linkedParents/$PARENT")
         fake.seed("users/$KID/linkedParents/$OTHER_PARENT")
     }
+
+    private fun roleRequestMessage() = mapOf(
+        "type" to "role_request", "childUid" to KID, "childNickname" to "Mari", "timestamp" to serverTimestamp
+    )
 
     private fun deleteRequestMessage() = mapOf(
         "type" to "delete_request", "childUid" to KID, "childNickname" to "Mari", "timestamp" to serverTimestamp

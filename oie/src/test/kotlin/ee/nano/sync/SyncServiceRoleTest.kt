@@ -21,8 +21,6 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.EventListener
 import com.google.firebase.firestore.FirebaseFirestoreException
-import com.google.firebase.firestore.QuerySnapshot
-import com.google.firebase.firestore.WriteBatch
 import com.google.firebase.Timestamp
 import android.util.Log
 import com.google.android.gms.tasks.Tasks
@@ -114,56 +112,6 @@ class SyncServiceRoleTest {
     }
 
     @Test
-    fun `requestRoleChange writes the request, then a message to each linked parent`() = runTest {
-        val m = mockRoleChangeRequest("kid123", listOf("p1", "p2"))
-
-        syncService.requestRoleChange()
-
-        verify { m.requestDoc.set(match<Map<String, Any>> { it["nickname"] == "Mari" && it["avatar"] == "🦊" }) }
-        listOf("p1", "p2").forEach { parent ->
-            verify(exactly = 1) { m.batch.set(m.messageRefs.getValue(parent), match<Map<String, Any>> {
-                it["type"] == "role_request" && it["childUid"] == "kid123" && it["childNickname"] == "Mari"
-            }) }
-        }
-        verify(exactly = 2) { m.batch.set(any(), any<Map<String, Any>>()) }
-        verify(exactly = 1) { m.batch.commit() }
-        assertTrue(syncService.roleChangePending.value)
-    }
-
-    @Test
-    fun `requestRoleChange without linked parents writes only the request`() = runTest {
-        val m = mockRoleChangeRequest("kid123", emptyList())
-
-        syncService.requestRoleChange()
-
-        verify(exactly = 1) { m.requestDoc.set(any()) }
-        verify(exactly = 0) { m.batch.set(any(), any<Map<String, Any>>()) }
-        assertTrue(syncService.roleChangePending.value)
-    }
-
-    @Test
-    fun `requestRoleChange keeps the request when the message batch fails`() = runTest {
-        val m = mockRoleChangeRequest("kid123", listOf("p1"), messagesFail = true)
-
-        syncService.requestRoleChange()
-
-        verify(exactly = 1) { m.requestDoc.set(any()) }
-        verify(exactly = 1) { m.batch.commit() }
-        assertTrue(syncService.roleChangePending.value)
-        verify { Log.w(any(), match<String> { it.startsWith("Role change request messages failed") }) }
-    }
-
-    @Test
-    fun `requestRoleChange leaves pending false and sends no messages when the request fails`() = runTest {
-        val m = mockRoleChangeRequest("kid123", listOf("p1"), requestFails = true)
-
-        syncService.requestRoleChange()
-
-        assertFalse(syncService.roleChangePending.value)
-        verify(exactly = 0) { m.batch.commit() }
-    }
-
-    @Test
     fun `role change request listener adds, updates and removes the child's card`() {
         val listener = captureRoleChangeRequestListener("kid1")
 
@@ -208,11 +156,108 @@ class SyncServiceRoleTest {
     fun `a new role_request message gives exactly one notification with the child's name`() {
         val msg = SystemMessage("m1", "role_request", mapOf("childUid" to "kid1", "childNickname" to "Mari"))
 
-        val notifications = newMessageNotifications(listOf(msg), seenIds = emptySet())
+        val notifications = newMessageNotifications(listOf(msg), seenKeys = emptySet())
 
         assertEquals(listOf(msg to "Mari"), notifications)
-        assertTrue(newMessageNotifications(listOf(msg), seenIds = setOf("m1")).isEmpty())
+        assertTrue(newMessageNotifications(listOf(msg), seenKeys = setOf(msg.shownKey)).isEmpty())
         assertEquals("", newMessageNotifications(listOf(SystemMessage("m2", "removal")), emptySet()).single().second)
+    }
+
+    @Test
+    fun `the own request document drives pending, and a listen error keeps it and allows re-registration`() {
+        val requestColl = mockk<CollectionReference>(relaxed = true)
+        val ownDoc = mockk<DocumentReference>(relaxed = true)
+        val listener = slot<EventListener<DocumentSnapshot>>()
+        every { db.collection("roleChangeRequests") } returns requestColl
+        every { requestColl.document("kid1") } returns ownDoc
+        every { ownDoc.addSnapshotListener(capture(listener)) } returns mockk(relaxed = true)
+        val profileManager = getPrivateField(syncService, "profileManager")
+        (getPrivateField(profileManager, "_hasLinkedParents") as MutableStateFlow<Boolean>).value = true
+        callPrivate(syncService, "listenToOwnRoleChangeRequest", "kid1")
+
+        listener.captured.onEvent(requestSnapshot("kid1", exists = true), null)
+        assertTrue(syncService.roleChangePending.value)
+
+        listener.captured.onEvent(requestSnapshot("kid1", exists = false, fromCache = true), null)
+        assertTrue(syncService.roleChangePending.value)
+
+        listener.captured.onEvent(null, mockk<FirebaseFirestoreException>(relaxed = true))
+        assertTrue(syncService.roleChangePending.value)
+        callPrivate(syncService, "listenToOwnRoleChangeRequest", "kid1")
+        verify(exactly = 2) { ownDoc.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) }
+
+        listener.captured.onEvent(requestSnapshot("kid1", exists = false), null)
+        assertFalse(syncService.roleChangePending.value)
+    }
+
+    @Test
+    fun `a message already shown on this device is not notified again, and a second device still notifies`() {
+        val msg = SystemMessage("m1", "role_request", mapOf("childUid" to "kid1", "childNickname" to "Mari"), timestamp = 7L)
+        val deviceA = nextShownMessageIds(emptySet(), newMessageNotifications(listOf(msg), emptySet()).map { it.first.shownKey }, listOf(msg.shownKey), complete = true)
+
+        assertEquals(setOf("m1@7"), deviceA)
+        assertTrue(newMessageNotifications(listOf(msg), deviceA).isEmpty())
+        assertEquals(1, newMessageNotifications(listOf(msg), seenKeys = emptySet()).size)
+    }
+
+    @Test
+    fun `requests from two children are two notifications, tagged with each child's uid`() {
+        val kid1 = SystemMessage("role_request_kid1", "role_request", mapOf("childUid" to "kid1", "childNickname" to "Mari"), timestamp = 7L)
+        val kid2 = SystemMessage("role_request_kid2", "role_request", mapOf("childUid" to "kid2", "childNickname" to "Jaan"), timestamp = 8L)
+
+        val notifications = newMessageNotifications(listOf(kid1, kid2), emptySet())
+
+        assertEquals(listOf("Mari", "Jaan"), notifications.map { it.second })
+        assertEquals(listOf("kid1", "kid2"), notifications.map { it.first.notificationTag })
+        assertEquals(null, SystemMessage("m1", "role_denied").notificationTag)
+    }
+
+    @Test
+    fun `a new request under the same message id is notified again`() {
+        val first = SystemMessage("role_request_kid1", "role_request", mapOf("childNickname" to "Mari"), timestamp = 7L)
+        val second = first.copy(timestamp = 9L)
+
+        assertEquals(listOf(second to "Mari"), newMessageNotifications(listOf(second), setOf(first.shownKey)))
+    }
+
+    @Test
+    fun `shown keys drop messages that are gone only on a complete snapshot`() {
+        assertEquals(setOf("m2", "m3"), nextShownMessageIds(setOf("m1", "m2"), listOf("m3"), listOf("m2", "m3"), complete = true))
+        assertEquals(setOf("m1", "m2", "m3"), nextShownMessageIds(setOf("m1", "m2"), listOf("m3"), listOf("m2", "m3"), complete = false))
+    }
+
+    @Test
+    fun `only notification-only messages past the retention expire`() {
+        val now = 100L * 24 * 60 * 60 * 1000
+        val old = now - NOTIFICATION_MESSAGE_RETENTION_MILLIS - 1
+        val messages = listOf(
+            SystemMessage("old-request", "role_request", timestamp = old),
+            SystemMessage("old-deletion", "child_deletion_approved", timestamp = old),
+            SystemMessage("fresh", "delete_request", timestamp = now - 1000),
+            SystemMessage("pending", "role_request", timestamp = null),
+            SystemMessage("old-removal", "removal", timestamp = old),
+            SystemMessage("old-approved", "delete_approved", timestamp = old),
+            SystemMessage("old-denied", "role_denied", timestamp = old)
+        )
+
+        assertEquals(listOf("old-request", "old-deletion"), expiredNotificationMessageIds(messages, now))
+    }
+
+    @Test
+    fun `each message type has its own notification id and texts, role_denied included`() {
+        val kinds = listOf("role_request", "delete_request", "delete_approved", "child_deletion_approved", "removal", "role_denied")
+            .map { systemNotificationKind(it)!! }
+
+        assertEquals(kinds.size, kinds.map { it.id }.toSet().size)
+        assertEquals(SystemNotificationKind(1006, "notif.role_denied_title", "notif.role_denied_body"), systemNotificationKind("role_denied"))
+        assertEquals(null, systemNotificationKind("unknown"))
+        kinds.forEach { kind ->
+            listOf(ee.nano.util.AppLanguage.ET, ee.nano.util.AppLanguage.EN).forEach { lang ->
+                assertTrue(ee.nano.util.AppStrings.get(kind.titleKey, lang) != kind.titleKey)
+                assertTrue(ee.nano.util.AppStrings.get(kind.bodyKey, lang) != kind.bodyKey)
+            }
+        }
+        assertEquals(setOf("removal", "delete_approved", "role_denied"), DIALOG_MESSAGE_TYPES)
     }
 
     @Test
@@ -225,51 +270,6 @@ class SyncServiceRoleTest {
         assertEquals(listOf(a, b2), upsertRoleChangeRequest(listOf(a, b), "b", b2))
         assertEquals(listOf(b), upsertRoleChangeRequest(listOf(a, b), "a", null))
         assertEquals(listOf(a), upsertRoleChangeRequest(listOf(a), "missing", null))
-    }
-
-    private class RoleChangeMocks(val requestDoc: DocumentReference, val batch: WriteBatch, val messageRefs: Map<String, DocumentReference>)
-
-    private fun mockRoleChangeRequest(
-        kidUid: String,
-        parentUids: List<String>,
-        requestFails: Boolean = false,
-        messagesFail: Boolean = false
-    ): RoleChangeMocks {
-        val authManager = getPrivateField(syncService, "authManager")
-        (getPrivateField(authManager, "_currentUid") as MutableStateFlow<String?>).value = kidUid
-        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🦊", role = UserProfile.ROLE_CHILD)
-
-        val requestColl = mockk<CollectionReference>(relaxed = true)
-        val requestDoc = mockk<DocumentReference>(relaxed = true)
-        every { db.collection("roleChangeRequests") } returns requestColl
-        every { requestColl.document(kidUid) } returns requestDoc
-        every { requestDoc.set(any()) } returns
-            if (requestFails) Tasks.forException(RuntimeException("denied")) else Tasks.forResult(null)
-
-        val batch = mockk<WriteBatch>(relaxed = true)
-        every { db.batch() } returns batch
-        every { batch.commit() } returns
-            if (messagesFail) Tasks.forException(RuntimeException("denied")) else Tasks.forResult(null)
-
-        val users = mockk<CollectionReference>(relaxed = true)
-        val kidDoc = mockk<DocumentReference>(relaxed = true)
-        val linkedParents = mockk<CollectionReference>(relaxed = true)
-        val parentsSnap = mockk<QuerySnapshot>()
-        every { db.collection("users") } returns users
-        every { users.document(kidUid) } returns kidDoc
-        every { kidDoc.collection("linkedParents") } returns linkedParents
-        every { linkedParents.get() } returns Tasks.forResult(parentsSnap)
-        every { parentsSnap.documents } returns parentUids.map { uid -> mockk<DocumentSnapshot> { every { id } returns uid } }
-        val messageRefs = parentUids.associateWith { parent ->
-            val parentDoc = mockk<DocumentReference>(relaxed = true)
-            val messages = mockk<CollectionReference>(relaxed = true)
-            val msgRef = mockk<DocumentReference>(relaxed = true)
-            every { users.document(parent) } returns parentDoc
-            every { parentDoc.collection("messages") } returns messages
-            every { messages.document() } returns msgRef
-            msgRef
-        }
-        return RoleChangeMocks(requestDoc, batch, messageRefs)
     }
 
     private val roleRequestDoc = mockk<DocumentReference>(relaxed = true)
@@ -285,10 +285,11 @@ class SyncServiceRoleTest {
         return listener.captured
     }
 
-    private fun requestSnapshot(uid: String, exists: Boolean, nickname: String = ""): DocumentSnapshot {
+    private fun requestSnapshot(uid: String, exists: Boolean, nickname: String = "", fromCache: Boolean = false): DocumentSnapshot {
         val doc = mockk<DocumentSnapshot>()
         every { doc.id } returns uid
         every { doc.exists() } returns exists
+        every { doc.metadata } returns mockk { every { isFromCache } returns fromCache }
         every { doc.getString("nickname") } returns nickname
         every { doc.getString("avatar") } returns "🦊"
         every { doc.get("timestamp") } returns Timestamp(1, 0)

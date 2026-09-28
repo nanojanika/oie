@@ -134,32 +134,22 @@ fun AppShell(
         val lang = LocalAppLanguage.current
 
         val systemMessages by syncVm.systemMessages.collectAsState()
-        systemMessages.firstOrNull()?.let { sysMsg ->
-            val msgTitle: String = when (sysMsg.type) {
-                "removal" -> ee.nano.util.AppStrings.get("settings.account.parent_removed_title", lang)
-                "delete_approved" -> ee.nano.util.AppStrings.get("settings.account.delete_approved_title", lang)
-                else -> ""
+        systemMessages.firstOrNull { it.type in ee.nano.sync.DIALOG_MESSAGE_TYPES }?.let { sysMsg ->
+            val (titleKey, bodyKey) = when (sysMsg.type) {
+                "removal" -> "settings.account.parent_removed_title" to "settings.account.parent_removed_body"
+                "delete_approved" -> "settings.account.delete_approved_title" to "settings.account.delete_approved_body"
+                else -> "settings.role.denied_title" to "settings.role.denied_body"
             }
-            val msgBody: String = when (sysMsg.type) {
-                "removal" -> ee.nano.util.AppStrings.get("settings.account.parent_removed_body", lang)
-                "delete_approved" -> ee.nano.util.AppStrings.get("settings.account.delete_approved_body", lang)
-                else -> ""
-            }
-
-            if (msgTitle.isNotEmpty()) {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { syncVm.deleteMessage(sysMsg.id) },
-                    title = { Text(msgTitle) },
-                    text = { Text(msgBody) },
-                    confirmButton = {
-                        androidx.compose.material3.Button(onClick = { syncVm.deleteMessage(sysMsg.id) }) {
-                            Text(ee.nano.util.AppStrings.get("action.ok", lang))
-                        }
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { syncVm.deleteMessage(sysMsg.id) },
+                title = { Text(ee.nano.util.AppStrings.get(titleKey, lang)) },
+                text = { Text(ee.nano.util.AppStrings.get(bodyKey, lang)) },
+                confirmButton = {
+                    androidx.compose.material3.Button(onClick = { syncVm.deleteMessage(sysMsg.id) }) {
+                        Text(ee.nano.util.AppStrings.get("action.ok", lang))
                     }
-                )
-            } else {
-                syncVm.deleteMessage(sysMsg.id)
-            }
+                }
+            )
         }
 
         if (showEditProfile) {
@@ -168,6 +158,7 @@ fun AppShell(
             val setupComplete  = currentProfile.nickname.isNotBlank()
             val roleChangePending by syncVm.roleChangePending.collectAsState()
             val hasLinkedParents by syncVm.hasLinkedParents.collectAsState()
+            val linkedParentsLoaded by syncVm.linkedParentsLoaded.collectAsState()
             val hasOwnRemoteData by syncVm.hasOwnRemoteData.collectAsState()
 
             SetupScreen(
@@ -182,6 +173,7 @@ fun AppShell(
                 },
                 onRequestAccountDeletion = { syncVm.requestAccountDeletion() },
                 hasLinkedParents = hasLinkedParents,
+                linkedParentsLoaded = linkedParentsLoaded,
                 hasOwnRemoteData = hasOwnRemoteData
             ) { updated ->
                 syncVm.saveProfile(updated)
