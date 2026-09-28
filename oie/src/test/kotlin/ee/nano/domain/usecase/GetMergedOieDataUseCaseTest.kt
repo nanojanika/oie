@@ -5,7 +5,14 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.*
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -211,6 +218,81 @@ class GetMergedOieDataUseCaseTest {
         assertEquals(listOf("10.0"), result.perStation[OieStation.TALLINN]!!.map { it.value })
         assertEquals(setOf(OieStation.TARTU), result.failedStations)
         assertFalse(result.perStation.containsKey(OieStation.TARTU))
+    }
+
+    @Test
+    fun `the cities are fetched concurrently, not one after another`() = runBlocking {
+        val stations = listOf(OieStation.TALLINN, OieStation.TARTU, OieStation.PARNU)
+        val allStarted = CompletableDeferred<Unit>()
+        val started = java.util.concurrent.atomic.AtomicInteger()
+        val gated = object : IOieRepository {
+            private suspend fun serve(): List<OieMeasurement> {
+                if (started.incrementAndGet() == stations.size) allStarted.complete(Unit)
+                allStarted.await()
+                return emptyList()
+            }
+            override suspend fun getOieData(range: String, station: OieStation) = serve()
+            override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) = serve()
+            override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation) = serve()
+        }
+
+        val result = withTimeout(5_000) {
+            GetMergedOieDataUseCase(gated, mockForecastRepo).forStations(setOf(48), "2026-07-20", "2026-07-20", stations)
+        }
+
+        assertEquals(stations.toSet(), result.perStation.keys)
+        assertTrue(result.failedStations.isEmpty())
+    }
+
+    @Test
+    fun `cancelling the caller cancels every city fetch and returns no partial result`() = runBlocking {
+        val stations = listOf(OieStation.TALLINN, OieStation.TARTU)
+        val allSuspended = CompletableDeferred<Unit>()
+        val started = java.util.concurrent.atomic.AtomicInteger()
+        val cancelled = java.util.concurrent.ConcurrentHashMap.newKeySet<OieStation>()
+        val hanging = object : IOieRepository {
+            private suspend fun serve(station: OieStation): List<OieMeasurement> {
+                if (started.incrementAndGet() == stations.size) allSuspended.complete(Unit)
+                try {
+                    awaitCancellation()
+                } finally {
+                    cancelled += station
+                }
+            }
+            override suspend fun getOieData(range: String, station: OieStation) = serve(station)
+            override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) = serve(station)
+            override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation) = serve(station)
+        }
+        var returned = false
+
+        val caller = launch(Dispatchers.Default) {
+            GetMergedOieDataUseCase(hanging, mockForecastRepo).forStations(setOf(48), "2026-07-20", "2026-07-20", stations)
+            returned = true
+        }
+        withTimeout(5_000) { allSuspended.await() }
+        caller.cancelAndJoin()
+
+        assertTrue(caller.isCancelled)
+        assertFalse("forStations must not return a result after cancellation", returned)
+        assertEquals(stations.toSet(), cancelled.toSet())
+    }
+
+    @Test
+    fun `a CancellationException thrown by one city fetch is rethrown, not reported as a failed city`() = runBlocking {
+        val cancelling = object : IOieRepository {
+            private fun serve(station: OieStation): List<OieMeasurement> =
+                if (station == OieStation.TARTU) throw CancellationException("inner timeout") else emptyList()
+            override suspend fun getOieData(range: String, station: OieStation) = serve(station)
+            override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) = serve(station)
+            override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation) = serve(station)
+        }
+
+        val thrown = runCatching {
+            GetMergedOieDataUseCase(cancelling, mockForecastRepo)
+                .forStations(setOf(48), "2026-07-20", "2026-07-20", listOf(OieStation.TALLINN, OieStation.TARTU))
+        }.exceptionOrNull()
+
+        assertTrue("expected the cancellation to propagate, got $thrown", thrown is CancellationException)
     }
 
     @Test

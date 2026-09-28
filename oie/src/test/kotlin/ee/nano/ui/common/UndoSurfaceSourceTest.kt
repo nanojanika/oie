@@ -1,5 +1,6 @@
 package ee.nano.ui.common
 
+import ee.nano.testsupport.repoFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,7 +34,7 @@ class UndoSurfaceSourceTest {
     fun `the app shell provides one controller and hosts a bar`() {
         val source = sourceFile("src/main/kotlin/ee/nano/ui/navigation/AppShell.kt").readText()
 
-        assertTrue(source.contains("LocalUndoController provides undoController"))
+        assertTrue(source.containsCode("LocalUndoController provides undoController"))
         assertTrue(source.contains("UndoBar("))
     }
 
@@ -75,10 +76,10 @@ class UndoSurfaceSourceTest {
             Regex("""onAction\s*=\s*\{ onDelete\(mark\) \}""").containsMatchIn(source)
         )
         assertTrue("The add button must stay.", source.contains("entry.add_quick_mark"))
-        assertTrue("Long press is the new gesture.", source.contains("onLongClick = { onEditRequested(mark) }"))
+        assertTrue("Long press is the new gesture.", source.containsCode("onLongClick = { onEditRequested(mark) }"))
         assertTrue(
             "The long press must not sit outside a chip that is separately clickable.",
-            source.contains("interactionSource = interactionSource")
+            source.containsCode("interactionSource = interactionSource")
         )
         assertTrue(
             "The long press needs an accessibility label.",
@@ -117,15 +118,10 @@ class UndoSurfaceSourceTest {
         )
     }
 
-    private fun sourceFile(relativePath: String): File {
-        val candidates = listOf(File(relativePath), File("oie/$relativePath"))
-        return candidates.firstOrNull { it.isFile }
-            ?: error("$relativePath not found from ${File(".").absolutePath}")
-    }
+    private fun sourceFile(relativePath: String): File = repoFile("oie/$relativePath")
 
-    private fun sourceDir(relativePath: String): File {
-        val candidates = listOf(File(relativePath), File("oie/$relativePath"))
-        return candidates.firstOrNull { it.isDirectory }
-            ?: error("$relativePath not found from ${File(".").absolutePath}")
-    }
+    private fun String.containsCode(snippet: String): Boolean =
+        Regex(snippet.trim().split(Regex("""\s+""")).joinToString("""\s*""") { Regex.escape(it) }).containsMatchIn(this)
+
+    private fun sourceDir(relativePath: String): File = repoFile("oie/$relativePath")
 }

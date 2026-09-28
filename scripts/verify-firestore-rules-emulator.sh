@@ -51,10 +51,21 @@ expect_status() {
   document_path="$3"
   body="${4:-}"
   uid="${5:-}"
-  actual="$(http_status "$method" "$document_path" "$body" "$uid")"
+  caller="${uid:-unauthenticated}"
+  rc=0
+  actual="$(http_status "$method" "$document_path" "$body" "$uid")" || rc=$?
+  if [ "$actual" = "000" ]; then
+    echo "Request failed: $method $document_path as '$caller' got no HTTP response from $host (curl exit $rc)" >&2
+    exit 1
+  fi
+  if [ "$rc" -ne 0 ]; then
+    echo "Request failed: $method $document_path as '$caller': curl exit $rc after HTTP $actual" >&2
+    cat "$tmp_file" >&2
+    exit 1
+  fi
 
   if [ "$actual" != "$expected" ]; then
-    echo "Expected $method $document_path as '${uid:-anonymous}' to return $expected, got $actual" >&2
+    echo "Expected $method $document_path as '$caller' to return $expected, got $actual" >&2
     cat "$tmp_file" >&2
     exit 1
   fi

@@ -1,5 +1,7 @@
 package ee.nano.ui.analysis
 
+import ee.nano.testsupport.NoForecastRepository
+import ee.nano.testsupport.TestClock
 import android.util.Log
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
@@ -15,13 +17,11 @@ import ee.nano.domain.model.HealthEvent
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.UserProfile
-import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.sync.SyncViewModel
@@ -29,7 +29,6 @@ import ee.nano.testsupport.SeasonFixture
 import ee.nano.testsupport.stubAndroidLog
 import ee.nano.testsupport.unstubAndroidLog
 import ee.nano.util.AppLanguage
-import ee.nano.util.IClock
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -37,9 +36,6 @@ import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import java.time.Instant
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +54,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import ee.nano.testsupport.ExportCsv
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -65,13 +62,8 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalysisDataViewModelTest {
 
-    private object FixedClock : IClock {
-        override fun nowInstant(): Instant = Instant.parse("2026-08-14T00:00:00Z")
-    }
+    private val fixedClock = TestClock("2026-08-14T00:00:00Z")
 
-    private object NoForecast : IOieForecastRepository {
-        override suspend fun getLatestForecast(locationId: String): OieForecastSnapshot? = null
-    }
 
     private class RecordingOieRepository(private val fixture: SeasonFixture) : IOieRepository {
         val requestedStations = mutableListOf<OieStation>()
@@ -166,10 +158,10 @@ class AnalysisDataViewModelTest {
         unstubAndroidLog()
     }
 
-    private fun realUseCase() = GetMergedOieDataUseCase(oieRepo, NoForecast, FixedClock)
+    private fun realUseCase() = GetMergedOieDataUseCase(oieRepo, NoForecastRepository, fixedClock)
 
     private fun viewModel(useCase: GetMergedOieDataUseCase = realUseCase()) =
-        AnalysisDataViewModel(dao, mockk(relaxed = true), profileStore, FixedClock, useCase)
+        AnalysisDataViewModel(dao, mockk(relaxed = true), profileStore, fixedClock, useCase)
 
     private fun TestScope.loaded(
         useCase: GetMergedOieDataUseCase = realUseCase(),
@@ -560,7 +552,7 @@ class AnalysisDataViewModelTest {
         val event = export(vm, setOf("self"), sync, CsvExportAction.SAVE)
         assertTrue(event is CsvExportEvent.Save)
         assertEquals("oie-export-ann-$START-$END.csv", event.payload.fileName)
-        val csv = Csv.parse(event.payload.csv)
+        val csv = ExportCsv.parse(event.payload.csv)
         assertEquals(listOf(ANN), csv.people())
         assertEquals(7, csv.rows.size)
         assertEquals("🤧 Full day", csv.cell(D4, "$ANN - Quick marks"))
@@ -592,7 +584,7 @@ class AnalysisDataViewModelTest {
         )
         val vm = loaded()
 
-        val csv = Csv.parse(export(vm, setOf("self"), sync).payload.csv)
+        val csv = ExportCsv.parse(export(vm, setOf("self"), sync).payload.csv)
         val period = "Testravim $D1-$D3 Active"
         assertEquals("$period; $period", csv.cell(D2, "$ANN - Medication periods"))
         assertEquals("Testravim; Testravim", csv.cell(D2, "$ANN - Medication taken"))
@@ -616,7 +608,7 @@ class AnalysisDataViewModelTest {
         )
         val vm = loaded()
 
-        val csv = Csv.parse(export(vm, setOf("self"), sync).payload.csv)
+        val csv = ExportCsv.parse(export(vm, setOf("self"), sync).payload.csv)
         assertEquals("", csv.cell(D3, "$ANN - Symptoms"))
         assertEquals("Lepp (2/5)", csv.cell(D3, "$ANN - Allergens"))
     }
@@ -632,7 +624,7 @@ class AnalysisDataViewModelTest {
 
         val event = export(vm, setOf("child:kid"), sync, CsvExportAction.SHARE)
         assertTrue(event is CsvExportEvent.Share)
-        val csv = Csv.parse(event.payload.csv)
+        val csv = ExportCsv.parse(event.payload.csv)
         assertEquals(listOf("Kid"), csv.people())
         assertEquals("Yes", csv.cell(D2, "Kid - Marked day"))
         assertEquals("No", csv.cell(D3, "Kid - Marked day"))
@@ -670,7 +662,7 @@ class AnalysisDataViewModelTest {
         )
         val vm = loaded()
 
-        val csv = Csv.parse(export(vm, setOf("child:kid"), sync).payload.csv)
+        val csv = ExportCsv.parse(export(vm, setOf("child:kid"), sync).payload.csv)
         assertEquals("", csv.cell(D3, "Kid - Symptoms"))
         assertEquals("Lepp (2/5)", csv.cell(D3, "Kid - Allergens"))
     }
@@ -686,7 +678,7 @@ class AnalysisDataViewModelTest {
         )
         val vm = loaded()
 
-        val csv = Csv.parse(export(vm, setOf("child:kid"), sync).payload.csv)
+        val csv = ExportCsv.parse(export(vm, setOf("child:kid"), sync).payload.csv)
         assertEquals("", csv.cell(D3, "Kid - Symptoms"))
     }
 
@@ -721,7 +713,7 @@ class AnalysisDataViewModelTest {
         )
         val vm = loaded()
 
-        val csv = Csv.parse(export(vm, setOf("dependent:$DEP"), sync).payload.csv)
+        val csv = ExportCsv.parse(export(vm, setOf("dependent:$DEP"), sync).payload.csv)
         assertEquals(listOf("Dep"), csv.people())
         assertEquals("🤧 Full day; 😴 14:00", csv.cell(D5, "Dep - Quick marks"))
         assertEquals("", csv.cell(D7, "Dep - Quick marks"))
@@ -746,7 +738,7 @@ class AnalysisDataViewModelTest {
         }
         val vm = loaded()
 
-        val csv = Csv.parse(export(vm, setOf("dependent:$DEP"), syncViewModel(names = mapOf(DEP to "Dep"))).payload.csv)
+        val csv = ExportCsv.parse(export(vm, setOf("dependent:$DEP"), syncViewModel(names = mapOf(DEP to "Dep"))).payload.csv)
         assertEquals("", csv.cell(D3, "Dep - Medication periods"))
         assertEquals("", csv.cell(D3, "Dep - Medication taken"))
     }
@@ -756,14 +748,14 @@ class AnalysisDataViewModelTest {
         val vm = loaded()
         val event = export(vm, linkedSetOf("self", "child:kid"), childSync())
 
-        val csv = Csv.parse(event.payload.csv)
+        val csv = ExportCsv.parse(event.payload.csv)
         assertEquals(listOf(ANN, "Kid"), csv.people())
         assertEquals(3 + INDICATORS.size + 2 * 8, csv.header.size)
         assertEquals("oie-export-2-people-$START-$END.csv", event.payload.fileName)
         assertEquals("🤧 Morning", csv.cell(D4, "Kid - Quick marks"))
         assertEquals("", csv.cell(D4, "$ANN - Quick marks"))
 
-        val reversed = Csv.parse(export(vm, linkedSetOf("child:kid", "self"), childSync()).payload.csv)
+        val reversed = ExportCsv.parse(export(vm, linkedSetOf("child:kid", "self"), childSync()).payload.csv)
         assertEquals(listOf("Kid", ANN), reversed.people())
         assertEquals("🤧 Morning", reversed.cell(D4, "Kid - Quick marks"))
     }
@@ -773,7 +765,7 @@ class AnalysisDataViewModelTest {
         val vm = loaded()
         val event = export(vm, setOf("nobody"), syncViewModel())
 
-        val csv = Csv.parse(event.payload.csv)
+        val csv = ExportCsv.parse(event.payload.csv)
         assertEquals(listOf("nobody"), csv.people())
         assertEquals("oie-export-nobody-$START-$END.csv", event.payload.fileName)
         for (date in listOf(D1, D2, D3, D4, D5, D6, D7)) {
@@ -858,55 +850,6 @@ class AnalysisDataViewModelTest {
         every { s.dependentMedicationEntries } returns MutableStateFlow(emptyMap())
         every { s.dependentMedicationRecords } returns MutableStateFlow(emptyMap())
         every { s.dependentMedicationTakenLogs } returns MutableStateFlow(emptyMap())
-    }
-
-    private class Csv(val header: List<String>, val rows: List<List<String>>) {
-        init {
-            rows.forEachIndexed { i, row ->
-                require(row.size == header.size) { "row $i has ${row.size} cells, header has ${header.size}: $row" }
-            }
-        }
-
-        fun people(): List<String> = header.filter { it.endsWith(" - Symptom") }.map { it.removeSuffix(" - Symptom") }
-
-        fun cell(isoDate: String, column: String): String {
-            val index = header.indexOf(column)
-            require(index >= 0) { "no column '$column' in $header" }
-            val display = LocalDate.parse(isoDate).format(DISPLAY)
-            val row = rows.single { it[0] == display }
-            return row[index]
-        }
-
-        companion object {
-            private val DISPLAY: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
-
-            fun parse(text: String): Csv {
-                val records = mutableListOf<List<String>>()
-                var cells = mutableListOf<String>()
-                val cell = StringBuilder()
-                var quoted = false
-                var i = 0
-                while (i < text.length) {
-                    val c = text[i]
-                    when {
-                        quoted && c == '"' && text.getOrNull(i + 1) == '"' -> { cell.append('"'); i++ }
-                        c == '"' -> quoted = !quoted
-                        quoted -> cell.append(c)
-                        c == ',' -> { cells += cell.toString(); cell.clear() }
-                        c == '\r' && text.getOrNull(i + 1) == '\n' -> Unit
-                        c == '\n' -> {
-                            cells += cell.toString(); cell.clear()
-                            records += cells; cells = mutableListOf()
-                        }
-                        else -> cell.append(c)
-                    }
-                    i++
-                }
-                require(!quoted) { "unterminated quoted field" }
-                if (cell.isNotEmpty() || cells.isNotEmpty()) { cells += cell.toString(); records += cells }
-                return Csv(records.first(), records.drop(1))
-            }
-        }
     }
 
     private companion object {

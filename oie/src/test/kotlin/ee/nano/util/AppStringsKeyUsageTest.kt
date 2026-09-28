@@ -3,6 +3,7 @@ package ee.nano.util
 import ee.nano.util.strings.*
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ee.nano.testsupport.repoFile
 import java.io.File
 
 class AppStringsKeyUsageTest {
@@ -22,9 +23,78 @@ class AppStringsKeyUsageTest {
 
     private val literalKeyCall = Regex("""AppStrings\.(?:get|getPlural)\(\s*"([^"\\]*)"\s*[,)]""")
 
+    private val enumEntryKey = Regex("""\b[A-Z][A-Z0-9_]*\(\s*"([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)"""")
+
+    private val keyHolder = Regex("""\b\w*Key\s*(?::\s*String\??\s*)?=\s*"([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)"""")
+
+    private val templatedKeyCall = Regex("""AppStrings\.(?:get|getPlural)\(\s*"([^"\\$]*)\$""")
+
+    @Test
+    fun `every key held for a later lookup is defined in a string map`() {
+        var enumHits = 0
+        var holderHits = 0
+        val missing = sources().flatMap { (file, text) ->
+            (enumEntryKey.findAll(text).onEach { enumHits++ } + keyHolder.findAll(text).onEach { holderHits++ })
+                .filterNot { it.groupValues[1] in definedKeys }
+                .map { "${it.groupValues[1]} at ${file.name}:${lineOf(text, it)}" }
+                .toList()
+        }
+
+        assertTrue("No enum-entry keys found; the enumEntryKey pattern is probably broken", enumHits > 0)
+        assertTrue("No …Key holders found; the keyHolder pattern is probably broken", holderHits > 0)
+        assertTrue("Keys held in code but defined in no string map:\n" + missing.joinToString("\n"), missing.isEmpty())
+    }
+
+    @Test
+    fun `every templated key prefix matches at least one defined key`() {
+        var checked = 0
+        val orphaned = sources().flatMap { (file, text) ->
+            templatedKeyCall.findAll(text)
+                .onEach { checked++ }
+                .filterNot { match ->
+                    val prefix = match.groupValues[1]
+                    prefix.count { it == '.' } >= 2 && definedKeys.any { it.startsWith(prefix) }
+                }
+                .map { "${it.groupValues[1]}… at ${file.name}:${lineOf(text, it)}" }
+                .toList()
+        }
+
+        assertTrue("Scan found no templated keys; the pattern is probably broken", checked > 0)
+        assertTrue("Templated keys whose prefix no defined key has:\n" + orphaned.joinToString("\n"), orphaned.isEmpty())
+    }
+
+    private val dottedLiteral = Regex(""""([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)"""")
+
+    @Test
+    fun `every dotted literal in a string-key namespace is defined`() {
+        val namespaces = definedKeys.map { it.substringBefore('.') }.toSet()
+        var checked = 0
+        val missing = sources().flatMap { (file, text) ->
+            dottedLiteral.findAll(text)
+                .filter { it.groupValues[1].substringBefore('.') in namespaces }
+                .onEach { checked++ }
+                .filterNot { it.groupValues[1] in definedKeys || it.groupValues[1].plural() in definedKeys }
+                .map { "${it.groupValues[1]} at ${file.name}:${lineOf(text, it)}" }
+                .toList()
+        }
+
+        assertTrue("Scan found no namespaced literals; the pattern is probably broken", checked > 100)
+        assertTrue("Namespaced literals defined in no string map:\n" + missing.joinToString("\n"), missing.isEmpty())
+    }
+
+    private fun String.plural() = "$this.plural"
+
+    private fun sources(): List<Pair<File, String>> =
+        repoFile("oie/src/main/kotlin").walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .map { it to it.readText() }
+            .toList()
+
+    private fun lineOf(text: String, match: MatchResult) = text.substring(0, match.range.first).count { it == '\n' } + 1
+
     @Test
     fun `every literal key passed to AppStrings is defined in a string map`() {
-        val sourceRoot = projectFile("oie/src/main/kotlin")
+        val sourceRoot = repoFile("oie/src/main/kotlin")
         val sources = sourceRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
         assertTrue("No Kotlin sources found under $sourceRoot", sources.isNotEmpty())
 
@@ -47,13 +117,5 @@ class AppStringsKeyUsageTest {
             "AppStrings keys used in code but defined in no string map:\n" + missing.joinToString("\n"),
             missing.isEmpty()
         )
-    }
-
-    private fun projectFile(relativePath: String): File {
-        var dir = File("").absoluteFile
-        while (!File(dir, "settings.gradle.kts").exists()) {
-            dir = dir.parentFile ?: error("Could not locate the project root from ${File("").absolutePath}")
-        }
-        return File(dir, relativePath)
     }
 }

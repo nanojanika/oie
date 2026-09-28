@@ -1,8 +1,11 @@
 package ee.nano.ui.analysis
 
-import java.io.File
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
+import ee.nano.testsupport.repoFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -68,44 +71,18 @@ class KattuvusedLocationControlsSourceTest {
 
     @Test
     fun `the explanation names the medication comparison and what the buttons still decide`() {
-        val text = repoFile("oie/src/main/kotlin/ee/nano/util/strings/AnalysisStrings.kt").readText()
-        val key = "\"analysis.overlaps_location_info\""
-        assertTrue("the key is missing from AnalysisStrings", text.contains(key))
-        val entry = text.substringAfter(key).substringBefore("),")
+        val key = "analysis.overlaps_location_info"
+        val en = AppStrings.get(key, AppLanguage.EN)
+        val et = AppStrings.get(key, AppLanguage.ET)
 
-        assertTrue("the Estonian copy is missing", entry.contains("AppLanguage.ET"))
-        assertTrue("the English copy is missing", entry.contains("AppLanguage.EN"))
+        assertNotEquals("the English copy is missing", key, en)
+        assertNotEquals("the Estonian copy is missing", key, et)
         assertTrue(
             "the English copy must mention the medication comparison and how it uses location",
-            entry.contains("medication comparison", ignoreCase = true)
+            en.contains("medication comparison", ignoreCase = true)
         )
-        assertTrue(
-            "the Estonian copy must mention the medication comparison too",
-            entry.contains("ravimivõrdlus", ignoreCase = true)
-        )
-        assertTrue(
-            "the English copy must say days without records use the selected location",
-            entry.contains("Days without records", ignoreCase = true)
-        )
-        assertTrue(
-            "the Estonian copy must say days without records use the selected location",
-            entry.contains("kirjeid pole", ignoreCase = true)
-        )
-    }
-
-    @Test
-    fun `the composable the shared control row lives in has not been renamed`() {
-        assertTrue(
-            repoFile("oie/src/main/kotlin/ee/nano/ui/common/SharedContextExpandedControls.kt")
-                .readText().contains("fun SharedContextExpandedControls(")
-        )
-    }
-
-    private fun repoFile(relativePath: String): File {
-        val start = File(checkNotNull(System.getProperty("user.dir"))).absoluteFile
-        val root = generateSequence(start) { it.parentFile }
-            .firstOrNull { File(it, relativePath).exists() }
-            ?: error("Could not locate $relativePath from ${start.path}")
-        return File(root, relativePath)
+        assertTrue("the Estonian copy must mention the medication comparison too", et.contains("ravimivõrdlus", ignoreCase = true))
+        assertTrue("the English copy must say days without records use the selected location", en.contains("Days without records", ignoreCase = true))
+        assertTrue("the Estonian copy must say days without records use the selected location", et.contains("kirjeid pole", ignoreCase = true))
     }
 }

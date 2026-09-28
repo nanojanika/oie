@@ -1,19 +1,15 @@
 package ee.nano.ui.forecast
 
+import ee.nano.testsupport.FakeForecastRepository
+import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieForecastSpecies
-import ee.nano.domain.repository.IOieForecastRepository
-import ee.nano.domain.repository.IUserProfileRepository
-import ee.nano.domain.model.UserProfile
 import ee.nano.util.AppLanguage
 import ee.nano.util.DateUtils
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,7 +24,7 @@ class OieForecastViewModelTest {
         val today = DateUtils.today()
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(snapshot = forecastSnapshot(date = today)),
-            profileRepository = FakeProfileRepository(OieStation.TARTU)
+            profileRepository = FakeUserProfileRepository(OieStation.TARTU)
         )
 
         viewModel.loadLatestForecast()
@@ -46,7 +42,7 @@ class OieForecastViewModelTest {
     fun `loadLatestForecast emits unavailable when no snapshot exists`() = runBlocking {
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(snapshot = null),
-            profileRepository = FakeProfileRepository()
+            profileRepository = FakeUserProfileRepository()
         )
 
         viewModel.loadLatestForecast()
@@ -58,7 +54,7 @@ class OieForecastViewModelTest {
     fun `repository failure emits forecast error`() = runBlocking {
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(error = IllegalStateException("boom")),
-            profileRepository = FakeProfileRepository()
+            profileRepository = FakeUserProfileRepository()
         )
 
         viewModel.loadLatestForecast()
@@ -70,7 +66,7 @@ class OieForecastViewModelTest {
     fun `forecast load calls forecast repository only`() = runBlocking {
         val today = DateUtils.today()
         val repository = FakeForecastRepository(snapshot = forecastSnapshot(date = today))
-        val profileRepository = FakeProfileRepository()
+        val profileRepository = FakeUserProfileRepository()
         val viewModel = OieForecastViewModel(
             repository = repository,
             profileRepository = profileRepository
@@ -87,7 +83,7 @@ class OieForecastViewModelTest {
     fun `forecast location and day changes do not write measured station preferences`() = runBlocking {
         val today = DateUtils.today()
         val tomorrow = DateUtils.addDays(today, 1)
-        val profileRepository = FakeProfileRepository(OieStation.TALLINN)
+        val profileRepository = FakeUserProfileRepository(OieStation.TALLINN)
         val repository = FakeForecastRepository(
             snapshotsByLocation = mapOf(
                 "tallinn" to forecastSnapshot(date = today, locationId = "tallinn", locationName = "Tallinn"),
@@ -123,7 +119,7 @@ class OieForecastViewModelTest {
         )
         val viewModel = OieForecastViewModel(
             repository = repository,
-            profileRepository = FakeProfileRepository(OieStation.TALLINN)
+            profileRepository = FakeUserProfileRepository(OieStation.TALLINN)
         )
 
         viewModel.loadLatestForecast()
@@ -152,7 +148,7 @@ class OieForecastViewModelTest {
                     )
                 )
             ),
-            profileRepository = FakeProfileRepository()
+            profileRepository = FakeUserProfileRepository()
         )
 
         viewModel.loadLatestForecast()
@@ -175,7 +171,7 @@ class OieForecastViewModelTest {
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(days = forecastDates.map(::forecastDay))
             ),
-            profileRepository = FakeProfileRepository()
+            profileRepository = FakeUserProfileRepository()
         )
 
         viewModel.loadLatestForecast()
@@ -200,7 +196,7 @@ class OieForecastViewModelTest {
                     )
                 )
             ),
-            profileRepository = FakeProfileRepository(OieStation.TALLINN)
+            profileRepository = FakeUserProfileRepository(OieStation.TALLINN)
         )
 
         viewModel.setLastMeasuredDate(measuredDate)
@@ -227,7 +223,7 @@ class OieForecastViewModelTest {
                     )
                 )
             ),
-            profileRepository = FakeProfileRepository(OieStation.KURESSAARE)
+            profileRepository = FakeUserProfileRepository(OieStation.KURESSAARE)
         )
 
         viewModel.setLastMeasuredDate("2026-07-11")
@@ -254,7 +250,7 @@ class OieForecastViewModelTest {
                     )
                 )
             ),
-            profileRepository = FakeProfileRepository(OieStation.TARTU)
+            profileRepository = FakeUserProfileRepository(OieStation.TARTU)
         )
 
         viewModel.loadLatestForecast()
@@ -284,7 +280,7 @@ class OieForecastViewModelTest {
                     )
                 )
             ),
-            profileRepository = FakeProfileRepository(OieStation.TARTU)
+            profileRepository = FakeUserProfileRepository(OieStation.TARTU)
         )
 
         viewModel.loadLatestForecast()
@@ -325,7 +321,7 @@ class OieForecastViewModelTest {
         )
         val viewModel = OieForecastViewModel(
             repository = repository,
-            profileRepository = FakeProfileRepository(OieStation.TALLINN)
+            profileRepository = FakeUserProfileRepository(OieStation.TALLINN)
         )
 
         viewModel.setLastMeasuredDate(today)
@@ -365,7 +361,7 @@ class OieForecastViewModelTest {
                     )
                 )
             ),
-            profileRepository = FakeProfileRepository()
+            profileRepository = FakeUserProfileRepository()
         )
 
         viewModel.loadLatestForecast()
@@ -385,7 +381,7 @@ class OieForecastViewModelTest {
     fun `setLastMeasuredDate updates forecast trend measurement timestamps`() = runBlocking {
         val viewModel = OieForecastViewModel(
             repository = FakeForecastRepository(snapshot = forecastSnapshot(date = DateUtils.today())),
-            profileRepository = FakeProfileRepository(OieStation.TARTU)
+            profileRepository = FakeUserProfileRepository(OieStation.TARTU)
         )
 
         viewModel.loadLatestForecast()
@@ -409,7 +405,7 @@ class OieForecastViewModelTest {
                     )
                 )
             ),
-            profileRepository = FakeProfileRepository(OieStation.JOHVI)
+            profileRepository = FakeUserProfileRepository(OieStation.JOHVI)
         )
 
         viewModel.loadLatestForecast()
@@ -438,7 +434,7 @@ class OieForecastViewModelTest {
         )
         val viewModel = OieForecastViewModel(
             repository = repository,
-            profileRepository = FakeProfileRepository()
+            profileRepository = FakeUserProfileRepository()
         )
 
         viewModel.loadLatestForecast()
@@ -470,9 +466,9 @@ class OieForecastViewModelTest {
     }
 
     @Test
-    fun `prognoos reads no measured source at all`() = runBlocking {
+    fun `prognoos makes one forecast request for the profile city and writes no station preference`() = runBlocking {
         val repository = FakeForecastRepository(snapshot = forecastSnapshot(date = DateUtils.today()))
-        val profileRepository = FakeProfileRepository()
+        val profileRepository = FakeUserProfileRepository()
         val viewModel = OieForecastViewModel(
             repository = repository,
             profileRepository = profileRepository
@@ -483,50 +479,6 @@ class OieForecastViewModelTest {
         assertEquals(1, repository.calls)
         assertEquals(listOf("tallinn"), repository.requestedLocationIds)
         assertEquals(0, profileRepository.stationWrites)
-    }
-
-    private class FakeForecastRepository(
-        private val snapshot: OieForecastSnapshot? = null,
-        private val error: Exception? = null,
-        private val snapshotsByLocation: Map<String, OieForecastSnapshot?> = emptyMap()
-    ) : IOieForecastRepository {
-        var calls: Int = 0
-            private set
-        val requestedLocationIds = mutableListOf<String>()
-
-        override suspend fun getLatestForecast(locationId: String): OieForecastSnapshot? {
-            calls += 1
-            requestedLocationIds += locationId
-            error?.let { throw it }
-            return if (snapshotsByLocation.isEmpty()) snapshot else snapshotsByLocation[locationId]
-        }
-    }
-
-    private class FakeProfileRepository(
-        private val station: OieStation = OieStation.TALLINN
-    ) : IUserProfileRepository {
-        var stationWrites: Int = 0
-            private set
-
-        override fun get(): UserProfile = UserProfile(selectedStation = station.id)
-        override fun save(profile: UserProfile) = Unit
-        override fun getLanguage(): AppLanguage = AppLanguage.ET
-        override fun setLanguage(lang: AppLanguage) = Unit
-        override fun getSelectedStation(): OieStation = station
-        override fun setSelectedStation(stationId: Int) {
-            stationWrites += 1
-        }
-        override fun isSetupComplete(): Boolean = true
-        override fun setFirebaseUid(uid: String) = Unit
-
-        private val _showSymptomsFlow = MutableStateFlow(true)
-        override val showSymptomsFlow: StateFlow<Boolean> = _showSymptomsFlow.asStateFlow()
-        override fun getShowSymptoms(): Boolean = _showSymptomsFlow.value
-        override fun setShowSymptoms(show: Boolean) { _showSymptomsFlow.value = show }
-
-        private val personTypes = mutableMapOf<String, String>()
-        override fun savePersonType(uid: String, type: String) { personTypes[uid] = type }
-        override fun getPersonType(uid: String): String? = personTypes[uid]
     }
 
     @Test

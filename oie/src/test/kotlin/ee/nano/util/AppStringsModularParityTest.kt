@@ -8,23 +8,26 @@ import org.junit.Test
 class AppStringsModularParityTest {
 
     @Test
-    fun `modular string maps contain all 679 unique keys`() {
+    fun `every key has Estonian and English text`() {
         val allMaps = listOf(
-            NavStrings, 
-            ForecastStrings, 
-            OieStrings, 
-            DiaryStrings, 
-            MedicationStrings, 
-            AnalysisStrings, 
-            SettingsStrings, 
-            CommonStrings, 
-            NotificationStrings, 
+            NavStrings,
+            ForecastStrings,
+            OieStrings,
+            DiaryStrings,
+            MedicationStrings,
+            AnalysisStrings,
+            SettingsStrings,
+            CommonStrings,
+            NotificationStrings,
             EffectivenessStrings
         )
+        val entries = allMaps.flatMap { it.entries }
+        assertTrue("No string entries found", entries.size > 100)
 
-        val combinedKeys = allMaps.flatMap { it.keys }.toSet()
-        
-        assertEquals("Total unique key count mismatch", 679, combinedKeys.size)
+        val incomplete = entries.flatMap { (key, byLang) ->
+            AppLanguage.entries.filter { byLang[it].isNullOrBlank() }.map { "$key: no ${it.name}" }
+        }
+        assertTrue("Keys missing a language:\n" + incomplete.joinToString("\n"), incomplete.isEmpty())
     }
 
     @Test

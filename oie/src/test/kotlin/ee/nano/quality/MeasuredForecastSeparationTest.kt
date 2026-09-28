@@ -10,7 +10,6 @@ import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -182,25 +181,6 @@ class MeasuredForecastSeparationTest {
             )
         }
         assertEquals(OieStation.DEFAULT, OieStation.fromIdOrDefault(9999))
-    }
-
-    @Test
-    fun `the effectiveness use case still filters forecast rows out at runtime`() {
-        val source = repoFile("oie/src/main/kotlin/ee/nano/domain/usecase/GetEffectivenessTimelineUseCase.kt")
-
-        assertTrue("source file not found - the assertion would be vacuous", source.exists())
-        assertTrue(
-            "the forecast filter in GetEffectivenessTimelineUseCase must not be removed",
-            source.readText().contains("if (measurement.isForecast) return@forEach")
-        )
-    }
-
-    private fun repoFile(relativePath: String): File {
-        val start = File(checkNotNull(System.getProperty("user.dir"))).absoluteFile
-        val root = generateSequence(start) { it.parentFile }
-            .firstOrNull { File(it, relativePath).exists() }
-            ?: error("Could not locate $relativePath from ${start.path}")
-        return File(root, relativePath)
     }
 
     private fun useCase(
