@@ -113,6 +113,7 @@ fun SettingsSectionContent(
     val accountDeletionRequests by syncViewModel.accountDeletionRequests.collectAsState()
     val roleChangePending  by syncViewModel.roleChangePending.collectAsState()
     val dependents        by syncViewModel.dependents.collectAsState()
+    val deletingDependentIds by syncViewModel.deletingDependentIds.collectAsState()
     val isFirebase     by syncViewModel.isFirebaseAvailable.collectAsState()
     val lastError      by syncViewModel.lastError.collectAsState()
     val coroutineScope = rememberCoroutineScope()
@@ -289,7 +290,7 @@ fun SettingsSectionContent(
             confirmButton = {
                 Button(
                     onClick = {
-                        if (dependentToDeleteId == dep.id) {
+                        if (dependentToDeleteId == dep.id && dep.id !in deletingDependentIds) {
                             dependentToDeleteId = null
                             syncViewModel.deleteDependent(dep.id)
                         }
@@ -793,7 +794,8 @@ if (profile.isParent) {
                         DependentPersonRow(
                             person    = dep,
                             onEdit    = { editingDependent = dep },
-                            onDelete  = { dependentToDeleteId = dep.id }
+                            onDelete  = { dependentToDeleteId = dep.id },
+                            deleteEnabled = dep.id !in deletingDependentIds
                         )
                     }
                 }

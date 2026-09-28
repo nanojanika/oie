@@ -102,7 +102,8 @@ fun LinkedChildRow(
 fun DependentPersonRow(
     person: DependentPerson,
     onEdit:     () -> Unit,
-    onDelete:  () -> Unit
+    onDelete:  () -> Unit,
+    deleteEnabled: Boolean = true
 ) {
     val lang = LocalAppLanguage.current
     Row(
@@ -137,11 +138,12 @@ fun DependentPersonRow(
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
-            IconButton(onClick = onDelete) {
+            IconButton(onClick = onDelete, enabled = deleteEnabled) {
                 Icon(
                     Icons.Default.Delete,
                     contentDescription = AppStrings.get("settings.remove", lang),
-                    tint = MaterialTheme.colorScheme.error
+                    tint = if (deleteEnabled) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 )
             }
         }

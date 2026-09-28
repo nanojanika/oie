@@ -19,10 +19,14 @@ import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_CHILD
 import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_DEPENDENT
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -32,6 +36,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import ee.nano.domain.enum.OieStation
@@ -308,17 +313,120 @@ class SyncViewModelTest {
     }
 
     @Test
-    fun `a failed account deletion restores the blanked profile`() {
+    fun `a failed account deletion returns false only once it failed and restores everything it reset`() {
         storedProfile.value = UserProfile(nickname = "Mari")
-        coEvery { syncService.deleteAccount() } returns false
+        val original = SelectedAppContext(activePerson = PersonTarget.ManagedDependent("dependent"), useCustomRange = true)
+        val context = MutableStateFlow(original)
+        every { contextRepository.selectedContext } returns context
+        every { contextRepository.updateContext(any()) } answers { context.value = firstArg() }
+        val remote = CompletableDeferred<Boolean>()
+        coEvery { syncService.deleteAccount() } coAnswers { remote.await() }
         val viewModel = createViewModel()
         dispatcher.scheduler.advanceUntilIdle()
+        viewModel.toggleChildSelection("kid")
+        viewModel.toggleDependentSelection("dependent")
+        viewModel.toggleOwnData()
+        viewModel.setSharedDateRange("2026-08-01", "2026-08-31")
+        viewModel.toggleMonitoredSymptom(5L)
+        privateFlow<Set<String>>(viewModel, "_forecastTrendMarkedDates").value = setOf("2026-08-02")
+        privateFlow<Map<String, List<String>>>(viewModel, "_forecastMarkIconsByDate").value = mapOf("2026-08-02" to listOf("🤧"))
+        val before = listOf(
+            viewModel.selectedChildUids.value, viewModel.selectedDependentIds.value, viewModel.showOwnData.value,
+            viewModel.sharedStartDate.value, viewModel.sharedEndDate.value, viewModel.monitoredSymptomIds.value,
+            viewModel.forecastTrendMarkedDates.value, viewModel.forecastMarkIconsByDate.value
+        )
+        assertEquals(setOf(5L), viewModel.monitoredSymptomIds.value)
+        val beforeContext = context.value
 
-        assertTrue(viewModel.deleteAccount())
+        var result: Boolean? = null
+        TestScope(dispatcher).launch { result = viewModel.deleteAccount() }
+        dispatcher.scheduler.advanceUntilIdle()
+        assertNull(result)
         assertEquals("", viewModel.profile.value.nickname)
+        assertEquals(PersonTarget.Self, context.value.activePerson)
+        assertTrue(viewModel.monitoredSymptomIds.value.isEmpty())
+        assertTrue(viewModel.forecastTrendMarkedDates.value.isEmpty())
+        assertTrue(viewModel.accountDeletionInProgress.value)
+
+        remote.complete(false)
         dispatcher.scheduler.advanceUntilIdle()
 
+        assertEquals(false, result)
         assertEquals("Mari", viewModel.profile.value.nickname)
+        assertEquals(
+            before,
+            listOf(
+                viewModel.selectedChildUids.value, viewModel.selectedDependentIds.value, viewModel.showOwnData.value,
+                viewModel.sharedStartDate.value, viewModel.sharedEndDate.value, viewModel.monitoredSymptomIds.value,
+                viewModel.forecastTrendMarkedDates.value, viewModel.forecastMarkIconsByDate.value
+            )
+        )
+        assertEquals(beforeContext, context.value)
+        assertFalse(viewModel.accountDeletionInProgress.value)
+    }
+
+    @Test
+    fun `a successful account deletion returns true`() {
+        coEvery { syncService.deleteAccount() } returns true
+        val viewModel = createViewModel()
+
+        var result: Boolean? = null
+        TestScope(dispatcher).launch { result = viewModel.deleteAccount() }
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(true, result)
+        assertFalse(viewModel.accountDeletionInProgress.value)
+    }
+
+    @Test
+    fun `a second account deletion while one runs is refused and deletes once`() {
+        val remote = CompletableDeferred<Boolean>()
+        coEvery { syncService.deleteAccount() } coAnswers { remote.await() }
+        val viewModel = createViewModel()
+        val scope = TestScope(dispatcher)
+
+        val results = mutableListOf<Boolean>()
+        scope.launch { results += viewModel.deleteAccount() }
+        dispatcher.scheduler.advanceUntilIdle()
+        scope.launch { results += viewModel.deleteAccount() }
+        dispatcher.scheduler.advanceUntilIdle()
+        remote.complete(true)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf(false, true), results)
+        coVerify(exactly = 1) { syncService.deleteAccount() }
+    }
+
+    @Test
+    fun `a second dependent deletion while one runs is skipped and the row is marked pending`() {
+        val remote = CompletableDeferred<Boolean>()
+        coEvery { syncService.deleteDependent(any(), any()) } coAnswers { remote.await() }
+        val viewModel = createViewModel()
+
+        viewModel.deleteDependent("dependent")
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(setOf("dependent"), viewModel.deletingDependentIds.value)
+        viewModel.deleteDependent("dependent")
+        dispatcher.scheduler.advanceUntilIdle()
+        remote.complete(true)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 1) { syncService.deleteDependent("parent", "dependent") }
+        assertTrue(viewModel.deletingDependentIds.value.isEmpty())
+    }
+
+    @Test
+    fun `a failed dependent deletion can be retried`() {
+        coEvery { syncService.deleteDependent(any(), any()) } returns false
+        val viewModel = createViewModel()
+
+        viewModel.deleteDependent("dependent")
+        dispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.deletingDependentIds.value.isEmpty())
+        viewModel.deleteDependent("dependent")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 2) { syncService.deleteDependent("parent", "dependent") }
     }
 
     @Test
@@ -346,6 +454,10 @@ class SyncViewModelTest {
     }
 
     private fun createViewModel() = SyncViewModel(profileStore, dao, contextRepository, syncService)
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> privateFlow(target: Any, name: String): MutableStateFlow<T> =
+        target.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(target) as MutableStateFlow<T>
 
     private companion object {
         const val TEST_DATE = "2026-08-20"
