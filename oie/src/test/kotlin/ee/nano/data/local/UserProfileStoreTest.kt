@@ -110,6 +110,81 @@ class UserProfileStoreTest {
         assertFalse(store.neutralizeLegacyGuestSession())
     }
 
+    @Test
+    fun `a new firebase uid resets the previous account's status flags`() {
+        store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a", isInactive = true, pendingDeletion = true))
+
+        store.setFirebaseUid("uid-b")
+
+        assertEquals("uid-b", store.get().firebaseUid)
+        assertFalse(store.get().isInactive)
+        assertFalse(store.get().pendingDeletion)
+        assertEquals("Mari", store.get().nickname)
+        assertEquals(store.get(), store.profileFlow.value)
+        val restarted = UserProfileStore(contextFor(prefs)).get()
+        assertFalse(restarted.isInactive || restarted.pendingDeletion)
+    }
+
+    @Test
+    fun `the same firebase uid keeps the status flags`() {
+        store.save(UserProfile(nickname = "Mari", firebaseUid = "uid-a", isInactive = true, pendingDeletion = true))
+
+        store.setFirebaseUid("uid-a")
+
+        assertTrue(store.get().isInactive)
+        assertTrue(store.get().pendingDeletion)
+    }
+
+    @Test
+    fun `a first stored firebase uid keeps the status flags`() {
+        store.save(UserProfile(nickname = "Mari", isInactive = true, pendingDeletion = true))
+
+        store.setFirebaseUid("uid-a")
+
+        assertTrue(store.get().isInactive && store.get().pendingDeletion)
+    }
+
+    @Test
+    fun `the local backup restore keeps the guest flag until the session is neutralized`() {
+        store.save(UserProfile(nickname = "Guest"))
+        prefs.edit().putBoolean("is_guest_session", true).putString("backup_nickname", "Owner").apply()
+
+        store.restoreLegacyGuestBackup()
+        assertEquals("Owner", store.profileFlow.value.nickname)
+        assertTrue(prefs.getBoolean("is_guest_session", false))
+
+        assertTrue(store.neutralizeLegacyGuestSession())
+        assertEquals("Owner", store.get().nickname)
+        assertFalse(store.neutralizeLegacyGuestSession())
+    }
+
+    @Test
+    fun `a restored legacy guest backup does not keep the guest's status flags`() {
+        store.save(UserProfile(nickname = "Guest", isInactive = true, pendingDeletion = true))
+        prefs.edit().putBoolean("is_guest_session", true).putString("backup_nickname", "Owner").apply()
+
+        assertTrue(store.neutralizeLegacyGuestSession())
+
+        assertFalse(store.profileFlow.value.isInactive)
+        assertFalse(store.profileFlow.value.pendingDeletion)
+    }
+
+    @Test
+    fun `concurrent writers leave profileFlow on the stored profile`() {
+        val threads = (0 until 4).map { t ->
+            Thread {
+                repeat(300) { i ->
+                    if (t % 2 == 0) store.setSelectedStation(t * 1000 + i)
+                    else store.setDefaultTab("tab-$t-$i")
+                }
+            }
+        }
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+
+        assertEquals(store.get(), store.profileFlow.value)
+    }
+
     private fun contextFor(prefs: SharedPreferences): Context =
         mockk<Context>().also { every { it.getSharedPreferences(any(), any()) } returns prefs }
 

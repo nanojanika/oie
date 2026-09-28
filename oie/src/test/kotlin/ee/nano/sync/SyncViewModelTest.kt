@@ -313,6 +313,21 @@ class SyncViewModelTest {
     }
 
     @Test
+    fun `an edit after setup keeps the stored role and the first setup takes the chosen one`() {
+        storedProfile.value = UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT)
+        every { profileStore.isSetupComplete() } returns true
+        val viewModel = createViewModel()
+
+        viewModel.saveProfile(UserProfile(nickname = "Mari-Liis", role = UserProfile.ROLE_CHILD))
+        verify { profileStore.save(UserProfile(nickname = "Mari-Liis", role = UserProfile.ROLE_PARENT)) }
+
+        storedProfile.value = UserProfile()
+        every { profileStore.isSetupComplete() } returns false
+        viewModel.saveProfile(UserProfile(nickname = "Ema", role = UserProfile.ROLE_PARENT))
+        verify { profileStore.save(UserProfile(nickname = "Ema", role = UserProfile.ROLE_PARENT)) }
+    }
+
+    @Test
     fun `a failed account deletion returns false only once it failed and restores everything it reset`() {
         storedProfile.value = UserProfile(nickname = "Mari")
         val original = SelectedAppContext(activePerson = PersonTarget.ManagedDependent("dependent"), useCustomRange = true)
@@ -342,7 +357,7 @@ class SyncViewModelTest {
         TestScope(dispatcher).launch { result = viewModel.deleteAccount() }
         dispatcher.scheduler.advanceUntilIdle()
         assertNull(result)
-        assertEquals("", viewModel.profile.value.nickname)
+        assertEquals("Mari", viewModel.profile.value.nickname)
         assertEquals(PersonTarget.Self, context.value.activePerson)
         assertTrue(viewModel.monitoredSymptomIds.value.isEmpty())
         assertTrue(viewModel.forecastTrendMarkedDates.value.isEmpty())
@@ -367,7 +382,8 @@ class SyncViewModelTest {
 
     @Test
     fun `a successful account deletion returns true`() {
-        coEvery { syncService.deleteAccount() } returns true
+        storedProfile.value = UserProfile(nickname = "Mari")
+        coEvery { syncService.deleteAccount() } coAnswers { storedProfile.value = UserProfile(); true }
         val viewModel = createViewModel()
 
         var result: Boolean? = null
@@ -375,6 +391,7 @@ class SyncViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(true, result)
+        assertEquals(UserProfile(), viewModel.profile.value)
         assertFalse(viewModel.accountDeletionInProgress.value)
     }
 

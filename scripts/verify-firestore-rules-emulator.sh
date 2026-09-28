@@ -328,4 +328,45 @@ expect_status 403 DELETE 'users/pb/messages/child_deletion_approved_kid9' '' kid
 expect_status 403 DELETE 'users/pb/messages/child_deletion_approved_kid9' '' attacker
 expect_status 200 DELETE 'users/pb/messages/child_deletion_approved_kid9' '' pa
 
+seed 'users/kid7/profile/data' "{\"fields\":{\"nickname\":$(str Kid7),\"role\":$(str child),\"pairingCode\":$(str KID7CODE)}}"
+seed 'users/kid7/linkedParents/p7' "{\"fields\":{\"nickname\":$(str P7),\"pairingCode\":$(str OLDCODE)}}"
+seed 'users/p7/linkedChildren/kid7' "{\"fields\":{\"nickname\":$(str Kid7)}}"
+
+expect_status 403 PATCH 'users/kid7/profile/data?updateMask.fieldPaths=nickname' "{\"fields\":{\"nickname\":$(str Renamed)}}" p7
+expect_status 403 PATCH 'users/kid7/profile/data' "{\"fields\":{\"nickname\":$(str Renamed),\"role\":$(str child),\"pairingCode\":$(str KID7CODE)}}" p7
+expect_status 403 PATCH 'users/kid7/profile/data?updateMask.fieldPaths=pairingCode' '{"fields":{"pairingCode":{"nullValue":null}}}' attacker
+expect_status 403 PATCH 'users/kid7/profile/data?updateMask.fieldPaths=role' "{\"fields\":{\"role\":$(str parent)}}" p7
+expect_status 403 PATCH 'users/kid7/profile/data?updateMask.fieldPaths=isInactive' '{"fields":{"isInactive":{"booleanValue":true}}}' p7
+expect_status 403 PATCH 'users/kid7/profile/data?updateMask.fieldPaths=pendingDeletion' '{"fields":{"pendingDeletion":{"booleanValue":true}}}' p7
+expect_status 403 PATCH 'users/kid7/profile/data?updateMask.fieldPaths=pairingCode' "{\"fields\":{\"pairingCode\":$(str OTHER)}}" p7
+expect_status 403 PATCH 'users/kid7/profile/data?updateMask.fieldPaths=pairingCode' '{"fields":{"pairingCode":{"nullValue":null}}}' p7
+seed 'users/kid7/linkedParents/p7' "{\"fields\":{\"nickname\":$(str P7),\"pairingCode\":$(str KID7CODE)}}"
+expect_status 200 PATCH 'users/kid7/profile/data?updateMask.fieldPaths=pairingCode' '{"fields":{"pairingCode":{"nullValue":null}}}' p7
+
+seed 'roleChangeRequests/kid7' "{\"fields\":{\"nickname\":$(str Kid7)}}"
+expect_status 403 PATCH 'users/kid7/profile/data?updateMask.fieldPaths=role' "{\"fields\":{\"role\":$(str admin)}}" p7
+expect_commit 200 p7 "{\"writes\":[
+{\"update\":{\"name\":$(doc_name users/kid7/profile/data),\"fields\":{\"role\":$(str parent)}},\"updateMask\":{\"fieldPaths\":[\"role\"]},\"currentDocument\":{\"exists\":true}},
+{\"delete\":$(doc_name roleChangeRequests/kid7)},
+{\"delete\":$(doc_name users/p7/linkedChildren/kid7)},
+{\"delete\":$(doc_name users/kid7/linkedParents/p7)}]}"
+seed 'users/kid7/linkedParents/p7' "{\"fields\":{\"nickname\":$(str P7)}}"
+
+seed 'accountDeletionRequests/kid7' "{\"fields\":{\"nickname\":$(str Kid7)}}"
+expect_status 403 PATCH 'users/kid7/profile/data?updateMask.fieldPaths=isInactive' '{"fields":{"isInactive":{"booleanValue":false}}}' p7
+expect_commit 200 p7 "{\"writes\":[
+{\"update\":{\"name\":$(doc_name users/kid7/profile/data),\"fields\":{\"pendingDeletion\":{\"booleanValue\":false}}},\"updateMask\":{\"fieldPaths\":[\"pendingDeletion\"]},\"currentDocument\":{\"exists\":true}},
+{\"delete\":$(doc_name accountDeletionRequests/kid7)}]}"
+seed 'accountDeletionRequests/kid7' "{\"fields\":{\"nickname\":$(str Kid7)}}"
+expect_commit 200 p7 "{\"writes\":[
+{\"update\":{\"name\":$(doc_name users/kid7/profile/data),\"fields\":{\"isInactive\":{\"booleanValue\":true},\"pendingDeletion\":{\"booleanValue\":true}}},\"updateMask\":{\"fieldPaths\":[\"isInactive\",\"pendingDeletion\"]},\"currentDocument\":{\"exists\":true}},
+{\"delete\":$(doc_name accountDeletionRequests/kid7)}]}"
+
+seed 'accountDeletionRequests/kid7' "{\"fields\":{\"nickname\":$(str Kid7)}}"
+expect_status 403 PATCH 'users/kid7/profile/data?updateMask.fieldPaths=isInactive' '{"fields":{"isInactive":{"booleanValue":false}}}' p7
+expect_status 403 PATCH 'users/kid7/profile/data?updateMask.fieldPaths=isInactive' '{"fields":{}}' p7
+expect_status 403 PATCH 'users/kid7/profile/data' "{\"fields\":{\"nickname\":$(str Kid7),\"role\":$(str parent),\"pendingDeletion\":{\"booleanValue\":true}}}" p7
+expect_status 403 PATCH 'users/kid7/profile/data?updateMask.fieldPaths=isInactive' "{\"fields\":{\"isInactive\":$(str true)}}" p7
+expect_status 200 GET 'users/kid7/profile/data' '' p7
+
 echo "Firestore emulator rule checks passed."

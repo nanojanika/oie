@@ -18,6 +18,8 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
     private val _showSymptomsFlow = MutableStateFlow(getShowSymptoms())
     override val showSymptomsFlow: StateFlow<Boolean> = _showSymptomsFlow.asStateFlow()
 
+    private val lock = Any()
+
     private val _profileFlow = MutableStateFlow(get())
     val profileFlow: StateFlow<UserProfile> = _profileFlow.asStateFlow()
 
@@ -34,8 +36,11 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         pendingDeletion  = prefs.getBoolean(KEY_PENDING_DELETION, false)
     )
 
-    private fun publishProfile() {
-        _profileFlow.value = get()
+    private inline fun write(block: () -> Unit) {
+        synchronized(lock) {
+            block()
+            _profileFlow.value = get()
+        }
     }
 
     override fun getLanguage(): AppLanguage =
@@ -45,7 +50,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         prefs.edit().putString(KEY_LANGUAGE, if (lang == AppLanguage.EN) "en" else "et").apply()
     }
 
-    override fun save(profile: UserProfile) {
+    override fun save(profile: UserProfile) = write {
         val ed = prefs.edit()
         ed.putString(KEY_NICKNAME, profile.nickname)
         ed.putString(KEY_AVATAR, profile.avatar)
@@ -61,26 +66,28 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         ed.putBoolean(KEY_PENDING_DELETION, profile.pendingDeletion)
         ed.apply()
         _showSymptomsFlow.value = profile.showSymptoms
-        publishProfile()
     }
 
     override fun isSetupComplete(): Boolean =
         prefs.getString(KEY_NICKNAME, null)?.isNotBlank() == true
 
-    override fun setFirebaseUid(uid: String) {
-        prefs.edit().putString(KEY_FIREBASE_UID, uid).apply()
-        publishProfile()
+    override fun setFirebaseUid(uid: String) = write {
+        val ed = prefs.edit().putString(KEY_FIREBASE_UID, uid)
+        val stored = prefs.getString(KEY_FIREBASE_UID, null)
+        if (stored != null && stored != uid) {
+            ed.putBoolean(KEY_IS_INACTIVE, false)
+            ed.putBoolean(KEY_PENDING_DELETION, false)
+        }
+        ed.apply()
     }
 
-    fun setPairingCode(code: String?) {
+    fun setPairingCode(code: String?) = write {
         if (code != null) prefs.edit().putString(KEY_PAIRING_CODE, code).apply()
         else              prefs.edit().remove(KEY_PAIRING_CODE).apply()
-        publishProfile()
     }
 
-    fun setDefaultTab(tab: String) {
+    fun setDefaultTab(tab: String) = write {
         prefs.edit().putString(KEY_DEFAULT_TAB, tab).apply()
-        publishProfile()
     }
 
     fun savePersonName(uid: String, name: String) {
@@ -114,9 +121,8 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
             .apply()
     }
 
-    override fun setSelectedStation(stationId: Int) {
+    override fun setSelectedStation(stationId: Int) = write {
         prefs.edit().putInt(KEY_SELECTED_STATION, stationId).apply()
-        publishProfile()
     }
 
     override fun getSelectedStation(): OieStation =
@@ -124,17 +130,15 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
 
     override fun getShowSymptoms(): Boolean = prefs.getBoolean(KEY_SHOW_SYMPTOMS, true)
 
-    override fun setShowSymptoms(show: Boolean) {
+    override fun setShowSymptoms(show: Boolean) = write {
         prefs.edit().putBoolean(KEY_SHOW_SYMPTOMS, show).apply()
         _showSymptomsFlow.value = show
-        publishProfile()
     }
 
-    fun clearProfile() {
+    fun clearProfile() = write {
         val lang = prefs.getString(KEY_LANGUAGE, "et") ?: "et"
         prefs.edit().clear().putString(KEY_LANGUAGE, lang).apply()
         _showSymptomsFlow.value = true
-        publishProfile()
     }
 
     fun getMonitoredSymptomIds(): Set<Long> {
@@ -168,7 +172,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
 
     private fun shownMessageIdsKey(uid: String) = "${KEY_SHOWN_MESSAGE_IDS}_$uid"
 
-    private fun restoreFromBackup() {
+    private fun restoreFromBackup() = write {
         prefs.edit().also { ed ->
             ed.putString(KEY_NICKNAME,    prefs.getString(KEY_BACKUP_NICKNAME, "") ?: "")
             ed.putString(KEY_AVATAR,      prefs.getString(KEY_BACKUP_AVATAR, "🦊") ?: "🦊")
@@ -188,24 +192,25 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
             } else {
                 ed.remove(KEY_MONITORED_SYMPTOM_IDS)
             }
-            ed.putBoolean(KEY_IS_GUEST_SESSION, false)
+            ed.putBoolean(KEY_IS_INACTIVE, false)
+            ed.putBoolean(KEY_PENDING_DELETION, false)
             clearBackupKeys(ed)
         }.apply()
-        publishProfile()
     }
 
-    fun neutralizeLegacyGuestSession(): Boolean {
+    fun restoreLegacyGuestBackup() {
         val wasGuestSession = prefs.getBoolean(KEY_IS_GUEST_SESSION, false)
         if (wasGuestSession && hasGuestBackup()) {
             restoreFromBackup()
-            return true
+        } else if (hasGuestBackup()) {
+            prefs.edit().also { clearBackupKeys(it) }.apply()
         }
+    }
 
-        prefs.edit().also { ed ->
-            if (wasGuestSession) ed.putBoolean(KEY_IS_GUEST_SESSION, false)
-            clearBackupKeys(ed)
-        }.apply()
-
+    fun neutralizeLegacyGuestSession(): Boolean {
+        restoreLegacyGuestBackup()
+        val wasGuestSession = prefs.getBoolean(KEY_IS_GUEST_SESSION, false)
+        if (wasGuestSession) prefs.edit().putBoolean(KEY_IS_GUEST_SESSION, false).apply()
         return wasGuestSession
     }
 

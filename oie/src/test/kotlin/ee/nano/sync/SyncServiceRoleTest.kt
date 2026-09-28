@@ -64,6 +64,38 @@ class SyncServiceRoleTest {
     }
 
     @Test
+    fun `a launch without Firebase keeps the legacy guest flag for a later launch`() {
+        clearMocks(profileStore, answers = false)
+        val app = mockk<ee.nano.app.OieApp>(relaxed = true)
+        every { app.firebaseAvailable } returns false
+        val noFirebase = mockk<Context>(relaxed = true)
+        every { noFirebase.applicationContext } returns app
+
+        val service = SyncService(noFirebase, testScope, profileStore, dao)
+
+        assertFalse(service.isAvailable.value)
+        verify(exactly = 1) { profileStore.restoreLegacyGuestBackup() }
+        verify(exactly = 0) { profileStore.neutralizeLegacyGuestSession() }
+    }
+
+    @Test
+    fun `a failed Firebase init keeps the legacy guest flag for a later launch`() {
+        clearMocks(profileStore, answers = false)
+        every { FirebaseAuth.getInstance() } throws IllegalStateException("no default app")
+
+        val service = SyncService(context, testScope, profileStore, dao)
+
+        assertFalse(service.isAvailable.value)
+        verify(exactly = 1) { profileStore.restoreLegacyGuestBackup() }
+        verify(exactly = 0) { profileStore.neutralizeLegacyGuestSession() }
+    }
+
+    @Test
+    fun `a launch with Firebase neutralizes the legacy guest session`() {
+        verify(exactly = 1) { profileStore.neutralizeLegacyGuestSession() }
+    }
+
+    @Test
     fun `UserRole fromKey returns correct role`() {
         assertEquals(UserRole.CHILD,  UserRole.fromKey("child"))
         assertEquals(UserRole.PARENT, UserRole.fromKey("parent"))

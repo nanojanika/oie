@@ -56,42 +56,6 @@ class ProfileSyncManagerTest {
     }
 
     @Test
-    fun `uploadProfile merges only nickname avatar and role`() = runTest {
-        every { profileStore.get() } returns UserProfile(
-            nickname = "Mari",
-            avatar = "🦊",
-            role = UserProfile.ROLE_CHILD,
-            pairingCode = "ABCD1234",
-            isInactive = true,
-            pendingDeletion = true
-        )
-        val users = mockk<CollectionReference>()
-        val userDoc = mockk<DocumentReference>()
-        val profileColl = mockk<CollectionReference>()
-        val profileDoc = mockk<DocumentReference>()
-        val linkedChildren = mockk<CollectionReference>()
-        val emptySnapshot = mockk<QuerySnapshot>()
-        every { db.collection("users") } returns users
-        every { users.document("kid") } returns userDoc
-        every { userDoc.collection("profile") } returns profileColl
-        every { profileColl.document("data") } returns profileDoc
-        every { profileDoc.set(any(), any<SetOptions>()) } returns Tasks.forResult(null)
-        every { userDoc.collection("linkedChildren") } returns linkedChildren
-        every { linkedChildren.get() } returns Tasks.forResult(emptySnapshot)
-        every { emptySnapshot.documents } returns emptyList()
-
-        ProfileSyncManager(TestScope(), profileStore).uploadProfile(db, "kid")
-
-        verify(exactly = 1) {
-            profileDoc.set(
-                mapOf("nickname" to "Mari", "avatar" to "🦊", "role" to UserProfile.ROLE_CHILD),
-                SetOptions.merge()
-            )
-        }
-        verify(exactly = 0) { profileDoc.set(any()) }
-    }
-
-    @Test
     fun `own-profile snapshot saves the deletion flags once`() {
         var local = UserProfile(nickname = "Mari")
         every { profileStore.get() } answers { local }
@@ -129,6 +93,75 @@ class ProfileSyncManagerTest {
     }
 
     @Test
+    fun `the first upload after setup merges nickname, avatar and role and leaves the other fields`() = runManagerTest {
+        every { profileStore.isSetupComplete() } returns true
+        every { profileStore.get() } returns UserProfile(
+            nickname = "Mari", avatar = "🦊", role = UserProfile.ROLE_PARENT,
+            pairingCode = "ABCD1234", isInactive = true, pendingDeletion = true
+        )
+
+        manager.uploadProfile(fake.db, CHILD)
+
+        assertEquals(
+            listOf(Write(Op.SET, "users/$CHILD/profile/data", mapOf("nickname" to "Mari", "avatar" to "🦊", "role" to UserProfile.ROLE_PARENT), merge = true)),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `once the remote profile has a role the upload no longer writes it`() = runManagerTest {
+        every { profileStore.isSetupComplete() } returns true
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🦊", role = UserProfile.ROLE_CHILD)
+        fake.seed(
+            "users/$CHILD/profile/data",
+            mapOf("nickname" to "Old", "role" to UserProfile.ROLE_PARENT, "pairingCode" to "ABCD1234", "isInactive" to true)
+        )
+
+        manager.uploadProfile(fake.db, CHILD)
+
+        assertEquals(
+            listOf(Write(Op.SET, "users/$CHILD/profile/data", mapOf("nickname" to "Mari", "avatar" to "🦊"), merge = true)),
+            fake.writes
+        )
+        assertEquals(
+            mapOf("nickname" to "Mari", "avatar" to "🦊", "role" to UserProfile.ROLE_PARENT, "pairingCode" to "ABCD1234", "isInactive" to true),
+            fake.data("users/$CHILD/profile/data")
+        )
+    }
+
+    @Test
+    fun `an unreadable remote profile is uploaded without the role`() = runManagerTest {
+        every { profileStore.isSetupComplete() } returns true
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🦊", role = UserProfile.ROLE_CHILD)
+        fake.fail("users/$CHILD/profile/data", on = FakeFirestore.On.READ)
+
+        manager.uploadProfile(fake.db, CHILD)
+
+        assertEquals(mapOf("nickname" to "Mari", "avatar" to "🦊"), fake.data("users/$CHILD/profile/data"))
+        verify { Log.w("ProfileSyncManager", "Profile read before upload failed: offline") }
+    }
+
+    @Test
+    fun `the sign-in upload before setup leaves the role to the upload that completes setup`() = runManagerTest {
+        var setupComplete = false
+        var local = UserProfile()
+        every { profileStore.isSetupComplete() } answers { setupComplete }
+        every { profileStore.get() } answers { local }
+
+        manager.uploadProfile(fake.db, CHILD)
+        assertEquals(mapOf("nickname" to "", "avatar" to "🦊"), fake.data("users/$CHILD/profile/data"))
+
+        local = UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
+        setupComplete = true
+        manager.uploadProfile(fake.db, CHILD)
+
+        assertEquals(
+            mapOf("nickname" to "Ema", "avatar" to "🌷", "role" to UserProfile.ROLE_PARENT),
+            fake.data("users/$CHILD/profile/data")
+        )
+    }
+
+    @Test
     fun `uploadProfile copies nickname and avatar to each linked child's linkedParents entry`() = runManagerTest {
         every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
         fake.seed("users/$PARENT/linkedChildren/$CHILD")
@@ -139,15 +172,15 @@ class ProfileSyncManagerTest {
         val copy = mapOf("nickname" to "Ema", "avatar" to "🌷")
         assertEquals(
             listOf(
-                Write(Op.SET, "users/$CHILD/linkedParents/$PARENT", copy),
-                Write(Op.SET, "users/$CHILD2/linkedParents/$PARENT", copy)
+                Write(Op.SET, "users/$CHILD/linkedParents/$PARENT", copy, merge = true),
+                Write(Op.SET, "users/$CHILD2/linkedParents/$PARENT", copy, merge = true)
             ),
             fake.writes.drop(1)
         )
     }
 
     @Test
-    fun `a failing linked-parent copy skips the remaining children (known defect)`() = runManagerTest {
+    fun `a failing linked-parent copy does not skip the remaining children`() = runManagerTest {
         every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
         fake.seed("users/$PARENT/linkedChildren/$CHILD")
         fake.seed("users/$PARENT/linkedChildren/$CHILD2")
@@ -155,20 +188,34 @@ class ProfileSyncManagerTest {
 
         manager.uploadProfile(fake.db, PARENT)
 
+        assertEquals(listOf("users/$PARENT/profile/data", "users/$CHILD2/linkedParents/$PARENT"), fake.writes.map { it.path })
+        assertEquals(mapOf("nickname" to "Ema", "avatar" to "🌷"), fake.data("users/$CHILD2/linkedParents/$PARENT"))
+        verify { Log.w("ProfileSyncManager", "Linked profile copy for $CHILD failed: offline") }
+    }
+
+    @Test
+    fun `a failed linked-children read skips the copies after the profile upload`() = runManagerTest {
+        every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
+        fake.fail("users/$PARENT/linkedChildren", on = FakeFirestore.On.READ)
+
+        manager.uploadProfile(fake.db, PARENT)
+
         assertEquals(listOf("users/$PARENT/profile/data"), fake.writes.map { it.path })
-        assertNull(fake.data("users/$CHILD2/linkedParents/$PARENT"))
         verify { Log.w("ProfileSyncManager", "Linked profile copy update failed: offline") }
     }
 
     @Test
-    fun `the linked-parent copy replaces the whole entry and drops its other fields (known defect)`() = runManagerTest {
+    fun `the linked-parent copy merges and keeps the entry's pairing code`() = runManagerTest {
         every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
         fake.seed("users/$PARENT/linkedChildren/$CHILD")
         fake.seed("users/$CHILD/linkedParents/$PARENT", mapOf("nickname" to "Old", "avatar" to "👤", "pairingCode" to "ABCD1234"))
 
         manager.uploadProfile(fake.db, PARENT)
 
-        assertEquals(mapOf("nickname" to "Ema", "avatar" to "🌷"), fake.data("users/$CHILD/linkedParents/$PARENT"))
+        assertEquals(
+            mapOf("nickname" to "Ema", "avatar" to "🌷", "pairingCode" to "ABCD1234"),
+            fake.data("users/$CHILD/linkedParents/$PARENT")
+        )
     }
 
     @Test
@@ -352,6 +399,42 @@ class ProfileSyncManagerTest {
 
         verify(exactly = 1) { profileStore.save(UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT)) }
         assertEquals(listOf(false), roleChanges)
+    }
+
+    @Test
+    fun `a profile doc the server no longer has clears the stored deletion flags and keeps the role`() = runManagerTest {
+        var local = UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT, isInactive = true, pendingDeletion = true)
+        every { profileStore.get() } answers { local }
+        every { profileStore.save(any()) } answers { local = firstArg() }
+        manager.listenToOwnProfile(fake.db, CHILD) {}
+
+        fake.emit("users/$CHILD/profile/data")
+        fake.emit("users/$CHILD/profile/data")
+
+        verify(exactly = 1) { profileStore.save(UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT)) }
+    }
+
+    @Test
+    fun `a profile doc missing only from the cache keeps the stored deletion flags`() = runManagerTest {
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", isInactive = true, pendingDeletion = true)
+        manager.listenToOwnProfile(fake.db, CHILD) {}
+
+        fake.emit("users/$CHILD/profile/data", fromCache = true)
+
+        verify(exactly = 0) { profileStore.save(any()) }
+    }
+
+    @Test
+    fun `a remote profile without a role keeps the local role`() = runManagerTest {
+        var local = UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT)
+        every { profileStore.get() } answers { local }
+        every { profileStore.save(any()) } answers { local = firstArg() }
+        fake.seed("users/$CHILD/profile/data", mapOf("nickname" to "Mari", "isInactive" to true))
+        manager.listenToOwnProfile(fake.db, CHILD) {}
+
+        fake.emit("users/$CHILD/profile/data")
+
+        verify(exactly = 1) { profileStore.save(UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT, isInactive = true)) }
     }
 
     @Test

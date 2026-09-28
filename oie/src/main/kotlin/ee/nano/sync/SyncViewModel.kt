@@ -33,8 +33,7 @@ class SyncViewModel(
     val syncService:          SyncService
 ) : ViewModel() {
 
-    private val _profile = MutableStateFlow(profileStore.get())
-    val profile: StateFlow<UserProfile> = _profile
+    val profile: StateFlow<UserProfile> = profileStore.profileFlow
     
     private val _selectedContext = MutableStateFlow(contextRepo.selectedContext.value)
     val selectedContext: StateFlow<SelectedAppContext> = _selectedContext.asStateFlow()
@@ -812,7 +811,6 @@ class SyncViewModel(
             context = contextRepo.selectedContext.value
         )
         val emptyProfile = UserProfile()
-        _profile.value = emptyProfile
         _monitoredSymptomIds.value = emptySet()
         _selectedChildUids.value = emptySet()
         _selectedDependentIds.value = emptySet()
@@ -842,7 +840,6 @@ class SyncViewModel(
                 Log.w("SyncViewModel", "deleteAccount failed: ${e.message}")
             } finally {
                 try {
-                    _profile.value = profileStore.get()
                     if (!deleted) snapshot.restore()
                 } catch (e: Exception) {
                     Log.w("SyncViewModel", "Restoring after a failed account deletion failed: ${e.message}")
@@ -883,8 +880,8 @@ class SyncViewModel(
 
     fun saveProfile(profile: UserProfile) {
         val stored = profileStore.get()
-        profileStore.save(profile.copy(isInactive = stored.isInactive, pendingDeletion = stored.pendingDeletion))
-        _profile.value = profileStore.get()
+        val role = if (profileStore.isSetupComplete()) stored.role else profile.role
+        profileStore.save(profile.copy(role = role, isInactive = stored.isInactive, pendingDeletion = stored.pendingDeletion))
         syncService.uploadCurrentProfile()
     }
 
@@ -1055,10 +1052,6 @@ class SyncViewModel(
         }
 
     init {
-        viewModelScope.launch {
-            profileStore.profileFlow.collect { _profile.value = it }
-        }
-
         viewModelScope.launch {
             contextRepo.selectedContext.collect { 
                 if (_selectedContext.value != it) {

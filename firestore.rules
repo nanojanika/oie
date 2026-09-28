@@ -48,8 +48,23 @@ service cloud.firestore {
       allow read, write: if isSignedIn() && isOwner(uid);
     }
 
+    function parentProfileUpdateAllowed(childUid) {
+      let keys = request.resource.data.diff(resource.data).affectedKeys();
+      return keys.hasOnly(['role', 'isInactive', 'pendingDeletion', 'pairingCode'])
+        && (!keys.hasAny(['role'])
+          || (request.resource.data.get('role', null) == 'parent' && hasRoleChangeRequest(childUid)))
+        && (!keys.hasAny(['isInactive'])
+          || (request.resource.data.get('isInactive', null) == true && hasAccountDeletionRequest(childUid)))
+        && (!keys.hasAny(['pendingDeletion'])
+          || (request.resource.data.get('pendingDeletion', null) is bool && hasAccountDeletionRequest(childUid)))
+        && (!keys.hasAny(['pairingCode'])
+          || (request.resource.data.get('pairingCode', null) == null
+            && resource.data.get('pairingCode', null) == get(/databases/$(database)/documents/users/$(childUid)/linkedParents/$(request.auth.uid)).data.get('pairingCode', null)));
+    }
+
     match /users/{childUid}/profile/data {
-      allow read, update: if isSignedIn() && isLinkedParent(childUid);
+      allow read: if isSignedIn() && isLinkedParent(childUid);
+      allow update: if isSignedIn() && isLinkedParent(childUid) && parentProfileUpdateAllowed(childUid);
     }
 
     match /users/{parentUid}/linkedChildren/{childUid} {
