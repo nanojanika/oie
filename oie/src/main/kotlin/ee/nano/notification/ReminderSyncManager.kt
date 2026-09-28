@@ -9,6 +9,7 @@ import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.data.local.DiaryDao
 import ee.nano.sync.SyncService
 import ee.nano.util.DateUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -257,33 +258,15 @@ class ReminderSyncManager(
     ) = withContext(Dispatchers.IO) {
         reminders.forEach { remoteEntry ->
             try {
-                context.records[remoteEntry.medicationId]?.let { record ->
-                    val existingRecord = dao.getMedicationRecord(record.id)
-                    if (existingRecord == null) {
-                        dao.insertMedication(record)
-                    }
-                }
-
                 val roomTargetUid = if (context.subjectKind == MedicationSubjectKind.OWN) null else context.subjectUid
-
-                val existing = dao.getMedicationEntryByFlexibleId(
-                    remoteEntry.remoteId ?: remoteEntry.id,
-                    roomTargetUid
-                )
-
-                val entryToSave = remoteEntry.copy(
-                    id = existing?.id ?: 0L,
-                    remoteId = remoteEntry.remoteId ?: remoteEntry.id,
-                    targetUid = roomTargetUid
-                )
-
-                if (existing == null) {
-                    dao.insertMedicationEntry(entryToSave)
-                    Log.d(tag, "Auto-adopted new remote reminder for ${context.personName ?: "self"}")
-                } else if (existing != entryToSave) {
-                    dao.updateMedicationEntry(entryToSave)
-                    Log.d(tag, "Updated auto-adopted reminder for ${context.personName ?: "self"}")
+                val adopted = dao.adoptMedicationEntry(remoteEntry, context.records[remoteEntry.medicationId], roomTargetUid)
+                when {
+                    adopted == null -> Log.w(tag, "Auto-adoption skipped for entry ${remoteEntry.id}: unknown medication ${remoteEntry.medicationId}")
+                    adopted.inserted -> Log.d(tag, "Auto-adopted new remote reminder for ${context.personName ?: "self"}")
+                    else -> Log.d(tag, "Checked auto-adopted reminder for ${context.personName ?: "self"}")
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(tag, "Auto-adoption failed for entry ${remoteEntry.id}: ${e.message}")
             }

@@ -4,7 +4,9 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.SymptomMark
 import ee.nano.util.DateUtils
 import ee.nano.domain.model.DateRange
+import ee.nano.domain.model.MedicationLayer
 import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.mergeMedicationLayers
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.OieDataPoint
@@ -313,15 +315,17 @@ class OieViewModel(
             try {
                 val (startIso, endIso) = effectiveDateRange()
                 val localEntries = dao.getMedicationEntriesInRange(startIso, endIso, _activeTargetUid)
-                val localRecords = dao.getAllMedicationsOnce(_activeTargetUid).associateBy { it.id }
-                
+                val localRecords = dao.getAllMedicationsOnce(_activeTargetUid)
+
                 val externalEntries = _externalMedicationEntries.value.filter { entry ->
                     entry.startDate <= endIso && (entry.endDate == null || entry.endDate >= startIso)
                 }
-                val externalRecords = _externalMedicationRecords.value.associateBy { it.id }
-                
-                val allEntries = (localEntries + externalEntries).distinctBy { it.id }
-                val allRecords = localRecords + externalRecords
+                val merged = mergeMedicationLayers(
+                    MedicationLayer(localEntries, localRecords),
+                    MedicationLayer(externalEntries, _externalMedicationRecords.value)
+                )
+                val allEntries = merged.entries
+                val allRecords = merged.records.associateBy { it.id }
 
                 _medicationPeriods.value = allEntries.mapNotNull { entry ->
                     val record = allRecords[entry.medicationId] ?: return@mapNotNull null

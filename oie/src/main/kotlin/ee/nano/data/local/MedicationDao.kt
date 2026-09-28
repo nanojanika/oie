@@ -5,13 +5,37 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.newRecordId
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MedicationDao {
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMedication(medication: MedicationRecord): Long
+
+    @Transaction
+    suspend fun insertMedicationWithFreshId(medication: MedicationRecord): MedicationRecord {
+        var candidate = medication
+        repeat(FRESH_ID_ATTEMPTS) {
+            val rowId = insertMedication(candidate)
+            if (rowId != -1L) return candidate.copy(id = rowId)
+            check(getMedicationRecord(candidate.id) != null) { "medication record ${candidate.id} was not inserted" }
+            candidate = candidate.copy(id = newRecordId())
+        }
+        error("no free medication record id after $FRESH_ID_ATTEMPTS attempts")
+    }
+
+    @Transaction
+    suspend fun adoptMedicationRecord(record: MedicationRecord, targetUid: String?): Long {
+        val recordTarget = if (record.isCustom) targetUid else null
+        getMedicationRecord(record.id)
+            ?.takeIf { !it.isCustom || it.targetUid == recordTarget }
+            ?.let { return it.id }
+        getMedicationByName(record.name, recordTarget)?.let { return it.id }
+        val tagged = record.copy(targetUid = recordTarget)
+        return insertMedicationWithFreshId(tagged).id
+    }
 
     @Update
     suspend fun updateMedication(medication: MedicationRecord)
@@ -34,8 +58,45 @@ interface MedicationDao {
     @Query("SELECT * FROM medication_records WHERE id = :id")
     suspend fun getMedicationRecord(id: Long): MedicationRecord?
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMedicationEntry(entry: MedicationEntry): Long
+
+    @Transaction
+    suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry {
+        var candidate = entry
+        repeat(FRESH_ID_ATTEMPTS) {
+            val rowId = insertMedicationEntry(candidate)
+            if (rowId != -1L) return candidate.copy(id = rowId)
+            check(getMedicationEntry(candidate.id) != null) { "medication entry ${candidate.id} was not inserted" }
+            candidate = candidate.copy(id = newRecordId())
+        }
+        error("no free medication entry id after $FRESH_ID_ATTEMPTS attempts")
+    }
+
+    @Transaction
+    suspend fun adoptMedicationEntry(
+        remote: MedicationEntry,
+        record: MedicationRecord?,
+        targetUid: String?
+    ): AdoptedMedicationEntry? {
+        val medicationId = record?.let { adoptMedicationRecord(it, targetUid) }
+            ?: getMedicationRecord(remote.medicationId)?.id
+            ?: return null
+        val remoteId = remote.remoteId ?: remote.id
+        val byRemoteId = getMedicationEntryByFlexibleId(remoteId, targetUid)
+        val existing = byRemoteId ?: getMedicationEntryByMatch(medicationId, remote.startDate, targetUid)
+        val toSave = remote.copy(
+            id = existing?.id ?: 0L,
+            medicationId = medicationId,
+            remoteId = if (existing != null && byRemoteId == null) existing.remoteId else remoteId,
+            targetUid = targetUid
+        )
+        return when {
+            existing == null -> AdoptedMedicationEntry(insertMedicationEntryWithFreshId(toSave), inserted = true)
+            existing != toSave -> { updateMedicationEntry(toSave); AdoptedMedicationEntry(toSave, inserted = false) }
+            else -> AdoptedMedicationEntry(existing, inserted = false)
+        }
+    }
 
     @Update
     suspend fun updateMedicationEntry(entry: MedicationEntry)
@@ -161,3 +222,7 @@ interface MedicationDao {
     @Query("DELETE FROM medication_records WHERE is_custom = 1")
     suspend fun deleteCustomMedicationRecords()
 }
+
+data class AdoptedMedicationEntry(val entry: MedicationEntry, val inserted: Boolean)
+
+private const val FRESH_ID_ATTEMPTS = 5

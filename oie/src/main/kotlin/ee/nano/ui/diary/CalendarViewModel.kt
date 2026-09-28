@@ -31,6 +31,7 @@ import android.database.sqlite.SQLiteConstraintException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.enum.OieIndicator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -265,30 +266,44 @@ class CalendarViewModel(
         }
     }
 
-    fun insertMedicationEntry(entry: MedicationEntry) {
+    fun insertMedicationEntry(entry: MedicationEntry, record: MedicationRecord? = null) {
         viewModelScope.launch {
-            val existing = dao.getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
-            val entryWithId: MedicationEntry
-            if (existing != null) {
-                entryWithId = entry.copy(id = existing.id)
-                dao.updateMedicationEntry(entryWithId)
-                onMedicationEntryUpdated?.invoke(entryWithId)
-            } else {
-                val newEntry = if (entry.id == 0L) entry.copy(id = newRecordId()) else entry
-                val insertedId = dao.insertMedicationEntry(newEntry)
-                entryWithId = newEntry.copy(id = insertedId)
-                onMedicationEntryInserted?.invoke(entryWithId)
+            try {
+                saveNewMedicationEntry(entry, record)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("CalendarViewModel", "insertMedicationEntry failed: ${e.message}")
             }
-            
-            if (entryWithId.reminderEnabled) {
-                val name = dao.getAllMedicationsOnce(_activeTargetUid).find { it.id == entryWithId.medicationId }?.name ?: ""
-                val personName = _activeTargetName ?: profileStore.get().nickname
-                MedicationReminderScheduler.scheduleReminder(application, entryWithId, name, personName)
-            }
-            loadCalendar()
-            refreshActiveMedicationEntries()
-            refreshAllMedicationEntries()
         }
+    }
+
+    private suspend fun saveNewMedicationEntry(requested: MedicationEntry, record: MedicationRecord?) {
+        val medicationId = record
+            ?.takeIf { dao.getMedicationRecord(it.id) == null }
+            ?.let { dao.adoptMedicationRecord(it, _activeTargetUid) }
+            ?: requested.medicationId
+        val entry = requested.copy(medicationId = medicationId)
+        val existing = dao.getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
+        val entryWithId: MedicationEntry
+        if (existing != null) {
+            entryWithId = entry.copy(id = existing.id)
+            dao.updateMedicationEntry(entryWithId)
+            onMedicationEntryUpdated?.invoke(entryWithId)
+        } else {
+            val newEntry = if (entry.id == 0L) entry.copy(id = newRecordId()) else entry
+            entryWithId = dao.insertMedicationEntryWithFreshId(newEntry)
+            onMedicationEntryInserted?.invoke(entryWithId)
+        }
+        
+        if (entryWithId.reminderEnabled) {
+            val name = dao.getAllMedicationsOnce(_activeTargetUid).find { it.id == entryWithId.medicationId }?.name ?: ""
+            val personName = _activeTargetName ?: profileStore.get().nickname
+            MedicationReminderScheduler.scheduleReminder(application, entryWithId, name, personName)
+        }
+        loadCalendar()
+        refreshActiveMedicationEntries()
+        refreshAllMedicationEntries()
     }
 
     fun updateMedicationEntry(entry: MedicationEntry) {
@@ -312,7 +327,7 @@ class CalendarViewModel(
         viewModelScope.launch {
             dao.deleteMedicationEntry(entry)
             MedicationReminderScheduler.cancelReminder(application, entry.id, entry.targetUid)
-            onMedicationEntryDeleted?.invoke(entry.id, entry.targetUid)
+            onMedicationEntryDeleted?.invoke(entry.remoteId ?: entry.id, entry.targetUid)
             loadCalendar()
             refreshActiveMedicationEntries()
             refreshAllMedicationEntries()
@@ -340,8 +355,7 @@ class CalendarViewModel(
                 onMedicationRecordInserted?.invoke(updated)
             } else {
                 val newRecord = if (tagged.id == 0L) tagged.copy(id = newRecordId()) else tagged
-                val insertedId = dao.insertMedication(newRecord)
-                onMedicationRecordInserted?.invoke(newRecord.copy(id = insertedId))
+                onMedicationRecordInserted?.invoke(dao.insertMedicationWithFreshId(newRecord))
             }
         }
     }
@@ -453,22 +467,17 @@ class CalendarViewModel(
             dao.getMedicationTakenLogsInRange(startDate, endDate, _activeTargetUid)
         } catch (_: Exception) { emptyList() }
 
-    fun adoptRemoteMedicationEntry(entry: MedicationEntry) {
+    fun adoptRemoteMedicationEntry(entry: MedicationEntry, record: MedicationRecord?) {
         viewModelScope.launch {
             try {
-                val existing = dao.getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
-                if (existing != null) {
-                    val updated = entry.copy(id = existing.id)
-                    dao.updateMedicationEntry(updated)
-                    loadCalendar()
-                    refreshActiveMedicationEntries()
-                    refreshAllMedicationEntries()
+                val adopted = dao.adoptMedicationEntry(entry, record, _activeTargetUid)
+                if (adopted == null) {
+                    android.util.Log.w("CalendarViewModel", "adoptRemoteMedicationEntry: no record for ${entry.medicationId}")
                     return@launch
                 }
-                val insertedId = dao.insertMedicationEntry(entry.copy(id = 0, remoteId = entry.id))
-                val localEntry = entry.copy(id = insertedId, remoteId = entry.id)
-                if (localEntry.reminderEnabled && localEntry.status == MedicationStatus.ACTIVE) {
-                    val name = dao.getAllMedicationsOnce(_activeTargetUid).find { it.id == localEntry.medicationId }?.name ?: ""
+                val localEntry = adopted.entry
+                if (adopted.inserted && localEntry.reminderEnabled && localEntry.status == MedicationStatus.ACTIVE) {
+                    val name = dao.getMedicationRecord(localEntry.medicationId)?.name ?: ""
                     if (name.isNotEmpty()) {
                         val personName = _activeTargetName ?: profileStore.get().nickname
                         MedicationReminderScheduler.scheduleReminder(application, localEntry, name, personName)
@@ -477,6 +486,8 @@ class CalendarViewModel(
                 loadCalendar()
                 refreshActiveMedicationEntries()
                 refreshAllMedicationEntries()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.w("CalendarViewModel", "adoptRemoteMedicationEntry failed: ${e.message}")
             }

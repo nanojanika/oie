@@ -150,7 +150,7 @@ class MedicationSyncManager(
 
         scope.launch {
             try {
-                targetPath.collection("medicationEntries").document(entry.id.toString())
+                targetPath.collection("medicationEntries").document((entry.remoteId ?: entry.id).toString())
                     .set(mapOf(
                         "medicationId"        to entry.medicationId,
                         "startDate"           to entry.startDate,

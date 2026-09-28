@@ -80,6 +80,14 @@ class MedicationSyncManagerTest {
     }
 
     @Test
+    fun `an adopted entry is uploaded under its remote id, not its Room id`() = runManagerTest {
+        manager.uploadMedicationEntry(db, ME, CHILD, entry.copy(id = 7, remoteId = 51), record = null, isDependent = false)
+        advanceUntilIdle()
+
+        assertEquals(listOf(Write(Op.SET, "marks/$CHILD/medicationEntries/51", entryPayload())), fake.writes)
+    }
+
+    @Test
     fun `dependent medication entry also uploads its missing record next to it`() = runManagerTest {
         manager.uploadMedicationEntry(db, ME, DEP, entry, record, isDependent = true)
         advanceUntilIdle()

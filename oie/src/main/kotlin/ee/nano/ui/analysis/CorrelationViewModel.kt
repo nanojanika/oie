@@ -8,6 +8,8 @@ import ee.nano.domain.analysis.DatedStation
 import ee.nano.domain.analysis.CorrelationResult
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationLayer
+import ee.nano.domain.model.mergeMedicationLayers
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SymptomMark
@@ -235,29 +237,19 @@ class CorrelationViewModel(
                 val localMedicationRecords = if (loadLocal) try {
                     dao.getAllMedicationsOnce(targetUid).associateBy { it.id }
                 } catch (_: Exception) { emptyMap() } else emptyMap()
-                val ownRemoteMedEntries = if (includeOwnRemote) ownRemoteMedicationEntries else emptyList()
-                val ownRemoteMedRecords = if (includeOwnRemote) ownRemoteMedicationRecords else emptyList()
-                val localEntryIds    = localMedicationEntries.map { it.id }.toSet()
-                val localRecordIds   = localMedicationRecords.keys
-                val localRecordNames = localMedicationRecords.values.map { it.name }.toSet()
-                val extraRemoteEntries = ownRemoteMedEntries
-                    .filter { it.id !in localEntryIds &&
-                        it.startDate <= endIso &&
-                        (it.endDate == null || it.endDate >= startIso) }
-                val extraRemoteRecords = ownRemoteMedRecords
-                    .filter { it.id !in localRecordIds && it.name !in localRecordNames }
-                    .associateBy { it.id }
-                val allKnownEntryIds  = localEntryIds + extraRemoteEntries.map { it.id }.toSet()
-                val allKnownRecordIds = localRecordIds + extraRemoteRecords.keys
-                val extraExternalEntries = externalMedicationEntries
-                    .filter { it.id !in allKnownEntryIds &&
-                        it.startDate <= endIso &&
-                        (it.endDate == null || it.endDate >= startIso) }
-                val extraExternalRecords = externalMedicationRecords
-                    .filter { it.id !in allKnownRecordIds }
-                    .associateBy { it.id }
-                val medicationEntries = localMedicationEntries + extraRemoteEntries + extraExternalEntries
-                val medicationRecords = localMedicationRecords + extraRemoteRecords + extraExternalRecords
+                fun inRange(entries: List<MedicationEntry>) = entries.filter {
+                    it.startDate <= endIso && (it.endDate == null || it.endDate >= startIso)
+                }
+                val mergedMedication = mergeMedicationLayers(
+                    MedicationLayer(localMedicationEntries, localMedicationRecords.values.toList()),
+                    MedicationLayer(
+                        if (includeOwnRemote) inRange(ownRemoteMedicationEntries) else emptyList(),
+                        if (includeOwnRemote) ownRemoteMedicationRecords else emptyList()
+                    ),
+                    MedicationLayer(inRange(externalMedicationEntries), externalMedicationRecords)
+                )
+                val medicationEntries = mergedMedication.entries
+                val medicationRecords = mergedMedication.records.associateBy { it.id }
                 val medicationPeriods = medicationEntries.mapNotNull { entry ->
                     val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationPeriodDisplay(
