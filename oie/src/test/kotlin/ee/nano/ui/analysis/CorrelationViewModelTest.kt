@@ -2,9 +2,8 @@ package ee.nano.ui.analysis
 
 import android.util.Log
 import ee.nano.data.local.DiaryDao
-import ee.nano.data.local.UserProfileStore
-import ee.nano.data.remote.OieRepository
 import ee.nano.domain.enum.AllergenCategory
+import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
@@ -18,9 +17,11 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.AllergenEntry
-import ee.nano.domain.model.AllergenEvent
+import ee.nano.data.remote.DiaryEntryWithDetails
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.usecase.MultiStationOie
@@ -32,6 +33,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import io.mockk.slot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -50,8 +52,6 @@ class CorrelationViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val dao = mockk<DiaryDao>()
-    private val oieRepository = mockk<OieRepository>()
-    private val profileStore = mockk<UserProfileStore>()
     private val getMergedOieData = mockk<GetMergedOieDataUseCase>()
 
     @Before
@@ -60,11 +60,9 @@ class CorrelationViewModelTest {
         mockkStatic(Log::class)
         every { Log.w(any(), any<String>()) } returns 0
         every { Log.w(any(), any<String>(), any()) } returns 0
-        every { profileStore.getSelectedStation() } returns OieStation.DEFAULT
         coEvery { getMergedOieData(any(), any(), any(), any()) } returns emptyList()
         coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
             MultiStationOie(emptyMap(), emptySet())
-        coEvery { oieRepository.getOieData(any(), any()) } returns emptyList()
         coEvery { dao.getEntriesInRange(any(), any(), null) } returns emptyList()
         coEvery { dao.getAllSymptomsOnce() } returns emptyList()
         coEvery { dao.getDiarySymptomsInRange(any(), any(), null) } returns emptyList()
@@ -90,7 +88,7 @@ class CorrelationViewModelTest {
             listOf(symptomMark(date = firstArg(), stationId = OieStation.TARTU.id))
         }
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(start, end)
         advanceUntilIdle()
 
@@ -106,7 +104,7 @@ class CorrelationViewModelTest {
         val failure = IllegalStateException("mark query failed")
         coEvery { dao.getSymptomMarksInRange(any(), any(), null) } throws failure
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         advanceUntilIdle()
 
         assertEquals(CorrelationUiState.Error, viewModel.uiState.value)
@@ -117,7 +115,6 @@ class CorrelationViewModelTest {
     fun `station set is derived from the records not from the selected station`() = runTest {
         val start = "2026-08-30"
         val end = "2026-09-01"
-        every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
         coEvery { dao.getSymptomMarksInRange(any(), any(), null) } coAnswers {
             listOf(symptomMark(date = firstArg(), stationId = OieStation.TARTU.id))
         }
@@ -127,13 +124,13 @@ class CorrelationViewModelTest {
             getMergedOieData.forStations(any(), any(), any(), capture(stations))
         } returns MultiStationOie(mapOf(OieStation.TARTU to emptyList()), emptySet())
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(start, end)
         advanceUntilIdle()
 
         assertEquals(setOf(OieStation.TARTU), stations.captured.toSet())
         assertTrue(
-            "the preselected station must not be fetched when no record was made there",
+            "a city with no record must not be fetched",
             OieStation.KURESSAARE !in stations.captured
         )
     }
@@ -142,7 +139,6 @@ class CorrelationViewModelTest {
     fun `records spanning three cities are all retrieved`() = runTest {
         val start = "2026-08-30"
         val end = "2026-09-01"
-        every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
         coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = start, stationId = OieStation.TALLINN.id),
             symptomMark(date = "2026-08-31", stationId = OieStation.TARTU.id),
@@ -154,7 +150,7 @@ class CorrelationViewModelTest {
             getMergedOieData.forStations(any(), any(), any(), capture(stations))
         } returns MultiStationOie(emptyMap(), emptySet())
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(start, end)
         advanceUntilIdle()
 
@@ -179,7 +175,7 @@ class CorrelationViewModelTest {
             getMergedOieData.forStations(any(), any(), any(), capture(stations))
         } returns MultiStationOie(mapOf(OieStation.TARTU to emptyList()), emptySet())
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(start, end)
         advanceUntilIdle()
 
@@ -193,7 +189,7 @@ class CorrelationViewModelTest {
             symptomMark(date = "2026-08-30", stationId = OieStation.TARTU.id)
         )
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange("2026-08-30", "2026-09-01")
         advanceUntilIdle()
 
@@ -205,7 +201,6 @@ class CorrelationViewModelTest {
     @Test
     fun `the station-keyed pollen map reaches the analyzer intact`() = runTest {
         val day = "2026-08-30"
-        every { profileStore.getSelectedStation() } returns OieStation.TALLINN
         coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = day, stationId = OieStation.TARTU.id)
         )
@@ -232,7 +227,7 @@ class CorrelationViewModelTest {
                 failedStations = emptySet()
             )
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
@@ -270,7 +265,7 @@ class CorrelationViewModelTest {
                 failedStations = setOf(OieStation.TARTU)
             )
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
@@ -302,9 +297,9 @@ class CorrelationViewModelTest {
                 failedStations = setOf(OieStation.TARTU)
             )
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(day, day)
-        viewModel.setOwnRemoteData(listOf(tartuMark), emptyList(), emptyList(), emptyMap(), emptyMap())
+        viewModel.setOwnRemoteData(listOf(tartuMark), emptyList(), emptyList(), emptyList())
         advanceUntilIdle()
 
         val state = viewModel.uiState.value as CorrelationUiState.Ready
@@ -324,7 +319,7 @@ class CorrelationViewModelTest {
                 failedStations = emptySet()
             )
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
@@ -341,7 +336,7 @@ class CorrelationViewModelTest {
         coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
             MultiStationOie(perStation = emptyMap(), failedStations = setOf(OieStation.TARTU))
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
@@ -363,7 +358,7 @@ class CorrelationViewModelTest {
                 failedStations = emptySet()
             )
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
@@ -386,7 +381,7 @@ class CorrelationViewModelTest {
                 failedStations = setOf(OieStation.PARNU)
             )
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
@@ -406,7 +401,7 @@ class CorrelationViewModelTest {
             FailingForTartuRepository(day),
             TartuForecastRepository(day)
         )
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, realUseCase)
+        val viewModel = CorrelationViewModel(dao, realUseCase)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
@@ -459,7 +454,7 @@ class CorrelationViewModelTest {
                 failedStations = setOf(OieStation.TARTU, OieStation.PARNU)
             )
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
@@ -501,7 +496,7 @@ class CorrelationViewModelTest {
     fun `viewing the owner counts only the owner's allergens`() = runTest {
         stubOwnerAndDependentAllergens()
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(allergenDay, allergenDay)
         advanceUntilIdle()
 
@@ -513,7 +508,7 @@ class CorrelationViewModelTest {
     fun `viewing a dependent counts only that dependent's allergens`() = runTest {
         stubOwnerAndDependentAllergens()
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(allergenDay, allergenDay)
         viewModel.setActiveTargetUid(dependentUid)
         advanceUntilIdle()
@@ -526,12 +521,12 @@ class CorrelationViewModelTest {
     fun `own data hidden loads no local allergens`() = runTest {
         stubOwnerAndDependentAllergens()
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(allergenDay, allergenDay)
         viewModel.setShowOwnData(false)
-        viewModel.setOwnRemoteData(
+        viewModel.setExternalSymptomData(
             listOf(symptomMark(date = allergenDay, stationId = OieStation.TALLINN.id)),
-            emptyList(), emptyList(), emptyMap(), emptyMap()
+            emptyMap()
         )
         advanceUntilIdle()
 
@@ -547,12 +542,12 @@ class CorrelationViewModelTest {
             DiarySymptom(diaryEntryId = 1, symptomId = 5)
         )
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(allergenDay, allergenDay)
         viewModel.setShowOwnData(false)
-        viewModel.setOwnRemoteData(
+        viewModel.setExternalSymptomData(
             listOf(symptomMark(date = allergenDay, stationId = OieStation.TALLINN.id)),
-            emptyList(), emptyList(), emptyMap(), emptyMap()
+            emptyMap()
         )
         advanceUntilIdle()
 
@@ -571,15 +566,18 @@ class CorrelationViewModelTest {
         coEvery { dao.getMedicationEntriesInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dao.getAllMedicationsOnce(linkedChildUid) } returns emptyList()
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(allergenDay, allergenDay)
         viewModel.setExternalSymptomData(
             marks = emptyList(),
-            entries = listOf(
-                DiaryEntry(id = 3, date = allergenDay, overallSeverity = 5, stationId = OieStation.TALLINN.id, targetUid = linkedChildUid)
-            ),
-            allergensByDate = mapOf(allergenDay to listOf(AllergenEvent("Tolmulest", 3, AllergenCategory.DUST))),
-            symptomIdsByDate = emptyMap()
+            diaryDetailsByPerson = mapOf(
+                linkedChildUid to listOf(
+                    childDetail(
+                        DiaryEntry(id = 3, date = allergenDay, overallSeverity = 5, stationId = OieStation.TALLINN.id),
+                        allergens = listOf(AllergenEntry(diaryEntryId = 3, name = "Tolmulest", category = AllergenCategory.DUST))
+                    )
+                )
+            )
         )
         viewModel.setActiveTargetUid(linkedChildUid)
         advanceUntilIdle()
@@ -591,7 +589,6 @@ class CorrelationViewModelTest {
 
     @Test
     fun `a linked child's synced marks and entries decide the cities to fetch`() = runTest {
-        every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
         coEvery { dao.getEntriesInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dao.getAllergensInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dao.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
@@ -604,20 +601,314 @@ class CorrelationViewModelTest {
         coEvery { getMergedOieData.forStations(any(), any(), any(), capture(stations)) } returns
             MultiStationOie(emptyMap(), emptySet())
 
-        val viewModel = CorrelationViewModel(dao, oieRepository, profileStore, getMergedOieData)
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
         viewModel.setDateRange(allergenDay, allergenDay)
         viewModel.setExternalSymptomData(
             marks = listOf(SymptomMark(date = allergenDay, targetUid = linkedChildUid, stationId = OieStation.PARNU.id)),
-            entries = listOf(
-                DiaryEntry(id = 3, date = allergenDay, overallSeverity = 5, stationId = OieStation.JOHVI.id, targetUid = linkedChildUid)
-            ),
-            allergensByDate = emptyMap(),
-            symptomIdsByDate = emptyMap()
+            diaryDetailsByPerson = mapOf(
+                linkedChildUid to listOf(
+                    childDetail(DiaryEntry(id = 3, date = allergenDay, overallSeverity = 5, stationId = OieStation.JOHVI.id))
+                )
+            )
         )
         viewModel.setActiveTargetUid(linkedChildUid)
         advanceUntilIdle()
 
         assertEquals(setOf(OieStation.PARNU, OieStation.JOHVI), stations.last().toSet())
+    }
+
+    private fun allergenCounts(viewModel: CorrelationViewModel): Map<String, Int> {
+        val state = viewModel.uiState.value
+        assertTrue("expected Ready, got $state", state is CorrelationUiState.Ready)
+        return (state as CorrelationUiState.Ready).result.allergenFrequency.associate { it.first to it.third }
+    }
+
+    private fun stubLinkedChildLocalRows(
+        entries: List<DiaryEntry> = emptyList(),
+        allergens: List<AllergenEntry> = emptyList()
+    ) {
+        coEvery { dao.getEntriesInRange(any(), any(), linkedChildUid) } returns entries
+        coEvery { dao.getAllergensInRange(any(), any(), linkedChildUid) } returns allergens
+        coEvery { dao.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dao.getDiarySymptomsInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dao.getMedicationEntriesInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dao.getAllMedicationsOnce(linkedChildUid) } returns emptyList()
+        coEvery { dao.hasAnyDiaryData(linkedChildUid) } returns false
+    }
+
+    private fun tallinnOkTartuFailed(day: String) =
+        MultiStationOie(
+            perStation = mapOf(OieStation.TALLINN to listOf(birchAt(OieStation.TALLINN, day, "80"))),
+            failedStations = setOf(OieStation.TARTU)
+        )
+
+    @Test
+    fun `a superseded load cannot overwrite the newer answer`() = runTest {
+        val day = "2026-08-30"
+        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+            symptomMark(date = day, stationId = OieStation.TALLINN.id)
+        )
+        val olderRunReleased = CompletableDeferred<Unit>()
+        var calls = 0
+        coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } coAnswers {
+            calls++
+            if (calls == 1) {
+                olderRunReleased.await()
+                MultiStationOie(emptyMap(), setOf(OieStation.TALLINN))
+            } else {
+                MultiStationOie(
+                    mapOf(OieStation.TALLINN to listOf(birchAt(OieStation.TALLINN, day, "80"))),
+                    emptySet()
+                )
+            }
+        }
+
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
+        viewModel.setDateRange(day, day)
+        advanceUntilIdle()
+        assertEquals("the older run is still waiting", CorrelationUiState.Loading, viewModel.uiState.value)
+
+        viewModel.selectPreset(DateRangePreset.DAYS_30)
+        advanceUntilIdle()
+        olderRunReleased.complete(Unit)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue("the newer Ready must survive, got $state", state is CorrelationUiState.Ready)
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun `own remote data is hidden when Minu is off`() = runTest {
+        val day = "2026-08-30"
+        val stations = mutableListOf<Collection<OieStation>>()
+        coEvery { getMergedOieData.forStations(any(), any(), any(), capture(stations)) } returns
+            MultiStationOie(emptyMap(), emptySet())
+
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
+        viewModel.setDateRange(day, day)
+        viewModel.setShowOwnData(false)
+        viewModel.setOwnRemoteData(
+            marks = listOf(symptomMark(date = day, stationId = OieStation.TARTU.id)),
+            medicationEntries = emptyList(),
+            medicationRecords = emptyList(),
+            diaryDetails = listOf(
+                childDetail(DiaryEntry(id = 5, date = day, overallSeverity = 5, stationId = OieStation.PARNU.id))
+            )
+        )
+        advanceUntilIdle()
+
+        assertEquals(CorrelationUiState.Empty(false), viewModel.uiState.value)
+        assertTrue(viewModel.symptomMarkedDates.value.isEmpty())
+        assertTrue("no city is fetched for hidden records", stations.isEmpty())
+    }
+
+    @Test
+    fun `own remote data counts for the owner and not while another person is viewed`() = runTest {
+        val day = "2026-08-30"
+        stubOwnerAndDependentAllergens()
+        val stations = mutableListOf<Collection<OieStation>>()
+        coEvery { getMergedOieData.forStations(any(), any(), any(), capture(stations)) } returns
+            MultiStationOie(emptyMap(), emptySet())
+
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
+        viewModel.setDateRange(day, day)
+        viewModel.setOwnRemoteData(
+            marks = listOf(symptomMark(date = day, stationId = OieStation.TARTU.id)),
+            medicationEntries = listOf(MedicationEntry(id = 70, medicationId = 7, startDate = day)),
+            medicationRecords = listOf(MedicationRecord(id = 7, name = "Ninasprei")),
+            diaryDetails = emptyList()
+        )
+        advanceUntilIdle()
+        assertTrue(OieStation.TARTU in stations.last())
+        val owner = (viewModel.uiState.value as CorrelationUiState.Ready).result
+        assertEquals(1, owner.markedDayCount)
+        assertEquals(listOf("Ninasprei"), owner.medicationPeriods.map { it.medicationName })
+
+        viewModel.setActiveTargetUid(dependentUid)
+        advanceUntilIdle()
+        assertEquals(setOf(OieStation.TALLINN), stations.last().toSet())
+        val dependent = (viewModel.uiState.value as CorrelationUiState.Ready).result
+        assertEquals(0, dependent.markedDayCount)
+        assertTrue("the owner's remote medication is not the dependent's", dependent.medicationPeriods.isEmpty())
+    }
+
+    @Test
+    fun `a parent-written child entry held locally and synced is counted once`() = runTest {
+        val day = allergenDay
+        val written = DiaryEntry(
+            id = 3, date = day, overallSeverity = 5, stationId = OieStation.TALLINN.id,
+            createdAt = 1_000L, targetUid = linkedChildUid
+        )
+        stubLinkedChildLocalRows(
+            entries = listOf(written),
+            allergens = listOf(AllergenEntry(id = 30, diaryEntryId = 3, name = "Kass", category = AllergenCategory.ANIMAL))
+        )
+
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
+        viewModel.setDateRange(day, day)
+        viewModel.setExternalSymptomData(
+            marks = emptyList(),
+            diaryDetailsByPerson = mapOf(
+                linkedChildUid to listOf(
+                    childDetail(
+                        written.copy(targetUid = null),
+                        allergens = listOf(AllergenEntry(diaryEntryId = 3, name = "Kass", category = AllergenCategory.ANIMAL))
+                    ),
+                    childDetail(
+                        DiaryEntry(id = 4, date = day, overallSeverity = 5, stationId = OieStation.TALLINN.id, createdAt = 2_000L),
+                        allergens = listOf(AllergenEntry(diaryEntryId = 4, name = "Kask", category = AllergenCategory.OTHER))
+                    )
+                )
+            )
+        )
+        viewModel.setActiveTargetUid(linkedChildUid)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as CorrelationUiState.Ready
+        assertEquals(2, state.result.totalEntries)
+        assertEquals(mapOf("Kass" to 1, "Kask" to 1), allergenCounts(viewModel))
+    }
+
+    @Test
+    fun `synced allergens of an entry in a failed city are excluded with it`() = runTest {
+        val day = allergenDay
+        stubLinkedChildLocalRows()
+        coEvery { dao.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns listOf(
+            SymptomMark(date = day, targetUid = linkedChildUid, stationId = OieStation.TALLINN.id)
+        )
+        coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns tallinnOkTartuFailed(day)
+
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
+        viewModel.setDateRange(day, day)
+        viewModel.setExternalSymptomData(
+            marks = emptyList(),
+            diaryDetailsByPerson = mapOf(
+                linkedChildUid to listOf(
+                    childDetail(
+                        DiaryEntry(id = 3, date = day, overallSeverity = 5, stationId = OieStation.TARTU.id),
+                        allergens = listOf(AllergenEntry(diaryEntryId = 3, name = "Tolmulest", category = AllergenCategory.DUST))
+                    )
+                )
+            )
+        )
+        viewModel.setActiveTargetUid(linkedChildUid)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as CorrelationUiState.Ready
+        assertEquals(1, state.excludedRecordCount)
+        assertEquals(0, state.result.totalEntries)
+        assertTrue("an excluded entry's allergen must not be counted", allergenCounts(viewModel).isEmpty())
+    }
+
+    @Test
+    fun `a synced entry sharing an id with someone else's entry keeps its own allergens`() = runTest {
+        val day = allergenDay
+        coEvery { dao.getEntriesInRange(any(), any(), null) } returns listOf(
+            DiaryEntry(id = 1, date = day, overallSeverity = 5, stationId = OieStation.TALLINN.id, createdAt = 1_000L)
+        )
+        coEvery { dao.getAllergensInRange(any(), any(), null) } returns listOf(
+            AllergenEntry(id = 10, diaryEntryId = 1, name = "Kass", category = AllergenCategory.ANIMAL)
+        )
+        coEvery { dao.getAllSymptomsOnce() } returns listOf(SymptomRecord(id = 5, nameEt = "Nohu", icon = "🤧"))
+        coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns tallinnOkTartuFailed(day)
+
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
+        viewModel.setDateRange(day, day)
+        viewModel.setExternalSymptomData(
+            marks = emptyList(),
+            diaryDetailsByPerson = mapOf(
+                linkedChildUid to listOf(
+                    childDetail(
+                        DiaryEntry(id = 1, date = day, overallSeverity = 5, stationId = OieStation.TARTU.id, createdAt = 1_000L),
+                        symptoms = listOf(DiarySymptom(diaryEntryId = 1, symptomId = 5)),
+                        allergens = listOf(AllergenEntry(diaryEntryId = 1, name = "Tolmulest", category = AllergenCategory.DUST))
+                    )
+                )
+            )
+        )
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as CorrelationUiState.Ready
+        assertEquals(1, state.excludedRecordCount)
+        assertEquals(1, state.result.totalEntries)
+        assertEquals(mapOf("Kass" to 1), allergenCounts(viewModel))
+        assertTrue("the child's symptom left with the child's entry", state.result.symptomFrequency.isEmpty())
+    }
+
+    @Test
+    fun `merge re-keys a colliding synced entry and drops the local duplicate`() {
+        val local = DiaryEntry(id = 1, date = "2026-08-30", createdAt = 1_000L)
+        val sameRecordEdited = DiaryEntry(id = 1, date = "2026-08-31", createdAt = 1_000L)
+        val otherPhone = DiaryEntry(id = 1, date = "2026-08-29", createdAt = 5_000L)
+        val merged = mergeSyncedDiary(
+            localEntries = listOf(local),
+            localSymptoms = emptyList(),
+            localAllergens = emptyList(),
+            localCatalogue = emptyList(),
+            synced = listOf(
+                SyncedDiaryGroup(listOf(childDetail(sameRecordEdited)), sharesLocalRows = true),
+                SyncedDiaryGroup(
+                    listOf(childDetail(otherPhone, symptoms = listOf(DiarySymptom(diaryEntryId = 1, symptomId = 7)))),
+                    sharesLocalRows = false
+                )
+            )
+        )
+        assertEquals(listOf(1L, -1L), merged.entries.map { it.id })
+        assertEquals(listOf(DiarySymptom(diaryEntryId = -1L, symptomId = 7)), merged.symptoms)
+    }
+
+    @Test
+    fun `merge keeps a same-day entry from another phone that only shares the id`() {
+        val local = DiaryEntry(id = 1, date = "2026-08-30", createdAt = 1_000L)
+        val otherPhoneSameDay = DiaryEntry(id = 1, date = "2026-08-30", createdAt = 9_000L)
+        val merged = mergeSyncedDiary(
+            localEntries = listOf(local),
+            localSymptoms = emptyList(),
+            localAllergens = listOf(AllergenEntry(id = 10, diaryEntryId = 1, name = "Kass", category = AllergenCategory.ANIMAL)),
+            localCatalogue = emptyList(),
+            synced = listOf(
+                SyncedDiaryGroup(
+                    listOf(
+                        childDetail(
+                            otherPhoneSameDay,
+                            allergens = listOf(AllergenEntry(diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER))
+                        )
+                    ),
+                    sharesLocalRows = true
+                )
+            )
+        )
+        assertEquals(listOf(1L, -1L), merged.entries.map { it.id })
+        assertEquals(listOf(1L to "Kass", -1L to "Kask"), merged.allergens.map { it.diaryEntryId to it.name })
+    }
+
+    @Test
+    fun `merge resolves a synced symptom by name, not by the other phone's id`() {
+        val localCatalogue = listOf(
+            SymptomRecord(id = 5, nameEt = "Nohu", icon = "🤧"),
+            SymptomRecord(id = 40, nameEt = "Minu oma", icon = "⭐", isCustom = true)
+        )
+        val detail = DiaryEntryWithDetails(
+            entry = DiaryEntry(id = 3, date = "2026-08-30", createdAt = 1_000L),
+            symptoms = listOf(
+                DiarySymptom(diaryEntryId = 3, symptomId = 12),
+                DiarySymptom(diaryEntryId = 3, symptomId = 40),
+                DiarySymptom(diaryEntryId = 3, symptomId = 2)
+            ),
+            allergens = emptyList(),
+            symptomRecords = listOf(
+                SymptomRecord(id = 12, nameEt = "Nohu", icon = "🤧"),
+                SymptomRecord(id = 40, nameEt = "Lapse oma", icon = "🐸", isCustom = true)
+            )
+        )
+        val merged = mergeSyncedDiary(
+            emptyList(), emptyList(), emptyList(), localCatalogue,
+            listOf(SyncedDiaryGroup(listOf(detail), sharesLocalRows = false))
+        )
+        assertEquals(listOf(5L, -1L, 2L), merged.symptoms.map { it.symptomId })
+        assertEquals("Lapse oma", merged.symptomCatalogue.single { it.id == -1L }.nameEt)
+        assertEquals(3, merged.symptomCatalogue.size)
     }
 
     private class FailingForTartuRepository(private val day: String) : IOieRepository {
@@ -664,6 +955,12 @@ class CorrelationViewModelTest {
             )
         }
     }
+
+    private fun childDetail(
+        entry: DiaryEntry,
+        symptoms: List<DiarySymptom> = emptyList(),
+        allergens: List<AllergenEntry> = emptyList()
+    ) = DiaryEntryWithDetails(entry, symptoms, allergens)
 
     private fun symptomMark(date: String, stationId: Int) =
         SymptomMark(date = date, targetUid = null, stationId = stationId)
