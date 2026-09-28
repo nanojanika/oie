@@ -1,0 +1,87 @@
+package ee.nano.ui.analysis
+
+import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.SymptomRecord
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SyncedSymptomCatalogueTest {
+
+    private val local = listOf(
+        SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧"),
+        SymptomRecord(id = 17, nameEt = "Kõhuvalu", icon = "🤢", isCustom = true)
+    )
+
+    @Test
+    fun `a synced symptom is matched by its record, not by its id`() {
+        val catalogue = SyncedSymptomCatalogue(local, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+        val detail = detail(
+            "2026-06-01",
+            symptoms = listOf(DiarySymptom(1, 42, 4), DiarySymptom(1, 1, null)),
+            records = listOf(
+                SymptomRecord(id = 42, nameEt = "Kõhuvalu", icon = "🤢", isCustom = true),
+                SymptomRecord(id = 1, nameEt = "Oma asi", icon = "🧪", isCustom = true)
+            )
+        )
+
+        val symptoms = catalogue.symptomsOf(detail)
+
+        assertEquals(listOf(17L to 4, -2L to null), symptoms.map { it.symptomId to it.severity })
+        assertEquals(listOf(SymptomRecord(id = -2, nameEt = "Oma asi", icon = "🧪", isCustom = true)), catalogue.addedRecords)
+        assertEquals(local + catalogue.addedRecords, catalogue.all)
+    }
+
+    @Test
+    fun `the same name and kind wins over a same-named symptom of the other kind`() {
+        val withTwin = local + SymptomRecord(id = 30, nameEt = "Aevastamine", icon = "🌀", isCustom = true)
+        val catalogue = SyncedSymptomCatalogue(withTwin, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+
+        assertEquals(30L, catalogue.idOf(SymptomRecord(id = 9, nameEt = "Aevastamine", icon = "", isCustom = true), 9))
+        assertEquals(1L, catalogue.idOf(SymptomRecord(id = 9, nameEt = "Aevastamine", icon = "", isCustom = false), 9))
+        assertEquals(17L, catalogue.idOf(SymptomRecord(id = 9, nameEt = "Kõhuvalu", icon = "", isCustom = false), 9))
+    }
+
+    @Test
+    fun `one unknown name gets one synthetic id, and a symptom without its record keeps its id`() {
+        val catalogue = SyncedSymptomCatalogue(local, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+        val unknown = SymptomRecord(id = 5, nameEt = "Uus", icon = "✨", isCustom = true)
+
+        val byDate = catalogue.symptomsByDate(
+            listOf(
+                detail("2026-06-01", listOf(DiarySymptom(1, 5, 2)), listOf(unknown)),
+                detail("2026-06-02", listOf(DiarySymptom(2, 8, 3)), listOf(unknown.copy(id = 8))),
+                detail("2026-06-02", listOf(DiarySymptom(3, 1, 5)), emptyList())
+            )
+        )
+
+        assertEquals(
+            mapOf("2026-06-01" to listOf(-2L), "2026-06-02" to listOf(-2L, 1L)),
+            byDate.mapValues { (_, ds) -> ds.map { it.symptomId } }
+        )
+        assertEquals(1, catalogue.addedRecords.size)
+    }
+
+    @Test
+    fun `names are compared trimmed and a blank name keeps the synced id`() {
+        val catalogue = SyncedSymptomCatalogue(local, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+
+        assertEquals(1L, catalogue.idOf(SymptomRecord(id = 9, nameEt = " Aevastamine ", icon = ""), 9))
+        assertEquals(9L, catalogue.idOf(SymptomRecord(id = 9, nameEt = "  ", icon = "", isCustom = true), 9))
+        assertEquals(emptyList<SymptomRecord>(), catalogue.addedRecords)
+    }
+
+    @Test
+    fun `a synthetic id skips an id the catalogue already uses`() {
+        val catalogue = SyncedSymptomCatalogue(
+            local + SymptomRecord(id = -2, nameEt = "Taken", icon = ""),
+            SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID
+        )
+
+        assertEquals(-3L, catalogue.idOf(SymptomRecord(id = 5, nameEt = "Uus", icon = ""), 5))
+    }
+
+    private fun detail(date: String, symptoms: List<DiarySymptom>, records: List<SymptomRecord>) =
+        DiaryEntryWithDetails(DiaryEntry(id = symptoms.first().diaryEntryId, date = date), symptoms, emptyList(), records)
+}

@@ -193,7 +193,7 @@ class CalendarViewModel(
             val localEntry = dao.getEntriesForDate(dateStr, _activeTargetUid).firstOrNull()
             val existingEntry = localEntry ?: remoteDetail?.entry
 
-            val selectedSymptoms: Map<Long, Int> = when {
+            val selectedSymptoms: Map<Long, Int?> = when {
                 remoteDetail != null && (localEntry == null || localEntry.id == remoteDetail.entry.id) ->
                     remoteDetail.symptoms.associate { it.symptomId to it.severity }
                 localEntry != null ->
@@ -618,12 +618,12 @@ class CalendarViewModel(
             id = newRecordId(),
             date = dateStr,
             notes = note,
-            overallSeverity = SYMPTOM_MARK_SEVERITY,
+            overallSeverity = ONE_TAP_ENTRY_OVERALL_SEVERITY,
             targetUid = targetUid,
             stationId = currentStationId()
         )
         val entryId = dao.insertEntry(entry)
-        val symptom = DiarySymptom(entryId, symptomId, SYMPTOM_MARK_SEVERITY)
+        val symptom = DiarySymptom(entryId, symptomId, severity = null)
         dao.insertDiarySymptom(symptom)
         onDiaryEntrySaved?.invoke(entry.copy(id = entryId), listOf(symptom), emptyList())
     }
@@ -641,7 +641,7 @@ class CalendarViewModel(
     }
 
     private suspend fun addDiarySymptom(entry: DiaryEntry, symptoms: List<DiarySymptom>, symptomId: Long) {
-        val symptom = DiarySymptom(entry.id, symptomId, SYMPTOM_MARK_SEVERITY)
+        val symptom = DiarySymptom(entry.id, symptomId, severity = null)
         dao.insertDiarySymptom(symptom)
         onDiaryEntrySaved?.invoke(entry, symptoms + symptom, dao.getAllergensForEntryOnce(entry.id))
     }
@@ -710,7 +710,7 @@ class CalendarViewModel(
         hour:             Int?,
         overallSeverity:  Int,
         notes:            String,
-        selectedSymptoms: Map<Long, Int>,
+        selectedSymptoms: Map<Long, Int?>,
         allergens:        List<AllergenEntry>,
         stationId:        Int
     ) {
@@ -949,7 +949,7 @@ class CalendarViewModel(
     }
 
     companion object {
-        const val SYMPTOM_MARK_SEVERITY = 7
+        private const val ONE_TAP_ENTRY_OVERALL_SEVERITY = 7
 
         fun resolveTakenEntryIds(
             logs: List<MedicationTakenLog>,

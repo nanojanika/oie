@@ -526,6 +526,17 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
+    fun `synced symptom records for the chart and table icons are kept in the state`() = runTest {
+        val vm = loaded()
+        val record = SymptomRecord(id = -2, nameEt = "Omasümptom", icon = "🧪", isCustom = true)
+
+        vm.setSyncedSymptomRecords(listOf(record))
+        advanceUntilIdle()
+
+        assertEquals(listOf(record), vm.uiState.value.syncedSymptomRecords)
+    }
+
+    @Test
     fun `self export is one block, a shared-id quick mark appears once as the Room copy and locations come from each record`() = runTest {
         with(records) {
             symptomMarks += SymptomMark(id = 1, date = D2, stationId = TARTU)
@@ -591,7 +602,7 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `self export keeps only the last remote diary entry of a day (known defect)`() = runTest {
+    fun `self export reads every remote diary entry of a day`() = runTest {
         val sync = syncViewModel(
             remoteOwnDiaryDetails = listOf(
                 DiaryEntryWithDetails(
@@ -609,8 +620,8 @@ class AnalysisDataViewModelTest {
         val vm = loaded()
 
         val csv = ExportCsv.parse(export(vm, setOf("self"), sync).payload.csv)
-        assertEquals("", csv.cell(D3, "$ANN - Symptoms"))
-        assertEquals("Lepp (2/5)", csv.cell(D3, "$ANN - Allergens"))
+        assertEquals("🤒 Testsümptom", csv.cell(D3, "$ANN - Symptoms"))
+        assertEquals("Kask (3/5); Lepp (2/5)", csv.cell(D3, "$ANN - Allergens"))
     }
 
     @Test
@@ -644,7 +655,7 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `child export keeps only the last diary entry of a day (known defect)`() = runTest {
+    fun `child export reads every diary entry of a day`() = runTest {
         val sync = syncViewModel(
             names = mapOf("kid" to "Kid"),
             childrenDiaryDetails = mapOf("kid" to listOf(
@@ -663,23 +674,40 @@ class AnalysisDataViewModelTest {
         val vm = loaded()
 
         val csv = ExportCsv.parse(export(vm, setOf("child:kid"), sync).payload.csv)
-        assertEquals("", csv.cell(D3, "Kid - Symptoms"))
-        assertEquals("Lepp (2/5)", csv.cell(D3, "Kid - Allergens"))
+        assertEquals("🤒 Testsümptom", csv.cell(D3, "Kid - Symptoms"))
+        assertEquals("Kask (3/5); Lepp (2/5)", csv.cell(D3, "Kid - Allergens"))
     }
 
     @Test
-    fun `child export drops the child's custom symptoms (known defect)`() = runTest {
+    fun `child export names the child's symptoms by their synced record and prints the highest rated feeling`() = runTest {
         val custom = SymptomRecord(id = 77, nameEt = "Omasümptom", icon = "🧪", isCustom = true)
+        val childsOwnTest = SymptomRecord(id = 42, nameEt = "Testsümptom", icon = "🤒")
         val sync = syncViewModel(
             names = mapOf("kid" to "Kid"),
+            childrenSymptomMarks = mapOf("kid" to listOf(SymptomMark(id = 1, date = D3), SymptomMark(id = 2, date = D4))),
             childrenDiaryDetails = mapOf("kid" to listOf(
-                DiaryEntryWithDetails(DiaryEntry(id = 1, date = D3, createdAt = 1), listOf(DiarySymptom(1, 77, 3)), emptyList(), listOf(custom))
+                DiaryEntryWithDetails(
+                    DiaryEntry(id = 1, date = D3, createdAt = 1),
+                    listOf(DiarySymptom(1, 77, 3), DiarySymptom(1, 42, 5)),
+                    emptyList(),
+                    listOf(custom, childsOwnTest)
+                ),
+                DiaryEntryWithDetails(DiaryEntry(id = 2, date = D4, createdAt = 2), listOf(DiarySymptom(2, 42, null)), emptyList(), listOf(childsOwnTest))
             ))
         )
         val vm = loaded()
+        vm.updateMonitoredSymptomIds(setOf(1L))
+        advanceUntilIdle()
 
         val csv = ExportCsv.parse(export(vm, setOf("child:kid"), sync).payload.csv)
-        assertEquals("", csv.cell(D3, "Kid - Symptoms"))
+        assertEquals("🤒 Testsümptom", csv.cell(D3, "Kid - Symptoms"))
+        assertEquals("Yes (5/5)", csv.cell(D3, "Kid - Symptom"))
+        assertEquals("Yes", csv.cell(D4, "Kid - Symptom"))
+
+        vm.updateMonitoredSymptomIds(emptySet())
+        advanceUntilIdle()
+        val all = ExportCsv.parse(export(vm, setOf("child:kid"), sync).payload.csv)
+        assertEquals("🧪 Omasümptom; 🤒 Testsümptom", all.cell(D3, "Kid - Symptoms"))
     }
 
     @Test

@@ -179,6 +179,33 @@ class DiaryEntrySaveWiringTest {
     }
 
     @Test
+    fun `an unrated symptom is saved as not rated`() {
+        val viewModel = CalendarViewModel(dao, oieRepo, application)
+        testDispatcher.scheduler.runCurrent()
+        val insertedEntry = slot<DiaryEntry>()
+        val insertedSymptoms = mutableListOf<DiarySymptom>()
+        coEvery { dao.getEntriesForDate(DATE, null) } returns emptyList()
+        coEvery { dao.insertEntry(capture(insertedEntry)) } answers { insertedEntry.captured.id }
+        coEvery { dao.insertDiarySymptom(capture(insertedSymptoms)) } returns Unit
+
+        viewModel.saveEntry(
+            dateStr = DATE,
+            existingEntry = null,
+            timeSlot = TimeSlot.FULL_DAY,
+            hour = null,
+            overallSeverity = 5,
+            notes = "",
+            selectedSymptoms = mapOf(8L to null, 9L to 2),
+            allergens = emptyList(),
+            stationId = OieStation.DEFAULT.id
+        )
+        testDispatcher.scheduler.runCurrent()
+
+        val id = insertedEntry.captured.id
+        assertEquals(listOf(DiarySymptom(id, 8L, null), DiarySymptom(id, 9L, 2)), insertedSymptoms)
+    }
+
+    @Test
     fun `entry known only remotely is inserted rather than updated`() {
         val viewModel = CalendarViewModel(dao, oieRepo, application).apply {
             setActiveTargetUid("child-1")

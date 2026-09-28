@@ -20,7 +20,7 @@ class SymptomFeelingByDateTest {
     private val eyes = 2L
     private val day = "2026-05-10"
 
-    private fun symptom(id: Long, feeling: Int, entryId: Long = 10L) = DiarySymptom(entryId, id, feeling)
+    private fun symptom(id: Long, feeling: Int?, entryId: Long = 10L) = DiarySymptom(entryId, id, feeling)
 
     @Test
     fun `highest feeling of the day wins across symptoms`() {
@@ -48,7 +48,15 @@ class SymptomFeelingByDateTest {
     }
 
     @Test
-    fun `one-tap mark severity outside the scale is not a feeling`() {
+    fun `an unrated symptom is not a feeling`() {
+        val data = listOf(mapOf(day to listOf(symptom(sneeze, null))))
+        assertTrue(symptomFeelingByDate(data, emptySet()).isEmpty())
+        val mixed = listOf(mapOf(day to listOf(symptom(sneeze, null), symptom(eyes, 3))))
+        assertEquals(mapOf(day to 3), symptomFeelingByDate(mixed, emptySet()))
+    }
+
+    @Test
+    fun `a severity outside the scale is not a feeling`() {
         val data = listOf(mapOf(day to listOf(symptom(sneeze, 7))))
         assertTrue(symptomFeelingByDate(data, emptySet()).isEmpty())
         val mixed = listOf(mapOf(day to listOf(symptom(sneeze, 7), symptom(eyes, 2))))

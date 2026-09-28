@@ -48,17 +48,15 @@ object CorrelationAnalyzer {
 
         val diarySymptomsByEntry = allDiarySymptoms.groupBy { it.diaryEntryId }
         val diarySymptomSeverities = diarySymptomsByEntry
-            .mapValues { (_, sList) -> sList.maxOfOrNull { it.severity } ?: 3 }
+            .mapValues { (_, sList) -> sList.maxOfOrNull { it.feeling() } ?: 0 }
         val allergenSeverities = allergens.groupBy { it.diaryEntryId }
-            .mapValues { (_, aList) -> aList.maxOfOrNull { it.severity } ?: 3 }
+            .mapValues { (_, aList) -> aList.maxOfOrNull { it.severity } ?: 0 }
 
         val allergyEntries: List<Triple<DiaryEntry, DatedStation, Int>> = entries.mapNotNull { entry ->
-            val sSev = diarySymptomSeverities[entry.id] ?: 0
-            val aSev = allergenSeverities[entry.id] ?: 0
-            val oSev = if (entry.overallSeverity >= 3) (entry.overallSeverity / 2).coerceIn(1, 5) else 0
-
-            val maxSev = maxOf(sSev, aSev, oSev)
-            if (maxSev > 0) Triple(entry, DatedStation(entry.date, OieStation.fromIdOrDefault(entry.stationId)), maxSev) else null
+            val sSev = diarySymptomSeverities[entry.id]
+            val aSev = allergenSeverities[entry.id]
+            if (sSev == null && aSev == null) return@mapNotNull null
+            Triple(entry, DatedStation(entry.date, OieStation.fromIdOrDefault(entry.stationId)), maxOf(sSev ?: 0, aSev ?: 0))
         }
 
         val allergyDays: Map<DatedStation, Int> = allergyEntries
@@ -75,7 +73,7 @@ object CorrelationAnalyzer {
                     .flatMap { diarySymptomsByEntry[it.id].orEmpty() }
                     .groupBy { it.symptomId }
                     .values
-                    .map { sameSymptom -> sameSymptom.maxBy { it.severity } }
+                    .map { sameSymptom -> sameSymptom.maxBy { it.feeling() } }
             }
 
         fun dailyMaxima(
@@ -408,6 +406,8 @@ object CorrelationAnalyzer {
         }
         return baseStrength
     }
+
+    private fun DiarySymptom.feeling(): Int = severity?.takeIf { it in 1..5 } ?: 0
 
     private const val UNKNOWN_RECORDED_SYMPTOM_ET = "Märgitud sümptom"
 }

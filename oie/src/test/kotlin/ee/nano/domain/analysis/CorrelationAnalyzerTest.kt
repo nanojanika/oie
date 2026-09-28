@@ -18,10 +18,10 @@ class CorrelationAnalyzerTest {
     fun `correlation analysis uses measured pollen measurements only`() {
         val result = analyzeAtTallinn(
             entries = listOf(
-                DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 8),
-                DiaryEntry(id = 2, date = "2026-06-02", overallSeverity = 1)
+                DiaryEntry(id = 1, date = "2026-06-01"),
+                DiaryEntry(id = 2, date = "2026-06-02")
             ),
-            allDiarySymptoms = emptyList(),
+            allDiarySymptoms = felt(1L),
             symptoms = emptyList(),
             allergens = emptyList(),
             oieMeasurements = listOf(
@@ -42,8 +42,8 @@ class CorrelationAnalyzerTest {
     @Test
     fun `unknown forecast-only species id is not promoted to a measured indicator`() {
         val result = analyzeAtTallinn(
-            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 8)),
-            allDiarySymptoms = emptyList(),
+            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01")),
+            allDiarySymptoms = felt(1L),
             symptoms = emptyList(),
             allergens = emptyList(),
             oieMeasurements = listOf(measured("2026-06-01T10:00:00Z", "55", 999))
@@ -55,10 +55,10 @@ class CorrelationAnalyzerTest {
     }
 
     @Test
-    fun `overallSeverity 3 is counted as a symptom day`() {
+    fun `an entry with a symptom is counted as a symptom day`() {
         val result = analyzeAtTallinn(
-            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 3)),
-            allDiarySymptoms = emptyList(),
+            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01")),
+            allDiarySymptoms = felt(1L),
             symptoms = emptyList(),
             allergens = emptyList(),
             oieMeasurements = listOf(measured("2026-06-01T10:00:00Z", "55", OieIndicator.BIRCH.id))
@@ -70,8 +70,37 @@ class CorrelationAnalyzerTest {
     }
 
     @Test
+    fun `an entry whose only symptom is not rated still counts as a symptom day`() {
+        val result = analyzeAtTallinn(
+            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01")),
+            allDiarySymptoms = listOf(DiarySymptom(1, 1L, null)),
+            symptoms = listOf(symptom(1, "Aevastamine")),
+            allergens = emptyList(),
+            oieMeasurements = listOf(measured("2026-06-01T10:00:00Z", "55", OieIndicator.BIRCH.id))
+        )
+        assertEquals(1, result.totalSymptomDays)
+        val birch = result.allergyImpacts.first { it.indicatorId == OieIndicator.BIRCH.id }
+        assertEquals(55f, birch.markedDayAvg, 0.001f)
+        assertEquals(1, birch.overlapCount)
+        assertEquals(listOf("Aevastamine" to 1), birch.symptomFrequencies.map { (s, c) -> s.nameEt to c })
+    }
+
+    @Test
+    fun `an entry with no symptoms and no allergens is not a symptom day, whatever its overallSeverity`() {
+        val result = analyzeAtTallinn(
+            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 10)),
+            allDiarySymptoms = emptyList(),
+            symptoms = emptyList(),
+            allergens = emptyList(),
+            oieMeasurements = listOf(measured("2026-06-01T10:00:00Z", "55", OieIndicator.BIRCH.id))
+        )
+        assertEquals(0, result.totalSymptomDays)
+        assertEquals(0, result.allergyImpacts.first { it.indicatorId == OieIndicator.BIRCH.id }.overlapCount)
+    }
+
+    @Test
     fun `day with allergen entry is counted as a symptom day`() {
-        val entry = DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 0)
+        val entry = DiaryEntry(id = 1, date = "2026-06-01")
         val result = analyzeAtTallinn(
             entries = listOf(entry),
             allDiarySymptoms = emptyList(),
@@ -89,12 +118,12 @@ class CorrelationAnalyzerTest {
         val dates = (1..5).map { "2026-06-%02d".format(it) }
         val wbDate = "2026-06-10"
         
-        val entries = dates.mapIndexed { i, d -> DiaryEntry(id = i.toLong() + 1, date = d, overallSeverity = 8) }
+        val entries = dates.mapIndexed { i, d -> DiaryEntry(id = i.toLong() + 1, date = d) }
         
         val result = analyzeAtTallinn(
             entries = entries,
             symptomMarks = listOf(wbDate),
-            allDiarySymptoms = emptyList(),
+            allDiarySymptoms = felt(*entries.map { it.id }.toLongArray()),
             symptoms = emptyList(),
             allergens = emptyList(),
             oieMeasurements = listOf(
@@ -114,10 +143,10 @@ class CorrelationAnalyzerTest {
     fun `tie-breaking includes multiple triggers with same count and strength`() {
         val result = analyzeAtTallinn(
             entries = listOf(
-                DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 10),
-                DiaryEntry(id = 2, date = "2026-06-02", overallSeverity = 10)
+                DiaryEntry(id = 1, date = "2026-06-01"),
+                DiaryEntry(id = 2, date = "2026-06-02")
             ),
-            allDiarySymptoms = emptyList(),
+            allDiarySymptoms = felt(1L, 2L),
             symptoms = emptyList(),
             allergens = emptyList(),
             oieMeasurements = listOf(
@@ -137,11 +166,11 @@ class CorrelationAnalyzerTest {
     fun `tie-breaking uses highest count then highest ratio`() {
         val result = analyzeAtTallinn(
             entries = listOf(
-                DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 10),
-                DiaryEntry(id = 2, date = "2026-06-02", overallSeverity = 10),
-                DiaryEntry(id = 3, date = "2026-06-03", overallSeverity = 0)
+                DiaryEntry(id = 1, date = "2026-06-01"),
+                DiaryEntry(id = 2, date = "2026-06-02"),
+                DiaryEntry(id = 3, date = "2026-06-03")
             ),
-            allDiarySymptoms = emptyList(),
+            allDiarySymptoms = felt(1L, 2L),
             symptoms = emptyList(),
             allergens = emptyList(),
             oieMeasurements = listOf(
@@ -162,9 +191,9 @@ class CorrelationAnalyzerTest {
     fun `multiple dominant triggers are returned in case of a complete tie`() {
         val result = analyzeAtTallinn(
             entries = listOf(
-                DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 10)
+                DiaryEntry(id = 1, date = "2026-06-01")
             ),
-            allDiarySymptoms = emptyList(),
+            allDiarySymptoms = felt(1L),
             symptoms = emptyList(),
             allergens = emptyList(),
             oieMeasurements = listOf(
@@ -182,10 +211,10 @@ class CorrelationAnalyzerTest {
     fun `tie-breaking uses highest ratio`() {
         val result = analyzeAtTallinn(
             entries = listOf(
-                DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 10),
-                DiaryEntry(id = 2, date = "2026-06-02", overallSeverity = 0)
+                DiaryEntry(id = 1, date = "2026-06-01"),
+                DiaryEntry(id = 2, date = "2026-06-02")
             ),
-            allDiarySymptoms = emptyList(),
+            allDiarySymptoms = felt(1L),
             symptoms = emptyList(),
             allergens = emptyList(),
             oieMeasurements = listOf(
@@ -201,8 +230,8 @@ class CorrelationAnalyzerTest {
     @Test
     fun `allergyImpact_countsDaysWithAnyOie`() {
         val result = analyzeAtTallinn(
-            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 3)),
-            allDiarySymptoms = emptyList(),
+            entries = listOf(DiaryEntry(id = 1, date = "2026-06-01")),
+            allDiarySymptoms = felt(1L),
             symptoms = emptyList(),
             allergens = emptyList(),
             oieMeasurements = listOf(
@@ -402,6 +431,8 @@ class CorrelationAnalyzerTest {
         allergens = emptyList(),
         oieMeasurements = oieMeasurements
     )
+
+    private fun felt(vararg entryIds: Long) = entryIds.map { DiarySymptom(it, 1L, 4) }
 
     private fun symptom(id: Long, name: String) =
         SymptomRecord(id = id, nameEt = name, icon = "")

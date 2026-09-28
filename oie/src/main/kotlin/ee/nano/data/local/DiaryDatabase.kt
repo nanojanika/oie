@@ -22,7 +22,7 @@ import ee.nano.domain.model.*
         MedicationEntry::class,
         MedicationTakenLog::class
     ],
-    version   = 13,
+    version   = 14,
     exportSchema = true
 )
 @TypeConverters(DiaryConverters::class)
@@ -54,9 +54,29 @@ abstract class DiaryDatabase : RoomDatabase() {
                 DiaryDatabase::class.java,
                 "pollen_diary.db"
             )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
             .addCallback(PrepopulateCallback())
             .build()
+
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `diary_symptoms_new` (`diary_entry_id` INTEGER NOT NULL, " +
+                        "`symptom_id` INTEGER NOT NULL, `severity` INTEGER, PRIMARY KEY(`diary_entry_id`, `symptom_id`), " +
+                        "FOREIGN KEY(`diary_entry_id`) REFERENCES `diary_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                        "FOREIGN KEY(`symptom_id`) REFERENCES `symptom_records`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL(
+                    "INSERT INTO diary_symptoms_new (diary_entry_id, symptom_id, severity) " +
+                        "SELECT diary_entry_id, symptom_id, CASE WHEN severity BETWEEN 1 AND 5 THEN severity END FROM diary_symptoms " +
+                        "WHERE diary_entry_id IN (SELECT id FROM diary_entries) AND symptom_id IN (SELECT id FROM symptom_records)"
+                )
+                db.execSQL("DROP TABLE diary_symptoms")
+                db.execSQL("ALTER TABLE diary_symptoms_new RENAME TO diary_symptoms")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_symptoms_diary_entry_id` ON `diary_symptoms` (`diary_entry_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_symptoms_symptom_id` ON `diary_symptoms` (`symptom_id`)")
+            }
+        }
 
         val MIGRATION_12_13 = object : Migration(12, 13) {
             override fun migrate(db: SupportSQLiteDatabase) {

@@ -52,8 +52,8 @@ class CorrelationAnalyzerDayCountingTest {
     fun `two cities with entries on one date are one allergy day and one symptom day`() {
         val result = CorrelationAnalyzer.analyze(
             entries = listOf(
-                DiaryEntry(id = 1, date = day, overallSeverity = 8, stationId = OieStation.TARTU.id),
-                DiaryEntry(id = 2, date = day, overallSeverity = 8, stationId = OieStation.TALLINN.id)
+                DiaryEntry(id = 1, date = day, stationId = OieStation.TARTU.id),
+                DiaryEntry(id = 2, date = day, stationId = OieStation.TALLINN.id)
             ),
             allDiarySymptoms = listOf(DiarySymptom(1, SNEEZING, 3), DiarySymptom(2, SNEEZING, 4)),
             symptoms = listOf(sneezing),
@@ -83,8 +83,8 @@ class CorrelationAnalyzerDayCountingTest {
     fun `several entries in one city and date unite their symptoms`() {
         val result = CorrelationAnalyzer.analyze(
             entries = listOf(
-                DiaryEntry(id = 1, date = day, overallSeverity = 8, stationId = OieStation.TARTU.id),
-                DiaryEntry(id = 2, date = day, overallSeverity = 8, stationId = OieStation.TARTU.id)
+                DiaryEntry(id = 1, date = day, stationId = OieStation.TARTU.id),
+                DiaryEntry(id = 2, date = day, stationId = OieStation.TARTU.id)
             ),
             allDiarySymptoms = listOf(
                 DiarySymptom(1, SNEEZING, 2),
@@ -107,8 +107,8 @@ class CorrelationAnalyzerDayCountingTest {
     fun `a same-date entry without pollen in its own city credits no symptom`() {
         val result = CorrelationAnalyzer.analyze(
             entries = listOf(
-                DiaryEntry(id = 1, date = day, overallSeverity = 8, stationId = OieStation.TARTU.id),
-                DiaryEntry(id = 2, date = day, overallSeverity = 8, stationId = OieStation.TALLINN.id)
+                DiaryEntry(id = 1, date = day, stationId = OieStation.TARTU.id),
+                DiaryEntry(id = 2, date = day, stationId = OieStation.TALLINN.id)
             ),
             allDiarySymptoms = listOf(DiarySymptom(1, SNEEZING, 3), DiarySymptom(2, ITCHING, 3)),
             symptoms = listOf(sneezing, itching),
@@ -128,13 +128,32 @@ class CorrelationAnalyzerDayCountingTest {
     }
 
     @Test
-    fun `a non-allergy sibling entry in the same city and date adds no symptoms`() {
+    fun `a sibling entry whose only symptom is not rated still adds that symptom`() {
         val result = CorrelationAnalyzer.analyze(
             entries = listOf(
-                DiaryEntry(id = 1, date = day, overallSeverity = 8, stationId = OieStation.TARTU.id),
-                DiaryEntry(id = 2, date = day, overallSeverity = 1, stationId = OieStation.TARTU.id)
+                DiaryEntry(id = 1, date = day, stationId = OieStation.TARTU.id),
+                DiaryEntry(id = 2, date = day, stationId = OieStation.TARTU.id)
             ),
-            allDiarySymptoms = listOf(DiarySymptom(1, SNEEZING, 3), DiarySymptom(2, ITCHING, 0)),
+            allDiarySymptoms = listOf(DiarySymptom(1, SNEEZING, 3), DiarySymptom(2, ITCHING, null)),
+            symptoms = listOf(sneezing, itching),
+            allergens = emptyList(),
+            oieByStation = mapOf(OieStation.TARTU to listOf(reading(day, "80", birch, OieStation.TARTU))),
+            startIso = day,
+            endIso = day
+        )
+
+        val impact = result.allergyImpacts.single { it.indicatorId == birch }
+        assertEquals(mapOf(SNEEZING to 1, ITCHING to 1), impact.symptomFrequencies.associate { (s, c) -> s.id to c })
+    }
+
+    @Test
+    fun `a sibling entry with no symptoms or allergens in the same city and date adds no symptoms`() {
+        val result = CorrelationAnalyzer.analyze(
+            entries = listOf(
+                DiaryEntry(id = 1, date = day, stationId = OieStation.TARTU.id),
+                DiaryEntry(id = 2, date = day, stationId = OieStation.TARTU.id)
+            ),
+            allDiarySymptoms = listOf(DiarySymptom(1, SNEEZING, 3)),
             symptoms = listOf(sneezing, itching),
             allergens = emptyList(),
             oieByStation = mapOf(OieStation.TARTU to listOf(reading(day, "80", birch, OieStation.TARTU))),

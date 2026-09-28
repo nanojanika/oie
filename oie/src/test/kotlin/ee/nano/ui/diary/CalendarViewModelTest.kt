@@ -120,7 +120,7 @@ class CalendarViewModelTest {
     }
 
     @Test
-    fun `new monitored symptom creates severity seven entry and emits complete save`() {
+    fun `new monitored symptom creates an unrated entry and emits complete save`() {
         val viewModel = createViewModel().apply {
             setActiveTargetUid("active-target")
             setMonitoredSymptomIds(setOf(8L))
@@ -153,7 +153,7 @@ class CalendarViewModelTest {
         assertEquals(7, insertedEntry.captured.overallSeverity)
         assertEquals("explicit-target", saved?.first?.targetUid)
         assertEquals(7, saved?.first?.overallSeverity)
-        assertEquals(listOf(DiarySymptom(41L, 8L, 7)), saved?.second)
+        assertEquals(listOf(DiarySymptom(41L, 8L, null)), saved?.second)
         assertTrue(saved?.third.orEmpty().isEmpty())
         assertEquals(listOf("insert-entry", "insert-symptom", "callback"), events.take(3))
         assertTrue(events.drop(3).all { it == "refresh" })
@@ -164,7 +164,7 @@ class CalendarViewModelTest {
     fun `existing monitored symptom deletes otherwise empty entry`() {
         val entry = DiaryEntry(id = 22L, date = TEST_DATE)
         coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns listOf(entry)
-        coEvery { dao.getDiarySymptomsForEntry(22L) } returns listOf(DiarySymptom(22L, 8L, 7))
+        coEvery { dao.getDiarySymptomsForEntry(22L) } returns listOf(DiarySymptom(22L, 8L, null))
         coEvery { dao.getAllergensForEntryOnce(22L) } returns emptyList()
         val viewModel = createViewModel().apply { setMonitoredSymptomIds(setOf(8L)) }
         testDispatcher.scheduler.runCurrent()
@@ -192,7 +192,7 @@ class CalendarViewModelTest {
     @Test
     fun `removing monitored symptom preserves notes allergens and remaining symptoms`() {
         val entry = DiaryEntry(id = 22L, date = TEST_DATE, notes = "keep")
-        val removed = DiarySymptom(22L, 8L, 7)
+        val removed = DiarySymptom(22L, 8L, null)
         val retained = DiarySymptom(22L, 9L, 4)
         val allergen = AllergenEntry(diaryEntryId = 22L, name = "Dust", category = AllergenCategory.OTHER)
         coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns listOf(entry)
@@ -238,7 +238,7 @@ class CalendarViewModelTest {
         viewModel.toggleSymptomMark(TEST_DATE)
         testDispatcher.scheduler.runCurrent()
 
-        assertEquals(DiarySymptom(22L, 8L, 7), inserted.captured)
+        assertEquals(DiarySymptom(22L, 8L, null), inserted.captured)
         assertEquals(entry, savedEntry)
         assertEquals(listOf(existing, inserted.captured), savedSymptoms)
         assertEquals(listOf(allergen), savedAllergens)

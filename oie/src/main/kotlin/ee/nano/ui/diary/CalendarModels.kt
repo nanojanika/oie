@@ -42,7 +42,7 @@ data class DiaryInitialData(
     val dateStr: String,
     val displayDate: String,
     val existingEntry: DiaryEntry?,
-    val initialSelectedSymptoms: Map<Long, Int>,
+    val initialSelectedSymptoms: Map<Long, Int?>,
     val initialAllergens: List<AllergenEntry>,
     val oieSummary: List<OieMeasurement>,
     val quickMarks: List<QuickMark> = emptyList(),

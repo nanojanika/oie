@@ -66,7 +66,8 @@ data class AnalysisDataUiState(
     val showMedications: Boolean = true,
     val medicationPeriods: List<MedicationPeriodDisplay> = emptyList(),
     val showSumSeries: Boolean = true,
-    val symptomIdsByDate: Map<String, List<Long>> = emptyMap()
+    val symptomIdsByDate: Map<String, List<Long>> = emptyMap(),
+    val syncedSymptomRecords: List<SymptomRecord> = emptyList()
 )
 
 enum class CsvExportAction {
@@ -107,6 +108,8 @@ class AnalysisDataViewModel(
     private var externalAllergensByDate: Map<String, List<AllergenEvent>> = emptyMap()
     private var externalSymptomIdsByDate: Map<String, List<Long>> = emptyMap()
     private var externalDiarySymptomsByDate: Map<String, List<DiarySymptom>> = emptyMap()
+
+    private var syncedSymptomRecords: List<SymptomRecord> = emptyList()
 
     private var ownRemoteSymptomMarks:      List<SymptomMark>      = emptyList()
     private var ownRemoteMedicationEntries: List<MedicationEntry>  = emptyList()
@@ -270,6 +273,12 @@ class AnalysisDataViewModel(
         viewModelScope.launch {
             try { _allSymptoms.value = dao.getAllSymptomsOnce() } catch (_: Exception) {}
         }
+    }
+
+    fun setSyncedSymptomRecords(records: List<SymptomRecord>) {
+        if (records == syncedSymptomRecords) return
+        syncedSymptomRecords = records
+        fetchData()
     }
 
     fun setExternalSymptomData(
@@ -478,7 +487,8 @@ class AnalysisDataViewModel(
                     symptomSeverityByDate = severityByDate,
                     healthEventsByDate    = healthEventsByDate,
                     medicationPeriods     = medicationPeriods,
-                    symptomIdsByDate      = combinedSymptomIdsByDate
+                    symptomIdsByDate      = combinedSymptomIdsByDate,
+                    syncedSymptomRecords  = syncedSymptomRecords
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -523,7 +533,7 @@ class AnalysisDataViewModel(
         val activeSymptomIds = monitoredSymptomIds
         return when {
             key == "self" -> {
-                val symptomRecords = dao.getAllSymptomsOnce().associateBy { it.id }
+                val catalogue = SyncedSymptomCatalogue(dao.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
                 val localMarks = dao.getMarkedDatesInRange(state.startDate, state.endDate, null).toSet()
                 val remoteOwnMarks = syncViewModel?.remoteOwnSymptomMarks?.value
                     ?.filter { it.date in state.startDate..state.endDate }?.map { it.date }?.toSet() ?: emptySet()
@@ -533,48 +543,26 @@ class AnalysisDataViewModel(
                 val remoteOwnDiaryEntries = syncViewModel?.remoteOwnDiaryEntries?.value
                     ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
                 val diaryEntries = localDiaryEntries + remoteOwnDiaryEntries
-                
-                val severityByDate = if (activeSymptomIds.isEmpty()) {
-                    diaryEntries.groupBy { it.date }.mapValues { (_, es) -> es.maxOf { it.overallSeverity } }
-                } else {
-                    val specificIds = activeSymptomIds.filter { it > 0 }
-                    val localEntriesWithSymptoms = if (specificIds.isNotEmpty()) {
-                        dao.getEntriesWithSymptomsInRange(specificIds, state.startDate, state.endDate, null)
-                    } else emptyList()
-                    val remoteEntriesWithSymptoms = syncViewModel?.remoteOwnDiaryDetails?.value
-                        ?.filter { d -> d.entry.date in state.startDate..state.endDate && d.symptoms.any { it.symptomId in specificIds } }
-                        ?.map { it.entry } ?: emptyList()
-                    (localEntriesWithSymptoms + remoteEntriesWithSymptoms).groupBy { it.date }.mapValues { (_, es) -> es.maxOf { it.overallSeverity } }
-                }
 
-                val localDiarySymptoms = dao.getDiarySymptomsInRange(state.startDate, state.endDate, null)
                 val entryIdToDate = localDiaryEntries.associate { it.id to it.date }
-                val localSymptomIdsByDate = localDiarySymptoms
-                    .mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { it to ds.symptomId } }
-                    .filter { activeSymptomIds.isEmpty() || it.second in activeSymptomIds }
+                val localDiarySymptomsByDate = dao.getDiarySymptomsInRange(state.startDate, state.endDate, null)
+                    .mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { it to ds } }
                     .groupBy({ it.first }, { it.second })
-                
-                val remoteOwnSymptomIdsByDate = syncViewModel?.remoteOwnDiaryDetails?.value
-                    ?.filter { it.entry.date in state.startDate..state.endDate }
-                    ?.associate { d -> d.entry.date to d.symptoms.map { it.symptomId }.filter { activeSymptomIds.isEmpty() || it in activeSymptomIds } }
-                    ?: emptyMap()
-                
-                val combinedSymptomIdsByDate = (localSymptomIdsByDate.keys + remoteOwnSymptomIdsByDate.keys).associateWith { date ->
-                    (localSymptomIdsByDate[date].orEmpty() + remoteOwnSymptomIdsByDate[date].orEmpty()).distinct()
-                }
-
-                val symptomsByDateLabel = combinedSymptomIdsByDate.mapValues { (_, ids) ->
-                    ids.mapNotNull { id -> 
-                        symptomRecords[id]?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
-                    }.distinct()
-                }
+                val remoteOwnDiarySymptomsByDate = catalogue.symptomsByDate(
+                    syncViewModel?.remoteOwnDiaryDetails?.value
+                        ?.filter { it.entry.date in state.startDate..state.endDate }.orEmpty()
+                )
+                val diarySymptomSources = listOf(localDiarySymptomsByDate, remoteOwnDiarySymptomsByDate)
+                val severityByDate = symptomFeelingByDate(diarySymptomSources, activeSymptomIds)
+                val symptomsByDateLabel = symptomLabelsByDate(diarySymptomSources, activeSymptomIds, catalogue, lang)
 
                 val localAllergens = dao.getAllergensInRange(state.startDate, state.endDate, null)
                     .mapNotNull { a -> entryIdToDate[a.diaryEntryId]?.let { it to AllergenEvent(a.name, a.severity) } }
                     .groupBy({ it.first }, { it.second })
                 val remoteAllergens = syncViewModel?.remoteOwnDiaryDetails?.value
                     ?.filter { it.entry.date in state.startDate..state.endDate }
-                    ?.associate { d -> d.entry.date to d.allergens.map { AllergenEvent(it.name, it.severity) } }
+                    ?.flatMap { d -> d.allergens.map { d.entry.date to AllergenEvent(it.name, it.severity) } }
+                    ?.groupBy({ it.first }, { it.second })
                     ?: emptyMap()
                 val combinedAllergens = (localAllergens.keys + remoteAllergens.keys).associateWith { date ->
                     (localAllergens[date].orEmpty() + remoteAllergens[date].orEmpty())
@@ -642,7 +630,7 @@ class AnalysisDataViewModel(
             }
             key.startsWith("child:") -> {
                 val uid = key.removePrefix("child:")
-                val records = dao.getAllSymptomsOnce().associateBy { it.id }
+                val catalogue = SyncedSymptomCatalogue(dao.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
                 val markRecords = syncViewModel?.childrenSymptomMarks?.value?.get(uid)
                     ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
                 val marks = markRecords.map { it.date }.toSet()
@@ -650,19 +638,13 @@ class AnalysisDataViewModel(
                 val details = syncViewModel?.childrenDiaryDetails?.value?.get(uid)
                     ?.filter { it.entry.date in state.startDate..state.endDate } ?: emptyList()
                 
-                val severity = details.associate { it.entry.date to it.entry.overallSeverity }
-                
-                val symptomsByDate = details.associate { detail ->
-                    detail.entry.date to detail.symptoms
-                        .filter { activeSymptomIds.isEmpty() || it.symptomId in activeSymptomIds }
-                        .mapNotNull { s -> 
-                            records[s.symptomId]?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
-                        }.distinct()
-                }
+                val diarySymptomSources = listOf(catalogue.symptomsByDate(details))
+                val severity = symptomFeelingByDate(diarySymptomSources, activeSymptomIds)
+                val symptomsByDate = symptomLabelsByDate(diarySymptomSources, activeSymptomIds, catalogue, lang)
 
-                val allergens = details.associate { detail ->
-                    detail.entry.date to detail.allergens.map { AllergenEvent(it.name, it.severity) }
-                }
+                val allergens = details
+                    .flatMap { detail -> detail.allergens.map { detail.entry.date to AllergenEvent(it.name, it.severity) } }
+                    .groupBy({ it.first }, { it.second })
 
                 val medEntries = syncViewModel?.childrenMedicationEntries?.value?.get(uid)
                     ?.filter { it.startDate <= state.endDate && (it.endDate == null || it.endDate >= state.startDate) } ?: emptyList()
@@ -725,17 +707,10 @@ class AnalysisDataViewModel(
                 } + syncViewModel?.dependentDiaryDetails?.value?.get(id)
                     ?.filter { it.entry.date in state.startDate..state.endDate }.orEmpty())
                     .distinctBy { it.entry.id }
-                val symptomRecords = details.flatMap { it.symptomRecords }.associateBy { it.id } +
-                    dao.getAllSymptomsOnce().associateBy { it.id }
-                val severity = details.groupBy { it.entry.date }
-                    .mapValues { (_, ds) -> ds.maxOf { it.entry.overallSeverity } }
-                val symptomsByDate = details.groupBy { it.entry.date }.mapValues { (_, ds) ->
-                    ds.flatMap { it.symptoms }
-                        .filter { activeSymptomIds.isEmpty() || it.symptomId in activeSymptomIds }
-                        .mapNotNull { s ->
-                            symptomRecords[s.symptomId]?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" }
-                        }.distinct()
-                }.filterValues { it.isNotEmpty() }
+                val catalogue = SyncedSymptomCatalogue(dao.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+                val diarySymptomSources = listOf(catalogue.symptomsByDate(details))
+                val severity = symptomFeelingByDate(diarySymptomSources, activeSymptomIds)
+                val symptomsByDate = symptomLabelsByDate(diarySymptomSources, activeSymptomIds, catalogue, lang)
                 val allergens = details.groupBy { it.entry.date }.mapValues { (_, ds) ->
                     ds.flatMap { d -> d.allergens.map { AllergenEvent(it.name, it.severity) } }
                 }.filterValues { it.isNotEmpty() }
@@ -850,9 +825,29 @@ internal fun symptomFeelingByDate(
     sources
         .flatMap { it.entries }
         .flatMap { (date, symptoms) -> symptoms.map { date to it } }
-        .filter { (_, s) -> (monitoredIds.isEmpty() || s.symptomId in monitoredIds) && s.severity in 1..5 }
-        .groupBy({ it.first }, { it.second.severity })
+        .filter { (_, s) -> monitoredIds.isEmpty() || s.symptomId in monitoredIds }
+        .mapNotNull { (date, s) -> s.severity?.takeIf { it in 1..5 }?.let { date to it } }
+        .groupBy({ it.first }, { it.second })
         .mapValues { (_, feelings) -> feelings.max() }
+
+private fun symptomLabelsByDate(
+    sources: List<Map<String, List<DiarySymptom>>>,
+    monitoredIds: Set<Long>,
+    catalogue: SyncedSymptomCatalogue,
+    lang: AppLanguage
+): Map<String, List<String>> {
+    val recordsById = catalogue.all.associateBy { it.id }
+    return sources
+        .flatMap { it.entries }
+        .groupBy({ it.key }, { it.value })
+        .mapValues { (_, lists) ->
+            lists.flatten()
+                .filter { monitoredIds.isEmpty() || it.symptomId in monitoredIds }
+                .mapNotNull { s -> recordsById[s.symptomId]?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" } }
+                .distinct()
+        }
+        .filterValues { it.isNotEmpty() }
+}
 
 private fun mergeSymptomIdsByDate(
     vararg sources: Map<String, List<Long>>
