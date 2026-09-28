@@ -1,0 +1,199 @@
+package ee.nano.ui.diary
+
+import ee.nano.domain.enum.DiarySubTab
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SelectedAppContext
+import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.model.UserProfile
+import ee.nano.sync.SyncViewModel
+import io.mockk.mockk
+import io.mockk.verify
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CalendarSectionActionsGateTest {
+
+    private val viewModel = mockk<CalendarViewModel>(relaxed = true)
+    private val syncViewModel = mockk<SyncViewModel>(relaxed = true)
+    private val opened = mutableListOf<String>()
+
+    private val closedChild = LinkedChild(uid = CHILD, nickname = "Jaan", avatar = "🦊", colorIndex = 0, isInactive = true)
+    private val openChild = closedChild.copy(isInactive = false)
+
+    @Test
+    fun `a closed child's diary writes nothing and opens no editor`() {
+        val actions = actionsFor(listOf(closedChild), loaded = true)
+
+        invokeEveryWrite(actions)
+
+        verify { viewModel wasNot io.mockk.Called }
+        verify { syncViewModel wasNot io.mockk.Called }
+        assertTrue("nothing that edits opened: $opened", opened.all { it in setOf("picker=false", "editing=null", "date=null") })
+    }
+
+    @Test
+    fun `a child is read-only too while the linked children are still loading`() {
+        val actions = actionsFor(emptyList(), loaded = false)
+
+        invokeEveryWrite(actions)
+
+        verify { viewModel wasNot io.mockk.Called }
+        verify { syncViewModel wasNot io.mockk.Called }
+    }
+
+    @Test
+    fun `the read-only answers tell the caller nothing was written`() {
+        val actions = actionsFor(listOf(closedChild), loaded = true)
+        var applied: Boolean? = null
+
+        assertFalse(actions.onSymptomDayLongPress(DATE, "note", 1))
+        actions.onUpdateSymptomMarkNote(DATE, "note", 1) { applied = it }
+
+        assertEquals(false, applied)
+    }
+
+    @Test
+    fun `an active child's catalog and diary actions go through`() {
+        val actions = actionsFor(listOf(openChild), loaded = true)
+        val record = SymptomRecord(id = 3L, nameEt = "Köha", icon = "😷", isCustom = true)
+
+        actions.onAddCustomSymptom("Köha", "😷")
+        actions.onAddCustomIcon("🌼")
+        actions.onUpdateSymptomRecord(record)
+        actions.onDeleteSymptomRecord(record)
+        actions.onToggleSymptomMark(DATE, null)
+        actions.onAddMedicationEntry()
+        actions.onManageTakenLogsTap()
+
+        verify { viewModel.addCustomSymptom("Köha", "😷") }
+        verify { viewModel.addCustomIcon("🌼") }
+        verify { viewModel.updateSymptomRecord(record) }
+        verify { viewModel.deleteSymptomRecord(record) }
+        verify { viewModel.toggleSymptomMark(DATE, "") }
+        assertTrue("picker=true" in opened)
+        assertTrue("manageTakenLogs=true" in opened)
+    }
+
+    private fun invokeEveryWrite(actions: CalendarSectionActions) {
+        val entry = MedicationEntry(id = 4L, medicationId = 5L, startDate = DATE)
+        val record = MedicationRecord(id = 5L, name = "Zyrtec")
+        val symptom = SymptomRecord(id = 3L, nameEt = "Köha", icon = "😷", isCustom = true)
+        val quickMark = QuickMark(id = 6L, date = DATE, icon = "🤧")
+
+        actions.onDayTap(DATE)
+        actions.onSymptomDayTap(DATE)
+        actions.onSymptomDayLongPress(DATE, "note", 1)
+        actions.onToggleSymptomMark(DATE, "note")
+        actions.onUpdateSymptomMarkNote(DATE, "note", 1) {}
+        actions.onUpdateRemoteOwnMark(SymptomMark(id = 1L, date = DATE))
+        actions.onMarkMedicationTaken(4L)
+        actions.onMarkMedicationTakenOnDate(4L, DATE)
+        actions.onUnmarkMedicationTaken(4L)
+        actions.onUnmarkMedicationTakenOnDate(4L, 7L, DATE)
+        actions.onEditMedicationEntry(4L, CHILD)
+        actions.onDeleteMedicationEntry(entry)
+        actions.onAddMedicationEntry()
+        actions.onSaveMedicationEntry(entry)
+        actions.onAddCustomMedication(record)
+        actions.onManageTakenLogsTap()
+        actions.onAddCustomSymptom("Köha", "😷")
+        actions.onAddCustomIcon("🌼")
+        actions.onUpdateSymptomRecord(symptom)
+        actions.onDeleteSymptomRecord(symptom)
+        actions.onUpdateMedicationRecord(record)
+        actions.onDeleteMedicationRecord(record)
+        actions.onSaveDiaryEntry(DiaryEntry(date = DATE), emptyList(), emptyList())
+        actions.onDeleteDiaryEntry(1L)
+        actions.onQuickMarkInserted(quickMark)
+        actions.onQuickMarkDeleted(6L)
+        actions.onQuickMarkUpdated(quickMark)
+        actions.onDeleteAllTakenLogsInRange(4L, DATE, DATE)
+    }
+
+    private fun actionsFor(children: List<LinkedChild>, loaded: Boolean): CalendarSectionActions {
+        val reason = resolveDiaryReadOnlyReason(
+            ownInactive = false,
+            selectedChildUid = CHILD,
+            linkedChildren = children,
+            linkedChildrenLoaded = loaded
+        )
+        return buildCalendarSectionActions(
+            viewModel = viewModel,
+            syncViewModel = syncViewModel,
+            state = state(reason, children),
+            onLanguageChanged = {},
+            onSubTabChanged = {},
+            onUpdateHeader = {},
+            setShowMedicationPicker = { opened += "picker=$it" },
+            setEditingEntryId = { opened += "editing=$it" },
+            setSelectedDateForEntry = { opened += "date=$it" },
+            setShowDayMedicationsDialog = { opened += "dayMedications=$it" },
+            setSelectedDateStr = { opened += "dayDate=$it" },
+            setShowManageTakenLogs = { opened += "manageTakenLogs=$it" }
+        )
+    }
+
+    private fun state(reason: DiaryReadOnlyReason, children: List<LinkedChild>): CalendarSectionState {
+        val readOnly = reason != DiaryReadOnlyReason.None
+        return CalendarSectionState(
+            calendarState = CalendarUiState.Loading,
+            selectedDay = null,
+            activeSubTab = DiarySubTab.SYMPTOM,
+            isInactive = readOnly,
+            isSymptomTabReadOnly = readOnly,
+            activeTargetUid = CHILD,
+            activeTargetName = "Jaan",
+            showOwnData = false,
+            remoteOwnSymptomDates = emptySet(),
+            rawRemoteOwnSymptomMarks = emptyList(),
+            activeChildSymptomMarks = emptyList(),
+            activeRemoteDiaryDates = emptySet(),
+            activeRemoteSymptomIconsByDate = emptyMap(),
+            activeRemoteQuickMarksByDate = emptyMap(),
+            activeRemoteDiaryDetails = emptyList(),
+            activeRemoteQuickMarks = emptyList(),
+            activeRemoteMedicationEntries = emptyList(),
+            activeRemoteMedicationRecords = emptyList(),
+            activeRemoteMedicationTakenLogs = emptyList(),
+            mergedEntries = emptyList(),
+            mergedMedications = emptyList(),
+            mergedRemoteRecordMap = emptyMap(),
+            localEntryIds = setOf(4L),
+            mergedTakenIds = emptySet(),
+            currentDay = DATE,
+            headerExpanded = false,
+            useRemoteOwnData = false,
+            showMedicationPicker = false,
+            editingEntryId = null,
+            selectedDateForEntry = null,
+            showDayMedicationsDialog = false,
+            selectedDateStr = null,
+            showManageTakenLogs = false,
+            selectedChildUid = CHILD,
+            selectedDependentId = null,
+            localMarkedDates = emptySet(),
+            localMarks = emptyList(),
+            allMedicationDates = emptyList(),
+            medicationTakenLogs = emptyList(),
+            allSymptoms = emptyList(),
+            customIcons = emptyList(),
+            linkedChildren = children,
+            dependents = emptyList(),
+            activeProfile = UserProfile(),
+            selectedContext = SelectedAppContext(),
+            readOnlyReason = reason
+        )
+    }
+
+    private companion object {
+        const val CHILD = "kid"
+        const val DATE = "2026-09-20"
+    }
+}

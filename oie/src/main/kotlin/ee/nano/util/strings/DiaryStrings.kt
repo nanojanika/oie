@@ -10,6 +10,14 @@ internal val DiaryStrings = mapOf(
         AppLanguage.ET to "Kasutaja {name} konto on suletud, seega tema päevikut ei saa muuta.",
         AppLanguage.EN to "The account of {name} is closed, so their diary can't be changed."
     ),
+    "calendar.child_loading_msg" to mapOf(
+        AppLanguage.ET to "Lapse andmed alles laaditakse. Päevikut saab muuta, kui laadimine on lõppenud.",
+        AppLanguage.EN to "The child's details are still loading. The diary can be changed once they have loaded."
+    ),
+    "calendar.child_not_linked_msg" to mapOf(
+        AppLanguage.ET to "See laps ei ole enam sinu kontoga seotud, seega tema päevikut ei saa muuta.",
+        AppLanguage.EN to "This child is no longer linked to your account, so their diary can't be changed."
+    ),
     "calendar.monitored_symptom_info" to mapOf(
         AppLanguage.ET to "Päevamärkeid ei saa praegu muuta.",
         AppLanguage.EN to "Day marks can't be changed right now."

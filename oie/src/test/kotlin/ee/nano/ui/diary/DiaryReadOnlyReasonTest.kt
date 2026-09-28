@@ -1,7 +1,10 @@
 package ee.nano.ui.diary
 
 import ee.nano.domain.model.LinkedChild
+import ee.nano.util.AppLanguage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DiaryReadOnlyReasonTest {
@@ -56,10 +59,74 @@ class DiaryReadOnlyReasonTest {
     }
 
     @Test
-    fun `selected child missing from the list is not treated as inactive`() {
+    fun `selected child missing from the loaded list is read-only as no longer linked`() {
+        assertEquals(
+            DiaryReadOnlyReason.ChildNotLinked,
+            resolveDiaryReadOnlyReason(ownInactive = false, selectedChildUid = "gone", linkedChildren = children)
+        )
+    }
+
+    @Test
+    fun `a selected child is read-only while the linked children are still loading`() {
+        assertEquals(
+            DiaryReadOnlyReason.ChildLoading,
+            resolveDiaryReadOnlyReason(false, "kid-a", emptyList(), linkedChildrenLoaded = false)
+        )
+        assertEquals(
+            DiaryReadOnlyReason.ChildLoading,
+            resolveDiaryReadOnlyReason(false, "kid-a", children, linkedChildrenLoaded = false)
+        )
+    }
+
+    @Test
+    fun `loading affects neither the own view nor the own closure`() {
         assertEquals(
             DiaryReadOnlyReason.None,
-            resolveDiaryReadOnlyReason(ownInactive = false, selectedChildUid = "gone", linkedChildren = children)
+            resolveDiaryReadOnlyReason(false, null, emptyList(), linkedChildrenLoaded = false)
+        )
+        assertEquals(
+            DiaryReadOnlyReason.OwnAccountInactive,
+            resolveDiaryReadOnlyReason(true, "kid-a", emptyList(), linkedChildrenLoaded = false)
+        )
+    }
+
+    @Test
+    fun `once loaded the child's own flag decides`() {
+        assertEquals(DiaryReadOnlyReason.None, resolveDiaryReadOnlyReason(false, "kid-a", children, true))
+        assertEquals(DiaryReadOnlyReason.ChildInactive("Jaan"), resolveDiaryReadOnlyReason(false, "kid-b", children, true))
+    }
+
+    @Test
+    fun `switching person closes the sheets`() {
+        assertTrue(shouldCloseDiarySheets("kid-a", DiaryReadOnlyReason.None, "kid-b", DiaryReadOnlyReason.None))
+        assertTrue(shouldCloseDiarySheets("kid-a", DiaryReadOnlyReason.None, null, DiaryReadOnlyReason.None))
+    }
+
+    @Test
+    fun `turning read-only closes the sheets, turning writable does not`() {
+        val closed = DiaryReadOnlyReason.ChildInactive("Mari")
+        assertTrue(shouldCloseDiarySheets("kid-a", DiaryReadOnlyReason.None, "kid-a", closed))
+        assertTrue(shouldCloseDiarySheets(null, DiaryReadOnlyReason.None, null, DiaryReadOnlyReason.OwnAccountInactive))
+        assertTrue(shouldCloseDiarySheets("kid-a", DiaryReadOnlyReason.ChildLoading, "kid-a", closed))
+        assertFalse(shouldCloseDiarySheets("kid-a", DiaryReadOnlyReason.ChildLoading, "kid-a", DiaryReadOnlyReason.None))
+        assertFalse(shouldCloseDiarySheets("kid-a", closed, "kid-a", closed))
+        assertFalse(shouldCloseDiarySheets("kid-a", DiaryReadOnlyReason.None, "kid-a", DiaryReadOnlyReason.None))
+        assertFalse(shouldCloseDiarySheets("kid-a", closed, "kid-a", DiaryReadOnlyReason.ChildInactive("Mari-Liis")))
+    }
+
+    @Test
+    fun `the banner names why the diary is read-only`() {
+        assertEquals(
+            "The child's details are still loading. The diary can be changed once they have loaded.",
+            diaryReadOnlyMessage(DiaryReadOnlyReason.ChildLoading, AppLanguage.EN)
+        )
+        assertEquals(
+            "The account of Mari is closed, so their diary can't be changed.",
+            diaryReadOnlyMessage(DiaryReadOnlyReason.ChildInactive("Mari"), AppLanguage.EN)
+        )
+        assertEquals(
+            "This child is no longer linked to your account, so their diary can't be changed.",
+            diaryReadOnlyMessage(DiaryReadOnlyReason.ChildNotLinked, AppLanguage.EN)
         )
     }
 

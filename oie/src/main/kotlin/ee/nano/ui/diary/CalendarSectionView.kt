@@ -52,6 +52,7 @@ import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -128,14 +129,8 @@ fun CalendarSectionView(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Default.Pending, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                            val reason = state.readOnlyReason
                             Text(
-                                text = if (reason is DiaryReadOnlyReason.ChildInactive) {
-                                    AppStrings.get("calendar.child_inactive_msg", lang)
-                                        .replace("{name}", reason.childName.ifBlank { AppStrings.get("setup.role.child", lang) })
-                                } else {
-                                    AppStrings.get("settings.account.inactive_msg", lang)
-                                },
+                                text = diaryReadOnlyMessage(state.readOnlyReason, lang),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
@@ -234,7 +229,8 @@ fun CalendarSectionView(
                                         symptoms = state.allSymptoms,
                                         onAdd = actions.onAddCustomSymptom,
                                         onUpdate = actions.onUpdateSymptomRecord,
-                                        onDelete = actions.onDeleteSymptomRecord
+                                        onDelete = actions.onDeleteSymptomRecord,
+                                        readOnly = state.isInactive
                                     )
                                 }
                             }
@@ -283,13 +279,15 @@ fun CalendarSectionView(
                                                     onMarkTaken    = { actions.onMarkMedicationTaken(it) },
                                                     onUnmarkTaken  = { actions.onUnmarkMedicationTaken(it) },
                                                     onManageTakenLogs = if (state.isInactive) null
-                                                                        else actions.onManageTakenLogsTap
+                                                                        else actions.onManageTakenLogsTap,
+                                                    readOnly       = state.isInactive
                                                 )
                                                 MedicationCatalogSection(
                                                     medications = state.mergedMedications,
                                                     onAdd = actions.onAddCustomMedication,
                                                     onUpdate = actions.onUpdateMedicationRecord,
-                                                    onDelete = actions.onDeleteMedicationRecord
+                                                    onDelete = actions.onDeleteMedicationRecord,
+                                                    readOnly = state.isInactive
                                                 )
                                                 Spacer(Modifier.height(8.dp))
                                             }
@@ -315,7 +313,7 @@ fun CalendarSectionView(
                                     )
                                 }
 
-                                if (state.showMedicationPicker) {
+                                if (state.showMedicationPicker && !state.isInactive) {
                                     Dialog(
                                         onDismissRequest = { actions.onDismissMedicationPicker() },
                                         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -348,7 +346,8 @@ fun CalendarSectionView(
                                             onEdit = actions.onEditMedicationEntry,
                                             onDelete = { actions.onDeleteMedicationEntry(it) },
                                             onLanguageChanged = actions.onLanguageChanged,
-                                            onDismiss = { actions.onDismissDayMedications() }
+                                            onDismiss = { actions.onDismissDayMedications() },
+                                            readOnly = state.isInactive
                                         )
                                 }
                             }
@@ -373,7 +372,17 @@ fun CalendarSectionView(
             onAddCustomIcon = actions.onAddCustomIcon,
             onUpdateSymptomRecord = actions.onUpdateSymptomRecord,
             onDeleteSymptomRecord = actions.onDeleteSymptomRecord,
-            onDismiss   = { actions.onDismissDiarySheet() }
+            onDismiss   = { actions.onDismissDiarySheet() },
+            readOnlyMessage = if (state.isInactive) diaryReadOnlyMessage(state.readOnlyReason, lang) else null
         )
     }
+}
+
+internal fun diaryReadOnlyMessage(reason: DiaryReadOnlyReason, lang: AppLanguage): String = when (reason) {
+    is DiaryReadOnlyReason.ChildInactive -> AppStrings.get("calendar.child_inactive_msg", lang)
+        .replace("{name}", reason.childName.ifBlank { AppStrings.get("setup.role.child", lang) })
+    DiaryReadOnlyReason.ChildLoading -> AppStrings.get("calendar.child_loading_msg", lang)
+    DiaryReadOnlyReason.ChildNotLinked -> AppStrings.get("calendar.child_not_linked_msg", lang)
+    DiaryReadOnlyReason.OwnAccountInactive, DiaryReadOnlyReason.None ->
+        AppStrings.get("settings.account.inactive_msg", lang)
 }

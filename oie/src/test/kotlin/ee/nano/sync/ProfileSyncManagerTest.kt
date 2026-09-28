@@ -264,6 +264,22 @@ class ProfileSyncManagerTest {
     }
 
     @Test
+    fun `linked children count as loaded from the first snapshot or error until clear`() = runManagerTest {
+        manager.listenToLinkedChildren(fake.db, PARENT, {}, {}, {})
+        assertFalse(manager.linkedChildrenLoaded.value)
+
+        fake.emit("users/$PARENT/linkedChildren")
+        assertTrue(manager.linkedChildrenLoaded.value)
+
+        manager.clear()
+        fake.emitError("users/$PARENT/linkedChildren")
+        assertTrue("a failed listener is done, not loading forever", manager.linkedChildrenLoaded.value)
+
+        manager.clear()
+        assertFalse(manager.linkedChildrenLoaded.value)
+    }
+
+    @Test
     fun `a linked children listener error leaves the list unchanged`() = runManagerTest {
         fake.seed("users/$PARENT/linkedChildren/$CHILD", mapOf("nickname" to "Mari"))
         manager.listenToLinkedChildren(fake.db, PARENT, {}, {}, {})

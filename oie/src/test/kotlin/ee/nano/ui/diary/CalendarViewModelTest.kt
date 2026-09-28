@@ -445,6 +445,22 @@ class CalendarViewModelTest {
     }
 
     @Test(timeout = 30_000)
+    fun `switching the shown person closes an open day sheet, renaming them does not`() {
+        stubEmptyDay()
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+        viewModel.selectDay(TEST_DATE)
+        testDispatcher.scheduler.runCurrent()
+        assertNotEquals(null, viewModel.selectedDay.value)
+
+        viewModel.setActiveTargetUid(null, "Mina")
+        assertNotEquals("a new name for the same person keeps it", null, viewModel.selectedDay.value)
+
+        viewModel.setActiveTargetUid("kid", "Mari")
+        assertNull(viewModel.selectedDay.value)
+    }
+
+    @Test(timeout = 30_000)
     fun `selectDay seeds the form station from the existing entry`() {
         every { profileStore.getSelectedStation() } returns OieStation.TALLINN
         stubEmptyDay()

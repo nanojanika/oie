@@ -74,6 +74,8 @@ sealed interface DiaryReadOnlyReason {
     data object None : DiaryReadOnlyReason
     data object OwnAccountInactive : DiaryReadOnlyReason
     data class ChildInactive(val childName: String) : DiaryReadOnlyReason
+    data object ChildLoading : DiaryReadOnlyReason
+    data object ChildNotLinked : DiaryReadOnlyReason
 }
 
 data class CalendarSectionActions(

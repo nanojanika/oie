@@ -45,7 +45,8 @@ fun MedicationDayBottomSheet(
     onEdit:         (Long?, String?) -> Unit,
     onDelete:       (MedicationEntry) -> Unit,
     onLanguageChanged: (AppLanguage) -> Unit,
-    onDismiss:      () -> Unit
+    onDismiss:      () -> Unit,
+    readOnly:       Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     val sheetState = rememberModalBottomSheetState()
@@ -104,7 +105,8 @@ fun MedicationDayBottomSheet(
                     },
                     onEdit   = { entry: MedicationEntry -> onEdit(entry.id, entry.targetUid) },
                     onDelete = onDelete,
-                    lang     = lang
+                    lang     = lang,
+                    readOnly = readOnly
                 )
             }
             Spacer(modifier = Modifier.height(32.dp))
@@ -123,11 +125,13 @@ fun MedicationDayContent(
     onUnmarkTaken: (Long) -> Unit,
     onEdit:        (MedicationEntry) -> Unit,
     onDelete:      (MedicationEntry) -> Unit,
-    lang:          AppLanguage
+    lang:          AppLanguage,
+    readOnly:      Boolean = false
 ) {
     var confirmDeleteEntry by remember { mutableStateOf<MedicationEntry?>(null) }
+    LaunchedEffect(readOnly) { if (readOnly) confirmDeleteEntry = null }
 
-    confirmDeleteEntry?.let { entryToDelete ->
+    confirmDeleteEntry?.takeIf { !readOnly }?.let { entryToDelete ->
         val record = medications[entryToDelete.medicationId]
         val displayName = record?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
             ?: AppStrings.get("med.unknown", lang)
@@ -234,27 +238,29 @@ fun MedicationDayContent(
                                 fontSize = 9.sp
                             )
                         }
-                        IconButton(
-                            onClick  = { confirmDeleteEntry = entry },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector        = Icons.Default.Delete,
-                                contentDescription = AppStrings.get("action.delete", lang),
-                                modifier           = Modifier.size(16.dp),
-                                tint               = MaterialTheme.colorScheme.error.copy(alpha = 0.70f)
-                            )
-                        }
-                        IconButton(
-                            onClick  = { onEdit(entry) },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector        = Icons.Default.ChevronRight,
-                                contentDescription = AppStrings.get("action.edit", lang),
-                                modifier           = Modifier.size(16.dp),
-                                tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                            )
+                        if (!readOnly) {
+                            IconButton(
+                                onClick  = { confirmDeleteEntry = entry },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector        = Icons.Default.Delete,
+                                    contentDescription = AppStrings.get("action.delete", lang),
+                                    modifier           = Modifier.size(16.dp),
+                                    tint               = MaterialTheme.colorScheme.error.copy(alpha = 0.70f)
+                                )
+                            }
+                            IconButton(
+                                onClick  = { onEdit(entry) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector        = Icons.Default.ChevronRight,
+                                    contentDescription = AppStrings.get("action.edit", lang),
+                                    modifier           = Modifier.size(16.dp),
+                                    tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                )
+                            }
                         }
                     }
 
@@ -272,7 +278,7 @@ fun MedicationDayContent(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = color.copy(alpha = 0.70f)
                             )
-                            TextButton(
+                            if (!readOnly) TextButton(
                                 onClick        = { onUnmarkTaken(entry.id) },
                                 contentPadding = PaddingValues(
                                     horizontal = 6.dp, vertical = 0.dp
@@ -284,7 +290,7 @@ fun MedicationDayContent(
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                                 )
                             }
-                        } else {
+                        } else if (!readOnly) {
                             Button(
                                 onClick        = { onMarkTaken(entry.id) },
                                 modifier       = Modifier.height(28.dp),

@@ -1,0 +1,140 @@
+package ee.nano.notification
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import ee.nano.data.local.DiaryDatabase
+import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.UserProfile
+import ee.nano.sync.SyncService
+import ee.nano.testsupport.FakeFirestore
+import ee.nano.util.DateUtils
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.TimeZone
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [34])
+class MedicationReminderTakenGateTest {
+
+    private lateinit var app: Application
+    private lateinit var originalZone: TimeZone
+    private val syncService = mockk<SyncService>(relaxed = true)
+
+    @Before
+    fun setUp() {
+        originalZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Tallinn"))
+        DiaryDatabase.resetInstanceForTests()
+        app = ApplicationProvider.getApplicationContext()
+        every { syncService.currentUid } returns MutableStateFlow(PARENT)
+        coEvery { syncService.awaitCurrentUid(any()) } returns PARENT
+    }
+
+    @After
+    fun tearDown() {
+        DiaryDatabase.resetInstanceForTests()
+        TimeZone.setDefault(originalZone)
+    }
+
+    @Test
+    fun `taken for a closed child's course stores nothing, uploads nothing and reports the rejection`() {
+        val entryId = childCourse()
+        coEvery { syncService.isInactiveLinkedChild(CHILD) } returns true
+        val today = DateUtils.today()
+
+        runBlocking { recordReminderTaken(app, entryId, CHILD, remoteId = null, syncService = syncService) }
+        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
+
+        assertNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, CHILD) })
+        coVerify(exactly = 0) { syncService.uploadMedicationTakenLogAwait(any(), any()) }
+        verify(exactly = 1) { syncService.reportWriteRejected() }
+    }
+
+    @Test
+    fun `taken for an open child's course is stored and a refused upload is reported`() {
+        val entryId = childCourse()
+        coEvery { syncService.isInactiveLinkedChild(CHILD) } returns false
+        coEvery { syncService.uploadMedicationTakenLogAwait(CHILD, any()) } throws FakeFirestore.permissionDenied()
+        val today = DateUtils.today()
+
+        runBlocking { recordReminderTaken(app, entryId, CHILD, remoteId = null, syncService = syncService) }
+        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
+
+        assertNotNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, CHILD) })
+        coVerify(exactly = 1) { syncService.uploadMedicationTakenLogAwait(CHILD, any()) }
+        verify(exactly = 1) { syncService.reportWriteRejected() }
+    }
+
+    @Test
+    fun `before the list is known the cached closed flag decides, and nothing is written`() {
+        val entryId = childCourse()
+        UserProfileStore(app).savePersonInactive(CHILD, true)
+        coEvery { syncService.isInactiveLinkedChild(CHILD) } returns null
+        val today = DateUtils.today()
+
+        runBlocking { recordReminderTaken(app, entryId, CHILD, remoteId = null, syncService = syncService) }
+        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
+
+        assertNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, CHILD) })
+        coVerify(exactly = 0) { syncService.uploadMedicationTakenLogAwait(any(), any()) }
+        verify(exactly = 1) { syncService.reportWriteRejected() }
+    }
+
+    @Test
+    fun `a closed own account records nothing for its own course either`() {
+        val entryId = runBlocking {
+            val medId = dao().insertMedication(MedicationRecord(name = "Zyrtec"))
+            dao().insertMedicationEntry(MedicationEntry(medicationId = medId, startDate = DateUtils.daysAgo(3)))
+        }
+        UserProfileStore(app).save(UserProfile(isInactive = true))
+        val today = DateUtils.today()
+
+        runBlocking { recordReminderTaken(app, entryId, null, remoteId = null, syncService = syncService) }
+        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
+
+        assertNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, null) })
+        coVerify(exactly = 0) { syncService.uploadMedicationTakenLogAwait(any(), any()) }
+        verify(exactly = 1) { syncService.reportWriteRejected() }
+    }
+
+    @Test
+    fun `an offline upload failure is not reported as a rejection`() {
+        val entryId = childCourse()
+        coEvery { syncService.isInactiveLinkedChild(CHILD) } returns false
+        coEvery { syncService.uploadMedicationTakenLogAwait(CHILD, any()) } throws RuntimeException("offline")
+
+        runBlocking { recordReminderTaken(app, entryId, CHILD, remoteId = null, syncService = syncService) }
+
+        verify(exactly = 0) { syncService.reportWriteRejected() }
+    }
+
+    private fun childCourse(): Long = runBlocking {
+        val medId = dao().insertMedication(MedicationRecord(name = "Zyrtec"))
+        dao().insertMedicationEntry(
+            MedicationEntry(medicationId = medId, startDate = DateUtils.daysAgo(3), targetUid = CHILD)
+        )
+    }
+
+    private fun dao() = DiaryDatabase.getInstance(app).diaryDao()
+
+    private companion object {
+        const val CHILD = "child-uid"
+        const val PARENT = "parent-uid"
+    }
+}

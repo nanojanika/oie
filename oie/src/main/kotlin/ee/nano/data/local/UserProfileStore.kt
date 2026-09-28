@@ -87,6 +87,12 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         prefs.edit().putString("person_name_$uid", name).apply()
     }
 
+    fun savePersonInactive(uid: String, inactive: Boolean) {
+        prefs.edit().putBoolean("person_inactive_$uid", inactive).apply()
+    }
+
+    fun isPersonInactive(uid: String): Boolean = prefs.getBoolean("person_inactive_$uid", false)
+
     fun getPersonName(uid: String?): String? {
         if (uid == null) return get().nickname
         return prefs.getString("person_name_$uid", null)
