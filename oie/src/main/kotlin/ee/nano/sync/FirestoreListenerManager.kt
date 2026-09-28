@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import android.util.Log
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -42,7 +43,7 @@ internal class FirestoreListenerManager {
                     onError(err)
                     return@addSnapshotListener
                 }
-                val items = snap?.documents?.mapNotNull { mapper(it) } ?: emptyList()
+                val items = snap?.documents?.mapNotNull { doc -> mapOrSkip(key, doc, mapper) } ?: emptyList()
                 onUpdate(items)
                 onClearError()
             }
@@ -60,9 +61,9 @@ internal class FirestoreListenerManager {
         childUid: String,
         listener: (DocumentSnapshot?, FirebaseFirestoreException?) -> Unit
     ) {
-        synchronized(lock) { if (accountDeletionListeners.containsKey(childUid)) return }
-        val reg = db.collection("accountDeletionRequests").document(childUid).addSnapshotListener(listener)
-        synchronized(lock) { accountDeletionListeners[childUid] = reg }
+        listenToDocumentOnce(accountDeletionListeners, childUid) {
+            db.collection("accountDeletionRequests").document(childUid).addSnapshotListener(listener)
+        }
     }
 
     fun removeAccountDeletionListener(childUid: String) {
@@ -74,14 +75,33 @@ internal class FirestoreListenerManager {
         childUid: String,
         listener: (DocumentSnapshot?, FirebaseFirestoreException?) -> Unit
     ) {
-        synchronized(lock) { if (roleChangeRequestListeners.containsKey(childUid)) return }
-        val reg = db.collection("roleChangeRequests").document(childUid).addSnapshotListener(listener)
-        synchronized(lock) { roleChangeRequestListeners[childUid] = reg }
+        listenToDocumentOnce(roleChangeRequestListeners, childUid) {
+            db.collection("roleChangeRequests").document(childUid).addSnapshotListener(listener)
+        }
     }
 
     fun removeRoleChangeRequestListener(childUid: String) {
         synchronized(lock) { roleChangeRequestListeners.remove(childUid)?.remove() }
     }
+
+    private fun listenToDocumentOnce(
+        listeners: MutableMap<String, ListenerRegistration>,
+        key: String,
+        register: () -> ListenerRegistration
+    ) {
+        synchronized(lock) {
+            if (listeners.containsKey(key)) return
+            listeners[key] = register()
+        }
+    }
+
+    private fun <T> mapOrSkip(key: String, doc: DocumentSnapshot, mapper: (DocumentSnapshot) -> T?): T? =
+        try {
+            mapper(doc)
+        } catch (e: Exception) {
+            Log.w(TAG, "$key: skipping malformed document ${doc.id}", e)
+            null
+        }
 
     fun setPairingCodeListener(reg: ListenerRegistration?) {
         pairingCodeListener?.remove()
@@ -128,5 +148,9 @@ internal class FirestoreListenerManager {
         }
         messagesListener?.remove()
         messagesListener = null
+    }
+
+    private companion object {
+        const val TAG = "FirestoreListenerManager"
     }
 }
