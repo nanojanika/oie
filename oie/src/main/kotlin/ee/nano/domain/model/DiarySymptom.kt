@@ -29,5 +29,5 @@ import androidx.room.Index
 data class DiarySymptom(
     @ColumnInfo(name = "diary_entry_id") val diaryEntryId: Long,
     @ColumnInfo(name = "symptom_id")     val symptomId: Long,
-    @ColumnInfo(name = "severity")       val severity: Int = 3
+    @ColumnInfo(name = "severity")       val severity: Int? = null
 )

@@ -159,7 +159,7 @@ fun diaryEntryToFirestore(
         val record = symptomRecords.firstOrNull { it.id == symptom.symptomId }
         buildMap<String, Any> {
             put("symptomId", symptom.symptomId)
-            put("severity", symptom.severity)
+            symptom.severity?.let { put("severity", it) }
             if (record != null) {
                 put("nameEt", record.nameEt)
                 put("icon", record.icon)
@@ -202,7 +202,7 @@ fun diaryEntryWithDetailsFromFirestore(
     val symptoms = (data["symptoms"] as? List<*>).orEmpty().mapNotNull { raw ->
         val item = raw as? Map<*, *> ?: return@mapNotNull null
         val symptomId = item["symptomId"].asLongOrNull() ?: return@mapNotNull null
-        val severity = item["severity"].asLongOrNull()?.toInt() ?: 3
+        val severity = item["severity"].asLongOrNull()?.takeIf { it in 1L..5L }?.toInt()
         DiarySymptom(
             diaryEntryId = id,
             symptomId    = symptomId,

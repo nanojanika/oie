@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis
 
 import ee.nano.sync.SyncViewModel
+import ee.nano.data.remote.DiaryEntryWithDetails
 import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.MedicationEntry
@@ -49,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -104,16 +106,21 @@ fun CorrelationSectionContent(
                 }
             }
             .groupBy({ it.first }, { it.second })
-        val externalSymptomsByDate = selectedDiaryDetails
-            .flatMap { detail ->
-                detail.symptoms.map { symptom ->
-                    detail.entry.date to symptom.symptomId
-                }
+        val localSymptoms by syncViewModel.allSymptoms.collectAsState()
+        val ownRemoteDetails = if (hasLinkedParents) remoteOwnDiaryDetails else emptyList()
+        val resolvedSynced = remember(localSymptoms, selectedDiaryDetails, ownRemoteDetails) {
+            if (localSymptoms.isEmpty()) {
+                fun byDate(details: List<DiaryEntryWithDetails>) = details
+                    .flatMap { detail -> detail.symptoms.map { detail.entry.date to it } }
+                    .groupBy({ it.first }, { it.second })
+                Triple(byDate(selectedDiaryDetails), byDate(ownRemoteDetails), emptyList())
+            } else {
+                val catalogue = SyncedSymptomCatalogue(localSymptoms, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+                Triple(catalogue.symptomsByDate(selectedDiaryDetails), catalogue.symptomsByDate(ownRemoteDetails), catalogue.addedRecords)
             }
-            .groupBy({ it.first }, { it.second })
-        val externalDiarySymptomsByDate = selectedDiaryDetails
-            .flatMap { detail -> detail.symptoms.map { detail.entry.date to it } }
-            .groupBy({ it.first }, { it.second })
+        }
+        val externalDiarySymptomsByDate = resolvedSynced.first
+        val externalSymptomsByDate = externalDiarySymptomsByDate.mapValues { (_, symptoms) -> symptoms.map { it.symptomId } }
 
         val depMarks         = selectedDependentIds.flatMap { id -> dependentSymptomMarks[id] ?: emptyList() }
         val allExternalMarks = childMarks + depMarks
@@ -133,24 +140,9 @@ fun CorrelationSectionContent(
         } else {
             emptyMap()
         }
-        val ownRemoteSymptomIdsByDate = if (hasLinkedParents) {
-            remoteOwnDiaryDetails
-                .flatMap { detail ->
-                    detail.symptoms.map { symptom ->
-                        detail.entry.date to symptom.symptomId
-                    }
-                }
-                .groupBy({ it.first }, { it.second })
-        } else {
-            emptyMap()
-        }
-        val ownRemoteDiarySymptomsByDate = if (hasLinkedParents) {
-            remoteOwnDiaryDetails
-                .flatMap { detail -> detail.symptoms.map { detail.entry.date to it } }
-                .groupBy({ it.first }, { it.second })
-        } else {
-            emptyMap()
-        }
+        val ownRemoteDiarySymptomsByDate = resolvedSynced.second
+        val ownRemoteSymptomIdsByDate = ownRemoteDiarySymptomsByDate.mapValues { (_, symptoms) -> symptoms.map { it.symptomId } }
+        dataViewModel?.setSyncedSymptomRecords(resolvedSynced.third)
 
         dataViewModel?.setExternalSymptomData(allExternalMarks, effectiveExternalDataEntries, externalAllergensByDate, externalSymptomsByDate, externalDiarySymptomsByDate)
         correlationViewModel?.setExternalSymptomData(

@@ -44,9 +44,9 @@ class PerCityMatchingTest {
     fun `swapping which city has the pollen swaps which record scores`() {
         fun run(cityWithOie: OieStation) = CorrelationAnalyzer.analyze(
             entries = listOf(
-                DiaryEntry(id = 1, date = day, overallSeverity = 8, stationId = OieStation.TARTU.id)
+                DiaryEntry(id = 1, date = day, stationId = OieStation.TARTU.id)
             ),
-            allDiarySymptoms = emptyList(),
+            allDiarySymptoms = felt(1L),
             symptoms = emptyList(),
             allergens = emptyList(),
             oieByStation = OieStation.entries.associateWith { station ->
@@ -137,9 +137,9 @@ class PerCityMatchingTest {
     @Test
     fun `every record in a three-city period is counted`() {
         val entries = listOf(
-            DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 8, stationId = OieStation.TALLINN.id),
-            DiaryEntry(id = 2, date = "2026-06-02", overallSeverity = 8, stationId = OieStation.TARTU.id),
-            DiaryEntry(id = 3, date = "2026-06-03", overallSeverity = 8, stationId = OieStation.PARNU.id)
+            DiaryEntry(id = 1, date = "2026-06-01", stationId = OieStation.TALLINN.id),
+            DiaryEntry(id = 2, date = "2026-06-02", stationId = OieStation.TARTU.id),
+            DiaryEntry(id = 3, date = "2026-06-03", stationId = OieStation.PARNU.id)
         )
 
         val result = CorrelationAnalyzer.analyze(
@@ -149,7 +149,7 @@ class PerCityMatchingTest {
                 DatedStation("2026-06-02", OieStation.TARTU),
                 DatedStation("2026-06-03", OieStation.PARNU)
             ),
-            allDiarySymptoms = emptyList(),
+            allDiarySymptoms = felt(1L, 2L, 3L),
             symptoms = emptyList(),
             allergens = emptyList(),
             oieByStation = mapOf(
@@ -220,8 +220,8 @@ class PerCityMatchingTest {
     @Test
     fun `an all-one-city dataset matches the pre-change single-location result exactly`() {
         val entries = listOf(
-            DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 8),
-            DiaryEntry(id = 2, date = "2026-06-02", overallSeverity = 1)
+            DiaryEntry(id = 1, date = "2026-06-01"),
+            DiaryEntry(id = 2, date = "2026-06-02")
         )
         val readings = listOf(
             reading("2026-06-01", "40", birch, OieStation.TALLINN),
@@ -233,6 +233,7 @@ class PerCityMatchingTest {
         val before = analyzeAtTallinn(
             entries = entries,
             symptomMarks = marks,
+            allDiarySymptoms = felt(1L),
             oieMeasurements = readings,
             startIso = "2026-06-01",
             endIso = "2026-06-02"
@@ -241,7 +242,7 @@ class PerCityMatchingTest {
         val after = CorrelationAnalyzer.analyze(
             entries = entries,
             symptomMarks = marks.map { DatedStation(it, OieStation.TALLINN) },
-            allDiarySymptoms = emptyList(),
+            allDiarySymptoms = felt(1L),
             symptoms = emptyList(),
             allergens = emptyList(),
             oieByStation = mapOf(OieStation.TALLINN to readings),
@@ -255,8 +256,8 @@ class PerCityMatchingTest {
 
     private fun sameDayTwoCityEntries(tartuBirch: String, tallinnBirch: String) = CorrelationAnalyzer.analyze(
         entries = listOf(
-            DiaryEntry(id = 1, date = day, overallSeverity = 8, stationId = OieStation.TARTU.id),
-            DiaryEntry(id = 2, date = day, overallSeverity = 8, stationId = OieStation.TALLINN.id)
+            DiaryEntry(id = 1, date = day, stationId = OieStation.TARTU.id),
+            DiaryEntry(id = 2, date = day, stationId = OieStation.TALLINN.id)
         ),
         allDiarySymptoms = listOf(DiarySymptom(1, SNEEZING, 3), DiarySymptom(2, ITCHING, 3)),
         symptoms = listOf(
@@ -284,4 +285,6 @@ class PerCityMatchingTest {
             station = station.id,
             indicator = indicatorId
         )
+
+    private fun felt(vararg entryIds: Long) = entryIds.map { DiarySymptom(it, 1L, 4) }
 }

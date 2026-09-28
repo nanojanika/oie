@@ -89,6 +89,7 @@ internal val DiaryStrings = mapOf(
     "symptom.add_new"      to mapOf(AppLanguage.ET to "+ Lisa sümptom",     AppLanguage.EN to "+ Add symptom"),
     "symptom.dialog_title" to mapOf(AppLanguage.ET to "Lisa uus sümptom",   AppLanguage.EN to "Add new symptom"),
     "symptom.icon_input"   to mapOf(AppLanguage.ET to "Ikoon (emoji)",       AppLanguage.EN to "Icon (emoji)"),
+    "symptom.not_rated"    to mapOf(AppLanguage.ET to "hindamata",           AppLanguage.EN to "not rated"),
     "allergen.level_info"  to mapOf(
         AppLanguage.ET to "Liuguriga märgi, kui tugevalt sümptomit tundsid: 1 – kerge, 5 – väga tugev.",
         AppLanguage.EN to "Use the slider to mark how strongly you felt the symptom: 1 – mild, 5 – very strong."

@@ -116,7 +116,7 @@ class ExportCsvUseCase {
     private fun PersonExportBlock.symptomCell(date: String, lang: AppLanguage): String = when {
         date !in symptomMarkedDates -> AppStrings.get("csv.no", lang)
         symptomSeverityByDate.containsKey(date) ->
-            "${AppStrings.get("csv.yes", lang)} (${symptomSeverityByDate[date]}/10)"
+            "${AppStrings.get("csv.yes", lang)} (${symptomSeverityByDate[date]}/5)"
         else -> AppStrings.get("csv.yes", lang)
     }
 

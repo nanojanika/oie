@@ -323,19 +323,10 @@ internal fun mergeSyncedDiary(
     val entries   = localEntries.toMutableList()
     val symptoms  = localSymptoms.toMutableList()
     val allergens = localAllergens.toMutableList()
-    val catalogue = localCatalogue.toMutableList()
-    val catalogueIdByName = localCatalogue.associateTo(mutableMapOf()) { it.nameEt to it.id }
+    val catalogue = SyncedSymptomCatalogue(localCatalogue, firstSyntheticId = -1L)
     val localById = localEntries.associateBy { it.id }
     val takenIds  = localEntries.mapTo(mutableSetOf()) { it.id }
     var nextSyntheticId = -1L
-    var nextSyntheticSymptomId = -1L
-
-    fun catalogueId(record: SymptomRecord): Long = catalogueIdByName.getOrPut(record.nameEt) {
-        while (catalogue.any { it.id == nextSyntheticSymptomId }) nextSyntheticSymptomId--
-        val id = nextSyntheticSymptomId--
-        catalogue += record.copy(id = id)
-        id
-    }
 
     for (group in synced) {
         for (detail in group.details) {
@@ -347,15 +338,11 @@ internal fun mergeSyncedDiary(
             } else entry.id
             takenIds += id
             entries   += entry.copy(id = id)
-            val recordsById = detail.symptomRecords.associateBy { it.id }
-            symptoms  += detail.symptoms.map { symptom ->
-                val symptomId = recordsById[symptom.symptomId]?.let(::catalogueId) ?: symptom.symptomId
-                symptom.copy(diaryEntryId = id, symptomId = symptomId)
-            }
+            symptoms  += catalogue.symptomsOf(detail).map { it.copy(diaryEntryId = id) }
             allergens += detail.allergens.map { it.copy(diaryEntryId = id) }
         }
     }
-    return MergedDiary(entries, symptoms, allergens, catalogue)
+    return MergedDiary(entries, symptoms, allergens, catalogue.all)
 }
 
 private fun isSameRecord(local: DiaryEntry, synced: DiaryEntry): Boolean =

@@ -306,7 +306,7 @@ fun AnalysisDataContent(
                     uiState      = uiState,
                     viewMode     = viewMode,
                     monitoredSymptomIds = monitoredSymptomIds,
-                    allSymptoms  = allSymptoms,
+                    allSymptoms  = allSymptoms + uiState.syncedSymptomRecords,
                     onRetry      = { viewModel.fetchData() },
                     onZoomChange = { viewModel.setZoom(it) },
                     isTablet     = isTablet

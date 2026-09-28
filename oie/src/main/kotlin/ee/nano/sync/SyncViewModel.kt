@@ -13,6 +13,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.ui.analysis.SyncedSymptomCatalogue
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -218,6 +219,12 @@ class SyncViewModel(
             try {
                 val symptomIds = _monitoredSymptomIds.value
                 val activePerson = _selectedContext.value.activePerson
+                val symptomCatalogue = SyncedSymptomCatalogue(allSymptoms.value, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+                fun List<DiaryEntryWithDetails>.resolved() = map { it.copy(symptoms = symptomCatalogue.symptomsOf(it)) }
+                val childDetails = (activePerson as? PersonTarget.LinkedChild)
+                    ?.let { childrenDiaryDetails.value[it.uid]?.resolved() }
+                val ownRemoteDetails = remoteOwnDiaryDetails.value.resolved()
+                val symptomRecords = symptomCatalogue.all
                 
                 val trendDates: Set<String>
                 val mergedIcons: Map<String, List<String>>
@@ -243,7 +250,7 @@ class SyncViewModel(
                                 
                                 val specificIds = symptomIds.filter { it > 0 }
                                 val deDates = if (specificIds.isNotEmpty()) {
-                                    childrenDiaryDetails.value[uid]
+                                    childDetails
                                         ?.filter { detail ->
                                             detail.entry.date in start..end && detail.symptoms.any { s -> s.symptomId in specificIds }
                                         }
@@ -259,20 +266,20 @@ class SyncViewModel(
                                 ?.groupBy({ it.date }, { it.icon }) ?: emptyMap()
                         } else emptyMap()
 
-                        val deIcons = childrenDiaryDetails.value[uid]
+                        val deIcons = childDetails
                             ?.filter { detail ->
                                 detail.entry.date in start..end && (symptomIds.isEmpty() || detail.symptoms.any { it.symptomId in symptomIds })
                             }
                             ?.flatMap { detail -> 
                                 val icons = detail.symptoms
                                     .filter { symptomIds.isEmpty() || it.symptomId in symptomIds }
-                                    .mapNotNull { s -> allSymptoms.value.find { it.id == s.symptomId }?.icon }
+                                    .mapNotNull { s -> symptomRecords.find { it.id == s.symptomId }?.icon }
                                 icons.map { detail.entry.date to it }
                             }
                             ?.groupBy({ it.first }, { it.second }) ?: emptyMap()
                         mergedIcons = mergeIconMaps(deIcons, qmIcons)
 
-                        symptomsMap = childrenDiaryDetails.value[uid]
+                        symptomsMap = childDetails
                             ?.filter { detail ->
                                 detail.entry.date in start..end && (symptomIds.isEmpty() || detail.symptoms.any { it.symptomId in symptomIds })
                             }
@@ -280,7 +287,7 @@ class SyncViewModel(
                                 val symStrings = detail.symptoms
                                     .filter { symptomIds.isEmpty() || it.symptomId in symptomIds }
                                     .mapNotNull { s ->
-                                        allSymptoms.value.find { it.id == s.symptomId }?.let { record ->
+                                        symptomRecords.find { it.id == s.symptomId }?.let { record ->
                                             "${record.icon} ${record.nameEt}"
                                         }
                                     }
@@ -351,7 +358,7 @@ class SyncViewModel(
                                     
                                     val specificIds = symptomIds.filter { it > 0 }
                                     val deDates = if (specificIds.isNotEmpty()) {
-                                        remoteOwnDiaryDetails.value
+                                        ownRemoteDetails
                                             .filter { detail ->
                                                 detail.entry.date in start..end && detail.symptoms.any { s -> s.symptomId in specificIds }
                                             }
@@ -367,20 +374,20 @@ class SyncViewModel(
                                     .groupBy({ it.date }, { it.icon })
                             } else emptyMap()
 
-                            val deIcons = remoteOwnDiaryDetails.value
+                            val deIcons = ownRemoteDetails
                                 .filter { detail ->
                                     detail.entry.date in start..end && (symptomIds.isEmpty() || detail.symptoms.any { it.symptomId in symptomIds })
                                 }
                                 .flatMap { detail ->
                                     val icons = detail.symptoms
                                         .filter { symptomIds.isEmpty() || it.symptomId in symptomIds }
-                                        .mapNotNull { s -> allSymptoms.value.find { it.id == s.symptomId }?.icon }
+                                        .mapNotNull { s -> symptomRecords.find { it.id == s.symptomId }?.icon }
                                     icons.map { detail.entry.date to it }
                                 }
                                 .groupBy({ it.first }, { it.second })
                             mergedIcons = mergeIconMaps(deIcons, qmIcons)
 
-                            symptomsMap = remoteOwnDiaryDetails.value
+                            symptomsMap = ownRemoteDetails
                                 .filter { detail ->
                                     detail.entry.date in start..end && (symptomIds.isEmpty() || detail.symptoms.any { it.symptomId in symptomIds })
                                 }
@@ -388,7 +395,7 @@ class SyncViewModel(
                                     val symStrings = detail.symptoms
                                         .filter { symptomIds.isEmpty() || it.symptomId in symptomIds }
                                         .mapNotNull { s ->
-                                            allSymptoms.value.find { it.id == s.symptomId }?.let { record ->
+                                            symptomRecords.find { it.id == s.symptomId }?.let { record ->
                                                 "${record.icon} ${record.nameEt}"
                                             }
                                         }

@@ -131,6 +131,36 @@ class FirestoreMappersTest {
         assertTrue(parsed.symptomRecords.isEmpty())
     }
 
+    @Test
+    fun `an unrated symptom is uploaded without severity and reads back as not rated`() {
+        val entry = DiaryEntry(id = 42L, date = "2026-06-21", createdAt = 1_000L)
+        val data = diaryEntryToFirestore(entry, listOf(DiarySymptom(42L, 11L, null)), emptyList())
+
+        @Suppress("UNCHECKED_CAST")
+        val symptomMap = (data["symptoms"] as List<Map<String, Any?>>).single()
+        assertFalse("no severity key for an unrated symptom", "severity" in symptomMap)
+
+        val parsed = diaryEntryWithDetailsFromFirestore("42", data)!!
+        assertEquals(listOf(DiarySymptom(42L, 11L, null)), parsed.symptoms)
+    }
+
+    @Test
+    fun `a synced severity off the 1 to 5 scale reads as not rated`() {
+        val parsed = diaryEntryWithDetailsFromFirestore(
+            documentId = "42",
+            data = mapOf(
+                "date" to "2026-06-21",
+                "symptoms" to listOf(
+                    mapOf("symptomId" to 11L, "severity" to 7L),
+                    mapOf("symptomId" to 12L, "severity" to 0L),
+                    mapOf("symptomId" to 13L, "severity" to 5L)
+                )
+            )
+        )!!
+
+        assertEquals(listOf(null, null, 5), parsed.symptoms.map { it.severity })
+    }
+
     private fun snapshot(docId: String, fields: Map<String, Any?>): DocumentSnapshot {
         val snap = mockk<DocumentSnapshot>()
         every { snap.id } returns docId

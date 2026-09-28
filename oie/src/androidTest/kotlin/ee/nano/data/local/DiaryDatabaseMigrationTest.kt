@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_11_12
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_12_13
+import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_13_14
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -227,6 +228,31 @@ class DiaryDatabaseMigrationTest {
         db.query("SELECT COUNT(*) FROM symptom_marks WHERE target_uid IS NULL").use { c ->
             c.moveToFirst()
             assertEquals(2, c.getInt(0))
+        }
+    }
+
+    @Test
+    fun migration13To14_makesOffScaleFeelingsNotRatedAndKeepsOneToFive() {
+        helper.createDatabase(TEST_DB, 13).apply {
+            execSQL(
+                "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id) " +
+                    "VALUES (1, '2026-05-03', 'FULL_DAY', NULL, 7, '', 1000, NULL, 23)"
+            )
+            execSQL("INSERT INTO symptom_records (id, name_et, icon, is_custom) VALUES (1, 'Aevastamine', '🤧', 0), (2, 'Nohu', '🤒', 0), (3, 'Köha', '🗣', 0)")
+            execSQL("INSERT INTO diary_symptoms (diary_entry_id, symptom_id, severity) VALUES (1, 1, 7), (1, 2, 4), (1, 3, 0)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 14, true, MIGRATION_13_14)
+
+        db.query("SELECT symptom_id, severity FROM diary_symptoms ORDER BY symptom_id").use { c ->
+            assertTrue(c.moveToNext())
+            assertEquals(1L, c.getLong(0))
+            assertTrue("the one-tap 7 becomes not rated", c.isNull(1))
+            assertTrue(c.moveToNext())
+            assertEquals(4, c.getInt(1))
+            assertTrue(c.moveToNext())
+            assertTrue("an off-scale 0 becomes not rated", c.isNull(1))
         }
     }
 

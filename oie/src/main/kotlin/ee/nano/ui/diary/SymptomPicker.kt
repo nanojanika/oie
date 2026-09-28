@@ -69,7 +69,7 @@ private val SYMPTOM_EMOJIS = listOf(
 @Composable
 fun SymptomPicker(
     allSymptoms:      List<SymptomRecord>,
-    selectedSymptoms: Map<Long, Int>,
+    selectedSymptoms: Map<Long, Int?>,
     onToggle:         (symptomId: Long, severity: Int?) -> Unit,
     onAddCustom:      (nameEt: String, icon: String) -> Unit,
     onEditCustom:     (SymptomRecord) -> Unit,
@@ -202,14 +202,15 @@ fun SymptomPicker(
                     }
                 }
                 val sliderName = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}"
+                val feelingText = sev?.let { "$it/5" } ?: AppStrings.get("symptom.not_rated", lang)
                 Slider(
-                    value         = sev.toFloat(),
+                    value         = (sev ?: 3).toFloat(),
                     onValueChange = { onToggle(sid, it.toInt().coerceIn(1, 5)) },
                     valueRange    = 1f..5f,
                     steps         = 3,
                     modifier      = Modifier.weight(0.6f).semantics {
                         contentDescription = sliderName
-                        stateDescription   = "$sev/5"
+                        stateDescription   = feelingText
                     },
                     colors        = SliderDefaults.colors(
                         thumbColor       = MaterialTheme.colorScheme.primary,
@@ -217,7 +218,7 @@ fun SymptomPicker(
                     )
                 )
                 Text(
-                    text  = "$sev/5",
+                    text  = feelingText,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                 )

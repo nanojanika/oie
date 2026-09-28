@@ -2,6 +2,7 @@ package ee.nano.domain.analysis
 
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.OieMeasurement
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,7 +18,7 @@ class CorrelationAnalyzerReproTest {
         
         val dates = listOf("2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04", "2026-06-05")
         dates.forEachIndexed { i, date ->
-            entries.add(DiaryEntry(id = i.toLong(), date = date, overallSeverity = 10))
+            entries.add(DiaryEntry(id = i.toLong(), date = date))
             
             oie.add(measured(date + "T10:00:00Z", "10", OieIndicator.GRASS.id))
             
@@ -27,13 +28,13 @@ class CorrelationAnalyzerReproTest {
         }
         
         val nsDate = "2026-06-06"
-        entries.add(DiaryEntry(id = 5, date = nsDate, overallSeverity = 0))
+        entries.add(DiaryEntry(id = 5, date = nsDate))
         oie.add(measured(nsDate + "T10:00:00Z", "1", OieIndicator.GRASS.id))
         oie.add(measured(nsDate + "T10:00:00Z", "1", OieIndicator.MUGWORT.id))
 
         val result = analyzeAtTallinn(
             entries = entries,
-            allDiarySymptoms = emptyList(),
+            allDiarySymptoms = (0L..4L).map { DiarySymptom(it, 1L, 4) },
             symptoms = emptyList(),
             allergens = emptyList(),
             oieMeasurements = oie,

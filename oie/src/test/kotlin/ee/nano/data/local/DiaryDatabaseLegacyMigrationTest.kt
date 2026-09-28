@@ -37,19 +37,19 @@ class DiaryDatabaseLegacyMigrationTest {
     }
 
     @Test
-    fun `the migration list here is the contiguous production chain from 1 to 13`() {
-        assertEquals((1..12).toList(), CHAIN.map { it.startVersion })
-        assertEquals((2..13).toList(), CHAIN.map { it.endVersion })
+    fun `the migration list here is the contiguous production chain from 1 to 14`() {
+        assertEquals((1..13).toList(), CHAIN.map { it.startVersion })
+        assertEquals((2..14).toList(), CHAIN.map { it.endVersion })
         assertEquals(CHAIN.last().endVersion, DiaryDatabase.getInstance(app).openHelper.readableDatabase.version)
     }
 
     @Test
-    fun `a version 1 diary opens at 13 through the production builder with every row intact`() {
+    fun `a version 1 diary opens at 14 through the production builder with every row intact`() {
         legacyDatabase(version = 1) { v -> if (v == 1) seedVersion1() }
 
         val db = openProduction()
 
-        assertEquals(13, db.version)
+        assertEquals(14, db.version)
 
         assertEquals(
             listOf(
@@ -242,6 +242,38 @@ class DiaryDatabaseLegacyMigrationTest {
     }
 
     @Test
+    fun `13 to 14 turns the one-tap sentinel and every off-scale feeling into not rated and keeps 1 to 5`() {
+        legacyDatabase(version = 13) { v ->
+            if (v == 1) seedVersion1()
+            if (v == 13) {
+                execSQL(
+                    "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id) " +
+                        "VALUES (3, '2026-05-03', 'FULL_DAY', NULL, 7, '', 3000, NULL, 23)"
+                )
+                execSQL("INSERT INTO diary_symptoms (diary_entry_id, symptom_id, severity) VALUES (3, 1, 7), (3, 2, 0), (3, 3, 1)")
+            }
+        }
+
+        val db = openProduction()
+
+        assertEquals(
+            listOf(
+                listOf(1L, 1L, 4L), listOf(1L, 13L, 2L), listOf(2L, 2L, 5L),
+                listOf(3L, 1L, null), listOf(3L, 2L, null), listOf(3L, 3L, 1L)
+            ),
+            db.rows("SELECT diary_entry_id, symptom_id, severity FROM diary_symptoms ORDER BY diary_entry_id, symptom_id")
+        )
+        db.execSQL("INSERT INTO diary_symptoms (diary_entry_id, symptom_id, severity) VALUES (2, 1, NULL)")
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL("DELETE FROM diary_entries WHERE id = 3")
+        assertEquals(listOf(listOf(0L)), db.rows("SELECT COUNT(*) FROM diary_symptoms WHERE diary_entry_id = 3"))
+        assertEquals(
+            listOf(listOf("index_diary_symptoms_diary_entry_id"), listOf("index_diary_symptoms_symptom_id")),
+            db.rows("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'diary_symptoms' AND name LIKE 'index_%' ORDER BY name")
+        )
+    }
+
+    @Test
     fun `a correctly spelled custom medication gets a same-named predefined twin from 7 to 8 (known defect)`() {
         legacyDatabase(version = 7) { v ->
             if (v == 1) seedVersion1()
@@ -343,7 +375,8 @@ class DiaryDatabaseLegacyMigrationTest {
             DiaryDatabase.MIGRATION_1_2, DiaryDatabase.MIGRATION_2_3, DiaryDatabase.MIGRATION_3_4,
             DiaryDatabase.MIGRATION_4_5, DiaryDatabase.MIGRATION_5_6, DiaryDatabase.MIGRATION_6_7,
             DiaryDatabase.MIGRATION_7_8, DiaryDatabase.MIGRATION_8_9, DiaryDatabase.MIGRATION_9_10,
-            DiaryDatabase.MIGRATION_10_11, DiaryDatabase.MIGRATION_11_12, DiaryDatabase.MIGRATION_12_13
+            DiaryDatabase.MIGRATION_10_11, DiaryDatabase.MIGRATION_11_12, DiaryDatabase.MIGRATION_12_13,
+            DiaryDatabase.MIGRATION_13_14
         )
 
         val V1_SCHEMA = listOf(
