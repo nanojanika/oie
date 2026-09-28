@@ -9,6 +9,7 @@ import ee.nano.domain.model.OieMeasurement
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.diary.medicationCategoryColor
+import ee.nano.ui.theme.MarkedDayBadgeTintAlpha
 import ee.nano.ui.theme.MedicationGrey
 import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.util.AppStrings
@@ -309,7 +310,7 @@ internal fun MedicationDayBadge(medications: List<MedicationPeriodDisplay>) {
 internal fun MarkedDayBadge() {
     Surface(
         shape = RoundedCornerShape(4.dp),
-        color = SymptomMarkColor.copy(alpha = 0.12f)
+        color = SymptomMarkColor.copy(alpha = MarkedDayBadgeTintAlpha)
     ) {
         Text(
             text     = MARKED_DAY_ICON,

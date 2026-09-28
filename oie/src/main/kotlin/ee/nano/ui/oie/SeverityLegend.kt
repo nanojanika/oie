@@ -34,6 +34,7 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.sheetContainer
 
 fun severityRangeLabel(
     level: OieSeverity,
@@ -85,7 +86,8 @@ fun SeverityThresholdsSheet(onDismiss: () -> Unit) {
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.sheetContainer
     ) {
         Column(
             modifier = Modifier

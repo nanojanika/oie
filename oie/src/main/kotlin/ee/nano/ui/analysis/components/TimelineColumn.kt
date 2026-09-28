@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Medication
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +33,7 @@ import ee.nano.domain.model.MedicationCohort
 import ee.nano.ui.analysis.SelectedComparisonEvidence
 import ee.nano.ui.analysis.isExposed
 import ee.nano.ui.analysis.isOverlap
+import ee.nano.ui.theme.SeverityLow
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -88,23 +90,14 @@ fun TimelineColumn(
         if (dayData.isOieUnknown) {
             UnknownOieBadge(size = 40.dp)
         } else {
-            val backgroundColor = when (dayData.oieSeverity) {
-                OieSeverity.LOW -> MaterialTheme.colorScheme.surfaceContainerLow
-                OieSeverity.MODERATE -> MaterialTheme.colorScheme.secondaryContainer
-                OieSeverity.HIGH -> MaterialTheme.colorScheme.errorContainer
-                OieSeverity.NONE -> MaterialTheme.colorScheme.surfaceContainerHighest
-            }
-
-            val contentColor = when (dayData.oieSeverity) {
-                OieSeverity.HIGH -> MaterialTheme.colorScheme.onErrorContainer
-                OieSeverity.MODERATE -> MaterialTheme.colorScheme.onSecondaryContainer
-                else -> MaterialTheme.colorScheme.onSurface
-            }
+            val colors = timelineBadgeColors(dayData.oieSeverity, MaterialTheme.colorScheme)
+            val contentColor = colors.content
 
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .background(backgroundColor, shape = CircleShape),
+                    .background(colors.fill, shape = CircleShape)
+                    .badgeEdge(colors),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -153,13 +146,31 @@ fun TimelineColumn(
     }
 }
 
+internal data class TimelineBadgeColors(val fill: Color, val content: Color, val border: Color?)
+
+internal val TIMELINE_BADGE_BORDER_WIDTH = 1.5.dp
+
+private fun Modifier.badgeEdge(colors: TimelineBadgeColors): Modifier =
+    colors.border?.let { border(TIMELINE_BADGE_BORDER_WIDTH, it, CircleShape) } ?: this
+
+internal fun timelineBadgeColors(severity: OieSeverity, scheme: ColorScheme): TimelineBadgeColors = when (severity) {
+    OieSeverity.NONE -> TimelineBadgeColors(scheme.surfaceContainerLow, scheme.onSurface, border = null)
+    OieSeverity.LOW -> TimelineBadgeColors(scheme.primaryContainer, scheme.onPrimaryContainer, border = SeverityLow)
+    OieSeverity.MODERATE -> TimelineBadgeColors(scheme.secondaryContainer, scheme.onSecondaryContainer, border = null)
+    OieSeverity.HIGH -> TimelineBadgeColors(scheme.errorContainer, scheme.onErrorContainer, border = null)
+}
+
+internal fun unknownBadgeColors(scheme: ColorScheme): TimelineBadgeColors =
+    TimelineBadgeColors(scheme.surface, scheme.onSurfaceVariant, border = scheme.outline)
+
 @Composable
 internal fun UnknownOieBadge(size: Dp, modifier: Modifier = Modifier) {
+    val colors = unknownBadgeColors(MaterialTheme.colorScheme)
     Box(
         modifier = modifier
             .size(size)
-            .background(MaterialTheme.colorScheme.surface, shape = CircleShape)
-            .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
+            .background(colors.fill, shape = CircleShape)
+            .badgeEdge(colors)
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center
     ) {
@@ -167,7 +178,7 @@ internal fun UnknownOieBadge(size: Dp, modifier: Modifier = Modifier) {
             text = "?",
             style = if (size >= 32.dp) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = colors.content
         )
     }
 }

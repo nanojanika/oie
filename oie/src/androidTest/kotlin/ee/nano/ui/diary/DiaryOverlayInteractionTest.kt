@@ -509,11 +509,13 @@ class DiaryOverlayInteractionTest {
         val rootBounds = composeRule.onNodeWithTag("legend-root").fetchSemanticsNode().boundsInRoot
         val labelBounds = composeRule.onNodeWithTag("symptom-legend-label").assertIsDisplayed()
             .fetchSemanticsNode().boundsInRoot
-        val oieBounds = composeRule.onNodeWithTag("symptom-pollen-legend").assertIsDisplayed()
-            .fetchSemanticsNode().boundsInRoot
-
-        assertTrue(labelBounds.right <= oieBounds.left)
-        assertTrue(oieBounds.right <= rootBounds.right)
+        assertTrue(labelBounds.right <= rootBounds.right)
+        listOf(OieSeverity.LOW, OieSeverity.MODERATE, OieSeverity.HIGH).forEach { severity ->
+            val oieBounds = composeRule.onNodeWithTag(oieLegendTag(severity), useUnmergedTree = true)
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue(oieBounds.right <= rootBounds.right)
+            assertTrue(oieBounds.top >= labelBounds.bottom || oieBounds.left >= labelBounds.right)
+        }
     }
 
     @Test

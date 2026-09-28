@@ -28,7 +28,6 @@ internal val DiaryStrings = mapOf(
     "calendar.next_year"           to mapOf(AppLanguage.ET to "Järgmine aasta",       AppLanguage.EN to "Next year"),
     "calendar.symptom_day"         to mapOf(AppLanguage.ET to "Päevamärge",             AppLanguage.EN to "Marked day"),
     "calendar.symptom_day_legend"  to mapOf(AppLanguage.ET to "Päevamärge",             AppLanguage.EN to "Marked day"),
-    "calendar.legend_oie"       to mapOf(AppLanguage.ET to "Õietolm",               AppLanguage.EN to "Pollen"),
     "calendar.med_active_legend"   to mapOf(AppLanguage.ET to "Ravim (aktiivne)",     AppLanguage.EN to "Medication (active)"),
     "calendar.med_planned_legend"  to mapOf(AppLanguage.ET to "Ravim (planeeritud)",   AppLanguage.EN to "Medication (planned)"),
     "symmark.wellbeing_hint"       to mapOf(
@@ -54,7 +53,6 @@ internal val DiaryStrings = mapOf(
     "calendar.cancel"              to mapOf(AppLanguage.ET to "Tühista",              AppLanguage.EN to "Cancel"),
     "calendar.legend.symptom"      to mapOf(AppLanguage.ET to "Päevamärge",         AppLanguage.EN to "Marked day"),
     "calendar.legend.diary_entry"  to mapOf(AppLanguage.ET to "Päevikusissekanne",   AppLanguage.EN to "Diary entry"),
-    "calendar.legend.oie"       to mapOf(AppLanguage.ET to "Õietolm",               AppLanguage.EN to "Pollen"),
     "calendar.legend.oie_high"  to mapOf(AppLanguage.ET to "Kõrge õietolm",        AppLanguage.EN to "High pollen"),
     "calendar.legend.oie_mod"   to mapOf(AppLanguage.ET to "Mõõdukas õietolm",     AppLanguage.EN to "Moderate pollen"),
     "calendar.legend.oie_low"   to mapOf(AppLanguage.ET to "Madal õietolm",        AppLanguage.EN to "Low pollen"),

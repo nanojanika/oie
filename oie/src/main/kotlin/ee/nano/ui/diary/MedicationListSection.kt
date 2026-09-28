@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -272,13 +273,15 @@ fun MedicationListSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MedicationCalendarLegend() {
     val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier              = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        FlowRow(
+            modifier              = Modifier.fillMaxWidth().testTag(MEDICATION_LEGEND_TAG),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement   = Arrangement.spacedBy(4.dp)
         ) {
             Row(
                 verticalAlignment     = Alignment.CenterVertically,
@@ -316,6 +319,9 @@ fun MedicationCalendarLegend() {
                     color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
                 )
             }
+            OieLevelLegendItems()
         }
     }
 }
+
+internal const val MEDICATION_LEGEND_TAG = "medication-calendar-legend"
