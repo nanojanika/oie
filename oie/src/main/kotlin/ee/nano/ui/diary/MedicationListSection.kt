@@ -40,7 +40,8 @@ fun MedicationListSection(
     takenToday:      Set<Long>               = emptySet(),
     onMarkTaken:     ((Long) -> Unit)?       = null,
     onUnmarkTaken:   ((Long) -> Unit)?       = null,
-    onManageTakenLogs: (() -> Unit)?         = null
+    onManageTakenLogs: (() -> Unit)?         = null,
+    readOnly:        Boolean                 = false
 ) {
     val lang = LocalAppLanguage.current
     val medMap = medications.associateBy { it.id }
@@ -54,8 +55,9 @@ fun MedicationListSection(
     )
 
     var confirmDeleteEntry by remember { mutableStateOf<MedicationEntry?>(null) }
+    LaunchedEffect(readOnly) { if (readOnly) confirmDeleteEntry = null }
 
-    confirmDeleteEntry?.let { entryToDelete ->
+    confirmDeleteEntry?.takeIf { !readOnly }?.let { entryToDelete ->
         val record = medMap[entryToDelete.medicationId]
         val displayName = record?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
             ?: AppStrings.get("med.unknown", lang)
@@ -108,8 +110,10 @@ fun MedicationListSection(
                         Text(AppStrings.get("med.manage_doses", lang), style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                TextButton(onClick = onAdd) {
-                    Text(AppStrings.get("med.add_course", lang), style = MaterialTheme.typography.labelMedium)
+                if (!readOnly) {
+                    TextButton(onClick = onAdd) {
+                        Text(AppStrings.get("med.add_course", lang), style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }
@@ -186,31 +190,34 @@ fun MedicationListSection(
                                 fontSize = 9.sp
                             )
                         }
-                        IconButton(
-                            onClick  = { confirmDeleteEntry = entry },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector        = Icons.Default.Delete,
-                                contentDescription = AppStrings.get("action.delete", lang),
-                                modifier           = Modifier.size(16.dp),
-                                tint               = MaterialTheme.colorScheme.error.copy(alpha = 0.70f)
-                            )
-                        }
-                        IconButton(
-                            onClick  = { onEdit(entry) },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector        = Icons.Default.ChevronRight,
-                                contentDescription = AppStrings.get("action.edit", lang),
-                                modifier           = Modifier.size(16.dp),
-                                tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                            )
+                        if (!readOnly) {
+                            IconButton(
+                                onClick  = { confirmDeleteEntry = entry },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector        = Icons.Default.Delete,
+                                    contentDescription = AppStrings.get("action.delete", lang),
+                                    modifier           = Modifier.size(16.dp),
+                                    tint               = MaterialTheme.colorScheme.error.copy(alpha = 0.70f)
+                                )
+                            }
+                            IconButton(
+                                onClick  = { onEdit(entry) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector        = Icons.Default.ChevronRight,
+                                    contentDescription = AppStrings.get("action.edit", lang),
+                                    modifier           = Modifier.size(16.dp),
+                                    tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                )
+                            }
                         }
                     }
 
-                    if (entry.status == MedicationStatus.ACTIVE && onMarkTaken != null) {
+                    if (entry.status == MedicationStatus.ACTIVE && onMarkTaken != null &&
+                        (!readOnly || entry.id in takenToday)) {
                         val isTaken = entry.id in takenToday
                         Row(
                             modifier              = Modifier
@@ -225,7 +232,7 @@ fun MedicationListSection(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = color.copy(alpha = 0.70f)
                                 )
-                                if (onUnmarkTaken != null) {
+                                if (onUnmarkTaken != null && !readOnly) {
                                     TextButton(
                                         onClick      = { onUnmarkTaken(entry.id) },
                                         contentPadding = PaddingValues(
@@ -239,7 +246,7 @@ fun MedicationListSection(
                                         )
                                     }
                                 }
-                            } else {
+                            } else if (!readOnly) {
                                 Button(
                                     onClick        = { onMarkTaken(entry.id) },
                                     modifier       = Modifier.height(28.dp),

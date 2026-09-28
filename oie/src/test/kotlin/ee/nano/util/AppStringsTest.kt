@@ -322,6 +322,18 @@ class AppStringsTest {
             "The account of Mari is closed, so their diary can't be changed.",
             AppStrings.get("calendar.child_inactive_msg", AppLanguage.EN).replace("{name}", "Mari")
         )
+        assertEquals(
+            "Lapse andmed alles laaditakse. Päevikut saab muuta, kui laadimine on lõppenud.",
+            AppStrings.get("calendar.child_loading_msg", AppLanguage.ET)
+        )
+        assertEquals(
+            "The child's details are still loading. The diary can be changed once they have loaded.",
+            AppStrings.get("calendar.child_loading_msg", AppLanguage.EN)
+        )
+        assertEquals(
+            "See laps ei ole enam sinu kontoga seotud, seega tema päevikut ei saa muuta.",
+            AppStrings.get("calendar.child_not_linked_msg", AppLanguage.ET)
+        )
         assertEquals("Päevamärkeid ei saa praegu muuta.", AppStrings.get("calendar.monitored_symptom_info", AppLanguage.ET))
         assertEquals("Day marks can't be changed right now.", AppStrings.get("calendar.monitored_symptom_info", AppLanguage.EN))
         assertEquals(

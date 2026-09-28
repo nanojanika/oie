@@ -46,6 +46,7 @@ class SyncViewModel(
     val isFirebaseAvailable:  StateFlow<Boolean>                        = syncService.isAvailable
     val currentUid:           StateFlow<String?>                        = syncService.currentUid
     val linkedChildren:       StateFlow<List<LinkedChild>>              = syncService.linkedChildren
+    val linkedChildrenLoaded: StateFlow<Boolean>                        = syncService.linkedChildrenLoaded
     val childrenQuickMarks:   StateFlow<Map<String, List<QuickMark>>>   = syncService.childrenQuickMarks
     val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>>  = syncService.childrenDiaryEntries
     val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = syncService.childrenDiaryDetails
@@ -665,7 +666,7 @@ class SyncViewModel(
     }
 
     fun toggleDependentSymptomMark(dependentId: String, dateStr: String) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(dependentId)) return
         val parentUid = syncService.currentUid.value ?: return
         toggleRemoteDateItem(
             items = dependentSymptomMarks.value[dependentId].orEmpty(),
@@ -679,13 +680,13 @@ class SyncViewModel(
     }
 
     fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(dependentId)) return
         val parentUid = syncService.currentUid.value ?: return
         syncService.uploadDependentSymptomMark(parentUid, dependentId, mark)
     }
 
     fun deleteDependentSymptomMark(dependentId: String, markId: Long) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(dependentId)) return
         val parentUid = syncService.currentUid.value ?: return
         syncService.deleteDependentSymptomMark(parentUid, dependentId, markId)
     }
@@ -833,7 +834,7 @@ class SyncViewModel(
     }
 
     fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(uid.ifBlank { null })) return
         val currentUid = syncService.currentUid.value ?: return
         val targetUid  = uid.ifBlank { currentUid }
         if (insertedMark != null) {
@@ -844,19 +845,19 @@ class SyncViewModel(
     }
 
     fun uploadQuickMark(mark: QuickMark, targetUid: String? = null) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(targetUid)) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.uploadQuickMark(uid, mark)
     }
 
     fun uploadQuickMarkCorrection(mark: QuickMark, targetUid: String? = null) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(targetUid)) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.uploadQuickMark(uid, mark, isCorrection = true)
     }
 
     fun deleteQuickMarkRemote(markId: Long, targetUid: String? = null) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(targetUid)) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.deleteQuickMarkRemote(uid, markId)
     }
@@ -868,66 +869,67 @@ class SyncViewModel(
         symptomRecords: List<SymptomRecord>,
         targetUid: String? = null
     ) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(targetUid)) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.uploadDiaryEntryFull(uid, entry, symptoms, allergens, symptomRecords)
     }
 
     fun deleteDiaryEntryRemote(entryId: Long, targetUid: String? = null) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(targetUid)) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.deleteDiaryEntryRemote(uid, entryId)
     }
 
     fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String? = null, record: MedicationRecord? = null) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(targetUid)) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.uploadMedicationEntry(uid, entry, record)
     }
 
     fun deleteMedicationEntryRemote(entryId: Long, targetUid: String? = null) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(targetUid)) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.deleteMedicationEntryRemote(uid, entryId)
     }
 
     fun uploadMedicationRecord(record: MedicationRecord, targetUid: String? = null) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(targetUid)) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.uploadMedicationRecord(uid, record)
     }
 
     fun deleteMedicationRecordRemote(recordId: Long, targetUid: String? = null) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(targetUid)) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.deleteMedicationRecordRemote(uid, recordId)
     }
 
     fun uploadMedicationTakenLog(log: MedicationTakenLog, targetUid: String? = null) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(targetUid)) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.uploadMedicationTakenLog(uid, log)
     }
 
     fun deleteMedicationTakenLogRemote(logId: Long, targetUid: String? = null) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(targetUid)) return
         val uid = targetUid ?: syncService.currentUid.value ?: return
         syncService.deleteMedicationTakenLogRemote(uid, logId)
     }
 
     fun deleteOwnRemoteSymptomMarkByDate(dateStr: String) {
+        if (!canWriteFor(null)) return
         val mark = remoteOwnSymptomMarks.value.find { it.date == dateStr } ?: return
         val uid  = syncService.currentUid.value ?: return
         syncService.deleteSymptomMarkRemote(uid, mark.id)
     }
 
     fun updateChildSymptomMark(childUid: String, mark: SymptomMark) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(childUid)) return
         syncService.uploadSymptomMark(childUid, mark)
     }
 
     fun toggleChildSymptomMark(childUid: String, dateStr: String) {
-        if (profile.value.isInactive) return
+        if (!canWriteFor(childUid)) return
         toggleRemoteDateItem(
             items = childrenSymptomMarks.value[childUid].orEmpty(),
             dateStr = dateStr,
@@ -961,6 +963,19 @@ class SyncViewModel(
         } else {
             insert(create())
         }
+    }
+
+    private fun canWriteFor(targetUid: String?): Boolean {
+        if (profile.value.isInactive) return false
+        if (targetUid == null || dependents.value.any { it.id == targetUid }) return true
+        val child = linkedChildren.value.find { it.uid == targetUid }
+        val blocked = when {
+            child != null -> child.isInactive
+            profileStore.getPersonType(targetUid) != TYPE_CHILD -> false
+            else -> true
+        }
+        if (blocked) syncService.reportWriteRejected()
+        return !blocked
     }
 
     private fun mergeIconMaps(
@@ -998,6 +1013,7 @@ class SyncViewModel(
                 children.forEach { 
                     profileStore.savePersonName(it.uid, it.nickname)
                     profileStore.savePersonType(it.uid, TYPE_CHILD)
+                    profileStore.savePersonInactive(it.uid, it.isInactive)
                 }
             }
         }

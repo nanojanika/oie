@@ -22,6 +22,9 @@ class ProfileSyncManager(
     private val _linkedChildren = MutableStateFlow<List<LinkedChild>>(emptyList())
     val linkedChildren: StateFlow<List<LinkedChild>> = _linkedChildren
 
+    private val _linkedChildrenLoaded = MutableStateFlow(false)
+    val linkedChildrenLoaded: StateFlow<Boolean> = _linkedChildrenLoaded
+
     private val _linkedParentsList = MutableStateFlow<List<LinkedParent>>(emptyList())
     val linkedParentsList: StateFlow<List<LinkedParent>> = _linkedParentsList
 
@@ -45,6 +48,7 @@ class ProfileSyncManager(
 
     fun clear() {
         _linkedChildren.value = emptyList()
+        _linkedChildrenLoaded.value = false
         _linkedParentsList.value = emptyList()
         _hasLinkedParents.value = false
         _dependents.value = emptyList()
@@ -120,7 +124,11 @@ class ProfileSyncManager(
         linkedChildrenListener = db.collection("users").document(parentUid)
             .collection("linkedChildren")
             .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "linkedChildren: $err"); return@addSnapshotListener }
+                if (err != null) {
+                    Log.w(TAG, "linkedChildren: $err")
+                    _linkedChildrenLoaded.value = true
+                    return@addSnapshotListener
+                }
                 if (snap == null) return@addSnapshotListener
                 val children = snap.documents.map { doc ->
                     LinkedChild(
@@ -141,6 +149,7 @@ class ProfileSyncManager(
                         }
                 }
                 _linkedChildren.value = children
+                _linkedChildrenLoaded.value = true
                 children.forEach {
                     onChildAdded(it.uid)
                     listenToLinkedChildProfile(db, it.uid)

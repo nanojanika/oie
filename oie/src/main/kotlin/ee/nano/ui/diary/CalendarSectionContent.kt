@@ -76,6 +76,20 @@ fun CalendarSectionContent(
         setShowManageTakenLogs = { showManageTakenLogs = it }
     )
 
+    val lastSheetContext = remember { mutableStateOf(state.activeTargetUid to state.readOnlyReason) }
+    LaunchedEffect(state.activeTargetUid, state.readOnlyReason) {
+        val (previousTarget, previousReason) = lastSheetContext.value
+        lastSheetContext.value = state.activeTargetUid to state.readOnlyReason
+        if (shouldCloseDiarySheets(previousTarget, previousReason, state.activeTargetUid, state.readOnlyReason)) {
+            showMedicationPicker = false
+            editingEntryId = null
+            selectedDateForEntry = null
+            showDayMedicationsDialog = false
+            showManageTakenLogs = false
+            viewModel.dismissDay()
+        }
+    }
+
     CalendarStateMaintenance(viewModel, state)
 
     CalendarSyncOrchestration(viewModel, syncViewModel, state)
@@ -348,6 +362,7 @@ fun rememberCalendarSectionState(
     }
 
     val linkedChildren     by syncViewModel?.linkedChildren?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
+    val linkedChildrenLoaded = syncViewModel?.linkedChildrenLoaded?.collectAsState()?.value ?: true
     val managedDependents  by syncViewModel?.dependents?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
     val activeTargetName = when {
         selectedChildUid    != null -> linkedChildren.find { it.uid == selectedChildUid }?.nickname ?: "..."
@@ -359,7 +374,9 @@ fun rememberCalendarSectionState(
         SelectedAppContext()
     ) }
 
-    val readOnlyReason = resolveDiaryReadOnlyReason(activeProfile.isInactive, selectedChildUid, linkedChildren)
+    val readOnlyReason = resolveDiaryReadOnlyReason(
+        activeProfile.isInactive, selectedChildUid, linkedChildren, linkedChildrenLoaded
+    )
     val isInactive = readOnlyReason != DiaryReadOnlyReason.None
     val writeRejected = syncViewModel?.writeRejected?.collectAsState()?.value ?: false
 
@@ -421,16 +438,56 @@ fun rememberCalendarSectionState(
 internal fun resolveDiaryReadOnlyReason(
     ownInactive: Boolean,
     selectedChildUid: String?,
-    linkedChildren: List<LinkedChild>
+    linkedChildren: List<LinkedChild>,
+    linkedChildrenLoaded: Boolean = true
 ): DiaryReadOnlyReason {
     if (ownInactive) return DiaryReadOnlyReason.OwnAccountInactive
-    val child = selectedChildUid?.let { uid -> linkedChildren.find { it.uid == uid } }
-    return if (child?.isInactive == true) DiaryReadOnlyReason.ChildInactive(child.nickname)
+    if (selectedChildUid == null) return DiaryReadOnlyReason.None
+    if (!linkedChildrenLoaded) return DiaryReadOnlyReason.ChildLoading
+    val child = linkedChildren.find { it.uid == selectedChildUid } ?: return DiaryReadOnlyReason.ChildNotLinked
+    return if (child.isInactive) DiaryReadOnlyReason.ChildInactive(child.nickname)
     else DiaryReadOnlyReason.None
 }
 
+internal fun shouldCloseDiarySheets(
+    previousTarget: String?,
+    previousReason: DiaryReadOnlyReason,
+    target: String?,
+    reason: DiaryReadOnlyReason
+): Boolean =
+    previousTarget != target ||
+        (reason != DiaryReadOnlyReason.None && reason::class != previousReason::class)
+
 @Composable
 fun rememberCalendarSectionActions(
+    viewModel: CalendarViewModel,
+    syncViewModel: SyncViewModel?,
+    state: CalendarSectionState,
+    onLanguageChanged: (AppLanguage) -> Unit,
+    onSubTabChanged: (DiarySubTab) -> Unit,
+    onUpdateHeader: (Boolean) -> Unit,
+    setShowMedicationPicker: (Boolean) -> Unit,
+    setEditingEntryId: (Long?) -> Unit,
+    setSelectedDateForEntry: (String?) -> Unit,
+    setShowDayMedicationsDialog: (Boolean) -> Unit,
+    setSelectedDateStr: (String?) -> Unit,
+    setShowManageTakenLogs: (Boolean) -> Unit
+): CalendarSectionActions = buildCalendarSectionActions(
+    viewModel = viewModel,
+    syncViewModel = syncViewModel,
+    state = state,
+    onLanguageChanged = onLanguageChanged,
+    onSubTabChanged = onSubTabChanged,
+    onUpdateHeader = onUpdateHeader,
+    setShowMedicationPicker = setShowMedicationPicker,
+    setEditingEntryId = setEditingEntryId,
+    setSelectedDateForEntry = setSelectedDateForEntry,
+    setShowDayMedicationsDialog = setShowDayMedicationsDialog,
+    setSelectedDateStr = setSelectedDateStr,
+    setShowManageTakenLogs = setShowManageTakenLogs
+)
+
+internal fun buildCalendarSectionActions(
     viewModel: CalendarViewModel,
     syncViewModel: SyncViewModel?,
     state: CalendarSectionState,
@@ -635,7 +692,7 @@ fun rememberCalendarSectionActions(
             setShowDayMedicationsDialog(true)
         },
         onDismissDayMedications = { setShowDayMedicationsDialog(false) },
-        onManageTakenLogsTap = { setShowManageTakenLogs(true) },
+        onManageTakenLogsTap = { if (!state.isInactive) setShowManageTakenLogs(true) },
         onDismissManageTakenLogs = { setShowManageTakenLogs(false) },
         onDismissDiarySheet = { viewModel.dismissDay() },
         onLanguageChanged = onLanguageChanged,
@@ -653,10 +710,10 @@ fun rememberCalendarSectionActions(
             syncViewModel?.setSelectedStation(station)
         },
 
-        onAddCustomSymptom = { name, icon -> viewModel.addCustomSymptom(name, icon) },
-        onAddCustomIcon = { icon -> viewModel.addCustomIcon(icon) },
-        onUpdateSymptomRecord = { record -> viewModel.updateSymptomRecord(record) },
-        onDeleteSymptomRecord = { record -> viewModel.deleteSymptomRecord(record) },
+        onAddCustomSymptom = { name, icon -> if (!state.isInactive) viewModel.addCustomSymptom(name, icon) },
+        onAddCustomIcon = { icon -> if (!state.isInactive) viewModel.addCustomIcon(icon) },
+        onUpdateSymptomRecord = { record -> if (!state.isInactive) viewModel.updateSymptomRecord(record) },
+        onDeleteSymptomRecord = { record -> if (!state.isInactive) viewModel.deleteSymptomRecord(record) },
         onUpdateMedicationRecord = { record -> if (!state.isInactive) viewModel.updateMedicationRecord(record) },
         onDeleteMedicationRecord = { record -> if (!state.isInactive) viewModel.deleteMedicationRecord(record) },
         onSaveDiaryEntry = save@{ entry, symptoms, allergens ->

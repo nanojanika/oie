@@ -93,7 +93,8 @@ fun DiaryEntrySheet(
     onAddCustomIcon: (String) -> Unit,
     onUpdateSymptomRecord: (SymptomRecord) -> Unit,
     onDeleteSymptomRecord: (SymptomRecord) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    readOnlyMessage: String? = null
 ) {
     val lang = LocalAppLanguage.current
     var timeSlot        by remember { mutableStateOf(initialData.existingEntry?.timeSlot ?: TimeSlot.FULL_DAY) }
@@ -118,7 +119,17 @@ fun DiaryEntrySheet(
         quickMarks = initialData.quickMarks
     }
 
-    if (showMarkPicker) {
+    val readOnly = readOnlyMessage != null
+    LaunchedEffect(readOnly) {
+        if (readOnly) {
+            showMarkPicker = false
+            editingQuickMark = null
+            confirmingEntryDeleteId = null
+            confirmingQuickMarkId = null
+        }
+    }
+
+    if (showMarkPicker && !readOnly) {
         QuickMarkPicker(
             customIcons = customIcons,
             onAddCustomIcon = onAddCustomIcon,
@@ -138,7 +149,7 @@ fun DiaryEntrySheet(
     }
 
     QuickMarkLocationCard(
-        mark      = editingQuickMark,
+        mark      = editingQuickMark.takeIf { !readOnly },
         onDismiss = { editingQuickMark = null },
         onUpdated = { updated ->
             onQuickMarkUpdated(updated)
@@ -190,6 +201,14 @@ fun DiaryEntrySheet(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
 
+                    readOnlyMessage?.let { message ->
+                        Text(
+                            text  = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
+                        )
+                    }
+
                     if (initialData.oieSummary.isNotEmpty()) {
                         OieDaySummary(initialData.oieSummary)
                         HorizontalDivider()
@@ -202,6 +221,7 @@ fun DiaryEntrySheet(
                         OieStation.entries.forEach { station ->
                             FilterChip(
                                 selected = station.id == stationId,
+                                enabled  = !readOnly,
                                 onClick  = { stationId = station.id },
                                 label    = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
                                 colors   = FilterChipDefaults.filterChipColors(
@@ -220,6 +240,7 @@ fun DiaryEntrySheet(
                         TimeSlot.values().forEach { slot ->
                             FilterChip(
                                 selected = slot == timeSlot,
+                                enabled  = !readOnly,
                                 onClick  = { timeSlot = slot; hour = hourFor(slot, hour) },
                                 label    = { Text(slot.label(lang), style = MaterialTheme.typography.labelMedium) },
                                 colors   = FilterChipDefaults.filterChipColors(
@@ -244,6 +265,7 @@ fun DiaryEntrySheet(
                             Slider(
                                 value         = (hour ?: 0).toFloat(),
                                 onValueChange = { hour = it.toInt() },
+                                enabled       = !readOnly,
                                 valueRange    = 0f..23f,
                                 steps         = 22,
                                 modifier      = Modifier.weight(1f)
@@ -271,7 +293,8 @@ fun DiaryEntrySheet(
                             },
                             onDeleteCustom = { record ->
                                 onDeleteSymptomRecord(record)
-                            }
+                            },
+                            enabled = !readOnly
                         )
                     }
 
@@ -285,7 +308,8 @@ fun DiaryEntrySheet(
                         marks          = quickMarks,
                         onDelete       = { mark -> confirmingQuickMarkId = mark.id },
                         onAddRequested = { showMarkPicker = true },
-                        onEditRequested = { mark -> editingQuickMark = mark }
+                        onEditRequested = { mark -> editingQuickMark = mark },
+                        readOnly       = readOnly
                     )
 
                     HorizontalDivider()
@@ -294,6 +318,7 @@ fun DiaryEntrySheet(
                     OutlinedTextField(
                         value         = notes,
                         onValueChange = { notes = it },
+                        readOnly      = readOnly,
                         placeholder   = { Text(AppStrings.get("entry.notes_placeholder", lang)) },
                         modifier      = Modifier
                             .fillMaxWidth()
@@ -304,7 +329,7 @@ fun DiaryEntrySheet(
                     Spacer(Modifier.height(8.dp))
                 }
 
-                Box(
+                if (!readOnly) Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface)
@@ -356,7 +381,7 @@ fun DiaryEntrySheet(
         }
     }
 
-    val entryToDelete = initialData.existingEntry?.takeIf { it.id == confirmingEntryDeleteId }
+    val entryToDelete = initialData.existingEntry?.takeIf { it.id == confirmingEntryDeleteId && !readOnly }
     if (entryToDelete != null) {
         DeleteConfirmDialog(
             title        = AppStrings.get("calendar.delete_confirm", lang),
@@ -373,7 +398,7 @@ fun DiaryEntrySheet(
         )
     }
 
-    val quickMarkToDelete = confirmingQuickMarkId?.let { id -> quickMarks.find { it.id == id } }
+    val quickMarkToDelete = confirmingQuickMarkId?.takeIf { !readOnly }?.let { id -> quickMarks.find { it.id == id } }
     if (quickMarkToDelete != null) {
         DeleteConfirmDialog(
             title        = AppStrings.get("entry.quick_mark_delete_title", lang),
@@ -461,7 +486,8 @@ private fun QuickMarksSection(
     marks:           List<QuickMark>,
     onDelete:        (QuickMark) -> Unit,
     onAddRequested:  () -> Unit,
-    onEditRequested: (QuickMark) -> Unit
+    onEditRequested: (QuickMark) -> Unit,
+    readOnly:        Boolean = false
 ) {
     val lang = LocalAppLanguage.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -483,6 +509,19 @@ private fun QuickMarksSection(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 marks.forEach { mark ->
+                    if (readOnly) {
+                        AssistChip(
+                            onClick = { },
+                            enabled = false,
+                            label   = {
+                                Text(
+                                    "${mark.icon} ${mark.timeSlot.label(lang)}",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        )
+                        return@forEach
+                    }
                     val interactionSource = remember(mark.id) { MutableInteractionSource() }
                     ChipWithTrailingAction(
                         actionLabel       = "${AppStrings.get("entry.delete", lang)}: ${mark.icon} ${mark.timeSlot.label(lang)}",
@@ -524,13 +563,15 @@ private fun QuickMarksSection(
             }
         }
 
-        OutlinedButton(
-            onClick  = onAddRequested,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(AppStrings.get("entry.add_quick_mark", lang))
+        if (!readOnly) {
+            OutlinedButton(
+                onClick  = onAddRequested,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(AppStrings.get("entry.add_quick_mark", lang))
+            }
         }
     }
 }

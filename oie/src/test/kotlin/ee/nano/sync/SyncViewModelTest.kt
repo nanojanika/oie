@@ -16,6 +16,8 @@ import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_CHILD
+import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_DEPENDENT
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -47,6 +49,7 @@ class SyncViewModelTest {
     private val dependentMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
     private val currentUid = MutableStateFlow<String?>("parent")
     private val storedProfile = MutableStateFlow(UserProfile())
+    private val linkedChildren = MutableStateFlow<List<LinkedChild>>(emptyList())
 
     @Before
     fun setup() {
@@ -63,7 +66,9 @@ class SyncViewModelTest {
         every { syncService.childrenSymptomMarks } returns childMarks
         every { syncService.dependentSymptomMarks } returns dependentMarks
         every { syncService.isAvailable } returns MutableStateFlow(true)
-        every { syncService.linkedChildren } returns MutableStateFlow(emptyList())
+        linkedChildren.value = emptyList()
+        every { syncService.linkedChildren } returns linkedChildren
+        every { syncService.linkedChildrenLoaded } returns MutableStateFlow(true)
         every { syncService.childrenQuickMarks } returns MutableStateFlow(emptyMap())
         every { syncService.childrenDiaryEntries } returns MutableStateFlow(emptyMap())
         every { syncService.childrenDiaryDetails } returns MutableStateFlow<Map<String, List<DiaryEntryWithDetails>>>(emptyMap())
@@ -164,6 +169,73 @@ class SyncViewModelTest {
         verify(exactly = 0) { syncService.uploadDependentSymptomMark(any(), any(), any()) }
         verify(exactly = 0) { syncService.deleteSymptomMarkRemote(any(), any()) }
         verify(exactly = 0) { syncService.deleteDependentSymptomMark(any(), any(), any()) }
+    }
+
+    @Test
+    fun `every write for a closed linked child is dropped while other people still write`() {
+        linkedChildren.value = listOf(
+            LinkedChild(uid = "closed", nickname = "Jaan", avatar = "🦊", colorIndex = 0, isInactive = true),
+            LinkedChild(uid = "open", nickname = "Mari", avatar = "🦊", colorIndex = 0)
+        )
+        childMarks.value = mapOf("closed" to listOf(SymptomMark(id = 7L, date = TEST_DATE)))
+        val viewModel = createViewModel()
+        val mark = SymptomMark(id = 8L, date = TEST_DATE)
+        val quickMark = QuickMark(id = 3L, date = TEST_DATE, icon = "🤧")
+        val entry = MedicationEntry(id = 4L, medicationId = 5L, startDate = TEST_DATE)
+        val record = MedicationRecord(id = 5L, name = "Zyrtec")
+        val log = MedicationTakenLog(id = 6L, medicationEntryId = 4L, date = TEST_DATE)
+
+        viewModel.toggleChildSymptomMark("closed", TEST_DATE)
+        viewModel.updateChildSymptomMark("closed", mark)
+        viewModel.onSymptomMarkToggled("closed", mark, null)
+        viewModel.uploadQuickMark(quickMark, "closed")
+        viewModel.uploadQuickMarkCorrection(quickMark, "closed")
+        viewModel.deleteQuickMarkRemote(3L, "closed")
+        viewModel.uploadDiaryEntryFull(DiaryEntry(id = 1L, date = TEST_DATE), emptyList(), emptyList(), emptyList(), "closed")
+        viewModel.deleteDiaryEntryRemote(1L, "closed")
+        viewModel.uploadMedicationEntry(entry, "closed", record)
+        viewModel.deleteMedicationEntryRemote(4L, "closed")
+        viewModel.uploadMedicationRecord(record, "closed")
+        viewModel.deleteMedicationRecordRemote(5L, "closed")
+        viewModel.uploadMedicationTakenLog(log, "closed")
+        viewModel.deleteMedicationTakenLogRemote(6L, "closed")
+
+        verify(exactly = 0) { syncService.uploadSymptomMark(any(), any()) }
+        verify(exactly = 0) { syncService.deleteSymptomMarkRemote(any(), any()) }
+        verify(exactly = 0) { syncService.uploadQuickMark(any(), any(), any()) }
+        verify(exactly = 0) { syncService.deleteQuickMarkRemote(any(), any()) }
+        verify(exactly = 0) { syncService.uploadDiaryEntryFull(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { syncService.deleteDiaryEntryRemote(any(), any()) }
+        verify(exactly = 0) { syncService.uploadMedicationEntry(any(), any(), any()) }
+        verify(exactly = 0) { syncService.deleteMedicationEntryRemote(any(), any()) }
+        verify(exactly = 0) { syncService.uploadMedicationRecord(any(), any()) }
+        verify(exactly = 0) { syncService.deleteMedicationRecordRemote(any(), any()) }
+        verify(exactly = 0) { syncService.uploadMedicationTakenLog(any(), any()) }
+        verify(exactly = 0) { syncService.deleteMedicationTakenLogRemote(any(), any()) }
+
+        viewModel.uploadQuickMark(quickMark, "open")
+        viewModel.uploadMedicationTakenLog(log, "open")
+        viewModel.uploadQuickMark(quickMark, null)
+
+        verify { syncService.uploadQuickMark("open", quickMark, false) }
+        verify { syncService.uploadMedicationTakenLog("open", log) }
+        verify { syncService.uploadQuickMark("parent", quickMark, false) }
+        verify(atLeast = 1) { syncService.reportWriteRejected() }
+    }
+
+    @Test
+    fun `a known child the list does not confirm is not written, a dependent still is`() {
+        every { profileStore.getPersonType("kid") } returns TYPE_CHILD
+        every { profileStore.getPersonType("dep") } returns TYPE_DEPENDENT
+        val quickMark = QuickMark(id = 3L, date = TEST_DATE, icon = "🤧")
+        val viewModel = createViewModel()
+
+        viewModel.uploadQuickMark(quickMark, "kid")
+        viewModel.uploadQuickMark(quickMark, "dep")
+
+        verify(exactly = 0) { syncService.uploadQuickMark("kid", any(), any()) }
+        verify(exactly = 1) { syncService.reportWriteRejected() }
+        verify { syncService.uploadQuickMark("dep", quickMark, false) }
     }
 
     @Test

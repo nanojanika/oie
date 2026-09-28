@@ -10,6 +10,8 @@ import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
+import ee.nano.sync.SyncService
+import ee.nano.sync.isPermissionDenied
 
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -217,57 +219,13 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         scope.launch {
             completeTakenAction(
                 work = {
-                val db    = DiaryDatabase.getInstance(context)
-                val dao   = db.diaryDao()
-                val today = ee.nano.util.DateUtils.today()
-                val syncService = (context.applicationContext as? OieApp)?.syncService
-
-                val trustedEntry = if (remoteId != null) {
-                    dao.getMedicationEntryByRemoteIdAndTarget(remoteId, targetUid)
-                } else {
-                    dao.getMedicationEntry(entryId)
-                        ?.takeIf { sameTarget(it.targetUid, targetUid) }
-                }
-                val existing = trustedEntry?.let {
-                    dao.getMedicationTakenLogForDate(it.id, today, targetUid)
-                }
-                if (existing == null && trustedEntry != null) {
-                    val log = MedicationTakenLog(
-                        medicationEntryId = trustedEntry.id,
-                        date = today,
-                        takenByUid = syncService?.currentUid?.value
-                            ?: UserProfileStore(context).get().firebaseUid
+                    recordReminderTaken(
+                        context     = context,
+                        entryId     = entryId,
+                        targetUid   = targetUid,
+                        remoteId    = remoteId,
+                        syncService = (context.applicationContext as? OieApp)?.syncService
                     )
-                    dao.insertMedicationTakenLog(log)
-                    Log.d(TAG, "Marked entry ${trustedEntry.id} as taken for $today (local)")
-                }
-
-                if (trustedEntry != null && trustedEntry.startDate == trustedEntry.endDate) {
-                    dao.updateMedicationStatus(trustedEntry.id, MedicationStatus.COMPLETED)
-                    Log.d(TAG, "Single-day medication ${trustedEntry.id} marked as COMPLETED")
-                }
-
-                try {
-                    if (syncService != null) {
-                        val canonicalEntryId = trustedEntry?.remoteId ?: remoteId ?: entryId
-                        withTimeout(8_000L) {
-                            val currentUid = syncService.awaitCurrentUid()
-                                ?: error("Initialized user session unavailable")
-                            val log = MedicationTakenLog(
-                                id                = medicationTakenFactId(canonicalEntryId, today),
-                                medicationEntryId = canonicalEntryId,
-                                date              = today,
-                                takenByUid        = currentUid
-                            )
-                            syncService.uploadMedicationTakenLogAwait(targetUid ?: currentUid, log)
-                        }
-                    } else {
-                        Log.w(TAG, "Firestore sync skipped: initialized sync service unavailable")
-                    }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Firestore sync after notification failed: ${e.message}")
-                }
-
                 },
                 onFailure = { Log.w(TAG, "handleTaken failed: ${it.message}") },
                 finish = pendingResult::finish
@@ -323,6 +281,76 @@ internal suspend fun completeTakenAction(
         finish()
     }
 }
+
+internal suspend fun recordReminderTaken(
+    context: Context,
+    entryId: Long,
+    targetUid: String?,
+    remoteId: Long?,
+    syncService: SyncService?
+) {
+    val profileStore = UserProfileStore(context)
+    if (profileStore.get().isInactive || (targetUid != null && isClosedChild(targetUid, syncService, profileStore))) {
+        Log.w(REMINDER_TAKEN_TAG, "Taken action skipped: the account is closed")
+        syncService?.reportWriteRejected()
+        return
+    }
+    val db    = DiaryDatabase.getInstance(context)
+    val dao   = db.diaryDao()
+    val today = ee.nano.util.DateUtils.today()
+
+    val trustedEntry = if (remoteId != null) {
+        dao.getMedicationEntryByRemoteIdAndTarget(remoteId, targetUid)
+    } else {
+        dao.getMedicationEntry(entryId)
+            ?.takeIf { sameTarget(it.targetUid, targetUid) }
+    }
+    val existing = trustedEntry?.let {
+        dao.getMedicationTakenLogForDate(it.id, today, targetUid)
+    }
+    if (existing == null && trustedEntry != null) {
+        val log = MedicationTakenLog(
+            medicationEntryId = trustedEntry.id,
+            date = today,
+            takenByUid = syncService?.currentUid?.value
+                ?: profileStore.get().firebaseUid
+        )
+        dao.insertMedicationTakenLog(log)
+        Log.d(REMINDER_TAKEN_TAG, "Marked entry ${trustedEntry.id} as taken for $today (local)")
+    }
+
+    if (trustedEntry != null && trustedEntry.startDate == trustedEntry.endDate) {
+        dao.updateMedicationStatus(trustedEntry.id, MedicationStatus.COMPLETED)
+        Log.d(REMINDER_TAKEN_TAG, "Single-day medication ${trustedEntry.id} marked as COMPLETED")
+    }
+
+    try {
+        if (syncService != null) {
+            val canonicalEntryId = trustedEntry?.remoteId ?: remoteId ?: entryId
+            withTimeout(6_000L) {
+                val currentUid = syncService.awaitCurrentUid()
+                    ?: error("Initialized user session unavailable")
+                val log = MedicationTakenLog(
+                    id                = medicationTakenFactId(canonicalEntryId, today),
+                    medicationEntryId = canonicalEntryId,
+                    date              = today,
+                    takenByUid        = currentUid
+                )
+                syncService.uploadMedicationTakenLogAwait(targetUid ?: currentUid, log)
+            }
+        } else {
+            Log.w(REMINDER_TAKEN_TAG, "Firestore sync skipped: initialized sync service unavailable")
+        }
+    } catch (e: Exception) {
+        Log.w(REMINDER_TAKEN_TAG, "Firestore sync after notification failed: ${e.message}")
+        if (e.isPermissionDenied()) syncService?.reportWriteRejected()
+    }
+}
+
+private const val REMINDER_TAKEN_TAG = "MedReminderReceiver"
+
+private suspend fun isClosedChild(targetUid: String, syncService: SyncService?, profileStore: UserProfileStore): Boolean =
+    syncService?.isInactiveLinkedChild(targetUid) ?: profileStore.isPersonInactive(targetUid)
 
 private fun sameTarget(first: String?, second: String?): Boolean =
     first.orEmpty() == second.orEmpty()

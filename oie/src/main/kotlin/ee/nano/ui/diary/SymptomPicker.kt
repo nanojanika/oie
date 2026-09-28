@@ -43,6 +43,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,11 +74,18 @@ fun SymptomPicker(
     onToggle:         (symptomId: Long, severity: Int?) -> Unit,
     onAddCustom:      (nameEt: String, icon: String) -> Unit,
     onEditCustom:     (SymptomRecord) -> Unit,
-    onDeleteCustom:   (SymptomRecord) -> Unit
+    onDeleteCustom:   (SymptomRecord) -> Unit,
+    enabled:          Boolean = true
 ) {
     val lang = LocalAppLanguage.current
     var showAddDialog by remember { mutableStateOf(false) }
     var symptomToEdit by remember { mutableStateOf<SymptomRecord?>(null) }
+    LaunchedEffect(enabled) {
+        if (!enabled) {
+            showAddDialog = false
+            symptomToEdit = null
+        }
+    }
     var showInfo by remember { mutableStateOf(false) }
     val suggestedSymptomIcon = remember(allSymptoms) {
         val usedIcons = allSymptoms.map { it.icon }.toSet()
@@ -104,6 +112,7 @@ fun SymptomPicker(
                 val chip: @Composable () -> Unit = {
                     FilterChip(
                         selected = isSelected,
+                        enabled  = enabled,
                         onClick  = {
                             if (isSelected) onToggle(symptom.id, null)
                             else            onToggle(symptom.id, 3)
@@ -116,7 +125,7 @@ fun SymptomPicker(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                             selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
                         ),
-                        modifier = Modifier.pointerInput(symptom) {
+                        modifier = if (!enabled) Modifier else Modifier.pointerInput(symptom) {
                             detectTapGestures(
                                 onLongPress = { if (symptom.isCustom) symptomToEdit = symptom },
                                 onTap = {
@@ -125,7 +134,7 @@ fun SymptomPicker(
                                 }
                             )
                         },
-                        trailingIcon = if (symptom.isCustom) {
+                        trailingIcon = if (symptom.isCustom && enabled) {
                             {
                                 Icon(
                                     imageVector = Icons.Default.Edit,
@@ -136,7 +145,7 @@ fun SymptomPicker(
                         } else null
                     )
                 }
-                if (symptom.isCustom) {
+                if (symptom.isCustom && enabled) {
                     ChipWithTrailingAction(
                         actionLabel   = "${AppStrings.get("symptom.edit_dialog", lang)}: " +
                                         "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
@@ -150,14 +159,16 @@ fun SymptomPicker(
                 }
             }
 
-            FilterChip(
-                selected = false,
-                onClick  = { showAddDialog = true },
-                label    = { Text(AppStrings.get("symptom.add_custom", lang), style = MaterialTheme.typography.labelMedium) },
-                leadingIcon = {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
-                }
-            )
+            if (enabled) {
+                FilterChip(
+                    selected = false,
+                    onClick  = { showAddDialog = true },
+                    label    = { Text(AppStrings.get("symptom.add_custom", lang), style = MaterialTheme.typography.labelMedium) },
+                    leadingIcon = {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                    }
+                )
+            }
         }
 
         if (selectedSymptoms.isNotEmpty()) {
@@ -206,6 +217,7 @@ fun SymptomPicker(
                 Slider(
                     value         = (sev ?: 3).toFloat(),
                     onValueChange = { onToggle(sid, it.toInt().coerceIn(1, 5)) },
+                    enabled       = enabled,
                     valueRange    = 1f..5f,
                     steps         = 3,
                     modifier      = Modifier.weight(0.6f).semantics {
@@ -226,7 +238,7 @@ fun SymptomPicker(
         }
     }
 
-    if (showAddDialog) {
+    if (showAddDialog && enabled) {
         SymptomEditDialog(
             title     = AppStrings.get("symptom.add_dialog", lang),
             initialIcon = suggestedSymptomIcon,
@@ -238,7 +250,7 @@ fun SymptomPicker(
         )
     }
 
-    symptomToEdit?.let { symptom ->
+    symptomToEdit?.takeIf { enabled }?.let { symptom ->
         SymptomEditDialog(
             title          = AppStrings.get("symptom.edit_dialog", lang),
             initialName    = symptom.nameEt,

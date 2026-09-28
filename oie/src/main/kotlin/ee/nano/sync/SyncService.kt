@@ -48,6 +48,7 @@ class SyncService(
     val isAvailable: StateFlow<Boolean> = authManager.isAvailable
     val currentUid: StateFlow<String?> = authManager.currentUid
     val linkedChildren: StateFlow<List<LinkedChild>> = profileManager.linkedChildren
+    val linkedChildrenLoaded: StateFlow<Boolean> = profileManager.linkedChildrenLoaded
     val childrenQuickMarks: StateFlow<Map<String, List<QuickMark>>> = diaryManager.childrenQuickMarks
     val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = diaryManager.childrenDiaryEntries
     val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = diaryManager.childrenDiaryDetails
@@ -134,12 +135,12 @@ class SyncService(
         clearRemoteDataFlows()
         authManager.setCurrentUid(uid)
         profileStore.setFirebaseUid(uid)
-        profileManager.uploadProfile(dbOrThrow(), uid)
         listenToLinkedChildren(uid)
         listenToDependents(uid)
         listenToLinkedParents(uid)
         listenToMessages(uid)
         profileManager.listenToOwnProfile(dbOrThrow(), uid) { relationManager.setRoleChangePending(it) }
+        profileManager.uploadProfile(dbOrThrow(), uid)
     }
 
     private fun clearRemoteDataFlows() {
@@ -497,6 +498,16 @@ class SyncService(
     fun clearLastError() = authManager.setLastError(null)
 
     fun dismissWriteRejected() { _writeRejected.value = false }
+
+    fun reportWriteRejected() { _writeRejected.value = true }
+
+    suspend fun isInactiveLinkedChild(uid: String): Boolean? {
+        if (!linkedChildrenLoaded.value && isAvailable.value) {
+            withTimeoutOrNull(2000L) { linkedChildrenLoaded.first { it } }
+        }
+        if (!linkedChildrenLoaded.value) return null
+        return linkedChildren.value.any { it.uid == uid && it.isInactive }
+    }
     private fun dbOrThrow() = authManager.db ?: error("Firestore unavailable")
 
     companion object { private const val TAG = "SyncService" }

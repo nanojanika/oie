@@ -105,6 +105,7 @@ class CalendarViewModel(
 
     fun setActiveTargetUid(uid: String?, name: String? = null) {
         if (_activeTargetUid != uid || _activeTargetName != name) {
+            if (_activeTargetUid != uid) _selectedDay.value = null
             _activeTargetUid = uid
             _activeTargetName = name
             _activeTargetUidFlow.value = uid

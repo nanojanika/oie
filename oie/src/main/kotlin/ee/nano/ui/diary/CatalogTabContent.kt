@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,13 +56,21 @@ internal fun MedicationCatalogSection(
     medications: List<MedicationRecord>,
     onAdd: (MedicationRecord) -> Unit,
     onUpdate: (MedicationRecord) -> Unit,
-    onDelete: (MedicationRecord) -> Unit
+    onDelete: (MedicationRecord) -> Unit,
+    readOnly: Boolean = false
 ) {
     val lang        = LocalAppLanguage.current
 
     var showAddMedDialog  by rememberSaveable { mutableStateOf(false) }
     var editingMedRecord  by remember { mutableStateOf<MedicationRecord?>(null) }
     var deletingMedRecord by remember { mutableStateOf<MedicationRecord?>(null) }
+    LaunchedEffect(readOnly) {
+        if (readOnly) {
+            showAddMedDialog = false
+            editingMedRecord = null
+            deletingMedRecord = null
+        }
+    }
 
     Column(
         modifier            = Modifier.fillMaxWidth(),
@@ -88,17 +97,20 @@ internal fun MedicationCatalogSection(
                     MedicationCatalogItem(
                         record   = med,
                         onEdit   = { editingMedRecord = med },
-                        onDelete = { deletingMedRecord = med }
+                        onDelete = { deletingMedRecord = med },
+                        readOnly = readOnly
                     )
                 }
             }
         }
 
-        OutlinedButton(
-            onClick  = { showAddMedDialog = true },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(AppStrings.get("catalog.add_medication", lang))
+        if (!readOnly) {
+            OutlinedButton(
+                onClick  = { showAddMedDialog = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(AppStrings.get("catalog.add_medication", lang))
+            }
         }
     }
 
@@ -160,7 +172,8 @@ internal fun SymptomCatalogSection(
     symptoms: List<SymptomRecord>,
     onAdd: (String, String) -> Unit,
     onUpdate: (SymptomRecord) -> Unit,
-    onDelete: (SymptomRecord) -> Unit
+    onDelete: (SymptomRecord) -> Unit,
+    readOnly: Boolean = false
 ) {
     val lang     = LocalAppLanguage.current
     val suggestedSymptomIcon = remember(symptoms) {
@@ -172,6 +185,13 @@ internal fun SymptomCatalogSection(
     var showAddSymDialog  by rememberSaveable { mutableStateOf(false) }
     var editingSymRecord  by remember { mutableStateOf<SymptomRecord?>(null) }
     var deletingSymRecord by remember { mutableStateOf<SymptomRecord?>(null) }
+    LaunchedEffect(readOnly) {
+        if (readOnly) {
+            showAddSymDialog = false
+            editingSymRecord = null
+            deletingSymRecord = null
+        }
+    }
 
     Column(
         modifier            = Modifier.fillMaxWidth(),
@@ -198,17 +218,20 @@ internal fun SymptomCatalogSection(
                     SymptomCatalogItem(
                         record   = sym,
                         onEdit   = { editingSymRecord = sym },
-                        onDelete = { deletingSymRecord = sym }
+                        onDelete = { deletingSymRecord = sym },
+                        readOnly = readOnly
                     )
                 }
             }
         }
 
-        OutlinedButton(
-            onClick  = { showAddSymDialog = true },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(AppStrings.get("catalog.add_symptom", lang))
+        if (!readOnly) {
+            OutlinedButton(
+                onClick  = { showAddSymDialog = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(AppStrings.get("catalog.add_symptom", lang))
+            }
         }
     }
 
@@ -264,7 +287,8 @@ internal fun SymptomCatalogSection(
 internal fun MedicationCatalogItem(
     record:   MedicationRecord,
     onEdit:   () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    readOnly: Boolean = false
 ) {
     val lang  = LocalAppLanguage.current
     val color = medicationCategoryColor(record.category, record.name)
@@ -321,7 +345,7 @@ internal fun MedicationCatalogItem(
                 )
             }
 
-            IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+            if (!readOnly) IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
                 Icon(
                     Icons.Default.Edit,
                     contentDescription = AppStrings.get("catalog.edit_medication", lang),
@@ -330,7 +354,7 @@ internal fun MedicationCatalogItem(
                 )
             }
 
-            if (record.isCustom) {
+            if (record.isCustom && !readOnly) {
                 IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
                     Icon(
                         Icons.Default.Delete,
@@ -348,7 +372,8 @@ internal fun MedicationCatalogItem(
 internal fun SymptomCatalogItem(
     record:   SymptomRecord,
     onEdit:   () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    readOnly: Boolean = false
 ) {
     val lang = LocalAppLanguage.current
 
@@ -385,7 +410,7 @@ internal fun SymptomCatalogItem(
                 )
             }
 
-            if (record.isCustom) {
+            if (record.isCustom && !readOnly) {
                 IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
                     Icon(
                         Icons.Default.Edit,
@@ -396,7 +421,7 @@ internal fun SymptomCatalogItem(
                 }
             }
 
-            if (record.isCustom) {
+            if (record.isCustom && !readOnly) {
                 IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
                     Icon(
                         Icons.Default.Delete,
