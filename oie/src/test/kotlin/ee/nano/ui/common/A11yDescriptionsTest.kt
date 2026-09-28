@@ -88,7 +88,7 @@ class A11yDescriptionsTest {
             OieDataPoint("2026-05-03", 300f, isForecast = true)
         )
         assertEquals(
-            "Pollen chart, 2 days: lowest 5, highest 7, latest 7 grains/m³",
+            "Pollen chart, 2 days: lowest 5, highest 7, latest 7 particles/m³",
             sparklineDescription(points, emptySet(), AppLanguage.EN)
         )
     }
@@ -129,7 +129,7 @@ class A11yDescriptionsTest {
             sparklineDescription(points, emptySet(), AppLanguage.ET)
         )
         assertEquals(
-            "Pollen chart, 14 days: lowest 3, highest 120, latest 45 grains/m³, marked days: 2",
+            "Pollen chart, 14 days: lowest 3, highest 120, latest 45 particles/m³, marked days: 2",
             sparklineDescription(points, setOf("2026-05-02", "2026-05-09", "2026-06-01"), AppLanguage.EN)
         )
     }
@@ -138,7 +138,7 @@ class A11yDescriptionsTest {
     fun `sparkline keeps one decimal for fractional values`() {
         val points = listOf(OieDataPoint("2026-05-01", 0.5f), OieDataPoint("2026-05-02", 2f))
         assertEquals(
-            "Pollen chart, 2 days: lowest 0.5, highest 2, latest 2 grains/m³",
+            "Pollen chart, 2 days: lowest 0.5, highest 2, latest 2 particles/m³",
             sparklineDescription(points, emptySet(), AppLanguage.EN)
         )
     }

@@ -11,5 +11,5 @@
     <string name="forecast_source">Forecast source: Open-Meteo / CAMS</string>
     <string name="forecast_disclaimer">The forecast is provided through Open-Meteo and is based on CAMS model data.</string>
     <string name="measured_prefix">Measured: </string>
-    <string name="unit">grains/m³</string>
+    <string name="unit">particles/m³</string>
 </resources>

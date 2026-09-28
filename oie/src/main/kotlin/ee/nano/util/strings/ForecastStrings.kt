@@ -64,8 +64,8 @@ internal val ForecastStrings = mapOf(
     "forecast.card.updated" to mapOf(AppLanguage.ET to "Uuendatud: ", AppLanguage.EN to "Updated: "),
     "forecast.card.day" to mapOf(AppLanguage.ET to "Prognoosipäev: ", AppLanguage.EN to "Forecast day: "),
     "forecast.date.future_only" to mapOf(
-        AppLanguage.ET to "Prognoos näitab tänast ja tulevasi päevi. Minevikukuupäevi ei saa valida.",
-        AppLanguage.EN to "The forecast covers today and future days. Past dates cannot be selected."
+        AppLanguage.ET to "Prognoos algab valitud asukohas viimasele mõõdetud päevale järgnevast päevast. Varasemaid kuupäevi ei saa valida.",
+        AppLanguage.EN to "The forecast starts the day after the last measured day for the selected location. Earlier dates cannot be selected."
     ),
     "forecast.partial.title" to mapOf(AppLanguage.ET to "Osalised andmed", AppLanguage.EN to "Partial data"),
     "forecast.partial.body" to mapOf(

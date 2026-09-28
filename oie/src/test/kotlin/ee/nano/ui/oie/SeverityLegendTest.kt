@@ -28,15 +28,15 @@ class SeverityLegendTest {
     @Test
     fun `known species carries its own ranges in English`() {
         assertEquals(
-            "Low (< 10 grains/m³)",
+            "Low (< 10 particles/m³)",
             severityRangeLabel(OieSeverity.LOW, OieIndicator.GRASS, AppLanguage.EN)
         )
         assertEquals(
-            "Moderate (10–30 grains/m³)",
+            "Moderate (10–30 particles/m³)",
             severityRangeLabel(OieSeverity.MODERATE, OieIndicator.GRASS, AppLanguage.EN)
         )
         assertEquals(
-            "High (> 30 grains/m³)",
+            "High (> 30 particles/m³)",
             severityRangeLabel(OieSeverity.HIGH, OieIndicator.GRASS, AppLanguage.EN)
         )
     }

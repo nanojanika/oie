@@ -106,7 +106,7 @@ class SyncServiceDeletionTest {
         assertEquals(listOf(DEP), syncService.dependents.value.map { it.id })
         assertTrue(DEP in syncService.dependentQuickMarks.value)
         assertTrue(DEP in syncService.dependentDiaryDetails.value)
-        assertTrue(syncService.lastError.value!!.startsWith("Isiku kustutamine ebaõnnestus"))
+        assertEquals("sync.error.dependent_delete_failed", syncService.lastError.value)
     }
 
     @Test
@@ -133,7 +133,7 @@ class SyncServiceDeletionTest {
 
         coVerify(exactly = 0) { dao.deleteAllForTarget(any()) }
         assertEquals(listOf(DEP), syncService.dependents.value.map { it.id })
-        assertTrue(syncService.lastError.value!!.startsWith("Isiku kustutamine ebaõnnestus"))
+        assertEquals("sync.error.dependent_delete_failed", syncService.lastError.value)
     }
 
     @Test
@@ -162,7 +162,7 @@ class SyncServiceDeletionTest {
 
         assertTrue(syncService.dependents.value.isEmpty())
         assertFalse(DEP in syncService.dependentQuickMarks.value)
-        assertTrue(syncService.lastError.value!!.startsWith("Isiku kohalike andmete kustutamine ebaõnnestus"))
+        assertEquals("sync.error.dependent_local_delete_failed", syncService.lastError.value)
     }
 
     @Test
@@ -366,7 +366,7 @@ class SyncServiceDeletionTest {
         verify(exactly = 0) { profileStore.clearProfile() }
         verify(exactly = 0) { auth.signOut() }
         assertEquals(UID, syncService.currentUid.value)
-        assertTrue(syncService.lastError.value!!.startsWith("Konto kustutamine ebaõnnestus"))
+        assertEquals("sync.error.account_delete_failed", syncService.lastError.value)
     }
 
     private fun seedAccount() {

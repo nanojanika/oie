@@ -1,6 +1,8 @@
 package ee.nano.util
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
@@ -397,10 +399,6 @@ class AppStringsTest {
     fun `texts that used to be hard-coded in one language resolve in both`() {
         val translations = mapOf(
             "error.generic" to ("Midagi läks valesti." to "Something went wrong."),
-            "settings.attribution" to (
-                "Allikad: ohuseire.ee (mõõdetud), Open-Meteo / CAMS (prognoos)" to
-                    "Sources: ohuseire.ee (measured), Open-Meteo / CAMS (forecast)"
-                ),
             "oie.symptoms_selected_count" to ("{count} valitud" to "{count} selected"),
             "analysis.indicators_selected_count" to ("{selected}/{total} indikaatorit" to "{selected}/{total} indicators"),
             "notif.system_channel_name" to ("Konto ja seoste muudatused" to "Account and link changes"),
@@ -411,5 +409,61 @@ class AppStringsTest {
             assertEquals(values.first, AppStrings.get(key, AppLanguage.ET))
             assertEquals(values.second, AppStrings.get(key, AppLanguage.EN))
         }
+    }
+
+    @Test
+    fun `every sync error is a key with estonian and english text and no exception text`() {
+        val keys = listOf(
+            "sync.error.auth_failed", "sync.error.link_failed", "sync.error.already_linked",
+            "sync.error.code_generate_failed", "sync.error.code_not_found", "sync.error.code_invalid",
+            "sync.error.code_self", "sync.error.code_check_failed", "sync.error.account_delete_failed",
+            "sync.error.dependent_create_failed", "sync.error.dependent_update_failed",
+            "sync.error.dependent_delete_failed", "sync.error.dependent_local_delete_failed"
+        )
+        keys.forEach { key ->
+            val et = AppStrings.get(key, AppLanguage.ET)
+            val en = AppStrings.get(key, AppLanguage.EN)
+            assertNotEquals(key, et)
+            assertNotEquals("$key needs its own English text", et, en)
+            assertFalse(et.endsWith(":") || en.endsWith(":"))
+        }
+        assertEquals("Could not delete the person. Please try again.", AppStrings.get("sync.error.dependent_delete_failed", AppLanguage.EN))
+    }
+
+    @Test
+    fun `seaded credits split the sources and carry the cams attribution`() {
+        assertEquals("Mõõdetud: ohuseire.ee", AppStrings.get("settings.attribution.measured", AppLanguage.ET))
+        assertEquals("Measured: ohuseire.ee", AppStrings.get("settings.attribution.measured", AppLanguage.EN))
+        assertEquals("Forecast: Open-Meteo (CC BY 4.0)", AppStrings.get("settings.attribution.forecast", AppLanguage.EN))
+        assertEquals("Prognoos: Open-Meteo (CC BY 4.0)", AppStrings.get("settings.attribution.forecast", AppLanguage.ET))
+        assertEquals(
+            "Generated using Copernicus Atmosphere Monitoring Service information 2026",
+            ee.nano.ui.settings.camsAttribution(AppLanguage.EN, "2026")
+        )
+        assertEquals(
+            "Koostatud Copernicuse atmosfääriseire teenuse (Copernicus Atmosphere Monitoring Service) teabe põhjal 2026",
+            ee.nano.ui.settings.camsAttribution(AppLanguage.ET, "2026")
+        )
+        val yearBefore = DateUtils.today().take(4)
+        val shownYear = ee.nano.ui.settings.camsAttribution(AppLanguage.EN).takeLast(4)
+        assertTrue(shownYear == yearBefore || shownYear == DateUtils.today().take(4))
+    }
+
+    @Test
+    fun `the english unit covers pollen grains and spores`() {
+        assertEquals("particles/m³", AppStrings.get("season.unit", AppLanguage.EN))
+        assertEquals("tk/m³", AppStrings.get("season.unit", AppLanguage.ET))
+    }
+
+    @Test
+    fun `the forecast date note agrees with the horizon rule`() {
+        assertEquals(
+            "The forecast starts the day after the last measured day for the selected location. Earlier dates cannot be selected.",
+            AppStrings.get("forecast.date.future_only", AppLanguage.EN)
+        )
+        assertEquals(
+            "Prognoos algab valitud asukohas viimasele mõõdetud päevale järgnevast päevast. Varasemaid kuupäevi ei saa valida.",
+            AppStrings.get("forecast.date.future_only", AppLanguage.ET)
+        )
     }
 }

@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -83,6 +84,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
@@ -157,7 +159,7 @@ fun SettingsSectionContent(
                     )
                     if (lastError != null) {
                         Text(
-                            lastError!!,
+                            AppStrings.get(lastError!!, lang),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -814,7 +816,7 @@ if (profile.isParent) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text     = err,
+                            text     = AppStrings.get(err, lang),
                             style    = MaterialTheme.typography.bodySmall,
                             color    = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.weight(1f)
@@ -827,23 +829,7 @@ if (profile.isParent) {
             }
 
             HorizontalDivider()
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(
-                        role         = Role.Button,
-                        onClickLabel = AppStrings.get("oie.source.open_site", lang)
-                    ) { uriHandler.openUri("https://ohuseire.ee/pollen") }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text  = AppStrings.get("settings.attribution", lang),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    textAlign = TextAlign.Center
-                )
-            }
+            SourceCredits(lang = lang, onOpen = { uriHandler.openUri(it) })
 
             Spacer(Modifier.height(8.dp))
         }
@@ -893,3 +879,58 @@ internal fun DependentAvatarPicker(selected: String, onSelect: (String) -> Unit)
         }
     }
 }
+
+@Composable
+internal fun SourceCredits(lang: AppLanguage, onOpen: (String) -> Unit) {
+    Column(
+        modifier            = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text     = AppStrings.get("settings.attribution.title", lang),
+            modifier = Modifier.semantics { heading() },
+            style    = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        SourceLink(
+            text       = AppStrings.get("settings.attribution.measured", lang),
+            clickLabel = AppStrings.get("oie.source.open_site", lang),
+            onClick    = { onOpen(OHUSEIRE_URL) }
+        )
+        SourceLink(
+            text       = AppStrings.get("settings.attribution.forecast", lang),
+            clickLabel = AppStrings.get("settings.attribution.open_meteo_open", lang),
+            onClick    = { onOpen(OPEN_METEO_URL) }
+        )
+        Text(
+            text      = camsAttribution(lang),
+            style     = MaterialTheme.typography.bodySmall,
+            color     = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun SourceLink(text: String, clickLabel: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text      = text,
+            style     = MaterialTheme.typography.bodySmall,
+            color     = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+internal fun camsAttribution(lang: AppLanguage, year: String = ee.nano.util.DateUtils.today().take(4)): String =
+    AppStrings.get("settings.attribution.cams", lang).replace("{year}", year)
+
+internal const val OHUSEIRE_URL = "https://ohuseire.ee/pollen"
+internal const val OPEN_METEO_URL = "https://open-meteo.com/"
