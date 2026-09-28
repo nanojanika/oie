@@ -28,6 +28,31 @@ class TalkBackLabelSourceTest {
     }
 
     @Test
+    fun `the reminder-time dialog can switch between the dial and keyboard entry`() {
+        val dialog = source("ui/diary/ReminderTimePickerDialog.kt")
+        assertTrue(dialog.containsCode("if (keyboardEntry) TimeInput(state = pickerState) else TimePicker(state = pickerState)"))
+        assertTrue(dialog.containsCode("chosenKeyboardEntry = !keyboardEntry"))
+        assertTrue(dialog.containsCode("val keyboardEntry = isLandscape || chosenKeyboardEntry"))
+        assertTrue(dialog.contains("\"med.picker.time_keyboard\""))
+        assertTrue(dialog.contains("\"med.picker.time_dial\""))
+    }
+
+    @Test
+    fun `the custom-symptom chip only adds a long press and names it for TalkBack`() {
+        val picker = source("ui/diary/SymptomPicker.kt")
+        assertTrue(picker.containsCode("awaitFirstDown(requireUnconsumed = false)"))
+        assertTrue(picker.containsCode("if (longPressed) { longPressed = false }"))
+        assertTrue(picker.containsCode("""onLongClick(label = AppStrings.get("symptom.edit_dialog", lang))"""))
+        assertFalse(picker.contains("onTap ="))
+    }
+
+    @Test
+    fun `every quick-mark label goes through the shared label function`() {
+        listOf("ui/diary/DiaryEntrySheet.kt", "ui/diary/QuickMarkLocationDialog.kt", "ui/analysis/AnalysisDataViewModel.kt")
+            .forEach { assertFalse(it, source(it).contains("timeSlot.label(lang)")) }
+    }
+
+    @Test
     fun `only the season banner source line is a link`() {
         val banner = source("ui/oie/SeasonBanner.kt")
         assertTrue(banner.contains("    Card("))

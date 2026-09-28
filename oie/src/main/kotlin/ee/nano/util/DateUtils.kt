@@ -120,7 +120,8 @@ object DateUtils {
             val date = LocalDate.parse(iso.take(10), isoFormatter)
             val months = if (lang == AppLanguage.EN) ENGLISH_MONTHS_FULL else ESTONIAN_MONTHS_FULL
             val monthName = months.getOrElse(date.monthValue - 1) { date.month.name }
-            "${date.dayOfMonth}. $monthName ${date.year}"
+            val day = if (lang == AppLanguage.EN) "${date.dayOfMonth}" else "${date.dayOfMonth}."
+            "$day $monthName ${date.year}"
         } catch (_: Exception) {
             iso
         }

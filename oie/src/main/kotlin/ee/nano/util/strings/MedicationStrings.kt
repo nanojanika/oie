@@ -61,6 +61,8 @@ internal val MedicationStrings = mapOf(
     "med.picker.enable_reminder"   to mapOf(AppLanguage.ET to "Luba meeldetuletus",     AppLanguage.EN to "Enable reminder"),
     "med.picker.time_label"        to mapOf(AppLanguage.ET to "Kellaaeg",               AppLanguage.EN to "Time"),
     "med.picker.pick_time"         to mapOf(AppLanguage.ET to "Vali kellaaeg",          AppLanguage.EN to "Pick a time"),
+    "med.picker.time_keyboard"     to mapOf(AppLanguage.ET to "Sisesta kellaaeg klaviatuuriga", AppLanguage.EN to "Enter the time with the keyboard"),
+    "med.picker.time_dial"         to mapOf(AppLanguage.ET to "Vali kellaaeg kellalt",  AppLanguage.EN to "Pick the time on the clock"),
     "med.picker.error.medication"  to mapOf(AppLanguage.ET to "Vali ravim",             AppLanguage.EN to "Choose a medication"),
     "med.picker.error.start_date"  to mapOf(AppLanguage.ET to "Sisesta alguskuupäev (pp.kk.aaaa)", AppLanguage.EN to "Enter a start date (dd.mm.yyyy)"),
     "med.picker.error.end_date"    to mapOf(AppLanguage.ET to "Lõppkuupäev on vigane (pp.kk.aaaa)", AppLanguage.EN to "The end date is not valid (dd.mm.yyyy)"),

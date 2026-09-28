@@ -44,7 +44,14 @@ class DateUtilsTest {
     fun `formatFullDate handles Estonian and English long dates`() {
         val iso = "2026-08-11T14:49:51"
         assertEquals("11. august 2026", DateUtils.formatFullDate(iso, AppLanguage.ET))
-        assertEquals("11. August 2026", DateUtils.formatFullDate(iso, AppLanguage.EN))
+        assertEquals("11 August 2026", DateUtils.formatFullDate(iso, AppLanguage.EN))
+    }
+
+    @Test
+    fun `formatFullDate puts the ordinal dot in Estonian only`() {
+        assertEquals("1. mai 2026", DateUtils.formatFullDate("2026-05-01", AppLanguage.ET))
+        assertEquals("1 May 2026", DateUtils.formatFullDate("2026-05-01", AppLanguage.EN))
+        assertEquals("31 December 2026", DateUtils.formatFullDate("2026-12-31", AppLanguage.EN))
     }
 
     @Test

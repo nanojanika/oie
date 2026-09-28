@@ -11,6 +11,7 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.label
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -403,7 +404,7 @@ fun DiaryEntrySheet(
         DeleteConfirmDialog(
             title        = AppStrings.get("entry.quick_mark_delete_title", lang),
             body         = AppStrings.get("entry.quick_mark_delete_body", lang)
-                .replace("{mark}", "${quickMarkToDelete.icon} ${quickMarkToDelete.timeSlot.label(lang)}"),
+                .replace("{mark}", quickMarkToDelete.label(lang)),
             confirmLabel = AppStrings.get("action.delete", lang),
             cancelLabel  = AppStrings.get("action.cancel", lang),
             onConfirm    = {
@@ -515,7 +516,7 @@ private fun QuickMarksSection(
                             enabled = false,
                             label   = {
                                 Text(
-                                    "${mark.icon} ${mark.timeSlot.label(lang)}",
+                                    mark.label(lang),
                                     style = MaterialTheme.typography.labelMedium
                                 )
                             }
@@ -524,7 +525,7 @@ private fun QuickMarksSection(
                     }
                     val interactionSource = remember(mark.id) { MutableInteractionSource() }
                     ChipWithTrailingAction(
-                        actionLabel       = "${AppStrings.get("entry.delete", lang)}: ${mark.icon} ${mark.timeSlot.label(lang)}",
+                        actionLabel       = "${AppStrings.get("entry.delete", lang)}: ${mark.label(lang)}",
                         onAction          = { onDelete(mark) },
                         onLongAction      = { onEditRequested(mark) },
                         onLongActionLabel = AppStrings.get("entry.location", lang),
@@ -542,7 +543,7 @@ private fun QuickMarksSection(
                             interactionSource = interactionSource,
                             label    = {
                                 Text(
-                                    "${mark.icon} ${mark.timeSlot.label(lang)}",
+                                    mark.label(lang),
                                     style = MaterialTheme.typography.labelMedium
                                 )
                             },

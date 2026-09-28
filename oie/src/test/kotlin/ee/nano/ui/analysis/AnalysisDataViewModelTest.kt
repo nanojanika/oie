@@ -597,7 +597,7 @@ class AnalysisDataViewModelTest {
         assertEquals(listOf(ANN), csv.people())
         assertEquals(7, csv.rows.size)
         assertEquals("😷 Full day", csv.cell(D4, "$ANN - Quick marks"))
-        assertEquals("😴 14:00", csv.cell(D5, "$ANN - Quick marks"))
+        assertEquals("😴 Hour 14:00", csv.cell(D5, "$ANN - Quick marks"))
         assertEquals("", csv.cell(D6, "$ANN - Quick marks"))
         assertEquals("Yes", csv.cell(D2, "$ANN - Marked day"))
         assertEquals("🤒 Testsümptom", csv.cell(D3, "$ANN - Symptoms"))
@@ -855,7 +855,7 @@ class AnalysisDataViewModelTest {
 
         val csv = ExportCsv.parse(export(vm, setOf("dependent:$DEP"), sync).payload.csv)
         assertEquals(listOf("Dep"), csv.people())
-        assertEquals("😷 Full day; 😴 14:00", csv.cell(D5, "Dep - Quick marks"))
+        assertEquals("😷 Full day; 😴 Hour 14:00", csv.cell(D5, "Dep - Quick marks"))
         assertEquals("", csv.cell(D7, "Dep - Quick marks"))
         assertEquals("🤒 Testsümptom", csv.cell(D3, "Dep - Symptoms"))
         assertEquals("Kask (5/5)", csv.cell(D3, "Dep - Allergens"))

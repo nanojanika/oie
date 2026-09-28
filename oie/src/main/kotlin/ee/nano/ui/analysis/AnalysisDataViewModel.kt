@@ -23,8 +23,8 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.label
 import ee.nano.domain.enum.TimeSlot
-import java.util.Locale
 import ee.nano.data.remote.DiaryEntryWithDetails
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.usecase.ExportCsvUseCase
@@ -794,13 +794,7 @@ class AnalysisDataViewModel(
 internal fun quickMarkLabelsByDate(marks: List<QuickMark>, lang: AppLanguage): Map<String, List<String>> =
     marks.groupBy { it.date }.mapValues { (_, day) ->
         day.sortedWith(compareBy<QuickMark>({ it.clockHour() }, { it.timeSlot == TimeSlot.HOURLY }, { it.createdAt }))
-            .map { mark ->
-                val hour = mark.hour?.takeIf { it in 0..23 }
-                val time = if (mark.timeSlot == TimeSlot.HOURLY && hour != null) {
-                    String.format(Locale.ROOT, "%02d:00", hour)
-                } else mark.timeSlot.label(lang)
-                "${mark.icon} $time"
-            }
+            .map { it.label(lang) }
     }
 
 private fun QuickMark.clockHour(): Int = when (timeSlot) {
