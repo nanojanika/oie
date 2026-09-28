@@ -46,27 +46,46 @@ object CorrelationAnalyzer {
             DateUtils.generateDateSequence(startIso, endIso).toSet()
         }
 
-        val diarySymptomSeverities = allDiarySymptoms.groupBy { it.diaryEntryId }
+        val diarySymptomsByEntry = allDiarySymptoms.groupBy { it.diaryEntryId }
+        val diarySymptomSeverities = diarySymptomsByEntry
             .mapValues { (_, sList) -> sList.maxOfOrNull { it.severity } ?: 3 }
         val allergenSeverities = allergens.groupBy { it.diaryEntryId }
             .mapValues { (_, aList) -> aList.maxOfOrNull { it.severity } ?: 3 }
 
-        val allergyDays = entries.mapNotNull { entry ->
+        val allergyEntries: List<Triple<DiaryEntry, DatedStation, Int>> = entries.mapNotNull { entry ->
             val sSev = diarySymptomSeverities[entry.id] ?: 0
             val aSev = allergenSeverities[entry.id] ?: 0
             val oSev = if (entry.overallSeverity >= 3) (entry.overallSeverity / 2).coerceIn(1, 5) else 0
 
             val maxSev = maxOf(sSev, aSev, oSev)
-            if (maxSev > 0) DatedStation(entry.date, OieStation.fromIdOrDefault(entry.stationId)) to maxSev else null
-        }.toMap()
+            if (maxSev > 0) Triple(entry, DatedStation(entry.date, OieStation.fromIdOrDefault(entry.stationId)), maxSev) else null
+        }
+
+        val allergyDays: Map<DatedStation, Int> = allergyEntries
+            .groupBy({ it.second }, { it.third })
+            .mapValues { (_, severities) -> severities.max() }
 
         val allergyRecords = allergyDays.keys
         val allergyDates = allergyRecords.map { it.date }.toSet()
 
-        val symptomsByRecord = entries
-            .map { DatedStation(it.date, OieStation.fromIdOrDefault(it.stationId)) to it }
-            .filter { (record, _) -> record in allergyRecords }
-            .associate { (record, entry) -> record to allDiarySymptoms.filter { it.diaryEntryId == entry.id } }
+        val symptomsByRecord: Map<DatedStation, List<DiarySymptom>> = allergyEntries
+            .groupBy({ it.second }, { it.first })
+            .mapValues { (_, sameRecordEntries) ->
+                sameRecordEntries
+                    .flatMap { diarySymptomsByEntry[it.id].orEmpty() }
+                    .groupBy { it.symptomId }
+                    .values
+                    .map { sameSymptom -> sameSymptom.maxBy { it.severity } }
+            }
+
+        fun dailyMaxima(
+            records: Collection<DatedStation>,
+            valueOf: (DatedStation) -> Float?
+        ): Map<String, Float> = records
+            .mapNotNull { record -> valueOf(record)?.takeIf { it.isFinite() }?.let { record.date to it } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, values) -> values.max() }
+            .toSortedMap()
 
         val locatedReadings: List<Pair<DatedStation, OieMeasurement>> =
             oieByStation.flatMap { (station, readings) ->
@@ -110,16 +129,15 @@ object CorrelationAnalyzer {
                     .mapValues { (_, values) -> values.max() }
             }
 
-        fun oieValuesFor(records: List<DatedStation>): List<OieValueSummary> =
+        fun oieValuesFor(records: Collection<DatedStation>): List<OieValueSummary> =
             OieIndicator.entries.mapNotNull { indicator ->
-                val scored: List<Pair<DatedStation, Float>> = records.mapNotNull { record ->
-                    positiveOieByStationDate[record]?.get(indicator)?.let { record to it }
+                val scoredDays = dailyMaxima(records) { record ->
+                    positiveOieByStationDate[record]?.get(indicator)
                 }
-                val dailyMaxima = scored.map { it.second }
-                if (dailyMaxima.isEmpty()) return@mapNotNull null
+                if (scoredDays.isEmpty()) return@mapNotNull null
 
-                val totalCount = dailyMaxima.size
-                val medicatedCount = scored.count { (record, _) -> record.date in medicatedDates }
+                val totalCount = scoredDays.size
+                val medicatedCount = scoredDays.keys.count { it in medicatedDates }
                 val nonMedicatedCount = totalCount - medicatedCount
 
                 val exposedDates = allDates.filter { date ->
@@ -131,7 +149,7 @@ object CorrelationAnalyzer {
 
                 OieValueSummary(
                     indicator = indicator,
-                    averageValue = dailyMaxima.average().toFloat(),
+                    averageValue = scoredDays.values.average().toFloat(),
                     totalCount = totalCount,
                     medicatedCount = medicatedCount,
                     nonMedicatedCount = nonMedicatedCount,
@@ -159,8 +177,9 @@ object CorrelationAnalyzer {
         val allergySymptomOieValues = symptomDates.entries
             .sortedWith(compareBy<Map.Entry<SymptomRecord, List<DatedStation>>> { it.key.nameEt }.thenBy { it.key.id })
             .map { (symptom, records) ->
-                val totalCount = records.size
-                val medicatedCount = records.count { it.date in medicatedDates }
+                val symptomDays = records.map { it.date }.toSet()
+                val totalCount = symptomDays.size
+                val medicatedCount = symptomDays.count { it in medicatedDates }
                 val nonMedicatedCount = totalCount - medicatedCount
 
                 SymptomOieSummary(
@@ -179,7 +198,7 @@ object CorrelationAnalyzer {
                 .mapNotNull { (date, iMap) -> iMap[id]?.let { date to it } }
                 .sortedBy { it.first }
 
-            val symptomDayValues = markedRecords.mapNotNull { oieByStationDate[it]?.get(id) }
+            val symptomDayValues = dailyMaxima(markedRecords) { oieByStationDate[it]?.get(id) }.values
             var overlapCount = 0
             symptomDayValues.forEach { oieValue ->
                 if (oieValue >= 1.0f) overlapCount++
@@ -216,9 +235,7 @@ object CorrelationAnalyzer {
                 .mapNotNull { (date, iMap) -> iMap[id]?.let { date to it } }
                 .sortedBy { it.first }
 
-            val symptomDays: List<Pair<DatedStation, Float>> = allergyRecords.mapNotNull { record ->
-                oieByStationDate[record]?.get(id)?.let { record to it }
-            }
+            val symptomDays: Map<String, Float> = dailyMaxima(allergyRecords) { oieByStationDate[it]?.get(id) }
             val overlapCount = symptomDays.count { (_, oieValue) -> oieValue > 0f }
 
             val overlapRatio = if (symptomDays.isEmpty()) 0f else overlapCount.toFloat() / symptomDays.size
@@ -231,7 +248,7 @@ object CorrelationAnalyzer {
                 else                  -> CorrelationStrength.NONE
             }
 
-            val symptomDayValues    = symptomDays.map { it.second }
+            val symptomDayValues    = symptomDays.values
             val nonSymptomDayValues = dataPoints.filter { it.first !in allergyDates }.map { it.second }
             val sAvg  = if (symptomDayValues.isEmpty())    0f else symptomDayValues.average().toFloat()
             val nsAvg = if (nonSymptomDayValues.isEmpty()) 0f else nonSymptomDayValues.average().toFloat()
@@ -241,10 +258,14 @@ object CorrelationAnalyzer {
             val sRatio = if (nsAvg < 0.5f) { if (sAvg > 1f) 4f else 1f } else sAvg / nsAvg
             val finalRatio = (overlapRatio * 1000f) + (overlapCount.toFloat()) + (sRatio / 100f)
 
-            val symptomFrequenciesOnOieDays = symptomDays
-                .filter { (_, oieValue) -> oieValue > 0f }
-                .flatMap { (record, _) -> symptomsByRecord[record] ?: emptyList() }
-                .groupingBy { it.symptomId }
+            val symptomFrequenciesOnOieDays = allergyRecords
+                .filter { record -> (oieByStationDate[record]?.get(id) ?: 0f) > 0f }
+                .groupBy { it.date }
+                .values
+                .flatMap { dayRecords ->
+                    dayRecords.flatMap { symptomsByRecord[it].orEmpty() }.map { it.symptomId }.distinct()
+                }
+                .groupingBy { it }
                 .eachCount()
                 .mapNotNull { (symptomId, count) ->
                     symptomMap[symptomId]?.let { it to count }
@@ -288,12 +309,36 @@ object CorrelationAnalyzer {
                     .thenByDescending { it.third }
             ).firstOrNull()
 
+        val allergyDayOieValues by lazy { oieValuesFor(allergyRecords) }
+        val impactOrder = compareBy<IndicatorCorrelation> { it.overlapCount }
+            .thenBy { it.strength.ordinal }
+            .thenBy { it.ratio }
         val dominantTriggers = if (bestStats == null) emptyList() else {
-            indicatorStats.filter { 
+            indicatorStats.filter {
                 it.value.first.first == bestStats.first &&
                 it.value.first.second == bestStats.second
             }
-                .mapNotNull { it.value.second }
+                .mapNotNull { (indicatorId, stats) ->
+                    val indicator = stats.second ?: return@mapNotNull null
+                    val marked = markedDayCorrelations.firstOrNull {
+                        it.indicatorId == indicatorId && it.strength != CorrelationStrength.NONE
+                    }
+                    val allergy = allergyImpacts.firstOrNull {
+                        it.indicatorId == indicatorId && it.strength != CorrelationStrength.NONE
+                    }
+                    val fromMarked = allergy == null || (marked != null && impactOrder.compare(marked, allergy) >= 0)
+                    val strongest = if (fromMarked) marked else allergy
+                    val cardValues = if (fromMarked) markedDayOieValues else allergyDayOieValues
+                    OieValueSummary(
+                        indicator = indicator,
+                        averageValue = cardValues.firstOrNull { it.indicator == indicator }?.averageValue
+                            ?: strongest?.markedDayAvg
+                            ?: 0f,
+                        totalCount = bestStats.first
+                    )
+                }
+                .sortedWith(OieValueOrdering)
+                .map { it.indicator }
         }
         val dominantCount = bestStats?.first ?: 0
         val dominantStrength = if (bestStats != null) CorrelationStrength.values()[bestStats.second] else CorrelationStrength.NONE
@@ -302,7 +347,7 @@ object CorrelationAnalyzer {
         val symptomFrequency = symptomEntriesMap.entries
             .mapNotNull { (id, dsList) ->
                 val symptom = symptomMap[id] ?: return@mapNotNull null
-                val entryDates = dsList.mapNotNull { entryDatesById[it.diaryEntryId] }
+                val entryDates = dsList.mapNotNull { entryDatesById[it.diaryEntryId] }.distinct()
                 val total = entryDates.size
                 val medicated = entryDates.count { it in medicatedDates }
                 SymptomFrequency(symptom, total, medicated, total - medicated)
@@ -320,17 +365,11 @@ object CorrelationAnalyzer {
 
         val timePattern = entries.groupingBy { it.timeSlot }.eachCount()
 
-        val markedDayCount = markedRecords.size
-        val markedDayMedicatedCount = markedRecords.count { it.date in medicatedDates }
+        val markedDayCount = markedDayDates.size
+        val markedDayMedicatedCount = markedDayDates.count { it in medicatedDates }
         val markedDayNonMedicatedCount = markedDayCount - markedDayMedicatedCount
 
-        val totalMedicationDays: Int = if (medicationPeriods.isEmpty() || startIso.isEmpty() || endIso.isEmpty()) {
-            0
-        } else {
-            DateUtils.generateDateSequence(startIso, endIso).count { date ->
-                medicationPeriods.any { it.coversDate(date) }
-            }
-        }
+        val totalMedicationDays: Int = medicatedDates.size
 
         val totalDays = if (startIso.isNotEmpty() && endIso.isNotEmpty()) {
             DateUtils.generateDateSequence(startIso, endIso).count()
