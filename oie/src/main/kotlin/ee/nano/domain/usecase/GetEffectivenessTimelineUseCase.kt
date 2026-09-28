@@ -106,6 +106,7 @@ class GetEffectivenessTimelineUseCase(
 
             val timeline = DateUtils.generateDateSequence(start, end).map { date ->
                 val validMeasurements = oieByDate[date] ?: emptyMap()
+                val isOieUnknown = (recordStationsByDate[date] ?: setOf(station)).all { it in unavailableStations }
                 val dominant = validMeasurements.entries.maxWithOrNull { first, second ->
                     if (first.value != second.value) {
                         first.value.compareTo(second.value)
@@ -150,7 +151,8 @@ class GetEffectivenessTimelineUseCase(
                     takenMedication = dayLogs.isNotEmpty(),
                     isMedicationCourseActive = isCourseActive,
                     medications = dayMedications,
-                    oieMeasurements = validMeasurements
+                    oieMeasurements = validMeasurements,
+                    isOieUnknown = isOieUnknown
                 )
 
                 validMeasurements.keys.forEach { exposedIndicator ->
@@ -267,7 +269,12 @@ class GetEffectivenessTimelineUseCase(
                     .thenBy { it.indicator.ordinal }
             )
 
-            Result.Success(EffectivenessAnalysis(timeline, sortedComparisons, unavailableStations))
+            Result.Success(EffectivenessAnalysis(
+                timeline,
+                sortedComparisons,
+                unavailableStations,
+                selectedStation = station.takeIf { DateUtils.generateDateSequence(start, end).any { it !in recordStationsByDate } }
+            ))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -15,12 +15,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
@@ -41,7 +44,7 @@ fun TimelineColumn(
     selectedEvidence: SelectedComparisonEvidence? = null,
 ) {
     val lang = LocalAppLanguage.current
-    val severityLabel = dayData.oieSeverity.label(lang)
+    val severityLabel = timelineSeverityLabel(dayData, lang)
     val accessibilityLabel = timelineAccessibilityLabel(dayData, lang, selectedEvidence)
     val isOverlap = selectedEvidence?.isOverlap(dayData.date) == true
     val isExposed = selectedEvidence?.isExposed(dayData.date) == true
@@ -82,30 +85,34 @@ fun TimelineColumn(
             }
         }
 
-        val backgroundColor = when (dayData.oieSeverity) {
-            OieSeverity.LOW -> MaterialTheme.colorScheme.surfaceContainerLow
-            OieSeverity.MODERATE -> MaterialTheme.colorScheme.secondaryContainer
-            OieSeverity.HIGH -> MaterialTheme.colorScheme.errorContainer
-            OieSeverity.NONE -> MaterialTheme.colorScheme.surfaceContainerHighest
-        }
+        if (dayData.isOieUnknown) {
+            UnknownOieBadge(size = 40.dp)
+        } else {
+            val backgroundColor = when (dayData.oieSeverity) {
+                OieSeverity.LOW -> MaterialTheme.colorScheme.surfaceContainerLow
+                OieSeverity.MODERATE -> MaterialTheme.colorScheme.secondaryContainer
+                OieSeverity.HIGH -> MaterialTheme.colorScheme.errorContainer
+                OieSeverity.NONE -> MaterialTheme.colorScheme.surfaceContainerHighest
+            }
 
-        val contentColor = when (dayData.oieSeverity) {
-            OieSeverity.HIGH -> MaterialTheme.colorScheme.onErrorContainer
-            OieSeverity.MODERATE -> MaterialTheme.colorScheme.onSecondaryContainer
-            else -> MaterialTheme.colorScheme.onSurface
-        }
+            val contentColor = when (dayData.oieSeverity) {
+                OieSeverity.HIGH -> MaterialTheme.colorScheme.onErrorContainer
+                OieSeverity.MODERATE -> MaterialTheme.colorScheme.onSecondaryContainer
+                else -> MaterialTheme.colorScheme.onSurface
+            }
 
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(backgroundColor, shape = CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = dayData.dominantOie?.icon ?: "–",
-                style = MaterialTheme.typography.titleMedium,
-                color = contentColor
-            )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(backgroundColor, shape = CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = dayData.dominantOie?.icon ?: "–",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = contentColor
+                )
+            }
         }
 
         Text(
@@ -146,12 +153,36 @@ fun TimelineColumn(
     }
 }
 
+@Composable
+internal fun UnknownOieBadge(size: Dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .background(MaterialTheme.colorScheme.surface, shape = CircleShape)
+            .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
+            .clearAndSetSemantics {},
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "?",
+            style = if (size >= 32.dp) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+internal fun timelineSeverityLabel(dayData: DailyEffectiveness, lang: AppLanguage): String =
+    if (dayData.isOieUnknown) AppStrings.get("timeline.severity.unknown", lang)
+    else dayData.oieSeverity.label(lang)
+
 internal fun timelineAccessibilityLabel(
     dayData: DailyEffectiveness,
     lang: AppLanguage,
     selectedEvidence: SelectedComparisonEvidence? = null,
 ): String {
     val oieDescription = when {
+        dayData.isOieUnknown -> AppStrings.get("timeline.oie.unavailable", lang)
         dayData.dominantOie != null -> dayData.dominantOie.displayName(lang)
         dayData.oieSeverity != OieSeverity.NONE -> AppStrings.get("timeline.oie.unknown", lang)
         else -> AppStrings.get("timeline.oie.none", lang)
@@ -170,7 +201,7 @@ internal fun timelineAccessibilityLabel(
     var dayDescription = AppStrings.get("timeline.accessibility", lang)
         .replace("{date}", dayData.date)
         .replace("{oie}", oieDescription)
-        .replace("{severity}", dayData.oieSeverity.label(lang))
+        .replace("{severity}", timelineSeverityLabel(dayData, lang))
         .replace("{symptoms}", symptomDescription)
         .replace("{medication}", medicationDescription)
 

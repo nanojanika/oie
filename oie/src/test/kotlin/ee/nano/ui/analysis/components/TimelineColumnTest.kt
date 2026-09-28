@@ -98,11 +98,42 @@ class TimelineColumnTest {
         )
     }
 
+    @Test
+    fun `an unknown day announces that its pollen could not be loaded`() {
+        val unknown = day(dominantOie = null, oieSeverity = OieSeverity.NONE, isOieUnknown = true)
+
+        assertEquals(
+            "2026-08-10: Pollen: could not be loaded (Unknown), No symptoms recorded, Medication not taken",
+            timelineAccessibilityLabel(unknown, AppLanguage.EN)
+        )
+        assertEquals(
+            "2026-08-10: Õietolm: andmeid ei õnnestunud laadida (Teadmata), Sümptomeid pole, Ravimit pole võetud",
+            timelineAccessibilityLabel(unknown, AppLanguage.ET)
+        )
+        assertEquals("Unknown", timelineSeverityLabel(unknown, AppLanguage.EN))
+        assertEquals("Teadmata", timelineSeverityLabel(unknown, AppLanguage.ET))
+        assertEquals(
+            "a known no-pollen day keeps its level caption",
+            OieSeverity.NONE.label(AppLanguage.EN),
+            timelineSeverityLabel(unknown.copy(isOieUnknown = false), AppLanguage.EN)
+        )
+    }
+
+    @Test
+    fun `the day sheet says an unknown day's pollen could not be loaded`() {
+        val unknown = day(dominantOie = null, oieSeverity = OieSeverity.NONE, isOieUnknown = true)
+
+        assertEquals("unknown (data could not be loaded)", dailySummaryOieValue(unknown, AppLanguage.EN))
+        assertEquals("teadmata (andmeid ei õnnestunud laadida)", dailySummaryOieValue(unknown, AppLanguage.ET))
+        assertEquals("None", dailySummaryOieValue(unknown.copy(isOieUnknown = false), AppLanguage.EN))
+    }
+
     private fun day(
         dominantOie: OieIndicator?,
         oieSeverity: OieSeverity,
         hasSymptoms: Boolean = false,
         takenMedication: Boolean = false,
+        isOieUnknown: Boolean = false,
     ) = DailyEffectiveness(
         date = "2026-08-10",
         dominantOie = dominantOie,
@@ -110,6 +141,7 @@ class TimelineColumnTest {
         hasSymptoms = hasSymptoms,
         symptoms = emptyList(),
         takenMedication = takenMedication,
-        medications = emptyList()
+        medications = emptyList(),
+        isOieUnknown = isOieUnknown
     )
 }
