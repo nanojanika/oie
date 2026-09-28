@@ -439,30 +439,62 @@ class RelationSyncManagerTest {
     }
 
     @Test
-    fun `an account deletion request flags the profile, files the request and messages each parent`() = runManagerTest {
+    fun `an account deletion request flags the profile and files the request, then clears and rewrites each parent's message`() = runManagerTest {
         seedChildWithParents()
 
         manager.requestAccountDeletion(db, KID)
         advanceUntilIdle()
 
-        assertBatch(
+        assertEquals(
             listOf(
                 Write(Op.UPDATE, "users/$KID/profile/data", mapOf("pendingDeletion" to true), batched = true),
                 Write(
                     Op.SET, "accountDeletionRequests/$KID",
                     mapOf("nickname" to "Mari", "avatar" to "🐻", "timestamp" to serverTimestamp), batched = true
                 ),
-                Write(Op.SET, "users/$PARENT/messages/$AUTO_ID", deleteRequestMessage(), batched = true),
-                Write(Op.SET, "users/$OTHER_PARENT/messages/$AUTO_ID", deleteRequestMessage(), batched = true)
+                Write(Op.DELETE, "users/$PARENT/messages/delete_request_$KID"),
+                Write(Op.SET, "users/$PARENT/messages/delete_request_$KID", deleteRequestMessage()),
+                Write(Op.DELETE, "users/$OTHER_PARENT/messages/delete_request_$KID"),
+                Write(Op.SET, "users/$OTHER_PARENT/messages/delete_request_$KID", deleteRequestMessage())
             ),
             fake.writes
         )
     }
 
     @Test
-    fun `a refused parent message loses the whole account deletion request (known defect)`() = runManagerTest {
+    fun `a refused parent message keeps the account deletion request and the other parent's message`() = runManagerTest {
         seedChildWithParents()
-        fake.fail("users/$OTHER_PARENT/messages/*", FakeFirestore.permissionDenied())
+        fake.fail("users/$OTHER_PARENT/messages/*", FakeFirestore.permissionDenied(), on = FakeFirestore.On.SET)
+
+        manager.requestAccountDeletion(db, KID)
+        advanceUntilIdle()
+
+        assertEquals("Mari", fake.data("accountDeletionRequests/$KID")?.get("nickname"))
+        assertEquals(mapOf<String, Any?>("pendingDeletion" to true), fake.data("users/$KID/profile/data"))
+        assertEquals(deleteRequestMessage(), fake.data("users/$PARENT/messages/delete_request_$KID"))
+        assertNull(fake.data("users/$OTHER_PARENT/messages/delete_request_$KID"))
+        verify(exactly = 1) { Log.w("RelationSyncManager", "Account deletion request message failed: PERMISSION_DENIED") }
+    }
+
+    @Test
+    fun `an open account deletion request is left untouched and its messages sent again`() = runManagerTest {
+        seedChildWithParents()
+        fake.seed("accountDeletionRequests/$KID", mapOf("nickname" to "Mari", "timestamp" to 5L))
+        fake.seed("users/$PARENT/messages/delete_request_$KID", mapOf("type" to "delete_request"))
+
+        manager.requestAccountDeletion(db, KID)
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.none { it.path == "accountDeletionRequests/$KID" })
+        assertEquals(mapOf<String, Any?>("nickname" to "Mari", "timestamp" to 5L), fake.data("accountDeletionRequests/$KID"))
+        assertEquals(deleteRequestMessage(), fake.data("users/$PARENT/messages/delete_request_$KID"))
+        assertEquals(deleteRequestMessage(), fake.data("users/$OTHER_PARENT/messages/delete_request_$KID"))
+    }
+
+    @Test
+    fun `a refused account deletion request sends no messages`() = runManagerTest {
+        seedChildWithParents()
+        fake.fail("accountDeletionRequests/$KID", FakeFirestore.permissionDenied(), on = FakeFirestore.On.SET)
 
         manager.requestAccountDeletion(db, KID)
         advanceUntilIdle()
@@ -472,14 +504,16 @@ class RelationSyncManagerTest {
     }
 
     @Test
-    fun `approving an account deletion deactivates the child everywhere and messages child and other parents`() = runManagerTest {
-        fake.seed("users/$KID/profile/data")
+    fun `approving an account deletion deactivates the child everywhere, messages child and co-parent and withdraws the request messages`() = runManagerTest {
+        seedChildWithParents()
+        fake.seed("accountDeletionRequests/$KID", mapOf("nickname" to "Mari"))
         fake.seed("users/$PARENT/linkedChildren/$KID")
         fake.seed("users/$OTHER_PARENT/linkedChildren/$KID")
 
-        manager.approveAccountDeletion(db, PARENT, KID, childNickname = null, parentUids = listOf(PARENT, OTHER_PARENT))
+        manager.approveAccountDeletion(db, PARENT, KID, childNickname = null)
         advanceUntilIdle()
 
+        assertEquals(Write(Op.DELETE, "users/$OTHER_PARENT/messages/child_deletion_approved_$KID"), fake.writes.first())
         assertBatch(
             listOf(
                 Write(Op.UPDATE, "users/$KID/profile/data", mapOf("isInactive" to true, "pendingDeletion" to true), batched = true),
@@ -491,46 +525,115 @@ class RelationSyncManagerTest {
                     mapOf("type" to "delete_approved", "timestamp" to serverTimestamp), batched = true
                 ),
                 Write(
-                    Op.SET, "users/$OTHER_PARENT/messages/$AUTO_ID",
+                    Op.SET, "users/$OTHER_PARENT/messages/child_deletion_approved_$KID",
                     mapOf(
                         "type" to "child_deletion_approved", "childUid" to KID,
                         "childNickname" to "Laps", "timestamp" to serverTimestamp
                     ),
                     batched = true
-                )
+                ),
+                Write(Op.DELETE, "users/$PARENT/messages/delete_request_$KID", batched = true),
+                Write(Op.DELETE, "users/$OTHER_PARENT/messages/delete_request_$KID", batched = true)
+            ),
+            fake.writes.drop(1)
+        )
+    }
+
+    @Test
+    fun `an account deletion approval marks only the parents still linked`() = runManagerTest {
+        val request = AccountDeletionRequest(KID, "Mari", "🐻", 1L)
+        manager.setAccountDeletionRequests(listOf(request))
+        fake.seed("users/$KID/profile/data")
+        fake.seed("users/$KID/linkedParents/$PARENT")
+        fake.seed("users/$PARENT/linkedChildren/$KID")
+        fake.seed("accountDeletionRequests/$KID", mapOf("nickname" to "Mari"))
+
+        manager.approveAccountDeletion(db, PARENT, KID, "Mari")
+        advanceUntilIdle()
+
+        assertNull(fake.data("accountDeletionRequests/$KID"))
+        assertEquals(mapOf<String, Any?>("isInactive" to true), fake.data("users/$PARENT/linkedChildren/$KID"))
+        assertTrue(fake.writes.none { it.path.startsWith("users/$OTHER_PARENT/") })
+    }
+
+    @Test
+    fun `an account deletion that is already decided is neither approved nor denied again`() = runManagerTest {
+        seedChildWithParents()
+        fake.seed("users/$KID/profile/data", mapOf("isInactive" to true, "pendingDeletion" to true))
+
+        manager.approveAccountDeletion(db, PARENT, KID, "Mari")
+        manager.denyAccountDeletion(db, PARENT, KID)
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
+        assertEquals(mapOf<String, Any?>("isInactive" to true, "pendingDeletion" to true), fake.data("users/$KID/profile/data"))
+        verify(exactly = 1) { Log.w("RelationSyncManager", "Approve account deletion skipped: request already decided") }
+        verify(exactly = 1) { Log.w("RelationSyncManager", "Deny account deletion skipped: request already decided") }
+    }
+
+    @Test
+    fun `a failed account deletion approval writes nothing and keeps the request`() = runManagerTest {
+        seedChildWithParents()
+        fake.seed("accountDeletionRequests/$KID", mapOf("nickname" to "Mari"))
+        fake.seed("users/$PARENT/linkedChildren/$KID")
+        fake.seed("users/$OTHER_PARENT/linkedChildren/$KID")
+        fake.fail("users/$OTHER_PARENT/messages/child_deletion_approved_$KID", FakeFirestore.permissionDenied(), on = FakeFirestore.On.SET)
+
+        manager.approveAccountDeletion(db, PARENT, KID, "Mari")
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.none { it.batched })
+        assertEquals("Mari", fake.data("accountDeletionRequests/$KID")?.get("nickname"))
+        verify(exactly = 1) { Log.w("RelationSyncManager", "Approve account deletion failed: PERMISSION_DENIED") }
+    }
+
+    @Test
+    fun `without a signed-in user no account deletion is requested, approved or denied`() = runManagerTest {
+        seedChildWithParents()
+        fake.seed("accountDeletionRequests/$KID", mapOf("nickname" to "Mari"))
+
+        manager.requestAccountDeletion(db, "")
+        manager.approveAccountDeletion(db, "", KID, "Mari")
+        manager.denyAccountDeletion(db, PARENT, "")
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
+    }
+
+    @Test
+    fun `denying an account deletion clears the flag, deletes the request and withdraws every parent's message in one batch`() = runManagerTest {
+        seedChildWithParents()
+        fake.seed("users/$KID/profile/data", mapOf("pendingDeletion" to true))
+        fake.seed("accountDeletionRequests/$KID", mapOf("nickname" to "Mari"))
+
+        manager.denyAccountDeletion(db, PARENT, KID)
+        advanceUntilIdle()
+
+        assertBatch(
+            listOf(
+                Write(Op.UPDATE, "users/$KID/profile/data", mapOf("pendingDeletion" to false), batched = true),
+                Write(Op.DELETE, "accountDeletionRequests/$KID", batched = true),
+                Write(Op.DELETE, "users/$PARENT/messages/delete_request_$KID", batched = true),
+                Write(Op.DELETE, "users/$OTHER_PARENT/messages/delete_request_$KID", batched = true)
             ),
             fake.writes
         )
     }
 
     @Test
-    fun `an account deletion approval naming an unlinked parent writes nothing and keeps the request (known defect)`() = runManagerTest {
-        val request = AccountDeletionRequest(KID, "Mari", "🐻", 1L)
-        manager.setAccountDeletionRequests(listOf(request))
-        fake.seed("users/$KID/profile/data")
-        fake.seed("users/$PARENT/linkedChildren/$KID")
-
-        manager.approveAccountDeletion(db, PARENT, KID, "Mari", parentUids = listOf(PARENT, OTHER_PARENT))
-        advanceUntilIdle()
-
-        assertTrue(fake.writes.isEmpty())
-        assertEquals(listOf(request), manager.accountDeletionRequests.value)
-        verify(exactly = 1) {
-            Log.w("RelationSyncManager", "Approve account deletion failed: No document to update: users/$OTHER_PARENT/linkedChildren/$KID")
-        }
-    }
-
-    @Test
-    fun `denying an account deletion clears the flag and deletes the request in one batch`() = runManagerTest {
+    fun `an account deletion denial whose co-parents cannot be read still denies and withdraws the own message`() = runManagerTest {
         fake.seed("users/$KID/profile/data", mapOf("pendingDeletion" to true))
+        fake.seed("accountDeletionRequests/$KID", mapOf("nickname" to "Mari"))
+        fake.fail("users/$KID/linkedParents")
 
-        manager.denyAccountDeletion(db, KID)
+        manager.denyAccountDeletion(db, PARENT, KID)
         advanceUntilIdle()
 
         assertBatch(
             listOf(
                 Write(Op.UPDATE, "users/$KID/profile/data", mapOf("pendingDeletion" to false), batched = true),
-                Write(Op.DELETE, "accountDeletionRequests/$KID", batched = true)
+                Write(Op.DELETE, "accountDeletionRequests/$KID", batched = true),
+                Write(Op.DELETE, "users/$PARENT/messages/delete_request_$KID", batched = true)
             ),
             fake.writes
         )

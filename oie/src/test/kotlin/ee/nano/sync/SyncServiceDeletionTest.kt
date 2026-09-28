@@ -22,6 +22,7 @@ import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
 import ee.nano.notification.MedicationReminderScheduler
+import ee.nano.testsupport.FakeFirestore
 import io.mockk.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -176,6 +177,7 @@ class SyncServiceDeletionTest {
             "users/$UID/linkedParents/par", "users/par/linkedChildren/$UID",
             "roleChangeRequests/$UID", "accountDeletionRequests/$UID",
             "users/$UID/messages/m1",
+            "users/par/messages/role_request_$UID", "users/par/messages/delete_request_$UID",
             "users/$UID/dependents/$DEP"
         ) + MARK_COLLECTIONS.map { "marks/$UID/$it/own-$it" } +
             MARK_COLLECTIONS.map { "marks/$UID/dependents/$DEP/$it/dep-$it" }
@@ -284,6 +286,69 @@ class SyncServiceDeletionTest {
     }
 
     @Test
+    fun `account deletion withdraws the account's requests from every parent's inbox before the links`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/profile/data")
+        listOf("par", "par2").forEach { p ->
+            fake.seed("users/$UID/linkedParents/$p")
+            fake.seed("users/$p/linkedChildren/$UID")
+            listOf("role_request", "delete_request", "child_deletion_approved", "other").forEach {
+                fake.seed("users/$p/messages/${it}_$UID", mapOf("type" to it))
+            }
+        }
+        fake.seed("users/par/messages/m9", mapOf("type" to "delete_request", "childUid" to "sibling"))
+
+        assertTrue(syncService.deleteAccount())
+
+        val paths = fake.writes.map { it.path }
+        listOf("par", "par2").forEach { p ->
+            assertNull(fake.data("users/$p/messages/role_request_$UID"))
+            assertNull(fake.data("users/$p/messages/delete_request_$UID"))
+            assertEquals(mapOf<String, Any?>("type" to "child_deletion_approved"), fake.data("users/$p/messages/child_deletion_approved_$UID"))
+            assertEquals(mapOf<String, Any?>("type" to "other"), fake.data("users/$p/messages/other_$UID"))
+            assertTrue(paths.indexOf("users/$p/messages/delete_request_$UID") < paths.indexOf("users/$UID/linkedParents/$p"))
+        }
+        assertEquals("sibling", fake.data("users/par/messages/m9")?.get("childUid"))
+        coVerify(exactly = 1) { dao.clearAllUserData() }
+    }
+
+    @Test
+    fun `a refused parent message delete fails the account deletion and keeps everything`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/profile/data")
+        fake.seed("users/$UID/linkedParents/par")
+        fake.seed("users/par/messages/delete_request_$UID", mapOf("type" to "delete_request"))
+        fake.fail("users/par/messages/delete_request_$UID", FakeFirestore.permissionDenied(), on = FakeFirestore.On.DELETE)
+
+        assertFalse(syncService.deleteAccount())
+
+        assertTrue(fake.writes.isEmpty())
+        assertEquals("delete_request", fake.data("users/par/messages/delete_request_$UID")?.get("type"))
+        assertLocalDataKept()
+    }
+
+    @Test
+    fun `a removed dependent's cached name and type are forgotten`() = runTest {
+        setCurrentUid(PARENT)
+        seedDependentState()
+
+        assertTrue(syncService.deleteDependent(PARENT, DEP))
+
+        verify(exactly = 1) { profileStore.clearPerson(DEP) }
+    }
+
+    @Test
+    fun `a dependent whose remote deletion failed keeps its cached name and type`() = runTest {
+        setCurrentUid(PARENT)
+        seedDependentState()
+        store.failCommit = true
+
+        assertFalse(syncService.deleteDependent(PARENT, DEP))
+
+        verify(exactly = 0) { profileStore.clearPerson(any()) }
+    }
+
+    @Test
     fun `session clear empties every dependent flow`() {
         seedDependentState()
 
@@ -327,6 +392,14 @@ class SyncServiceDeletionTest {
         diary.setDependentDiaryDetails(DEP, listOf(mockk<DiaryEntryWithDetails>(relaxed = true)))
         val meds = getPrivateField(syncService, "medicationManager") as MedicationSyncManager
         meds.setDependentMedicationEntries(DEP, listOf(mockk<MedicationEntry>(relaxed = true)))
+    }
+
+    private fun useFakeFirestore(): FakeFirestore {
+        val fake = FakeFirestore()
+        val authManager = getPrivateField(syncService, "authManager")
+        authManager.javaClass.getDeclaredField("db").apply { isAccessible = true }.set(authManager, fake.db)
+        setCurrentUid(UID)
+        return fake
     }
 
     private fun setCurrentUid(uid: String) {

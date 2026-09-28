@@ -106,6 +106,14 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         return prefs.getString("person_type_$uid", null)
     }
 
+    fun clearPerson(uid: String) {
+        prefs.edit()
+            .remove("person_name_$uid")
+            .remove("person_type_$uid")
+            .remove("person_inactive_$uid")
+            .apply()
+    }
+
     override fun setSelectedStation(stationId: Int) {
         prefs.edit().putInt(KEY_SELECTED_STATION, stationId).apply()
         publishProfile()

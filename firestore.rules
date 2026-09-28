@@ -90,15 +90,28 @@ service cloud.firestore {
         && request.resource.data.type in ['removal', 'delete_approved', 'role_denied'];
       allow create: if isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)/linkedParents/$(uid))
         && request.resource.data.childUid == request.auth.uid
-        && (request.resource.data.type == 'delete_request'
-          || (request.resource.data.type == 'role_request' && messageId == 'role_request_' + request.auth.uid));
-      allow delete: if isSignedIn() && messageId.matches('role_request_.+')
-        && roleRequestWithdrawable(uid, messageId.replace('^role_request_', ''));
+        && request.resource.data.type in ['role_request', 'delete_request']
+        && messageId == request.resource.data.type + '_' + request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.type == 'child_deletion_approved'
+        && request.resource.data.childUid is string
+        && messageId == 'child_deletion_approved_' + request.resource.data.childUid
+        && request.resource.data.keys().hasOnly(['type', 'childUid', 'childNickname', 'timestamp'])
+        && request.resource.data.get('childNickname', '') is string
+        && request.resource.data.get('childNickname', '').size() <= 100
+        && request.resource.data.get('timestamp', request.time) is timestamp
+        && isLinkedParent(request.resource.data.childUid)
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.childUid)/linkedParents/$(uid))
+        && hasAccountDeletionRequest(request.resource.data.childUid);
+      allow delete: if isSignedIn() && messageId.matches('(role_request|delete_request|child_deletion_approved)_.+')
+        && childMessageWithdrawable(uid,
+          messageId.replace('^(role_request|delete_request|child_deletion_approved)_', ''),
+          messageId.matches('child_deletion_approved_.+'));
     }
 
-    function roleRequestWithdrawable(inboxUid, childUid) {
+    function childMessageWithdrawable(inboxUid, childUid, approvalNotice) {
       return exists(/databases/$(database)/documents/users/$(childUid)/linkedParents/$(inboxUid))
-        && (request.auth.uid == childUid || isLinkedParent(childUid));
+        && ((request.auth.uid == childUid && !approvalNotice) || isLinkedParent(childUid));
     }
 
     match /marks/{uid}/{document=**} {

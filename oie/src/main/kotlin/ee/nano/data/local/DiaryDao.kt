@@ -140,8 +140,30 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query("DELETE FROM medication_entries WHERE target_uid = :targetUid")
     suspend fun deleteMedicationEntriesForTarget(targetUid: String)
 
-    @Query("DELETE FROM medication_records WHERE is_custom = 1 AND target_uid = :targetUid")
-    suspend fun deleteCustomMedicationRecordsForTarget(targetUid: String)
+    @Transaction
+    suspend fun deleteCustomMedicationRecordsForTarget(targetUid: String) {
+        retargetSharedCustomMedicationRecords(targetUid)
+        deleteUnsharedCustomMedicationRecords(targetUid)
+    }
+
+    @Query(
+        """
+        UPDATE medication_records
+        SET target_uid = (SELECT e.target_uid FROM medication_entries e WHERE e.medication_id = medication_records.id AND (e.target_uid IS NULL OR e.target_uid != :targetUid) ORDER BY e.id LIMIT 1)
+        WHERE is_custom = 1 AND target_uid = :targetUid
+          AND id IN (SELECT medication_id FROM medication_entries WHERE target_uid IS NULL OR target_uid != :targetUid)
+        """
+    )
+    suspend fun retargetSharedCustomMedicationRecords(targetUid: String)
+
+    @Query(
+        """
+        DELETE FROM medication_records
+        WHERE is_custom = 1 AND target_uid = :targetUid
+          AND id NOT IN (SELECT medication_id FROM medication_entries WHERE target_uid IS NULL OR target_uid != :targetUid)
+        """
+    )
+    suspend fun deleteUnsharedCustomMedicationRecords(targetUid: String)
 
     @Query("DELETE FROM diary_entries WHERE target_uid = :targetUid")
     suspend fun deleteDiaryEntriesForTarget(targetUid: String)

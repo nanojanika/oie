@@ -259,8 +259,10 @@ expect_status 403 PATCH 'users/parent/messages/role_request_child' "$message_bod
 expect_status 403 PATCH 'users/parent/messages/fake1' "{\"fields\":{\"type\":$(str removal),\"childUid\":$(str child)}}" child
 expect_status 403 PATCH 'users/parent/messages/fake2' "$message_body" child
 expect_status 403 PATCH 'users/parent/messages/role_request_sibling' "{\"fields\":{\"type\":$(str role_request),\"childUid\":$(str sibling)}}" child
-expect_status 200 PATCH 'users/parent/messages/del1' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str child)}}" child
-expect_status 403 PATCH 'users/parent/messages/del2' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str sibling)}}" child
+expect_status 403 PATCH 'users/parent/messages/del1' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str child)}}" child
+expect_status 200 PATCH 'users/parent/messages/delete_request_child' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str child)}}" child
+expect_status 403 PATCH 'users/parent/messages/delete_request_sibling' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str sibling)}}" child
+expect_status 403 PATCH 'users/parent/messages/role_request_child2' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str child)}}" child
 
 expect_status 200 PATCH 'users/child/messages/denied1' "{\"fields\":{\"type\":$(str role_denied)}}" parent
 expect_status 403 PATCH 'users/child/messages/fake3' "$message_body" parent
@@ -270,5 +272,60 @@ seed 'roleChangeRequests/child' "{\"fields\":{\"nickname\":$(str Kid)}}"
 seed 'users/coparent/messages/role_request_child' "$message_body"
 expect_commit 200 parent "{\"writes\":[{\"delete\":$(doc_name users/child/linkedParents/coparent)},{\"delete\":$(doc_name roleChangeRequests/child)},{\"delete\":$(doc_name users/coparent/messages/role_request_child)}]}"
 expect_status 404 GET 'users/coparent/messages/role_request_child' '' coparent
+
+seed 'users/kid9/profile/data' "{\"fields\":{\"nickname\":$(str Kid9)}}"
+seed 'users/kid9/linkedParents/pa' "{\"fields\":{\"nickname\":$(str Pa)}}"
+seed 'users/kid9/linkedParents/pb' "{\"fields\":{\"nickname\":$(str Pb)}}"
+seed 'users/pa/linkedChildren/kid9' "{\"fields\":{\"nickname\":$(str Kid9)}}"
+seed 'users/pb/linkedChildren/kid9' "{\"fields\":{\"nickname\":$(str Kid9)}}"
+
+approved_body() {
+  printf '{"fields":{"type":%s,"childUid":%s,"childNickname":%s%s}}' \
+    "$(str child_deletion_approved)" "$(str "$1")" "$(str Kid9)" "${2:-}"
+}
+
+expect_status 200 PATCH 'users/pa/messages/delete_request_kid9' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str kid9)}}" kid9
+expect_status 200 PATCH 'users/pb/messages/delete_request_kid9' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str kid9)}}" kid9
+
+expect_status 403 PATCH 'users/pb/messages/child_deletion_approved_kid9' "$(approved_body kid9)" pa
+
+seed 'accountDeletionRequests/kid9' "{\"fields\":{\"nickname\":$(str Kid9)}}"
+expect_status 403 PATCH 'users/pb/messages/child_deletion_approved_kid9' "$(approved_body kid9)" attacker
+expect_status 403 PATCH 'users/stranger/messages/child_deletion_approved_kid9' "$(approved_body kid9)" pa
+expect_status 403 PATCH 'users/pb/messages/other' "$(approved_body kid9)" pa
+expect_status 403 PATCH 'users/pb/messages/child_deletion_approved_child' "$(approved_body child)" pa
+expect_status 403 PATCH 'users/pb/messages/child_deletion_approved_kid9' "$(approved_body kid9 ",\"extra\":$(str x)")" pa
+expect_status 403 PATCH 'users/pb/messages/child_deletion_approved_kid9' \
+  "{\"fields\":{\"type\":$(str child_deletion_approved),\"childUid\":$(str kid9),\"childNickname\":{\"integerValue\":\"1\"}}}" pa
+expect_status 403 PATCH 'users/pa/messages/child_deletion_approved_kid9' "$(approved_body kid9)" kid9
+seed 'users/stranger/messages/delete_request_kid9' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str kid9)}}"
+expect_status 403 DELETE 'users/pb/messages/delete_request_kid9' '' attacker
+expect_status 403 DELETE 'users/stranger/messages/delete_request_kid9' '' pa
+expect_status 403 DELETE 'users/stranger/messages/delete_request_kid9' '' kid9
+
+inactive_update() {
+  printf '{"update":{"name":%s,"fields":{"isInactive":{"booleanValue":true}}},"updateMask":{"fieldPaths":["isInactive"]},"currentDocument":{"exists":true}}' "$(doc_name "$1")"
+}
+approval="{\"writes\":[
+{\"update\":{\"name\":$(doc_name users/kid9/profile/data),\"fields\":{\"isInactive\":{\"booleanValue\":true},\"pendingDeletion\":{\"booleanValue\":true}}},\"updateMask\":{\"fieldPaths\":[\"isInactive\",\"pendingDeletion\"]},\"currentDocument\":{\"exists\":true}},
+$(inactive_update users/pa/linkedChildren/kid9),
+$(inactive_update users/pb/linkedChildren/kid9),
+{\"delete\":$(doc_name accountDeletionRequests/kid9)},
+{\"update\":{\"name\":$(doc_name users/kid9/messages/approved1),\"fields\":{\"type\":$(str delete_approved)}}},
+{\"update\":{\"name\":$(doc_name users/pb/messages/child_deletion_approved_kid9),\"fields\":{\"type\":$(str child_deletion_approved),\"childUid\":$(str kid9),\"childNickname\":$(str Kid9)}}},
+{\"delete\":$(doc_name users/pa/messages/delete_request_kid9)},
+{\"delete\":$(doc_name users/pb/messages/delete_request_kid9)}]}"
+expect_commit 200 pa "$approval"
+expect_status 200 GET 'users/pb/messages/child_deletion_approved_kid9' '' pb
+expect_status 404 GET 'users/pb/messages/delete_request_kid9' '' pb
+
+seed 'users/pb/messages/delete_request_kid9' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str kid9)}}"
+expect_status 200 DELETE 'users/pb/messages/delete_request_kid9' '' pa
+
+expect_status 200 DELETE 'users/pa/messages/role_request_kid9' '' kid9
+expect_status 200 DELETE 'users/pa/messages/delete_request_kid9' '' kid9
+expect_status 403 DELETE 'users/pb/messages/child_deletion_approved_kid9' '' kid9
+expect_status 403 DELETE 'users/pb/messages/child_deletion_approved_kid9' '' attacker
+expect_status 200 DELETE 'users/pb/messages/child_deletion_approved_kid9' '' pa
 
 echo "Firestore emulator rule checks passed."

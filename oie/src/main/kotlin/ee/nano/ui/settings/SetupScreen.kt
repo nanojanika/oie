@@ -72,6 +72,7 @@ fun SetupScreen(
     hasLinkedParents: Boolean = false,
     linkedParentsLoaded: Boolean = true,
     hasOwnRemoteData: Boolean = false,
+    accountDeletionInProgress: Boolean = false,
     onComplete: (UserProfile) -> Unit
 ) {
     val isEditMode = existingProfile != null
@@ -333,7 +334,8 @@ fun SetupScreen(
                                     showDeleteAccountDialog = true
                                 }
                             },
-                            enabled = !(isChildWithParents && isPending && !isInactive && hasOwnRemoteData),
+                            enabled = !accountDeletionInProgress &&
+                                !(isChildWithParents && isPending && !isInactive && hasOwnRemoteData),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             ),
@@ -360,7 +362,7 @@ fun SetupScreen(
                             )
                         )
                     },
-                    enabled  = nickname.isNotBlank(),
+                    enabled  = nickname.isNotBlank() && !accountDeletionInProgress,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(

@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -160,6 +161,7 @@ fun AppShell(
             val hasLinkedParents by syncVm.hasLinkedParents.collectAsState()
             val linkedParentsLoaded by syncVm.linkedParentsLoaded.collectAsState()
             val hasOwnRemoteData by syncVm.hasOwnRemoteData.collectAsState()
+            val accountDeletionInProgress by syncVm.accountDeletionInProgress.collectAsState()
 
             SetupScreen(
                 existingProfile = if (setupComplete) currentProfile else null,
@@ -167,10 +169,11 @@ fun AppShell(
                 roleChangePending = roleChangePending,
                 onRequestRoleChange = { syncVm.requestRoleChange() },
                 onDeleteAccount = {
-                    if (syncVm.deleteAccount()) {
-                        showEditProfile = false
+                    undoScope.launch {
+                        if (syncVm.deleteAccount()) showEditProfile = false
                     }
                 },
+                accountDeletionInProgress = accountDeletionInProgress,
                 onRequestAccountDeletion = { syncVm.requestAccountDeletion() },
                 hasLinkedParents = hasLinkedParents,
                 linkedParentsLoaded = linkedParentsLoaded,

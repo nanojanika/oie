@@ -95,6 +95,8 @@ internal class FakeDiaryDao : DiaryDao {
     override suspend fun deleteMedicationTakenLogsForTarget(targetUid: String) {}
     override suspend fun deleteMedicationEntriesForTarget(targetUid: String) {}
     override suspend fun deleteCustomMedicationRecordsForTarget(targetUid: String) {}
+    override suspend fun retargetSharedCustomMedicationRecords(targetUid: String) {}
+    override suspend fun deleteUnsharedCustomMedicationRecords(targetUid: String) {}
     override suspend fun deleteDiaryEntriesForTarget(targetUid: String) {}
     override suspend fun deleteQuickMarksForTarget(targetUid: String) {}
     override suspend fun deleteSymptomMarksForTarget(targetUid: String) {}

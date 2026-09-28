@@ -279,12 +279,9 @@ class SyncService(
     fun requestAccountDeletion() = relationManager.requestAccountDeletion(dbOrThrow(), currentUid.value ?: "")
     fun approveAccountDeletion(childUid: String) {
         val nickname = linkedChildren.value.find { it.uid == childUid }?.nickname
-        scope.launch {
-            val parents = dbOrThrow().collection("users").document(childUid).collection("linkedParents").get().await().documents.map { it.id }
-            relationManager.approveAccountDeletion(dbOrThrow(), currentUid.value ?: "", childUid, nickname, parents)
-        }
+        relationManager.approveAccountDeletion(dbOrThrow(), currentUid.value ?: "", childUid, nickname)
     }
-    fun denyAccountDeletion(childUid: String) = relationManager.denyAccountDeletion(dbOrThrow(), childUid)
+    fun denyAccountDeletion(childUid: String) = relationManager.denyAccountDeletion(dbOrThrow(), currentUid.value ?: "", childUid)
     fun deleteMessage(messageId: String) = relationManager.deleteMessage(dbOrThrow(), currentUid.value ?: "", messageId)
 
     suspend fun deleteAccount(): Boolean {
@@ -302,6 +299,13 @@ class SyncService(
                 }
             }
             userDoc.collection("messages").serverDocs().forEach { data.add(it.reference) }
+            val parentLinks = userDoc.collection("linkedParents").serverDocs()
+            parentLinks.forEach { parent ->
+                RelationSyncManager.WITHDRAWN_ON_ACCOUNT_DELETION.forEach { type ->
+                    data.add(db.collection("users").document(parent.id).collection("messages")
+                        .document(RelationSyncManager.childMessageId(type, uid)))
+                }
+            }
             data.add(db.collection("roleChangeRequests").document(uid))
             data.add(db.collection("accountDeletionRequests").document(uid))
 
@@ -309,7 +313,7 @@ class SyncService(
             userDoc.collection("linkedChildren").serverDocs().forEach {
                 links.add(it.reference); links.add(db.collection("users").document(it.id).collection("linkedParents").document(uid))
             }
-            userDoc.collection("linkedParents").serverDocs().forEach {
+            parentLinks.forEach {
                 links.add(it.reference); links.add(db.collection("users").document(it.id).collection("linkedChildren").document(uid))
             }
             profileStore.get().pairingCode?.let { code ->
@@ -350,6 +354,7 @@ class SyncService(
             }
             diaryManager.onDependentRemoved(depId)
             medicationManager.onDependentRemoved(depId)
+            profileStore.clearPerson(depId)
         }
 
     private suspend fun cancelDependentReminders(depId: String) {

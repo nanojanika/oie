@@ -263,40 +263,61 @@ class RelationSyncManager(
         db.collection("users").document(parentUid).collection("messages").document(roleRequestMessageId(childUid))
 
     fun requestAccountDeletion(db: FirebaseFirestore, uid: String) {
+        if (uid.isBlank()) { Log.w(TAG, "Account deletion request skipped: not signed in"); return }
         val profile = profileStore.get()
         scope.launch {
+            val parentUids: List<String>
             try {
-                val batch = db.batch()
-                val profileRef = db.collection("users").document(uid)
-                    .collection("profile").document("data")
-                batch.update(profileRef, "pendingDeletion", true)
+                parentUids = db.collection("users").document(uid)
+                    .collection("linkedParents").get().await().documents.map { it.id }
                 val reqRef = db.collection("accountDeletionRequests").document(uid)
-                batch.set(reqRef, mapOf(
-                    "nickname" to profile.nickname,
-                    "avatar" to profile.avatar,
-                    "timestamp" to FieldValue.serverTimestamp()
-                ))
-                val parentsSnap = db.collection("users").document(uid)
-                    .collection("linkedParents").get().await()
-                parentsSnap.documents.forEach { parentDoc ->
-                    val pMsgRef = db.collection("users").document(parentDoc.id).collection("messages").document()
-                    batch.set(pMsgRef, mapOf(
-                        "type" to "delete_request",
-                        "childUid" to uid,
-                        "childNickname" to profile.nickname,
+                val batch = db.batch()
+                batch.update(db.collection("users").document(uid).collection("profile").document("data"), "pendingDeletion", true)
+                if (!reqRef.get(Source.SERVER).await().exists()) {
+                    batch.set(reqRef, mapOf(
+                        "nickname" to profile.nickname,
+                        "avatar" to profile.avatar,
                         "timestamp" to FieldValue.serverTimestamp()
                     ))
                 }
                 batch.commit().await()
             } catch (e: Exception) {
                 Log.w(TAG, "Account deletion request failed: ${e.message}")
+                return@launch
+            }
+            parentUids.forEach { parentUid ->
+                try {
+                    val ref = accountMessageRef(db, parentUid, DELETE_REQUEST, uid)
+                    ref.delete().await()
+                    ref.set(mapOf(
+                        "type" to DELETE_REQUEST,
+                        "childUid" to uid,
+                        "childNickname" to profile.nickname,
+                        "timestamp" to FieldValue.serverTimestamp()
+                    )).await()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Account deletion request message failed: ${e.message}")
+                }
             }
         }
     }
 
-    fun approveAccountDeletion(db: FirebaseFirestore, parentUid: String, childUid: String, childNickname: String?, parentUids: List<String>) {
+    fun approveAccountDeletion(db: FirebaseFirestore, parentUid: String, childUid: String, childNickname: String?) {
+        if (parentUid.isBlank() || childUid.isBlank()) { Log.w(TAG, "Approve account deletion skipped: no user"); return }
         scope.launch {
             try {
+                val requestRef = db.collection("accountDeletionRequests").document(childUid)
+                if (!requestRef.get(Source.SERVER).await().exists()) {
+                    Log.w(TAG, "Approve account deletion skipped: request already decided")
+                    return@launch
+                }
+                val parentUids = db.collection("users").document(childUid)
+                    .collection("linkedParents").get().await().documents.map { it.id }
+                val coParents = parentUids.filter { it != parentUid }
+                coParents.forEach { pUid ->
+                    try { accountMessageRef(db, pUid, CHILD_DELETION_APPROVED, childUid).delete().await() }
+                    catch (e: Exception) { Log.w(TAG, "Clearing an old approval message failed: ${e.message}") }
+                }
                 val batch = db.batch()
                 val childProfileRef = db.collection("users").document(childUid)
                     .collection("profile").document("data")
@@ -309,18 +330,18 @@ class RelationSyncManager(
                         .collection("linkedChildren").document(childUid)
                     batch.update(linkRef, "isInactive", true)
                 }
-                batch.delete(db.collection("accountDeletionRequests").document(childUid))
+                batch.delete(requestRef)
                 val msgRef = db.collection("users").document(childUid).collection("messages").document()
                 batch.set(msgRef, mapOf("type" to "delete_approved", "timestamp" to FieldValue.serverTimestamp()))
-                parentUids.filter { it != parentUid }.forEach { pUid ->
-                    val pMsgRef = db.collection("users").document(pUid).collection("messages").document()
-                    batch.set(pMsgRef, mapOf(
-                        "type" to "child_deletion_approved",
+                coParents.forEach { pUid ->
+                    batch.set(accountMessageRef(db, pUid, CHILD_DELETION_APPROVED, childUid), mapOf(
+                        "type" to CHILD_DELETION_APPROVED,
                         "childUid" to childUid,
                         "childNickname" to (childNickname ?: "Laps"),
                         "timestamp" to FieldValue.serverTimestamp()
                     ))
                 }
+                (parentUids + parentUid).distinct().forEach { batch.delete(accountMessageRef(db, it, DELETE_REQUEST, childUid)) }
                 batch.commit().await()
             } catch (e: Exception) {
                 Log.w(TAG, "Approve account deletion failed: ${e.message}")
@@ -328,20 +349,37 @@ class RelationSyncManager(
         }
     }
 
-    fun denyAccountDeletion(db: FirebaseFirestore, childUid: String) {
+    fun denyAccountDeletion(db: FirebaseFirestore, parentUid: String, childUid: String) {
+        if (childUid.isBlank()) { Log.w(TAG, "Deny account deletion skipped: no user"); return }
         scope.launch {
             try {
+                val requestRef = db.collection("accountDeletionRequests").document(childUid)
+                if (!requestRef.get(Source.SERVER).await().exists()) {
+                    Log.w(TAG, "Deny account deletion skipped: request already decided")
+                    return@launch
+                }
+                val parentUids = try {
+                    db.collection("users").document(childUid).collection("linkedParents").get().await().documents.map { it.id }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Deny account deletion: co-parents not read: ${e.message}")
+                    emptyList()
+                }
                 val batch = db.batch()
                 val childProfileRef = db.collection("users").document(childUid)
                     .collection("profile").document("data")
                 batch.update(childProfileRef, "pendingDeletion", false)
-                batch.delete(db.collection("accountDeletionRequests").document(childUid))
+                batch.delete(requestRef)
+                (parentUids + parentUid).filter { it.isNotBlank() }.distinct()
+                    .forEach { batch.delete(accountMessageRef(db, it, DELETE_REQUEST, childUid)) }
                 batch.commit().await()
             } catch (e: Exception) {
                 Log.w(TAG, "Deny account deletion failed: ${e.message}")
             }
         }
     }
+
+    private fun accountMessageRef(db: FirebaseFirestore, inboxUid: String, type: String, childUid: String) =
+        db.collection("users").document(inboxUid).collection("messages").document(childMessageId(type, childUid))
 
     fun deleteMessage(db: FirebaseFirestore, uid: String, messageId: String) {
         scope.launch {
@@ -357,6 +395,13 @@ class RelationSyncManager(
     companion object {
         private const val TAG = "RelationSyncManager"
 
-        fun roleRequestMessageId(childUid: String) = "role_request_$childUid"
+        fun roleRequestMessageId(childUid: String) = childMessageId("role_request", childUid)
+
+        const val DELETE_REQUEST = "delete_request"
+        const val CHILD_DELETION_APPROVED = "child_deletion_approved"
+
+        val WITHDRAWN_ON_ACCOUNT_DELETION = listOf("role_request", DELETE_REQUEST)
+
+        fun childMessageId(type: String, childUid: String) = "${type}_$childUid"
     }
 }
