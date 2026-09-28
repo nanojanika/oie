@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -191,11 +192,7 @@ internal fun CorrelationResultCard(
                             UnavailableLocationsNote(unavailableStations, excludedRecordCount, lang)
                         }
 
-                        Text(
-                            text = AppStrings.get("analysis.overlaps_location_info", lang),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        OverlapsLocationInfo(lang)
 
                         if (!result.isOieDataAvailable) {
                             MissingOieDataInfo(lang)
@@ -327,6 +324,16 @@ internal fun CorrelationEmptyContent(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        item(key = "overlaps-location-info") {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                OverlapsLocationInfo(
+                    lang = LocalAppLanguage.current,
+                    modifier = Modifier
+                        .widthIn(max = 600.dp)
+                        .fillMaxWidth()
+                )
+            }
+        }
         item(key = "medication-comparison") {
             MedicationComparisonSection(
                 timelineState = timelineState,
@@ -403,8 +410,96 @@ private fun RecordedPatternsTimelineSection(
     }
 }
 
+internal sealed interface DominantTriggerSummary {
+    data class None(val text: String) : DominantTriggerSummary
+
+    data class Triggers(val names: List<String>, val dayCount: String) : DominantTriggerSummary
+
+    data class SeveralFactors(val caption: String, val names: List<String>) : DominantTriggerSummary
+}
+
+internal fun dominantTriggerSummary(result: CorrelationResult, lang: AppLanguage): DominantTriggerSummary {
+    val triggers = result.dominantTriggers
+    if (triggers.isEmpty() || result.dominantCount <= 0) {
+        return DominantTriggerSummary.None(AppStrings.get("analysis.none", lang))
+    }
+    val days = "(" + AppStrings.get("analysis.day_count", lang)
+        .replace("{count}", result.dominantCount.toString()) + ")"
+    val names = triggers.map { it.displayName(lang) }
+    return if (result.dominantCount == 1 && triggers.size > 3) {
+        DominantTriggerSummary.SeveralFactors("${AppStrings.get("analysis.several_factors", lang)} $days", names)
+    } else {
+        DominantTriggerSummary.Triggers(names, days)
+    }
+}
+
+internal const val DOMINANT_TRIGGER_CHIPS_TAG = "dominant-trigger-chips"
+internal const val DOMINANT_TRIGGER_CHIP_TAG = "dominant-trigger-chip"
+internal const val DOMINANT_TRIGGER_CHIP_TEXT_TAG = "dominant-trigger-chip-text"
+internal const val OVERLAPS_LOCATION_INFO_TAG = "overlaps-location-info"
+
 @Composable
-private fun DominantTriggerHeader(result: CorrelationResult) {
+internal fun OverlapsLocationInfo(lang: AppLanguage, modifier: Modifier = Modifier) {
+    Text(
+        text = AppStrings.get("analysis.overlaps_location_info", lang),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.testTag(OVERLAPS_LOCATION_INFO_TAG)
+    )
+}
+
+@Composable
+private fun DominantTriggerChips(caption: String?, names: List<String>, dayCount: String?) {
+    FlowRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(DOMINANT_TRIGGER_CHIPS_TAG)
+            .semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        if (caption != null) {
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        names.forEach { name ->
+            Surface(
+                modifier = Modifier.testTag(DOMINANT_TRIGGER_CHIP_TAG),
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            ) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .testTag(DOMINANT_TRIGGER_CHIP_TEXT_TAG)
+                )
+            }
+        }
+        if (dayCount != null) {
+            Text(
+                text = dayCount,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+@Composable
+internal fun DominantTriggerHeader(result: CorrelationResult) {
     val lang = LocalAppLanguage.current
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -416,29 +511,19 @@ private fun DominantTriggerHeader(result: CorrelationResult) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(4.dp))
-        val triggers = result.dominantTriggers
-        val triggerText = when {
-            triggers.isEmpty() -> AppStrings.get("analysis.none", lang)
-            result.dominantCount == 1 && triggers.size > 3 -> {
-                val several = AppStrings.get("analysis.several_factors", lang)
-                val days = AppStrings.get("analysis.day_count", lang).replace("{count}", "1")
-                "$several ($days)"
-            }
-            else -> {
-                val names = triggers.joinToString(", ") { it.displayName(lang) }
-                val days = AppStrings.get("analysis.day_count", lang).replace("{count}", result.dominantCount.toString())
-                "$names ($days)"
-            }
+        when (val summary = dominantTriggerSummary(result, lang)) {
+            is DominantTriggerSummary.None -> Text(
+                text = summary.text,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center
+            )
+            is DominantTriggerSummary.Triggers ->
+                DominantTriggerChips(caption = null, names = summary.names, dayCount = summary.dayCount)
+            is DominantTriggerSummary.SeveralFactors ->
+                DominantTriggerChips(caption = summary.caption, names = summary.names, dayCount = null)
         }
-        Text(
-            text = triggerText,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
 
         Spacer(Modifier.height(8.dp))
 
