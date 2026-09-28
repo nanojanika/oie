@@ -75,6 +75,28 @@ seed() {
   expect_status 200 PATCH "$1" "$2" admin
 }
 
+expect_commit() {
+  expected="$1"
+  uid="$2"
+  rc=0
+  actual="$(curl -sS -o "$tmp_file" -w '%{http_code}' -X POST \
+    -H "Authorization: Bearer $(token_for "$uid")" -H 'Content-Type: application/json' \
+    --data "$3" "http://$host/v1/projects/$project/databases/(default)/documents:commit")" || rc=$?
+  if [ "$actual" = "000" ] || [ "$rc" -ne 0 ]; then
+    echo "Request failed: commit as '$uid' (curl exit $rc, HTTP $actual)" >&2
+    exit 1
+  fi
+  if [ "$actual" != "$expected" ]; then
+    echo "Expected commit as '$uid' to return $expected, got $actual" >&2
+    cat "$tmp_file" >&2
+    exit 1
+  fi
+}
+
+doc_name() {
+  printf '"projects/%s/databases/(default)/documents/%s"' "$project" "$1"
+}
+
 str() {
   printf '{"stringValue":"%s"}' "$1"
 }
@@ -206,10 +228,47 @@ expect_status 403 PATCH 'roleChangeRequests/teen' "$request_body" teen
 expect_status 403 PATCH 'roleChangeRequests/teen' "$request_body" attacker
 expect_status 403 DELETE 'roleChangeRequests/teen' '' attacker
 expect_status 200 DELETE 'roleChangeRequests/teen' '' teen
+expect_status 404 GET 'roleChangeRequests/teen' '' teen
+expect_status 200 PATCH 'roleChangeRequests/teen' "$request_body" teen
+expect_status 200 GET 'roleChangeRequests/teen' '' teen
+expect_status 403 GET 'roleChangeRequests/teen' '' attacker
 
 expect_status 200 GET 'roleChangeRequests/child' '' parent
 expect_status 403 PATCH 'roleChangeRequests/child' "$request_body" parent
 expect_status 403 GET 'roleChangeRequests/child' '' attacker
 expect_status 200 DELETE 'roleChangeRequests/child' '' parent
+
+message_body="{\"fields\":{\"type\":$(str role_request),\"childUid\":$(str child)}}"
+seed 'users/child/linkedParents/coparent' "$(link_body)"
+expect_status 404 GET 'users/parent/messages/role_request_child' '' parent
+expect_status 200 DELETE 'users/parent/messages/role_request_child' '' child
+expect_status 200 PATCH 'users/parent/messages/role_request_child' "$message_body" child
+seed 'users/coparent/messages/role_request_child' "$message_body"
+seed 'users/coparent/messages/other' "$message_body"
+seed 'users/stranger/messages/role_request_child' "$message_body"
+expect_status 403 DELETE 'users/coparent/messages/role_request_child' '' attacker
+expect_status 403 DELETE 'users/parent/messages/role_request_attacker' '' child
+expect_status 403 DELETE 'users/coparent/messages/other' '' parent
+expect_status 403 DELETE 'users/stranger/messages/role_request_child' '' parent
+expect_status 403 DELETE 'users/stranger/messages/role_request_child' '' child
+expect_status 200 DELETE 'users/coparent/messages/role_request_child' '' parent
+expect_status 200 DELETE 'users/parent/messages/role_request_child' '' child
+expect_status 200 PATCH 'users/parent/messages/role_request_child' "$message_body" child
+expect_status 403 PATCH 'users/parent/messages/role_request_child' "$message_body" child
+
+expect_status 403 PATCH 'users/parent/messages/fake1' "{\"fields\":{\"type\":$(str removal),\"childUid\":$(str child)}}" child
+expect_status 403 PATCH 'users/parent/messages/fake2' "$message_body" child
+expect_status 403 PATCH 'users/parent/messages/role_request_sibling' "{\"fields\":{\"type\":$(str role_request),\"childUid\":$(str sibling)}}" child
+expect_status 200 PATCH 'users/parent/messages/del1' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str child)}}" child
+expect_status 403 PATCH 'users/parent/messages/del2' "{\"fields\":{\"type\":$(str delete_request),\"childUid\":$(str sibling)}}" child
+
+expect_status 200 PATCH 'users/child/messages/denied1' "{\"fields\":{\"type\":$(str role_denied)}}" parent
+expect_status 403 PATCH 'users/child/messages/fake3' "$message_body" parent
+expect_status 403 PATCH 'users/child/messages/denied2' "{\"fields\":{\"type\":$(str role_denied)}}" attacker
+
+seed 'roleChangeRequests/child' "{\"fields\":{\"nickname\":$(str Kid)}}"
+seed 'users/coparent/messages/role_request_child' "$message_body"
+expect_commit 200 parent "{\"writes\":[{\"delete\":$(doc_name users/child/linkedParents/coparent)},{\"delete\":$(doc_name roleChangeRequests/child)},{\"delete\":$(doc_name users/coparent/messages/role_request_child)}]}"
+expect_status 404 GET 'users/coparent/messages/role_request_child' '' coparent
 
 echo "Firestore emulator rule checks passed."

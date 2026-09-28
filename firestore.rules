@@ -86,8 +86,19 @@ service cloud.firestore {
 
     match /users/{uid}/messages/{messageId} {
       allow read, delete: if isSignedIn() && isOwner(uid);
-      allow create: if isSignedIn() && isLinkedParent(uid);
-      allow create: if isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)/linkedParents/$(uid));
+      allow create: if isSignedIn() && isLinkedParent(uid)
+        && request.resource.data.type in ['removal', 'delete_approved', 'role_denied'];
+      allow create: if isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)/linkedParents/$(uid))
+        && request.resource.data.childUid == request.auth.uid
+        && (request.resource.data.type == 'delete_request'
+          || (request.resource.data.type == 'role_request' && messageId == 'role_request_' + request.auth.uid));
+      allow delete: if isSignedIn() && messageId.matches('role_request_.+')
+        && roleRequestWithdrawable(uid, messageId.replace('^role_request_', ''));
+    }
+
+    function roleRequestWithdrawable(inboxUid, childUid) {
+      return exists(/databases/$(database)/documents/users/$(childUid)/linkedParents/$(inboxUid))
+        && (request.auth.uid == childUid || isLinkedParent(childUid));
     }
 
     match /marks/{uid}/{document=**} {

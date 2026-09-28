@@ -31,6 +31,9 @@ class ProfileSyncManager(
     private val _hasLinkedParents = MutableStateFlow(false)
     val hasLinkedParents: StateFlow<Boolean> = _hasLinkedParents
 
+    private val _linkedParentsLoaded = MutableStateFlow(false)
+    val linkedParentsLoaded: StateFlow<Boolean> = _linkedParentsLoaded
+
     private val _dependents = MutableStateFlow<List<DependentPerson>>(emptyList())
     val dependents: StateFlow<List<DependentPerson>> = _dependents
 
@@ -51,6 +54,7 @@ class ProfileSyncManager(
         _linkedChildrenLoaded.value = false
         _linkedParentsList.value = emptyList()
         _hasLinkedParents.value = false
+        _linkedParentsLoaded.value = false
         _dependents.value = emptyList()
         _dependentsLoaded.value = false
     }
@@ -186,6 +190,7 @@ class ProfileSyncManager(
                 if (snap == null) return@addSnapshotListener
                 val hasParents = snap.documents.isNotEmpty()
                 _hasLinkedParents.value = hasParents
+                _linkedParentsLoaded.value = true
                 _linkedParentsList.value = snap.documents.map { doc ->
                     LinkedParent(
                         uid = doc.id,

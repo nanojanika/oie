@@ -143,6 +143,26 @@ class FirestoreListenerManagerTest {
     }
 
     @Test
+    fun `the own role change request listener registers once, apart from a parent's child listeners, until reset`() {
+        val fake = FakeFirestore()
+
+        repeat(2) { manager.listenToOwnRoleChangeRequest(fake.db, "u1") { _, _ -> } }
+        manager.listenToRoleChangeRequest(fake.db, "child1") { _, _ -> }
+        assertEquals(listOf("roleChangeRequests/u1", "roleChangeRequests/child1"), fake.activeListenerPaths)
+
+        manager.removeRoleChangeRequestListener("u1")
+        assertEquals(listOf("roleChangeRequests/u1", "roleChangeRequests/child1"), fake.activeListenerPaths)
+        manager.removeOwnRoleChangeRequestListener("u1")
+        assertEquals(listOf("roleChangeRequests/child1"), fake.activeListenerPaths)
+
+        manager.listenToOwnRoleChangeRequest(fake.db, "u1") { _, _ -> }
+        manager.resetAll()
+        assertTrue(fake.activeListenerPaths.isEmpty())
+        manager.listenToOwnRoleChangeRequest(fake.db, "u1") { _, _ -> }
+        assertEquals(listOf("roleChangeRequests/u1"), fake.activeListenerPaths)
+    }
+
+    @Test
     fun `a registration racing an in-flight one for the same child does not add a second listener`() {
         assertRacingRegistrationAddsOneListener("roleChangeRequests") { manager.listenToRoleChangeRequest(db, "child1") { _, _ -> } }
         assertRacingRegistrationAddsOneListener("accountDeletionRequests") { manager.listenToAccountDeletionRequest(db, "child1") { _, _ -> } }

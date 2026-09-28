@@ -13,6 +13,7 @@ internal class FirestoreListenerManager {
     private val ownRemoteListeners = mutableMapOf<String, ListenerRegistration>()
     private val accountDeletionListeners = mutableMapOf<String, ListenerRegistration>()
     private val roleChangeRequestListeners = mutableMapOf<String, ListenerRegistration>()
+    private val ownRoleChangeRequestListeners = mutableMapOf<String, ListenerRegistration>()
     
     private var messagesListener: ListenerRegistration? = null
     private var pairingCodeListener: ListenerRegistration? = null
@@ -84,6 +85,20 @@ internal class FirestoreListenerManager {
         synchronized(lock) { roleChangeRequestListeners.remove(childUid)?.remove() }
     }
 
+    fun listenToOwnRoleChangeRequest(
+        db: FirebaseFirestore,
+        ownUid: String,
+        listener: (DocumentSnapshot?, FirebaseFirestoreException?) -> Unit
+    ) {
+        listenToDocumentOnce(ownRoleChangeRequestListeners, ownUid) {
+            db.collection("roleChangeRequests").document(ownUid).addSnapshotListener(listener)
+        }
+    }
+
+    fun removeOwnRoleChangeRequestListener(ownUid: String) {
+        synchronized(lock) { ownRoleChangeRequestListeners.remove(ownUid)?.remove() }
+    }
+
     private fun listenToDocumentOnce(
         listeners: MutableMap<String, ListenerRegistration>,
         key: String,
@@ -145,6 +160,7 @@ internal class FirestoreListenerManager {
             ownRemoteListeners.values.forEach { it.remove() }; ownRemoteListeners.clear()
             accountDeletionListeners.values.forEach { it.remove() }; accountDeletionListeners.clear()
             roleChangeRequestListeners.values.forEach { it.remove() }; roleChangeRequestListeners.clear()
+            ownRoleChangeRequestListeners.values.forEach { it.remove() }; ownRoleChangeRequestListeners.clear()
         }
         messagesListener?.remove()
         messagesListener = null

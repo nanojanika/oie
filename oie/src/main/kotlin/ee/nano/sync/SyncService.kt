@@ -58,6 +58,7 @@ class SyncService(
     val childrenMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = medicationManager.childrenMedicationTakenLogs
     val childrenEvidenceErrors: StateFlow<Map<String, Map<String, String>>> = diaryManager.childrenEvidenceErrors
     val hasLinkedParents: StateFlow<Boolean> = profileManager.hasLinkedParents
+    val linkedParentsLoaded: StateFlow<Boolean> get() = profileManager.linkedParentsLoaded
     val linkedParentsList: StateFlow<List<LinkedParent>> = profileManager.linkedParentsList
     val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = diaryManager.remoteOwnSymptomMarks
     val remoteOwnMedicationEntries: StateFlow<List<MedicationEntry>> = medicationManager.remoteOwnMedicationEntries
@@ -139,7 +140,8 @@ class SyncService(
         listenToDependents(uid)
         listenToLinkedParents(uid)
         listenToMessages(uid)
-        profileManager.listenToOwnProfile(dbOrThrow(), uid) { relationManager.setRoleChangePending(it) }
+        listenToOwnRoleChangeRequest(uid)
+        profileManager.listenToOwnProfile(dbOrThrow(), uid) { }
         profileManager.uploadProfile(dbOrThrow(), uid)
     }
 
@@ -270,7 +272,10 @@ class SyncService(
 
     fun requestRoleChange() = relationManager.requestRoleChange(dbOrThrow(), currentUid.value ?: "")
     fun approveRoleChange(childUid: String) = relationManager.approveRoleChange(dbOrThrow(), currentUid.value ?: "", childUid)
-    fun denyRoleChange(childUid: String) = relationManager.denyRoleChange(dbOrThrow(), childUid)
+    fun denyRoleChange(childUid: String) {
+        val parentUid = currentUid.value ?: return
+        relationManager.denyRoleChange(dbOrThrow(), parentUid, childUid)
+    }
     fun requestAccountDeletion() = relationManager.requestAccountDeletion(dbOrThrow(), currentUid.value ?: "")
     fun approveAccountDeletion(childUid: String) {
         val nickname = linkedChildren.value.find { it.uid == childUid }?.nickname
@@ -374,7 +379,10 @@ class SyncService(
 
     private fun listenToLinkedParents(ownUid: String) = profileManager.listenToLinkedParents(dbOrThrow(), ownUid,
         onHasParents = { listenToOwnRemoteData(it) },
-        onNoParents = { removeOwnRemoteDataListeners(); clearOwnRemoteDataFlows() }
+        onNoParents = {
+            removeOwnRemoteDataListeners(); clearOwnRemoteDataFlows()
+            relationManager.withdrawOrphanedRoleChangeRequest(dbOrThrow(), ownUid)
+        }
     )
 
     private fun listenToChildMarks(childUid: String) {
@@ -440,42 +448,63 @@ class SyncService(
             val idx = current.indexOfFirst { it.uid == childUid }
             if (doc.exists()) {
                 val req = AccountDeletionRequest(doc.id, doc.getString("nickname") ?: "Laps", doc.getString("avatar") ?: "🦊", doc.getSafeTimestamp("timestamp"))
-                if (idx >= 0) current[idx] = req else { current.add(req); showSystemNotification("delete_request", req.nickname) }
+                if (idx >= 0) current[idx] = req else { current.add(req); showSystemNotification("delete_request", req.nickname, childUid) }
             } else if (idx >= 0) current.removeAt(idx)
             relationManager.setAccountDeletionRequests(current)
+        }
+    }
+
+    private fun listenToOwnRoleChangeRequest(uid: String) {
+        listenerManager.listenToOwnRoleChangeRequest(dbOrThrow(), uid) { doc, err ->
+            if (err != null) {
+                Log.w(TAG, "own roleChangeRequests/$uid: $err")
+                listenerManager.removeOwnRoleChangeRequestListener(uid)
+                return@listenToOwnRoleChangeRequest
+            }
+            if (doc == null) return@listenToOwnRoleChangeRequest
+            if (!doc.exists() && doc.metadata.isFromCache) return@listenToOwnRoleChangeRequest
+            relationManager.onOwnRoleChangeRequest(doc.exists())
+            if (doc.exists() && !profileManager.hasLinkedParents.value) relationManager.withdrawOrphanedRoleChangeRequest(dbOrThrow(), uid)
         }
     }
 
     private fun listenToMessages(uid: String) {
         val reg = dbOrThrow().collection("users").document(uid).collection("messages").addSnapshotListener { snap, err ->
             if (err != null || snap == null) return@addSnapshotListener
-            val messages = snap.documents.map { SystemMessage(it.id, it.getString("type") ?: "unknown", it.data?.filterKeys { k -> k != "type" } ?: emptyMap()) }
-            val oldIds = systemMessages.value.map { it.id }.toSet()
-            newMessageNotifications(messages, oldIds).forEach { (msg, name) -> showSystemNotification(msg.type, name); deleteMessage(msg.id) }
+            val messages = snap.documents.map { doc ->
+                SystemMessage(
+                    doc.id,
+                    doc.getString("type") ?: "unknown",
+                    doc.data?.filterKeys { k -> k != "type" } ?: emptyMap(),
+                    (doc.get("timestamp") as? com.google.firebase.Timestamp)?.toDate()?.time
+                )
+            }
+            val shown = profileStore.getShownMessageIds(uid)
+            val handled = newMessageNotifications(messages, shown)
+                .filter { (msg, name) -> showSystemNotification(msg.type, name, msg.notificationTag) }
+                .map { it.first.shownKey }
+            profileStore.setShownMessageIds(
+                uid,
+                nextShownMessageIds(shown, handled, messages.map { it.shownKey }, complete = !snap.metadata.isFromCache)
+            )
+            expiredNotificationMessageIds(messages, System.currentTimeMillis()).forEach { deleteMessage(it) }
             relationManager.setSystemMessages(messages)
         }
         listenerManager.setMessagesListener(reg)
     }
 
-    private fun showSystemNotification(type: String, name: String = "") {
-        if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+    private fun showSystemNotification(type: String, name: String = "", childUid: String? = null): Boolean {
+        val kind = systemNotificationKind(type) ?: return true
+        if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
         val lang = profileStore.getLanguage()
-        val (titleKey, bodyKey) = when(type) {
-            "role_request" -> "notif.role_request_title" to "notif.role_request_body"
-            "delete_request" -> "notif.delete_request_title" to "notif.delete_request_body"
-            "delete_approved" -> "notif.delete_approved_title" to "notif.delete_approved_body"
-            "child_deletion_approved" -> "notif.child_deletion_title" to "notif.child_deletion_body"
-            "removal" -> "notif.removal_title" to "notif.removal_body"
-            else -> return
-        }
-        val title = AppStrings.get(titleKey, lang)
-        val body = AppStrings.get(bodyKey, lang).replace("{name}", name)
+        val title = AppStrings.get(kind.titleKey, lang)
+        val body = AppStrings.get(kind.bodyKey, lang).replace("{name}", name)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = ee.nano.notification.NotificationChannels.SYSTEM_CHANNEL_ID
         ee.nano.notification.NotificationChannels.ensureSystem(context, lang, renameExisting = false)
         val builder = NotificationCompat.Builder(context, channelId).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(body).setPriority(NotificationCompat.PRIORITY_DEFAULT).setAutoCancel(true)
-        val id = when(type) { "role_request" -> 1001; "delete_request" -> 1002; "delete_approved" -> 1003; "child_deletion_approved" -> 1004; "removal" -> 1005; else -> type.hashCode() }
-        manager.notify(id, builder.build())
+        manager.notify(childUid, kind.id, builder.build())
+        return true
     }
 
     private suspend fun resolveDependentTarget(uid: String, currentUid: String): Boolean {
@@ -520,8 +549,38 @@ internal fun upsertRoleChangeRequest(current: List<RoleChangeRequest>, childUid:
     return if (idx < 0) current + request else current.toMutableList().also { it[idx] = request }
 }
 
-internal fun newMessageNotifications(messages: List<SystemMessage>, seenIds: Set<String>): List<Pair<SystemMessage, String>> =
-    messages.filter { it.id !in seenIds }.map { msg ->
+internal val DIALOG_MESSAGE_TYPES = setOf("removal", "delete_approved", "role_denied")
+
+internal const val NOTIFICATION_MESSAGE_RETENTION_MILLIS = 14L * 24 * 60 * 60 * 1000
+
+internal data class SystemNotificationKind(val id: Int, val titleKey: String, val bodyKey: String)
+
+internal fun systemNotificationKind(type: String): SystemNotificationKind? = when (type) {
+    "role_request" -> SystemNotificationKind(1001, "notif.role_request_title", "notif.role_request_body")
+    "delete_request" -> SystemNotificationKind(1002, "notif.delete_request_title", "notif.delete_request_body")
+    "delete_approved" -> SystemNotificationKind(1003, "notif.delete_approved_title", "notif.delete_approved_body")
+    "child_deletion_approved" -> SystemNotificationKind(1004, "notif.child_deletion_title", "notif.child_deletion_body")
+    "removal" -> SystemNotificationKind(1005, "notif.removal_title", "notif.removal_body")
+    "role_denied" -> SystemNotificationKind(1006, "notif.role_denied_title", "notif.role_denied_body")
+    else -> null
+}
+
+internal val SystemMessage.notificationTag: String? get() = payload["childUid"] as? String
+
+internal val SystemMessage.shownKey: String get() = "$id@${timestamp ?: 0L}"
+
+internal fun nextShownMessageIds(previous: Set<String>, shown: List<String>, presentKeys: List<String>, complete: Boolean): Set<String> {
+    val all = previous + shown
+    return if (complete) all.intersect(presentKeys.toSet()) else all
+}
+
+internal fun expiredNotificationMessageIds(messages: List<SystemMessage>, nowMillis: Long): List<String> =
+    messages.filter { msg ->
+        msg.type !in DIALOG_MESSAGE_TYPES && msg.timestamp != null && nowMillis - msg.timestamp > NOTIFICATION_MESSAGE_RETENTION_MILLIS
+    }.map { it.id }
+
+internal fun newMessageNotifications(messages: List<SystemMessage>, seenKeys: Set<String>): List<Pair<SystemMessage, String>> =
+    messages.filter { it.shownKey !in seenKeys }.map { msg ->
         msg to when (msg.type) {
             "delete_request", "child_deletion_approved", "role_request" -> msg.payload["childNickname"] as? String ?: ""
             else -> ""

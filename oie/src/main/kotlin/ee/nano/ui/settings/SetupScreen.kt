@@ -70,6 +70,7 @@ fun SetupScreen(
     onDeleteAccount: (() -> Unit)? = null,
     onRequestAccountDeletion: (() -> Unit)? = null,
     hasLinkedParents: Boolean = false,
+    linkedParentsLoaded: Boolean = true,
     hasOwnRemoteData: Boolean = false,
     onComplete: (UserProfile) -> Unit
 ) {
@@ -283,7 +284,7 @@ fun SetupScreen(
                 if (isEditMode && existingProfile?.isChild == true) {
                     Button(
                         onClick = { showRoleChangeDialog = true },
-                        enabled = !roleChangePending,
+                        enabled = !roleChangePending && hasLinkedParents,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.secondary
@@ -296,6 +297,15 @@ fun SetupScreen(
                         } else {
                             Text(AppStrings.get("settings.role.change_btn", lang))
                         }
+                    }
+                    if (!roleChangePending && !hasLinkedParents && linkedParentsLoaded) {
+                        Text(
+                            text = AppStrings.get("settings.role.needs_parent", lang),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
 

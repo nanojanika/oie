@@ -96,6 +96,9 @@ internal val SettingsStrings = mapOf(
     "settings.role.change_btn"     to mapOf(AppLanguage.ET to "Muuda rolli vanemaks", AppLanguage.EN to "Change role to Parent"),
     "settings.role.request_sent"   to mapOf(AppLanguage.ET to "Taotlus saadetud",      AppLanguage.EN to "Request sent"),
     "settings.role.pending"        to mapOf(AppLanguage.ET to "Ootab kinnitust",       AppLanguage.EN to "Pending approval"),
+    "settings.role.needs_parent"   to mapOf(AppLanguage.ET to "Rolli muutmiseks seo end esmalt vanemaga.", AppLanguage.EN to "Link with a parent first to request a role change."),
+    "settings.role.denied_title"   to mapOf(AppLanguage.ET to "Rolli taotlus tagasi lükatud", AppLanguage.EN to "Role request denied"),
+    "settings.role.denied_body"    to mapOf(AppLanguage.ET to "Vanem lükkas sinu taotluse vanemaks saada tagasi. Võid hiljem uuesti taotleda.", AppLanguage.EN to "A parent denied your request to become a parent. You can ask again later."),
     "settings.role.request_title"  to mapOf(AppLanguage.ET to "Rolli muutmise taotlus", AppLanguage.EN to "Role change request"),
     "settings.role.request_body"   to mapOf(
         AppLanguage.ET to "{name} soovib muuta oma rolli vanemaks. See eemaldab teievahelise seose.",

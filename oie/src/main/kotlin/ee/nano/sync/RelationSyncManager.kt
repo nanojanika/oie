@@ -3,6 +3,8 @@ package ee.nano.sync
 import android.util.Log
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.WriteBatch
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.UserRole
@@ -36,7 +38,6 @@ class RelationSyncManager(
     fun setRoleChangeRequests(list: List<RoleChangeRequest>) { _roleChangeRequests.value = list }
     fun setAccountDeletionRequests(list: List<AccountDeletionRequest>) { _accountDeletionRequests.value = list }
     fun setSystemMessages(list: List<SystemMessage>) { _systemMessages.value = list }
-    fun setRoleChangePending(value: Boolean) { _roleChangePending.value = value }
 
     fun clear() {
         _roleChangeRequests.value = emptyList()
@@ -136,44 +137,72 @@ class RelationSyncManager(
     }
 
     fun requestRoleChange(db: FirebaseFirestore, uid: String) {
+        if (uid.isBlank()) { Log.w(TAG, "Role change request skipped: not signed in"); return }
         val profile = profileStore.get()
         scope.launch {
+            val parentUids: List<String>
             try {
-                db.collection("roleChangeRequests").document(uid)
-                    .set(mapOf(
+                parentUids = db.collection("users").document(uid)
+                    .collection("linkedParents").get().await().documents.map { it.id }
+                if (parentUids.isEmpty()) {
+                    Log.w(TAG, "Role change request skipped: no linked parent")
+                    return@launch
+                }
+                val requestRef = db.collection("roleChangeRequests").document(uid)
+                if (!requestRef.get().await().exists()) {
+                    requestRef.set(mapOf(
                         "nickname" to profile.nickname,
                         "avatar" to profile.avatar,
                         "timestamp" to FieldValue.serverTimestamp()
-                    ))
-                    .await()
-                _roleChangePending.value = true
+                    )).await()
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "Role change request failed: ${e.message}")
                 return@launch
             }
-            try {
-                val batch = db.batch()
-                val parentsSnap = db.collection("users").document(uid)
-                    .collection("linkedParents").get().await()
-                parentsSnap.documents.forEach { parentDoc ->
-                    val pMsgRef = db.collection("users").document(parentDoc.id).collection("messages").document()
-                    batch.set(pMsgRef, mapOf(
+            parentUids.forEach { parentUid ->
+                try {
+                    val ref = roleRequestMessageRef(db, parentUid, uid)
+                    ref.delete().await()
+                    ref.set(mapOf(
                         "type" to "role_request",
                         "childUid" to uid,
                         "childNickname" to profile.nickname,
                         "timestamp" to FieldValue.serverTimestamp()
-                    ))
+                    )).await()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Role change request message failed: ${e.message}")
                 }
-                if (parentsSnap.documents.isNotEmpty()) batch.commit().await()
+            }
+        }
+    }
+
+    fun onOwnRoleChangeRequest(exists: Boolean) { _roleChangePending.value = exists }
+
+    fun withdrawOrphanedRoleChangeRequest(db: FirebaseFirestore, uid: String) {
+        if (uid.isBlank() || !_roleChangePending.value) return
+        scope.launch {
+            try {
+                val parents = db.collection("users").document(uid)
+                    .collection("linkedParents").get(Source.SERVER).await()
+                if (parents.documents.isEmpty()) {
+                    db.collection("roleChangeRequests").document(uid).delete().await()
+                    Log.i(TAG, "Orphaned role change request withdrawn")
+                }
             } catch (e: Exception) {
-                Log.w(TAG, "Role change request messages failed: ${e.message}")
+                Log.w(TAG, "Withdrawing orphaned role change request failed: ${e.message}")
             }
         }
     }
 
     fun approveRoleChange(db: FirebaseFirestore, parentUid: String, childUid: String) {
+        if (parentUid.isBlank() || childUid.isBlank()) { Log.w(TAG, "Approve role change skipped: no user"); return }
         scope.launch {
             try {
+                if (!db.collection("roleChangeRequests").document(childUid).get().await().exists()) {
+                    Log.w(TAG, "Approve role change skipped: request already decided")
+                    return@launch
+                }
                 val batch = db.batch()
                 val childProfileRef = db.collection("users").document(childUid)
                     .collection("profile").document("data")
@@ -189,6 +218,7 @@ class RelationSyncManager(
                         batch.delete(db.collection("users").document(doc.id).collection("linkedChildren").document(childUid))
                     }
                 }
+                withdrawRoleRequestMessages(db, batch, childUid, otherParentsSnap.documents.map { it.id } + parentUid)
                 batch.commit().await()
             } catch (e: Exception) {
                 Log.w(TAG, "Approve role change failed: ${e.message}")
@@ -196,15 +226,41 @@ class RelationSyncManager(
         }
     }
 
-    fun denyRoleChange(db: FirebaseFirestore, childUid: String) {
+    fun denyRoleChange(db: FirebaseFirestore, parentUid: String, childUid: String) {
+        if (parentUid.isBlank() || childUid.isBlank()) { Log.w(TAG, "Deny role change skipped: no user"); return }
         scope.launch {
             try {
-                db.collection("roleChangeRequests").document(childUid).delete().await()
+                val requestRef = db.collection("roleChangeRequests").document(childUid)
+                if (!requestRef.get().await().exists()) {
+                    Log.w(TAG, "Deny role change skipped: request already decided")
+                    return@launch
+                }
+                val parentUids = try {
+                    db.collection("users").document(childUid).collection("linkedParents").get().await().documents.map { it.id }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Deny role change: co-parents not read: ${e.message}")
+                    emptyList()
+                }
+                val batch = db.batch()
+                batch.delete(requestRef)
+                batch.set(
+                    db.collection("users").document(childUid).collection("messages").document(),
+                    mapOf("type" to "role_denied", "timestamp" to FieldValue.serverTimestamp())
+                )
+                withdrawRoleRequestMessages(db, batch, childUid, parentUids + parentUid)
+                batch.commit().await()
             } catch (e: Exception) {
                 Log.w(TAG, "Deny role change failed: ${e.message}")
             }
         }
     }
+
+    private fun withdrawRoleRequestMessages(db: FirebaseFirestore, batch: WriteBatch, childUid: String, parentUids: List<String>) {
+        parentUids.distinct().forEach { batch.delete(roleRequestMessageRef(db, it, childUid)) }
+    }
+
+    private fun roleRequestMessageRef(db: FirebaseFirestore, parentUid: String, childUid: String) =
+        db.collection("users").document(parentUid).collection("messages").document(roleRequestMessageId(childUid))
 
     fun requestAccountDeletion(db: FirebaseFirestore, uid: String) {
         val profile = profileStore.get()
@@ -300,5 +356,7 @@ class RelationSyncManager(
 
     companion object {
         private const val TAG = "RelationSyncManager"
+
+        fun roleRequestMessageId(childUid: String) = "role_request_$childUid"
     }
 }
