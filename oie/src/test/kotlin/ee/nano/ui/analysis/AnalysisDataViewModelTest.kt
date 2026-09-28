@@ -54,6 +54,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import ee.nano.testsupport.ExportCsv
 import org.junit.Assert.assertTrue
@@ -435,6 +436,32 @@ class AnalysisDataViewModelTest {
             listOf(Triple("Teineravim", D4, null), Triple("Testravim", D1, D5)),
             state.medicationPeriods.map { Triple(it.medicationName, it.startDate, it.endDate) }
         )
+    }
+
+    @Test
+    fun `clearing the own remote data drops it and leaves the local records`() = runTest {
+        seedOwnRecords()
+        val vm = loaded()
+        val localOnly = vm.uiState.value.recordFields()
+        vm.setOwnRemoteData(
+            marks = listOf(SymptomMark(id = 10, date = D5)),
+            medicationEntries = listOf(MedicationEntry(id = 2, medicationId = 2, startDate = D4, createdAt = 0)),
+            medicationRecords = listOf(MedicationRecord(id = 2, name = "Teineravim", createdAt = 0)),
+            allergensByDate = mapOf(D4 to listOf(AllergenEvent("Lepp", 2))),
+            symptomIdsByDate = mapOf(D4 to listOf(3L)),
+            diarySymptomsByDate = mapOf(D4 to listOf(DiarySymptom(99, 3, 5)))
+        )
+        advanceUntilIdle()
+        assertNotEquals(localOnly, vm.uiState.value.recordFields())
+
+        vm.clearOwnRemoteData()
+        advanceUntilIdle()
+        assertEquals(localOnly, vm.uiState.value.recordFields())
+
+        clearMocks(dao, answers = false)
+        vm.clearOwnRemoteData()
+        advanceUntilIdle()
+        coVerify(exactly = 0) { dao.getEntriesInRange(any(), any(), any()) }
     }
 
     @Test

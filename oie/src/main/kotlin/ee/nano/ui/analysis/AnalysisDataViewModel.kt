@@ -337,6 +337,15 @@ class AnalysisDataViewModel(
         fetchData()
     }
 
+    fun clearOwnRemoteData() = setOwnRemoteData(
+        marks               = emptyList(),
+        medicationEntries   = emptyList(),
+        medicationRecords   = emptyList(),
+        allergensByDate     = emptyMap(),
+        symptomIdsByDate    = emptyMap(),
+        diarySymptomsByDate = emptyMap()
+    )
+
     fun fetchData() {
         orchestrator.loadAnalysis {
             val state = _uiState.value

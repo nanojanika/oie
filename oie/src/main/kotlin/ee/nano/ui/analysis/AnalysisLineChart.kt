@@ -372,14 +372,50 @@ fun AnalysisLineChart(
                             }
                         }
 
-                        if (showSymptoms && markedDates.isNotEmpty()) {
-                            val badgePaint = android.graphics.Paint().apply {
-                                textSize    = with(density) { 9.sp.toPx() }
-                                textAlign   = android.graphics.Paint.Align.CENTER
-                                isAntiAlias = true
-                                typeface    = android.graphics.Typeface.DEFAULT_BOLD
-                                color       = android.graphics.Color.WHITE
+                        fun iconPaint(sizeSp: Int) = android.graphics.Paint().apply {
+                            textSize    = with(density) { sizeSp.sp.toPx() }
+                            textAlign   = android.graphics.Paint.Align.CENTER
+                            isAntiAlias = true
+                        }
+                        val markedIconPaint = iconPaint(12)
+                        val stackIconPaint  = iconPaint(11)
+                        val rowIconPaint    = iconPaint(10)
+                        val badgePaint = android.graphics.Paint().apply {
+                            textSize    = with(density) { 9.sp.toPx() }
+                            textAlign   = android.graphics.Paint.Align.CENTER
+                            isAntiAlias = true
+                            typeface    = android.graphics.Typeface.DEFAULT_BOLD
+                        }
+                        val markedDayIcon = monitoredSymptomIds.firstOrNull()
+                            ?.let { id -> if (id == -1L) null else allSymptoms.find { it.id == id }?.icon }
+                            ?: MARKED_DAY_ICON
+
+                        fun drawSymptomDayTop(x: Float, isMarkedDay: Boolean, badgeFeeling: Int?, event: HealthEvent?) {
+                            val badgeCenterY = 10.dp.toPx()
+                            if (isMarkedDay) {
+                                drawContext.canvas.nativeCanvas.drawText(markedDayIcon, x, badgeCenterY, markedIconPaint)
                             }
+                            if (badgeFeeling != null) {
+                                drawCircle(
+                                    color  = symptomFeelingColor(badgeFeeling),
+                                    radius = 8.dp.toPx(),
+                                    center = Offset(x, badgeCenterY)
+                                )
+                                badgePaint.color = symptomFeelingTextColor(badgeFeeling).toArgb()
+                                val textY = badgeCenterY - (badgePaint.ascent() + badgePaint.descent()) / 2f
+                                drawContext.canvas.nativeCanvas.drawText("$badgeFeeling", x, textY, badgePaint)
+                            }
+                            val icons = healthEventIcons(event, allSymptoms)
+                            if (badgeFeeling != null || isMarkedDay) {
+                                icons.take(3).forEachIndexed { idx, icon ->
+                                    drawContext.canvas.nativeCanvas.drawText(icon, x, badgeCenterY + (20 + idx * 14).dp.toPx(), stackIconPaint)
+                                }
+                            } else if (icons.isNotEmpty()) {
+                                drawContext.canvas.nativeCanvas.drawText(icons.joinToString(""), x, 12.dp.toPx(), rowIconPaint)
+                            }
+                        }
+
+                        if (showSymptoms && markedDates.isNotEmpty()) {
                             val crossSz = 4.dp.toPx()
 
                             allDates.forEachIndexed { i, date ->
@@ -388,10 +424,9 @@ fun AnalysisLineChart(
                                     val severity = symptomSeverityByDate[date]
                                     val event    = healthEventsByDate[date]
 
-                            activeSeries.forEach { chartSeries ->
-                                if (chartSeries.indicator == null) return@forEach
-                                val valueMap = valueByDateMap[chartSeries]
-                                    ?: return@forEach
+                                    activeSeries.forEach { chartSeries ->
+                                        if (chartSeries.indicator == null) return@forEach
+                                        val valueMap = valueByDateMap[chartSeries] ?: return@forEach
                                         val v = valueMap[date] ?: return@forEach
                                         val crossY = yOf(v)
                                         drawLine(
@@ -408,142 +443,29 @@ fun AnalysisLineChart(
                                         )
                                     }
 
-                                    val badgeCenterY = 10.dp.toPx()
-                                    val isMarkedDay  = event != null && event.hasQuickMark
-                                    if (event != null && event.hasQuickMark) {
-                                        val monitoredIcon = monitoredSymptomIds.firstOrNull()?.let { id ->
-                                            if (id == -1L) null else allSymptoms.find { it.id == id }?.icon
-                                        }
-
-                                        if (monitoredIcon != null) {
-                                            val iconPaint = android.graphics.Paint().apply {
-                                                textSize = with(density) { 12.sp.toPx() }
-                                                textAlign = android.graphics.Paint.Align.CENTER
-                                                isAntiAlias = true
-                                            }
-                                            drawContext.canvas.nativeCanvas.drawText(monitoredIcon, x, badgeCenterY, iconPaint)
-                                        } else {
-                                            val iconPaint = android.graphics.Paint().apply {
-                                                textSize = with(density) { 12.sp.toPx() }
-                                                textAlign = android.graphics.Paint.Align.CENTER
-                                                isAntiAlias = true
-                                            }
-                                            drawContext.canvas.nativeCanvas.drawText(MARKED_DAY_ICON, x, badgeCenterY, iconPaint)
-                                        }
-                                    }
-
-                                    if (severity != null && !isMarkedDay) {
-                                        drawCircle(
-                                            color  = symptomFeelingColor(severity),
-                                            radius = 8.dp.toPx(),
-                                            center = Offset(x, badgeCenterY)
-                                        )
-                                        badgePaint.color = symptomFeelingTextColor(severity).toArgb()
-                                        val textY = badgeCenterY -
-                                            (badgePaint.ascent() + badgePaint.descent()) / 2f
-                                        drawContext.canvas.nativeCanvas.drawText(
-                                            "${severity.coerceIn(1, 5)}", x, textY, badgePaint
-                                        )
-                                    }
-
-                                    if (severity != null || isMarkedDay) {
-                                        val extraIcons = mutableListOf<String>()
-                                        if (event?.hasAllergenEvent == true) extraIcons.add(if (event.allergens.size > 1) "🤧+" else "🤧")
-                                        event?.symptomIds?.forEach { id ->
-                                            val icon = allSymptoms.find { it.id == id }?.icon
-                                            if (!icon.isNullOrEmpty()) extraIcons.add(icon)
-                                        }
-                                        
-                                        val iconPaint = android.graphics.Paint().apply {
-                                            textSize = with(density) { 11.sp.toPx() }
-                                            textAlign = android.graphics.Paint.Align.CENTER
-                                            isAntiAlias = true
-                                        }
-                                        extraIcons.distinct().take(3).forEachIndexed { idx, icon ->
-                                            drawContext.canvas.nativeCanvas.drawText(icon, x, badgeCenterY + (20 + idx * 14).dp.toPx(), iconPaint)
-                                        }
-
-                                    } else if (event != null && (event.hasAllergenEvent || event.symptomIds.isNotEmpty())) {
-                                        val iconPaint = android.graphics.Paint().apply {
-                                            textSize = with(density) { 10.sp.toPx() }
-                                            textAlign = android.graphics.Paint.Align.CENTER
-                                            isAntiAlias = true
-                                        }
-                                        val icons = mutableListOf<String>()
-                                        if (event.hasAllergenEvent) icons.add(if (event.allergens.size > 1) "🤧+" else "🤧")
-                                        event.symptomIds.forEach { id ->
-                                            val icon = allSymptoms.find { it.id == id }?.icon
-                                            if (!icon.isNullOrEmpty()) icons.add(icon)
-                                        }
-                                        val marker = icons.distinct().joinToString("")
-                                        drawContext.canvas.nativeCanvas.drawText(marker, x, 12.dp.toPx(), iconPaint)
-                                    }
+                                    val isMarkedDay = event?.hasQuickMark == true
+                                    drawSymptomDayTop(
+                                        x            = x,
+                                        isMarkedDay  = isMarkedDay,
+                                        badgeFeeling = symptomDayBadgeFeeling(severity, isMarkedDay),
+                                        event        = event
+                                    )
                                 }
                             }
                         }
 
-                        if (showSymptoms && markedDates.isNotEmpty() && allDates.isNotEmpty()) {
+                        if (showSymptoms && markedDates.isNotEmpty()) {
                             val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
-                            markedDates.forEach { md ->
-                                if (md !in allDates) {
-                                    val first = allDates.first()
-                                    val last  = allDates.last()
-                                    if (md in first..last) {
-                                        val leftIdx  = allDates.indexOfLast  { it <= md }
-                                        val rightIdx = allDates.indexOfFirst { it >= md }
-                                        if (leftIdx >= 0 && rightIdx >= 0 && leftIdx != rightIdx) {
-                                            val daysLeft = daysBetween(allDates[leftIdx], md)
-                                            val daysSpan = daysBetween(allDates[leftIdx], allDates[rightIdx])
-                                            val fraction = if (daysSpan > 0) daysLeft.toFloat() / daysSpan else 0.5f
-                                            val x = xOf(leftIdx) + (xOf(rightIdx) - xOf(leftIdx)) * fraction
-                                            val event = healthEventsByDate[md]
-                                            drawLine(
-                                                color       = SymptomMarkColor.copy(alpha = 0.60f),
-                                                start       = Offset(x, 0f),
-                                                end         = Offset(x, h),
-                                                strokeWidth = 1.dp.toPx(),
-                                                pathEffect  = dashEffect
-                                            )
-                                            if (event != null && event.hasQuickMark) {
-                                                val monitoredIcon = monitoredSymptomIds.firstOrNull()?.let { id ->
-                                                    if (id == -1L) null else allSymptoms.find { it.id == id }?.icon
-                                                }
-
-                                                if (monitoredIcon != null) {
-                                                    val iconPaint = android.graphics.Paint().apply {
-                                                        textSize = with(density) { 12.sp.toPx() }
-                                                        textAlign = android.graphics.Paint.Align.CENTER
-                                                        isAntiAlias = true
-                                                    }
-                                                    drawContext.canvas.nativeCanvas.drawText(monitoredIcon, x, 12.dp.toPx(), iconPaint)
-                                                } else {
-                                                    val iconPaint = android.graphics.Paint().apply {
-                                                        textSize = with(density) { 12.sp.toPx() }
-                                                        textAlign = android.graphics.Paint.Align.CENTER
-                                                        isAntiAlias = true
-                                                    }
-                                                    drawContext.canvas.nativeCanvas.drawText(MARKED_DAY_ICON, x, 12.dp.toPx(), iconPaint)
-                                                }
-                                            }
-
-                                            if (event != null && (event.hasAllergenEvent || event.symptomIds.isNotEmpty())) {
-                                                val iconPaint = android.graphics.Paint().apply {
-                                                    textSize = with(density) { 12.sp.toPx() }
-                                                    textAlign = android.graphics.Paint.Align.CENTER
-                                                    isAntiAlias = true
-                                                }
-                                                val icons = mutableListOf<String>()
-                                                if (event.hasAllergenEvent) icons.add(if (event.allergens.size > 1) "🤧+" else "🤧")
-                                                event.symptomIds.forEach { id ->
-                                                    val icon = allSymptoms.find { it.id == id }?.icon
-                                                    if (!icon.isNullOrEmpty()) icons.add(icon)
-                                                }
-                                                val marker = icons.distinct().joinToString("")
-                                                drawContext.canvas.nativeCanvas.drawText(marker, x, 12.dp.toPx(), iconPaint)
-                                            }
-                                        }
-                                    }
-                                }
+                            inBetweenSymptomDays(markedDates, allDates, symptomSeverityByDate, healthEventsByDate).forEach { day ->
+                                val x = xOf(day.leftIndex) + (xOf(day.rightIndex) - xOf(day.leftIndex)) * day.fraction
+                                drawLine(
+                                    color       = SymptomMarkColor.copy(alpha = 0.60f),
+                                    start       = Offset(x, 0f),
+                                    end         = Offset(x, h),
+                                    strokeWidth = 1.dp.toPx(),
+                                    pathEffect  = dashEffect
+                                )
+                                drawSymptomDayTop(x, day.isMarkedDay, day.badgeFeeling, healthEventsByDate[day.date])
                             }
                         }
 
@@ -624,16 +546,7 @@ private fun ChartLegend(
     allSymptoms:       List<SymptomRecord> = emptyList()
 ) {
     val lang = LocalAppLanguage.current
-    val healthLegendItems = healthEventsByDate.values
-        .flatMap { event ->
-            event.symptomIds.mapNotNull { id ->
-                allSymptoms.find { it.id == id }?.let { s ->
-                    Pair(s.icon, AppStrings.translateSymptomName(s.nameEt, lang))
-                }
-            } + event.allergens.map { _ -> Pair("🤧", AppStrings.get("allergen.name_label", lang)) }
-        }
-        .distinctBy { it.second }
-        .take(10)
+    val healthLegendItems = trendLegendHealthEntries(healthEventsByDate, allSymptoms, lang)
 
     val monitoredLabel: String
     val monitoredIcon: String?
@@ -851,17 +764,3 @@ private fun formatChartDate(iso: String): String {
     return "${parts[2].trimStart('0')}.${parts[1].trimStart('0')}"
 }
 
-private fun daysBetween(isoA: String, isoB: String): Int {
-    fun toJdn(iso: String): Int {
-        val p = iso.split("-")
-        if (p.size != 3) return 0
-        val y = p[0].toIntOrNull() ?: return 0
-        val m = p[1].toIntOrNull() ?: return 0
-        val d = p[2].toIntOrNull() ?: return 0
-        val a  = (14 - m) / 12
-        val y2 = y + 4800 - a
-        val m2 = m + 12 * a - 3
-        return d + (153 * m2 + 2) / 5 + 365 * y2 + y2 / 4 - y2 / 100 + y2 / 400 - 32045
-    }
-    return toJdn(isoB) - toJdn(isoA)
-}

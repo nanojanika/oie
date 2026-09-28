@@ -26,6 +26,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.usecase.MultiStationOie
 import io.mockk.coEvery
+import io.mockk.clearMocks
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -701,6 +702,34 @@ class CorrelationViewModelTest {
         assertEquals(CorrelationUiState.Empty(false), viewModel.uiState.value)
         assertTrue(viewModel.symptomMarkedDates.value.isEmpty())
         assertTrue("no city is fetched for hidden records", stations.isEmpty())
+    }
+
+    @Test
+    fun `clearing the own remote data drops it from Kattuvused`() = runTest {
+        val day = "2026-08-30"
+        coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
+            MultiStationOie(emptyMap(), emptySet())
+
+        val viewModel = CorrelationViewModel(dao, getMergedOieData)
+        viewModel.setDateRange(day, day)
+        viewModel.setOwnRemoteData(
+            marks = listOf(symptomMark(date = day, stationId = OieStation.TALLINN.id)),
+            medicationEntries = listOf(MedicationEntry(id = 70, medicationId = 7, startDate = day)),
+            medicationRecords = listOf(MedicationRecord(id = 7, name = "Ninasprei")),
+            diaryDetails = emptyList()
+        )
+        advanceUntilIdle()
+        assertEquals(1, (viewModel.uiState.value as CorrelationUiState.Ready).result.markedDayCount)
+
+        viewModel.clearOwnRemoteData()
+        advanceUntilIdle()
+        assertTrue(viewModel.symptomMarkedDates.value.isEmpty())
+        assertEquals(CorrelationUiState.Empty(false), viewModel.uiState.value)
+
+        clearMocks(dao, answers = false)
+        viewModel.clearOwnRemoteData()
+        advanceUntilIdle()
+        coVerify(exactly = 0) { dao.getSymptomMarksInRange(any(), any(), any()) }
     }
 
     @Test
