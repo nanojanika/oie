@@ -15,7 +15,7 @@ import org.junit.Test
 class CorrelationAnalyzerTest {
 
     @Test
-    fun `correlation analysis uses measured oie measurements only`() {
+    fun `correlation analysis uses measured pollen measurements only`() {
         val result = analyzeAtTallinn(
             entries = listOf(
                 DiaryEntry(id = 1, date = "2026-06-01", overallSeverity = 8),
@@ -219,7 +219,7 @@ class CorrelationAnalyzerTest {
     }
 
     @Test
-    fun `marked day oie values average positive daily maxima only`() {
+    fun `marked day pollen values average positive daily maxima only`() {
         val result = analyze(
             entries = emptyList(),
             symptomMarks = listOf("2026-06-01", "2026-06-02", "2026-06-03"),
@@ -282,7 +282,7 @@ class CorrelationAnalyzerTest {
     }
 
     @Test
-    fun `recorded symptom remains present when it has no qualifying oie value`() {
+    fun `recorded symptom remains present when it has no qualifying pollen value`() {
         val cough = symptom(1, "Köha")
         val result = analyze(
             entries = listOf(DiaryEntry(id = 11, date = "2026-06-01")),
@@ -317,7 +317,7 @@ class CorrelationAnalyzerTest {
     }
 
     @Test
-    fun `unknown malformed and non-finite oie values are excluded from symptom summaries`() {
+    fun `unknown malformed and non-finite pollen values are excluded from symptom summaries`() {
         val symptom = symptom(1, "Nohu")
         val result = analyze(
             entries = listOf(DiaryEntry(id = 11, date = "2026-06-01")),
@@ -343,7 +343,7 @@ class CorrelationAnalyzerTest {
     }
 
     @Test
-    fun `summary oie values fall back to taxonomy order when count and band are equal`() {
+    fun `summary pollen values fall back to taxonomy order when count and band are equal`() {
         val symptom = symptom(1, "Nohu")
         val result = analyze(
             entries = listOf(DiaryEntry(id = 11, date = "2026-06-01")),
@@ -363,7 +363,7 @@ class CorrelationAnalyzerTest {
     }
 
     @Test
-    fun `summary oie values put the most frequent overlap first`() {
+    fun `summary pollen values put the most frequent overlap first`() {
         val symptom = symptom(1, "Nohu")
         val result = analyze(
             entries = listOf(

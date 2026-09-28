@@ -10,19 +10,19 @@ export const OPEN_METEO_SOURCE_CONFIG = {
   forecastDays: 4,
   pastDays: 14,
   aggregationMethod: "daily_max",
-  thresholdVersion: "oie-oie-severity-2026-06",
+  thresholdVersion: "oie-pollen-severity-2026-06",
   expectedUpdateIntervalHours: 24,
   staleAfterHours: 30,
   hardExpireAfterHours: 48
 } as const;
 
 export const OPEN_METEO_HOURLY_VARIABLES = [
-  "alder_oie",
-  "birch_oie",
-  "grass_oie",
-  "mugwort_oie",
-  "olive_oie",
-  "ragweed_oie"
+  "alder_pollen",
+  "birch_pollen",
+  "grass_pollen",
+  "mugwort_pollen",
+  "olive_pollen",
+  "ragweed_pollen"
 ] as const;
 
 export type OpenMeteoHourlyVariable = (typeof OPEN_METEO_HOURLY_VARIABLES)[number];
@@ -117,7 +117,7 @@ export const FORECAST_SPECIES: ForecastSpeciesConfig[] = [
     indicatorId: 51,
     labelEt: "Lepp",
     labelEn: "Alder",
-    sourceVariable: "alder_oie",
+    sourceVariable: "alder_pollen",
     visibility: "visible",
     isSupported: true,
     sortOrder: 10
@@ -127,7 +127,7 @@ export const FORECAST_SPECIES: ForecastSpeciesConfig[] = [
     indicatorId: 48,
     labelEt: "Kask",
     labelEn: "Birch",
-    sourceVariable: "birch_oie",
+    sourceVariable: "birch_pollen",
     visibility: "visible",
     isSupported: true,
     sortOrder: 20
@@ -137,7 +137,7 @@ export const FORECAST_SPECIES: ForecastSpeciesConfig[] = [
     indicatorId: 49,
     labelEt: "Kõrrelised",
     labelEn: "Grass",
-    sourceVariable: "grass_oie",
+    sourceVariable: "grass_pollen",
     visibility: "visible",
     isSupported: true,
     sortOrder: 30
@@ -147,7 +147,7 @@ export const FORECAST_SPECIES: ForecastSpeciesConfig[] = [
     indicatorId: 57,
     labelEt: "Puju",
     labelEn: "Mugwort",
-    sourceVariable: "mugwort_oie",
+    sourceVariable: "mugwort_pollen",
     visibility: "visible",
     isSupported: true,
     sortOrder: 40
@@ -157,7 +157,7 @@ export const FORECAST_SPECIES: ForecastSpeciesConfig[] = [
     indicatorId: null,
     labelEt: "Ambroosia",
     labelEn: "Ragweed",
-    sourceVariable: "ragweed_oie",
+    sourceVariable: "ragweed_pollen",
     visibility: "hidden",
     isSupported: true,
     sortOrder: 90
@@ -167,7 +167,7 @@ export const FORECAST_SPECIES: ForecastSpeciesConfig[] = [
     indicatorId: null,
     labelEt: "Õlipuu",
     labelEn: "Olive",
-    sourceVariable: "olive_oie",
+    sourceVariable: "olive_pollen",
     visibility: "hidden",
     isSupported: true,
     sortOrder: 100

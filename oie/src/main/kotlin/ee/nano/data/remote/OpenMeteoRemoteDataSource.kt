@@ -44,7 +44,7 @@ class OpenMeteoRemoteDataSource(
             validFrom = days.firstOrNull()?.date,
             validTo = days.lastOrNull()?.date,
             aggregationMethod = "daily_max",
-            thresholdVersion = "oie-oie-severity-2026-06",
+            thresholdVersion = "oie-pollen-severity-2026-06",
             disclaimerEt = "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.",
             disclaimerEn = "Forecasts are model-based and do not replace measured oie data or medical advice.",
             coverageStatus = "complete",

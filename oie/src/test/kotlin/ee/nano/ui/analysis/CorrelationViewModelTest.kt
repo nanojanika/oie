@@ -204,7 +204,7 @@ class CorrelationViewModelTest {
 
 
     @Test
-    fun `the station-keyed oie map reaches the analyzer intact`() = runTest {
+    fun `the station-keyed pollen map reaches the analyzer intact`() = runTest {
         val day = "2026-08-30"
         every { profileStore.getSelectedStation() } returns OieStation.TALLINN
         coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(

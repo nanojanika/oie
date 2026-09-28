@@ -21,7 +21,7 @@ class TimelineColumnTest {
         )
 
         assertEquals(
-            "2026-08-10: Oie: Birch (High), Symptoms recorded, Medication taken",
+            "2026-08-10: Pollen: Birch (High), Symptoms recorded, Medication taken",
             timelineAccessibilityLabel(day, AppLanguage.EN)
         )
         assertEquals(
@@ -31,7 +31,7 @@ class TimelineColumnTest {
     }
 
     @Test
-    fun `accessibility label distinguishes unknown oie from no oie`() {
+    fun `accessibility label distinguishes unknown pollen from no pollen`() {
         val unknownOie = day(
             dominantOie = null,
             oieSeverity = OieSeverity.HIGH
@@ -42,17 +42,17 @@ class TimelineColumnTest {
         )
 
         assertEquals(
-            "2026-08-10: Oie: Unknown type (High), No symptoms recorded, Medication not taken",
+            "2026-08-10: Pollen: Unknown type (High), No symptoms recorded, Medication not taken",
             timelineAccessibilityLabel(unknownOie, AppLanguage.EN)
         )
         assertEquals(
-            "2026-08-10: Oie: None (Not detected), No symptoms recorded, Medication not taken",
+            "2026-08-10: Pollen: None (Not detected), No symptoms recorded, Medication not taken",
             timelineAccessibilityLabel(noOie, AppLanguage.EN)
         )
     }
 
     @Test
-    fun `accessibility label announces selected non-dominant oie contribution`() {
+    fun `accessibility label announces selected non-dominant pollen contribution`() {
         val selectedEvidence = SelectedComparisonEvidence(
             indicator = OieIndicator.GRASS,
             cohort = MedicationCohort.NON_MEDICATION,
@@ -61,7 +61,7 @@ class TimelineColumnTest {
         )
 
         assertEquals(
-            "2026-08-10: Oie: Birch (High), Symptoms recorded, Medication not taken. Grasses, Without medication, symptom overlap, exposure without symptoms",
+            "2026-08-10: Pollen: Birch (High), Symptoms recorded, Medication not taken. Grasses, Without medication, symptom overlap, exposure without symptoms",
             timelineAccessibilityLabel(
                 day(dominantOie = OieIndicator.BIRCH, oieSeverity = OieSeverity.HIGH, hasSymptoms = true),
                 AppLanguage.EN,
@@ -85,11 +85,11 @@ class TimelineColumnTest {
         )
 
         assertEquals(
-            "2026-08-10: Oie: Birch (High), No symptoms recorded, Medication not taken. Grasses, Without medication, exposure without symptoms",
+            "2026-08-10: Pollen: Birch (High), No symptoms recorded, Medication not taken. Grasses, Without medication, exposure without symptoms",
             timelineAccessibilityLabel(contributingDay, AppLanguage.EN, selectedEvidence)
         )
         assertEquals(
-            "2026-08-10: Oie: Birch (High), No symptoms recorded, Medication not taken",
+            "2026-08-10: Pollen: Birch (High), No symptoms recorded, Medication not taken",
             timelineAccessibilityLabel(
                 contributingDay,
                 AppLanguage.EN,

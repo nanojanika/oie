@@ -552,7 +552,7 @@ class OieForecastViewModelTest {
         validFrom = "${date}T00:00:00Z",
         validTo = "2026-07-12T00:00:00Z",
         aggregationMethod = "daily_max",
-        thresholdVersion = "oie-oie-severity-2026-06",
+        thresholdVersion = "pollen-pollen-severity-2026-06",
         disclaimerEt = null,
         disclaimerEn = null,
         coverageStatus = "partial",

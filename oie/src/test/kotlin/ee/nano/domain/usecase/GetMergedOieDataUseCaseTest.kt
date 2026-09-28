@@ -273,7 +273,7 @@ class GetMergedOieDataUseCaseTest {
     }
 
     @Test
-    fun `every oie station maps to a distinct forecast location`() {
+    fun `every pollen station maps to a distinct forecast location`() {
         val locations = OieStation.entries.map { OieForecastLocation.fromStation(it) }
         assertEquals(OieStation.entries.size, locations.toSet().size)
         OieStation.entries.forEach { station ->

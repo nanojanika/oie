@@ -76,7 +76,7 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
-    fun `tie-breaks multiple oies with Tree over Grass`() = runBlocking {
+    fun `tie-breaks multiple pollens with Tree over Grass`() = runBlocking {
         val date = "2026-06-01"
         
         coEvery { oieRepository.getOieData(any(), any()) } returns listOf(
@@ -206,7 +206,7 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
-    fun `preserves non-dominant oie as exposure and supporting comparison date`() = runBlocking {
+    fun `preserves non-dominant pollen as exposure and supporting comparison date`() = runBlocking {
         val date = "2026-06-01"
         coEvery { oieRepository.getOieData(any(), any()) } returns listOf(
             OieMeasurement(measured = date, value = "20.0", station = 1, indicator = OieIndicator.BIRCH.id),
@@ -249,7 +249,7 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
-    fun `dominant oie excludes forecast invalid and zero measurements`() = runBlocking {
+    fun `dominant pollen excludes forecast invalid and zero measurements`() = runBlocking {
         val date = "2026-06-01"
         coEvery { oieRepository.getOieData(any(), any()) } returns listOf(
             OieMeasurement(measured = date, value = "999", station = 1, indicator = OieIndicator.GRASS.id, isForecast = true),
@@ -479,7 +479,7 @@ class GetEffectivenessTimelineUseCaseTest {
 
         val analysis = (result as Result.Success).data
         assertEquals(setOf(OieStation.TALLINN), analysis.unavailableStations)
-        assertTrue("the Tallinn record day has no oie", analysis.timeline[0].oieMeasurements.isEmpty())
+        assertTrue("the Tallinn record day has no pollen", analysis.timeline[0].oieMeasurements.isEmpty())
         assertEquals(90f, analysis.timeline[1].oieMeasurements[OieIndicator.BIRCH])
     }
 

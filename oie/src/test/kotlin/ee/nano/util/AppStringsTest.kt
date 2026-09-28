@@ -7,7 +7,7 @@ import org.junit.Test
 class AppStringsTest {
 
     @Test
-    fun `oie trends statistics are exact in Estonian and English`() {
+    fun `pollen trends statistics are exact in Estonian and English`() {
         val translations = mapOf(
             "stats.period_summary" to ("Perioodi kokkuvõte" to "Period summary"),
             "stats.dominant" to ("Domineeriv" to "Dominant"),
@@ -186,7 +186,7 @@ class AppStringsTest {
     }
 
     @Test
-    fun `per symptom oie value copy is localized`() {
+    fun `per symptom pollen value copy is localized`() {
         val keys = listOf(
             "analysis.symptom_oie.no_positive_values",
             "analysis.symptom_oie.accessibility"
@@ -201,7 +201,7 @@ class AppStringsTest {
             AppStrings.get("analysis.symptom_oie.no_positive_values", AppLanguage.ET)
         )
         assertEquals(
-            "No positive measured oie values",
+            "No positive measured pollen values",
             AppStrings.get("analysis.symptom_oie.no_positive_values", AppLanguage.EN)
         )
     }
@@ -239,7 +239,7 @@ class AppStringsTest {
         assertEquals("Ravimiga miinus ravimita", AppStrings.get("analysis.effectiveness.diff_direction", AppLanguage.ET))
         assertEquals("With medication minus without medication", AppStrings.get("analysis.effectiveness.diff_direction", AppLanguage.EN))
         assertEquals(
-            "recorded symptom overlap on oie-exposure days",
+            "recorded symptom overlap on pollen-exposure days",
             AppStrings.get("analysis.effectiveness.interpretation.association", AppLanguage.EN)
         )
         assertEquals("Recorded symptom", AppStrings.translateSymptomName("Märgitud sümptom", AppLanguage.EN))
@@ -275,7 +275,7 @@ class AppStringsTest {
             AppStrings.get("oie.disclaimer", AppLanguage.ET)
         )
         assertEquals(
-            "Measured oie data is provided through the Environmental Research Centre's ohuseire.ee service.",
+            "Measured pollen data is provided through the Environmental Research Centre's ohuseire.ee service.",
             AppStrings.get("oie.disclaimer", AppLanguage.EN)
         )
 
@@ -307,7 +307,7 @@ class AppStringsTest {
             AppStrings.get("analysis.strong_allergen_hint", AppLanguage.ET)
         )
         assertEquals(
-            "When oies overlap equally often, the one listed first at a lower level may be a stronger allergen — even a small amount could trigger symptoms. This is a likelihood, not a confirmation.",
+            "When pollens overlap equally often, the one listed first at a lower level may be a stronger allergen — even a small amount could trigger symptoms. This is a likelihood, not a confirmation.",
             AppStrings.get("analysis.strong_allergen_hint", AppLanguage.EN)
         )
     }
@@ -368,7 +368,7 @@ class AppStringsTest {
             "analysis.prognosed_label" to ("Prognoositud" to "Forecast"),
             "severity.thresholds.unit_note" to (
                 "Kõik väärtused ühikus {unit} — õietolmuteradena, Alternaria puhul eostena." to
-                    "All values in {unit} — oie grains, or spores for Alternaria."
+                    "All values in {unit} — pollen grains, or spores for Alternaria."
                 ),
             "entry.quick_marks_hint" to (
                 "Vali kellaaeg või kogu päev; salvestub kohe." to "Choose a time of day or the whole day; saves immediately."

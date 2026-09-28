@@ -3,7 +3,7 @@ package ee.nano.util.strings
 import ee.nano.util.AppLanguage
 
 internal val OieStrings = mapOf(
-    "oie.title"           to mapOf(AppLanguage.ET to "Õietolm",          AppLanguage.EN to "Oie"),
+    "oie.title"           to mapOf(AppLanguage.ET to "Õietolm",          AppLanguage.EN to "Pollen"),
     "oie.symptoms_selected_count" to mapOf(AppLanguage.ET to "{count} valitud", AppLanguage.EN to "{count} selected"),
     "oie.all_symptoms"    to mapOf(AppLanguage.ET to "Kõik",               AppLanguage.EN to "All"),
     "oie.marked_day_default" to mapOf(AppLanguage.ET to "Päevamärge",      AppLanguage.EN to "Marked day"),
@@ -21,7 +21,7 @@ internal val OieStrings = mapOf(
     "oie.data_source"     to mapOf(AppLanguage.ET to "Mõõteandmete allikas: ohuseire.ee", AppLanguage.EN to "Measured data source: ohuseire.ee"),
     "oie.disclaimer"      to mapOf(
         AppLanguage.ET to "Mõõdetud õietolmuandmed pärinevad Keskkonnauuringute Keskuse ohuseire.ee teenusest.",
-        AppLanguage.EN to "Measured oie data is provided through the Environmental Research Centre's ohuseire.ee service."
+        AppLanguage.EN to "Measured pollen data is provided through the Environmental Research Centre's ohuseire.ee service."
     ),
     "oie.source.latestMeasured" to mapOf(
         AppLanguage.ET to "Viimased mõõdetud andmed:",
@@ -75,7 +75,7 @@ internal val OieStrings = mapOf(
     ),
     "indicator.alder.desc" to mapOf(
         AppLanguage.ET to "Lepp on heitlehiste lehtpuude perekond, mis esinemine Eestis on tavaline. Lepp õitseb märts-aprill, kuid mõnel aastal võib lepa õietolmu olla õhus juba veebruaris. Lepp on tugev allergeen.",
-        AppLanguage.EN to "Alder is a genus of deciduous trees that is common in Estonia. Alder blooms in March–April, but in some years alder oie can be in the air as early as February. Alder is a strong allergen."
+        AppLanguage.EN to "Alder is a genus of deciduous trees that is common in Estonia. Alder blooms in March–April, but in some years alder pollen can be in the air as early as February. Alder is a strong allergen."
     ),
     "indicator.mugwort.desc" to mapOf(
         AppLanguage.ET to "Puju on rohttaimede perekond, mille liigid on Eestis kõikjal sagedad. Erinevad liigid õitsevad juulist septembrini. Puju on tugev allergeen.",
@@ -83,7 +83,7 @@ internal val OieStrings = mapOf(
     ),
     "indicator.hazel.desc" to mapOf(
         AppLanguage.ET to "Sarapuu on rohkesti harunev heitlehine kõrge põõsas, mis on kogu Eestis tavaline. Õitseb märtsis-aprillis enne lehistumist. Ristuv allergia võib tekkida teiste varajaste õitsejatega (kask, lepp). Inimesed, kes on väga tundlikud kase õietolmu suhtes, on sageli allergilised ka sarapuu õietolmule.",
-        AppLanguage.EN to "Hazel is a bushy, multi-stemmed deciduous shrub that is common throughout Estonia. It blooms in March–April before leafing out. Cross-reactions may occur with other early bloomers (birch, alder). People highly sensitive to birch oie are often allergic to hazel oie as well."
+        AppLanguage.EN to "Hazel is a bushy, multi-stemmed deciduous shrub that is common throughout Estonia. It blooms in March–April before leafing out. Cross-reactions may occur with other early bloomers (birch, alder). People highly sensitive to birch pollen are often allergic to hazel pollen as well."
     ),
     "indicator.goosefoot.desc" to mapOf(
         AppLanguage.ET to "Maltsalised on rohttaimede sugukond, mis on Eestis väga sage. Õitseb juulist septembrini. Malts on nõrk allergeen.",

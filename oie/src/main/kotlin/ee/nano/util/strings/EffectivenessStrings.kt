@@ -20,6 +20,6 @@ internal val EffectivenessStrings = mapOf(
     "timeline.marked_day" to mapOf(AppLanguage.ET to "Päevamärge", AppLanguage.EN to "Marked day"),
     "timeline.accessibility" to mapOf(
         AppLanguage.ET to "{date}: Õietolm: {oie} ({severity}), {symptoms}, {markedDay}, {medication}",
-        AppLanguage.EN to "{date}: Oie: {oie} ({severity}), {symptoms}, {markedDay}, {medication}"
+        AppLanguage.EN to "{date}: Pollen: {oie} ({severity}), {symptoms}, {markedDay}, {medication}"
     )
 )

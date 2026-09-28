@@ -21,7 +21,7 @@ class SymptomOiePresentationTest {
     }
 
     @Test
-    fun `accessibility text identifies symptom oie average and localized unit`() {
+    fun `accessibility text identifies symptom pollen average and localized unit`() {
         val oieValue = OieValueSummary(OieIndicator.BIRCH, 12.5f)
 
         assertEquals(

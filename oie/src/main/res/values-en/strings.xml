@@ -4,7 +4,7 @@
     <string name="error_title">Failed to load data</string>
     <string name="retry">Try again</string>
     <string name="refresh">Refresh data</string>
-    <string name="season_title">Oie season</string>
+    <string name="season_title">Pollen season</string>
     <string name="season_subtitle">Ohuseire.ee • station 23</string>
     <string name="source_measured">Source: ohuseire.ee</string>
     <string name="measured_data_source">Measured data source: ohuseire.ee</string>

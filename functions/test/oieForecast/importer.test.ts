@@ -113,7 +113,7 @@ test("partial location failure writes successful snapshots and preserves failed 
       async json() {
         return [
           responseFor(1),
-          { hourly: { birch_oie: [1, 2] } },
+          { hourly: { birch_pollen: [1, 2] } },
           responseFor(3)
         ];
       }
@@ -140,11 +140,11 @@ test("missing species writes partial snapshots without deleting useful species v
       status: 200,
       async json() {
         return [
-          responseFor(1, ["grass_oie"]),
-          responseFor(2, ["grass_oie"]),
-          responseFor(3, ["grass_oie"]),
-          responseFor(4, ["grass_oie"]),
-          responseFor(5, ["grass_oie"])
+          responseFor(1, ["grass_pollen"]),
+          responseFor(2, ["grass_pollen"]),
+          responseFor(3, ["grass_pollen"]),
+          responseFor(4, ["grass_pollen"]),
+          responseFor(5, ["grass_pollen"])
         ];
       }
     } as Response),
@@ -176,7 +176,7 @@ test("unparsable species values are preserved as UNKNOWN without deleting snapsh
       status: 200,
       async json() {
         const response = responseFor(1);
-        response.hourly.birch_oie = ["bad", null] as unknown as number[];
+        response.hourly.birch_pollen = ["bad", null] as unknown as number[];
         return [response, responseFor(2), responseFor(3), responseFor(4), responseFor(5)];
       }
     } as Response),
@@ -226,7 +226,7 @@ test("structured logs include observability fields and omit raw source details",
   assert(encodedLog.includes("visibleSpeciesCount"));
   assert(!encodedLog.includes("https://"));
   assert(!encodedLog.includes("air-quality-api"));
-  assert(!encodedLog.includes("alder_oie"));
+  assert(!encodedLog.includes("alder_pollen"));
   assert(!encodedLog.includes("cams_europe"));
 });
 
@@ -270,12 +270,12 @@ function responseFor(seed: number, omitVariables: string[] = []) {
   const values = [seed, seed + 1];
   const hourly: Record<string, unknown> = {
     time: ["2026-06-22T00:00", "2026-06-22T01:00"],
-    alder_oie: values,
-    birch_oie: values,
-    grass_oie: values,
-    mugwort_oie: values,
-    olive_oie: values,
-    ragweed_oie: values
+    alder_pollen: values,
+    birch_pollen: values,
+    grass_pollen: values,
+    mugwort_pollen: values,
+    olive_pollen: values,
+    ragweed_pollen: values
   };
 
   for (const variable of omitVariables) {
@@ -287,12 +287,12 @@ function responseFor(seed: number, omitVariables: string[] = []) {
       ...hourly
     },
     hourly_units: {
-      alder_oie: "Grains/m³",
-      birch_oie: "Grains/m³",
-      grass_oie: "Grains/m³",
-      mugwort_oie: "Grains/m³",
-      olive_oie: "Grains/m³",
-      ragweed_oie: "Grains/m³"
+      alder_pollen: "Grains/m³",
+      birch_pollen: "Grains/m³",
+      grass_pollen: "Grains/m³",
+      mugwort_pollen: "Grains/m³",
+      olive_pollen: "Grains/m³",
+      ragweed_pollen: "Grains/m³"
     }
   };
 }

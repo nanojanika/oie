@@ -831,7 +831,7 @@ if (profile.isParent) {
                     .clickable(
                         role         = Role.Button,
                         onClickLabel = AppStrings.get("oie.source.open_site", lang)
-                    ) { uriHandler.openUri("https://ohuseire.ee/oie") }
+                    ) { uriHandler.openUri("https://ohuseire.ee/pollen") }
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
