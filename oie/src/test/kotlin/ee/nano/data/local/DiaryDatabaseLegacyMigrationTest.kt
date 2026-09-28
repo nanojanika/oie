@@ -1,0 +1,393 @@
+package ee.nano.data.local
+
+import android.app.Application
+import android.database.sqlite.SQLiteConstraintException
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import androidx.room.migration.Migration
+import androidx.test.core.app.ApplicationProvider
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [34])
+class DiaryDatabaseLegacyMigrationTest {
+
+    private lateinit var app: Application
+
+    @Before
+    fun setUp() {
+        DiaryDatabase.resetInstanceForTests()
+        app = ApplicationProvider.getApplicationContext()
+        app.deleteDatabase(DB_NAME)
+    }
+
+    @After
+    fun tearDown() {
+        DiaryDatabase.resetInstanceForTests()
+        app.deleteDatabase(DB_NAME)
+    }
+
+    @Test
+    fun `the migration list here is the contiguous production chain from 1 to 13`() {
+        assertEquals((1..12).toList(), CHAIN.map { it.startVersion })
+        assertEquals((2..13).toList(), CHAIN.map { it.endVersion })
+        assertEquals(CHAIN.last().endVersion, DiaryDatabase.getInstance(app).openHelper.readableDatabase.version)
+    }
+
+    @Test
+    fun `a version 1 diary opens at 13 through the production builder with every row intact`() {
+        legacyDatabase(version = 1) { v -> if (v == 1) seedVersion1() }
+
+        val db = openProduction()
+
+        assertEquals(13, db.version)
+
+        assertEquals(
+            listOf(
+                listOf(1L, "2026-05-01", "FULL_DAY", null, 7L, "kevad", 1_000L, null, 23L),
+                listOf(2L, "2026-05-02", "HOURLY", 14L, 3L, "", 2_000L, null, 23L)
+            ),
+            db.rows(
+                "SELECT id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id " +
+                    "FROM diary_entries ORDER BY id"
+            )
+        )
+        assertEquals(
+            listOf(listOf(1L, 1L, 4L), listOf(1L, 13L, 2L), listOf(2L, 2L, 5L)),
+            db.rows("SELECT diary_entry_id, symptom_id, severity FROM diary_symptoms ORDER BY diary_entry_id, symptom_id")
+        )
+        assertEquals(
+            listOf(listOf(1L, 1L, "Kass", "ANIMAL", 3L)),
+            db.rows("SELECT id, diary_entry_id, name, category, severity FROM allergen_entries")
+        )
+        assertEquals(
+            listOf(listOf(13L, "Kõhuvalu", "🤢", 1L)),
+            db.rows("SELECT id, name_et, icon, is_custom FROM symptom_records WHERE is_custom = 1")
+        )
+        assertTrue(db.rows("PRAGMA foreign_key_check").isEmpty())
+    }
+
+    @Test
+    fun `a full-chain upgrade ends with the same predefined symptoms and medications as a fresh install`() {
+        legacyDatabase(version = 1) { v ->
+            if (v == 1) seedVersion1()
+            if (v == 4) misspellPredefinedMedications()
+        }
+
+        val db = openProduction()
+
+        assertEquals(
+            FRESH_SYMPTOM_ICONS.map { (name, icon) -> listOf(name, icon) },
+            db.rows("SELECT name_et, icon FROM symptom_records WHERE is_custom = 0 ORDER BY id")
+        )
+        assertEquals(
+            FRESH_MEDICATIONS.map { it + listOf<Any?>(null) },
+            db.rows("SELECT name, category, icon, is_custom, dosage, target_uid FROM medication_records ORDER BY id")
+        )
+        assertEquals(1, db.rows("SELECT id FROM symptom_records WHERE id = 13 AND is_custom = 1").size)
+    }
+
+    @Test
+    fun `a course recorded at version 4 gets disabled reminder defaults and keeps its fields`() {
+        legacyDatabase(version = 4) { v ->
+            if (v == 1) seedVersion1()
+            if (v == 4) execSQL(
+                "INSERT INTO medication_entries (id, medication_id, start_date, end_date, status, notes, created_at) " +
+                    "VALUES (1, 2, '2026-05-01', '2026-05-10', 'COMPLETED', 'hommikul', 5000)"
+            )
+        }
+
+        val db = openProduction()
+
+        assertEquals(
+            listOf(listOf(2L, "2026-05-01", "2026-05-10", "COMPLETED", "hommikul", 5_000L, 0L, 1L, "08:00", null, "DAYS", "", null)),
+            db.rows(
+                "SELECT medication_id, start_date, end_date, status, notes, created_at, reminder_enabled, " +
+                    "reminder_interval_days, reminder_time, target_uid, reminder_type, reminder_weekdays, remote_id " +
+                    "FROM medication_entries"
+            )
+        )
+    }
+
+    @Test
+    fun `a taken log recorded at version 5 survives and stays one per course and day`() {
+        legacyDatabase(version = 5) { v ->
+            if (v == 1) seedVersion1()
+            if (v == 5) {
+                execSQL(
+                    "INSERT INTO medication_entries (id, medication_id, start_date, created_at, reminder_enabled) " +
+                        "VALUES (1, 1, '2026-05-01', 5000, 1)"
+                )
+                execSQL(
+                    "INSERT INTO medication_taken_log (medication_entry_id, date, taken_at, taken_by_uid) " +
+                        "VALUES (1, '2026-05-02', 6000, 'uid-1')"
+                )
+            }
+        }
+
+        val db = openProduction()
+
+        assertEquals(
+            listOf(listOf(1L, "2026-05-02", 6_000L, "uid-1")),
+            db.rows("SELECT medication_entry_id, date, taken_at, taken_by_uid FROM medication_taken_log")
+        )
+        assertConstraintFails(
+            db,
+            "INSERT INTO medication_taken_log (medication_entry_id, date, taken_at, taken_by_uid) VALUES (1, '2026-05-02', 7000, 'uid-2')",
+            "UNIQUE constraint failed: medication_taken_log"
+        )
+    }
+
+    @Test
+    fun `the 6 to 7 icon swap changes predefined symptoms only and adds the three new ones once`() {
+        legacyDatabase(version = 6) { v ->
+            if (v == 1) seedVersion1()
+            if (v == 6) execSQL("INSERT INTO symptom_records (name_et, icon, is_custom) VALUES ('Köha', '🐸', 1)")
+        }
+
+        val db = openProduction()
+
+        assertEquals(
+            listOf(listOf("🗣", 0L), listOf("🐸", 1L)),
+            db.rows("SELECT icon, is_custom FROM symptom_records WHERE name_et = 'Köha' ORDER BY is_custom")
+        )
+        assertEquals("😮", db.rows("SELECT icon FROM symptom_records WHERE name_et = 'Kurgu sügelus'").single()[0])
+        listOf("Põletikuline nohu", "Ninaverejooks", "Palavik").forEach { name ->
+            assertEquals(name, 1, db.rows("SELECT id FROM symptom_records WHERE name_et = ?", name).size)
+        }
+    }
+
+    @Test
+    fun `a custom symptom named like a new predefined one is duplicated by 6 to 7 (known defect)`() {
+        legacyDatabase(version = 6) { v ->
+            if (v == 1) seedVersion1()
+            if (v == 6) execSQL("INSERT INTO symptom_records (name_et, icon, is_custom) VALUES ('Palavik', '🥵', 1)")
+        }
+
+        val db = openProduction()
+
+        assertEquals(
+            listOf(listOf("🌡️", 0L), listOf("🥵", 1L)),
+            db.rows("SELECT icon, is_custom FROM symptom_records WHERE name_et = 'Palavik' ORDER BY is_custom")
+        )
+    }
+
+    @Test
+    fun `the 7 to 8 rename corrects predefined medication names and leaves custom ones`() {
+        legacyDatabase(version = 7) { v ->
+            if (v == 1) seedVersion1()
+            if (v == 7) {
+                misspellPredefinedMedications()
+                execSQL(
+                    "INSERT INTO medication_records (name, dosage, category, icon, is_custom, created_at) " +
+                        "VALUES ('Feksofenadiiin', '120 mg', 'ANTIHISTAMINE', '💊', 1, 9000)"
+                )
+            }
+        }
+
+        val db = openProduction()
+
+        assertEquals(FRESH_MEDICATIONS, db.rows(
+            "SELECT name, category, icon, is_custom, dosage FROM medication_records WHERE is_custom = 0 ORDER BY id"
+        ))
+        assertEquals(
+            listOf(listOf("Feksofenadiiin", "120 mg")),
+            db.rows("SELECT name, dosage FROM medication_records WHERE is_custom = 1")
+        )
+    }
+
+    @Test
+    fun `marks and quick marks from version 8 become self records at Tallinn, one self mark per date`() {
+        legacyDatabase(version = 8) { v ->
+            if (v == 1) seedVersion1()
+            if (v == 8) {
+                execSQL("INSERT INTO symptom_marks (date, notes, created_at) VALUES ('2026-05-03', 'halb päev', 8000)")
+                execSQL("INSERT INTO quick_marks (date, time_slot, hour, icon, created_at) VALUES ('2026-05-03', 'HOURLY', 9, '🤧', 8100)")
+                execSQL("INSERT INTO custom_icons (icon) VALUES ('🌼')")
+            }
+        }
+
+        val db = openProduction()
+
+        assertEquals(
+            listOf(listOf("2026-05-03", "halb päev", 8_000L, null, 23L)),
+            db.rows("SELECT date, notes, created_at, target_uid, station_id FROM symptom_marks")
+        )
+        assertEquals(
+            listOf(listOf("2026-05-03", "HOURLY", 9L, "🤧", 8_100L, null, 23L)),
+            db.rows("SELECT date, time_slot, hour, icon, created_at, target_uid, station_id FROM quick_marks")
+        )
+        assertEquals(listOf(listOf("🌼")), db.rows("SELECT icon FROM custom_icons"))
+        assertConstraintFails(
+            db,
+            "INSERT INTO symptom_marks (date, notes, created_at, target_uid, station_id) VALUES ('2026-05-03', '', 8200, NULL, 23)",
+            DiaryDatabase.ONE_SELF_MARK_PER_DATE
+        )
+        db.execSQL("INSERT INTO symptom_marks (date, notes, created_at, target_uid, station_id) VALUES ('2026-05-03', '', 8300, 'u1', 23)")
+        db.execSQL("INSERT INTO symptom_marks (date, notes, created_at, target_uid, station_id) VALUES ('2026-05-03', '', 8400, 'u2', 23)")
+        assertConstraintFails(
+            db,
+            "INSERT INTO symptom_marks (date, notes, created_at, target_uid, station_id) VALUES ('2026-05-03', '', 8500, 'u1', 23)",
+            "UNIQUE constraint failed: symptom_marks"
+        )
+    }
+
+    @Test
+    fun `a correctly spelled custom medication gets a same-named predefined twin from 7 to 8 (known defect)`() {
+        legacyDatabase(version = 7) { v ->
+            if (v == 1) seedVersion1()
+            if (v == 7) {
+                misspellPredefinedMedications()
+                execSQL(
+                    "INSERT INTO medication_records (name, dosage, category, icon, is_custom, created_at) " +
+                        "VALUES ('Feksofenadiin', '', 'ANTIHISTAMINE', '💊', 1, 9000)"
+                )
+            }
+        }
+
+        val db = openProduction()
+
+        assertEquals(
+            listOf(listOf(0L), listOf(1L)),
+            db.rows("SELECT is_custom FROM medication_records WHERE name = 'Feksofenadiin' ORDER BY is_custom")
+        )
+    }
+
+    private fun SupportSQLiteDatabase.misspellPredefinedMedications() {
+        execSQL("UPDATE medication_records SET name = 'Loratadiiin (Claritin)' WHERE name = 'Loratadiin (Claritin)'")
+        execSQL("UPDATE medication_records SET name = 'Feksofenadiiin' WHERE name = 'Feksofenadiin'")
+        execSQL("UPDATE medication_records SET name = 'Flutikasooon (Flixonase)' WHERE name = 'Flutikasoon (Flixonase)'")
+    }
+
+    private fun legacyDatabase(version: Int, seed: SupportSQLiteDatabase.(atVersion: Int) -> Unit) {
+        val callback = object : SupportSQLiteOpenHelper.Callback(version) {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                V1_SCHEMA.forEach(db::execSQL)
+                db.seed(1)
+                CHAIN.take(version - 1).forEach { migration ->
+                    migration.migrate(db)
+                    db.seed(migration.endVersion)
+                }
+            }
+
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) =
+                fail("fresh file expected, found version $oldVersion")
+        }
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(app).name(DB_NAME).callback(callback).build()
+        )
+        helper.writableDatabase
+        helper.close()
+    }
+
+    private fun openProduction(): SupportSQLiteDatabase =
+        DiaryDatabase.getInstance(app).openHelper.writableDatabase.also { db ->
+            assertTrue("dangling foreign keys after the upgrade", db.rows("PRAGMA foreign_key_check").isEmpty())
+        }
+
+    private fun SupportSQLiteDatabase.seedVersion1() {
+        V1_SYMPTOMS.forEach { (name, icon) ->
+            execSQL("INSERT INTO symptom_records (name_et, icon, is_custom) VALUES (?, ?, 0)", arrayOf(name, icon))
+        }
+        execSQL("INSERT INTO symptom_records (id, name_et, icon, is_custom) VALUES (13, 'Kõhuvalu', '🤢', 1)")
+        execSQL(
+            "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at) " +
+                "VALUES (1, '2026-05-01', 'FULL_DAY', NULL, 7, 'kevad', 1000)"
+        )
+        execSQL(
+            "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at) " +
+                "VALUES (2, '2026-05-02', 'HOURLY', 14, 3, '', 2000)"
+        )
+        execSQL("INSERT INTO diary_symptoms (diary_entry_id, symptom_id, severity) VALUES (1, 1, 4), (1, 13, 2), (2, 2, 5)")
+        execSQL("INSERT INTO allergen_entries (id, diary_entry_id, name, category, severity) VALUES (1, 1, 'Kass', 'ANIMAL', 3)")
+    }
+
+    private fun SupportSQLiteDatabase.rows(sql: String, vararg args: Any?): List<List<Any?>> =
+        query(sql, args).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    add((0 until c.columnCount).map { i ->
+                        when (c.getType(i)) {
+                            android.database.Cursor.FIELD_TYPE_NULL -> null
+                            android.database.Cursor.FIELD_TYPE_INTEGER -> c.getLong(i)
+                            else -> c.getString(i)
+                        }
+                    })
+                }
+            }
+        }
+
+    private fun assertConstraintFails(db: SupportSQLiteDatabase, sql: String, reason: String) {
+        try {
+            db.execSQL(sql)
+        } catch (expected: SQLiteConstraintException) {
+            assertTrue("expected \"$reason\" in: ${expected.message}", expected.message.orEmpty().contains(reason))
+            return
+        }
+        fail("expected a constraint failure ($reason) for: $sql")
+    }
+
+    private companion object {
+        const val DB_NAME = "pollen_diary.db"
+
+        val CHAIN: List<Migration> = listOf(
+            DiaryDatabase.MIGRATION_1_2, DiaryDatabase.MIGRATION_2_3, DiaryDatabase.MIGRATION_3_4,
+            DiaryDatabase.MIGRATION_4_5, DiaryDatabase.MIGRATION_5_6, DiaryDatabase.MIGRATION_6_7,
+            DiaryDatabase.MIGRATION_7_8, DiaryDatabase.MIGRATION_8_9, DiaryDatabase.MIGRATION_9_10,
+            DiaryDatabase.MIGRATION_10_11, DiaryDatabase.MIGRATION_11_12, DiaryDatabase.MIGRATION_12_13
+        )
+
+        val V1_SCHEMA = listOf(
+            "CREATE TABLE IF NOT EXISTS `diary_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, " +
+                "`time_slot` TEXT NOT NULL, `hour` INTEGER, `overall_severity` INTEGER NOT NULL, `notes` TEXT NOT NULL, " +
+                "`created_at` INTEGER NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS `symptom_records` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`name_et` TEXT NOT NULL, `icon` TEXT NOT NULL, `is_custom` INTEGER NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS `diary_symptoms` (`diary_entry_id` INTEGER NOT NULL, `symptom_id` INTEGER NOT NULL, " +
+                "`severity` INTEGER NOT NULL, PRIMARY KEY(`diary_entry_id`, `symptom_id`), " +
+                "FOREIGN KEY(`diary_entry_id`) REFERENCES `diary_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                "FOREIGN KEY(`symptom_id`) REFERENCES `symptom_records`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            "CREATE INDEX IF NOT EXISTS `index_diary_symptoms_diary_entry_id` ON `diary_symptoms` (`diary_entry_id`)",
+            "CREATE INDEX IF NOT EXISTS `index_diary_symptoms_symptom_id` ON `diary_symptoms` (`symptom_id`)",
+            "CREATE TABLE IF NOT EXISTS `allergen_entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`diary_entry_id` INTEGER NOT NULL, `name` TEXT NOT NULL, `category` TEXT NOT NULL, `severity` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`diary_entry_id`) REFERENCES `diary_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            "CREATE INDEX IF NOT EXISTS `index_allergen_entries_diary_entry_id` ON `allergen_entries` (`diary_entry_id`)",
+            "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+            "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'v1-identity-hash')"
+        )
+
+        val V1_SYMPTOMS = listOf(
+            "Aevastamine" to "🤧", "Nohu" to "🤒", "Sügelus" to "🫳", "Köha" to "😮",
+            "Silmade punetus" to "👁", "Lööve" to "🔴", "Hingamisraskused" to "😤", "Peavalu" to "🤕",
+            "Väsimus" to "😴", "Kurgu sügelus" to "🗣", "Nina ummistus" to "👃", "Pisaravool" to "😢"
+        )
+
+        val FRESH_SYMPTOM_ICONS = linkedMapOf(
+            "Aevastamine" to "🤧", "Nohu" to "🤒", "Sügelus" to "🫳", "Köha" to "🗣",
+            "Silmade punetus" to "👁", "Lööve" to "🔴", "Hingamisraskused" to "😤", "Peavalu" to "🤕",
+            "Väsimus" to "😴", "Kurgu sügelus" to "😮", "Nina ummistus" to "👃", "Pisaravool" to "😢",
+            "Põletikuline nohu" to "🔥", "Ninaverejooks" to "🩸", "Palavik" to "🌡️"
+        )
+
+        val FRESH_MEDICATIONS = listOf(
+            listOf("Tsetirisiin (Zyrtec)", "ANTIHISTAMINE", "💊", 0L, ""),
+            listOf("Loratadiin (Claritin)", "ANTIHISTAMINE", "💊", 0L, ""),
+            listOf("Desloratadiin", "ANTIHISTAMINE", "💊", 0L, ""),
+            listOf("Feksofenadiin", "ANTIHISTAMINE", "💊", 0L, ""),
+            listOf("Mometasoonfuroaat (Nasonex)", "NASAL_SPRAY", "👃", 0L, ""),
+            listOf("Flutikasoon (Flixonase)", "NASAL_SPRAY", "👃", 0L, ""),
+            listOf("Olopatadiin (Patanol)", "EYE_DROPS", "👁", 0L, ""),
+            listOf("Kromoglitsiinhape", "EYE_DROPS", "👁", 0L, "")
+        )
+    }
+}
