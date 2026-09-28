@@ -13,6 +13,7 @@ import ee.nano.domain.analysis.CorrelationAnalyzer
 import ee.nano.domain.analysis.DatedStation
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.repository.IOieRepository
@@ -34,6 +35,7 @@ import ee.nano.testsupport.SeasonFixture
 import ee.nano.ui.diary.CalendarDay
 import ee.nano.ui.diary.CalendarUiState
 import ee.nano.ui.diary.CalendarViewModel
+import ee.nano.ui.diary.resolveActiveRemoteRecords
 import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.oie.OieUiState
 import ee.nano.ui.oie.OieViewModel
@@ -149,6 +151,50 @@ class StationInvarianceTest {
                 val analysis = analysisRecords(fixture, selected, childMarks = childMarks)
                 assertEquals("Analüüs lost a child's day mark $at", childMarks.map { it.date }.toSet(), analysis.markedDates)
             }
+        }
+    }
+
+    @Test(timeout = 180_000)
+    fun `Päevik's synced records of a linked child all reach the grid whichever station they carry`() {
+        for (fixture in listOf(SeasonFixture.createRich(tallinn), SeasonFixture.createRich(tartu), SeasonFixture.createMixed())) {
+            val childMarks = fixture.evidence.symptomMarks.filter { it.targetUid == SECOND_PERSON_UID }
+            val childQuick = fixture.quickMarks.filter { it.targetUid == SECOND_PERSON_UID }
+            val symptomsByEntry = fixture.evidence.diarySymptoms.groupBy { it.diaryEntryId }
+            val childDetails = fixture.evidence.diaryEntries.map { entry ->
+                DiaryEntryWithDetails(
+                    entry = entry.copy(targetUid = null),
+                    symptoms = symptomsByEntry[entry.id].orEmpty(),
+                    allergens = fixture.allergens.filter { it.diaryEntryId == entry.id },
+                    symptomRecords = fixture.evidence.symptomRecords.map { it.copy(icon = "🤧") }
+                )
+            }
+            assertTrue("the child has no synced records - the assertion would be vacuous", childMarks.isNotEmpty() && childQuick.isNotEmpty() && childDetails.isNotEmpty())
+            assertTrue("no synced symptoms - the icon assertion would be vacuous", childDetails.any { it.symptoms.isNotEmpty() })
+
+            val records = resolveActiveRemoteRecords(
+                selectedChildUid = SECOND_PERSON_UID,
+                selectedDependentId = null,
+                useRemoteOwnData = true,
+                childrenSymptomMarks = mapOf(SECOND_PERSON_UID to childMarks),
+                dependentSymptomMarks = mapOf("dependent" to listOf(SymptomMark(id = 999, date = SEASON_START_DATE))),
+                childrenDiaryDetails = mapOf(SECOND_PERSON_UID to childDetails),
+                dependentDiaryDetails = emptyMap(),
+                childrenQuickMarks = mapOf(SECOND_PERSON_UID to childQuick),
+                dependentQuickMarks = emptyMap(),
+                ownDiaryDetails = listOf(DiaryEntryWithDetails(DiaryEntry(id = 998, date = SEASON_END_DATE), emptyList(), emptyList())),
+                ownQuickMarks = emptyList(),
+                allSymptoms = emptyList(),
+                localQuickMarkIds = emptySet()
+            )
+
+            assertEquals(childMarks.map { it.id }.toSet(), records.symptomMarks.map { it.id }.toSet())
+            assertEquals(childDetails.map { it.entry.date }.toSet(), records.diaryDates)
+            assertEquals(childQuick.groupBy({ it.date }, { it.icon }), records.quickMarksByDate)
+            assertEquals(
+                "a synced symptom's icon comes from its own record",
+                childDetails.filter { it.symptoms.isNotEmpty() }.map { it.entry.date }.toSet(),
+                records.symptomIconsByDate.keys
+            )
         }
     }
 

@@ -7,6 +7,7 @@ import ee.nano.data.remote.DiaryEntryWithDetails
 import ee.nano.data.remote.diaryEntryToFirestore
 import ee.nano.data.remote.quickMarkToFirestore
 import ee.nano.data.remote.symptomMarkToFirestore
+import ee.nano.data.remote.toSymptomMark
 import ee.nano.domain.model.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -187,6 +188,36 @@ class DiarySyncManager(
             }
         }
     }
+
+    private fun diaryRoot(db: FirebaseFirestore, currentUid: String, uid: String, isDependent: Boolean) =
+        if (isDependent) db.collection("marks").document(currentUid).collection("dependents").document(uid)
+        else db.collection("marks").document(uid)
+
+    suspend fun uploadDiaryEntryFullAwait(
+        db: FirebaseFirestore, currentUid: String, uid: String, entry: DiaryEntry, symptoms: List<DiarySymptom>,
+        allergens: List<AllergenEntry>, symptomRecords: List<SymptomRecord>, isDependent: Boolean
+    ) {
+        diaryRoot(db, currentUid, uid, isDependent).collection("diaryEntries").document(entry.id.toString())
+            .set(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords)).await()
+    }
+
+    suspend fun deleteDiaryEntryRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, entryId: Long, isDependent: Boolean) {
+        diaryRoot(db, currentUid, uid, isDependent).collection("diaryEntries").document(entryId.toString()).delete().await()
+    }
+
+    suspend fun uploadSymptomMarkAwait(db: FirebaseFirestore, uid: String, mark: SymptomMark) {
+        db.collection("marks").document(uid).collection("symptomMarks").document(mark.id.toString())
+            .set(symptomMarkToFirestore(mark)).await()
+    }
+
+    suspend fun deleteSymptomMarkRemoteAwait(db: FirebaseFirestore, uid: String, markId: Long) {
+        db.collection("marks").document(uid).collection("symptomMarks").document(markId.toString()).delete().await()
+    }
+
+    suspend fun fetchSymptomMarks(db: FirebaseFirestore, uid: String): List<SymptomMark> =
+        db.collection("marks").document(uid).collection("symptomMarks")
+            .get(com.google.firebase.firestore.Source.SERVER).await()
+            .documents.mapNotNull { doc -> runCatching { doc.toSymptomMark() }.getOrNull() }
 
     fun deleteSymptomMarkRemote(db: FirebaseFirestore, uid: String, markId: Long) {
         scope.launch {

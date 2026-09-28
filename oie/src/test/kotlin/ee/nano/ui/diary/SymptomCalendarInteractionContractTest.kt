@@ -305,6 +305,66 @@ class SymptomCalendarInteractionContractTest {
         assertEquals(999L, result.createdAt)
     }
 
+    @Test
+    fun `a local mark standing for a diary entry opens as LOCAL_ENTRY, a plain one as LOCAL`() {
+        val entryMark = SymptomMark(id = 9, date = date, notes = "entry")
+        val plain = SymptomMark(id = 3, date = "2026-09-04", notes = "plain", stationId = OieStation.PARNU.id)
+        fun draftFor(d: String) = createSymptomNoteDraft(
+            isReadOnly = false,
+            activeTargetUid = null,
+            date = d,
+            localMarks = listOf(entryMark, plain),
+            remoteOwnMarks = emptyList(),
+            childMarks = emptyList(),
+            localEntryMarkDates = setOf(date)
+        )
+
+        assertEquals(SymptomNoteOrigin.LOCAL_ENTRY, draftFor(date)?.origin)
+        assertEquals(9L, draftFor(date)?.markId)
+        val plainDraft = draftFor("2026-09-04")
+        assertEquals(SymptomNoteOrigin.LOCAL, plainDraft?.origin)
+        assertEquals(OieStation.PARNU.id, plainDraft?.markStationId)
+    }
+
+    @Test
+    fun `a child card corrects the mark it opened on even after the listener dropped it`() {
+        val opened = SymptomMark(id = 7, date = date, notes = "vana", createdAt = 111L, stationId = OieStation.TALLINN.id)
+
+        val result = resolveSymptomMarkForSave(
+            opened = opened, live = null, date = date, note = "uus",
+            stationId = OieStation.TARTU.id, preselectedStationId = OieStation.KURESSAARE.id, now = 999L
+        )
+
+        assertEquals(7L, result.id)
+        assertEquals(111L, result.createdAt)
+        assertEquals(OieStation.TARTU.id, result.stationId)
+    }
+
+    @Test
+    fun `a new child mark saved after one appeared adds the note to it and keeps its city`() {
+        val live = SymptomMark(id = 5, date = date, notes = "teise seadme märkus", createdAt = 50L, stationId = OieStation.JOHVI.id)
+
+        val result = resolveSymptomMarkForSave(
+            opened = null, live = live, date = date, note = "uus",
+            stationId = OieStation.DEFAULT.id, preselectedStationId = OieStation.KURESSAARE.id, now = 999L
+        )
+
+        assertEquals(5L, result.id)
+        assertEquals("the other writer's note stays", "teise seadme märkus\nuus", result.notes)
+        assertEquals("the card never showed this mark's city, so the default must not overwrite it", OieStation.JOHVI.id, result.stationId)
+    }
+
+    @Test
+    fun `a new child mark with none appearing is new at the preselection`() {
+        val result = resolveSymptomMarkForSave(
+            opened = null, live = null, date = date, note = "uus",
+            stationId = OieStation.DEFAULT.id, preselectedStationId = OieStation.KURESSAARE.id, now = 999L
+        )
+
+        assertEquals(999L, result.id)
+        assertEquals(OieStation.KURESSAARE.id, result.stationId)
+    }
+
     private fun tapAction(
         isReadOnly: Boolean = false,
         activeTargetUid: String? = null,

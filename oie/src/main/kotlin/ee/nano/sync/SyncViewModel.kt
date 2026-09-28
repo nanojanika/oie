@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import ee.nano.data.local.DayRecordMerge
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.*
@@ -23,8 +24,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class SyncViewModel(
     private val profileStore: UserProfileStore,
@@ -1043,6 +1047,76 @@ class SyncViewModel(
         return !blocked
     }
 
+    private val remoteCleanupLock = Mutex()
+
+    fun flushPendingRemoteCleanups(): Job = viewModelScope.launch {
+        if (!remoteCleanupLock.tryLock()) return@launch
+        try {
+            runPendingRemoteCleanups()
+        } finally {
+            remoteCleanupLock.unlock()
+        }
+    }
+
+    private suspend fun runPendingRemoteCleanups() {
+        val ownUid = syncService.currentUid.value ?: return
+        if (profile.value.isInactive) return
+        val pending = try { dao.getPendingRemoteCleanups() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            logCleanupFailure("pending remote cleanups unreadable", e)
+            return
+        }
+        for (cleanup in pending) {
+            val uid = cleanupUid(cleanup.targetUid, ownUid) ?: continue
+            try {
+                if (runRemoteCleanup(cleanup, uid)) dao.deletePendingRemoteCleanup(cleanup.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logCleanupFailure("remote cleanup ${cleanup.kind} ${cleanup.loserId} failed", e)
+            }
+        }
+    }
+
+    private fun logCleanupFailure(what: String, e: Exception) {
+        runCatching { Log.w(TAG, "$what: ${e.message}") }
+    }
+
+    private fun cleanupUid(targetUid: String?, ownUid: String): String? = when {
+        targetUid == null -> ownUid
+        dependents.value.any { it.id == targetUid } -> targetUid
+        linkedChildren.value.any { it.uid == targetUid && !it.isInactive } -> targetUid
+        else -> null
+    }
+
+    private suspend fun runRemoteCleanup(cleanup: PendingRemoteCleanup, uid: String): Boolean {
+        when (cleanup.kind) {
+            PendingRemoteCleanup.KIND_DIARY_ENTRY -> {
+                dao.getEntryById(cleanup.survivorId)?.let { survivor ->
+                    val symptoms = dao.getDiarySymptomsForEntry(survivor.id)
+                    val symptomIds = symptoms.map { it.symptomId }.toSet()
+                    syncService.uploadDiaryEntryFullAwait(
+                        uid, survivor, symptoms, dao.getAllergensForEntryOnce(survivor.id),
+                        dao.getAllSymptomsOnce().filter { it.id in symptomIds }
+                    )
+                }
+                if (cleanup.loserId != cleanup.survivorId) syncService.deleteDiaryEntryRemoteAwait(uid, cleanup.loserId)
+            }
+            PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS -> {
+                if (cleanup.targetUid != null) return true
+                val plan = planSelfMarkReconcile(dao.getAllSelfSymptomMarks(), syncService.fetchSymptomMarks(uid))
+                plan.survivors.forEach { planned ->
+                    val fresh = dao.getSymptomMarkById(planned.id) ?: return@forEach
+                    val merged = fresh.copy(notes = DayRecordMerge.notes(listOf(fresh.notes, planned.notes)))
+                    if (merged != fresh) dao.updateSymptomMark(merged)
+                    syncService.uploadSymptomMarkAwait(uid, merged)
+                }
+                plan.loserIds.forEach { syncService.deleteSymptomMarkRemoteAwait(uid, it) }
+            }
+            else -> return false
+        }
+        return true
+    }
+
     private fun mergeIconMaps(
         first: Map<String, List<String>>,
         second: Map<String, List<String>>
@@ -1079,6 +1153,13 @@ class SyncViewModel(
             }
         }
         viewModelScope.launch {
+            combine(currentUid, dependents, linkedChildren) { uid, deps, children ->
+                Triple(uid, deps.map { it.id }.toSet(), children.filterNot { it.isInactive }.map { it.uid }.toSet())
+            }.distinctUntilChanged().collect { (uid, _, _) ->
+                if (uid != null) flushPendingRemoteCleanups()
+            }
+        }
+        viewModelScope.launch {
             dependents.collect { deps ->
                 deps.forEach { 
                     profileStore.savePersonName(it.id, it.nickname)
@@ -1095,5 +1176,6 @@ class SyncViewModel(
 
     private companion object {
         const val FORECAST_HORIZON_DAYS = 4
+        const val TAG = "SyncViewModel"
     }
 }

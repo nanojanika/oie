@@ -53,8 +53,8 @@ class CalendarSectionActionsGateTest {
         val actions = actionsFor(listOf(closedChild), loaded = true)
         var applied: Boolean? = null
 
-        assertFalse(actions.onSymptomDayLongPress(DATE, "note", 1))
-        actions.onUpdateSymptomMarkNote(DATE, "note", 1) { applied = it }
+        assertFalse(actions.onSymptomDayLongPress(DATE, "note", 1, null))
+        actions.onUpdateSymptomMarkNote(DATE, "note", 1, null) { applied = it }
 
         assertEquals(false, applied)
     }
@@ -89,10 +89,12 @@ class CalendarSectionActionsGateTest {
 
         actions.onDayTap(DATE)
         actions.onSymptomDayTap(DATE)
-        actions.onSymptomDayLongPress(DATE, "note", 1)
+        actions.onSymptomDayLongPress(DATE, "note", 1, null)
         actions.onToggleSymptomMark(DATE, "note")
-        actions.onUpdateSymptomMarkNote(DATE, "note", 1) {}
+        actions.onUpdateSymptomMarkNote(DATE, "note", 1, null) {}
         actions.onUpdateRemoteOwnMark(SymptomMark(id = 1L, date = DATE))
+        actions.onMarkDay(DATE, "note")
+        actions.onRemoveSymptomMark(DATE, 1L)
         actions.onMarkMedicationTaken(4L)
         actions.onMarkMedicationTakenOnDate(4L, DATE)
         actions.onUnmarkMedicationTaken(4L)

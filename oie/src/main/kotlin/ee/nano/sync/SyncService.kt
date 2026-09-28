@@ -175,6 +175,18 @@ class SyncService(
     }
     fun uploadSymptomMark(uid: String, mark: SymptomMark) = diaryManager.uploadSymptomMark(dbOrThrow(), uid, mark)
     fun deleteSymptomMarkRemote(uid: String, markId: Long) = diaryManager.deleteSymptomMarkRemote(dbOrThrow(), uid, markId)
+    suspend fun fetchSymptomMarks(uid: String): List<SymptomMark> = diaryManager.fetchSymptomMarks(dbOrThrow(), uid)
+
+    suspend fun uploadDiaryEntryFullAwait(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) {
+        val current = currentUid.value ?: error("No user")
+        diaryManager.uploadDiaryEntryFullAwait(dbOrThrow(), current, uid, entry, s, a, sr, dependents.value.any { it.id == uid })
+    }
+    suspend fun deleteDiaryEntryRemoteAwait(uid: String, entryId: Long) {
+        val current = currentUid.value ?: error("No user")
+        diaryManager.deleteDiaryEntryRemoteAwait(dbOrThrow(), current, uid, entryId, dependents.value.any { it.id == uid })
+    }
+    suspend fun uploadSymptomMarkAwait(uid: String, mark: SymptomMark) = diaryManager.uploadSymptomMarkAwait(dbOrThrow(), uid, mark)
+    suspend fun deleteSymptomMarkRemoteAwait(uid: String, markId: Long) = diaryManager.deleteSymptomMarkRemoteAwait(dbOrThrow(), uid, markId)
     fun uploadMedicationRecord(uid: String, record: MedicationRecord) = medicationManager.uploadMedicationRecord(dbOrThrow(), uid, record)
     fun deleteMedicationRecordRemote(uid: String, recordId: Long) = medicationManager.deleteMedicationRecordRemote(dbOrThrow(), uid, recordId)
     fun uploadMedicationEntry(uid: String, entry: MedicationEntry, record: MedicationRecord? = null) {

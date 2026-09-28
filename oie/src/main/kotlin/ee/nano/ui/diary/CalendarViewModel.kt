@@ -1,6 +1,7 @@
 package ee.nano.ui.diary
 
 import ee.nano.util.DateUtils
+import ee.nano.data.local.DayRecordMerge
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.remote.DiaryEntryWithDetails
@@ -14,6 +15,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.newRecordId
 import ee.nano.domain.model.medicationTakenFactId
+import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
@@ -25,6 +27,7 @@ import ee.nano.domain.enum.TimeSlot
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.notification.MedicationReminderScheduler
+import ee.nano.ui.analysis.SyncedSymptomCatalogue
 
 import android.app.Application
 import android.database.sqlite.SQLiteConstraintException
@@ -41,6 +44,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 
 class CalendarViewModel(
@@ -100,6 +105,8 @@ class CalendarViewModel(
     var onQuickMarkCorrected: ((QuickMark) -> Unit)? = null
     var onQuickMarkDeleted: ((Long) -> Unit)? = null
 
+    var onPendingRemoteCleanup: (() -> Unit)? = null
+
     private var _activeTargetUid: String? = null
     private var _activeTargetName: String? = null
 
@@ -131,6 +138,11 @@ class CalendarViewModel(
 
     private val _localSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
     val localSymptomMarks: StateFlow<List<SymptomMark>> = _localSymptomMarks
+
+    private val _localEntryMarkDates = MutableStateFlow<Set<String>>(emptySet())
+    val localEntryMarkDates: StateFlow<Set<String>> = _localEntryMarkDates
+
+    private fun dayLock(date: String, targetUid: String?): Mutex = Companion.dayLock(date, targetUid)
 
     private val _monitoredSymptomIds = MutableStateFlow<Set<Long>>(emptySet())
     val monitoredSymptomIds: StateFlow<Set<Long>> = _monitoredSymptomIds
@@ -195,9 +207,13 @@ class CalendarViewModel(
             val localEntry = dao.getEntriesForDate(dateStr, _activeTargetUid).firstOrNull()
             val existingEntry = localEntry ?: remoteDetail?.entry
 
+            val showsRemote = remoteDetail != null && (localEntry == null || localEntry.id == remoteDetail.entry.id)
+            val catalogue = if (showsRemote) SyncedSymptomCatalogue(dao.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID) else null
             val selectedSymptoms: Map<Long, Int?> = when {
-                remoteDetail != null && (localEntry == null || localEntry.id == remoteDetail.entry.id) ->
-                    remoteDetail.symptoms.associate { it.symptomId to it.severity }
+                showsRemote && remoteDetail != null && catalogue != null ->
+                    catalogue.symptomsOf(remoteDetail)
+                        .groupBy({ it.symptomId }, { it.severity })
+                        .mapValues { (_, feelings) -> feelings.reduce(DayRecordMerge::severity) }
                 localEntry != null ->
                     dao.getDiarySymptomsForEntry(localEntry.id).associate { it.symptomId to it.severity }
                 else -> emptyMap()
@@ -246,7 +262,8 @@ class CalendarViewModel(
                 oieSummary          = oieForDay,
                 quickMarks             = quickMarks,
                 activeMedications      = activeMedications,
-                stationId              = existingEntry?.stationId ?: currentStationId()
+                stationId              = existingEntry?.stationId ?: currentStationId(),
+                syncedSymptomRecords   = catalogue?.addedRecords.orEmpty()
             )
         }
     }
@@ -590,18 +607,90 @@ class CalendarViewModel(
         }
     }
 
+    private fun primaryMonitoredSymptomId(): Long? = _monitoredSymptomIds.value.find { it > 0 }
+
     fun toggleSymptomMark(dateStr: String, note: String = "", targetUid: String? = null) {
         viewModelScope.launch {
             val effectiveTargetUid = targetUid ?: _activeTargetUid
-            val primarySymptomId = _monitoredSymptomIds.value.find { it > 0 }
-            if (primarySymptomId != null) {
-                toggleDiarySymptom(dateStr, note, effectiveTargetUid, primarySymptomId)
-                refreshAfterDiarySymptomToggle()
-                return@launch
+            dayLock(dateStr, effectiveTargetUid).withLock {
+                val primarySymptomId = primaryMonitoredSymptomId()
+                if (primarySymptomId != null) {
+                    toggleDiarySymptom(dateStr, note, effectiveTargetUid, primarySymptomId)
+                    refreshAfterDiarySymptomToggle()
+                } else {
+                    toggleLocalSymptomMark(dateStr, note, effectiveTargetUid)
+                    refreshSymptomMarks()
+                }
             }
+        }
+    }
 
-            toggleLocalSymptomMark(dateStr, note, effectiveTargetUid)
-            refreshSymptomMarks()
+    fun markDay(dateStr: String, note: String = "") {
+        viewModelScope.launch {
+            val targetUid = _activeTargetUid
+            dayLock(dateStr, targetUid).withLock {
+                val primarySymptomId = primaryMonitoredSymptomId()
+                if (primarySymptomId != null) {
+                    val entry = dao.getEntriesForDate(dateStr, targetUid).firstOrNull()
+                    if (entry == null) {
+                        createDiaryEntryWithSymptom(dateStr, note, targetUid, primarySymptomId)
+                    } else {
+                        val withNote = if (note.isBlank()) entry else entry.copy(notes = DayRecordMerge.notes(listOf(entry.notes, note)))
+                        if (withNote != entry) dao.updateEntry(withNote)
+                        val symptoms = dao.getDiarySymptomsForEntry(entry.id)
+                        if (symptoms.none { it.symptomId == primarySymptomId }) {
+                            addDiarySymptom(withNote, symptoms, primarySymptomId)
+                        } else if (withNote != entry) {
+                            onDiaryEntrySaved?.invoke(withNote, symptoms, dao.getAllergensForEntryOnce(entry.id))
+                        }
+                    }
+                    refreshAfterDiarySymptomToggle()
+                } else {
+                    val existing = dao.getSymptomMarkForDate(dateStr, targetUid)
+                    if (existing == null) {
+                        insertLocalSymptomMark(dateStr, note, targetUid)
+                    } else {
+                        val withNote = if (note.isBlank()) existing else existing.copy(notes = DayRecordMerge.notes(listOf(existing.notes, note)))
+                        if (withNote != existing) {
+                            dao.updateSymptomMark(withNote)
+                            onSymptomMarkToggled?.invoke(withNote, null)
+                        }
+                    }
+                    refreshSymptomMarks()
+                }
+            }
+        }
+    }
+
+    fun removeSymptomMark(dateStr: String, markId: Long) {
+        viewModelScope.launch {
+            val targetUid = _activeTargetUid
+            dayLock(dateStr, targetUid).withLock {
+                val existing = dao.getSymptomMarkForDate(dateStr, targetUid)?.takeIf { it.id == markId }
+                if (existing != null) {
+                    dao.deleteSymptomMark(existing)
+                    onSymptomMarkToggled?.invoke(null, existing.id)
+                }
+                refreshSymptomMarks()
+            }
+        }
+    }
+
+    fun removeEntryDayMark(dateStr: String, entryId: Long) {
+        viewModelScope.launch {
+            val targetUid = _activeTargetUid
+            dayLock(dateStr, targetUid).withLock {
+                val entry = dao.getEntriesForDate(dateStr, targetUid).firstOrNull { it.id == entryId }
+                if (entry != null) {
+                    val monitored = _monitoredSymptomIds.value.filter { it > 0 }.toSet()
+                    var symptoms = dao.getDiarySymptomsForEntry(entry.id)
+                    symptoms.filter { it.symptomId in monitored }.forEach { symptom ->
+                        removeDiarySymptom(entry, symptoms, symptom.symptomId)
+                        symptoms = symptoms - symptom
+                    }
+                }
+                refreshAfterDiarySymptomToggle()
+            }
         }
     }
 
@@ -634,7 +723,15 @@ class CalendarViewModel(
             targetUid = targetUid,
             stationId = currentStationId()
         )
-        val entryId = dao.insertEntry(entry)
+        val entryId = try {
+            dao.insertEntry(entry)
+        } catch (e: SQLiteConstraintException) {
+            if (!isOneEntryPerDateViolation(e)) throw e
+            val existing = dao.getEntriesForDate(dateStr, targetUid).firstOrNull() ?: throw e
+            val symptoms = dao.getDiarySymptomsForEntry(existing.id)
+            if (symptoms.none { it.symptomId == symptomId }) addDiarySymptom(existing, symptoms, symptomId)
+            return
+        }
         val symptom = DiarySymptom(entryId, symptomId, severity = null)
         dao.insertDiarySymptom(symptom)
         onDiaryEntrySaved?.invoke(entry.copy(id = entryId), listOf(symptom), emptyList())
@@ -670,7 +767,10 @@ class CalendarViewModel(
             onSymptomMarkToggled?.invoke(null, existingMark.id)
             return
         }
+        insertLocalSymptomMark(dateStr, note, targetUid)
+    }
 
+    private suspend fun insertLocalSymptomMark(dateStr: String, note: String, targetUid: String?) {
         val mark = SymptomMark(id = newRecordId(), date = dateStr, notes = note, targetUid = targetUid, stationId = currentStationId())
         val id = try {
             dao.insertSymptomMark(mark)
@@ -685,33 +785,37 @@ class CalendarViewModel(
         dateStr: String,
         note: String,
         stationId: Int,
+        ref: DayMarkRef? = null,
         onApplied: (Boolean) -> Unit = {}
     ) {
         viewModelScope.launch {
-            val symptomIds = _monitoredSymptomIds.value
-            val primarySymptomId = symptomIds.find { it > 0 }
-            if (primarySymptomId != null) {
-                val entries = dao.getEntriesForDate(dateStr, _activeTargetUid)
-                val entry = entries.firstOrNull() ?: run {
-                    onApplied(false)
-                    return@launch
+            val targetUid = _activeTargetUid
+            dayLock(dateStr, targetUid).withLock {
+                val fromDiaryEntry = ref?.fromDiaryEntry ?: (primaryMonitoredSymptomId() != null)
+                if (fromDiaryEntry) {
+                    val entry = dao.getEntriesForDate(dateStr, targetUid)
+                        .firstOrNull { ref == null || it.id == ref.id }
+                    if (entry == null) {
+                        onApplied(false)
+                        return@withLock
+                    }
+                    val updated = entry.copy(notes = note, stationId = stationId)
+                    dao.updateEntry(updated)
+                    onDiaryEntrySaved?.invoke(updated, dao.getDiarySymptomsForEntry(entry.id), dao.getAllergensForEntryOnce(entry.id))
+                } else {
+                    val existing = dao.getSymptomMarkForDate(dateStr, targetUid)
+                        ?.takeIf { ref == null || it.id == ref.id }
+                    if (existing == null) {
+                        onApplied(false)
+                        return@withLock
+                    }
+                    val updated = existing.copy(notes = note, stationId = stationId)
+                    dao.updateSymptomMark(updated)
+                    onSymptomMarkToggled?.invoke(updated, null)
                 }
-                val updated = entry.copy(notes = note, stationId = stationId)
-                dao.updateEntry(updated)
-                onDiaryEntrySaved?.invoke(updated, dao.getDiarySymptomsForEntry(entry.id), dao.getAllergensForEntryOnce(entry.id))
                 refreshSymptomMarks()
                 onApplied(true)
-                return@launch
             }
-            val existing = dao.getSymptomMarkForDate(dateStr, _activeTargetUid) ?: run {
-                onApplied(false)
-                return@launch
-            }
-            val updated = existing.copy(notes = note, stationId = stationId)
-            dao.updateSymptomMark(updated)
-            onSymptomMarkToggled?.invoke(updated, null)
-            refreshSymptomMarks()
-            onApplied(true)
         }
     }
 
@@ -724,57 +828,133 @@ class CalendarViewModel(
         notes:            String,
         selectedSymptoms: Map<Long, Int?>,
         allergens:        List<AllergenEntry>,
-        stationId:        Int
+        stationId:        Int,
+        syncedSymptomRecords: List<SymptomRecord> = emptyList()
     ) {
         viewModelScope.launch {
-            val persistedEntry = existingEntry?.takeIf { candidate ->
-                dao.getEntriesForDate(dateStr, _activeTargetUid).any { it.id == candidate.id }
+            val targetUid = _activeTargetUid
+            dayLock(dateStr, targetUid).withLock {
+                val form = EntryForm(dateStr, existingEntry, timeSlot, hour, overallSeverity, notes,
+                    resolveSyncedSymptoms(selectedSymptoms, syncedSymptomRecords), allergens, stationId, targetUid)
+                try {
+                    persistEntryForm(form, dao.getEntriesForDate(dateStr, targetUid).firstOrNull())
+                } catch (e: SQLiteConstraintException) {
+                    if (!isOneEntryPerDateViolation(e)) throw e
+                    persistEntryForm(form, dao.getEntriesForDate(dateStr, targetUid).firstOrNull() ?: throw e)
+                }
+                _selectedDay.value = null
+                loadCalendar()
             }
-
-            val entryId: Long
-            val entryToSync: DiaryEntry
-            if (persistedEntry != null) {
-                val updated = persistedEntry.copy(
-                    timeSlot        = timeSlot,
-                    hour            = hour,
-                    overallSeverity = overallSeverity,
-                    notes           = notes,
-                    stationId       = stationId
-                )
-                dao.updateEntry(updated)
-                entryId = persistedEntry.id
-                entryToSync = updated
-                dao.deleteDiarySymptomsByEntry(entryId)
-                dao.deleteAllergensByEntry(entryId)
-            } else {
-                val newEntry = (existingEntry ?: DiaryEntry(id = newRecordId(), date = dateStr, stationId = stationId)).copy(
-                    date            = dateStr,
-                    timeSlot        = timeSlot,
-                    hour            = hour,
-                    overallSeverity = overallSeverity,
-                    notes           = notes,
-                    targetUid       = _activeTargetUid,
-                    stationId       = stationId
-                )
-                entryId = dao.insertEntry(newEntry)
-                entryToSync = newEntry.copy(id = entryId)
-            }
-            val symptomRows = selectedSymptoms.map { (sid, sev) ->
-                DiarySymptom(entryId, sid, sev)
-            }
-            val allergenRows = allergens.map { allergen ->
-                allergen.copy(diaryEntryId = entryId, id = 0)
-            }
-            symptomRows.forEach { symptom ->
-                dao.insertDiarySymptom(symptom)
-            }
-            allergenRows.forEach { allergen ->
-                dao.insertAllergen(allergen)
-            }
-            onDiaryEntrySaved?.invoke(entryToSync, symptomRows, allergenRows)
-            _selectedDay.value = null
-            loadCalendar()
         }
+    }
+
+    private data class EntryForm(
+        val dateStr: String,
+        val existingEntry: DiaryEntry?,
+        val timeSlot: TimeSlot,
+        val hour: Int?,
+        val overallSeverity: Int,
+        val notes: String,
+        val symptoms: Map<Long, Int?>,
+        val allergens: List<AllergenEntry>,
+        val stationId: Int,
+        val targetUid: String?
+    )
+
+    private suspend fun persistEntryForm(form: EntryForm, local: DiaryEntry?) {
+        val entryToSync: DiaryEntry
+        val symptomRows: List<DiarySymptom>
+        val allergenRows: List<AllergenEntry>
+        var replacedRemoteId: Long? = null
+        when {
+            local != null && form.existingEntry?.id == local.id -> {
+                entryToSync = local.copy(
+                    timeSlot        = form.timeSlot,
+                    hour            = form.hour,
+                    overallSeverity = form.overallSeverity,
+                    notes           = form.notes,
+                    stationId       = form.stationId
+                )
+                symptomRows = form.symptoms.map { (sid, sev) -> DiarySymptom(local.id, sid, sev) }
+                allergenRows = form.allergens.map { it.copy(diaryEntryId = local.id, id = 0) }
+            }
+            local != null -> {
+                entryToSync = local.copy(
+                    overallSeverity = maxOf(local.overallSeverity, form.overallSeverity),
+                    notes           = DayRecordMerge.notes(listOf(local.notes, form.notes))
+                )
+                symptomRows = DayRecordMerge.symptoms(
+                    dao.getDiarySymptomsForEntry(local.id) + form.symptoms.map { (sid, sev) -> DiarySymptom(local.id, sid, sev) },
+                    local.id
+                )
+                allergenRows = DayRecordMerge.allergens(
+                    dao.getAllergensForEntryOnce(local.id) + form.allergens.map { it.copy(diaryEntryId = local.id) },
+                    local.id
+                ).map { it.copy(id = 0) }
+                replacedRemoteId = form.existingEntry?.id?.takeIf { it != 0L && it != local.id }
+            }
+            else -> {
+                val newEntry = (form.existingEntry ?: DiaryEntry(id = newRecordId(), date = form.dateStr, stationId = form.stationId)).copy(
+                    date            = form.dateStr,
+                    timeSlot        = form.timeSlot,
+                    hour            = form.hour,
+                    overallSeverity = form.overallSeverity,
+                    notes           = form.notes,
+                    targetUid       = form.targetUid,
+                    stationId       = form.stationId
+                )
+                val entryId = dao.insertEntry(newEntry)
+                entryToSync = newEntry.copy(id = entryId)
+                symptomRows = form.symptoms.map { (sid, sev) -> DiarySymptom(entryId, sid, sev) }
+                allergenRows = form.allergens.map { it.copy(diaryEntryId = entryId, id = 0) }
+            }
+        }
+        if (local != null) {
+            dao.updateEntry(entryToSync)
+            dao.deleteDiarySymptomsByEntry(local.id)
+            dao.deleteAllergensByEntry(local.id)
+        }
+        symptomRows.forEach { dao.insertDiarySymptom(it) }
+        allergenRows.forEach { dao.insertAllergen(it) }
+        onDiaryEntrySaved?.invoke(entryToSync, symptomRows, allergenRows)
+        replacedRemoteId?.let { loser ->
+            dao.insertPendingRemoteCleanup(
+                PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = loser, survivorId = entryToSync.id, targetUid = form.targetUid)
+            )
+            onPendingRemoteCleanup?.invoke()
+        }
+    }
+
+    private fun isOneEntryPerDateViolation(e: SQLiteConstraintException): Boolean {
+        val message = e.message.orEmpty()
+        return DiaryDatabase.ONE_SELF_ENTRY_PER_DATE in message || "UNIQUE constraint failed: diary_entries" in message
+    }
+
+    private val createdSymptomRecords = mutableMapOf<Long, SymptomRecord>()
+
+    fun symptomRecordsFor(ids: Set<Long>): List<SymptomRecord> =
+        (allSymptoms.value + createdSymptomRecords.values).filter { it.id in ids }.distinctBy { it.id }
+
+    private suspend fun resolveSyncedSymptoms(
+        selected: Map<Long, Int?>,
+        syncedRecords: List<SymptomRecord>
+    ): Map<Long, Int?> {
+        if (selected.keys.none { it < 0 }) return selected
+        val local = dao.getAllSymptomsOnce()
+        val resolved = LinkedHashMap<Long, Int?>()
+        selected.forEach { (id, severity) ->
+            val localId = if (id >= 0) id else {
+                val record = syncedRecords.find { it.id == id } ?: return@forEach
+                val name = record.nameEt.trim()
+                local.find { it.nameEt.trim() == name && it.isCustom == record.isCustom }?.id
+                    ?: local.find { it.nameEt.trim() == name }?.id
+                    ?: SymptomRecord(nameEt = name, icon = record.icon, isCustom = true).let { created ->
+                        dao.insertSymptom(created).also { createdSymptomRecords[it] = created.copy(id = it) }
+                    }
+            }
+            resolved[localId] = DayRecordMerge.severity(resolved[localId], severity)
+        }
+        return resolved
     }
 
     fun deleteEntry(entry: DiaryEntry) {
@@ -794,31 +974,14 @@ class CalendarViewModel(
     }
 
     private suspend fun refreshSymptomMarks() {
-        val cacheKey   = "$currentYear-${currentMonth.toString().padStart(2, '0')}"
-        val monthStart = "$cacheKey-01"
-        val monthEnd   = "$cacheKey-31"
-        val symptomIds = _monitoredSymptomIds.value
-        if (symptomIds.isNotEmpty()) {
-            val specificIds = symptomIds.filter { it > 0 }
-            val smDates = if (-1L in symptomIds) {
-                try { dao.getMarkedDatesInRange(monthStart, monthEnd, _activeTargetUid).toSet() } catch (_: Exception) { emptySet() }
-            } else emptySet()
+        val cacheKey = "$currentYear-${currentMonth.toString().padStart(2, '0')}"
+        publishSymptomMarks(loadSymptomMarksForMonth(cacheKey))
+    }
 
-            val deEntries = if (specificIds.isNotEmpty()) {
-                try {
-                    dao.getEntriesWithSymptomsInRange(specificIds, monthStart, monthEnd, _activeTargetUid)
-                } catch (_: Exception) { emptyList() }
-            } else emptyList()
-
-            _symptomMarkedDates.value = smDates + deEntries.map { it.date }.toSet()
-            _localSymptomMarks.value  = deEntries.map { entry ->
-                SymptomMark(id = entry.id, date = entry.date, notes = entry.notes, createdAt = entry.createdAt, targetUid = entry.targetUid, stationId = entry.stationId)
-            }
-        } else {
-            val marks = try { dao.getSymptomMarksInRange(monthStart, monthEnd, _activeTargetUid) } catch (_: Exception) { emptyList() }
-            _symptomMarkedDates.value = marks.map { it.date }.toSet()
-            _localSymptomMarks.value  = marks
-        }
+    private fun publishSymptomMarks(result: SymptomMarksResult) {
+        _symptomMarkedDates.value  = result.dates
+        _localSymptomMarks.value   = result.marks
+        _localEntryMarkDates.value = result.entryDates
     }
 
     private fun loadCalendar() {
@@ -839,8 +1002,7 @@ class CalendarViewModel(
             val symptomIconsByDate = loadSymptomIconsByDate(cacheKey)
             val medicationData = loadMedicationDataForMonth(cacheKey)
 
-            _symptomMarkedDates.value = symptomMarks.dates
-            _localSymptomMarks.value  = symptomMarks.marks
+            publishSymptomMarks(symptomMarks)
 
             val days = buildCalendarDays(
                 oieForMonth,
@@ -878,28 +1040,37 @@ class CalendarViewModel(
         } catch (_: Exception) {}
     }
 
-    private data class SymptomMarksResult(val dates: Set<String>, val marks: List<SymptomMark>)
+    private data class SymptomMarksResult(
+        val dates: Set<String>,
+        val marks: List<SymptomMark>,
+        val entryDates: Set<String> = emptySet()
+    )
 
     private suspend fun loadSymptomMarksForMonth(cacheKey: String): SymptomMarksResult {
+        val monthStart = "$cacheKey-01"
+        val monthEnd   = "$cacheKey-31"
         val symptomIds = _monitoredSymptomIds.value
         return if (symptomIds.isNotEmpty()) {
             val specificIds = symptomIds.filter { it > 0 }
-            val smDates = if (-1L in symptomIds) {
-                try { dao.getMarkedDatesInRange("$cacheKey-01", "$cacheKey-31", _activeTargetUid).toSet() } catch (_: Exception) { emptySet() }
-            } else emptySet()
-
-            val deEntries = if (specificIds.isNotEmpty()) {
-                try { dao.getEntriesWithSymptomsInRange(specificIds, "$cacheKey-01", "$cacheKey-31", _activeTargetUid) } catch (_: Exception) { emptyList() }
+            val plainMarks = if (-1L in symptomIds) {
+                try { dao.getSymptomMarksInRange(monthStart, monthEnd, _activeTargetUid) } catch (_: Exception) { emptyList() }
             } else emptyList()
 
+            val deEntries = if (specificIds.isNotEmpty()) {
+                try { dao.getEntriesWithSymptomsInRange(specificIds, monthStart, monthEnd, _activeTargetUid) } catch (_: Exception) { emptyList() }
+            } else emptyList()
+
+            val entryMarks = deEntries.map { entry ->
+                SymptomMark(id = entry.id, date = entry.date, notes = entry.notes, createdAt = entry.createdAt, targetUid = entry.targetUid, stationId = entry.stationId)
+            }
+            val entryDates = entryMarks.map { it.date }.toSet()
             SymptomMarksResult(
-                dates = smDates + deEntries.map { it.date }.toSet(),
-                marks = deEntries.map { entry ->
-                    SymptomMark(id = entry.id, date = entry.date, notes = entry.notes, createdAt = entry.createdAt, targetUid = entry.targetUid, stationId = entry.stationId)
-                }
+                dates = plainMarks.map { it.date }.toSet() + entryDates,
+                marks = entryMarks + plainMarks.filter { it.date !in entryDates },
+                entryDates = entryDates
             )
         } else {
-            val rawSymptomMarks = try { dao.getSymptomMarksInRange("$cacheKey-01", "$cacheKey-31", _activeTargetUid) } catch (_: Exception) { emptyList() }
+            val rawSymptomMarks = try { dao.getSymptomMarksInRange(monthStart, monthEnd, _activeTargetUid) } catch (_: Exception) { emptyList() }
             SymptomMarksResult(dates = rawSymptomMarks.map { it.date }.toSet(), marks = rawSymptomMarks)
         }
     }
@@ -961,6 +1132,11 @@ class CalendarViewModel(
     }
 
     companion object {
+        private val dayLocks = mutableMapOf<String, Mutex>()
+
+        private fun dayLock(date: String, targetUid: String?): Mutex =
+            synchronized(dayLocks) { dayLocks.getOrPut("${targetUid.orEmpty()}|$date") { Mutex() } }
+
         private const val ONE_TAP_ENTRY_OVERALL_SEVERITY = 7
 
         fun resolveTakenEntryIds(

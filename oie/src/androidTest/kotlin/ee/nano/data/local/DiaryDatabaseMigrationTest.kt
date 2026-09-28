@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_11_12
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_12_13
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_13_14
+import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_14_15
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -255,6 +256,66 @@ class DiaryDatabaseMigrationTest {
             assertTrue("an off-scale 0 becomes not rated", c.isNull(1))
         }
     }
+
+    @Test
+    fun migration14To15_collapsesOneDateOfOnePersonOntoTheEarliestEntry() {
+        helper.createDatabase(TEST_DB, 14).apply {
+            execSQL("INSERT INTO symptom_records (id, name_et, icon, is_custom) VALUES (1, 'Aevastamine', '🤧', 0), (2, 'Nohu', '🤒', 0)")
+            execSQL(entry(id = 1, targetUid = null, notes = "hommik", severity = 3, createdAt = 1000))
+            execSQL(entry(id = 2, targetUid = null, notes = "õhtu", severity = 8, createdAt = 2000))
+            execSQL(entry(id = 3, targetUid = "child-a", notes = "", severity = 5, createdAt = 500))
+            execSQL(entry(id = 6, targetUid = "child-a", notes = "lapse", severity = 2, createdAt = 600))
+            execSQL("INSERT INTO diary_symptoms (diary_entry_id, symptom_id, severity) VALUES (1, 1, 2), (2, 1, 4), (2, 2, NULL)")
+            execSQL("INSERT INTO allergen_entries (id, diary_entry_id, name, category, severity) VALUES (1, 2, 'Kask', 'FOOD', 3)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 15, true, MIGRATION_14_15)
+
+        db.query("SELECT id, notes, overall_severity FROM diary_entries WHERE target_uid IS NULL").use { c ->
+            assertTrue(c.moveToNext())
+            assertEquals(1L, c.getLong(0))
+            assertEquals("hommik\nõhtu", c.getString(1))
+            assertEquals(8, c.getInt(2))
+            assertTrue("one self entry remains", !c.moveToNext())
+        }
+        db.query("SELECT diary_entry_id, symptom_id, severity FROM diary_symptoms ORDER BY symptom_id").use { c ->
+            assertTrue(c.moveToNext())
+            assertEquals(1L, c.getLong(0)); assertEquals(1L, c.getLong(1)); assertEquals(4, c.getInt(2))
+            assertTrue(c.moveToNext())
+            assertEquals(1L, c.getLong(0)); assertEquals(2L, c.getLong(1)); assertTrue(c.isNull(2))
+        }
+        db.query("SELECT diary_entry_id FROM allergen_entries").use { c ->
+            assertTrue(c.moveToNext()); assertEquals(1L, c.getLong(0))
+        }
+        db.query("SELECT kind, loser_id, survivor_id FROM pending_remote_cleanups ORDER BY id").use { c ->
+            assertTrue(c.moveToNext())
+            assertEquals("DIARY_ENTRY", c.getString(0)); assertEquals(2L, c.getLong(1)); assertEquals(1L, c.getLong(2))
+            assertTrue(c.moveToNext())
+            assertEquals("DIARY_ENTRY", c.getString(0)); assertEquals(6L, c.getLong(1)); assertEquals(3L, c.getLong(2))
+            assertTrue(c.moveToNext())
+            assertEquals("RECONCILE_SELF_MARKS", c.getString(0))
+        }
+        db.query("SELECT id, notes FROM diary_entries WHERE target_uid = 'child-a'").use { c ->
+            assertTrue(c.moveToNext())
+            assertEquals(3L, c.getLong(0)); assertEquals("lapse", c.getString(1))
+            assertTrue("one child entry remains", !c.moveToNext())
+        }
+        try {
+            db.execSQL(entry(id = 4, targetUid = null, notes = "", severity = 5, createdAt = 3000))
+            fail("a second self entry on one date must be rejected")
+        } catch (expected: SQLiteConstraintException) {
+        }
+        try {
+            db.execSQL(entry(id = 5, targetUid = "child-a", notes = "", severity = 5, createdAt = 3000))
+            fail("a second entry of one person on one date must be rejected")
+        } catch (expected: SQLiteConstraintException) {
+        }
+    }
+
+    private fun entry(id: Long, targetUid: String?, notes: String, severity: Int, createdAt: Long) =
+        "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id) " +
+            "VALUES ($id, '2026-05-03', 'FULL_DAY', NULL, $severity, '$notes', $createdAt, ${targetUid?.let { "'$it'" } ?: "NULL"}, 23)"
 
     private fun SupportSQLiteDatabase.recreateSymptomMarksIndexUnderLegacyName() {
         execSQL("DROP INDEX IF EXISTS index_symptom_marks_date_target_uid")

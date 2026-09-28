@@ -67,7 +67,8 @@ data class CalendarSectionState(
     val activeProfile: UserProfile,
     val selectedContext: SelectedAppContext,
     val readOnlyReason: DiaryReadOnlyReason = DiaryReadOnlyReason.None,
-    val writeRejected: Boolean = false
+    val writeRejected: Boolean = false,
+    val localEntryMarkDates: Set<String> = emptySet()
 )
 
 sealed interface DiaryReadOnlyReason {
@@ -85,9 +86,9 @@ data class CalendarSectionActions(
     val onSubTabChanged: (DiarySubTab) -> Unit,
     val onUpdateHeader: (Boolean) -> Unit,
     val onSymptomDayTap: (String) -> Unit,
-    val onSymptomDayLongPress: (String, String, Int) -> Boolean,
+    val onSymptomDayLongPress: (String, String, Int, SymptomMark?) -> Boolean,
     val onToggleSymptomMark: (String, String?) -> Unit,
-    val onUpdateSymptomMarkNote: (String, String, Int, (Boolean) -> Unit) -> Unit,
+    val onUpdateSymptomMarkNote: (String, String, Int, DayMarkRef?, (Boolean) -> Unit) -> Unit,
     val onUpdateRemoteOwnMark: (SymptomMark) -> Unit,
     val onMarkMedicationTaken: (Long) -> Unit,
     val onMarkMedicationTakenOnDate: (Long, String) -> Unit,
@@ -128,5 +129,8 @@ data class CalendarSectionActions(
 
     val onDeleteAllTakenLogsInRange: (Long, String, String) -> Unit,
     val onLoadTakenLogsForEntryInRange: suspend (Long, String, String) -> List<MedicationTakenLog>,
-    val onDismissWriteRejected: () -> Unit = {}
+    val onDismissWriteRejected: () -> Unit = {},
+    val onMarkDay: (String, String) -> Unit = { _, _ -> },
+    val onRemoveSymptomMark: (String, Long) -> Unit = { _, _ -> },
+    val onRemoveEntryDayMark: (String, Long) -> Unit = { _, _ -> }
 )

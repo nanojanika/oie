@@ -8,6 +8,7 @@ import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SymptomRecord
 
 data class MedicationDayInfo(
     val entryId:  Long,
@@ -47,5 +48,8 @@ data class DiaryInitialData(
     val oieSummary: List<OieMeasurement>,
     val quickMarks: List<QuickMark> = emptyList(),
     val activeMedications: List<MedicationDayInfo> = emptyList(),
-    val stationId: Int = OieStation.DEFAULT.id
+    val stationId: Int = OieStation.DEFAULT.id,
+    val syncedSymptomRecords: List<SymptomRecord> = emptyList()
 )
+
+data class DayMarkRef(val id: Long, val fromDiaryEntry: Boolean)

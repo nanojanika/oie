@@ -105,4 +105,12 @@ internal class FakeDiaryDao : DiaryDao {
     override suspend fun deleteAllCustomIcons() {}
     override suspend fun deleteCustomSymptomRecords() {}
     override suspend fun deleteCustomMedicationRecords() {}
+    override suspend fun getEntryById(id: Long): ee.nano.domain.model.DiaryEntry? = null
+    override suspend fun getSymptomMarkById(id: Long): ee.nano.domain.model.SymptomMark? = null
+    override suspend fun getAllSelfSymptomMarks() = emptyList<ee.nano.domain.model.SymptomMark>()
+    override suspend fun insertPendingRemoteCleanup(cleanup: ee.nano.domain.model.PendingRemoteCleanup) = 0L
+    override suspend fun getPendingRemoteCleanups() = emptyList<ee.nano.domain.model.PendingRemoteCleanup>()
+    override suspend fun deletePendingRemoteCleanup(id: Long) {}
+    override suspend fun deleteAllPendingRemoteCleanups() {}
+    override suspend fun deletePendingRemoteCleanupsForTarget(targetUid: String) {}
 }

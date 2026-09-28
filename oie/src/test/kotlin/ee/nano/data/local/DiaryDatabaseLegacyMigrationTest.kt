@@ -37,19 +37,19 @@ class DiaryDatabaseLegacyMigrationTest {
     }
 
     @Test
-    fun `the migration list here is the contiguous production chain from 1 to 14`() {
-        assertEquals((1..13).toList(), CHAIN.map { it.startVersion })
-        assertEquals((2..14).toList(), CHAIN.map { it.endVersion })
+    fun `the migration list here is the contiguous production chain from 1 to 15`() {
+        assertEquals((1..14).toList(), CHAIN.map { it.startVersion })
+        assertEquals((2..15).toList(), CHAIN.map { it.endVersion })
         assertEquals(CHAIN.last().endVersion, DiaryDatabase.getInstance(app).openHelper.readableDatabase.version)
     }
 
     @Test
-    fun `a version 1 diary opens at 14 through the production builder with every row intact`() {
+    fun `a version 1 diary opens at 15 through the production builder with every row intact`() {
         legacyDatabase(version = 1) { v -> if (v == 1) seedVersion1() }
 
         val db = openProduction()
 
-        assertEquals(14, db.version)
+        assertEquals(15, db.version)
 
         assertEquals(
             listOf(
@@ -274,6 +274,67 @@ class DiaryDatabaseLegacyMigrationTest {
     }
 
     @Test
+    fun `14 to 15 collapses a person's entries of one date onto the earliest and folds their records`() {
+        legacyDatabase(version = 14) { v ->
+            if (v == 1) seedVersion1()
+            if (v == 14) {
+                execSQL(entrySql(id = 10, date = "2026-05-01", notes = "  kevad ", severity = 9, createdAt = 5000, targetUid = null))
+                execSQL(entrySql(id = 11, date = "2026-05-01", notes = "õhtu", severity = 2, createdAt = 4000, targetUid = null))
+                execSQL("INSERT INTO diary_symptoms (diary_entry_id, symptom_id, severity) VALUES (10, 1, 5), (10, 2, NULL), (11, 13, NULL), (11, 3, 1)")
+                execSQL("INSERT INTO allergen_entries (id, diary_entry_id, name, category, severity) VALUES (5, 10, 'Kass', 'ANIMAL', 4), (6, 11, 'Kask', 'FOOD', 2), (7, 11, 'Kass', 'ANIMAL', 1)")
+                execSQL(entrySql(id = 21, date = "2026-05-01", notes = "b", severity = 3, createdAt = 700, targetUid = "child-a"))
+                execSQL(entrySql(id = 20, date = "2026-05-01", notes = "a", severity = 1, createdAt = 700, targetUid = "child-a"))
+                execSQL(entrySql(id = 30, date = "2026-05-01", notes = "", severity = 5, createdAt = 100, targetUid = "child-b"))
+            }
+        }
+
+        val db = openProduction()
+
+        assertEquals(
+            listOf(
+                listOf(1L, "2026-05-01", null, "kevad\nõhtu", 9L, 1_000L),
+                listOf(2L, "2026-05-02", null, "", 3L, 2_000L),
+                listOf(20L, "2026-05-01", "child-a", "a\nb", 3L, 700L),
+                listOf(30L, "2026-05-01", "child-b", "", 5L, 100L)
+            ),
+            db.rows("SELECT id, date, target_uid, notes, overall_severity, created_at FROM diary_entries ORDER BY id")
+        )
+        assertEquals(
+            listOf(listOf(1L, 1L, 5L), listOf(1L, 2L, null), listOf(1L, 3L, 1L), listOf(1L, 13L, 2L), listOf(2L, 2L, 5L)),
+            db.rows("SELECT diary_entry_id, symptom_id, severity FROM diary_symptoms ORDER BY diary_entry_id, symptom_id")
+        )
+        assertEquals(
+            listOf(listOf(1L, "Kask", "FOOD", 2L), listOf(1L, "Kass", "ANIMAL", 4L)),
+            db.rows("SELECT diary_entry_id, name, category, severity FROM allergen_entries ORDER BY name")
+        )
+        assertEquals(
+            listOf(
+                listOf("DIARY_ENTRY", 11L, 1L, null),
+                listOf("DIARY_ENTRY", 10L, 1L, null),
+                listOf("DIARY_ENTRY", 21L, 20L, "child-a"),
+                listOf("RECONCILE_SELF_MARKS", 0L, 0L, null)
+            ),
+            db.rows("SELECT kind, loser_id, survivor_id, target_uid FROM pending_remote_cleanups ORDER BY id")
+        )
+        assertConstraintFails(db, entrySql(id = 40, date = "2026-05-01", notes = "", severity = 5, createdAt = 9000, targetUid = null), DiaryDatabase.ONE_SELF_ENTRY_PER_DATE)
+        assertConstraintFails(db, "UPDATE diary_entries SET date = '2026-05-01' WHERE id = 2", DiaryDatabase.ONE_SELF_ENTRY_PER_DATE)
+        assertConstraintFails(db, entrySql(id = 41, date = "2026-05-01", notes = "", severity = 5, createdAt = 9000, targetUid = "child-a"), "UNIQUE constraint failed: diary_entries")
+        assertConstraintFails(
+            db,
+            "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id) " +
+                "VALUES (NULL, '2026-05-01', 'FULL_DAY', NULL, 5, '', 9000, NULL, 23)",
+            DiaryDatabase.ONE_SELF_ENTRY_PER_DATE
+        )
+        assertConstraintFails(
+            db,
+            "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id) VALUES (NULL, '2026-05-01', '', 1, NULL, 23), (NULL, '2026-05-01', '', 2, NULL, 23)",
+            DiaryDatabase.ONE_SELF_MARK_PER_DATE
+        )
+        db.execSQL(entrySql(id = 42, date = "2026-05-03", notes = "", severity = 5, createdAt = 9000, targetUid = null))
+        db.execSQL(entrySql(id = 43, date = "2026-05-01", notes = "", severity = 5, createdAt = 9000, targetUid = "child-c"))
+    }
+
+    @Test
     fun `a correctly spelled custom medication gets a same-named predefined twin from 7 to 8 (known defect)`() {
         legacyDatabase(version = 7) { v ->
             if (v == 1) seedVersion1()
@@ -343,6 +404,10 @@ class DiaryDatabaseLegacyMigrationTest {
         execSQL("INSERT INTO allergen_entries (id, diary_entry_id, name, category, severity) VALUES (1, 1, 'Kass', 'ANIMAL', 3)")
     }
 
+    private fun entrySql(id: Long, date: String, notes: String, severity: Int, createdAt: Long, targetUid: String?) =
+        "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id) " +
+            "VALUES ($id, '$date', 'FULL_DAY', NULL, $severity, '$notes', $createdAt, ${targetUid?.let { "'$it'" } ?: "NULL"}, 23)"
+
     private fun SupportSQLiteDatabase.rows(sql: String, vararg args: Any?): List<List<Any?>> =
         query(sql, args).use { c ->
             buildList {
@@ -376,7 +441,7 @@ class DiaryDatabaseLegacyMigrationTest {
             DiaryDatabase.MIGRATION_4_5, DiaryDatabase.MIGRATION_5_6, DiaryDatabase.MIGRATION_6_7,
             DiaryDatabase.MIGRATION_7_8, DiaryDatabase.MIGRATION_8_9, DiaryDatabase.MIGRATION_9_10,
             DiaryDatabase.MIGRATION_10_11, DiaryDatabase.MIGRATION_11_12, DiaryDatabase.MIGRATION_12_13,
-            DiaryDatabase.MIGRATION_13_14
+            DiaryDatabase.MIGRATION_13_14, DiaryDatabase.MIGRATION_14_15
         )
 
         val V1_SCHEMA = listOf(

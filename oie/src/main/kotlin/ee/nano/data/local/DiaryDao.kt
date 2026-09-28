@@ -18,6 +18,9 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query("SELECT * FROM diary_entries WHERE date = :date AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) ORDER BY created_at DESC")
     suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry>
 
+    @Query("SELECT * FROM diary_entries WHERE id = :id")
+    suspend fun getEntryById(id: Long): DiaryEntry?
+
     @Query("SELECT DISTINCT date FROM diary_entries WHERE date LIKE :yearMonth || '%' AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL))")
     suspend fun getDatesWithEntries(yearMonth: String, targetUid: String?): List<String>
 
@@ -94,6 +97,12 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query("SELECT * FROM symptom_marks WHERE date = :date AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) LIMIT 1")
     suspend fun getSymptomMarkForDate(date: String, targetUid: String?): SymptomMark?
 
+    @Query("SELECT * FROM symptom_marks WHERE id = :id")
+    suspend fun getSymptomMarkById(id: Long): SymptomMark?
+
+    @Query("SELECT * FROM symptom_marks WHERE target_uid IS NULL ORDER BY date ASC")
+    suspend fun getAllSelfSymptomMarks(): List<SymptomMark>
+
     @Query("SELECT date FROM symptom_marks WHERE date LIKE :yearMonth || '%' AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL))")
     suspend fun getMarkedDatesForMonth(yearMonth: String, targetUid: String?): List<String>
 
@@ -102,6 +111,21 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Query("SELECT date FROM symptom_marks WHERE date BETWEEN :startDate AND :endDate AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL))")
     suspend fun getMarkedDatesInRange(startDate: String, endDate: String, targetUid: String?): List<String>
+
+    @Insert
+    suspend fun insertPendingRemoteCleanup(cleanup: PendingRemoteCleanup): Long
+
+    @Query("SELECT * FROM pending_remote_cleanups ORDER BY id ASC")
+    suspend fun getPendingRemoteCleanups(): List<PendingRemoteCleanup>
+
+    @Query("DELETE FROM pending_remote_cleanups WHERE id = :id")
+    suspend fun deletePendingRemoteCleanup(id: Long)
+
+    @Query("DELETE FROM pending_remote_cleanups")
+    suspend fun deleteAllPendingRemoteCleanups()
+
+    @Query("DELETE FROM pending_remote_cleanups WHERE target_uid = :targetUid")
+    suspend fun deletePendingRemoteCleanupsForTarget(targetUid: String)
 
     @Transaction
     suspend fun clearAllUserData() {
@@ -113,6 +137,7 @@ interface DiaryDao : SymptomDao, MedicationDao {
         deleteAllCustomIcons()
         deleteCustomSymptomRecords()
         deleteCustomMedicationRecords()
+        deleteAllPendingRemoteCleanups()
     }
 
     @Query("DELETE FROM diary_entries")
@@ -132,6 +157,7 @@ interface DiaryDao : SymptomDao, MedicationDao {
         deleteDiaryEntriesForTarget(targetUid)
         deleteQuickMarksForTarget(targetUid)
         deleteSymptomMarksForTarget(targetUid)
+        deletePendingRemoteCleanupsForTarget(targetUid)
     }
 
     @Query("DELETE FROM medication_taken_log WHERE medication_entry_id IN (SELECT id FROM medication_entries WHERE target_uid = :targetUid)")
