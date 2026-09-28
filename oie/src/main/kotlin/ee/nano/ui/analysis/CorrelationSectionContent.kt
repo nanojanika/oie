@@ -153,7 +153,11 @@ fun CorrelationSectionContent(
         }
 
         dataViewModel?.setExternalSymptomData(allExternalMarks, effectiveExternalDataEntries, externalAllergensByDate, externalSymptomsByDate, externalDiarySymptomsByDate)
-        correlationViewModel?.setExternalSymptomData(allExternalMarks, effectiveExternalDataEntries, externalAllergensByDate, externalSymptomsByDate)
+        correlationViewModel?.setExternalSymptomData(
+            allExternalMarks,
+            selectedChildUids.associateWith { uid -> childrenDiaryDetails[uid] ?: emptyList() } +
+                selectedDependentIds.associateWith { id -> dependentDiaryDetails[id] ?: emptyList() }
+        )
         dataViewModel?.setShowOwnData(showOwnData)
         correlationViewModel?.setShowOwnData(showOwnData)
 
@@ -175,7 +179,6 @@ fun CorrelationSectionContent(
 
         LaunchedEffect(selectedContext.lastMeasuredDate) {
             dataViewModel?.setLastMeasuredDate(selectedContext.lastMeasuredDate)
-            correlationViewModel?.setLastMeasuredDate(selectedContext.lastMeasuredDate)
         }
 
         if (hasLinkedParents) {
@@ -187,6 +190,11 @@ fun CorrelationSectionContent(
                 ownRemoteSymptomIdsByDate,
                 ownRemoteDiarySymptomsByDate
             )
+        }
+        if (hasLinkedParents) {
+            correlationViewModel?.setOwnRemoteData(remoteOwnSymptomMarks, remoteOwnMedEntries, remoteOwnMedRecords, remoteOwnDiaryDetails)
+        } else {
+            correlationViewModel?.setOwnRemoteData(emptyList(), emptyList(), emptyList(), emptyList())
         }
 
         val extMedEntries = mutableListOf<MedicationEntry>()

@@ -22,7 +22,7 @@ val viewModelModule = module {
     
     viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get()) }
     
-    viewModel { CorrelationViewModel(get(), get(), get(), get()) }
+    viewModel { CorrelationViewModel(get(), get()) }
 
     single { GetEffectivenessTimelineUseCase(get(), get()) }
 
