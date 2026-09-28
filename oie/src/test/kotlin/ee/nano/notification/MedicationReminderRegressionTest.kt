@@ -262,7 +262,7 @@ class MedicationReminderRegressionTest {
     }
 
     @Test
-    fun `empty weekday fallback advances safely and monthly skips missing day`() {
+    fun `empty weekday fallback advances safely and monthly clamps a missing day to the month's end`() {
         val emptyWeekdays = entry(startDate = "2026-08-01", type = ReminderType.WEEKDAYS, weekdays = "bad")
         assertEquals(
             millis("2026-08-12", 8, 0),
@@ -275,8 +275,16 @@ class MedicationReminderRegressionTest {
             interval = 31
         )
         assertEquals(
-            millis("2026-05-31", 8, 0),
+            millis("2026-04-30", 8, 0),
             MedicationReminderScheduler.nextValidOccurrence(monthly, millis("2026-04-01", 0, 0))
+        )
+        assertEquals(
+            millis("2026-05-31", 8, 0),
+            MedicationReminderScheduler.nextValidOccurrence(monthly, millis("2026-05-01", 0, 0))
+        )
+        assertEquals(
+            millis("2026-02-28", 8, 0),
+            MedicationReminderScheduler.nextValidOccurrence(monthly, millis("2026-02-01", 0, 0))
         )
     }
 

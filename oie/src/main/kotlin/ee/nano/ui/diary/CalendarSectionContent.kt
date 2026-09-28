@@ -17,8 +17,10 @@ import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationLayer
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.mergeMedicationLayers
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
@@ -288,84 +290,25 @@ fun rememberCalendarSectionState(
         else                         -> emptyList()
     }
 
-    val extraRemoteEntries = remember(rawRemoteOwnMedicationEntries, allMedicationEntries, showOwnData, activeTargetUid) {
-        val localEntryIds = allMedicationEntries.map { it.id }.toSet()
-        val effectiveLocalEntryIds = if (showOwnData || activeTargetUid != null) localEntryIds else emptySet()
-        rawRemoteOwnMedicationEntries.filter { it.id !in effectiveLocalEntryIds }
-    }
-    val extraRemoteRecords = remember(rawRemoteOwnMedicationRecords, allMedications, showOwnData) {
-        val localRecordIds = allMedications.map { it.id }.toSet()
-        val localRecordNames = allMedications.map { it.name }.toSet()
-        val effectiveLocalRecordIds = if (showOwnData) localRecordIds else emptySet()
-        val effectiveLocalRecordNames = if (showOwnData) localRecordNames else emptySet()
-        rawRemoteOwnMedicationRecords.filter {
-            it.id !in effectiveLocalRecordIds && it.name !in effectiveLocalRecordNames
+    val mergedMedicationLayer = remember(
+        activeTargetUid, selectedChildUid, selectedDependentId, showOwnData, allMedicationEntries, allMedications,
+        rawRemoteOwnMedicationEntries, rawRemoteOwnMedicationRecords,
+        childMedicationEntries, childMedicationRecords,
+        dependentMedicationEntries, dependentMedicationRecords
+    ) {
+        val local = MedicationLayer(allMedicationEntries, allMedications)
+        when {
+            activeTargetUid == null && showOwnData ->
+                mergeMedicationLayers(local, MedicationLayer(rawRemoteOwnMedicationEntries, rawRemoteOwnMedicationRecords))
+            selectedChildUid != null ->
+                mergeMedicationLayers(local, MedicationLayer(childMedicationEntries, childMedicationRecords))
+            selectedDependentId != null ->
+                mergeMedicationLayers(local, MedicationLayer(dependentMedicationEntries, dependentMedicationRecords))
+            else -> MedicationLayer()
         }
     }
-    val extraChildEntries = remember(childMedicationEntries, allMedicationEntries, extraRemoteEntries, showOwnData, activeTargetUid) {
-        val localEntryIds = allMedicationEntries.map { it.id }.toSet()
-        val effectiveLocalEntryIds = if (showOwnData || activeTargetUid != null) localEntryIds else emptySet()
-        val allKnownEntryIds = effectiveLocalEntryIds + extraRemoteEntries.map { it.id }
-        childMedicationEntries.filter { it.id !in allKnownEntryIds }
-    }
-    val extraChildRecords = remember(childMedicationRecords, allMedications, extraRemoteRecords, showOwnData) {
-        val localRecordIds = allMedications.map { it.id }.toSet()
-        val localRecordNames = allMedications.map { it.name }.toSet()
-        val effectiveLocalRecordIds = if (showOwnData) localRecordIds else emptySet()
-        val effectiveLocalRecordNames = if (showOwnData) localRecordNames else emptySet()
-        val allKnownRecordIds = effectiveLocalRecordIds + extraRemoteRecords.map { it.id }
-        val allKnownRecordNames = effectiveLocalRecordNames + extraRemoteRecords.map { it.name }
-        childMedicationRecords.filter {
-            it.id !in allKnownRecordIds && it.name !in allKnownRecordNames
-        }
-    }
-
-    val extraDependentEntries = remember(dependentMedicationEntries, allMedicationEntries, extraRemoteEntries, showOwnData, activeTargetUid) {
-        val localEntryIds = allMedicationEntries.map { it.id }.toSet()
-        val effectiveLocalEntryIds = if (showOwnData || activeTargetUid != null) localEntryIds else emptySet()
-        val allKnownEntryIds = effectiveLocalEntryIds + extraRemoteEntries.map { it.id }
-        dependentMedicationEntries.filter { it.id !in allKnownEntryIds }
-    }
-    val extraDependentRecords = remember(dependentMedicationRecords, allMedications, extraRemoteRecords, showOwnData) {
-        val localRecordIds = allMedications.map { it.id }.toSet()
-        val localRecordNames = allMedications.map { it.name }.toSet()
-        val effectiveLocalRecordIds = if (showOwnData) localRecordIds else emptySet()
-        val effectiveLocalRecordNames = if (showOwnData) localRecordNames else emptySet()
-        val allKnownRecordIds = effectiveLocalRecordIds + extraRemoteRecords.map { it.id }
-        val allKnownRecordNames = effectiveLocalRecordNames + extraRemoteRecords.map { it.name }
-        dependentMedicationRecords.filter {
-            it.id !in allKnownRecordIds && it.name !in allKnownRecordNames
-        }
-    }
-
-    val mergedEntries = remember(activeTargetUid, showOwnData, allMedicationEntries, extraRemoteEntries, extraChildEntries, extraDependentEntries) {
-        val list = mutableListOf<MedicationEntry>()
-        if (activeTargetUid == null && showOwnData) {
-            list.addAll(allMedicationEntries)
-            list.addAll(extraRemoteEntries)
-        } else if (selectedChildUid != null) {
-            list.addAll(allMedicationEntries)
-            list.addAll(extraChildEntries)
-        } else if (selectedDependentId != null) {
-            list.addAll(allMedicationEntries)
-            list.addAll(extraDependentEntries)
-        }
-        list.toList()
-    }
-    val mergedMedications = remember(activeTargetUid, showOwnData, allMedications, extraRemoteRecords, extraChildRecords, extraDependentRecords) {
-        val list = mutableListOf<MedicationRecord>()
-        if (activeTargetUid == null && showOwnData) {
-            list.addAll(allMedications)
-            list.addAll(extraRemoteRecords)
-        } else if (selectedChildUid != null) {
-            list.addAll(allMedications)
-            list.addAll(extraChildRecords)
-        } else if (selectedDependentId != null) {
-            list.addAll(allMedications)
-            list.addAll(extraDependentRecords)
-        }
-        list.toList()
-    }
+    val mergedEntries = mergedMedicationLayer.entries
+    val mergedMedications = mergedMedicationLayer.records
     val mergedRemoteRecordMap = remember(mergedMedications) {
         mergedMedications.associateBy { it.id }
     }
@@ -649,7 +592,7 @@ fun rememberCalendarSectionActions(
             if (entry.id in state.localEntryIds) {
                 viewModel.deleteMedicationEntry(entry)
             } else {
-                syncViewModel?.deleteMedicationEntryRemote(entry.id, entry.targetUid ?: state.activeTargetUid)
+                syncViewModel?.deleteMedicationEntryRemote(entry.remoteId ?: entry.id, entry.targetUid ?: state.activeTargetUid)
                 viewModel.deleteMedicationEntryLocal(entry.id)
             }
         },
@@ -677,7 +620,7 @@ fun rememberCalendarSectionActions(
                     }
                 }
             } else {
-                viewModel.insertMedicationEntry(taggedEntry)
+                viewModel.insertMedicationEntry(taggedEntry, state.mergedMedications.find { it.id == entry.medicationId })
             }
             setShowMedicationPicker(false)
         },

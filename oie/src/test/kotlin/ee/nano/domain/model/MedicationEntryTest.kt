@@ -76,6 +76,33 @@ class MedicationEntryTest {
     }
 
     @Test
+    fun `isActiveOnDate - monthly on day 29 to 31 clamps to the month's last day`() {
+        val day31 = MedicationEntry(
+            medicationId = 1,
+            startDate = "2026-01-31",
+            reminderType = ReminderType.MONTHLY,
+            reminderIntervalDays = 31
+        )
+        assertTrue(day31.isActiveOnDate("2026-02-28"))
+        assertTrue(day31.isActiveOnDate("2026-04-30"))
+        assertFalse(day31.isActiveOnDate("2026-04-29"))
+        assertTrue(day31.isActiveOnDate("2026-05-31"))
+        assertFalse(day31.isActiveOnDate("2026-05-30"))
+        assertTrue(day31.isActiveOnDate("2028-02-29"))
+        assertFalse(day31.isActiveOnDate("2028-02-28"))
+
+        val day29 = day31.copy(reminderIntervalDays = 29)
+        assertTrue(day29.isActiveOnDate("2027-02-28"))
+        assertTrue(day29.isActiveOnDate("2027-03-29"))
+        assertFalse(day29.isActiveOnDate("2027-03-31"))
+
+        val fromStart = day31.copy(startDate = "2026-01-30", reminderIntervalDays = 0)
+        assertTrue(fromStart.isActiveOnDate("2026-02-28"))
+        assertTrue(fromStart.isActiveOnDate("2026-03-30"))
+        assertFalse(fromStart.isActiveOnDate("2026-03-31"))
+    }
+
+    @Test
     fun `isActiveOnDate - with end date`() {
         val entry = MedicationEntry(
             medicationId = 1,

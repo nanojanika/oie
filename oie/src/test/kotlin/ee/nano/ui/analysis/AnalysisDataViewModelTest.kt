@@ -435,7 +435,7 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `a remote medication record sharing a local name is dropped with its period (known defect)`() = runTest {
+    fun `a remote medication record sharing a local name maps to the local record and keeps its period`() = runTest {
         seedOwnRecords()
         val vm = loaded()
         vm.setOwnRemoteData(
@@ -446,7 +446,7 @@ class AnalysisDataViewModelTest {
         advanceUntilIdle()
 
         assertEquals(
-            listOf("Testravim" to D1),
+            listOf("Testravim" to D2, "Testravim" to D1),
             vm.uiState.value.medicationPeriods.map { it.medicationName to it.startDate }
         )
     }

@@ -75,7 +75,8 @@ fun isMedicationScheduledOn(
         ReminderType.MONTHLY -> {
             val startDay = startDate.split("-").getOrNull(2)?.toIntOrNull() ?: 1
             val targetDay = intervalDays.takeIf { it in 1..31 } ?: startDay
-            LocalDate.parse(date).dayOfMonth == targetDay
+            val day = LocalDate.parse(date)
+            day.dayOfMonth == minOf(targetDay, day.lengthOfMonth())
         }
     }
 }

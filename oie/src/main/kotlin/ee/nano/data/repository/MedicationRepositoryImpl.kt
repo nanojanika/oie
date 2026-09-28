@@ -12,7 +12,7 @@ class MedicationRepositoryImpl(private val dao: MedicationDao) : IMedicationRepo
 
     override suspend fun insertMedication(medication: MedicationRecord): Long {
         val existing = dao.getMedicationByName(medication.name, medication.targetUid)
-        return existing?.id ?: dao.insertMedication(medication)
+        return existing?.id ?: dao.insertMedicationWithFreshId(medication).id
     }
     override suspend fun updateMedication(medication: MedicationRecord) = dao.updateMedication(medication)
     override suspend fun deleteMedication(medication: MedicationRecord) = dao.deleteMedication(medication)
@@ -23,7 +23,7 @@ class MedicationRepositoryImpl(private val dao: MedicationDao) : IMedicationRepo
 
     override suspend fun insertMedicationEntry(entry: MedicationEntry): Long {
         val existing = dao.getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
-        return existing?.id ?: dao.insertMedicationEntry(entry)
+        return existing?.id ?: dao.insertMedicationEntryWithFreshId(entry).id
     }
     override suspend fun updateMedicationEntry(entry: MedicationEntry) = dao.updateMedicationEntry(entry)
     override suspend fun deleteMedicationEntry(entry: MedicationEntry) = dao.deleteMedicationEntry(entry)
