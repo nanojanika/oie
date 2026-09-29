@@ -74,6 +74,10 @@ internal val SettingsStrings = mapOf(
         AppLanguage.ET to "Sidumine ebaõnnestus. Proovi uuesti.",
         AppLanguage.EN to "Linking failed. Please try again."
     ),
+    "sync.error.unlink_failed" to mapOf(
+        AppLanguage.ET to "Seose eemaldamine ebaõnnestus. Proovi uuesti.",
+        AppLanguage.EN to "Could not remove the link. Please try again."
+    ),
     "sync.error.already_linked" to mapOf(AppLanguage.ET to "Laps on juba seotud.", AppLanguage.EN to "This child is already linked."),
     "sync.error.code_generate_failed" to mapOf(
         AppLanguage.ET to "Koodi genereerimine ebaõnnestus. Proovi uuesti.",

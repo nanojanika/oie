@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import kotlin.math.absoluteValue
 import ee.nano.util.AppLog
 
@@ -54,6 +56,13 @@ class ProfileSyncManager(
     private val linkedChildProfileListeners = mutableMapOf<String, ListenerRegistration>()
     private val listenerLock = Any()
 
+    private var flaggedDependentIds: Set<String> = emptySet()
+    private val deletionsInProgress = mutableSetOf<String>()
+    private val sessionDependentIds = mutableSetOf<String>()
+
+    private val _deletingDependentIds = MutableStateFlow<Set<String>>(emptySet())
+    val deletingDependentIds: StateFlow<Set<String>> = _deletingDependentIds
+
     fun clear() {
         _linkedChildren.value = emptyList()
         _linkedChildrenLoaded.value = false
@@ -64,6 +73,11 @@ class ProfileSyncManager(
         _dependentsLoaded.value = false
         _linkedParentsSettled.value = false
         _dependentsSettled.value = false
+        synchronized(listenerLock) {
+            flaggedDependentIds = emptySet()
+            sessionDependentIds.clear()
+        }
+        publishDeletingIds()
     }
 
     fun dispose() {
@@ -146,7 +160,10 @@ class ProfileSyncManager(
         }
     }
 
-    fun listenToLinkedChildren(db: FirebaseFirestore, parentUid: String, onChildAdded: (String) -> Unit, onChildRequestsListen: (String) -> Unit, onChildRequestsListenerRemove: (String) -> Unit) {
+    fun listenToLinkedChildren(
+        db: FirebaseFirestore, parentUid: String, onChildAdded: (String) -> Unit, onChildRequestsListen: (String) -> Unit,
+        onChildRequestsListenerRemove: (String) -> Unit, onSnapshot: () -> Unit = {}
+    ) {
         linkedChildrenListener?.remove()
         linkedChildrenListener = db.collection("users").document(parentUid)
             .collection("linkedChildren")
@@ -182,6 +199,7 @@ class ProfileSyncManager(
                     listenToLinkedChildProfile(db, it.uid)
                     onChildRequestsListen(it.uid)
                 }
+                onSnapshot()
             }
     }
 
@@ -276,11 +294,12 @@ class ProfileSyncManager(
     }
 
     fun updateDependent(db: FirebaseFirestore, parentUid: String, id: String, nickname: String, avatar: String, onLastError: (String) -> Unit) {
+        if (id in _deletingDependentIds.value) { AppLog.w(TAG, "updateDependent skipped: dependent is being deleted"); return }
         scope.launch {
             try {
                 db.collection("users").document(parentUid)
                     .collection("dependents").document(id)
-                    .set(mapOf("nickname" to nickname, "avatar" to avatar))
+                    .update(mapOf<String, Any>("nickname" to nickname, "avatar" to avatar))
                     .await()
             } catch (e: CancellationException) {
                 throw e
@@ -294,28 +313,77 @@ class ProfileSyncManager(
     suspend fun deleteDependent(
         db: FirebaseFirestore, parentUid: String, id: String,
         onLastError: (String) -> Unit, onRemoved: suspend (String) -> Unit
+    ): Boolean = runDependentDeletion(db, parentUid, id, onLastError, clearFlagOnFailure = true, onRemoved)
+
+    suspend fun resumeDependentDeletion(
+        db: FirebaseFirestore, parentUid: String, id: String, onRemoved: suspend (String) -> Unit
+    ): Boolean = runDependentDeletion(db, parentUid, id, { AppLog.w(TAG, "Resumed dependent deletion failed") }, clearFlagOnFailure = false, onRemoved)
+
+    private suspend fun runDependentDeletion(
+        db: FirebaseFirestore, parentUid: String, id: String,
+        onLastError: (String) -> Unit, clearFlagOnFailure: Boolean, onRemoved: suspend (String) -> Unit
     ): Boolean {
+        if (!synchronized(listenerLock) { deletionsInProgress.add(id) }) return false
+        publishDeletingIds()
         try {
+            val depDoc = db.collection("users").document(parentUid).collection("dependents").document(id)
             val depMarks = db.collection("marks").document(parentUid).collection("dependents").document(id)
-            val refs = mutableListOf<DocumentReference>()
-            MARK_COLLECTIONS.forEach { coll ->
-                depMarks.collection(coll).serverDocs().forEach { refs.add(it.reference) }
+            try {
+                val docExists = try {
+                    withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) { depDoc.update(DELETING, true).await(); true }
+                        ?: throw IOException("Deleting flag timed out")
+                } catch (e: Exception) {
+                    if (!e.isNotFound()) throw e
+                    false
+                }
+                deleteInBatches(db, markRefs(depMarks) + listOfNotNull(depDoc.takeIf { docExists }))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "deleteDependent failed", e)
+                if (clearFlagOnFailure) clearDeletingFlag(depDoc)
+                onLastError("sync.error.dependent_delete_failed")
+                return false
             }
-            refs.add(db.collection("users").document(parentUid).collection("dependents").document(id))
-            deleteInBatches(db, refs)
+            try {
+                deleteInBatches(db, markRefs(depMarks))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Dependent mark re-sweep failed", e)
+            }
+            forgetKnownDependent(parentUid, id)
+            onRemoved(id)
+            _dependents.value = _dependents.value.filter { it.id != id }
+            return true
+        } finally {
+            synchronized(listenerLock) { deletionsInProgress.remove(id) }
+            publishDeletingIds()
+        }
+    }
+
+    fun isDeletingHere(id: String): Boolean = synchronized(listenerLock) { id in deletionsInProgress }
+
+    private suspend fun markRefs(depMarks: DocumentReference): List<DocumentReference> =
+        MARK_COLLECTIONS.flatMap { coll -> depMarks.collection(coll).serverDocs().map { it.reference } }
+
+    private suspend fun clearDeletingFlag(depDoc: DocumentReference) {
+        try {
+            withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) { depDoc.update(DELETING, false).await() }
+                ?: AppLog.w(TAG, "Clearing the deleting flag timed out")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            AppLog.w(TAG, "deleteDependent failed", e)
-            onLastError("sync.error.dependent_delete_failed")
-            return false
+            AppLog.w(TAG, "Clearing the deleting flag failed", e)
         }
-        onRemoved(id)
-        _dependents.value = _dependents.value.filter { it.id != id }
-        return true
     }
 
-    fun listenToDependents(db: FirebaseFirestore, parentUid: String, onDependentAdded: (String, String) -> Unit) {
+    fun listenToDependents(
+        db: FirebaseFirestore, parentUid: String,
+        onDependentRemoved: (String) -> Unit = {},
+        onDependentDeleting: (String) -> Unit = {},
+        onDependentAdded: (String, String) -> Unit
+    ) {
         dependentsListener?.remove()
         dependentsListener = db.collection("users").document(parentUid)
             .collection("dependents")
@@ -326,7 +394,8 @@ class ProfileSyncManager(
                     return@addSnapshotListener
                 }
                 if (snap == null) return@addSnapshotListener
-                val deps = snap.documents.map { doc ->
+                val flagged = snap.documents.filter { it.getBoolean(DELETING) == true }.map { it.id }.toSet()
+                val deps = snap.documents.filter { it.id !in flagged }.map { doc ->
                     DependentPerson(
                         id = doc.id,
                         nickname = doc.getString("nickname") ?: "Isik",
@@ -334,11 +403,49 @@ class ProfileSyncManager(
                         colorIndex = doc.id.hashCode().absoluteValue % DEPENDENT_PALETTE.size
                     )
                 }
+                synchronized(listenerLock) { flaggedDependentIds = flagged }
+                publishDeletingIds()
                 _dependents.value = deps
                 _dependentsLoaded.value = true
                 _dependentsSettled.value = true
+                val removed = trackDependentIds(parentUid, snap.documents.map { it.id }.toSet(), snap.metadata.isFromCache)
                 deps.forEach { onDependentAdded(parentUid, it.id) }
+                removed.forEach(onDependentRemoved)
+                flagged.forEach(onDependentDeleting)
             }
+    }
+
+    private fun trackDependentIds(parentUid: String, ids: Set<String>, fromCache: Boolean): Set<String> =
+        synchronized(listenerLock) {
+            if (fromCache) {
+                sessionDependentIds += ids
+                return@synchronized emptySet()
+            }
+            val known = sessionDependentIds + profileStore.getKnownDependentIds(parentUid).toSet()
+            val gone = known - ids
+            sessionDependentIds.clear()
+            sessionDependentIds += ids + gone
+            profileStore.setKnownDependentIds(parentUid, ids + gone)
+            gone - deletionsInProgress
+        }
+
+    fun rememberRemovedDependent(parentUid: String, id: String) {
+        synchronized(listenerLock) {
+            sessionDependentIds += id
+            profileStore.setKnownDependentIds(parentUid, profileStore.getKnownDependentIds(parentUid).toSet() + id)
+        }
+    }
+
+    fun forgetKnownDependent(parentUid: String, id: String) {
+        synchronized(listenerLock) {
+            sessionDependentIds -= id
+            val known = profileStore.getKnownDependentIds(parentUid).toSet()
+            if (id in known) profileStore.setKnownDependentIds(parentUid, known - id)
+        }
+    }
+
+    private fun publishDeletingIds() {
+        synchronized(listenerLock) { _deletingDependentIds.value = flaggedDependentIds + deletionsInProgress }
     }
 
     fun removeLinkedChild(uid: String) {
@@ -350,5 +457,6 @@ class ProfileSyncManager(
 
     companion object {
         private const val TAG = "ProfileSyncManager"
+        internal const val DELETING = "deleting"
     }
 }

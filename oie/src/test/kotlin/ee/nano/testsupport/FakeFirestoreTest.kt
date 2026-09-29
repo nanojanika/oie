@@ -208,4 +208,22 @@ class FakeFirestoreTest {
 
         assertEquals(0, secondEvents)
     }
+
+    @Test
+    fun `an emitted snapshot says whether it came from the cache`() {
+        val docCache = mutableListOf<Boolean>()
+        val collCache = mutableListOf<Boolean>()
+        db.collection("users").document("u").collection("profile").document("data")
+            .addSnapshotListener { snap, _ -> docCache += snap!!.metadata.isFromCache }
+        db.collection("users").document("u").collection("dependents")
+            .addSnapshotListener { snap, _ -> collCache += snap!!.metadata.isFromCache }
+
+        fake.emit("users/u/profile/data", fromCache = true)
+        fake.emit("users/u/profile/data")
+        fake.emit("users/u/dependents", fromCache = true)
+        fake.emit("users/u/dependents")
+
+        assertEquals(listOf(true, false), docCache)
+        assertEquals(listOf(true, false), collCache)
+    }
 }
