@@ -41,6 +41,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import ee.nano.domain.enum.OieStation
 import org.junit.Test
+import ee.nano.domain.model.PendingRemoteCleanup
+import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.SymptomRecord
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncViewModelTest {
@@ -66,6 +69,7 @@ class SyncViewModelTest {
         every { profileStore.get() } answers { storedProfile.value }
         every { profileStore.profileFlow } returns storedProfile
         every { dao.getAllSymptoms() } returns flowOf(emptyList())
+        coEvery { dao.getPendingRemoteCleanups() } returns emptyList()
         every { contextRepository.selectedContext } returns MutableStateFlow(SelectedAppContext())
         every { syncService.currentUid } returns currentUid
         every { syncService.childrenSymptomMarks } returns childMarks
@@ -210,7 +214,7 @@ class SyncViewModelTest {
         verify(exactly = 0) { syncService.uploadQuickMark(any(), any(), any()) }
         verify(exactly = 0) { syncService.deleteQuickMarkRemote(any(), any()) }
         verify(exactly = 0) { syncService.uploadDiaryEntryFull(any(), any(), any(), any(), any()) }
-        verify(exactly = 0) { syncService.deleteDiaryEntryRemote(any(), any()) }
+        coVerify(exactly = 0) { syncService.deleteDiaryEntryRemoteAwait(any(), any()) }
         verify(exactly = 0) { syncService.uploadMedicationEntry(any(), any(), any()) }
         verify(exactly = 0) { syncService.deleteMedicationEntryRemote(any(), any()) }
         verify(exactly = 0) { syncService.uploadMedicationRecord(any(), any()) }
@@ -468,6 +472,108 @@ class SyncViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(viewModel.selectedDependentIds.value.isEmpty())
+    }
+
+    private fun stubCleanupDao(pending: List<PendingRemoteCleanup>) {
+        val rows = pending.toMutableList()
+        coEvery { dao.getPendingRemoteCleanups() } answers { rows.toList() }
+        coEvery { dao.deletePendingRemoteCleanup(any()) } answers { rows.removeAll { it.id == firstArg<Long>() }; Unit }
+    }
+
+    @Test
+    fun `a collapsed diary entry's document is deleted and its survivor uploaded, once`() {
+        val survivor = DiaryEntry(id = 1, date = TEST_DATE, notes = "a\nb")
+        stubCleanupDao(listOf(PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 2, survivorId = 1)))
+        coEvery { dao.getEntryById(1) } returns survivor
+        coEvery { dao.getDiarySymptomsForEntry(1) } returns listOf(DiarySymptom(1, 5, 3))
+        coEvery { dao.getAllergensForEntryOnce(1) } returns emptyList()
+        val record = SymptomRecord(id = 5, nameEt = "Nohu", icon = "🤒")
+        coEvery { dao.getAllSymptomsOnce() } returns listOf(record, SymptomRecord(id = 6, nameEt = "Köha", icon = "🗣"))
+
+        val viewModel = createViewModel()
+        dispatcher.scheduler.runCurrent()
+        viewModel.flushPendingRemoteCleanups()
+        dispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 1) { syncService.uploadDiaryEntryFullAwait("parent", survivor, listOf(DiarySymptom(1, 5, 3)), emptyList(), listOf(record)) }
+        coVerify(exactly = 1) { syncService.deleteDiaryEntryRemoteAwait("parent", 2) }
+        coVerify(exactly = 1) { dao.deletePendingRemoteCleanup(1) }
+    }
+
+    @Test
+    fun `a cleanup for a child this device cannot write for yet stays queued`() {
+        stubCleanupDao(listOf(PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 2, survivorId = 1, targetUid = "child")))
+        linkedChildren.value = listOf(LinkedChild(uid = "child", nickname = "Mari", avatar = "🦊", colorIndex = 0, isInactive = true))
+
+        createViewModel()
+        dispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 0) { syncService.deleteDiaryEntryRemoteAwait(any(), any()) }
+        coVerify(exactly = 0) { dao.deletePendingRemoteCleanup(any()) }
+
+        linkedChildren.value = listOf(LinkedChild(uid = "child", nickname = "Mari", avatar = "🦊", colorIndex = 0, isInactive = false))
+        coEvery { dao.getEntryById(1) } returns null
+        dispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 1) { syncService.deleteDiaryEntryRemoteAwait("child", 2) }
+        coVerify(exactly = 1) { dao.deletePendingRemoteCleanup(1) }
+    }
+
+    @Test
+    fun `the one-time reconcile folds same-date remote self marks into the local one`() {
+        stubCleanupDao(listOf(PendingRemoteCleanup(id = 3, kind = PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS, loserId = 0, survivorId = 0)))
+        val local = SymptomMark(id = 1, date = TEST_DATE, notes = "hommik")
+        coEvery { dao.getAllSelfSymptomMarks() } returns listOf(local)
+        coEvery { dao.getSymptomMarkById(1) } returns local
+        coEvery { dao.updateSymptomMark(any()) } returns Unit
+        coEvery { syncService.fetchSymptomMarks("parent") } returns listOf(local, SymptomMark(id = 9, date = TEST_DATE, notes = "õhtu"))
+
+        createViewModel()
+        dispatcher.scheduler.runCurrent()
+
+        val merged = local.copy(notes = "hommik\nõhtu")
+        coVerify(exactly = 1) { dao.updateSymptomMark(merged) }
+        coVerify(exactly = 1) { syncService.uploadSymptomMarkAwait("parent", merged) }
+        coVerify(exactly = 1) { syncService.deleteSymptomMarkRemoteAwait("parent", 9) }
+        coVerify(exactly = 1) { dao.deletePendingRemoteCleanup(3) }
+    }
+
+    @Test
+    fun `a rejected remote write keeps the cleanup queued`() {
+        stubCleanupDao(listOf(PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 2, survivorId = 1)))
+        coEvery { dao.getEntryById(1) } returns null
+        coEvery { syncService.deleteDiaryEntryRemoteAwait("parent", 2) } throws IllegalStateException("PERMISSION_DENIED")
+
+        createViewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 0) { dao.deletePendingRemoteCleanup(any()) }
+    }
+
+    @Test
+    fun `the reconcile leaves a mark the user removed meanwhile alone`() {
+        stubCleanupDao(listOf(PendingRemoteCleanup(id = 3, kind = PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS, loserId = 0, survivorId = 0)))
+        coEvery { dao.getAllSelfSymptomMarks() } returns listOf(SymptomMark(id = 1, date = TEST_DATE))
+        coEvery { dao.getSymptomMarkById(1) } returns null
+        coEvery { syncService.fetchSymptomMarks("parent") } returns listOf(SymptomMark(id = 9, date = TEST_DATE, notes = "õhtu"))
+
+        createViewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 0) { dao.updateSymptomMark(any()) }
+        coVerify(exactly = 0) { syncService.uploadSymptomMarkAwait(any(), any()) }
+    }
+
+    @Test
+    fun `a failed reconcile read keeps the job for the next sync`() {
+        stubCleanupDao(listOf(PendingRemoteCleanup(id = 3, kind = PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS, loserId = 0, survivorId = 0)))
+        coEvery { dao.getAllSelfSymptomMarks() } returns emptyList()
+        coEvery { syncService.fetchSymptomMarks(any()) } throws IllegalStateException("offline")
+
+        createViewModel()
+        dispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 0) { dao.deletePendingRemoteCleanup(any()) }
     }
 
     private fun createViewModel() = SyncViewModel(profileStore, dao, contextRepository, syncService)

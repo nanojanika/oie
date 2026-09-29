@@ -381,7 +381,7 @@ class DiaryOverlayInteractionTest {
                     SymptomMarkCalendar(
                         state = symptomCalendarState(date, mark),
                         actions = noOpCalendarActions().copy(
-                            onUpdateSymptomMarkNote = { updatedDate, note, _, onApplied ->
+                            onUpdateSymptomMarkNote = { updatedDate, note, _, _, onApplied ->
                                 if (updatedDate == date) updatedNote = note
                                 onApplied(updatedDate == date)
                             }
@@ -413,9 +413,11 @@ class DiaryOverlayInteractionTest {
                         state = symptomCalendarState(date, mark).copy(activeTargetUid = targetUid.value),
                         actions = noOpCalendarActions().copy(
                             onSymptomDayTap = { mutations++ },
-                            onSymptomDayLongPress = { _, _, _ -> mutations++; true },
+                            onSymptomDayLongPress = { _, _, _, _ -> mutations++; true },
                             onToggleSymptomMark = { _, _ -> mutations++ },
-                            onUpdateSymptomMarkNote = { _, _, _, _ -> mutations++ },
+                            onUpdateSymptomMarkNote = { _, _, _, _, _ -> mutations++ },
+                            onMarkDay = { _, _ -> mutations++ },
+                            onRemoveSymptomMark = { _, _ -> mutations++ },
                             onUpdateRemoteOwnMark = { mutations++ }
                         )
                     )
@@ -658,9 +660,9 @@ class DiaryOverlayInteractionTest {
         onSubTabChanged = {},
         onUpdateHeader = {},
         onSymptomDayTap = {},
-        onSymptomDayLongPress = { _, _, _ -> false },
+        onSymptomDayLongPress = { _, _, _, _ -> false },
         onToggleSymptomMark = { _, _ -> },
-        onUpdateSymptomMarkNote = { _, _, _, _ -> },
+        onUpdateSymptomMarkNote = { _, _, _, _, _ -> },
         onUpdateRemoteOwnMark = {},
         onMarkMedicationTaken = {},
         onMarkMedicationTakenOnDate = { _, _ -> },

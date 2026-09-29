@@ -20,9 +20,10 @@ import ee.nano.domain.model.*
         SymptomMark::class,
         MedicationRecord::class,
         MedicationEntry::class,
-        MedicationTakenLog::class
+        MedicationTakenLog::class,
+        PendingRemoteCleanup::class
     ],
-    version   = 14,
+    version   = 15,
     exportSchema = true
 )
 @TypeConverters(DiaryConverters::class)
@@ -54,9 +55,92 @@ abstract class DiaryDatabase : RoomDatabase() {
                 DiaryDatabase::class.java,
                 "pollen_diary.db"
             )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
             .addCallback(PrepopulateCallback())
             .build()
+
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `pending_remote_cleanups` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`kind` TEXT NOT NULL, `loser_id` INTEGER NOT NULL, `survivor_id` INTEGER NOT NULL, `target_uid` TEXT)"
+                )
+                collapseDuplicateDiaryEntries(db)
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_diary_entries_date_target_uid` ON `diary_entries` (`date`, `target_uid`)")
+                createSelfDiaryEntryGuards(db)
+                db.execSQL(
+                    "INSERT INTO pending_remote_cleanups (kind, loser_id, survivor_id, target_uid) VALUES (?, 0, 0, NULL)",
+                    arrayOf<Any>(PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS)
+                )
+            }
+        }
+
+        private fun collapseDuplicateDiaryEntries(db: SupportSQLiteDatabase) {
+            data class Row(val id: Long, val date: String, val targetUid: String?, val notes: String, val severity: Int)
+            val rows = db.query(
+                "SELECT id, date, target_uid, notes, overall_severity FROM diary_entries ORDER BY date, target_uid, created_at, id"
+            ).use { c ->
+                buildList {
+                    while (c.moveToNext()) {
+                        add(Row(c.getLong(0), c.getString(1), if (c.isNull(2)) null else c.getString(2), c.getString(3), c.getInt(4)))
+                    }
+                }
+            }
+            rows.groupBy { it.date to it.targetUid }.values.filter { it.size > 1 }.forEach { group ->
+                val survivor = group.first()
+                val ids = group.joinToString(",") { it.id.toString() }
+                db.execSQL(
+                    "UPDATE diary_entries SET notes = ?, overall_severity = ? WHERE id = ?",
+                    arrayOf<Any>(DayRecordMerge.notes(group.map { it.notes }), group.maxOf { it.severity }, survivor.id)
+                )
+
+                val symptoms = db.query("SELECT diary_entry_id, symptom_id, severity FROM diary_symptoms WHERE diary_entry_id IN ($ids)").use { c ->
+                    buildList { while (c.moveToNext()) add(DiarySymptom(c.getLong(0), c.getLong(1), if (c.isNull(2)) null else c.getInt(2))) }
+                }
+                db.execSQL("DELETE FROM diary_symptoms WHERE diary_entry_id IN ($ids)")
+                DayRecordMerge.symptoms(symptoms.sortedBy { symptom -> group.indexOfFirst { it.id == symptom.diaryEntryId } }, survivor.id)
+                    .forEach { db.execSQL("INSERT INTO diary_symptoms (diary_entry_id, symptom_id, severity) VALUES (?, ?, ?)", arrayOf(it.diaryEntryId, it.symptomId, it.severity)) }
+
+                data class Allergen(val id: Long, val entryId: Long, val name: String, val category: String, val severity: Int)
+                val allergens = db.query(
+                    "SELECT id, diary_entry_id, name, category, severity FROM allergen_entries WHERE diary_entry_id IN ($ids) ORDER BY id"
+                ).use { c ->
+                    buildList { while (c.moveToNext()) add(Allergen(c.getLong(0), c.getLong(1), c.getString(2), c.getString(3), c.getInt(4))) }
+                }
+                val kept = allergens
+                    .sortedBy { allergen -> group.indexOfFirst { it.id == allergen.entryId } }
+                    .groupBy { it.name.trim() to it.category }
+                    .map { (_, same) -> same.maxBy { it.severity } }
+                val keptIds = kept.map { it.id }.toSet()
+                allergens.filter { it.id !in keptIds }.forEach { db.execSQL("DELETE FROM allergen_entries WHERE id = ?", arrayOf<Any>(it.id)) }
+                kept.forEach { db.execSQL("UPDATE allergen_entries SET diary_entry_id = ? WHERE id = ?", arrayOf<Any>(survivor.id, it.id)) }
+
+                group.drop(1).forEach { loser ->
+                    db.execSQL("DELETE FROM diary_entries WHERE id = ?", arrayOf<Any>(loser.id))
+                    db.execSQL(
+                        "INSERT INTO pending_remote_cleanups (kind, loser_id, survivor_id, target_uid) VALUES (?, ?, ?, ?)",
+                        arrayOf(PendingRemoteCleanup.KIND_DIARY_ENTRY, loser.id, survivor.id, loser.targetUid)
+                    )
+                }
+            }
+        }
+
+        const val ONE_SELF_ENTRY_PER_DATE = "one self diary entry per date"
+
+        internal fun createSelfDiaryEntryGuards(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS diary_entries_one_self_entry_per_date_insert " +
+                    "BEFORE INSERT ON diary_entries WHEN NEW.target_uid IS NULL " +
+                    "BEGIN SELECT RAISE(ABORT, '$ONE_SELF_ENTRY_PER_DATE') " +
+                    "WHERE EXISTS (SELECT 1 FROM diary_entries WHERE date = NEW.date AND target_uid IS NULL AND (NEW.id IS NULL OR id != NEW.id)); END"
+            )
+            db.execSQL(
+                "CREATE TRIGGER IF NOT EXISTS diary_entries_one_self_entry_per_date_update " +
+                    "BEFORE UPDATE OF date, target_uid ON diary_entries WHEN NEW.target_uid IS NULL " +
+                    "BEGIN SELECT RAISE(ABORT, '$ONE_SELF_ENTRY_PER_DATE') " +
+                    "WHERE EXISTS (SELECT 1 FROM diary_entries WHERE date = NEW.date AND target_uid IS NULL AND id NOT IN (NEW.id, OLD.id)); END"
+            )
+        }
 
         val MIGRATION_13_14 = object : Migration(13, 14) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -109,11 +193,12 @@ abstract class DiaryDatabase : RoomDatabase() {
         const val ONE_SELF_MARK_PER_DATE = "one self symptom mark per date"
 
         internal fun createSelfSymptomMarkGuards(db: SupportSQLiteDatabase) {
+            db.execSQL("DROP TRIGGER IF EXISTS symptom_marks_one_self_mark_per_date_insert")
             db.execSQL(
                 "CREATE TRIGGER IF NOT EXISTS symptom_marks_one_self_mark_per_date_insert " +
                     "BEFORE INSERT ON symptom_marks WHEN NEW.target_uid IS NULL " +
                     "BEGIN SELECT RAISE(ABORT, '$ONE_SELF_MARK_PER_DATE') " +
-                    "WHERE EXISTS (SELECT 1 FROM symptom_marks WHERE date = NEW.date AND target_uid IS NULL AND id != NEW.id); END"
+                    "WHERE EXISTS (SELECT 1 FROM symptom_marks WHERE date = NEW.date AND target_uid IS NULL AND (NEW.id IS NULL OR id != NEW.id)); END"
             )
             db.execSQL(
                 "CREATE TRIGGER IF NOT EXISTS symptom_marks_one_self_mark_per_date_update " +
@@ -340,6 +425,7 @@ abstract class DiaryDatabase : RoomDatabase() {
             override fun onOpen(db: SupportSQLiteDatabase) {
                 super.onOpen(db)
                 createSelfSymptomMarkGuards(db)
+                createSelfDiaryEntryGuards(db)
             }
 
             override fun onCreate(db: SupportSQLiteDatabase) {

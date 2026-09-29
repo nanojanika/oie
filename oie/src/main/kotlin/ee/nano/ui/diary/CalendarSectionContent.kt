@@ -144,26 +144,6 @@ fun rememberCalendarSectionState(
 
     val activeTargetUid   = selectedChildUid ?: selectedDependentId
 
-    val childSymptomMarksFull: List<SymptomMark> = syncViewModel?.let { svm ->
-        if (selectedChildUid != null) {
-            val marks by svm.childrenSymptomMarks.collectAsState()
-            marks[selectedChildUid] ?: emptyList()
-        } else emptyList()
-    } ?: emptyList()
-
-    val dependentSymptomMarksFull: List<SymptomMark> = syncViewModel?.let { svm ->
-        if (selectedDependentId != null) {
-            val marks by svm.dependentSymptomMarks.collectAsState()
-            marks[selectedDependentId] ?: emptyList()
-        } else emptyList()
-    } ?: emptyList()
-
-    val activeChildSymptomMarks: List<SymptomMark> = when {
-        selectedChildUid    != null -> childSymptomMarksFull
-        selectedDependentId != null -> dependentSymptomMarksFull
-        else                        -> emptyList()
-    }
-
     val hasLinkedParents: Boolean = syncViewModel?.let { svm ->
         val v by svm.hasLinkedParents.collectAsState()
         v
@@ -226,64 +206,28 @@ fun rememberCalendarSectionState(
         } else emptyList()
     } ?: emptyList()
 
-    val childDiaryDetails = syncViewModel?.let { svm ->
-        if (selectedChildUid != null) {
-            val entriesMap by svm.childrenDiaryDetails.collectAsState()
-            entriesMap[selectedChildUid] ?: emptyList()
-        } else emptyList()
-    } ?: emptyList()
-
-    val dependentDiaryDetails = syncViewModel?.let { svm ->
-        if (selectedDependentId != null) {
-            val entriesMap by svm.dependentDiaryDetails.collectAsState()
-            entriesMap[selectedDependentId] ?: emptyList()
-        } else emptyList()
-    } ?: emptyList()
-
-    val childQuickMarks = syncViewModel?.let { svm ->
-        if (selectedChildUid != null) {
-            val marksMap by svm.childrenQuickMarks.collectAsState()
-            marksMap[selectedChildUid] ?: emptyList()
-        } else emptyList()
-    } ?: emptyList()
-
-    val dependentQuickMarks = syncViewModel?.let { svm ->
-        if (selectedDependentId != null) {
-            val marksMap by svm.dependentQuickMarks.collectAsState()
-            marksMap[selectedDependentId] ?: emptyList()
-        } else emptyList()
-    } ?: emptyList()
-
-    val activeRemoteDiaryDetails = when {
-        selectedChildUid != null -> childDiaryDetails
-        selectedDependentId != null -> dependentDiaryDetails
-        useRemoteOwnData         -> rawRemoteOwnDiaryDetails
-        else                     -> emptyList()
-    }
-    val activeRemoteDiaryDates = activeRemoteDiaryDetails.map { it.entry.date }.toSet()
-
-    val symptomIconsById = allSymptoms.associate { it.id to it.icon }
-    val activeRemoteSymptomIconsByDate = activeRemoteDiaryDetails
-        .flatMap { detail ->
-            detail.symptoms.mapNotNull { symptom ->
-                val icon = symptomIconsById[symptom.symptomId] ?: return@mapNotNull null
-                detail.entry.date to icon
-            }
-        }
-        .groupBy({ it.first }, { it.second })
-        .mapValues { (_, icons) -> icons.distinct() }
-
-    val activeRemoteQuickMarks = when {
-        selectedChildUid != null -> childQuickMarks
-        selectedDependentId != null -> dependentQuickMarks
-        useRemoteOwnData         -> rawRemoteOwnQuickMarks
-        else                     -> emptyList()
-    }
+    val childrenSymptomMarks by syncViewModel?.childrenSymptomMarks?.collectAsState() ?: remember { mutableStateOf(emptyMap()) }
+    val dependentSymptomMarks by syncViewModel?.dependentSymptomMarks?.collectAsState() ?: remember { mutableStateOf(emptyMap()) }
+    val childrenDiaryDetails by syncViewModel?.childrenDiaryDetails?.collectAsState() ?: remember { mutableStateOf(emptyMap()) }
+    val dependentDiaryDetails by syncViewModel?.dependentDiaryDetails?.collectAsState() ?: remember { mutableStateOf(emptyMap()) }
+    val childrenQuickMarks by syncViewModel?.childrenQuickMarks?.collectAsState() ?: remember { mutableStateOf(emptyMap()) }
+    val dependentQuickMarks by syncViewModel?.dependentQuickMarks?.collectAsState() ?: remember { mutableStateOf(emptyMap()) }
     val localQuickMarkIds by viewModel.localQuickMarkIds.collectAsState()
-    val activeRemoteQuickMarksByDate = activeRemoteQuickMarks
-        .filter { it.id !in localQuickMarkIds }
-        .groupBy { it.date }
-        .mapValues { (_, marks) -> marks.map { it.icon } }
+    val activeRemote = resolveActiveRemoteRecords(
+        selectedChildUid = selectedChildUid,
+        selectedDependentId = selectedDependentId,
+        useRemoteOwnData = useRemoteOwnData,
+        childrenSymptomMarks = childrenSymptomMarks,
+        dependentSymptomMarks = dependentSymptomMarks,
+        childrenDiaryDetails = childrenDiaryDetails,
+        dependentDiaryDetails = dependentDiaryDetails,
+        childrenQuickMarks = childrenQuickMarks,
+        dependentQuickMarks = dependentQuickMarks,
+        ownDiaryDetails = rawRemoteOwnDiaryDetails,
+        ownQuickMarks = rawRemoteOwnQuickMarks,
+        allSymptoms = allSymptoms,
+        localQuickMarkIds = localQuickMarkIds
+    )
 
     val activeRemoteMedicationEntries = when {
         selectedChildUid != null -> childMedicationEntries
@@ -382,6 +326,7 @@ fun rememberCalendarSectionState(
 
     val localMarkedDates by viewModel.symptomMarkedDates.collectAsState()
     val localMarks       by viewModel.localSymptomMarks.collectAsState()
+    val localEntryMarkDates by viewModel.localEntryMarkDates.collectAsState()
     val customIcons      by viewModel.allCustomIcons.collectAsState()
 
     return CalendarSectionState(
@@ -395,12 +340,12 @@ fun rememberCalendarSectionState(
         showOwnData = showOwnData,
         remoteOwnSymptomDates = remoteOwnSymptomDates,
         rawRemoteOwnSymptomMarks = rawRemoteOwnSymptomMarks,
-        activeChildSymptomMarks = activeChildSymptomMarks,
-        activeRemoteDiaryDates = activeRemoteDiaryDates,
-        activeRemoteSymptomIconsByDate = activeRemoteSymptomIconsByDate,
-        activeRemoteQuickMarksByDate = activeRemoteQuickMarksByDate,
-        activeRemoteDiaryDetails = activeRemoteDiaryDetails,
-        activeRemoteQuickMarks = activeRemoteQuickMarks,
+        activeChildSymptomMarks = activeRemote.symptomMarks,
+        activeRemoteDiaryDates = activeRemote.diaryDates,
+        activeRemoteSymptomIconsByDate = activeRemote.symptomIconsByDate,
+        activeRemoteQuickMarksByDate = activeRemote.quickMarksByDate,
+        activeRemoteDiaryDetails = activeRemote.diaryDetails,
+        activeRemoteQuickMarks = activeRemote.quickMarks,
         activeRemoteMedicationEntries = activeRemoteMedicationEntries,
         activeRemoteMedicationRecords = activeRemoteMedicationRecords,
         activeRemoteMedicationTakenLogs = activeRemoteMedicationTakenLogs,
@@ -431,7 +376,8 @@ fun rememberCalendarSectionState(
         activeProfile = activeProfile,
         selectedContext = selectedContext,
         readOnlyReason = readOnlyReason,
-        writeRejected = writeRejected
+        writeRejected = writeRejected,
+        localEntryMarkDates = localEntryMarkDates
     )
 }
 
@@ -528,7 +474,7 @@ internal fun buildCalendarSectionActions(
                 }
             }
         },
-        onSymptomDayLongPress = { dateStr, note, stationId ->
+        onSymptomDayLongPress = { dateStr, note, stationId, openedMark ->
             if (syncViewModel == null || state.isInactive) {
                 false
             } else {
@@ -539,19 +485,19 @@ internal fun buildCalendarSectionActions(
                 when (resolveSymptomMarkRoute(childUid, depId)) {
                     SymptomMarkRoute.CHILD -> {
                         val uid = requireNotNull(childUid)
-                        val existing = syncViewModel.childrenSymptomMarks.value[uid]?.find { it.date == dateStr }
+                        val live = syncViewModel.childrenSymptomMarks.value[uid]?.find { it.date == dateStr }
                         syncViewModel.updateChildSymptomMark(
                             uid,
-                            buildSymptomMarkForUpload(existing, dateStr, note, stationId, preselected, now)
+                            resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, preselected, now)
                         )
                         true
                     }
                     SymptomMarkRoute.DEPENDENT -> {
                         val id = requireNotNull(depId)
-                        val existing = syncViewModel.dependentSymptomMarks.value[id]?.find { it.date == dateStr }
+                        val live = syncViewModel.dependentSymptomMarks.value[id]?.find { it.date == dateStr }
                         syncViewModel.uploadDependentSymptomMark(
                             id,
-                            buildSymptomMarkForUpload(existing, dateStr, note, stationId, preselected, now)
+                            resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, preselected, now)
                         )
                         true
                     }
@@ -562,9 +508,18 @@ internal fun buildCalendarSectionActions(
         onToggleSymptomMark = { date, note ->
             if (!state.isInactive) viewModel.toggleSymptomMark(date, note ?: "")
         },
-        onUpdateSymptomMarkNote = { date, note, stationId, onApplied ->
+        onUpdateSymptomMarkNote = { date, note, stationId, ref, onApplied ->
             if (state.isInactive) onApplied(false)
-            else viewModel.updateSymptomMarkNote(date, note, stationId, onApplied)
+            else viewModel.updateSymptomMarkNote(date, note, stationId, ref, onApplied)
+        },
+        onMarkDay = { date, note ->
+            if (!state.isInactive) viewModel.markDay(date, note)
+        },
+        onRemoveSymptomMark = { date, markId ->
+            if (!state.isInactive) viewModel.removeSymptomMark(date, markId)
+        },
+        onRemoveEntryDayMark = { date, entryId ->
+            if (!state.isInactive) viewModel.removeEntryDayMark(date, entryId)
         },
         onUpdateRemoteOwnMark = { mark ->
             if (!state.isInactive) syncViewModel?.currentUid?.value?.let { uid ->
@@ -727,7 +682,8 @@ internal fun buildCalendarSectionActions(
                 notes = entry.notes,
                 selectedSymptoms = symptoms.associate { it.symptomId to it.severity },
                 allergens = allergens,
-                stationId = entry.stationId
+                stationId = entry.stationId,
+                syncedSymptomRecords = state.selectedDay?.syncedSymptomRecords.orEmpty()
             )
         },
         onDeleteDiaryEntry = { _ ->
@@ -827,7 +783,7 @@ fun CalendarSyncOrchestration(
         viewModel.onDiaryEntrySaved = { entry, symptoms, allergens ->
             val target = if (selectedDependentId == null) selectedChildUid else selectedDependentId
             val symptomIds = symptoms.map { it.symptomId }.toSet()
-            val symptomRecords = viewModel.allSymptoms.value.filter { it.id in symptomIds }
+            val symptomRecords = viewModel.symptomRecordsFor(symptomIds)
             syncViewModel.uploadDiaryEntryFull(entry, symptoms, allergens, symptomRecords, target)
         }
         viewModel.onDiaryEntryDeleted = { entryId ->
@@ -874,6 +830,11 @@ fun CalendarSyncOrchestration(
             }
         }
         onDispose { viewModel.onMedicationTakenToggled = null }
+    }
+
+    DisposableEffect(viewModel, syncViewModel) {
+        viewModel.onPendingRemoteCleanup = { syncViewModel.flushPendingRemoteCleanups() }
+        onDispose { viewModel.onPendingRemoteCleanup = null }
     }
 
     DisposableEffect(viewModel, syncViewModel) {

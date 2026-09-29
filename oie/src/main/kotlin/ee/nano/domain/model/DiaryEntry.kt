@@ -5,9 +5,13 @@ import ee.nano.domain.enum.TimeSlot
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "diary_entries")
+@Entity(
+    tableName = "diary_entries",
+    indices   = [Index(value = ["date", "target_uid"], unique = true)]
+)
 data class DiaryEntry(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,

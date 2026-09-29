@@ -361,7 +361,7 @@ fun CalendarSectionView(
     state.selectedDay?.let { data ->
         DiaryEntrySheet(
             initialData = data,
-            allSymptoms = state.allSymptoms,
+            allSymptoms = state.allSymptoms + data.syncedSymptomRecords,
             customIcons = state.customIcons,
             onSave = actions.onSaveDiaryEntry,
             onDelete = actions.onDeleteDiaryEntry,
