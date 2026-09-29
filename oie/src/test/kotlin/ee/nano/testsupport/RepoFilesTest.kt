@@ -27,7 +27,7 @@ class RepoFilesTest {
         File(other, "settings.gradle.kts").writeText("")
         val repo = fakeRepo("repo")
 
-        assertEquals(repo.canonicalFile, findRepoRoot(listOf(File(other, "sub"), File(repo, "pollen")))?.canonicalFile)
+        assertEquals(repo.canonicalFile, findRepoRoot(listOf(File(other, "sub"), File(repo, "oie")))?.canonicalFile)
     }
 
     @Test
