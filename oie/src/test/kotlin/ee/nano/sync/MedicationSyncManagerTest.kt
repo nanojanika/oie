@@ -59,7 +59,7 @@ class MedicationSyncManagerTest {
 
     @Test
     fun `medication record is set under the owner's marks with a server createdAt`() = runManagerTest {
-        manager.uploadMedicationRecord(db, ME, record)
+        manager.uploadMedicationRecord(db, ME, ME, record, isDependent = false)
         advanceUntilIdle()
 
         assertEquals(listOf(Write(Op.SET, "marks/$ME/medicationRecords/41", recordPayload())), fake.writes)
@@ -67,10 +67,25 @@ class MedicationSyncManagerTest {
 
     @Test
     fun `medication record delete removes the owner's document`() = runManagerTest {
-        manager.deleteMedicationRecordRemote(db, ME, 41L)
+        manager.deleteMedicationRecordRemote(db, ME, ME, 41L, isDependent = false)
         advanceUntilIdle()
 
         assertEquals(listOf(Write(Op.DELETE, "marks/$ME/medicationRecords/41")), fake.writes)
+    }
+
+    @Test
+    fun `a dependent's medication record is set and deleted under the parent's dependents`() = runManagerTest {
+        manager.uploadMedicationRecord(db, ME, DEP, record, isDependent = true)
+        manager.deleteMedicationRecordRemote(db, ME, DEP, 42L, isDependent = true)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                Write(Op.SET, "marks/$ME/dependents/$DEP/medicationRecords/41", recordPayload()),
+                Write(Op.DELETE, "marks/$ME/dependents/$DEP/medicationRecords/42")
+            ),
+            fake.writes
+        )
     }
 
     @Test
@@ -141,8 +156,10 @@ class MedicationSyncManagerTest {
     @Test
     fun `every medication write and delete rejected by the rules is reported once`() = runManagerTest {
         val cases: List<Pair<String, (MedicationSyncManager) -> Unit>> = listOf(
-            "marks/$CHILD/medicationRecords/41" to { m -> m.uploadMedicationRecord(db, CHILD, record) },
-            "marks/$CHILD/medicationRecords/42" to { m -> m.deleteMedicationRecordRemote(db, CHILD, 42L) },
+            "marks/$CHILD/medicationRecords/41" to { m -> m.uploadMedicationRecord(db, ME, CHILD, record, isDependent = false) },
+            "marks/$CHILD/medicationRecords/42" to { m -> m.deleteMedicationRecordRemote(db, ME, CHILD, 42L, isDependent = false) },
+            "marks/$ME/dependents/$DEP/medicationRecords/43" to { m -> m.uploadMedicationRecord(db, ME, DEP, record.copy(id = 43L), isDependent = true) },
+            "marks/$ME/dependents/$DEP/medicationRecords/44" to { m -> m.deleteMedicationRecordRemote(db, ME, DEP, 44L, isDependent = true) },
             "marks/$CHILD/medicationEntries/51" to { m -> m.uploadMedicationEntry(db, ME, CHILD, entry, null, isDependent = false) },
             "marks/$ME/dependents/$DEP/medicationEntries/51" to { m -> m.uploadMedicationEntry(db, ME, DEP, entry, null, isDependent = true) },
             "marks/$CHILD/medicationEntries/52" to { m -> m.deleteMedicationEntryRemote(db, ME, CHILD, 52L, isDependent = false) },

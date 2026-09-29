@@ -18,6 +18,7 @@ import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.DiaryEntryWithDetails
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
@@ -484,6 +485,24 @@ class SyncServiceDeletionTest {
     }
 
     @Test
+    fun `a dependent's medication record is written and deleted under the parent's namespace`() = runTest {
+        val fake = useFakeFirestore()
+        every { profileStore.getKnownDependentIds(any()) } returns emptySet()
+        fake.seed("users/$UID/dependents/$DEP")
+        callPrivate(syncService, "listenToDependents", UID)
+        fake.emit("users/$UID/dependents")
+        val writesBefore = fake.writes.size
+
+        syncService.uploadMedicationRecord(DEP, MedicationRecord(id = 41L, name = "Zyrtec", isCustom = true, targetUid = DEP))
+        syncService.deleteMedicationRecordRemote(DEP, 42L)
+
+        assertEquals(
+            listOf("marks/$UID/dependents/$DEP/medicationRecords/41", "marks/$UID/dependents/$DEP/medicationRecords/42"),
+            fake.writes.drop(writesBefore).map { it.path }
+        )
+    }
+
+    @Test
     fun `nothing is written for a dependent that is being deleted`() = runTest {
         val fake = useFakeFirestore()
         every { profileStore.getKnownDependentIds(any()) } returns emptySet()
@@ -509,6 +528,8 @@ class SyncServiceDeletionTest {
         syncService.deleteMedicationEntryRemote(DEP, 1L)
         syncService.uploadMedicationTakenLog(DEP, mockk(relaxed = true))
         syncService.deleteMedicationTakenLogRemote(DEP, 1L)
+        syncService.uploadMedicationRecord(DEP, mockk(relaxed = true))
+        syncService.deleteMedicationRecordRemote(DEP, 1L)
         syncService.uploadDependentSymptomMark(UID, DEP, SymptomMark(id = 1L, date = "2026-09-01"))
         syncService.deleteDependentSymptomMark(UID, DEP, 1L)
         syncService.updateDependent(UID, DEP, "Mari", "👤")

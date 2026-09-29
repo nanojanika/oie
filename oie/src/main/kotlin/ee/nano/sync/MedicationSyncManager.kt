@@ -99,20 +99,12 @@ class MedicationSyncManager(
         _dependentMedicationTakenLogs.value = _dependentMedicationTakenLogs.value - dependentId
     }
 
-    fun uploadMedicationRecord(db: FirebaseFirestore, uid: String, record: MedicationRecord) {
+    fun uploadMedicationRecord(db: FirebaseFirestore, currentUid: String, uid: String, record: MedicationRecord, isDependent: Boolean) {
+        val targetPath = marksRoot(db, currentUid, uid, isDependent)
         scope.launch {
             try {
-                db.collection("marks").document(uid)
-                    .collection("medicationRecords").document(record.id.toString())
-                    .set(mapOf(
-                        "name"      to record.name,
-                        "dosage"    to record.dosage,
-                        "category"  to record.category.name,
-                        "icon"      to record.icon,
-                        "isCustom"  to record.isCustom,
-                        "targetUid" to record.targetUid,
-                        "createdAt" to FieldValue.serverTimestamp()
-                    ))
+                targetPath.collection("medicationRecords").document(record.id.toString())
+                    .set(medicationRecordPayload(record))
                     .await()
             } catch (e: Exception) {
                 logWriteFailure("MedicationRecord upload failed", e)
@@ -120,11 +112,11 @@ class MedicationSyncManager(
         }
     }
 
-    fun deleteMedicationRecordRemote(db: FirebaseFirestore, uid: String, recordId: Long) {
+    fun deleteMedicationRecordRemote(db: FirebaseFirestore, currentUid: String, uid: String, recordId: Long, isDependent: Boolean) {
+        val targetPath = marksRoot(db, currentUid, uid, isDependent)
         scope.launch {
             try {
-                db.collection("marks").document(uid)
-                    .collection("medicationRecords").document(recordId.toString())
+                targetPath.collection("medicationRecords").document(recordId.toString())
                     .delete()
                     .await()
             } catch (e: Exception) {
@@ -171,15 +163,7 @@ class MedicationSyncManager(
                         val recordRef = targetPath.collection("medicationRecords").document(record.id.toString())
                         val existing = recordRef.get().await()
                         if (!existing.exists()) {
-                            recordRef.set(mapOf(
-                                "name"      to record.name,
-                                "dosage"    to record.dosage,
-                                "category"  to record.category.name,
-                                "icon"      to record.icon,
-                                "isCustom"  to record.isCustom,
-                                "targetUid" to record.targetUid,
-                                "createdAt" to FieldValue.serverTimestamp()
-                            )).await()
+                            recordRef.set(medicationRecordPayload(record)).await()
                         }
                     } catch (e: Exception) {
                         logWriteFailure("Auto-upload medication record failed", e)
@@ -251,6 +235,24 @@ class MedicationSyncManager(
             }
         }
     }
+
+    private fun marksRoot(db: FirebaseFirestore, currentUid: String, uid: String, isDependent: Boolean) =
+        if (isDependent) {
+            db.collection("marks").document(currentUid)
+                .collection("dependents").document(uid)
+        } else {
+            db.collection("marks").document(uid)
+        }
+
+    private fun medicationRecordPayload(record: MedicationRecord) = mapOf(
+        "name"      to record.name,
+        "dosage"    to record.dosage,
+        "category"  to record.category.name,
+        "icon"      to record.icon,
+        "isCustom"  to record.isCustom,
+        "targetUid" to record.targetUid,
+        "createdAt" to FieldValue.serverTimestamp()
+    )
 
     private fun logWriteFailure(what: String, e: Exception) {
         AppLog.w(TAG, what, e)

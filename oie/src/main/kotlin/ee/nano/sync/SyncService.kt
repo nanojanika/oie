@@ -206,8 +206,18 @@ class SyncService(
     }
     suspend fun uploadSymptomMarkAwait(uid: String, mark: SymptomMark) = diaryManager.uploadSymptomMarkAwait(dbOrThrow(), uid, mark)
     suspend fun deleteSymptomMarkRemoteAwait(uid: String, markId: Long) = diaryManager.deleteSymptomMarkRemoteAwait(dbOrThrow(), uid, markId)
-    fun uploadMedicationRecord(uid: String, record: MedicationRecord) = medicationManager.uploadMedicationRecord(dbOrThrow(), uid, record)
-    fun deleteMedicationRecordRemote(uid: String, recordId: Long) = medicationManager.deleteMedicationRecordRemote(dbOrThrow(), uid, recordId)
+    fun uploadMedicationRecord(uid: String, record: MedicationRecord) {
+        if (skipDeletingDependent(uid)) return
+        val current = currentUid.value ?: return
+        val isDep = dependents.value.any { it.id == uid }
+        medicationManager.uploadMedicationRecord(dbOrThrow(), current, uid, record, isDep)
+    }
+    fun deleteMedicationRecordRemote(uid: String, recordId: Long) {
+        if (skipDeletingDependent(uid)) return
+        val current = currentUid.value ?: return
+        val isDep = dependents.value.any { it.id == uid }
+        medicationManager.deleteMedicationRecordRemote(dbOrThrow(), current, uid, recordId, isDep)
+    }
     fun uploadMedicationEntry(uid: String, entry: MedicationEntry, record: MedicationRecord? = null) {
         if (skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
