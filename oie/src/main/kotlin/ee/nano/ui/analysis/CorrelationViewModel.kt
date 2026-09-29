@@ -135,6 +135,8 @@ class CorrelationViewModel(
         loadCorrelation()
     }
 
+    fun clearOwnRemoteData() = setOwnRemoteData(emptyList(), emptyList(), emptyList(), emptyList())
+
     fun setExternalMedicationData(
         entries: List<MedicationEntry>,
         records: List<MedicationRecord>

@@ -182,11 +182,10 @@ fun CorrelationSectionContent(
                 ownRemoteSymptomIdsByDate,
                 ownRemoteDiarySymptomsByDate
             )
-        }
-        if (hasLinkedParents) {
             correlationViewModel?.setOwnRemoteData(remoteOwnSymptomMarks, remoteOwnMedEntries, remoteOwnMedRecords, remoteOwnDiaryDetails)
         } else {
-            correlationViewModel?.setOwnRemoteData(emptyList(), emptyList(), emptyList(), emptyList())
+            dataViewModel?.clearOwnRemoteData()
+            correlationViewModel?.clearOwnRemoteData()
         }
 
         val extMedEntries = mutableListOf<MedicationEntry>()

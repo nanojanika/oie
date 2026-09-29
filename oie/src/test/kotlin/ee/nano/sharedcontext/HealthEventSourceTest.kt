@@ -37,9 +37,10 @@ class HealthEventSourceTest {
         val chart = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisLineChart.kt").readText()
 
         assertTrue(chart.contains("healthEventsByDate:     Map<String, HealthEvent>"))
-        assertTrue(chart.contains("if (event.hasAllergenEvent) icons.add(if (event.allergens.size > 1) \"🤧+\" else \"🤧\")"))
-        assertTrue(chart.contains("if (event != null && event.hasQuickMark)"))
-        assertTrue(chart.contains("drawText(MARKED_DAY_ICON, x"))
+        assertTrue(chart.contains("val icons = healthEventIcons(event, allSymptoms)"))
+        assertTrue(chart.contains("val isMarkedDay = event?.hasQuickMark == true"))
+        assertTrue(chart.contains("?: MARKED_DAY_ICON"))
+        assertTrue(chart.contains("drawText(markedDayIcon, x"))
     }
 
     private fun sourceFile(relativePath: String): File {
