@@ -20,6 +20,7 @@ import ee.nano.domain.model.mergeMedicationLayers
 import ee.nano.domain.model.MedicationTakenFact
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.QuickMark
@@ -41,16 +42,20 @@ import ee.nano.analysis.AnalysisOrchestrator
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.util.IClock
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private const val TAG = "AnalysisDataViewModel"
+
+internal const val EXPORT_EVENT_TTL_MS = 30_000L
 
 data class AnalysisDataUiState(
     val isLoading: Boolean = false,
@@ -84,10 +89,14 @@ data class CsvExportPayload(
 )
 
 sealed interface CsvExportEvent {
-    val payload: CsvExportPayload
+    sealed interface Ready : CsvExportEvent {
+        val payload: CsvExportPayload
+    }
 
-    data class Save(override val payload: CsvExportPayload) : CsvExportEvent
-    data class Share(override val payload: CsvExportPayload) : CsvExportEvent
+    data class Save(override val payload: CsvExportPayload) : Ready
+    data class Share(override val payload: CsvExportPayload) : Ready
+
+    data object Failed : CsvExportEvent
 }
 
 class AnalysisDataViewModel(
@@ -148,8 +157,12 @@ class AnalysisDataViewModel(
     )
     val uiState: StateFlow<AnalysisDataUiState> = _uiState.asStateFlow()
 
-    private val _csvExportEvent = MutableSharedFlow<CsvExportEvent>(replay = 0)
-    val csvExportEvent: SharedFlow<CsvExportEvent> = _csvExportEvent.asSharedFlow()
+    private val _csvExportEvent = Channel<Pair<Long, CsvExportEvent>>(Channel.CONFLATED)
+    val csvExportEvent: Flow<CsvExportEvent> = _csvExportEvent.receiveAsFlow()
+        .filter { (createdAt, _) -> clock.nowInstant().toEpochMilli() - createdAt <= EXPORT_EVENT_TTL_MS }
+        .map { (_, event) -> event }
+
+    var pendingSavePayload: CsvExportPayload? = null
 
     private val orchestrator = AnalysisOrchestrator(scope = viewModelScope)
 
@@ -247,17 +260,24 @@ class AnalysisDataViewModel(
         syncViewModel: SyncViewModel? = null
     ) {
         val state = _uiState.value
+        val monitoredSymptomIds = currentMonitoredSymptomIds
         viewModelScope.launch {
-            val input = buildExportInput(state, currentMonitoredSymptomIds, lang, selectedKeys, syncViewModel)
-            val csv = exportCsvUseCase(input, lang)
-            val fileName = ExportCsvUseCase.suggestFileName(input.dateRange, input.people.map { it.displayName })
-            val payload = CsvExportPayload(csv = csv, fileName = fileName)
-            _csvExportEvent.emit(
+            val event = try {
+                val input = buildExportInput(state, monitoredSymptomIds, lang, selectedKeys, syncViewModel)
+                val csv = exportCsvUseCase(input, lang)
+                val fileName = ExportCsvUseCase.suggestFileName(input.dateRange, input.people.map { it.displayName })
+                val payload = CsvExportPayload(csv = csv, fileName = fileName)
                 when (action) {
                     CsvExportAction.SAVE -> CsvExportEvent.Save(payload)
                     CsvExportAction.SHARE -> CsvExportEvent.Share(payload)
                 }
-            )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "csv export failed", e)
+                CsvExportEvent.Failed
+            }
+            _csvExportEvent.send(clock.nowInstant().toEpochMilli() to event)
         }
     }
 
@@ -393,7 +413,7 @@ class AnalysisDataViewModel(
                     emptyList()
                 } else emptyList()
 
-                val localAllergensByDate: Map<String, List<AllergenEvent>> = if (shouldLoadLocalData && (symptomIds.isEmpty() || -1L in symptomIds)) try {
+                val localAllergensByDate: Map<String, List<AllergenEvent>> = if (shouldLoadLocalData && showQuickMarks) try {
                     val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
                     dao.getAllergensInRange(state.startDate, state.endDate, activeTargetUid)
                         .mapNotNull { allergen ->
@@ -416,8 +436,7 @@ class AnalysisDataViewModel(
                 } else emptyMap()
 
                 val localSymptomIdsByDate: Map<String, List<Long>> = localDiarySymptomsByDate
-                    .mapValues { (_, ds) -> ds.filter { symptomIds.isEmpty() || it.symptomId in symptomIds }.map { it.symptomId } }
-                    .filterValues { it.isNotEmpty() }
+                    .mapValues { (_, ds) -> ds.map { it.symptomId } }
 
                 val severityByDate: Map<String, Int> = symptomFeelingByDate(
                     listOf(
@@ -428,17 +447,19 @@ class AnalysisDataViewModel(
                     symptomIds
                 )
 
-                val allergensByDate = mergeAllergensByDate(
+                val allergensByDate = if (showQuickMarks) mergeAllergensByDate(
                     localAllergensByDate,
                     externalAllergensByDate.filterKeys { it in state.startDate..state.endDate },
                     ownRemoteAllergensByDate.filterKeys { it in state.startDate..state.endDate }
-                )
-                
+                ) else emptyMap()
+
                 val combinedSymptomIdsByDate = mergeSymptomIdsByDate(
                     localSymptomIdsByDate,
                     externalSymptomIdsByDate.filterKeys { it in state.startDate..state.endDate },
                     ownRemoteSymptomIdsByDate.filterKeys { it in state.startDate..state.endDate }
                 )
+                    .mapValues { (_, ids) -> ids.filter { symptomIds.isEmpty() || it in symptomIds } }
+                    .filterValues { it.isNotEmpty() }
 
                 val healthEventsByDate = HealthEventAggregator.build(
                     quickMarkDates = markedDates,
@@ -554,36 +575,18 @@ class AnalysisDataViewModel(
                 val symptomsByDateLabel = symptomLabelsByDate(diarySymptomSources, activeSymptomIds, catalogue, lang)
                 val combinedAllergens = allergensByDate(diaryDetails)
 
-                val localMedEntries = dao.getMedicationEntriesInRange(state.startDate, state.endDate, null)
-                val localMedRecords = dao.getAllMedicationsOnce(null).associateBy { it.id }
-                val remoteMedEntries = syncViewModel?.remoteOwnMedicationEntries?.value
-                    ?.filter { it.startDate <= state.endDate && (it.endDate == null || it.endDate >= state.startDate) } ?: emptyList()
-                val remoteMedRecords = syncViewModel?.remoteOwnMedicationRecords?.value?.associateBy { it.id } ?: emptyMap()
-                
-                val allMedEntries = localMedEntries + remoteMedEntries
-                val allMedRecords = localMedRecords + remoteMedRecords
-                val medPeriods = allMedEntries.mapNotNull { entry ->
-                    val record = allMedRecords[entry.medicationId] ?: return@mapNotNull null
-                    MedicationPeriodDisplay(
-                        medicationName = record.name,
-                        category = record.category,
-                        startDate = entry.startDate,
-                        endDate = entry.endDate,
-                        status = entry.status,
-                        reminderType = entry.reminderType,
-                        reminderIntervalDays = entry.reminderIntervalDays,
-                        reminderWeekdays = entry.reminderWeekdays
-                    )
-                }
-
-                val medTaken = loadMedicationTakenFacts(state.startDate, state.endDate, null)
-                val remoteMedTaken = syncViewModel?.remoteOwnMedicationTakenLogs?.value
-                    ?.filter { it.date in state.startDate..state.endDate }
-                    ?.mapNotNull { log ->
-                        val entry = allMedEntries.find { it.id == log.medicationEntryId } ?: return@mapNotNull null
-                        val record = allMedRecords[entry.medicationId] ?: return@mapNotNull null
-                        MedicationTakenFact(date = log.date, medicationName = record.name, takenByUid = log.takenByUid)
-                    } ?: emptyList()
+                val (medPeriods, medTaken) = medicationExport(
+                    mergeLocalAndMirrorMedication(
+                        MedicationLayer(dao.getAllMedicationEntriesOwn(), dao.getAllMedicationsOnce(null)),
+                        dao.getMedicationTakenLogsInRange(state.startDate, state.endDate, null),
+                        MedicationLayer(
+                            syncViewModel?.remoteOwnMedicationEntries?.value.orEmpty(),
+                            syncViewModel?.remoteOwnMedicationRecords?.value.orEmpty()
+                        ),
+                        syncViewModel?.remoteOwnMedicationTakenLogs?.value.orEmpty()
+                    ),
+                    state
+                )
 
                 val quickMarks = mergeLocalAndMirror(
                     dao.getQuickMarksInRange(state.startDate, state.endDate, null),
@@ -608,7 +611,7 @@ class AnalysisDataViewModel(
                     allergensByDate = combinedAllergens,
                     quickMarksByDate = quickMarkLabelsByDate(quickMarks, lang),
                     medicationPeriods = medPeriods,
-                    medicationTakenLogs = medTaken + remoteMedTaken,
+                    medicationTakenLogs = medTaken,
                     stationIdsByDate = stationIds
                 )
             }
@@ -630,30 +633,13 @@ class AnalysisDataViewModel(
                     .flatMap { detail -> detail.allergens.map { detail.entry.date to AllergenEvent(it.name, it.severity) } }
                     .groupBy({ it.first }, { it.second })
 
-                val medEntries = syncViewModel?.childrenMedicationEntries?.value?.get(uid)
-                    ?.filter { it.startDate <= state.endDate && (it.endDate == null || it.endDate >= state.startDate) } ?: emptyList()
-                val medRecords = syncViewModel?.childrenMedicationRecords?.value?.get(uid)?.associateBy { it.id } ?: emptyMap()
-                val medPeriods = medEntries.mapNotNull { entry ->
-                    val record = medRecords[entry.medicationId] ?: return@mapNotNull null
-                    MedicationPeriodDisplay(
-                        medicationName = record.name,
-                        category = record.category,
-                        startDate = entry.startDate,
-                        endDate = entry.endDate,
-                        status = entry.status,
-                        reminderType = entry.reminderType,
-                        reminderIntervalDays = entry.reminderIntervalDays,
-                        reminderWeekdays = entry.reminderWeekdays
-                    )
-                }
-
-                val takenLogs = syncViewModel?.childrenMedicationTakenLogs?.value?.get(uid)
-                    ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
-                val medTaken = takenLogs.mapNotNull { log ->
-                    val entry = medEntries.find { it.id == log.medicationEntryId } ?: return@mapNotNull null
-                    val record = medRecords[entry.medicationId] ?: return@mapNotNull null
-                    MedicationTakenFact(date = log.date, medicationName = record.name, takenByUid = log.takenByUid)
-                }
+                val (medPeriods, medTaken) = medicationExport(
+                    MedicationLayer(
+                        syncViewModel?.childrenMedicationEntries?.value?.get(uid).orEmpty(),
+                        syncViewModel?.childrenMedicationRecords?.value?.get(uid).orEmpty()
+                    ) to syncViewModel?.childrenMedicationTakenLogs?.value?.get(uid).orEmpty(),
+                    state
+                )
 
                 val quickMarks = syncViewModel?.childrenQuickMarks?.value?.get(uid)
                     ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
@@ -700,30 +686,18 @@ class AnalysisDataViewModel(
                     id = { it.id }
                 ).filter { it.date in state.startDate..state.endDate }
                 
-                val medEntries = syncViewModel?.dependentMedicationEntries?.value?.get(id)
-                    ?.filter { it.startDate <= state.endDate && (it.endDate == null || it.endDate >= state.startDate) } ?: emptyList()
-                val medRecords = syncViewModel?.dependentMedicationRecords?.value?.get(id)?.associateBy { it.id } ?: emptyMap()
-                val medPeriods = medEntries.mapNotNull { entry ->
-                    val record = medRecords[entry.medicationId] ?: return@mapNotNull null
-                    MedicationPeriodDisplay(
-                        medicationName = record.name,
-                        category = record.category,
-                        startDate = entry.startDate,
-                        endDate = entry.endDate,
-                        status = entry.status,
-                        reminderType = entry.reminderType,
-                        reminderIntervalDays = entry.reminderIntervalDays,
-                        reminderWeekdays = entry.reminderWeekdays
-                    )
-                }
-
-                val takenLogs = syncViewModel?.dependentMedicationTakenLogs?.value?.get(id)
-                    ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
-                val medTaken = takenLogs.mapNotNull { log ->
-                    val entry = medEntries.find { it.id == log.medicationEntryId } ?: return@mapNotNull null
-                    val record = medRecords[entry.medicationId] ?: return@mapNotNull null
-                    MedicationTakenFact(date = log.date, medicationName = record.name, takenByUid = log.takenByUid)
-                }
+                val (medPeriods, medTaken) = medicationExport(
+                    mergeLocalAndMirrorMedication(
+                        MedicationLayer(dao.getAllMedicationEntriesTarget(id), dao.getAllMedicationsOnce(id)),
+                        dao.getMedicationTakenLogsInRange(state.startDate, state.endDate, id),
+                        MedicationLayer(
+                            syncViewModel?.dependentMedicationEntries?.value?.get(id).orEmpty(),
+                            syncViewModel?.dependentMedicationRecords?.value?.get(id).orEmpty()
+                        ),
+                        syncViewModel?.dependentMedicationTakenLogs?.value?.get(id).orEmpty()
+                    ),
+                    state
+                )
 
                 PersonExportBlock(
                     displayName = syncViewModel?.getPersonName(id)?.takeIf { it.isNotBlank() } ?: id,
@@ -770,25 +744,6 @@ class AnalysisDataViewModel(
         return if (pendingIds.isEmpty()) mirror else mirror.filterNot { it.entry.id in pendingIds }
     }
 
-    private suspend fun loadMedicationTakenFacts(startDate: String, endDate: String, targetUid: String?): List<MedicationTakenFact> {
-        val entries = try {
-            dao.getMedicationEntriesInRange(startDate, endDate, targetUid).associateBy { it.id }
-        } catch (_: Exception) { emptyMap() }
-        val records = try {
-            dao.getAllMedicationsOnce(targetUid).associateBy { it.id }
-        } catch (_: Exception) { emptyMap() }
-        return try {
-            dao.getMedicationTakenLogsInRange(startDate, endDate, targetUid).mapNotNull { log ->
-                val entry = entries[log.medicationEntryId] ?: return@mapNotNull null
-                val record = records[entry.medicationId] ?: return@mapNotNull null
-                MedicationTakenFact(
-                    date = log.date,
-                    medicationName = record.name,
-                    takenByUid = log.takenByUid
-                )
-            }
-        } catch (_: Exception) { emptyList() }
-    }
 }
 
 internal fun quickMarkLabelsByDate(marks: List<QuickMark>, lang: AppLanguage): Map<String, List<String>> =
@@ -813,6 +768,40 @@ private fun allergensByDate(details: List<DiaryEntryWithDetails>): Map<String, L
 
 private fun groupStationIdsByDate(pairs: List<Pair<String, Int>>): Map<String, Set<Int>> =
     pairs.groupBy({ it.first }, { it.second }).mapValues { (_, ids) -> ids.toSet() }
+
+private fun medicationExport(
+    medication: Pair<MedicationLayer, List<MedicationTakenLog>>,
+    state: AnalysisDataUiState
+): Pair<List<MedicationPeriodDisplay>, List<MedicationTakenFact>> {
+    val (layer, logs) = medication
+    val records = layer.records.associateBy { it.id }
+    val coursesById = HashMap<Long, MedicationEntry>()
+    layer.entries.forEach { coursesById.putIfAbsent(it.remoteId ?: it.id, it) }
+    layer.entries.forEach { coursesById.putIfAbsent(it.id, it) }
+    val periods = layer.entries
+        .filter { it.startDate <= state.endDate && (it.endDate == null || it.endDate >= state.startDate) }
+        .mapNotNull { entry ->
+            val record = records[entry.medicationId] ?: return@mapNotNull null
+            MedicationPeriodDisplay(
+                medicationName = record.name,
+                category = record.category,
+                startDate = entry.startDate,
+                endDate = entry.endDate,
+                status = entry.status,
+                reminderType = entry.reminderType,
+                reminderIntervalDays = entry.reminderIntervalDays,
+                reminderWeekdays = entry.reminderWeekdays
+            )
+        }
+    val taken = logs
+        .filter { it.date in state.startDate..state.endDate }
+        .mapNotNull { log ->
+            val entry = coursesById[log.medicationEntryId] ?: return@mapNotNull null
+            val record = records[entry.medicationId] ?: return@mapNotNull null
+            MedicationTakenFact(date = log.date, medicationName = record.name, takenByUid = log.takenByUid)
+        }
+    return periods to taken
+}
 
 private fun mergeAllergensByDate(
     vararg sources: Map<String, List<AllergenEvent>>
