@@ -576,6 +576,17 @@ class SyncViewModelTest {
         coVerify(exactly = 0) { dao.deletePendingRemoteCleanup(any()) }
     }
 
+    @Test
+    fun `clearing the view model leaves the shared sync service running`() {
+        val viewModel = createViewModel()
+
+        androidx.lifecycle.ViewModel::class.java.getDeclaredMethod("onCleared")
+            .apply { isAccessible = true }
+            .invoke(viewModel)
+
+        verify(exactly = 0) { syncService.dispose() }
+    }
+
     private fun createViewModel() = SyncViewModel(profileStore, dao, contextRepository, syncService)
 
     @Suppress("UNCHECKED_CAST")

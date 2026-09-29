@@ -1176,11 +1176,6 @@ class SyncViewModel(
         }
     }
 
-    override fun onCleared() {
-        super.onCleared()
-        syncService.dispose()
-    }
-
     private companion object {
         const val FORECAST_HORIZON_DAYS = 4
         const val TAG = "SyncViewModel"
