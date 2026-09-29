@@ -34,7 +34,7 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 import ee.nano.sync.SyncViewModel
 
-import android.util.Log
+import ee.nano.util.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.analysis.AnalysisOrchestrator
@@ -494,7 +494,7 @@ class AnalysisDataViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "analysis data load failed", e)
+                AppLog.w(TAG, "analysis data load failed", e)
                 _uiState.value = _uiState.value.copy(
                     isLoading  = false,
                     loadFailed = true
@@ -764,7 +764,7 @@ class AnalysisDataViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            runCatching { Log.w(TAG, "pending remote cleanups unreadable: ${e.message}") }
+            AppLog.w(TAG, "pending remote cleanups unreadable", e)
             emptySet()
         }
         return if (pendingIds.isEmpty()) mirror else mirror.filterNot { it.entry.id in pendingIds }

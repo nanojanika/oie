@@ -1,6 +1,5 @@
 package ee.nano.sync
 
-import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import ee.nano.data.remote.DiaryEntryWithDetails
@@ -14,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import ee.nano.util.AppLog
 
 class DiarySyncManager(
     private val scope: CoroutineScope,
@@ -303,7 +303,7 @@ class DiarySyncManager(
     }
 
     private fun logWriteFailure(what: String, e: Exception) {
-        Log.w(TAG, "$what: ${e.message}")
+        AppLog.w(TAG, what, e)
         if (e.isPermissionDenied()) onWriteRejected()
     }
 

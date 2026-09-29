@@ -1,6 +1,5 @@
 package ee.nano.di
 
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import ee.nano.BuildConfig
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.remote.OpenMeteoRemoteDataSource
@@ -16,6 +15,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 val dataModule = module {
 
@@ -26,17 +26,7 @@ val dataModule = module {
 
     single<IClock> { DefaultClock() }
 
-    single {
-        HttpLoggingInterceptor().apply {
-            level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
-        }
-    }
-
-    single {
-        OkHttpClient.Builder()
-            .addInterceptor(get<HttpLoggingInterceptor>())
-            .build()
-    }
+    single { buildHttpClient(debug = BuildConfig.DEBUG) }
 
     single {
         createRetrofitService<OieApiService>(
@@ -54,6 +44,13 @@ val dataModule = module {
 
     single { OpenMeteoRemoteDataSource(get(named("openMeteo"))) }
 }
+
+internal fun buildHttpClient(debug: Boolean): OkHttpClient =
+    OkHttpClient.Builder()
+        .apply {
+            if (debug) addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BODY })
+        }
+        .build()
 
 private inline fun <reified T> createRetrofitService(baseUrl: String, client: OkHttpClient): T {
     val json = Json { ignoreUnknownKeys = true }

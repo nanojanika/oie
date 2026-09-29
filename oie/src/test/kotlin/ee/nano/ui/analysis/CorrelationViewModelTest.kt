@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis
 
 import android.util.Log
+import ee.nano.testsupport.recordingAppLog
 import ee.nano.data.local.DiaryDao
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.DateRangePreset
@@ -32,7 +33,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
-import io.mockk.verify
 import io.mockk.slot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -105,11 +105,13 @@ class CorrelationViewModelTest {
         val failure = IllegalStateException("mark query failed")
         coEvery { dao.getSymptomMarksInRange(any(), any(), null) } throws failure
 
-        val viewModel = CorrelationViewModel(dao, getMergedOieData)
-        advanceUntilIdle()
+        recordingAppLog { lines ->
+            val viewModel = CorrelationViewModel(dao, getMergedOieData)
+            advanceUntilIdle()
 
-        assertEquals(CorrelationUiState.Error, viewModel.uiState.value)
-        verify { Log.w(any(), any<String>(), failure) }
+            assertEquals(CorrelationUiState.Error, viewModel.uiState.value)
+            assertTrue(lines.any { it.priority == Log.WARN && it.error === failure })
+        }
     }
 
     @Test

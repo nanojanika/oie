@@ -1,0 +1,152 @@
+package ee.nano.notification
+
+import android.Manifest
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteFullException
+import androidx.test.core.app.ApplicationProvider
+import ee.nano.data.local.DiaryDatabase
+import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.enum.ReminderType
+import ee.nano.util.AppLanguage
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [34])
+class DatabaseUpdateNoticeTest {
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val manager get() = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    @Before
+    fun setUp() {
+        DiaryDatabase.resetInstanceForTests()
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    @After
+    fun tearDown() {
+        DiaryDatabase.resetInstanceForTests()
+    }
+
+    private fun notice(): Notification? =
+        shadowOf(manager).getNotification(DatabaseUpdateNotice.NOTIFICATION_TAG, DatabaseUpdateNotice.NOTIFICATION_ID)
+
+    private fun failingOpen(): (Context) -> DiaryDatabase = { error("A migration from 99 to 15 was required but not found") }
+
+    @Test
+    fun `a failed open posts an ongoing estonian notice and returns no database`() {
+        UserProfileStore(app).setLanguage(AppLanguage.ET)
+
+        assertNull(DatabaseUpdateNotice.openOrNotify(app, failingOpen()))
+
+        val posted = checkNotNull(notice())
+        assertEquals("Päeviku andmebaas vajab uuendust", posted.extras.getString(Notification.EXTRA_TITLE))
+        assertTrue(posted.flags and Notification.FLAG_ONGOING_EVENT != 0)
+        assertTrue(posted.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+        assertEquals(0, posted.flags and Notification.FLAG_AUTO_CANCEL)
+        assertNotNull("tapping the notice opens the app", posted.contentIntent)
+    }
+
+    @Test
+    fun `a full disk is only logged, since an app update would not help`() {
+        assertNull(DatabaseUpdateNotice.openOrNotify(app) { throw SQLiteFullException("database or disk is full") })
+
+        assertNull(notice())
+    }
+
+    @Test
+    fun `the notice follows an english app language`() {
+        UserProfileStore(app).setLanguage(AppLanguage.EN)
+
+        DatabaseUpdateNotice.openOrNotify(app, failingOpen())
+
+        assertEquals("The diary database needs an update", notice()?.extras?.getString(Notification.EXTRA_TITLE))
+        assertEquals(
+            "Reminders cannot open the diary. Update the app so that reminders work again.",
+            notice()?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+        )
+    }
+
+    @Test
+    fun `a later successful open removes the notice`() {
+        DatabaseUpdateNotice.openOrNotify(app, failingOpen())
+        assertNotNull(notice())
+
+        assertNotNull(DatabaseUpdateNotice.openOrNotify(app))
+
+        assertNull(notice())
+    }
+
+    @Test
+    fun `without the notification permission nothing is posted`() {
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+
+        assertNull(DatabaseUpdateNotice.openOrNotify(app, failingOpen()))
+
+        assertNull(notice())
+    }
+
+    @Test
+    fun `the taken action on a downgraded database posts the notice instead of recording`() {
+        downgradeDatabaseFile()
+
+        runBlocking { recordReminderTaken(app, entryId = 7L, targetUid = null, remoteId = null, syncService = null) }
+
+        assertNotNull(notice())
+    }
+
+    @Test
+    fun `an alarm on a downgraded database posts the notice and still delivers the reminder`() {
+        downgradeDatabaseFile()
+        val payload = ReminderPayload(
+            entryId = 7L, medicationId = 1L, medicationName = "Zyrtec", notes = "", triggerMillis = 0L,
+            targetUid = null, targetName = null, isSnooze = false, reminderType = ReminderType.entries.first(),
+            reminderTime = "08:00", intervalDays = 1, weekdays = "", startDate = null, endDate = null, remoteId = null
+        )
+
+        val validation = runBlocking { MedicationReminderReceiver().validateLocally(app, payload, "2026-09-29") }
+
+        assertEquals(ReminderValidation.Unavailable, validation)
+        assertNotNull(notice())
+    }
+
+    @Test
+    fun `boot rescheduling on a downgraded database posts the notice and finishes`() {
+        downgradeDatabaseFile()
+        var finished = false
+        var failure: Throwable? = null
+
+        runBlocking {
+            completeBootRescheduling(
+                reschedule = { rescheduleAfterBoot(app) },
+                onFailure = { failure = it },
+                finish = { finished = true }
+            )
+        }
+
+        assertTrue(finished)
+        assertNull(failure)
+        assertNotNull(notice())
+    }
+
+    private fun downgradeDatabaseFile() {
+        val file = app.getDatabasePath("pollen_diary.db")
+        file.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { it.version = 999 }
+    }
+}

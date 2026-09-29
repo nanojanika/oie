@@ -1,15 +1,12 @@
 package ee.nano.sync
 
-import android.util.Log
-import com.google.android.gms.tasks.Tasks
+import ee.nano.testsupport.AppLogRule
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.EventListener
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.QuerySnapshot
-import com.google.firebase.firestore.SetOptions
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.CHILD_PALETTE
 import ee.nano.domain.model.DEPENDENT_PALETTE
@@ -41,6 +38,9 @@ import org.junit.Test
 import kotlin.math.absoluteValue
 
 class ProfileSyncManagerTest {
+
+    @get:org.junit.Rule
+    val appLog = AppLogRule()
 
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
     private val db = mockk<FirebaseFirestore>()
@@ -138,7 +138,7 @@ class ProfileSyncManagerTest {
         manager.uploadProfile(fake.db, CHILD)
 
         assertEquals(mapOf("nickname" to "Mari", "avatar" to "🦊"), fake.data("users/$CHILD/profile/data"))
-        verify { Log.w("ProfileSyncManager", "Profile read before upload failed: offline") }
+        assertTrue(appLog.count("ProfileSyncManager", "Profile read before upload failed: offline") >= 1)
     }
 
     @Test
@@ -190,7 +190,7 @@ class ProfileSyncManagerTest {
 
         assertEquals(listOf("users/$PARENT/profile/data", "users/$CHILD2/linkedParents/$PARENT"), fake.writes.map { it.path })
         assertEquals(mapOf("nickname" to "Ema", "avatar" to "🌷"), fake.data("users/$CHILD2/linkedParents/$PARENT"))
-        verify { Log.w("ProfileSyncManager", "Linked profile copy for $CHILD failed: offline") }
+        assertTrue(appLog.count("ProfileSyncManager", "Linked profile copy failed: $CHILD: offline") >= 1)
     }
 
     @Test
@@ -201,7 +201,7 @@ class ProfileSyncManagerTest {
         manager.uploadProfile(fake.db, PARENT)
 
         assertEquals(listOf("users/$PARENT/profile/data"), fake.writes.map { it.path })
-        verify { Log.w("ProfileSyncManager", "Linked profile copy update failed: offline") }
+        assertTrue(appLog.count("ProfileSyncManager", "Linked profile copy update failed: offline") >= 1)
     }
 
     @Test
@@ -235,7 +235,7 @@ class ProfileSyncManagerTest {
         fake.seed("users/$CHILD/profile/data", mapOf("nickname" to "Mari"))
         fake.fail("users/$CHILD/profile/data")
         assertNull(manager.loadProfileFromFirestore(fake.db, CHILD))
-        verify(exactly = 1) { Log.w("ProfileSyncManager", "loadProfileFromFirestore failed: offline") }
+        assertEquals(1, appLog.count("ProfileSyncManager", "loadProfileFromFirestore failed: offline"))
     }
 
     @Test
@@ -307,7 +307,7 @@ class ProfileSyncManagerTest {
         fake.emit("users/$CHILD2/profile/data")
 
         assertEquals(before, manager.linkedChildren.value)
-        verify(exactly = 1) { Log.w("ProfileSyncManager", match<String> { it.startsWith("linkedChildProfile $CHILD:") }) }
+        assertEquals(1, appLog.count("ProfileSyncManager") { it.startsWith("linkedChildProfile listener failed: $CHILD:") })
     }
 
     @Test
@@ -336,7 +336,7 @@ class ProfileSyncManagerTest {
         fake.emitError("users/$PARENT/linkedChildren")
 
         assertEquals(before, manager.linkedChildren.value)
-        verify(exactly = 1) { Log.w("ProfileSyncManager", match<String> { it.startsWith("linkedChildren:") }) }
+        assertEquals(1, appLog.count("ProfileSyncManager") { it.startsWith("linkedChildren listener failed:") })
     }
 
     @Test
@@ -382,7 +382,7 @@ class ProfileSyncManagerTest {
 
         assertTrue(manager.hasLinkedParents.value)
         assertEquals(listOf(PARENT), manager.linkedParentsList.value.map { it.uid })
-        verify(exactly = 1) { Log.w("ProfileSyncManager", match<String> { it.startsWith("linkedParents:") }) }
+        assertEquals(1, appLog.count("ProfileSyncManager") { it.startsWith("linkedParents listener failed:") })
     }
 
     @Test
@@ -470,7 +470,7 @@ class ProfileSyncManagerTest {
 
         verify(exactly = 0) { profileStore.save(any()) }
         assertEquals(0, roleChanges)
-        verify(exactly = 1) { Log.w("ProfileSyncManager", match<String> { it.startsWith("ownProfileListener:") }) }
+        assertEquals(1, appLog.count("ProfileSyncManager") { it.startsWith("ownProfile listener failed:") })
     }
 
     @Test
@@ -501,7 +501,7 @@ class ProfileSyncManagerTest {
 
         assertTrue(manager.dependents.value.isEmpty())
         assertFalse(manager.dependentsLoaded.value)
-        verify(exactly = 1) { Log.w("ProfileSyncManager", match<String> { it.startsWith("dependents:") }) }
+        assertEquals(1, appLog.count("ProfileSyncManager") { it.startsWith("dependents listener failed:") })
     }
 
     @Test

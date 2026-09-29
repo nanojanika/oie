@@ -8,7 +8,7 @@ import ee.nano.notification.NotificationChannels
 import ee.nano.sync.SyncService
 
 import android.app.Application
-import android.util.Log
+import ee.nano.util.AppLog
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 
@@ -38,7 +38,7 @@ class OieApp : Application() {
         try {
             com.google.firebase.FirebaseApp.initializeApp(this) != null
         } catch (e2: Exception) {
-            Log.w(TAG, "Firebase not available: ${e2.message}")
+            AppLog.w(TAG, "Firebase not available", e2)
             false
         }
     }

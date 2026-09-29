@@ -6,7 +6,6 @@ import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.sync.SyncService
 import ee.nano.domain.model.Result
-import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -14,6 +13,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import ee.nano.util.AppLog
 
 class EffectivenessEvidenceRepositoryImpl(
     private val diaryRepository:      IDiaryRepository,
@@ -104,7 +104,7 @@ class EffectivenessEvidenceRepositoryImpl(
         
         errors.forEach { (collection, error) ->
             if (collection != "symptomMarks" && collection != "diaryEntries") {
-                Log.w(TAG, "Non-critical sync error in $collection for $uid: $error")
+                AppLog.w(TAG, "Non-critical sync error in $collection") { "uid $uid: $error" }
             }
         }
 

@@ -1,6 +1,7 @@
 package ee.nano.ui.diary
 
 import android.app.Application
+import ee.nano.testsupport.recordingAppLog
 import ee.nano.data.local.AdoptedMedicationEntry
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.remote.OieRepository
@@ -21,15 +22,12 @@ import ee.nano.util.DateUtils
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.clearMocks
-import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.slot
 import io.mockk.verify
-import ee.nano.testsupport.stubAndroidLog
-import ee.nano.testsupport.unstubAndroidLog
 import ee.nano.ui.common.UndoController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1006,8 +1004,7 @@ class CalendarViewModelTest {
 
     @Test
     fun `a failed or refused adoption does not crash`() {
-        stubAndroidLog()
-        try {
+        recordingAppLog { lines ->
             coEvery { dao.adoptMedicationEntry(any(), null, null) } returns null
             coEvery { dao.adoptMedicationEntry(any(), match { it.id == 1L }, null) } throws IllegalStateException("boom")
             val viewModel = createViewModel()
@@ -1021,16 +1018,13 @@ class CalendarViewModelTest {
             testDispatcher.scheduler.runCurrent()
 
             coVerify(exactly = 2) { dao.adoptMedicationEntry(any(), any(), null) }
-            verify(exactly = 2) { android.util.Log.w("CalendarViewModel", any<String>()) }
-        } finally {
-            unstubAndroidLog()
+            assertEquals(2, lines.count { it.priority == android.util.Log.WARN && it.tag == "CalendarViewModel" })
         }
     }
 
     @Test
     fun `a new course for a remote-only medication adopts its record first and a failed save does not crash`() {
-        stubAndroidLog()
-        try {
+        recordingAppLog { lines ->
             val remoteRecord = MedicationRecord(id = 700L, name = "Nasonex", isCustom = true)
             coEvery { dao.getMedicationRecord(700L) } returns null
             coEvery { dao.adoptMedicationRecord(remoteRecord, null) } returns 12L
@@ -1046,9 +1040,9 @@ class CalendarViewModelTest {
             testDispatcher.scheduler.runCurrent()
 
             assertEquals(listOf(12L, 3L), inserted.map { it.medicationId })
-            verify(exactly = 1) { android.util.Log.w("CalendarViewModel", "insertMedicationEntry failed: boom") }
-        } finally {
-            unstubAndroidLog()
+            val failure = lines.single { it.tag == "CalendarViewModel" }
+            assertEquals("insertMedicationEntry failed", failure.message)
+            assertEquals("boom", failure.error?.message)
         }
     }
 

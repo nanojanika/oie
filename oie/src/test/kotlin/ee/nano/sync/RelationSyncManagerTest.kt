@@ -1,6 +1,6 @@
 package ee.nano.sync
 
-import android.util.Log
+import ee.nano.testsupport.AppLogRule
 import com.google.firebase.firestore.FieldValue
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.LinkedChild
@@ -30,6 +30,9 @@ import org.junit.Test
 import kotlin.random.Random
 
 class RelationSyncManagerTest {
+
+    @get:org.junit.Rule
+    val appLog = AppLogRule()
 
     private val fake = FakeFirestore()
     private val db = fake.db
@@ -231,8 +234,8 @@ class RelationSyncManagerTest {
         advanceUntilIdle()
 
         assertTrue(fake.writes.isEmpty())
-        verify(exactly = 1) { Log.w("RelationSyncManager", "Approve role change skipped: request already decided") }
-        verify(exactly = 1) { Log.w("RelationSyncManager", "Deny role change skipped: request already decided") }
+        assertEquals(1, appLog.count("RelationSyncManager", "Approve role change skipped: request already decided"))
+        assertEquals(1, appLog.count("RelationSyncManager", "Deny role change skipped: request already decided"))
     }
 
     @Test
@@ -260,7 +263,7 @@ class RelationSyncManagerTest {
 
         assertTrue(fake.writes.isEmpty())
         assertEquals(listOf(request), manager.roleChangeRequests.value)
-        verify(exactly = 1) { Log.w("RelationSyncManager", "Approve role change failed: offline") }
+        assertEquals(1, appLog.count("RelationSyncManager", "Approve role change failed: offline"))
     }
 
     @Test
@@ -295,7 +298,7 @@ class RelationSyncManagerTest {
         advanceUntilIdle()
 
         assertTrue(fake.writes.isEmpty())
-        verify(exactly = 1) { Log.w("RelationSyncManager", match<String> { it.startsWith("Deny role change failed") }) }
+        assertEquals(1, appLog.count("RelationSyncManager") { it.startsWith("Deny role change failed") })
     }
 
     @Test
@@ -347,7 +350,7 @@ class RelationSyncManagerTest {
         advanceUntilIdle()
 
         assertTrue(fake.writes.isEmpty())
-        verify(exactly = 1) { Log.w("RelationSyncManager", "Role change request failed: offline") }
+        assertEquals(1, appLog.count("RelationSyncManager", "Role change request failed: offline"))
     }
 
     @Test
@@ -359,7 +362,7 @@ class RelationSyncManagerTest {
 
         assertTrue(fake.writes.isEmpty())
         assertFalse(manager.roleChangePending.value)
-        verify(exactly = 1) { Log.w("RelationSyncManager", "Role change request skipped: no linked parent") }
+        assertEquals(1, appLog.count("RelationSyncManager", "Role change request skipped: no linked parent"))
     }
 
     @Test
@@ -404,7 +407,7 @@ class RelationSyncManagerTest {
         assertEquals("Mari", fake.data("roleChangeRequests/$KID")?.get("nickname"))
         assertEquals(roleRequestMessage(), fake.data("users/$PARENT/messages/role_request_$KID"))
         assertNull(fake.data("users/$OTHER_PARENT/messages/role_request_$KID"))
-        verify(exactly = 1) { Log.w("RelationSyncManager", "Role change request message failed: offline") }
+        assertEquals(1, appLog.count("RelationSyncManager", "Role change request message failed: offline"))
     }
 
     @Test
@@ -487,7 +490,7 @@ class RelationSyncManagerTest {
         assertEquals(mapOf<String, Any?>("pendingDeletion" to true), fake.data("users/$KID/profile/data"))
         assertEquals(deleteRequestMessage(), fake.data("users/$PARENT/messages/delete_request_$KID"))
         assertNull(fake.data("users/$OTHER_PARENT/messages/delete_request_$KID"))
-        verify(exactly = 1) { Log.w("RelationSyncManager", "Account deletion request message failed: PERMISSION_DENIED") }
+        assertEquals(1, appLog.count("RelationSyncManager", "Account deletion request message failed: PERMISSION_DENIED"))
     }
 
     @Test
@@ -514,7 +517,7 @@ class RelationSyncManagerTest {
         advanceUntilIdle()
 
         assertTrue(fake.writes.isEmpty())
-        verify(exactly = 1) { Log.w("RelationSyncManager", "Account deletion request failed: PERMISSION_DENIED") }
+        assertEquals(1, appLog.count("RelationSyncManager", "Account deletion request failed: PERMISSION_DENIED"))
     }
 
     @Test
@@ -581,8 +584,8 @@ class RelationSyncManagerTest {
 
         assertTrue(fake.writes.isEmpty())
         assertEquals(mapOf<String, Any?>("isInactive" to true, "pendingDeletion" to true), fake.data("users/$KID/profile/data"))
-        verify(exactly = 1) { Log.w("RelationSyncManager", "Approve account deletion skipped: request already decided") }
-        verify(exactly = 1) { Log.w("RelationSyncManager", "Deny account deletion skipped: request already decided") }
+        assertEquals(1, appLog.count("RelationSyncManager", "Approve account deletion skipped: request already decided"))
+        assertEquals(1, appLog.count("RelationSyncManager", "Deny account deletion skipped: request already decided"))
     }
 
     @Test
@@ -598,7 +601,7 @@ class RelationSyncManagerTest {
 
         assertTrue(fake.writes.none { it.batched })
         assertEquals("Mari", fake.data("accountDeletionRequests/$KID")?.get("nickname"))
-        verify(exactly = 1) { Log.w("RelationSyncManager", "Approve account deletion failed: PERMISSION_DENIED") }
+        assertEquals(1, appLog.count("RelationSyncManager", "Approve account deletion failed: PERMISSION_DENIED"))
     }
 
     @Test

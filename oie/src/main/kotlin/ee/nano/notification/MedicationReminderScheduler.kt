@@ -9,7 +9,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -22,6 +21,7 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import ee.nano.util.AppLog
 
 object MedicationReminderScheduler {
 
@@ -117,7 +117,7 @@ object MedicationReminderScheduler {
                     .atTime(LocalTime.MAX)
                     .atZone(ZoneId.systemDefault())
                 if (triggerAtMillis > endDateTime.toInstant().toEpochMilli()) {
-                    Log.d(TAG, "Not scheduling reminder for entry ${entry.id}: past end date $endDateStr")
+                    AppLog.d(TAG) { "Not scheduling reminder for entry ${entry.id}: past end date $endDateStr" }
                     return
                 }
             } catch (_: Exception) {}
@@ -152,7 +152,7 @@ object MedicationReminderScheduler {
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (!alarmManager.canScheduleExactAlarms()) {
-                Log.w(TAG, "Exact alarms not permitted, using inexact for entry ${entry.id}")
+                AppLog.w(TAG, "Exact alarms not permitted, using inexact") { "entry ${entry.id}" }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
                 } else {
@@ -169,9 +169,9 @@ object MedicationReminderScheduler {
             } else {
                 alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
             }
-            Log.d(TAG, "Scheduled reminder for entry ${entry.id} at $triggerAtMillis")
+            AppLog.d(TAG) { "Scheduled reminder for entry ${entry.id} at $triggerAtMillis" }
         } catch (e: SecurityException) {
-            Log.w(TAG, "Exact alarm denied, using inexact for entry ${entry.id}: ${e.message}")
+            AppLog.w(TAG, "Exact alarm denied, using inexact", e) { "entry ${entry.id}" }
             alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
         }
     }
@@ -181,7 +181,7 @@ object MedicationReminderScheduler {
             val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
             notifManager.cancel(MedicationReminderIdentity.id(targetUid, entryId, MedicationReminderIdentity.Purpose.NOTIFICATION))
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to dismiss notification for $entryId: ${e.message}")
+            AppLog.w(TAG, "Failed to dismiss a notification", e) { "entry $entryId" }
         }
 
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -195,7 +195,7 @@ object MedicationReminderScheduler {
             )
             if (pending != null) am.cancel(pending)
         }
-        Log.d(TAG, "Cancelled reminder and dismissed notification for entry $entryId")
+        AppLog.d(TAG) { "Cancelled reminder and dismissed notification for entry $entryId" }
     }
 
     private fun cancelLegacyAlarm(context: Context, entryId: Long) {
@@ -211,7 +211,7 @@ object MedicationReminderScheduler {
             val notifications = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
             notifications.cancel(entryId.toInt())
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to dismiss legacy notification for $entryId: ${e.message}")
+            AppLog.w(TAG, "Failed to dismiss a legacy notification", e) { "entry $entryId" }
         }
     }
 
@@ -265,14 +265,14 @@ object MedicationReminderScheduler {
                 alarmManager.setExact(AlarmManager.RTC_WAKEUP, trigger, pending)
             }
         } catch (e: SecurityException) {
-            Log.w(TAG, "Exact snooze denied, using inexact for entry $entryId: ${e.message}")
+            AppLog.w(TAG, "Exact snooze denied, using inexact", e) { "entry $entryId" }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
             } else {
                 alarmManager.set(AlarmManager.RTC_WAKEUP, trigger, pending)
             }
         }
-        Log.d(TAG, "Snoozed reminder for entry $entryId for $minutes mins")
+        AppLog.d(TAG) { "Snoozed reminder for entry $entryId for $minutes mins" }
     }
 
     fun cancelAndScheduleNext(
@@ -301,7 +301,7 @@ object MedicationReminderScheduler {
             try {
                 rescheduleAllRemindersAndAwait(context.applicationContext)
             } catch (e: Exception) {
-                Log.w(TAG, "rescheduleAllReminders failed: ${e.message}")
+                AppLog.w(TAG, "rescheduleAllReminders failed", e)
             }
         }
     }
@@ -314,14 +314,14 @@ object MedicationReminderScheduler {
         val records = dao.getAllMedicationsUnfilteredOnce().associateBy { it.id }
         val enabledEntries = entries.filter { it.reminderEnabled }
 
-        Log.d(TAG, "Boot/Update: found ${entries.size} entries total, ${enabledEntries.size} with reminders")
+        AppLog.d(TAG) { "Boot/Update: found ${entries.size} entries total, ${enabledEntries.size} with reminders" }
 
         enabledEntries.forEach { entry ->
             val name = records[entry.medicationId]?.name ?: ""
             val personName = profileStore.getPersonName(entry.targetUid)
             scheduleReminder(appContext, entry, name, personName)
         }
-        Log.i(TAG, "Re-scheduled ${enabledEntries.size} reminders after Room lookup")
+        AppLog.i(TAG) { "Re-scheduled ${enabledEntries.size} reminders after Room lookup" }
     }
 
     private const val SCHEDULE_BUFFER_MS = 60_000L

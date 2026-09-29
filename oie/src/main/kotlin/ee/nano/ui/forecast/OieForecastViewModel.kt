@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import ee.nano.util.AppLog
 
 sealed interface OieForecastUiState {
     data class Loading(
@@ -304,8 +305,5 @@ class OieForecastViewModel(
 }
 
 private fun logForecastLoadFailure(locationId: String, error: Exception) {
-    try {
-        android.util.Log.e("OieForecast", "Load failed for $locationId", error)
-    } catch (_: RuntimeException) {
-    }
+    AppLog.e("OieForecast", "Load failed", error) { "location $locationId" }
 }

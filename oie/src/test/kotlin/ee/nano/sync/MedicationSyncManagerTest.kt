@@ -1,6 +1,6 @@
 package ee.nano.sync
 
-import android.util.Log
+import ee.nano.testsupport.AppLogRule
 import com.google.firebase.firestore.FieldValue
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
@@ -18,7 +18,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
-import io.mockk.verify
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -30,6 +29,9 @@ import org.junit.Before
 import org.junit.Test
 
 class MedicationSyncManagerTest {
+
+    @get:org.junit.Rule
+    val appLog = AppLogRule()
 
     private val fake = FakeFirestore()
     private val db = fake.db
@@ -121,7 +123,7 @@ class MedicationSyncManagerTest {
 
         assertEquals(1, rejections)
         assertEquals(listOf(Write(Op.SET, "marks/$CHILD/medicationEntries/51", entryPayload())), fake.writes)
-        verify(exactly = 1) { Log.w("MedicationSyncManager", "Auto-upload medication record failed: PERMISSION_DENIED") }
+        assertEquals(1, appLog.count("MedicationSyncManager", "Auto-upload medication record failed: PERMISSION_DENIED"))
     }
 
     @Test
@@ -133,7 +135,7 @@ class MedicationSyncManagerTest {
 
         assertEquals(1, rejections)
         assertTrue(fake.writes.isEmpty())
-        verify(exactly = 1) { Log.w("MedicationSyncManager", "MedicationEntry upload failed: PERMISSION_DENIED") }
+        assertEquals(1, appLog.count("MedicationSyncManager", "MedicationEntry upload failed: PERMISSION_DENIED"))
     }
 
     @Test
@@ -226,7 +228,7 @@ class MedicationSyncManagerTest {
         advanceUntilIdle()
 
         assertEquals(0, rejections)
-        verify(exactly = 1) { Log.w("MedicationSyncManager", "MedicationTakenLog delete failed: offline") }
+        assertEquals(1, appLog.count("MedicationSyncManager", "MedicationTakenLog delete failed: offline"))
     }
 
     @Test
