@@ -72,9 +72,13 @@ import androidx.compose.ui.graphics.nativeCanvas
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -628,26 +632,33 @@ private fun ChartLegend(
 }
 
 @Composable
-private fun SymptomFeelingLegendItem(label: String) {
+internal fun SymptomFeelingLegendItem(label: String) {
     Row(
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        val badgeSize = with(LocalDensity.current) { 16.sp.toDp() }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             SymptomFeelingColors.indices.forEach { idx ->
                 val feeling = idx + 1
                 Box(
                     modifier         = Modifier
-                        .size(14.dp)
+                        .size(badgeSize)
                         .clip(CircleShape)
-                        .background(symptomFeelingColor(feeling)),
+                        .background(symptomFeelingColor(feeling))
+                        .testTag("feeling-legend-$feeling"),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text       = "$feeling",
                         color      = symptomFeelingTextColor(feeling),
-                        fontSize   = 8.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        style      = TextStyle(
+                            fontSize        = 9.sp,
+                            lineHeight      = 9.sp,
+                            platformStyle   = PlatformTextStyle(includeFontPadding = false),
+                            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
+                        )
                     )
                 }
             }
