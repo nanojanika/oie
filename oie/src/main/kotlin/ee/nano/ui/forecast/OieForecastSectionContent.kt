@@ -792,6 +792,11 @@ private fun ForecastSpeciesInfoCard(lang: AppLanguage) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
                 )
+                Text(
+                    text = AppStrings.get("forecast.horizon_info.body", lang),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                )
             }
         }
     }
