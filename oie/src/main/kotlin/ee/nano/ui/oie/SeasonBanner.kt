@@ -3,6 +3,7 @@ package ee.nano.ui.oie
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
@@ -26,6 +28,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,12 +70,7 @@ fun SeasonBanner(
         ?.let { OieIndicator.fromId(it) }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                role         = Role.Button,
-                onClickLabel = AppStrings.get("oie.source.open_site", lang)
-            ) { uriHandler.openUri("https://ohuseire.ee") },
+        modifier = Modifier.fillMaxWidth(),
         shape    = MaterialTheme.shapes.large,
         colors   = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
@@ -100,7 +98,9 @@ fun SeasonBanner(
                     }
                     BannerSourceLocationLine(
                         text = "${AppStrings.get("oie.source.brand", lang)}  •  ${station.name(lang)}",
-                        isHeadline = !showLegend
+                        isHeadline = !showLegend,
+                        clickLabel = AppStrings.get("oie.source.open_site", lang),
+                        onClick    = { uriHandler.openUri("https://ohuseire.ee") }
                     )
                     formattedLastMeasured?.let {
                         BannerLastMeasuredLine("${AppStrings.get("oie.source.latestMeasured", lang)} $it")
@@ -171,7 +171,28 @@ private fun oiePeriodText(dateRange: DateRange?, measurements: List<OieMeasureme
 }
 
 @Composable
-internal fun BannerSourceLocationLine(text: String, isHeadline: Boolean) {
+internal fun BannerSourceLocationLine(
+    text: String,
+    isHeadline: Boolean,
+    clickLabel: String? = null,
+    onClick: (() -> Unit)? = null
+) {
+    if (onClick == null) {
+        BannerSourceLocationText(text, isHeadline, isLink = false)
+        return
+    }
+    Box(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onClick),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        BannerSourceLocationText(text, isHeadline, isLink = true)
+    }
+}
+
+@Composable
+private fun BannerSourceLocationText(text: String, isHeadline: Boolean, isLink: Boolean) {
     val isLandscape = rememberIsLandscape()
     Text(
         text       = text,
@@ -181,7 +202,8 @@ internal fun BannerSourceLocationLine(text: String, isHeadline: Boolean) {
             else        -> MaterialTheme.typography.titleMedium
         },
         fontWeight = if (isHeadline) FontWeight.Bold else FontWeight.Normal,
-        color      = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isHeadline) 1.0f else 0.75f)
+        color      = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isHeadline) 1.0f else 0.75f),
+        textDecoration = if (isLink) TextDecoration.Underline else null
     )
 }
 

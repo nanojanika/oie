@@ -17,10 +17,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import org.koin.androidx.compose.koinViewModel
 import ee.nano.domain.enum.DiarySubTab
@@ -34,6 +36,7 @@ import ee.nano.ui.analysis.CorrelationSectionContent
 import ee.nano.ui.common.LocalUndoController
 import ee.nano.ui.common.UndoBar
 import ee.nano.ui.common.UndoController
+import ee.nano.ui.common.undoTimeoutMillis
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.diary.CalendarSectionContent
@@ -126,7 +129,8 @@ fun AppShell(
     val isTabletLandscape = isLandscape && isActualTablet
 
     val undoScope = rememberCoroutineScope()
-    val undoController = remember { UndoController(undoScope) }
+    val accessibilityManager by rememberUpdatedState(LocalAccessibilityManager.current)
+    val undoController = remember { UndoController(undoScope) { undoTimeoutMillis(accessibilityManager) } }
 
     CompositionLocalProvider(
         LocalAppLanguage provides currentLanguage,

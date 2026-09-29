@@ -51,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -172,6 +173,27 @@ fun SymptomPicker(
         }
 
         if (selectedSymptoms.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text  = AppStrings.get("symptom.strength_heading", lang),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
+                )
+                val infoState = AppStrings.get(if (showInfo) "a11y.expanded" else "a11y.collapsed", lang)
+                IconButton(
+                    onClick  = { showInfo = !showInfo },
+                    modifier = Modifier
+                        .testTag("symptom-strength-info")
+                        .semantics { stateDescription = infoState }
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = AppStrings.get("allergen.level_info_button", lang),
+                        tint       = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                        modifier   = Modifier.size(14.dp)
+                    )
+                }
+            }
             androidx.compose.animation.AnimatedVisibility(visible = showInfo) {
                 Text(
                     text     = AppStrings.get("allergen.level_info", lang),
@@ -189,29 +211,12 @@ fun SymptomPicker(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.weight(0.4f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text     = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
-                        style    = MaterialTheme.typography.bodySmall,
-                        color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
-                        modifier = Modifier.weight(1f)
-                    )
-                    val infoState = AppStrings.get(if (showInfo) "a11y.expanded" else "a11y.collapsed", lang)
-                    IconButton(
-                        onClick  = { showInfo = !showInfo },
-                        modifier = Modifier.semantics { stateDescription = infoState }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Info,
-                            contentDescription = AppStrings.get("allergen.level_info_button", lang),
-                            tint       = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                            modifier   = Modifier.size(14.dp)
-                        )
-                    }
-                }
+                Text(
+                    text     = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
+                    style    = MaterialTheme.typography.bodySmall,
+                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
+                    modifier = Modifier.weight(0.4f)
+                )
                 val sliderName = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}"
                 val feelingText = sev?.let { "$it/5" } ?: AppStrings.get("symptom.not_rated", lang)
                 Slider(

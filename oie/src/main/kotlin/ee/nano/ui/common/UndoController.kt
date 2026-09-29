@@ -1,6 +1,7 @@
 package ee.nano.ui.common
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.AccessibilityManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -12,6 +13,19 @@ import java.util.concurrent.atomic.AtomicLong
 
 const val UNDO_TIMEOUT_MS = 4_000L
 
+const val UNDO_MAX_TIMEOUT_MS = 120_000L
+
+fun undoTimeoutMillis(accessibilityManager: AccessibilityManager?): Long =
+    accessibilityManager
+        ?.calculateRecommendedTimeoutMillis(
+            UNDO_TIMEOUT_MS,
+            containsIcons = false,
+            containsText = true,
+            containsControls = true
+        )
+        ?.coerceIn(UNDO_TIMEOUT_MS, UNDO_MAX_TIMEOUT_MS)
+        ?: UNDO_TIMEOUT_MS
+
 data class UndoRequest(
     val id: Long,
     val message: String,
@@ -22,7 +36,7 @@ data class UndoRequest(
 
 class UndoController(
     private val scope: CoroutineScope,
-    private val timeoutMillis: Long = UNDO_TIMEOUT_MS
+    private val timeoutMillis: () -> Long = { UNDO_TIMEOUT_MS }
 ) {
 
     private val nextId = AtomicLong(1L)
@@ -36,6 +50,7 @@ class UndoController(
         guard: () -> Boolean = { true },
         onUndo: suspend () -> Unit
     ) {
+        val millis = timeoutMillis()
         val id = nextId.getAndIncrement()
         _pending.value = UndoRequest(
             id = id,
@@ -46,7 +61,7 @@ class UndoController(
         )
         timeout?.cancel()
         timeout = scope.launch {
-            delay(timeoutMillis)
+            delay(millis)
             dismiss(id)
         }
     }
