@@ -243,12 +243,23 @@ abstract class DiaryDatabase : RoomDatabase() {
         val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 PREDEFINED_MEDICATION_RENAMES.forEach { (oldName, newName) ->
-                    val safeOldName = oldName.replace("'", "''")
-                    val safeNewName = newName.replace("'", "''")
-                    db.execSQL(
-                        "UPDATE medication_records SET name = '$safeNewName' " +
-                        "WHERE name = '$safeOldName' AND is_custom = 0"
-                    )
+                    val survivorId = db.query(
+                        "SELECT id FROM medication_records WHERE TRIM(name) = ? ORDER BY is_custom, id LIMIT 1",
+                        arrayOf(newName)
+                    ).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+                    if (survivorId == null) {
+                        db.execSQL(
+                            "UPDATE medication_records SET name = ? WHERE name = ? AND is_custom = 0",
+                            arrayOf(newName, oldName)
+                        )
+                    } else {
+                        val misspelled = "SELECT id FROM medication_records WHERE name = ? AND is_custom = 0"
+                        db.execSQL(
+                            "UPDATE medication_entries SET medication_id = ? WHERE medication_id IN ($misspelled)",
+                            arrayOf(survivorId, oldName)
+                        )
+                        db.execSQL("DELETE FROM medication_records WHERE id IN ($misspelled)", arrayOf(oldName))
+                    }
                 }
             }
         }
@@ -265,7 +276,9 @@ abstract class DiaryDatabase : RoomDatabase() {
                 )
                 newSymptoms.forEach { (name, icon) ->
                     db.execSQL(
-                        "INSERT OR IGNORE INTO symptom_records (name_et, icon, is_custom) VALUES ('$name', '$icon', 0)"
+                        "INSERT INTO symptom_records (name_et, icon, is_custom) SELECT ?, ?, 0 " +
+                        "WHERE NOT EXISTS (SELECT 1 FROM symptom_records WHERE TRIM(name_et) = ?)",
+                        arrayOf(name, icon, name)
                     )
                 }
             }
