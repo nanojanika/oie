@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.testsupport.repoFile
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -67,12 +68,5 @@ class DiaryOverlayRestorationSourceTest {
         assertTrue(grid.contains("dayFocusRequester(day.dateStr)"))
     }
 
-    private fun sourceFile(relativePath: String): File {
-        val candidates = listOf(
-            File(relativePath),
-            File("oie/$relativePath")
-        )
-        return candidates.firstOrNull { it.isFile }
-            ?: error("$relativePath not found from ${File(".").absolutePath}")
-    }
+    private fun sourceFile(relativePath: String): File = repoFile("oie/$relativePath")
 }

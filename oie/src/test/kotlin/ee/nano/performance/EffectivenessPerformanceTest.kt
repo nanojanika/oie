@@ -25,8 +25,8 @@ import ee.nano.testsupport.FixedOieRepository
 import ee.nano.testsupport.SEASON_END_DATE
 import ee.nano.testsupport.SEASON_START_DATE
 import ee.nano.testsupport.SeasonFixture
+import ee.nano.testsupport.repoFile
 import java.time.LocalDate
-import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -152,12 +152,7 @@ class EffectivenessPerformanceTest {
     private fun Double.format(): String = "%.3f".format(java.util.Locale.ROOT, this)
 
     private fun assertBaselineSourceIsPinned() {
-        val candidates = listOf(
-            File("src/main/kotlin/ee/nano/domain/analysis/CorrelationAnalyzer.kt"),
-            File("oie/src/main/kotlin/ee/nano/domain/analysis/CorrelationAnalyzer.kt")
-        )
-        val source = candidates.firstOrNull(File::isFile)
-            ?: error("CorrelationAnalyzer source not found from ${File(".").absolutePath}")
+        val source = repoFile("oie/src/main/kotlin/ee/nano/domain/analysis/CorrelationAnalyzer.kt")
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(source.readBytes())
             .joinToString("") { "%02x".format(it) }

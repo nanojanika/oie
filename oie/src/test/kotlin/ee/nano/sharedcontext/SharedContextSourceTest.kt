@@ -1,6 +1,7 @@
 package ee.nano.sharedcontext
 
 import ee.nano.domain.model.UserProfile
+import ee.nano.testsupport.repoFile
 import ee.nano.ui.common.shouldShowOwnPersonChip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,7 +41,7 @@ class SharedContextSourceTest {
         val key = "\"context.place_info\""
 
         assertEquals("the explanation must be emitted exactly once", 1, Regex(Regex.escape(key)).findAll(controls).count())
-        val mainRoot = listOf(File("src/main/kotlin"), File("oie/src/main/kotlin")).first { it.isDirectory }
+        val mainRoot = repoFile("oie/src/main/kotlin")
         val otherUsers = mainRoot.walkTopDown()
             .filter { it.isFile && it.extension == "kt" && key in it.readText() }
             .map { it.name }
@@ -179,12 +180,5 @@ class SharedContextSourceTest {
         assertTrue(syncVm.contains("DateUtils.addDays(safeStart, FORECAST_HORIZON_DAYS - 1)"))
     }
 
-    private fun sourceFile(relativePath: String): File {
-        val candidates = listOf(
-            File(relativePath),
-            File("oie/$relativePath")
-        )
-        return candidates.firstOrNull { it.isFile }
-            ?: error("$relativePath not found from ${File(".").absolutePath}")
-    }
+    private fun sourceFile(relativePath: String): File = repoFile("oie/$relativePath")
 }

@@ -1,5 +1,6 @@
 package ee.nano
 
+import ee.nano.testsupport.repoFile
 import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -48,12 +49,4 @@ class ForecastBoundarySourceTest {
 
     private fun File.sourceFiles(): List<File> =
         if (isDirectory) walkTopDown().filter { it.isFile && it.extension == "kt" }.toList() else listOf(this)
-
-    private fun repoFile(relativePath: String): File {
-        val start = File(checkNotNull(System.getProperty("user.dir"))).absoluteFile
-        val root = generateSequence(start) { current -> current.parentFile }
-            .firstOrNull { File(it, relativePath).exists() }
-            ?: error("Could not locate $relativePath from ${start.path}")
-        return File(root, relativePath)
-    }
 }

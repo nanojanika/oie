@@ -1,14 +1,14 @@
 package ee.nano.data.local
 
+import ee.nano.testsupport.repoFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class DiaryDatabaseMigrationRegistrationTest {
 
     private val source by lazy {
-        projectFile("oie/src/main/kotlin/ee/nano/data/local/DiaryDatabase.kt").readText()
+        repoFile("oie/src/main/kotlin/ee/nano/data/local/DiaryDatabase.kt").readText()
     }
 
     private val registrationLine by lazy {
@@ -119,7 +119,7 @@ class DiaryDatabaseMigrationRegistrationTest {
             source.contains("exportSchema = true")
         )
 
-        val schemaDir = projectFile("oie/schemas/ee.nano.data.local.DiaryDatabase")
+        val schemaDir = repoFile("oie/schemas/ee.nano.data.local.DiaryDatabase")
         val present = schemaDir.listFiles().orEmpty().map { it.name }.toSet()
         val version = declaredVersion
 
@@ -153,13 +153,5 @@ class DiaryDatabaseMigrationRegistrationTest {
                 "is reordered or Tallinn stops being DEFAULT.",
             !executedSql.contains("OieStation")
         )
-    }
-
-    private fun projectFile(relativePath: String): File {
-        var dir = File("").absoluteFile
-        while (!File(dir, "settings.gradle.kts").exists()) {
-            dir = dir.parentFile ?: error("Could not locate the project root from ${File("").absolutePath}")
-        }
-        return File(dir, relativePath)
     }
 }

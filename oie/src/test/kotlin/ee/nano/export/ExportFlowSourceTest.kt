@@ -1,5 +1,6 @@
 package ee.nano.export
 
+import ee.nano.testsupport.repoFile
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -35,10 +36,5 @@ class ExportFlowSourceTest {
         assertTrue(viewModel.contains("getMedicationTakenLogsInRange"))
     }
 
-    private fun sourceFile(relative: String): File {
-        val base = File(System.getProperty("user.dir") ?: ".")
-        val direct = File(base, relative)
-        if (direct.exists()) return direct
-        return File(base, "oie/$relative")
-    }
+    private fun sourceFile(relative: String): File = repoFile("oie/$relative")
 }

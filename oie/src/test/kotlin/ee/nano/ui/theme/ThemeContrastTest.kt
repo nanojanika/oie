@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.testsupport.repoFile
 import ee.nano.ui.analysis.components.timelineBadgeColors
 import ee.nano.ui.analysis.components.unknownBadgeColors
 import ee.nano.ui.diary.SymptomCalendarDefaults
@@ -13,7 +14,6 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class ThemeContrastTest {
 
@@ -88,7 +88,7 @@ class ThemeContrastTest {
 
     @Test
     fun `every ModalBottomSheet passes the shared sheet container`() {
-        val root = projectFile("oie/src/main/kotlin")
+        val root = repoFile("oie/src/main/kotlin")
         val call = Regex("""\bModalBottomSheet\s*\(""")
         val comments = Regex("""/\*[\s\S]*?\*/|//[^\n]*""")
         val sheetColour = Regex("""containerColor\s*=\s*MaterialTheme\.colorScheme\.sheetContainer""")
@@ -126,13 +126,5 @@ class ThemeContrastTest {
     private fun contrast(a: Color, b: Color): Float {
         val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
         return (hi + 0.05f) / (lo + 0.05f)
-    }
-
-    private fun projectFile(relativePath: String): File {
-        var dir = File("").absoluteFile
-        while (!File(dir, "settings.gradle.kts").exists()) {
-            dir = dir.parentFile ?: error("Could not locate the project root from ${File("").absolutePath}")
-        }
-        return File(dir, relativePath)
     }
 }
