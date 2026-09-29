@@ -8,6 +8,7 @@ import ee.nano.domain.model.MedicationReminderTime
 
 internal sealed interface ReminderValidation {
     data object Unavailable : ReminderValidation
+    data object PersonRemoved : ReminderValidation
     data class Available(val entry: MedicationEntry?, val takenToday: Boolean) : ReminderValidation
 }
 
@@ -23,6 +24,9 @@ internal fun decideReminderDelivery(
 ): ReminderDeliveryDecision {
     if (validation is ReminderValidation.Unavailable) {
         return ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = !isSnooze)
+    }
+    if (validation is ReminderValidation.PersonRemoved) {
+        return ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = false)
     }
     validation as ReminderValidation.Available
     if (validation.entry?.reminderEnabled == false) {

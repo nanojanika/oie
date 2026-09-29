@@ -402,6 +402,52 @@ class SyncServiceDeletionTest {
     }
 
     @Test
+    fun `unlinking a child cancels its reminders, then deletes its adopted courses and forgets the person`() = runTest {
+        useFakeFirestore().seed("users/$UID/linkedChildren/kid")
+        seedChildCourses()
+
+        syncService.unlinkChild("kid")
+
+        assertChildForgotten()
+    }
+
+    @Test
+    fun `a child unlinked on another device is forgotten here from the snapshot`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/linkedChildren/kid")
+        callPrivate(syncService, "listenToLinkedChildren", UID)
+        fake.emit("users/$UID/linkedChildren")
+        assertEquals(listOf("kid"), syncService.linkedChildren.value.map { it.uid })
+        seedChildCourses()
+
+        fake.remove("users/$UID/linkedChildren/kid")
+        fake.emit("users/$UID/linkedChildren")
+
+        assertTrue(syncService.linkedChildren.value.isEmpty())
+        assertChildForgotten()
+    }
+
+    @Test
+    fun `account deletion cancels every reminder before the local wipe`() = runTest {
+        seedAccount()
+        coEvery { dao.getActiveMedicationEntries() } returns
+            listOf(MedicationEntry(id = 3L, medicationId = 1L, startDate = "2026-09-01", remoteId = 30L))
+        seedChildCourses()
+        val meds = getPrivateField(syncService, "medicationManager") as MedicationSyncManager
+        meds.setDependentMedicationEntries(DEP, listOf(MedicationEntry(id = 8L, medicationId = 1L, startDate = "2026-09-01", targetUid = DEP)))
+
+        assertTrue(syncService.deleteAccount())
+
+        coVerifyOrder {
+            MedicationReminderScheduler.cancelReminder(any(), 30L, null)
+            MedicationReminderScheduler.cancelReminder(any(), 3L, null)
+            dao.clearAllUserData()
+        }
+        listOf(5L, 50L, 7L, 70L).forEach { verify { MedicationReminderScheduler.cancelReminder(any(), it, "kid") } }
+        verify { MedicationReminderScheduler.cancelReminder(any(), 8L, DEP) }
+    }
+
+    @Test
     fun `a dependent removed on another device is cleaned up here from the server snapshot`() = runTest {
         val fake = useFakeFirestore()
         every { profileStore.getKnownDependentIds(any()) } returns emptySet()
@@ -615,6 +661,24 @@ class SyncServiceDeletionTest {
         diary.setDependentDiaryDetails(DEP, listOf(mockk<DiaryEntryWithDetails>(relaxed = true)))
         val meds = getPrivateField(syncService, "medicationManager") as MedicationSyncManager
         meds.setDependentMedicationEntries(DEP, listOf(mockk<MedicationEntry>(relaxed = true)))
+    }
+
+    private fun seedChildCourses() {
+        coEvery { dao.getAllMedicationEntriesTarget("kid") } returns
+            listOf(MedicationEntry(id = 5L, medicationId = 1L, startDate = "2026-09-01", targetUid = "kid", remoteId = 50L))
+        val meds = getPrivateField(syncService, "medicationManager") as MedicationSyncManager
+        meds.setChildrenMedicationEntries("kid", listOf(MedicationEntry(id = 7L, medicationId = 1L, startDate = "2026-09-01", remoteId = 70L)))
+    }
+
+    private fun assertChildForgotten() {
+        listOf(50L, 7L, 70L).forEach { verify { MedicationReminderScheduler.cancelReminder(any(), it, "kid") } }
+        coVerifyOrder {
+            MedicationReminderScheduler.cancelReminder(any(), 5L, "kid")
+            dao.deleteMedicationForTarget("kid")
+        }
+        coVerify(exactly = 0) { dao.deleteAllForTarget(any()) }
+        verify { profileStore.clearPerson("kid") }
+        assertFalse("kid" in syncService.childrenMedicationEntries.value)
     }
 
     private fun useFakeFirestore(): FakeFirestore {

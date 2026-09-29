@@ -160,6 +160,12 @@ interface DiaryDao : SymptomDao, MedicationDao {
         deletePendingRemoteCleanupsForTarget(targetUid)
     }
 
+    @Transaction
+    suspend fun deleteMedicationForTarget(targetUid: String) {
+        deleteMedicationTakenLogsForTarget(targetUid)
+        deleteMedicationEntriesForTarget(targetUid)
+    }
+
     @Query("DELETE FROM medication_taken_log WHERE medication_entry_id IN (SELECT id FROM medication_entries WHERE target_uid = :targetUid)")
     suspend fun deleteMedicationTakenLogsForTarget(targetUid: String)
 
