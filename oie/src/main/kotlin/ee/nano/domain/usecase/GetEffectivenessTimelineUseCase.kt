@@ -1,5 +1,6 @@
 package ee.nano.domain.usecase
 
+import ee.nano.domain.analysis.CorrelationAnalyzer
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
@@ -155,7 +156,8 @@ class GetEffectivenessTimelineUseCase(
                     isOieUnknown = isOieUnknown
                 )
 
-                validMeasurements.keys.forEach { exposedIndicator ->
+                validMeasurements.forEach { (exposedIndicator, value) ->
+                    if (value < CorrelationAnalyzer.OVERLAP_THRESHOLD) return@forEach
                     val index = exposedIndicator.ordinal
                     if (daily.takenMedication) {
                         medExposedDates[index] += date

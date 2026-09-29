@@ -199,11 +199,11 @@ class AppStringsTest {
             assertNotEquals(key, AppStrings.get(key, AppLanguage.EN))
         }
         assertEquals(
-            "Positiivseid mõõdetud õietolmuväärtusi pole",
+            "Mõõdetud õietolmuväärtusi (vähemalt 1) pole",
             AppStrings.get("analysis.symptom_oie.no_positive_values", AppLanguage.ET)
         )
         assertEquals(
-            "No positive measured pollen values",
+            "No measured pollen values of 1 or more",
             AppStrings.get("analysis.symptom_oie.no_positive_values", AppLanguage.EN)
         )
     }
