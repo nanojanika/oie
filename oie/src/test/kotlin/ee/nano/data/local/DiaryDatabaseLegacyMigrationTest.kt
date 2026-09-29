@@ -167,18 +167,21 @@ class DiaryDatabaseLegacyMigrationTest {
     }
 
     @Test
-    fun `a custom symptom named like a new predefined one is duplicated by 6 to 7 (known defect)`() {
+    fun `6 to 7 adds no predefined twin of a custom symptom that already has the name`() {
         legacyDatabase(version = 6) { v ->
             if (v == 1) seedVersion1()
-            if (v == 6) execSQL("INSERT INTO symptom_records (name_et, icon, is_custom) VALUES ('Palavik', '🥵', 1)")
+            if (v == 6) execSQL("INSERT INTO symptom_records (name_et, icon, is_custom) VALUES ('Palavik ', '🥵', 1)")
         }
 
         val db = openProduction()
 
         assertEquals(
-            listOf(listOf("🌡️", 0L), listOf("🥵", 1L)),
-            db.rows("SELECT icon, is_custom FROM symptom_records WHERE name_et = 'Palavik' ORDER BY is_custom")
+            listOf(listOf("🥵", 1L)),
+            db.rows("SELECT icon, is_custom FROM symptom_records WHERE TRIM(name_et) = 'Palavik'")
         )
+        listOf("Põletikuline nohu", "Ninaverejooks").forEach { name ->
+            assertEquals(name, listOf(listOf(0L)), db.rows("SELECT is_custom FROM symptom_records WHERE name_et = ?", name))
+        }
     }
 
     @Test
@@ -335,14 +338,22 @@ class DiaryDatabaseLegacyMigrationTest {
     }
 
     @Test
-    fun `a correctly spelled custom medication gets a same-named predefined twin from 7 to 8 (known defect)`() {
+    fun `7 to 8 merges a misspelled predefined medication into the user's correctly spelled one`() {
         legacyDatabase(version = 7) { v ->
             if (v == 1) seedVersion1()
             if (v == 7) {
                 misspellPredefinedMedications()
                 execSQL(
-                    "INSERT INTO medication_records (name, dosage, category, icon, is_custom, created_at) " +
-                        "VALUES ('Feksofenadiin', '', 'ANTIHISTAMINE', '💊', 1, 9000)"
+                    "INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, created_at) " +
+                        "VALUES (500, 'Feksofenadiin', '180 mg', 'ANTIHISTAMINE', '💊', 1, 9000)"
+                )
+                execSQL(
+                    "INSERT INTO medication_entries (id, medication_id, start_date, end_date, status, notes, created_at) " +
+                        "SELECT 70, id, '2026-05-01', NULL, 'ACTIVE', 'kevadkuur', 9100 " +
+                        "FROM medication_records WHERE name = 'Feksofenadiiin'"
+                )
+                execSQL(
+                    "INSERT INTO medication_taken_log (medication_entry_id, date, taken_at) VALUES (70, '2026-05-02', 9200)"
                 )
             }
         }
@@ -350,9 +361,48 @@ class DiaryDatabaseLegacyMigrationTest {
         val db = openProduction()
 
         assertEquals(
-            listOf(listOf(0L), listOf(1L)),
-            db.rows("SELECT is_custom FROM medication_records WHERE name = 'Feksofenadiin' ORDER BY is_custom")
+            listOf(listOf(500L, 1L, "180 mg")),
+            db.rows("SELECT id, is_custom, dosage FROM medication_records WHERE name IN ('Feksofenadiin', 'Feksofenadiiin')")
         )
+        assertEquals(
+            listOf(listOf(500L, "2026-05-01", "kevadkuur")),
+            db.rows("SELECT medication_id, start_date, notes FROM medication_entries WHERE id = 70")
+        )
+        assertEquals(1, db.rows("SELECT id FROM medication_taken_log WHERE medication_entry_id = 70").size)
+        assertEquals(
+            listOf(listOf("Loratadiin (Claritin)"), listOf("Flutikasoon (Flixonase)")),
+            db.rows(
+                "SELECT name FROM medication_records WHERE name IN ('Loratadiin (Claritin)', 'Flutikasoon (Flixonase)') " +
+                    "AND is_custom = 0 ORDER BY id"
+            )
+        )
+    }
+
+    @Test
+    fun `7 to 8 prefers a predefined row with the corrected name as the merge target`() {
+        legacyDatabase(version = 7) { v ->
+            if (v == 1) seedVersion1()
+            if (v == 7) {
+                misspellPredefinedMedications()
+                execSQL(
+                    "INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, created_at) " +
+                        "VALUES (600, 'Feksofenadiin ', '', 'ANTIHISTAMINE', '💊', 1, 9000), " +
+                        "(601, 'Feksofenadiin', '', 'ANTIHISTAMINE', '💊', 0, 9000)"
+                )
+                execSQL(
+                    "INSERT INTO medication_entries (id, medication_id, start_date, created_at) " +
+                        "SELECT 71, id, '2026-05-01', 9100 FROM medication_records WHERE name = 'Feksofenadiiin'"
+                )
+            }
+        }
+
+        val db = openProduction()
+
+        assertEquals(
+            listOf(listOf(600L, 1L), listOf(601L, 0L)),
+            db.rows("SELECT id, is_custom FROM medication_records WHERE name LIKE 'Feksofenadi%' ORDER BY id")
+        )
+        assertEquals(601L, db.rows("SELECT medication_id FROM medication_entries WHERE id = 71").single()[0])
     }
 
     private fun SupportSQLiteDatabase.misspellPredefinedMedications() {
