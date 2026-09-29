@@ -89,7 +89,7 @@ class ExportCsvGoldenFileTest {
     private fun assertMatchesGolden(name: String, input: ExportInput, lang: AppLanguage) {
         val actual = ExportCsvUseCase().invoke(input, lang = lang)
 
-        val outDir = repoFile("pollen").toPath().resolve("build/generated_test_baselines")
+        val outDir = repoFile("oie").toPath().resolve("build/generated_test_baselines")
         Files.createDirectories(outDir)
         val written = outDir.resolve(name)
         Files.write(written, actual.toByteArray(Charsets.UTF_8))
