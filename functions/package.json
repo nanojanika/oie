@@ -12,7 +12,8 @@
     "gcp-build": "",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "import:manual": "tsx src/manualRun.ts"
+    "import:manual": "tsx src/manualRun.ts",
+    "sweep:manual": "tsx src/manualSweep.ts"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
