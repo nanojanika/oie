@@ -94,14 +94,16 @@ object CorrelationAnalyzer {
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, readings) ->
                 readings.groupBy { it.indicator }
-                    .mapValues { (_, r) -> r.maxOfOrNull { it.value.toFloatOrNull() ?: 0f } ?: 0f }
+                    .mapValues { (_, r) ->
+                        r.maxOfOrNull { it.value.toFloatOrNull()?.takeIf { v -> v.isFinite() } ?: 0f } ?: 0f
+                    }
             }
 
         val positiveOieByStationDate: Map<DatedStation, Map<OieIndicator, Float>> = locatedReadings
             .mapNotNull { (key, measurement) ->
                 val indicator = OieIndicator.fromId(measurement.indicator) ?: return@mapNotNull null
                 val value = measurement.value.toFloatOrNull()
-                    ?.takeIf { it.isFinite() && it > 0f }
+                    ?.takeIf { it.isFinite() && it >= OVERLAP_THRESHOLD }
                     ?: return@mapNotNull null
                 Triple(key, indicator, value)
             }
@@ -139,7 +141,7 @@ object CorrelationAnalyzer {
                 val nonMedicatedCount = totalCount - medicatedCount
 
                 val exposedDates = allDates.filter { date ->
-                    (positiveOieByDate[date]?.get(indicator) ?: 0f) > 0f
+                    positiveOieByDate[date]?.containsKey(indicator) == true
                 }
                 val exposedCount = exposedDates.size
                 val medicatedExposedCount = exposedDates.count { it in medicatedDates }
@@ -199,7 +201,7 @@ object CorrelationAnalyzer {
             val symptomDayValues = dailyMaxima(markedRecords) { oieByStationDate[it]?.get(id) }.values
             var overlapCount = 0
             symptomDayValues.forEach { oieValue ->
-                if (oieValue >= 1.0f) overlapCount++
+                if (oieValue >= OVERLAP_THRESHOLD) overlapCount++
             }
 
             val overlapRatio = if (symptomDayValues.isEmpty()) 0f else overlapCount.toFloat() / symptomDayValues.size
@@ -234,7 +236,7 @@ object CorrelationAnalyzer {
                 .sortedBy { it.first }
 
             val symptomDays: Map<String, Float> = dailyMaxima(allergyRecords) { oieByStationDate[it]?.get(id) }
-            val overlapCount = symptomDays.count { (_, oieValue) -> oieValue > 0f }
+            val overlapCount = symptomDays.count { (_, oieValue) -> oieValue >= OVERLAP_THRESHOLD }
 
             val overlapRatio = if (symptomDays.isEmpty()) 0f else overlapCount.toFloat() / symptomDays.size
 
@@ -257,7 +259,7 @@ object CorrelationAnalyzer {
             val finalRatio = (overlapRatio * 1000f) + (overlapCount.toFloat()) + (sRatio / 100f)
 
             val symptomFrequenciesOnOieDays = allergyRecords
-                .filter { record -> (oieByStationDate[record]?.get(id) ?: 0f) > 0f }
+                .filter { record -> (oieByStationDate[record]?.get(id) ?: 0f) >= OVERLAP_THRESHOLD }
                 .groupBy { it.date }
                 .values
                 .flatMap { dayRecords ->
@@ -408,6 +410,8 @@ object CorrelationAnalyzer {
     }
 
     private fun DiarySymptom.feeling(): Int = severity?.takeIf { it in 1..5 } ?: 0
+
+    internal const val OVERLAP_THRESHOLD = 1.0f
 
     private const val UNKNOWN_RECORDED_SYMPTOM_ET = "Märgitud sümptom"
 }

@@ -73,8 +73,8 @@ internal val AnalysisStrings = mapOf(
     "analysis.oie_impact" to mapOf(AppLanguage.ET to "Sümptomid õietolmu päevadel", AppLanguage.EN to "Symptoms on pollen days"),
     "analysis.marked_day_impact" to mapOf(AppLanguage.ET to "Päevamärge õietolmu päevadel", AppLanguage.EN to "Marked day on pollen days"),
     "analysis.symptom_oie.no_positive_values" to mapOf(
-        AppLanguage.ET to "Positiivseid mõõdetud õietolmuväärtusi pole",
-        AppLanguage.EN to "No positive measured pollen values"
+        AppLanguage.ET to "Mõõdetud õietolmuväärtusi (vähemalt 1) pole",
+        AppLanguage.EN to "No measured pollen values of 1 or more"
     ),
     "analysis.symptom_oie.accessibility" to mapOf(
         AppLanguage.ET to "{symptom}: {oie}, keskmine mõõdetud väärtus {value} {unit}",
@@ -120,8 +120,8 @@ internal val AnalysisStrings = mapOf(
     "analysis.symptoms_and_wellbeing" to mapOf(AppLanguage.ET to "Sümptomid ja päevamärge", AppLanguage.EN to "Symptoms and marked day"),
     "analysis.color_legend.title" to mapOf(AppLanguage.ET to "Värvide tähendus", AppLanguage.EN to "Meaning of colors"),
     "analysis.color_legend.desc"  to mapOf(
-        AppLanguage.ET to "Väärtus näitab positiivsete päevaste mõõtmiste keskmist kontsentratsiooni märkimise päevadel:",
-        AppLanguage.EN to "The value is the average concentration across positive daily measurements on recorded days:"
+        AppLanguage.ET to "Väärtus näitab keskmist kontsentratsiooni märkimise päevadel, mil päevane mõõtmine oli vähemalt 1:",
+        AppLanguage.EN to "The value is the average concentration on recorded days with a daily measurement of at least 1:"
     ),
     "analysis.symptom_context" to mapOf(
         AppLanguage.ET to "Sümptomitega päevi: {days} / {total}",

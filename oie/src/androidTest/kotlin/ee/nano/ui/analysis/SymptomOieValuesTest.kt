@@ -81,7 +81,7 @@ class SymptomOieValuesTest {
             "Köha, 2 korda: 1 ravimiga, 1 ravimita"
         ).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(
-            "Köha: Positiivseid mõõdetud õietolmuväärtusi pole"
+            "Köha: Mõõdetud õietolmuväärtusi (vähemalt 1) pole"
         ).assertIsDisplayed()
 
         val markedDayTop = composeRule.onNodeWithTag("symptom-pollen-section-markedDay")

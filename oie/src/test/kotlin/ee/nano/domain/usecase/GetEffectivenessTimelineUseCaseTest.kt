@@ -513,6 +513,26 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
+    fun `a reading below the overlap threshold is not an exposure day`() = runBlocking {
+        val date = "2026-06-01"
+        coEvery { oieRepository.getOieData(any(), any()) } returns listOf(
+            OieMeasurement(measured = date, value = "0.4", station = 1, indicator = OieIndicator.BIRCH.id),
+            OieMeasurement(measured = date, value = "1.0", station = 1, indicator = OieIndicator.GRASS.id)
+        )
+        mockEvidence(entries = listOf(DiaryEntry(date = date, overallSeverity = 3)))
+
+        val analysis = (useCase(date, date, PersonTarget.Self) as Result.Success).data
+
+        assertEquals("the timeline still shows the reading", 0.4f, analysis.timeline.single().oieMeasurements[OieIndicator.BIRCH])
+        val birchStats = analysis.oieComparisons.firstOrNull { it.indicator == OieIndicator.BIRCH }?.evidence
+        assertEquals(0, birchStats?.nonMedicationStats?.denominator ?: 0)
+        val grassStats = analysis.oieComparisons.single { it.indicator == OieIndicator.GRASS }
+            .evidence.nonMedicationStats
+        assertEquals(setOf(date), grassStats.exposedDates)
+        assertEquals(setOf(date), grassStats.overlapDates)
+    }
+
+    @Test
     fun `an unknown day stays out of both cohorts`() = runBlocking {
         coEvery { oieRepository.getOieData(any(), OieStation.TALLINN) } throws RuntimeException("offline")
         stubCity(OieStation.TARTU, birch("2026-05-11", "90", OieStation.TARTU))
