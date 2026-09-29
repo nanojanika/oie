@@ -1,5 +1,6 @@
 package ee.nano.quality
 
+import ee.nano.testsupport.kotlinWithoutComments
 import ee.nano.testsupport.repoFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -43,6 +44,7 @@ class NoCwdDependentLookupSourceTest {
     private val exempt = setOf(
         "test/kotlin/ee/nano/testsupport/RepoFiles.kt",
         "test/kotlin/ee/nano/testsupport/RepoFilesTest.kt",
+        "test/kotlin/ee/nano/testsupport/KotlinSourceTest.kt",
         "test/kotlin/ee/nano/quality/NoCwdDependentLookupSourceTest.kt"
     )
 
@@ -55,7 +57,7 @@ class NoCwdDependentLookupSourceTest {
             .filter { it.isFile && (it.extension == "kt" || it.extension == "java") }
             .filterNot { it.relativeTo(src).invariantSeparatorsPath in exempt }
             .flatMap { file ->
-                val code = withoutComments(file.readText())
+                val code = kotlinWithoutComments(file.readText())
                 forbidden.flatMap { (regex, _) -> regex.findAll(code).toList() }
                     .map { match -> "${file.relativeTo(src).invariantSeparatorsPath}:${lineOf(code, match.range.first)}" }
             }
@@ -73,50 +75,5 @@ class NoCwdDependentLookupSourceTest {
         assertEquals(emptyList<String>(), flagged)
     }
 
-    @Test
-    fun `comment stripping leaves string literals and line numbers intact`() {
-        val code = "val glob = \"users/*\" // note\nval url = \"https://x\"\n/* File(\"src\")\n*/ val y = File(\"src/a\")"
-
-        val stripped = withoutComments(code)
-
-        assertTrue(stripped.contains("\"users/*\""))
-        assertTrue(stripped.contains("\"https://x\""))
-        assertTrue(!stripped.contains("note"))
-        assertEquals(1, Regex("""File\(""").findAll(stripped).count())
-        assertEquals(4, lineOf(stripped, stripped.indexOf("File(")))
-    }
-
     private fun lineOf(code: String, offset: Int): Int = code.substring(0, offset).count { it == '\n' } + 1
-
-    private fun withoutComments(code: String): String {
-        val out = StringBuilder(code.length)
-        var i = 0
-        fun blankUntil(end: Int) {
-            while (i < end) {
-                out.append(if (code[i] == '\n') '\n' else ' ')
-                i++
-            }
-        }
-        while (i < code.length) {
-            when {
-                code.startsWith("\"\"\"", i) -> {
-                    val end = code.indexOf("\"\"\"", i + 3).let { if (it < 0) code.length else it + 3 }
-                    out.append(code, i, end)
-                    i = end
-                }
-                code[i] == '"' || code[i] == '\'' -> {
-                    val quote = code[i]
-                    var j = i + 1
-                    while (j < code.length && code[j] != quote && code[j] != '\n') j += if (code[j] == '\\') 2 else 1
-                    val end = minOf(j + 1, code.length)
-                    out.append(code, i, end)
-                    i = end
-                }
-                code.startsWith("//", i) -> blankUntil(code.indexOf('\n', i).let { if (it < 0) code.length else it })
-                code.startsWith("/*", i) -> blankUntil(code.indexOf("*/", i + 2).let { if (it < 0) code.length else it + 2 })
-                else -> out.append(code[i++])
-            }
-        }
-        return out.toString()
-    }
 }

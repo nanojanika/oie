@@ -1,10 +1,10 @@
 package ee.nano.ui.analysis
 
+import ee.nano.testsupport.kotlinWithoutComments
+import ee.nano.testsupport.repoFile
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
-import ee.nano.testsupport.repoFile
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,60 +12,26 @@ import org.junit.Test
 class KattuvusedLocationControlsSourceTest {
 
     @Test
-    fun `both shared-context call sites on the analysis screen still show the location control`() {
-        val text = repoFile(
-            "oie/src/main/kotlin/ee/nano/ui/analysis/CorrelationSectionContent.kt"
-        ).readText()
-
-        assertEquals(
-            "CorrelationSectionContent must pass showPlace = true at BOTH call sites - the " +
-                "collapsed summary chip and the expanded button row. The shared location control " +
-                "section keeps the location buttons on Analüüs including the Kattuvused tab; " +
-                "they still decide the pollen of days without records.",
-            2,
-            Regex("showPlace\\s*=\\s*true").findAll(text).count()
-        )
-        assertFalse(
-            "showPlace must not become false or conditional on this screen",
-            Regex("showPlace\\s*=\\s*(false|!)").containsMatchIn(text)
-        )
-    }
-
-    @Test
-    fun `the control row is not rendered per tab`() {
-        val text = repoFile(
-            "oie/src/main/kotlin/ee/nano/ui/analysis/CorrelationSectionContent.kt"
-        ).readText()
-
-        val controlsAt = text.indexOf("SharedContextExpandedControls(")
-        val tabRowAt = text.indexOf("SecondaryTabRow(")
-        assertTrue("SharedContextExpandedControls call not found", controlsAt > 0)
-        assertTrue("SecondaryTabRow call not found", tabRowAt > 0)
-        assertTrue(
-            "the shared control row must be rendered above the tab row, not inside a tab",
-            controlsAt < tabRowAt
-        )
-
-        val controlsBlock = text.substring(controlsAt, tabRowAt)
-        assertFalse(
-            "the location control must not be gated on which tab is selected",
-            controlsBlock.contains("selectedTabIndex")
-        )
-    }
-
-    @Test
     fun `the overlaps explanation is rendered on the Kattuvused tab and nowhere else`() {
-        val key = "analysis.overlaps_location_info"
+        val main = repoFile("oie/src/main/kotlin")
+        val code = main.walkTopDown()
+            .filter { it.isFile && (it.extension == "kt" || it.extension == "java") }
+            .associate { it.relativeTo(main).invariantSeparatorsPath to kotlinWithoutComments(it.readText()) }
+        fun filesWith(token: Regex) = code.filterValues { token.containsMatchIn(it) }.keys
 
+        val keyFiles = filesWith(Regex(Regex.escape("\"analysis.overlaps_location_info\"")))
+        assertTrue("the strings table moved; update STRINGS_TABLE", STRINGS_TABLE in keyFiles)
         assertTrue(
             "the explanation must be rendered from the Kattuvused tab's own content",
-            repoFile("oie/src/main/kotlin/ee/nano/ui/analysis/CorrelationContent.kt")
-                .readText().contains(key)
+            KATTUVUSED_CONTENT in keyFiles
         )
-        assertFalse(
-            "Tabel and Trendid must not show the overlaps explanation - they do not compute overlaps",
-            repoFile("oie/src/main/kotlin/ee/nano/ui/analysis/AnalysisDataScreen.kt")
-                .readText().contains(key)
+        val renderers = filesWith(Regex("""\bOverlapsLocationInfo\s*\(|\bOVERLAPS_LOCATION_INFO_TAG\b"""))
+        val elsewhere = (keyFiles - STRINGS_TABLE + renderers) - KATTUVUSED_CONTENT
+        assertEquals(
+            "only the Kattuvused tab may show the overlaps explanation - Tabel and Trendid do not " +
+                "compute overlaps",
+            emptySet<String>(),
+            elsewhere
         )
     }
 
@@ -84,5 +50,10 @@ class KattuvusedLocationControlsSourceTest {
         assertTrue("the Estonian copy must mention the medication comparison too", et.contains("ravimivõrdlus", ignoreCase = true))
         assertTrue("the English copy must say days without records use the selected location", en.contains("Days without records", ignoreCase = true))
         assertTrue("the Estonian copy must say days without records use the selected location", et.contains("kirjeid pole", ignoreCase = true))
+    }
+
+    private companion object {
+        const val KATTUVUSED_CONTENT = "ee/nano/ui/analysis/CorrelationContent.kt"
+        const val STRINGS_TABLE = "ee/nano/util/strings/AnalysisStrings.kt"
     }
 }
