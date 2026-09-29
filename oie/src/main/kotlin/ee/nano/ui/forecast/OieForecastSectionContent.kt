@@ -97,6 +97,7 @@ import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -517,7 +518,7 @@ internal fun ForecastDayValueCard(
                     }
                 }
                 if (readings.isNotEmpty()) {
-                    TotalIndexChip(total = totalIndex.toInt(), severity = totalSeverity)
+                    TotalIndexChip(total = forecastDayTotal(totalIndex), severity = totalSeverity)
                 }
             }
 
@@ -542,7 +543,7 @@ internal fun ForecastDayValueCard(
                 }
             }
 
-            if (missing.isNotEmpty()) {
+            if (missing.isNotEmpty() || visible.isEmpty()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = if (readings.isEmpty()) {
@@ -558,6 +559,9 @@ internal fun ForecastDayValueCard(
         }
     }
 }
+
+internal fun forecastDayTotal(sum: Double): Int =
+    if (sum > 0.0) maxOf(1, sum.roundToInt()) else 0
 
 @Composable
 private fun TotalIndexChip(total: Int, severity: OieSeverity) {

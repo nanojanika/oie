@@ -147,7 +147,7 @@ class ForecastViewsTest {
     }
 
     @Test
-    fun dayWithEverySpeciesHiddenOrNoSpeciesShowsOnlyItsDate() {
+    fun dayWithEverySpeciesHiddenOrNoSpeciesSaysTheForecastIsMissing() {
         val lang = AppLanguage.ET
         setContent(lang) {
             Column {
@@ -158,14 +158,14 @@ class ForecastViewsTest {
 
         composeRule.onNodeWithText("11.05.2026").assertIsDisplayed()
         composeRule.onNodeWithText("12.05.2026").assertIsDisplayed()
+        composeRule.onAllNodesWithText(missing(lang)).assertCountEquals(2)
         composeRule.onNodeWithText("Σ", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText(missing(lang), substring = true).assertDoesNotExist()
         composeRule.onNodeWithText(notDetected(lang)).assertDoesNotExist()
         composeRule.onNodeWithText("12.0").assertDoesNotExist()
     }
 
     @Test
-    fun singleReadingBelowOneShowsItsChipButAZeroTotal() {
+    fun singleReadingBelowOneShowsItsChipAndATotalOfOne() {
         val lang = AppLanguage.ET
         setContent(lang) {
             ForecastDayValueCard(day = day("2026-05-11", species("BIRCH", 0.4)))
@@ -173,7 +173,8 @@ class ForecastViewsTest {
 
         composeRule.onNodeWithText("0.4").assertIsDisplayed()
         composeRule.onNodeWithText(notDetected(lang)).assertDoesNotExist()
-        composeRule.onNodeWithText("Σ 0").assertIsDisplayed()
+        composeRule.onNodeWithText("Σ 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Σ 0").assertDoesNotExist()
     }
 
     private fun assertAllMissing(lang: AppLanguage) {

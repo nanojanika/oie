@@ -17,7 +17,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.NavSection
-import ee.nano.util.AppLanguage
 import ee.nano.util.LocalAppLanguage
 
 @Composable
@@ -42,7 +41,7 @@ internal fun AppBottomBar(
                 label = if (!isLandscape) {
                     {
                         Text(
-                            text = section.bottomNavLabel(lang),
+                            text = section.label(lang),
                             style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.sp,
                                 lineHeight = 13.sp
@@ -80,7 +79,7 @@ internal fun AppNavigationRail(
                 },
                 label = {
                     Text(
-                        text = section.bottomNavLabel(lang),
+                        text = section.label(lang),
                         style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
                             fontSize = 10.sp,
                             lineHeight = 13.sp
@@ -95,10 +94,3 @@ internal fun AppNavigationRail(
         Spacer(Modifier.weight(1f))
     }
 }
-
-private fun NavSection.bottomNavLabel(lang: AppLanguage): String =
-    if (this == NavSection.OIE_FORECAST && lang == AppLanguage.ET) {
-        "Prognoos"
-    } else {
-        label(lang)
-    }
