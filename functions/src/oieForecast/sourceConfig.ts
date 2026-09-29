@@ -7,6 +7,7 @@ export const OPEN_METEO_SOURCE_CONFIG = {
   endpoint: "https://air-quality-api.open-meteo.com/v1/air-quality",
   domain: "cams_europe",
   timezone: "Europe/Tallinn",
+  timeformat: "unixtime",
   forecastDays: 4,
   pastDays: 14,
   aggregationMethod: "daily_max",
@@ -184,6 +185,7 @@ export function buildOpenMeteoForecastUrl(
   url.searchParams.set("hourly", OPEN_METEO_HOURLY_VARIABLES.join(","));
   url.searchParams.set("domains", OPEN_METEO_SOURCE_CONFIG.domain);
   url.searchParams.set("timezone", OPEN_METEO_SOURCE_CONFIG.timezone);
+  url.searchParams.set("timeformat", OPEN_METEO_SOURCE_CONFIG.timeformat);
   url.searchParams.set("forecast_days", String(OPEN_METEO_SOURCE_CONFIG.forecastDays));
   url.searchParams.set("past_days", String(OPEN_METEO_SOURCE_CONFIG.pastDays));
 

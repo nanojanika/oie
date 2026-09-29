@@ -15,13 +15,18 @@ import {
   type ForecastLocationConfig,
   type ForecastSpeciesConfig
 } from "./sourceConfig.ts";
-import { addHoursIso, dateAfterLocalDate, tallinnLocalTimestampToUtcIso } from "./time.ts";
+import {
+  addHoursIso,
+  dateAfterLocalDate,
+  tallinnDateOfEpochSeconds,
+  tallinnLocalTimestampToUtcIso
+} from "./time.ts";
 
 const DISCLAIMER_ET =
   "Prognoos põhineb mudelandmetel ega asenda mõõdetud õietolmuandmeid ega meditsiinilist nõu.";
 
 const DISCLAIMER_EN =
-  "Forecasts are model-based and do not replace measured oie data or medical advice.";
+  "Forecasts are model-based and do not replace measured pollen data or medical advice.";
 
 export interface ForecastNormalizationResult {
   snapshots: OieForecastSnapshotDocument[];
@@ -78,8 +83,9 @@ export function buildSnapshotForLocation(
   runId: string = buildRunId(nowIso)
 ): OieForecastSnapshotDocument {
   const time = readHourlyTime(response);
-  const dates = Array.from(new Set(time.map((timestamp) => timestamp.slice(0, 10)))).sort();
-  const days = dates.map((date) => buildDay(date, time, response));
+  const days = groupHoursByTallinnDate(time).map(({ date, indices }) =>
+    buildDay(date, indices, time.length, response)
+  );
   const fallbackNow = nowIso;
   const validFrom = days[0]?.validFrom ?? fallbackNow;
   const validTo = days[days.length - 1]?.validTo ?? fallbackNow;
@@ -136,22 +142,40 @@ export async function writeForecastSnapshots(
   );
 }
 
+const MIN_FULL_DAY_HOURS = 23;
+
+const MAX_EPOCH_SECONDS = 8.64e12;
+
+function groupHoursByTallinnDate(time: number[]): Array<{ date: string; indices: number[] }> {
+  const byDate = new Map<string, number[]>();
+  time.forEach((epochSeconds, index) => {
+    const date = tallinnDateOfEpochSeconds(epochSeconds);
+    const indices = byDate.get(date);
+    if (indices) indices.push(index);
+    else byDate.set(date, [index]);
+  });
+  const days = Array.from(byDate, ([date, indices]) => ({ date, indices })).sort((a, b) =>
+    a.date.localeCompare(b.date)
+  );
+  return days.filter(({ indices }, position) => {
+    const neighbour =
+      position === 0 ? days[1] : position === days.length - 1 ? days[position - 1] : undefined;
+    return !(indices.length === 1 && neighbour !== undefined && neighbour.indices.length >= MIN_FULL_DAY_HOURS);
+  });
+}
+
 function buildDay(
   date: string,
-  time: string[],
+  indices: number[],
+  expectedLength: number,
   response: OpenMeteoLocationResponse
 ): OieForecastDayDocument {
-  const indices = time
-    .map((timestamp, index) => ({ timestamp, index }))
-    .filter(({ timestamp }) => timestamp.slice(0, 10) === date)
-    .map(({ index }) => index);
-
   return {
     date,
     validFrom: tallinnLocalTimestampToUtcIso(`${date}T00:00`),
     validTo: tallinnLocalTimestampToUtcIso(`${dateAfterLocalDate(date)}T00:00`),
     species: FORECAST_SPECIES
-      .map((species) => buildSpecies(species, response, indices, time.length))
+      .map((species) => buildSpecies(species, response, indices, expectedLength))
       .sort((a, b) => speciesSortOrder(a.speciesKey) - speciesSortOrder(b.speciesKey))
   };
 }
@@ -242,9 +266,13 @@ function normalizeUnit(unit: string | undefined): string | null {
   return unit.replace("Grains", "grains").replace("m³", "m3");
 }
 
-function readHourlyTime(response: OpenMeteoLocationResponse): string[] {
+function readHourlyTime(response: OpenMeteoLocationResponse): number[] {
   const time = response.hourly?.time;
-  if (!Array.isArray(time) || time.length === 0 || !time.every((value) => typeof value === "string")) {
+  if (
+    !Array.isArray(time) ||
+    time.length === 0 ||
+    !time.every((value) => typeof value === "number" && Number.isInteger(value) && Math.abs(value) <= MAX_EPOCH_SECONDS)
+  ) {
     throw new Error("missing_hourly_time_array");
   }
   return time;

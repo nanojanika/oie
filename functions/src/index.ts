@@ -8,7 +8,7 @@ initializeApp();
 
 export const importOieForecasts = onSchedule(
   {
-    schedule: "every 24 hours",
+    schedule: "every day 05:00",
     region: "europe-north1",
     timeZone: "Europe/Tallinn"
   },

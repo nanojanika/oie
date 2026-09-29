@@ -15,13 +15,14 @@ class OpenMeteoRemoteDataSourceTest {
             response = OpenMeteoResponse(
                 hourly = OpenMeteoHourlyData(
                     time = listOf(
-                        "2026-07-07T00:00",
-                        "2026-07-07T01:00",
-                        "2026-07-08T00:00"
+                        epoch("2026-07-06T21:00:00Z"),
+                        epoch("2026-07-06T22:00:00Z"),
+                        epoch("2026-07-07T21:00:00Z"),
+                        epoch("2026-07-07T22:00:00Z")
                     ),
-                    alderOie = listOf(null, 2.0, null),
-                    birchOie = listOf(4.0, 12.0, 1.0),
-                    grassOie = listOf(null, null, null),
+                    alderOie = listOf(null, 2.0, null, null),
+                    birchOie = listOf(4.0, 12.0, 1.0, null),
+                    grassOie = listOf(null, null, null, null),
                     mugwortOie = listOf(5.0)
                 )
             )
@@ -38,6 +39,7 @@ class OpenMeteoRemoteDataSourceTest {
         )
         assertEquals("cams_europe", service.request?.domains)
         assertEquals("Europe/Tallinn", service.request?.timezone)
+        assertEquals("unixtime", service.request?.timeformat)
         assertEquals(4, service.request?.forecastDays)
         assertEquals(14, service.request?.pastDays)
 
@@ -58,6 +60,54 @@ class OpenMeteoRemoteDataSourceTest {
     }
 
     @Test
+    fun `days across the spring DST switch follow the real Tallinn date of each hour`() = runBlocking {
+        val start = epoch("2026-03-27T21:00:00Z")
+        val time = (0 until 72).map { start + it * 3600L }
+        val birch = time.indices.map { it.toDouble() }
+        val alder = time.indices.map { 100.0 - it }
+        val service = FakeOieForecastApiService(
+            OpenMeteoResponse(hourly = OpenMeteoHourlyData(time = time, alderOie = alder, birchOie = birch))
+        )
+
+        val days = requireNotNull(OpenMeteoRemoteDataSource(service).getLatestForecast("tallinn")).days
+        val birchMax = days.associate { day -> day.date to day.species.first { it.speciesKey == "BIRCH" }.value }
+        val firstHour = days.associate { day -> day.date to 100.0 - (day.species.first { it.speciesKey == "ALDER" }.value ?: 0.0) }
+
+        assertEquals(listOf("2026-03-28", "2026-03-29", "2026-03-30"), days.map { it.date })
+        assertEquals(24.0, birchMax["2026-03-28"] ?: -1.0, 0.0)
+        assertEquals(47.0, birchMax["2026-03-29"] ?: -1.0, 0.0)
+        assertEquals(71.0, birchMax["2026-03-30"] ?: -1.0, 0.0)
+        assertEquals(mapOf("2026-03-28" to 1.0, "2026-03-29" to 25.0, "2026-03-30" to 48.0), firstHour)
+    }
+
+    @Test
+    fun `single-hour dates are kept when no full day is next to them`() = runBlocking {
+        val service = FakeOieForecastApiService(
+            OpenMeteoResponse(
+                hourly = OpenMeteoHourlyData(
+                    time = listOf(epoch("2026-06-21T20:00:00Z"), epoch("2026-06-21T21:00:00Z")),
+                    birchOie = listOf(3.0, 4.0)
+                )
+            )
+        )
+
+        val days = requireNotNull(OpenMeteoRemoteDataSource(service).getLatestForecast("tallinn")).days
+
+        assertEquals(listOf("2026-06-21", "2026-06-22"), days.map { it.date })
+    }
+
+    @Test
+    fun `a single-hour day is kept when it is the whole series`() = runBlocking {
+        val service = FakeOieForecastApiService(
+            OpenMeteoResponse(hourly = OpenMeteoHourlyData(time = listOf(epoch("2026-07-06T21:00:00Z")), birchOie = listOf(3.0)))
+        )
+
+        val days = requireNotNull(OpenMeteoRemoteDataSource(service).getLatestForecast("tallinn")).days
+
+        assertEquals(listOf("2026-07-07"), days.map { it.date })
+    }
+
+    @Test
     fun `getLatestForecast returns null for unknown location without making request`() = runBlocking {
         val service = FakeOieForecastApiService(
             response = OpenMeteoResponse(hourly = OpenMeteoHourlyData(time = emptyList()))
@@ -69,6 +119,8 @@ class OpenMeteoRemoteDataSourceTest {
         assertNull(snapshot)
         assertNull(service.request)
     }
+
+    private fun epoch(instant: String): Long = java.time.Instant.parse(instant).epochSecond
 
     private class FakeOieForecastApiService(
         private val response: OpenMeteoResponse
@@ -82,10 +134,11 @@ class OpenMeteoRemoteDataSourceTest {
             hourly: String,
             domains: String,
             timezone: String,
+            timeformat: String,
             forecastDays: Int,
             pastDays: Int
         ): OpenMeteoResponse {
-            request = Request(latitude, longitude, hourly, domains, timezone, forecastDays, pastDays)
+            request = Request(latitude, longitude, hourly, domains, timezone, timeformat, forecastDays, pastDays)
             return response
         }
     }
@@ -96,6 +149,7 @@ class OpenMeteoRemoteDataSourceTest {
         val hourly: String,
         val domains: String,
         val timezone: String,
+        val timeformat: String,
         val forecastDays: Int,
         val pastDays: Int
     )

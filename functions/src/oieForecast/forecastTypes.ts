@@ -13,7 +13,7 @@ export interface OpenMeteoLocationResponse {
   timezone_abbreviation?: string;
   hourly_units?: Record<string, string>;
   hourly?: {
-    time?: string[];
+    time?: number[];
     [variable: string]: unknown;
   };
 }
