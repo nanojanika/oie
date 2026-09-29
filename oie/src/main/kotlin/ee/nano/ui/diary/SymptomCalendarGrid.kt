@@ -34,7 +34,6 @@ import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationStripAlpha
-import ee.nano.ui.theme.SeverityHigh
 import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -205,54 +204,36 @@ internal fun symptomDayClickLabel(isMarked: Boolean, isReadOnly: Boolean, lang: 
     else       -> AppStrings.get("calendar.day.mark_action", lang)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SymptomCalendarLegend(monitoredSymptomLabel: String?) {
     val lang = LocalAppLanguage.current
-    Column(verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)) {
+    FlowRow(
+        modifier              = Modifier.fillMaxWidth().testTag(SYMPTOM_LEGEND_TAG),
+        horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_WIDE),
+        verticalArrangement   = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)
+    ) {
         Row(
-            modifier              = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_WIDE)
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)
         ) {
-            Row(
-                modifier              = Modifier.weight(1f),
-                verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)
-            ) {
-                Text(
-                    text     = MARKED_DAY_ICON,
-                    color    = SymptomMarkColor,
-                    fontSize = SymptomCalendarDefaults.MARKED_DAY_SIZE_LEGEND.value.sp,
-                    fontWeight = FontWeight.Black
-                )
-                Text(
-                    text     = monitoredSymptomLabel ?: AppStrings.get("calendar.legend.symptom", lang),
-                    style    = MaterialTheme.typography.labelSmall,
-                    fontSize = 10.sp,
-                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).testTag("symptom-legend-label")
-                )
-            }
-            Row(
-                modifier              = Modifier.testTag("symptom-oie-legend"),
-                verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(SymptomCalendarDefaults.OIE_LEGEND_DOT_SIZE)
-                        .clip(CircleShape)
-                        .background(SeverityHigh)
-                )
-                Text(
-                    text     = AppStrings.get("calendar.legend.oie", lang),
-                    style    = MaterialTheme.typography.labelSmall,
-                    fontSize = 10.sp,
-                    color    = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT)
-                )
-            }
+            Text(
+                text     = MARKED_DAY_ICON,
+                color    = SymptomMarkColor,
+                fontSize = SymptomCalendarDefaults.MARKED_DAY_SIZE_LEGEND.value.sp,
+                fontWeight = FontWeight.Black
+            )
+            Text(
+                text     = monitoredSymptomLabel ?: AppStrings.get("calendar.legend.symptom", lang),
+                style    = MaterialTheme.typography.labelSmall,
+                fontSize = 10.sp,
+                color    = MaterialTheme.colorScheme.onSurface.copy(alpha = SymptomCalendarDefaults.ALPHA_HINT),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).testTag("symptom-legend-label")
+            )
         }
+        OieLevelLegendItems()
         Row(
             verticalAlignment     = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_COMPACT)
@@ -271,3 +252,5 @@ fun SymptomCalendarLegend(monitoredSymptomLabel: String?) {
         }
     }
 }
+
+internal const val SYMPTOM_LEGEND_TAG = "symptom-calendar-legend"

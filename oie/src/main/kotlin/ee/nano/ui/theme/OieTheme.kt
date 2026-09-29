@@ -81,6 +81,8 @@ val SeverityVeryHigh = Color(0xFFC62828)
 
 val SymptomMarkColor = Color(0xFFE53935)
 
+const val MarkedDayBadgeTintAlpha = 0.12f
+
 val SymptomFeelingColors = listOf(
     Magenta90,
     Color(0xFFF48FB1),
@@ -136,6 +138,9 @@ const val SubtleDividerAlpha = 0.5f
 
 val ColorScheme.subtleDivider: Color
     get() = outlineVariant.copy(alpha = SubtleDividerAlpha)
+
+val ColorScheme.sheetContainer: Color
+    get() = surface
 
 private val DarkColors = darkColorScheme(
     primary             = Green80,

@@ -24,6 +24,7 @@ import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.theme.sheetContainer
 
 const val EXPORT_SELF_KEY = "self"
 
@@ -65,7 +66,8 @@ fun ExportSetupSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.sheetContainer
     ) {
         Column(
             modifier = Modifier

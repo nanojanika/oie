@@ -396,8 +396,7 @@ private fun AvatarOption(
     selected: Boolean,
     onClick:  () -> Unit
 ) {
-    val borderColor = if (selected) MaterialTheme.colorScheme.primary
-                      else MaterialTheme.colorScheme.outlineVariant
+    val borderColor = avatarOptionBorderColor(selected, MaterialTheme.colorScheme)
     val bgColor     = if (selected) MaterialTheme.colorScheme.primaryContainer
                       else MaterialTheme.colorScheme.surfaceVariant
 

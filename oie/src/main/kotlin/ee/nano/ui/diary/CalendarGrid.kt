@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,9 +91,7 @@ fun CalendarLegend() {
             verticalArrangement   = Arrangement.spacedBy(4.dp)
         ) {
             EmojiLegendItem(symbol = "📝", label = AppStrings.get("calendar.legend.diary_entry", lang))
-            OieSeverity.entries.forEach { severity ->
-                oieLevelLabel(severity, lang)?.let { label -> LegendItem(color = severity.color, label = label) }
-            }
+            OieLevelLegendItems()
         }
         Row(
             modifier              = Modifier.fillMaxWidth(),
@@ -119,8 +118,25 @@ fun CalendarLegend() {
 }
 
 @Composable
-fun LegendItem(color: Color, label: String) {
+fun OieLevelLegendItems() {
+    val lang = LocalAppLanguage.current
+    OieSeverity.entries.forEach { severity ->
+        oieLevelLabel(severity, lang)?.let { label ->
+            LegendItem(
+                color    = severity.color,
+                label    = label,
+                modifier = Modifier.testTag(oieLegendTag(severity))
+            )
+        }
+    }
+}
+
+internal fun oieLegendTag(severity: OieSeverity): String = "oie-legend-${severity.name}"
+
+@Composable
+fun LegendItem(color: Color, label: String, modifier: Modifier = Modifier) {
     Row(
+        modifier              = modifier,
         verticalAlignment     = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {

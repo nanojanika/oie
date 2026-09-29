@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -58,6 +59,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -842,6 +844,9 @@ private fun copyToClipboard(context: Context, text: String) {
     cm.setPrimaryClip(ClipData.newPlainText("Pairing code", text))
 }
 
+internal fun avatarOptionBorderColor(selected: Boolean, scheme: ColorScheme): Color =
+    if (selected) scheme.primary else scheme.outline
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DependentAvatarPicker(selected: String, onSelect: (String) -> Unit) {
@@ -859,14 +864,7 @@ internal fun DependentAvatarPicker(selected: String, onSelect: (String) -> Unit)
                         else
                             MaterialTheme.colorScheme.surfaceVariant
                     )
-                    .border(
-                        2.dp,
-                        if (emoji == selected)
-                            MaterialTheme.colorScheme.primary
-                        else
-                            MaterialTheme.colorScheme.outlineVariant,
-                        CircleShape
-                    )
+                    .border(2.dp, avatarOptionBorderColor(emoji == selected, MaterialTheme.colorScheme), CircleShape)
                     .selectable(
                         selected = emoji == selected,
                         role     = Role.RadioButton,
