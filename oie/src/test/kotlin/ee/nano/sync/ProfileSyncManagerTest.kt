@@ -25,7 +25,9 @@ import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -45,9 +47,13 @@ class ProfileSyncManagerTest {
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
     private val db = mockk<FirebaseFirestore>()
 
+    private val knownDependentIds = mutableMapOf<String, Set<String>>()
+
     @Before
     fun setup() {
         stubAndroidLog()
+        every { profileStore.getKnownDependentIds(any()) } answers { knownDependentIds[firstArg()] ?: emptySet() }
+        every { profileStore.setKnownDependentIds(any(), any()) } answers { knownDependentIds[firstArg()] = secondArg() }
     }
 
     @After
@@ -515,12 +521,22 @@ class ProfileSyncManagerTest {
     }
 
     @Test
-    fun `updateDependent sets the dependent doc and reports a failure`() = runManagerTest {
+    fun `updateDependent updates the dependent doc, never recreates a deleted one, and reports a failure`() = runManagerTest {
         val errors = mutableListOf<String>()
+        fake.seed("users/$PARENT/dependents/$DEP", mapOf("nickname" to "Vanaema", "avatar" to "👵", "deleting" to false))
         manager.updateDependent(fake.db, PARENT, DEP, "Vanaisa", "👴") { errors += it }
         advanceUntilIdle()
 
-        assertEquals(listOf(Write(Op.SET, "users/$PARENT/dependents/$DEP", mapOf("nickname" to "Vanaisa", "avatar" to "👴"))), fake.writes)
+        assertEquals(listOf(Write(Op.UPDATE, "users/$PARENT/dependents/$DEP", mapOf("nickname" to "Vanaisa", "avatar" to "👴"))), fake.writes)
+        assertEquals(false, fake.data("users/$PARENT/dependents/$DEP")!!["deleting"])
+
+        fake.remove("users/$PARENT/dependents/$DEP")
+        manager.updateDependent(fake.db, PARENT, DEP, "Vanaisa", "👴") { errors += it }
+        advanceUntilIdle()
+        assertNull(fake.data("users/$PARENT/dependents/$DEP"))
+        assertEquals(listOf("sync.error.dependent_update_failed"), errors)
+        errors.clear()
+        fake.seed("users/$PARENT/dependents/$DEP")
 
         fake.fail("users/$PARENT/dependents/$DEP")
         manager.updateDependent(fake.db, PARENT, DEP, "Vanaisa", "👴") { errors += it }
@@ -530,7 +546,7 @@ class ProfileSyncManagerTest {
     }
 
     @Test
-    fun `deleteDependent batch-deletes all six mark collections, then the dependent doc, then reports removal`() = runManagerTest {
+    fun `deleteDependent flags the dependent by update, batch-deletes all six mark collections, then the dependent doc, then reports removal`() = runManagerTest {
         val removed = mutableListOf<String>()
         MARK_COLLECTIONS.forEach { fake.seed("marks/$PARENT/dependents/$DEP/$it/x-$it") }
         seedDependents()
@@ -538,7 +554,8 @@ class ProfileSyncManagerTest {
         assertTrue(manager.deleteDependent(fake.db, PARENT, DEP, { error(it) }, { removed += it }))
 
         assertEquals(
-            MARK_COLLECTIONS.map { Write(Op.DELETE, "marks/$PARENT/dependents/$DEP/$it/x-$it", batched = true) } +
+            listOf(Write(Op.UPDATE, "users/$PARENT/dependents/$DEP", mapOf("deleting" to true))) +
+                MARK_COLLECTIONS.map { Write(Op.DELETE, "marks/$PARENT/dependents/$DEP/$it/x-$it", batched = true) } +
                 Write(Op.DELETE, "users/$PARENT/dependents/$DEP", batched = true),
             fake.writes
         )
@@ -569,11 +586,16 @@ class ProfileSyncManagerTest {
         val marks = (0 until 501).map { "marks/$PARENT/dependents/$DEP/quickMarks/q%03d".format(it) }
         marks.forEach { fake.seed(it) }
         seedDependents()
-        fake.fail("users/$PARENT/dependents/$DEP")
+        fake.fail("users/$PARENT/dependents/$DEP", on = FakeFirestore.On.DELETE)
 
         assertFalse(manager.deleteDependent(fake.db, PARENT, DEP, { errors += it }, { removed++ }))
 
-        assertEquals(marks.take(500).map { Write(Op.DELETE, it, batched = true) }, fake.writes)
+        assertEquals(
+            listOf(Write(Op.UPDATE, "users/$PARENT/dependents/$DEP", mapOf("deleting" to true))) +
+                marks.take(500).map { Write(Op.DELETE, it, batched = true) } +
+                Write(Op.UPDATE, "users/$PARENT/dependents/$DEP", mapOf("deleting" to false)),
+            fake.writes
+        )
         assertEquals(0, removed)
         assertEquals(listOf("sync.error.dependent_delete_failed"), errors)
         assertEquals(listOf(DEP, "dep2"), manager.dependents.value.map { it.id })
@@ -588,7 +610,8 @@ class ProfileSyncManagerTest {
 
         assertFalse(manager.deleteDependent(fake.db, PARENT, DEP, { errors += it }, { error("removed") }))
 
-        assertTrue(fake.writes.isEmpty())
+        assertTrue(fake.writes.none { it.op == Op.DELETE })
+        assertEquals(false, fake.data("users/$PARENT/dependents/$DEP")!!["deleting"])
         assertEquals(listOf("sync.error.dependent_delete_failed"), errors)
         assertEquals(listOf(DEP, "dep2"), manager.dependents.value.map { it.id })
     }
@@ -597,7 +620,7 @@ class ProfileSyncManagerTest {
     fun `a dependent delete commit that never completes times out after 30 seconds`() = runManagerTest {
         val errors = mutableListOf<String>()
         seedDependents()
-        fake.hang("users/$PARENT/dependents/$DEP", on = FakeFirestore.On.WRITE)
+        fake.hang("users/$PARENT/dependents/$DEP", on = FakeFirestore.On.DELETE)
 
         assertFalse(manager.deleteDependent(fake.db, PARENT, DEP, { errors += it }, { error("removed") }))
 
@@ -617,6 +640,203 @@ class ProfileSyncManagerTest {
 
         assertTrue(thrown.toString(), thrown is CancellationException)
         assertEquals(listOf(DEP, "dep2"), manager.dependents.value.map { it.id })
+    }
+
+    @Test
+    fun `a dependent missing from a server snapshot is reported removed, from a cached one not`() = runManagerTest {
+        val removed = mutableListOf<String>()
+        fake.seed("users/$PARENT/dependents/$DEP")
+        fake.seed("users/$PARENT/dependents/dep2")
+        manager.listenToDependents(fake.db, PARENT, onDependentRemoved = { removed += it }) { _, _ -> }
+        fake.emit("users/$PARENT/dependents", fromCache = true)
+
+        fake.remove("users/$PARENT/dependents/$DEP")
+        fake.emit("users/$PARENT/dependents", fromCache = true)
+        assertTrue(removed.isEmpty())
+
+        fake.emit("users/$PARENT/dependents")
+        assertEquals(listOf(DEP), removed)
+        assertEquals(setOf(DEP, "dep2"), knownDependentIds[PARENT])
+        fake.emit("users/$PARENT/dependents")
+        assertEquals(listOf(DEP, DEP), removed)
+
+        manager.forgetKnownDependent(PARENT, DEP)
+        fake.emit("users/$PARENT/dependents")
+        assertEquals(listOf(DEP, DEP), removed)
+        assertEquals(setOf("dep2"), knownDependentIds[PARENT])
+
+        manager.rememberRemovedDependent(PARENT, DEP)
+        fake.emit("users/$PARENT/dependents")
+        assertEquals(listOf(DEP, DEP, DEP), removed)
+    }
+
+    @Test
+    fun `a dependent deleted while the app was closed is reported removed on the first server snapshot`() = runManagerTest {
+        val removed = mutableListOf<String>()
+        knownDependentIds[PARENT] = setOf(DEP, "dep2")
+        knownDependentIds["otherParent"] = setOf("theirs")
+        fake.seed("users/$PARENT/dependents/dep2")
+        manager.listenToDependents(fake.db, PARENT, onDependentRemoved = { removed += it }) { _, _ -> }
+
+        fake.emit("users/$PARENT/dependents")
+
+        assertEquals(listOf(DEP), removed)
+        assertEquals(setOf(DEP, "dep2"), knownDependentIds[PARENT])
+        assertEquals(setOf("theirs"), knownDependentIds["otherParent"])
+    }
+
+    @Test
+    fun `a dependent flagged deleting is hidden, never reported added or removed, and reported for resuming`() = runManagerTest {
+        val added = mutableListOf<String>()
+        val removed = mutableListOf<String>()
+        val deleting = mutableListOf<String>()
+        fake.seed("users/$PARENT/dependents/$DEP", mapOf("nickname" to "Vanaema", "deleting" to true))
+        fake.seed("users/$PARENT/dependents/dep2", mapOf("deleting" to false))
+        manager.listenToDependents(fake.db, PARENT, { removed += it }, { deleting += it }) { _, id -> added += id }
+
+        fake.emit("users/$PARENT/dependents")
+
+        assertEquals(listOf("dep2"), manager.dependents.value.map { it.id })
+        assertEquals(setOf(DEP), manager.deletingDependentIds.value)
+        assertEquals(listOf("dep2"), added)
+        assertEquals(listOf(DEP), deleting)
+        assertTrue(removed.isEmpty())
+        assertEquals(setOf(DEP, "dep2"), knownDependentIds[PARENT])
+
+        fake.seed("users/$PARENT/dependents/$DEP", mapOf("nickname" to "Vanaema"))
+        fake.emit("users/$PARENT/dependents")
+        assertEquals(listOf(DEP, "dep2"), manager.dependents.value.map { it.id })
+        assertTrue(manager.deletingDependentIds.value.isEmpty())
+    }
+
+    @Test
+    fun `updateDependent leaves a dependent that is being deleted alone`() = runManagerTest {
+        fake.seed("users/$PARENT/dependents/$DEP", mapOf("nickname" to "Vanaema", "deleting" to true))
+        manager.listenToDependents(fake.db, PARENT) { _, _ -> }
+        fake.emit("users/$PARENT/dependents")
+
+        manager.updateDependent(fake.db, PARENT, DEP, "Vanaisa", "👴") { error(it) }
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
+    }
+
+    private fun onLastMarkRead(onRead: (call: Int) -> Exception?) {
+        val coll = fake.db.collection("marks").document(PARENT).collection("dependents").document(DEP)
+            .collection(MARK_COLLECTIONS.last())
+        var calls = 0
+        every { coll.get(any<com.google.firebase.firestore.Source>()) } answers {
+            val error = onRead(++calls)
+            if (error != null) com.google.android.gms.tasks.Tasks.forException(error)
+            else com.google.android.gms.tasks.Tasks.forResult(mockk<com.google.firebase.firestore.QuerySnapshot> {
+                every { documents } returns emptyList()
+            })
+        }
+    }
+
+    @Test
+    fun `marks a write recreated during the deletion are swept again, before the local cleanup`() = runManagerTest {
+        fake.seed("marks/$PARENT/dependents/$DEP/quickMarks/q1")
+        seedDependents()
+        onLastMarkRead { call -> if (call == 1) fake.seed("marks/$PARENT/dependents/$DEP/quickMarks/late"); null }
+        var lateGoneAtCleanup: Boolean? = null
+
+        assertTrue(manager.deleteDependent(fake.db, PARENT, DEP, { error(it) }) {
+            lateGoneAtCleanup = fake.data("marks/$PARENT/dependents/$DEP/quickMarks/late") == null
+        })
+
+        assertEquals(true, lateGoneAtCleanup)
+        assertEquals(Write(Op.DELETE, "marks/$PARENT/dependents/$DEP/quickMarks/late", batched = true), fake.writes.last())
+    }
+
+    @Test
+    fun `a failed re-sweep is only logged, the dependent stays deleted`() = runManagerTest {
+        seedDependents()
+        onLastMarkRead { call -> if (call == 2) RuntimeException("offline") else null }
+        var removed = 0
+
+        assertTrue(manager.deleteDependent(fake.db, PARENT, DEP, { error(it) }) { removed++ })
+
+        assertEquals(1, removed)
+        assertNull(fake.data("users/$PARENT/dependents/$DEP"))
+        assertEquals(1, appLog.count("ProfileSyncManager") { it.startsWith("Dependent mark re-sweep failed") })
+    }
+
+    @Test
+    fun `a failed or hanging flag write deletes nothing and reports the error`() = runManagerTest {
+        val errors = mutableListOf<String>()
+        fake.seed("marks/$PARENT/dependents/$DEP/quickMarks/q1")
+        seedDependents()
+        fake.fail("users/$PARENT/dependents/$DEP", on = FakeFirestore.On.UPDATE)
+
+        assertFalse(manager.deleteDependent(fake.db, PARENT, DEP, { errors += it }, { error("removed") }))
+
+        fake.hang("users/$PARENT/dependents/$DEP", on = FakeFirestore.On.UPDATE)
+        assertFalse(manager.deleteDependent(fake.db, PARENT, DEP, { errors += it }, { error("removed") }))
+
+        assertTrue(fake.writes.isEmpty())
+        assertEquals(2 * DELETE_BATCH_TIMEOUT_MS, currentTime)
+        assertEquals(listOf("sync.error.dependent_delete_failed", "sync.error.dependent_delete_failed"), errors)
+        assertEquals(listOf(DEP, "dep2"), manager.dependents.value.map { it.id })
+    }
+
+    @Test
+    fun `a dependent doc already deleted elsewhere is not recreated, its marks still go`() = runManagerTest {
+        val removed = mutableListOf<String>()
+        fake.seed("marks/$PARENT/dependents/$DEP/quickMarks/q1")
+        seedDependents()
+        fake.remove("users/$PARENT/dependents/$DEP")
+
+        assertTrue(manager.deleteDependent(fake.db, PARENT, DEP, { error(it) }) { removed += it })
+
+        assertNull(fake.data("users/$PARENT/dependents/$DEP"))
+        assertEquals(listOf(Write(Op.DELETE, "marks/$PARENT/dependents/$DEP/quickMarks/q1", batched = true)), fake.writes)
+        assertEquals(listOf(DEP), removed)
+    }
+
+    @Test
+    fun `a failed resumed deletion keeps the flag, a failed own deletion clears it`() = runManagerTest {
+        seedDependents()
+        fake.seed("users/$PARENT/dependents/$DEP", mapOf("nickname" to "Vanaema", "deleting" to true))
+        fake.fail("marks/$PARENT/dependents/$DEP/quickMarks", on = FakeFirestore.On.READ)
+
+        assertFalse(manager.resumeDependentDeletion(fake.db, PARENT, DEP) { error("removed") })
+        assertEquals(true, fake.data("users/$PARENT/dependents/$DEP")!!["deleting"])
+        assertEquals(1, appLog.count("ProfileSyncManager") { it.startsWith("Resumed dependent deletion failed") })
+
+        assertFalse(manager.deleteDependent(fake.db, PARENT, DEP, {}, { error("removed") }))
+        assertEquals(false, fake.data("users/$PARENT/dependents/$DEP")!!["deleting"])
+    }
+
+    @Test
+    fun `a second deletion of a dependent already being deleted returns false at once`() = runManagerTest {
+        seedDependents()
+        fake.hang("users/$PARENT/dependents/$DEP", on = FakeFirestore.On.DELETE)
+        val first = async { manager.deleteDependent(fake.db, PARENT, DEP, {}, { error("removed") }) }
+        runCurrent()
+        assertEquals(setOf(DEP), manager.deletingDependentIds.value)
+
+        assertFalse(manager.deleteDependent(fake.db, PARENT, DEP, { error(it) }, { error("removed") }))
+
+        assertFalse(first.await())
+        assertTrue(manager.deletingDependentIds.value.isEmpty())
+    }
+
+    @Test
+    fun `a dependent deleted here is not reported removed by the next server snapshot`() = runManagerTest {
+        val removed = mutableListOf<String>()
+        fake.seed("users/$PARENT/dependents/$DEP")
+        fake.seed("users/$PARENT/dependents/dep2")
+        manager.listenToDependents(fake.db, PARENT, onDependentRemoved = { removed += it }) { _, _ -> }
+        fake.emit("users/$PARENT/dependents")
+
+        assertTrue(manager.deleteDependent(fake.db, PARENT, DEP, { error(it) }) {
+            fake.emit("users/$PARENT/dependents")
+        })
+        fake.emit("users/$PARENT/dependents")
+
+        assertTrue(removed.isEmpty())
+        assertEquals(setOf("dep2"), knownDependentIds[PARENT])
     }
 
     @Test

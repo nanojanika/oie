@@ -72,6 +72,7 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isLinkedParent(childUid) && hasRoleChangeRequest(childUid);
       allow update: if isSignedIn() && isLinkedParent(childUid) && hasAccountDeletionRequest(childUid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isInactive']);
+      allow get: if isSignedIn() && isLinkedParent(childUid) && hasAccountDeletionRequest(childUid);
     }
 
     match /users/{childUid}/profile/{doc} {

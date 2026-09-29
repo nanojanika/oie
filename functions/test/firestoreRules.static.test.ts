@@ -66,6 +66,13 @@ test("linkedChildren entries cannot be deleted by arbitrary signed-in users", ()
   }
 });
 
+test("a linked co-parent may get one linkedChildren entry but never list them", () => {
+  const linkedChildrenBlock = blockFor("match /users/{parentUid}/linkedChildren/{childUid}");
+
+  assert.match(linkedChildrenBlock, /allow get:\s*if isSignedIn\(\) && isLinkedParent\(childUid\) && hasAccountDeletionRequest\(childUid\);/);
+  assert.doesNotMatch(linkedChildrenBlock, /allow (?:read|list)\b/);
+});
+
 test("a child without an isInactive flag counts as active, a missing profile does not", () => {
   const body = blockFor("function isChildActive(childUid)");
 

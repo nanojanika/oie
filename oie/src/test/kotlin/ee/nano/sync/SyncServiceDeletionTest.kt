@@ -349,6 +349,208 @@ class SyncServiceDeletionTest {
     }
 
     @Test
+    fun `unlinking a child removes both sides and tells the child in one batch`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/linkedChildren/kid")
+        fake.seed("users/kid/linkedParents/$UID")
+
+        syncService.unlinkChild("kid")
+
+        assertEquals(
+            listOf(
+                "users/$UID/linkedChildren/kid" to FakeFirestore.Op.DELETE,
+                "users/kid/linkedParents/$UID" to FakeFirestore.Op.DELETE,
+                "users/kid/messages/auto-1" to FakeFirestore.Op.SET
+            ),
+            fake.writes.map { it.path to it.op }
+        )
+        assertTrue(fake.writes.all { it.batched })
+        assertEquals("removal", fake.data("users/kid/messages/auto-1")?.get("type"))
+        assertNull(syncService.lastError.value)
+    }
+
+    @Test
+    fun `when the rules refuse the removal message both sides are deleted without it`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/linkedChildren/kid")
+        fake.fail("users/kid/messages/*", FakeFirestore.permissionDenied(), on = FakeFirestore.On.SET)
+
+        syncService.unlinkChild("kid")
+
+        assertEquals(
+            listOf(
+                FakeFirestore.Write(FakeFirestore.Op.DELETE, "users/$UID/linkedChildren/kid", batched = true),
+                FakeFirestore.Write(FakeFirestore.Op.DELETE, "users/kid/linkedParents/$UID", batched = true)
+            ),
+            fake.writes
+        )
+        assertNull(syncService.lastError.value)
+    }
+
+    @Test
+    fun `a failed unlink leaves both sides and is reported`() = runTest {
+        val fake = useFakeFirestore()
+        fake.seed("users/$UID/linkedChildren/kid")
+        fake.seed("users/kid/linkedParents/$UID")
+        fake.fail("users/kid/linkedParents/$UID", on = FakeFirestore.On.DELETE)
+
+        syncService.unlinkChild("kid")
+
+        assertTrue(fake.writes.isEmpty())
+        assertEquals("sync.error.unlink_failed", syncService.lastError.value)
+    }
+
+    @Test
+    fun `a dependent removed on another device is cleaned up here from the server snapshot`() = runTest {
+        val fake = useFakeFirestore()
+        every { profileStore.getKnownDependentIds(any()) } returns emptySet()
+        fake.seed("users/$UID/dependents/$DEP")
+        callPrivate(syncService, "listenToDependents", UID)
+        fake.emit("users/$UID/dependents")
+        assertTrue(fake.activeListenerPaths.contains("marks/$UID/dependents/$DEP/quickMarks"))
+        (getPrivateField(syncService, "diaryManager") as DiarySyncManager).setDependentQuickMarks(DEP, listOf(mockk(relaxed = true)))
+
+        fake.remove("users/$UID/dependents/$DEP")
+        fake.emit("users/$UID/dependents", fromCache = true)
+        coVerify(exactly = 0) { dao.deleteAllForTarget(any()) }
+
+        fake.emit("users/$UID/dependents")
+
+        coVerify(exactly = 1) { dao.deleteAllForTarget(DEP) }
+        verify(exactly = 1) { profileStore.clearPerson(DEP) }
+        assertFalse(DEP in syncService.dependentQuickMarks.value)
+        assertTrue(fake.activeListenerPaths.none { it.startsWith("marks/$UID/dependents/$DEP/") })
+    }
+
+    @Test
+    fun `a dependent left flagged deleting is deleted once per session and cleaned up here`() = runTest {
+        val fake = useFakeFirestore()
+        every { profileStore.getKnownDependentIds(any()) } returns emptySet()
+        fake.seed("users/$UID/dependents/$DEP", mapOf("deleting" to true))
+        fake.seed("marks/$UID/dependents/$DEP/quickMarks/q1")
+        callPrivate(syncService, "listenToDependents", UID)
+
+        fake.emit("users/$UID/dependents")
+
+        assertNull(fake.data("users/$UID/dependents/$DEP"))
+        assertNull(fake.data("marks/$UID/dependents/$DEP/quickMarks/q1"))
+        coVerify(exactly = 1) { dao.deleteAllForTarget(DEP) }
+        assertNull(syncService.lastError.value)
+
+        fake.seed("users/$UID/dependents/$DEP", mapOf("deleting" to true))
+        fake.emit("users/$UID/dependents")
+        assertEquals(mapOf<String, Any?>("deleting" to true), fake.data("users/$UID/dependents/$DEP"))
+    }
+
+    @Test
+    fun `a failed local cleanup of a dependent removed elsewhere is reported and tried again`() = runTest {
+        val fake = useFakeFirestore()
+        val known = mutableMapOf<String, Set<String>>()
+        every { profileStore.getKnownDependentIds(any()) } answers { known[firstArg()] ?: emptySet() }
+        every { profileStore.setKnownDependentIds(any(), any()) } answers { known[firstArg()] = secondArg() }
+        coEvery { dao.deleteAllForTarget(DEP) } throws IllegalStateException("disk full") andThenJust Runs
+        fake.seed("users/$UID/dependents/$DEP")
+        callPrivate(syncService, "listenToDependents", UID)
+        fake.emit("users/$UID/dependents")
+        fake.remove("users/$UID/dependents/$DEP")
+
+        fake.emit("users/$UID/dependents")
+        assertEquals("sync.error.dependent_local_delete_failed", syncService.lastError.value)
+        assertEquals(setOf(DEP), known[UID])
+
+        fake.emit("users/$UID/dependents")
+        coVerify(exactly = 2) { dao.deleteAllForTarget(DEP) }
+        assertEquals(emptySet<String>(), known[UID])
+
+        fake.emit("users/$UID/dependents")
+        coVerify(exactly = 2) { dao.deleteAllForTarget(DEP) }
+    }
+
+    @Test
+    fun `a failed resumed deletion keeps the flag, reports nothing and is not tried again this session`() = runTest {
+        val fake = useFakeFirestore()
+        every { profileStore.getKnownDependentIds(any()) } returns emptySet()
+        fake.seed("users/$UID/dependents/$DEP", mapOf("deleting" to true))
+        fake.fail("marks/$UID/dependents/$DEP/quickMarks", on = FakeFirestore.On.READ)
+        callPrivate(syncService, "listenToDependents", UID)
+
+        fake.emit("users/$UID/dependents")
+        fake.emit("users/$UID/dependents")
+
+        assertEquals(mapOf<String, Any?>("deleting" to true), fake.data("users/$UID/dependents/$DEP"))
+        assertEquals(1, fake.writes.size)
+        assertNull(syncService.lastError.value)
+        coVerify(exactly = 0) { dao.deleteAllForTarget(any()) }
+    }
+
+    @Test
+    fun `nothing is written for a dependent that is being deleted`() = runTest {
+        val fake = useFakeFirestore()
+        every { profileStore.getKnownDependentIds(any()) } returns emptySet()
+        fake.seed("users/$UID/dependents/$DEP", mapOf("deleting" to true))
+        fake.hang("marks/$UID/dependents/$DEP/quickMarks", on = FakeFirestore.On.READ)
+        callPrivate(syncService, "listenToDependents", UID)
+        fake.emit("users/$UID/dependents")
+        val writesBefore = fake.writes.size
+
+        syncService.uploadQuickMark(DEP, mockk(relaxed = true))
+        syncService.deleteQuickMarkRemote(DEP, 1L)
+        syncService.uploadDiaryEntryFull(DEP, mockk(relaxed = true), emptyList(), emptyList(), emptyList())
+        syncService.deleteDiaryEntryRemote(DEP, 1L)
+        listOf<suspend () -> Unit>(
+            { syncService.uploadDiaryEntryFullAwait(DEP, mockk(relaxed = true), emptyList(), emptyList(), emptyList()) },
+            { syncService.deleteDiaryEntryRemoteAwait(DEP, 1L) },
+            { syncService.uploadMedicationTakenLogAwait(DEP, mockk(relaxed = true)) }
+        ).forEach { write ->
+            val thrown = runCatching { write() }.exceptionOrNull()
+            assertTrue(thrown.toString(), thrown is SyncService.DependentBeingDeletedException)
+        }
+        syncService.uploadMedicationEntry(DEP, mockk(relaxed = true))
+        syncService.deleteMedicationEntryRemote(DEP, 1L)
+        syncService.uploadMedicationTakenLog(DEP, mockk(relaxed = true))
+        syncService.deleteMedicationTakenLogRemote(DEP, 1L)
+        syncService.uploadDependentSymptomMark(UID, DEP, SymptomMark(id = 1L, date = "2026-09-01"))
+        syncService.deleteDependentSymptomMark(UID, DEP, 1L)
+        syncService.updateDependent(UID, DEP, "Mari", "👤")
+
+        assertEquals(writesBefore, fake.writes.size)
+        assertEquals(listOf(FakeFirestore.Write(FakeFirestore.Op.UPDATE, "users/$UID/dependents/$DEP", mapOf("deleting" to true))), fake.writes)
+    }
+
+    @Test
+    fun `the messages and own request listeners stopped by an error are registered again by the linked-parents snapshot`() = runTest {
+        val fake = useFakeFirestore()
+        callPrivate(syncService, "listenToMessages", UID)
+        callPrivate(syncService, "listenToOwnRoleChangeRequest", UID)
+        callPrivate(syncService, "listenToLinkedParents", UID)
+
+        fake.emitError("users/$UID/messages")
+        fake.emitError("roleChangeRequests/$UID")
+        assertFalse("users/$UID/messages" in fake.activeListenerPaths)
+        assertFalse("roleChangeRequests/$UID" in fake.activeListenerPaths)
+
+        fake.emit("users/$UID/linkedParents")
+
+        assertEquals(1, fake.activeListenerPaths.count { it == "users/$UID/messages" })
+        assertEquals(1, fake.activeListenerPaths.count { it == "roleChangeRequests/$UID" })
+        fake.emit("users/$UID/linkedParents")
+        assertEquals(1, fake.activeListenerPaths.count { it == "users/$UID/messages" })
+        assertEquals(1, fake.activeListenerPaths.count { it == "roleChangeRequests/$UID" })
+    }
+
+    @Test
+    fun `a consumed pairing code ends its listener`() = runTest {
+        val fake = useFakeFirestore()
+        var deleted = 0
+        syncService.listenToPairingCodeDeletion("CODE1") { deleted++ }
+
+        fake.emit("pairingCodes/CODE1")
+
+        assertEquals(1, deleted)
+        assertEquals(listOf("pairingCodes/CODE1"), fake.removedListenerPaths)
+    }
+
+    @Test
     fun `session clear empties every dependent flow`() {
         seedDependentState()
 
@@ -414,6 +616,10 @@ class SyncServiceDeletionTest {
         return field.get(target)!!
     }
 
+    private fun callPrivate(target: Any, methodName: String, arg: String) {
+        target.javaClass.getDeclaredMethod(methodName, String::class.java).apply { isAccessible = true }.invoke(target, arg)
+    }
+
     private fun callPrivateNoArg(target: Any, methodName: String) {
         target.javaClass.getDeclaredMethod(methodName).apply { isAccessible = true }.invoke(target)
     }
@@ -455,6 +661,7 @@ class SyncServiceDeletionTest {
                 every { d.path } returns path
                 every { d.id } returns path.substringAfterLast('/')
                 every { d.collection(any()) } answers { coll("$path/${firstArg<String>()}") }
+                every { d.update(any<String>(), any(), *anyVararg()) } returns Tasks.forResult(null)
                 every { d.get(any<Source>()) } answers {
                     val owner = existing[path]
                     Tasks.forResult(mockk<DocumentSnapshot> {
@@ -485,7 +692,14 @@ class SyncServiceDeletionTest {
                 commits++
                 if (hangCommit) TaskCompletionSource<Void>().task
                 else if (failCommit || commits == failCommitAt) Tasks.forException(RuntimeException("offline"))
-                else { batchSizes += pending.size; deleted += pending; Tasks.forResult(null) }
+                else {
+                    batchSizes += pending.size; deleted += pending
+                    pending.forEach { p ->
+                        val parent = p.substringBeforeLast('/')
+                        contents[parent]?.let { ids -> contents[parent] = ids - p.substringAfterLast('/') }
+                    }
+                    Tasks.forResult(null)
+                }
             }
             return batch
         }

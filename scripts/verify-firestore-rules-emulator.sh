@@ -369,4 +369,55 @@ expect_status 403 PATCH 'users/kid7/profile/data' "{\"fields\":{\"nickname\":$(s
 expect_status 403 PATCH 'users/kid7/profile/data?updateMask.fieldPaths=isInactive' "{\"fields\":{\"isInactive\":$(str true)}}" p7
 expect_status 200 GET 'users/kid7/profile/data' '' p7
 
+seed 'users/kid5/profile/data' "{\"fields\":{\"nickname\":$(str Kid5)}}"
+seed 'users/kid5/linkedParents/q1' "{\"fields\":{\"nickname\":$(str Q1)}}"
+seed 'users/kid5/linkedParents/q2' "{\"fields\":{\"nickname\":$(str Q2)}}"
+seed 'users/q1/linkedChildren/kid5' "{\"fields\":{\"nickname\":$(str Kid5)}}"
+expect_status 403 GET 'users/q1/linkedChildren/kid5' '' q2
+seed 'accountDeletionRequests/kid5' "{\"fields\":{\"nickname\":$(str Kid5)}}"
+expect_status 404 GET 'users/q2/linkedChildren/kid5' '' q1
+expect_status 200 GET 'users/q1/linkedChildren/kid5' '' q2
+expect_status 403 GET 'users/q1/linkedChildren/kid5' '' attacker
+expect_status 403 GET 'users/q1/linkedChildren' '' q2
+expect_commit 200 q1 "{\"writes\":[
+{\"update\":{\"name\":$(doc_name users/kid5/profile/data),\"fields\":{\"isInactive\":{\"booleanValue\":true},\"pendingDeletion\":{\"booleanValue\":true}}},\"updateMask\":{\"fieldPaths\":[\"isInactive\",\"pendingDeletion\"]},\"currentDocument\":{\"exists\":true}},
+$(inactive_update users/q1/linkedChildren/kid5),
+{\"delete\":$(doc_name accountDeletionRequests/kid5)},
+{\"update\":{\"name\":$(doc_name users/kid5/messages/approved5),\"fields\":{\"type\":$(str delete_approved)}}},
+{\"delete\":$(doc_name users/q1/messages/delete_request_kid5)},
+{\"delete\":$(doc_name users/q2/messages/delete_request_kid5)}]}"
+
+seed 'users/kid6/profile/data' "{\"fields\":{\"nickname\":$(str Kid6),\"role\":$(str child)}}"
+seed 'users/kid6/linkedParents/r1' "{\"fields\":{\"nickname\":$(str R1)}}"
+seed 'users/kid6/linkedParents/r2' "{\"fields\":{\"nickname\":$(str R2)}}"
+seed 'users/r1/linkedChildren/kid6' "{\"fields\":{\"nickname\":$(str Kid6)}}"
+seed 'roleChangeRequests/kid6' "{\"fields\":{\"nickname\":$(str Kid6)}}"
+expect_commit 200 r1 "{\"writes\":[
+{\"update\":{\"name\":$(doc_name users/kid6/profile/data),\"fields\":{\"role\":$(str parent)}},\"updateMask\":{\"fieldPaths\":[\"role\"]},\"currentDocument\":{\"exists\":true}},
+{\"delete\":$(doc_name roleChangeRequests/kid6)},
+{\"delete\":$(doc_name users/r1/linkedChildren/kid6)},
+{\"delete\":$(doc_name users/kid6/linkedParents/r1)},
+{\"delete\":$(doc_name users/kid6/linkedParents/r2)},
+{\"delete\":$(doc_name users/r2/linkedChildren/kid6)},
+{\"delete\":$(doc_name users/r2/messages/role_request_kid6)},
+{\"delete\":$(doc_name users/r1/messages/role_request_kid6)}]}"
+
+seed 'users/kid8/profile/data' "{\"fields\":{\"nickname\":$(str Kid8)}}"
+seed 'users/kid8/linkedParents/p8' "{\"fields\":{\"nickname\":$(str P8)}}"
+seed 'users/p8/linkedChildren/kid8' "{\"fields\":{\"nickname\":$(str Kid8)}}"
+unlink_batch="{\"writes\":[
+{\"delete\":$(doc_name users/p8/linkedChildren/kid8)},
+{\"delete\":$(doc_name users/kid8/linkedParents/p8)},
+{\"update\":{\"name\":$(doc_name users/kid8/messages/removal8),\"fields\":{\"type\":$(str removal)}}}]}"
+expect_commit 200 p8 "$unlink_batch"
+expect_status 404 GET 'users/kid8/linkedParents/p8' '' kid8
+seed 'users/p8/linkedChildren/kid8' "{\"fields\":{\"nickname\":$(str Kid8)}}"
+expect_commit 403 p8 "$unlink_batch"
+expect_commit 200 p8 "{\"writes\":[
+{\"delete\":$(doc_name users/p8/linkedChildren/kid8)},
+{\"delete\":$(doc_name users/kid8/linkedParents/p8)}]}"
+seed 'accountDeletionRequests/kid8' "{\"fields\":{\"nickname\":$(str Kid8)}}"
+expect_status 403 GET 'users/p8/linkedChildren/kid8' '' p8x
+expect_status 403 GET 'users/q1/linkedChildren/kid8' '' p8
+
 echo "Firestore emulator rule checks passed."

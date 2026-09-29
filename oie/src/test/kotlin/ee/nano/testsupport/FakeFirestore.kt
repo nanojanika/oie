@@ -202,12 +202,14 @@ class FakeFirestore {
         return snap
     }
 
-    private fun querySnapshot(path: String): QuerySnapshot {
+    private fun querySnapshot(path: String, fromCache: Boolean = false): QuerySnapshot {
         val docs = store.keys
             .filter { it.startsWith("$path/") && '/' !in it.removePrefix("$path/") }
             .sorted()
             .map { documentSnapshot(it) }
+        val meta = mockk<SnapshotMetadata> { every { isFromCache } returns fromCache }
         return mockk {
+            every { metadata } returns meta
             every { documents } returns docs
             every { isEmpty } returns docs.isEmpty()
             every { size() } returns docs.size
@@ -229,7 +231,7 @@ class FakeFirestore {
             if (l.isDocument) {
                 (l.listener as EventListener<DocumentSnapshot>).onEvent(if (error == null) documentSnapshot(path, fromCache) else null, error)
             } else {
-                (l.listener as EventListener<QuerySnapshot>).onEvent(if (error == null) querySnapshot(path) else null, error)
+                (l.listener as EventListener<QuerySnapshot>).onEvent(if (error == null) querySnapshot(path, fromCache) else null, error)
             }
         }
     }

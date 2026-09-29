@@ -338,7 +338,11 @@ class RelationSyncManager(
                 }
                 val parentUids = db.collection("users").document(childUid)
                     .collection("linkedParents").get().await().documents.map { it.id }
-                val coParents = parentUids.filter { it != parentUid }
+                val linkedParentUids = parentUids.filter { pUid ->
+                    db.collection("users").document(pUid).collection("linkedChildren").document(childUid)
+                        .get(Source.SERVER).await().exists()
+                }
+                val coParents = linkedParentUids.filter { it != parentUid }
                 coParents.forEach { pUid ->
                     try { accountMessageRef(db, pUid, CHILD_DELETION_APPROVED, childUid).delete().await() }
                     catch (e: Exception) { AppLog.w(TAG, "Clearing an old approval message failed", e) }
@@ -350,7 +354,7 @@ class RelationSyncManager(
                     "isInactive" to true,
                     "pendingDeletion" to true
                 ))
-                parentUids.forEach { pUid ->
+                linkedParentUids.forEach { pUid ->
                     val linkRef = db.collection("users").document(pUid)
                         .collection("linkedChildren").document(childUid)
                     batch.update(linkRef, "isInactive", true)

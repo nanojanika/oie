@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -46,12 +47,14 @@ internal class FirestoreListenerManager {
 
         synchronized(lock) {
             if (ownRemoteListeners.containsKey(key) || childListeners.containsKey(key) || dependentListeners.containsKey(key)) return
+            forgetSettled { it == key }
 
             val thisReg = arrayOfNulls<ListenerRegistration>(1)
             val reg = root.collection(collection).addSnapshotListener { snap, err ->
                 if (err != null) {
-                    onError(err)
                     markSettledIfCurrent(key, thisReg[0])
+                    dropIfCurrent(collectionMapFor(target), key, thisReg[0])
+                    onError(err)
                     return@addSnapshotListener
                 }
                 val items = snap?.documents?.mapNotNull { doc -> mapOrSkip(key, doc, mapper) } ?: emptyList()
@@ -61,12 +64,14 @@ internal class FirestoreListenerManager {
             }
             thisReg[0] = reg
 
-            when (target) {
-                SyncTarget.Self -> ownRemoteListeners[key] = reg
-                is SyncTarget.Child -> childListeners[key] = reg
-                is SyncTarget.Dependent -> dependentListeners[key] = reg
-            }
+            collectionMapFor(target)[key] = reg
         }
+    }
+
+    private fun collectionMapFor(target: SyncTarget): MutableMap<String, ListenerRegistration> = when (target) {
+        SyncTarget.Self -> ownRemoteListeners
+        is SyncTarget.Child -> childListeners
+        is SyncTarget.Dependent -> dependentListeners
     }
 
     fun listenToAccountDeletionRequest(
@@ -74,9 +79,8 @@ internal class FirestoreListenerManager {
         childUid: String,
         listener: (DocumentSnapshot?, FirebaseFirestoreException?) -> Unit
     ) {
-        listenToDocumentOnce(accountDeletionListeners, childUid) {
-            db.collection("accountDeletionRequests").document(childUid).addSnapshotListener(listener)
-        }
+        listenToDocumentOnce(accountDeletionListeners, childUid,
+            db.collection("accountDeletionRequests").document(childUid), listener)
     }
 
     fun removeAccountDeletionListener(childUid: String) {
@@ -88,9 +92,8 @@ internal class FirestoreListenerManager {
         childUid: String,
         listener: (DocumentSnapshot?, FirebaseFirestoreException?) -> Unit
     ) {
-        listenToDocumentOnce(roleChangeRequestListeners, childUid) {
-            db.collection("roleChangeRequests").document(childUid).addSnapshotListener(listener)
-        }
+        listenToDocumentOnce(roleChangeRequestListeners, childUid,
+            db.collection("roleChangeRequests").document(childUid), listener)
     }
 
     fun removeRoleChangeRequestListener(childUid: String) {
@@ -102,9 +105,8 @@ internal class FirestoreListenerManager {
         ownUid: String,
         listener: (DocumentSnapshot?, FirebaseFirestoreException?) -> Unit
     ) {
-        listenToDocumentOnce(ownRoleChangeRequestListeners, ownUid) {
-            db.collection("roleChangeRequests").document(ownUid).addSnapshotListener(listener)
-        }
+        listenToDocumentOnce(ownRoleChangeRequestListeners, ownUid,
+            db.collection("roleChangeRequests").document(ownUid), listener)
     }
 
     fun removeOwnRoleChangeRequestListener(ownUid: String) {
@@ -114,11 +116,26 @@ internal class FirestoreListenerManager {
     private fun listenToDocumentOnce(
         listeners: MutableMap<String, ListenerRegistration>,
         key: String,
-        register: () -> ListenerRegistration
+        ref: DocumentReference,
+        listener: (DocumentSnapshot?, FirebaseFirestoreException?) -> Unit
     ) {
         synchronized(lock) {
             if (listeners.containsKey(key)) return
-            listeners[key] = register()
+            val thisReg = arrayOfNulls<ListenerRegistration>(1)
+            val reg = ref.addSnapshotListener { doc, err ->
+                if (err != null) dropIfCurrent(listeners, key, thisReg[0])
+                listener(doc, err)
+            }
+            thisReg[0] = reg
+            listeners[key] = reg
+        }
+    }
+
+    private fun dropIfCurrent(listeners: MutableMap<String, ListenerRegistration>, key: String, reg: ListenerRegistration?) {
+        synchronized(lock) {
+            if (reg == null || listeners[key] !== reg) return
+            listeners.remove(key)
+            reg.remove()
         }
     }
 
@@ -143,14 +160,36 @@ internal class FirestoreListenerManager {
         }
 
     fun setPairingCodeListener(reg: ListenerRegistration?) {
-        pairingCodeListener?.remove()
-        pairingCodeListener = reg
+        synchronized(lock) {
+            pairingCodeListener?.remove()
+            pairingCodeListener = reg
+        }
+    }
+
+    fun clearPairingCodeListenerIf(reg: ListenerRegistration?) {
+        synchronized(lock) {
+            if (reg == null || pairingCodeListener !== reg) return
+            reg.remove()
+            pairingCodeListener = null
+        }
     }
 
     fun setMessagesListener(reg: ListenerRegistration?) {
-        messagesListener?.remove()
-        messagesListener = reg
+        synchronized(lock) {
+            messagesListener?.remove()
+            messagesListener = reg
+        }
     }
+
+    fun clearMessagesListenerIf(reg: ListenerRegistration?) {
+        synchronized(lock) {
+            if (reg == null || messagesListener !== reg) return
+            reg.remove()
+            messagesListener = null
+        }
+    }
+
+    fun hasMessagesListener(): Boolean = synchronized(lock) { messagesListener != null }
 
     fun removeChildListeners(childUid: String) {
         val prefix = "child:$childUid:"
@@ -179,9 +218,11 @@ internal class FirestoreListenerManager {
     }
 
     fun resetAll() {
-        pairingCodeListener?.remove()
-        pairingCodeListener = null
         synchronized(lock) {
+            pairingCodeListener?.remove()
+            pairingCodeListener = null
+            messagesListener?.remove()
+            messagesListener = null
             childListeners.values.forEach { it.remove() }; childListeners.clear()
             dependentListeners.values.forEach { it.remove() }; dependentListeners.clear()
             ownRemoteListeners.values.forEach { it.remove() }; ownRemoteListeners.clear()
@@ -190,8 +231,6 @@ internal class FirestoreListenerManager {
             ownRoleChangeRequestListeners.values.forEach { it.remove() }; ownRoleChangeRequestListeners.clear()
             _settledKeys.value = emptySet()
         }
-        messagesListener?.remove()
-        messagesListener = null
     }
 
     private companion object {

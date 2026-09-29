@@ -172,6 +172,15 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
 
     private fun shownMessageIdsKey(uid: String) = "${KEY_SHOWN_MESSAGE_IDS}_$uid"
 
+    fun getKnownDependentIds(parentUid: String): Set<String> =
+        prefs.getStringSet(knownDependentIdsKey(parentUid), emptySet())?.toSet() ?: emptySet()
+
+    fun setKnownDependentIds(parentUid: String, ids: Set<String>) {
+        prefs.edit().putStringSet(knownDependentIdsKey(parentUid), ids.toSet()).apply()
+    }
+
+    private fun knownDependentIdsKey(parentUid: String) = "known_dependent_ids_$parentUid"
+
     private fun restoreFromBackup() = write {
         prefs.edit().also { ed ->
             ed.putString(KEY_NICKNAME,    prefs.getString(KEY_BACKUP_NICKNAME, "") ?: "")

@@ -574,6 +574,40 @@ class RelationSyncManagerTest {
     }
 
     @Test
+    fun `an account deletion approval skips a half-unlinked parent the child still lists`() = runManagerTest {
+        seedChildWithParents()
+        fake.seed("accountDeletionRequests/$KID", mapOf("nickname" to "Mari"))
+        fake.seed("users/$PARENT/linkedChildren/$KID")
+
+        manager.approveAccountDeletion(db, PARENT, KID, "Mari")
+        advanceUntilIdle()
+
+        assertNull(fake.data("accountDeletionRequests/$KID"))
+        assertEquals(mapOf<String, Any?>("isInactive" to true), fake.data("users/$PARENT/linkedChildren/$KID"))
+        assertNull(fake.data("users/$OTHER_PARENT/linkedChildren/$KID"))
+        assertEquals(
+            listOf(Write(Op.DELETE, "users/$OTHER_PARENT/messages/delete_request_$KID", batched = true)),
+            fake.writes.filter { it.path.startsWith("users/$OTHER_PARENT/") }
+        )
+    }
+
+    @Test
+    fun `a role change approval goes through for a half-unlinked parent the child still lists`() = runManagerTest {
+        fake.seed("users/$KID/profile/data", mapOf("role" to UserProfile.ROLE_CHILD))
+        fake.seed("roleChangeRequests/$KID", mapOf("nickname" to "Mari"))
+        fake.seed("users/$KID/linkedParents/$PARENT")
+        fake.seed("users/$KID/linkedParents/$OTHER_PARENT")
+        fake.seed("users/$PARENT/linkedChildren/$KID")
+
+        manager.approveRoleChange(db, PARENT, KID)
+        advanceUntilIdle()
+
+        assertEquals("parent", fake.data("users/$KID/profile/data")?.get("role"))
+        assertNull(fake.data("users/$KID/linkedParents/$OTHER_PARENT"))
+        assertNull(fake.data("roleChangeRequests/$KID"))
+    }
+
+    @Test
     fun `an account deletion that is already decided is neither approved nor denied again`() = runManagerTest {
         seedChildWithParents()
         fake.seed("users/$KID/profile/data", mapOf("isInactive" to true, "pendingDeletion" to true))

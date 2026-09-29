@@ -86,6 +86,9 @@ class SyncService(
 
     private val listenerManager = FirestoreListenerManager()
 
+    private val resumedDependentDeletions = mutableSetOf<String>()
+    private val dependentCleanupsRunning = mutableSetOf<String>()
+
     private val reminderSyncManager = ReminderSyncManager(context, this, dao, scope)
 
     init {
@@ -138,6 +141,7 @@ class SyncService(
     private suspend fun onSignedIn(uid: String) {
         resetListeners()
         clearRemoteDataFlows()
+        synchronized(resumedDependentDeletions) { resumedDependentDeletions.clear() }
         authManager.setCurrentUid(uid)
         profileStore.setFirebaseUid(uid)
         listenToLinkedChildren(uid)
@@ -166,12 +170,22 @@ class SyncService(
         listenerManager.removeOwnRemoteDataListeners()
     }
 
+    internal class DependentBeingDeletedException : IllegalStateException("The dependent is being deleted")
+
+    private fun skipDeletingDependent(uid: String): Boolean {
+        if (uid !in profileManager.deletingDependentIds.value) return false
+        AppLog.i(TAG) { "Write skipped: the dependent is being deleted" }
+        return true
+    }
+
     fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean = false) {
+        if (skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         diaryManager.uploadQuickMark(dbOrThrow(), current, uid, mark, isDep, isCorrection)
     }
     fun deleteQuickMarkRemote(uid: String, markId: Long) {
+        if (skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         diaryManager.deleteQuickMarkRemote(dbOrThrow(), current, uid, markId, isDep)
@@ -181,10 +195,12 @@ class SyncService(
     suspend fun fetchSymptomMarks(uid: String): List<SymptomMark> = diaryManager.fetchSymptomMarks(dbOrThrow(), uid)
 
     suspend fun uploadDiaryEntryFullAwait(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) {
+        if (skipDeletingDependent(uid)) throw DependentBeingDeletedException()
         val current = currentUid.value ?: error("No user")
         diaryManager.uploadDiaryEntryFullAwait(dbOrThrow(), current, uid, entry, s, a, sr, dependents.value.any { it.id == uid })
     }
     suspend fun deleteDiaryEntryRemoteAwait(uid: String, entryId: Long) {
+        if (skipDeletingDependent(uid)) throw DependentBeingDeletedException()
         val current = currentUid.value ?: error("No user")
         diaryManager.deleteDiaryEntryRemoteAwait(dbOrThrow(), current, uid, entryId, dependents.value.any { it.id == uid })
     }
@@ -193,16 +209,19 @@ class SyncService(
     fun uploadMedicationRecord(uid: String, record: MedicationRecord) = medicationManager.uploadMedicationRecord(dbOrThrow(), uid, record)
     fun deleteMedicationRecordRemote(uid: String, recordId: Long) = medicationManager.deleteMedicationRecordRemote(dbOrThrow(), uid, recordId)
     fun uploadMedicationEntry(uid: String, entry: MedicationEntry, record: MedicationRecord? = null) {
+        if (skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         medicationManager.uploadMedicationEntry(dbOrThrow(), current, uid, entry, record, isDep)
     }
     fun deleteMedicationEntryRemote(uid: String, entryId: Long) {
+        if (skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         medicationManager.deleteMedicationEntryRemote(dbOrThrow(), current, uid, entryId, isDep)
     }
     fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog) {
+        if (skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         scope.launch {
             try {
@@ -214,10 +233,12 @@ class SyncService(
         }
     }
     suspend fun uploadMedicationTakenLogAwait(uid: String, log: MedicationTakenLog) {
+        if (skipDeletingDependent(uid)) throw DependentBeingDeletedException()
         val current = currentUid.value ?: error("No user")
         medicationManager.uploadMedicationTakenLogAwait(dbOrThrow(), current, uid, log) { u, c -> resolveDependentTarget(u, c) }
     }
     fun deleteMedicationTakenLogRemote(uid: String, logId: Long) {
+        if (skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         medicationManager.deleteMedicationTakenLogRemote(dbOrThrow(), current, uid, logId, isDep)
@@ -226,12 +247,14 @@ class SyncService(
         uploadDiaryEntryFull(uid, entry, emptyList(), emptyList(), emptyList())
 
     fun uploadDiaryEntryFull(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) {
+        if (skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         diaryManager.uploadDiaryEntryFull(dbOrThrow(), current, uid, entry, s, a, sr, isDep)
     }
 
     fun deleteDiaryEntryRemote(uid: String, entryId: Long) {
+        if (skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         diaryManager.deleteDiaryEntryRemote(dbOrThrow(), current, uid, entryId, isDep)
@@ -244,8 +267,17 @@ class SyncService(
 
     suspend fun generatePairingCode(): String? = relationManager.generatePairingCode(dbOrThrow(), currentUid.value ?: "", { authManager.setLastError(it) })
     fun listenToPairingCodeDeletion(code: String, onDeleted: () -> Unit) {
+        val thisReg = arrayOfNulls<ListenerRegistration>(1)
         val reg = dbOrThrow().collection("pairingCodes").document(code)
-            .addSnapshotListener { snap, _ -> if (snap != null && !snap.exists()) { onDeleted(); listenerManager.setPairingCodeListener(null) } }
+            .addSnapshotListener { snap, err ->
+                if (err != null) {
+                    AppLog.w(TAG, "pairingCode listener failed", err)
+                    listenerManager.clearPairingCodeListenerIf(thisReg[0])
+                    return@addSnapshotListener
+                }
+                if (snap != null && !snap.exists()) { onDeleted(); listenerManager.clearPairingCodeListenerIf(thisReg[0]) }
+            }
+        thisReg[0] = reg
         listenerManager.setPairingCodeListener(reg)
     }
     suspend fun previewChildByCode(code: String) = relationManager.previewChildByCode(dbOrThrow(), currentUid.value ?: "", code, linkedChildren.value, { authManager.setLastError(it) })
@@ -277,14 +309,29 @@ class SyncService(
     fun unlinkChild(childUid: String) {
         val db = dbOrThrow()
         val parentUid = currentUid.value ?: return
+        val ownLink = db.collection("users").document(parentUid).collection("linkedChildren").document(childUid)
         scope.launch {
-            try { db.collection("users").document(parentUid).collection("linkedChildren").document(childUid).delete().await() } catch (_: Exception) {}
             try {
                 val batch = db.batch()
+                batch.delete(ownLink)
                 batch.delete(db.collection("users").document(childUid).collection("linkedParents").document(parentUid))
                 batch.set(db.collection("users").document(childUid).collection("messages").document(), mapOf("type" to "removal", "timestamp" to FieldValue.serverTimestamp()))
-                batch.commit().await()
-            } catch (_: Exception) {}
+                try {
+                    batch.commit().await()
+                } catch (e: Exception) {
+                    if (!e.isPermissionDenied()) throw e
+                    AppLog.i(TAG) { "The child already removed the link; unlinking without the message" }
+                    db.batch().apply {
+                        delete(ownLink)
+                        delete(db.collection("users").document(childUid).collection("linkedParents").document(parentUid))
+                    }.commit().await()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "unlinkChild failed", e)
+                authManager.setLastError("sync.error.unlink_failed")
+            }
         }
         listenerManager.removeChildListeners(childUid)
         profileManager.removeLinkedChild(childUid)
@@ -364,20 +411,49 @@ class SyncService(
     fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String) = profileManager.updateDependent(dbOrThrow(), parentUid, depId, nickname, avatar, { authManager.setLastError(it) })
     suspend fun deleteDependent(parentUid: String, depId: String): Boolean =
         profileManager.deleteDependent(dbOrThrow(), parentUid, depId, { authManager.setLastError(it) }) {
-            listenerManager.removeDependentListeners(depId)
-            try {
-                cancelDependentReminders(depId)
-                dao.deleteAllForTarget(depId)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                AppLog.w(TAG, "deleteDependent local cleanup failed", e)
-                authManager.setLastError("sync.error.dependent_local_delete_failed")
-            }
-            diaryManager.onDependentRemoved(depId)
-            medicationManager.onDependentRemoved(depId)
-            profileStore.clearPerson(depId)
+            if (!cleanUpDependentLocally(it)) profileManager.rememberRemovedDependent(parentUid, it)
         }
+
+    private suspend fun cleanUpDependentLocally(depId: String): Boolean {
+        listenerManager.removeDependentListeners(depId)
+        var cleaned = true
+        try {
+            cancelDependentReminders(depId)
+            dao.deleteAllForTarget(depId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Dependent local cleanup failed", e)
+            authManager.setLastError("sync.error.dependent_local_delete_failed")
+            cleaned = false
+        }
+        diaryManager.onDependentRemoved(depId)
+        medicationManager.onDependentRemoved(depId)
+        profileStore.clearPerson(depId)
+        return cleaned
+    }
+
+    private fun onDependentRemovedRemotely(parentUid: String, depId: String) {
+        if (!synchronized(dependentCleanupsRunning) { dependentCleanupsRunning.add(depId) }) return
+        scope.launch {
+            try {
+                if (cleanUpDependentLocally(depId)) profileManager.forgetKnownDependent(parentUid, depId)
+            } finally {
+                synchronized(dependentCleanupsRunning) { dependentCleanupsRunning.remove(depId) }
+            }
+        }
+    }
+
+    private fun resumeDependentDeletion(parentUid: String, depId: String) {
+        if (profileManager.isDeletingHere(depId)) return
+        if (!synchronized(resumedDependentDeletions) { resumedDependentDeletions.add(depId) }) return
+        val db = dbOrThrow()
+        scope.launch {
+            profileManager.resumeDependentDeletion(db, parentUid, depId) {
+                if (!cleanUpDependentLocally(it)) profileManager.rememberRemovedDependent(parentUid, it)
+            }
+        }
+    }
 
     fun rescheduleSyncedReminders() = reminderSyncManager.resyncAll()
 
@@ -386,15 +462,22 @@ class SyncService(
             dependentMedicationEntries.value[depId].orEmpty().flatMap { listOfNotNull(it.id, it.remoteId) }
         ids.toSet().forEach { MedicationReminderScheduler.cancelReminder(context, it, depId) }
     }
-    fun uploadDependentSymptomMark(pUid: String, dId: String, mark: SymptomMark) = diaryManager.uploadDependentSymptomMark(dbOrThrow(), pUid, dId, mark)
-    fun deleteDependentSymptomMark(pUid: String, dId: String, mId: Long) = diaryManager.deleteDependentSymptomMark(dbOrThrow(), pUid, dId, mId)
+    fun uploadDependentSymptomMark(pUid: String, dId: String, mark: SymptomMark) {
+        if (skipDeletingDependent(dId)) return
+        diaryManager.uploadDependentSymptomMark(dbOrThrow(), pUid, dId, mark)
+    }
+    fun deleteDependentSymptomMark(pUid: String, dId: String, mId: Long) {
+        if (skipDeletingDependent(dId)) return
+        diaryManager.deleteDependentSymptomMark(dbOrThrow(), pUid, dId, mId)
+    }
     fun uploadCurrentProfile() { currentUid.value?.let { scope.launch { profileManager.uploadProfile(dbOrThrow(), it) } } }
     fun getOwnerNickname(): String? = profileStore.get().nickname
 
     private fun listenToLinkedChildren(parentUid: String) = profileManager.listenToLinkedChildren(dbOrThrow(), parentUid,
         onChildAdded = { listenToChildMarks(it) },
         onChildRequestsListen = { listenToAccountDeletionRequest(it); listenToRoleChangeRequest(it) },
-        onChildRequestsListenerRemove = { removeChildRequestListeners(it) }
+        onChildRequestsListenerRemove = { removeChildRequestListeners(it) },
+        onSnapshot = { reattachOwnListeners(parentUid) }
     )
 
     private fun removeChildRequestListeners(childUid: String) {
@@ -404,15 +487,27 @@ class SyncService(
         relationManager.setAccountDeletionRequests(accountDeletionRequests.value.filter { it.uid != childUid })
     }
 
-    private fun listenToDependents(parentUid: String) = profileManager.listenToDependents(dbOrThrow(), parentUid) { p, d -> listenToDependentMarks(p, d) }
+    private fun listenToDependents(parentUid: String) = profileManager.listenToDependents(dbOrThrow(), parentUid,
+        onDependentRemoved = { depId -> onDependentRemovedRemotely(parentUid, depId) },
+        onDependentDeleting = { depId ->
+            listenerManager.removeDependentListeners(depId)
+            resumeDependentDeletion(parentUid, depId)
+        }
+    ) { p, d -> listenToDependentMarks(p, d) }
 
     private fun listenToLinkedParents(ownUid: String) = profileManager.listenToLinkedParents(dbOrThrow(), ownUid,
-        onHasParents = { listenToOwnRemoteData(it) },
+        onHasParents = { reattachOwnListeners(ownUid); listenToOwnRemoteData(it) },
         onNoParents = {
+            reattachOwnListeners(ownUid)
             removeOwnRemoteDataListeners(); clearOwnRemoteDataFlows()
             relationManager.withdrawOrphanedRoleChangeRequest(dbOrThrow(), ownUid)
         }
     )
+
+    private fun reattachOwnListeners(ownUid: String) {
+        if (!listenerManager.hasMessagesListener()) listenToMessages(ownUid)
+        listenToOwnRoleChangeRequest(ownUid)
+    }
 
     private fun listenToChildMarks(childUid: String) {
         val target = SyncTarget.Child(childUid)
@@ -461,7 +556,6 @@ class SyncService(
         listenerManager.listenToRoleChangeRequest(dbOrThrow(), childUid) { doc, err ->
             if (err != null) {
                 AppLog.w(TAG, "roleChangeRequests listener failed", err) { childUid }
-                listenerManager.removeRoleChangeRequestListener(childUid)
                 return@listenToRoleChangeRequest
             }
             if (doc == null) return@listenToRoleChangeRequest
@@ -472,7 +566,8 @@ class SyncService(
 
     private fun listenToAccountDeletionRequest(childUid: String) {
         listenerManager.listenToAccountDeletionRequest(dbOrThrow(), childUid) { doc, err ->
-            if (err != null || doc == null) return@listenToAccountDeletionRequest
+            if (err != null) { AppLog.w(TAG, "accountDeletionRequests listener failed", err) { childUid }; return@listenToAccountDeletionRequest }
+            if (doc == null) return@listenToAccountDeletionRequest
             val current = accountDeletionRequests.value.toMutableList()
             val idx = current.indexOfFirst { it.uid == childUid }
             if (doc.exists()) {
@@ -487,7 +582,6 @@ class SyncService(
         listenerManager.listenToOwnRoleChangeRequest(dbOrThrow(), uid) { doc, err ->
             if (err != null) {
                 AppLog.w(TAG, "own roleChangeRequests listener failed", err) { uid }
-                listenerManager.removeOwnRoleChangeRequestListener(uid)
                 return@listenToOwnRoleChangeRequest
             }
             if (doc == null) return@listenToOwnRoleChangeRequest
@@ -498,8 +592,14 @@ class SyncService(
     }
 
     private fun listenToMessages(uid: String) {
+        val thisReg = arrayOfNulls<ListenerRegistration>(1)
         val reg = dbOrThrow().collection("users").document(uid).collection("messages").addSnapshotListener { snap, err ->
-            if (err != null || snap == null) return@addSnapshotListener
+            if (err != null) {
+                AppLog.w(TAG, "messages listener failed", err)
+                listenerManager.clearMessagesListenerIf(thisReg[0])
+                return@addSnapshotListener
+            }
+            if (snap == null) return@addSnapshotListener
             val messages = snap.documents.map { doc ->
                 SystemMessage(
                     doc.id,
@@ -519,6 +619,7 @@ class SyncService(
             expiredNotificationMessageIds(messages, System.currentTimeMillis()).forEach { deleteMessage(it) }
             relationManager.setSystemMessages(messages)
         }
+        thisReg[0] = reg
         listenerManager.setMessagesListener(reg)
     }
 

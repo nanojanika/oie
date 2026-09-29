@@ -499,4 +499,179 @@ class FirestoreListenerManagerTest {
         manager.resetAll()
         assertTrue(manager.settledKeys.value.isEmpty())
     }
+
+    @Test
+    fun `a collection listen error drops the registration, stays settled, and the next listen registers again unsettled`() {
+        val fake = FakeFirestore()
+        val errors = mutableListOf<Throwable>()
+        repeat(2) {
+            manager.listenToCollection(fake.db, "u1", SyncTarget.Child("kid"), "quickMarks", { it.id }, { errors += it }, {}, {})
+        }
+
+        fake.emitError("marks/kid/quickMarks", FakeFirestore.permissionDenied())
+
+        assertEquals(1, errors.size)
+        assertTrue(fake.activeListenerPaths.isEmpty())
+        assertEquals(listOf("marks/kid/quickMarks"), fake.removedListenerPaths)
+        assertEquals(setOf("child:kid:quickMarks"), manager.settledKeys.value)
+
+        listen(fake, SyncTarget.Child("kid"), "quickMarks")
+
+        assertEquals(listOf("marks/kid/quickMarks"), fake.activeListenerPaths)
+        assertTrue(manager.settledKeys.value.isEmpty())
+        fake.emit("marks/kid/quickMarks")
+        assertEquals(setOf("child:kid:quickMarks"), manager.settledKeys.value)
+    }
+
+    @Test
+    fun `request document listen errors drop the registration before the listener sees them`() {
+        val fake = FakeFirestore()
+        val registeredWhenNotified = mutableListOf<List<String>>()
+        val record: (DocumentSnapshot?, FirebaseFirestoreException?) -> Unit = { _, err ->
+            if (err != null) registeredWhenNotified += fake.activeListenerPaths
+        }
+        manager.listenToRoleChangeRequest(fake.db, "child1", record)
+        manager.listenToAccountDeletionRequest(fake.db, "child1", record)
+        manager.listenToOwnRoleChangeRequest(fake.db, "u1", record)
+
+        fake.emitError("roleChangeRequests/child1")
+        fake.emitError("accountDeletionRequests/child1")
+        fake.emitError("roleChangeRequests/u1")
+
+        assertEquals(
+            listOf(
+                listOf("accountDeletionRequests/child1", "roleChangeRequests/u1"),
+                listOf("roleChangeRequests/u1"),
+                emptyList()
+            ),
+            registeredWhenNotified
+        )
+        manager.listenToRoleChangeRequest(fake.db, "child1", record)
+        manager.listenToAccountDeletionRequest(fake.db, "child1", record)
+        manager.listenToOwnRoleChangeRequest(fake.db, "u1", record)
+        assertEquals(
+            listOf("roleChangeRequests/child1", "accountDeletionRequests/child1", "roleChangeRequests/u1"),
+            fake.activeListenerPaths
+        )
+    }
+
+    @Test
+    fun `an error from a replaced registration leaves its successor registered`() {
+        val requests = mockk<CollectionReference>(relaxed = true)
+        val requestDoc = mockk<DocumentReference>(relaxed = true)
+        val listeners = mutableListOf<EventListener<DocumentSnapshot>>()
+        val regs = listOf(mockk<ListenerRegistration>(relaxed = true), mockk<ListenerRegistration>(relaxed = true))
+        every { db.collection("roleChangeRequests") } returns requests
+        every { requests.document("child1") } returns requestDoc
+        every { requestDoc.addSnapshotListener(capture(listeners)) } answers { regs[listeners.size - 1] }
+
+        manager.listenToRoleChangeRequest(db, "child1") { _, _ -> }
+        manager.removeRoleChangeRequestListener("child1")
+        manager.listenToRoleChangeRequest(db, "child1") { _, _ -> }
+        listeners[0].onEvent(null, mockk(relaxed = true))
+
+        verify(exactly = 0) { regs[1].remove() }
+        manager.listenToRoleChangeRequest(db, "child1") { _, _ -> }
+        verify(exactly = 2) { requestDoc.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) }
+    }
+
+    @Test
+    fun `an error from a replaced collection registration leaves its successor registered and unsettled`() {
+        val marks = mockk<CollectionReference>(relaxed = true)
+        val kidDoc = mockk<DocumentReference>(relaxed = true)
+        val quickMarks = mockk<CollectionReference>(relaxed = true)
+        val listeners = mutableListOf<EventListener<QuerySnapshot>>()
+        val regs = listOf(mockk<ListenerRegistration>(relaxed = true), mockk<ListenerRegistration>(relaxed = true))
+        every { db.collection("marks") } returns marks
+        every { marks.document("kid") } returns kidDoc
+        every { kidDoc.collection("quickMarks") } returns quickMarks
+        every { quickMarks.addSnapshotListener(capture(listeners)) } answers { regs[listeners.size - 1] }
+        val errors = mutableListOf<Throwable>()
+        val listen = {
+            manager.listenToCollection(db, "u1", SyncTarget.Child("kid"), "quickMarks", { it.id }, { errors += it }, {}, {})
+        }
+
+        listen()
+        manager.removeChildListeners("kid")
+        listen()
+        listeners[0].onEvent(null, mockk(relaxed = true))
+
+        assertEquals(1, errors.size)
+        verify(exactly = 0) { regs[1].remove() }
+        assertTrue(manager.settledKeys.value.isEmpty())
+        listen()
+        verify(exactly = 2) { quickMarks.addSnapshotListener(any<EventListener<QuerySnapshot>>()) }
+    }
+
+    @Test
+    fun `onError may register the stopped collection listener again`() {
+        val fake = FakeFirestore()
+        var relistened = false
+        lateinit var register: () -> Unit
+        register = {
+            manager.listenToCollection(fake.db, "u1", SyncTarget.Self, "quickMarks", { it.id }, {
+                if (!relistened) { relistened = true; register() }
+            }, {}, {})
+        }
+        register()
+
+        fake.emitError("marks/u1/quickMarks")
+
+        assertEquals(listOf("marks/u1/quickMarks"), fake.activeListenerPaths)
+    }
+
+    @Test
+    fun `clearing the pairing-code or messages listener removes only the current registration`() {
+        val old = mockk<ListenerRegistration>(relaxed = true)
+        val current = mockk<ListenerRegistration>(relaxed = true)
+
+        manager.setPairingCodeListener(old)
+        manager.setPairingCodeListener(current)
+        manager.clearPairingCodeListenerIf(old)
+        verify(exactly = 1) { old.remove() }
+        verify(exactly = 0) { current.remove() }
+        manager.clearPairingCodeListenerIf(current)
+        verify(exactly = 1) { current.remove() }
+
+        val oldMessages = mockk<ListenerRegistration>(relaxed = true)
+        val messages = mockk<ListenerRegistration>(relaxed = true)
+        assertFalse(manager.hasMessagesListener())
+        manager.setMessagesListener(oldMessages)
+        manager.setMessagesListener(messages)
+        manager.clearMessagesListenerIf(oldMessages)
+        assertTrue(manager.hasMessagesListener())
+        verify(exactly = 0) { messages.remove() }
+        manager.clearMessagesListenerIf(messages)
+        assertFalse(manager.hasMessagesListener())
+        verify(exactly = 1) { messages.remove() }
+    }
+
+    @Test
+    fun `concurrent setters remove every replaced registration exactly once`() {
+        val threads = 8
+        val perThread = 200
+        val removed = java.util.concurrent.atomic.AtomicInteger()
+        val all = java.util.Collections.synchronizedList(mutableListOf<ListenerRegistration>())
+        val start = java.util.concurrent.CountDownLatch(1)
+        val workers = (1..threads).map {
+            Thread {
+                start.await()
+                repeat(perThread) {
+                    val reg = mockk<ListenerRegistration>()
+                    every { reg.remove() } answers { removed.incrementAndGet(); Unit }
+                    all += reg
+                    manager.setMessagesListener(reg)
+                    manager.setPairingCodeListener(reg)
+                }
+            }.apply { start() }
+        }
+        start.countDown()
+        workers.forEach { it.join(10_000) }
+        assertTrue("a setter thread did not finish", workers.none { it.isAlive })
+
+        assertEquals(2 * threads * perThread - 2, removed.get())
+        manager.resetAll()
+        assertEquals(2 * threads * perThread, removed.get())
+        assertFalse(manager.hasMessagesListener())
+    }
 }
