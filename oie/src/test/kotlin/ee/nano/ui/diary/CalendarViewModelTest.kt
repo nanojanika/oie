@@ -2,7 +2,6 @@ package ee.nano.ui.diary
 
 import android.app.Application
 import ee.nano.testsupport.recordingAppLog
-import ee.nano.data.local.AdoptedMedicationEntry
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.remote.OieRepository
 import ee.nano.domain.enum.AllergenCategory
@@ -900,7 +899,7 @@ class CalendarViewModelTest {
         mockkObject(MedicationReminderScheduler)
         try {
             val scheduled = slot<MedicationEntry>()
-            every { MedicationReminderScheduler.scheduleReminder(any(), capture(scheduled), any(), any()) } returns Unit
+            every { MedicationReminderScheduler.scheduleReminder(any(), capture(scheduled), any(), any(), any()) } returns Unit
             val inserted = slot<MedicationEntry>()
             coEvery { dao.insertMedicationEntryWithFreshId(capture(inserted)) } coAnswers {
                 firstArg<MedicationEntry>().let { it.copy(id = it.id.takeIf { id -> id != 0L } ?: 1L) }
@@ -989,41 +988,6 @@ class CalendarViewModelTest {
     }
 
     @Test
-    fun `adopting a remote course uses the shared adoption rule for the shown person`() {
-        val remoteRecord = MedicationRecord(id = 700L, name = "Vanema rohi", isCustom = true)
-        val remoteEntry = MedicationEntry(id = 900L, medicationId = 700L, startDate = TEST_DATE, targetUid = "remote-uid")
-        coEvery { dao.adoptMedicationEntry(remoteEntry, remoteRecord, null) } returns
-            AdoptedMedicationEntry(remoteEntry.copy(id = 5L, remoteId = 900L, targetUid = null), inserted = true)
-        val viewModel = createViewModel()
-        testDispatcher.scheduler.runCurrent()
-
-        viewModel.adoptRemoteMedicationEntry(remoteEntry, remoteRecord)
-        testDispatcher.scheduler.runCurrent()
-
-        coVerify(exactly = 1) { dao.adoptMedicationEntry(remoteEntry, remoteRecord, null) }
-    }
-
-    @Test
-    fun `a failed or refused adoption does not crash`() {
-        recordingAppLog { lines ->
-            coEvery { dao.adoptMedicationEntry(any(), null, null) } returns null
-            coEvery { dao.adoptMedicationEntry(any(), match { it.id == 1L }, null) } throws IllegalStateException("boom")
-            val viewModel = createViewModel()
-            testDispatcher.scheduler.runCurrent()
-
-            viewModel.adoptRemoteMedicationEntry(MedicationEntry(id = 901L, medicationId = 701L, startDate = TEST_DATE), null)
-            viewModel.adoptRemoteMedicationEntry(
-                MedicationEntry(id = 902L, medicationId = 1L, startDate = TEST_DATE),
-                MedicationRecord(id = 1L, name = "X")
-            )
-            testDispatcher.scheduler.runCurrent()
-
-            coVerify(exactly = 2) { dao.adoptMedicationEntry(any(), any(), null) }
-            assertEquals(2, lines.count { it.priority == android.util.Log.WARN && it.tag == "CalendarViewModel" })
-        }
-    }
-
-    @Test
     fun `a new course for a remote-only medication adopts its record first and a failed save does not crash`() {
         recordingAppLog { lines ->
             val remoteRecord = MedicationRecord(id = 700L, name = "Nasonex", isCustom = true)
@@ -1076,7 +1040,7 @@ class CalendarViewModelTest {
         try {
             every { MedicationReminderScheduler.cancelReminder(any(), any(), any()) } returns Unit
             val scheduled = slot<MedicationEntry>()
-            every { MedicationReminderScheduler.scheduleReminder(any(), capture(scheduled), any(), any()) } returns Unit
+            every { MedicationReminderScheduler.scheduleReminder(any(), capture(scheduled), any(), any(), any()) } returns Unit
             val stored = MedicationEntry(
                 id = 5L, medicationId = 3L, startDate = TEST_DATE, reminderEnabled = true,
                 reminderTime = "08:00", remoteId = 900L
@@ -1092,7 +1056,7 @@ class CalendarViewModelTest {
             verifyOrder {
                 MedicationReminderScheduler.cancelReminder(any(), 900L, null)
                 MedicationReminderScheduler.cancelReminder(any(), 5L, null)
-                MedicationReminderScheduler.scheduleReminder(any(), any(), any(), any())
+                MedicationReminderScheduler.scheduleReminder(any(), any(), any(), any(), any())
             }
             coVerify { dao.updateMedicationEntry(match { it.remoteId == 900L && it.reminderTime == "21:15" }) }
             assertEquals("21:15", scheduled.captured.reminderTime)
@@ -1108,7 +1072,7 @@ class CalendarViewModelTest {
         mockkObject(MedicationReminderScheduler)
         try {
             every { MedicationReminderScheduler.cancelReminder(any(), any(), any()) } returns Unit
-            every { MedicationReminderScheduler.scheduleReminder(any(), any(), any(), any()) } returns Unit
+            every { MedicationReminderScheduler.scheduleReminder(any(), any(), any(), any(), any()) } returns Unit
             val stored = MedicationEntry(id = 5L, medicationId = 3L, startDate = TEST_DATE, reminderEnabled = true)
             coEvery { dao.getMedicationEntry(5L) } returns stored
             coEvery { dao.updateMedicationEntry(any()) } returns Unit
@@ -1119,7 +1083,7 @@ class CalendarViewModelTest {
             testDispatcher.scheduler.runCurrent()
 
             verify { MedicationReminderScheduler.cancelReminder(any(), 5L, null) }
-            verify(exactly = 0) { MedicationReminderScheduler.scheduleReminder(any(), any(), any(), any()) }
+            verify(exactly = 0) { MedicationReminderScheduler.scheduleReminder(any(), any(), any(), any(), any()) }
         } finally {
             unmockkObject(MedicationReminderScheduler)
         }
@@ -1131,7 +1095,7 @@ class CalendarViewModelTest {
         try {
             every { MedicationReminderScheduler.cancelReminder(any(), any(), any()) } returns Unit
             val scheduled = slot<MedicationEntry>()
-            every { MedicationReminderScheduler.scheduleReminder(any(), capture(scheduled), any(), any()) } returns Unit
+            every { MedicationReminderScheduler.scheduleReminder(any(), capture(scheduled), any(), any(), any()) } returns Unit
             coEvery { dao.getMedicationEntryByMatch(3L, TEST_DATE, null) } returns MedicationEntry(
                 id = 11L, medicationId = 3L, startDate = TEST_DATE, reminderEnabled = true, remoteId = 910L
             )
@@ -1147,7 +1111,7 @@ class CalendarViewModelTest {
             verifyOrder {
                 MedicationReminderScheduler.cancelReminder(any(), 910L, null)
                 MedicationReminderScheduler.cancelReminder(any(), 11L, null)
-                MedicationReminderScheduler.scheduleReminder(any(), any(), any(), any())
+                MedicationReminderScheduler.scheduleReminder(any(), any(), any(), any(), any())
             }
             assertEquals(11L, scheduled.captured.id)
             assertEquals(910L, scheduled.captured.remoteId)

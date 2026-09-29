@@ -63,10 +63,11 @@ class ExportCsvGoldenFileTest {
                     category = MedicationCategory.ANTIHISTAMINE,
                     startDate = "2026-06-20",
                     endDate = "2026-06-30",
-                    status = MedicationStatus.ACTIVE
+                    status = MedicationStatus.ACTIVE,
+                    isCustom = false
                 )
             ),
-            medicationTakenLogs = listOf(MedicationTakenFact("2026-06-21", "Tsetirisiin (Zyrtec)")),
+            medicationTakenLogs = listOf(MedicationTakenFact("2026-06-21", "Tsetirisiin (Zyrtec)", isCustom = false)),
             stationIdsByDate = mapOf("2026-06-21" to setOf(23), "2026-06-22" to setOf(23, 25))
         )
         assertMatchesGolden(

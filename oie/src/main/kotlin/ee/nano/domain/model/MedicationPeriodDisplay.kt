@@ -12,7 +12,8 @@ data class MedicationPeriodDisplay(
     val status:         MedicationStatus,
     val reminderType:   ReminderType = ReminderType.DAYS,
     val reminderIntervalDays: Int = 1,
-    val reminderWeekdays: String = ""
+    val reminderWeekdays: String = "",
+    val isCustom:       Boolean
 ) {
     fun coversDate(date: String): Boolean =
         date >= startDate && (endDate == null || date <= endDate)

@@ -53,7 +53,8 @@ class AppStringsModularParityTest {
 
     @Test
     fun `SymptomNameTranslations contains all expected mappings`() {
-        assertEquals(15, SymptomNameTranslations.size)
+        assertEquals(16, SymptomNameTranslations.size)
+        assertEquals("Unknown symptom", SymptomNameTranslations["Tundmatu sümptom"])
         assertEquals("Sneezing", SymptomNameTranslations["Aevastamine"])
         assertEquals("Fever", SymptomNameTranslations["Palavik"])
     }

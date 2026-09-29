@@ -917,6 +917,7 @@ class CorrelationViewModelTest {
     @Test
     fun `merge resolves a synced symptom by name, not by the other phone's id`() {
         val localCatalogue = listOf(
+            SymptomRecord(id = 2, nameEt = "Sügelus", icon = "🫳"),
             SymptomRecord(id = 5, nameEt = "Nohu", icon = "🤧"),
             SymptomRecord(id = 40, nameEt = "Minu oma", icon = "⭐", isCustom = true)
         )
@@ -939,7 +940,7 @@ class CorrelationViewModelTest {
         )
         assertEquals(listOf(5L, -1L, 2L), merged.symptoms.map { it.symptomId })
         assertEquals("Lapse oma", merged.symptomCatalogue.single { it.id == -1L }.nameEt)
-        assertEquals(3, merged.symptomCatalogue.size)
+        assertEquals(4, merged.symptomCatalogue.size)
     }
 
     private class FailingForTartuRepository(private val day: String) : IOieRepository {

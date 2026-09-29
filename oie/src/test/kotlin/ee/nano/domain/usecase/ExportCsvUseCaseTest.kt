@@ -1,7 +1,11 @@
 package ee.nano.domain.usecase
 
+import ee.nano.domain.enum.MedicationCategory
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.DateRange
+import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.MedicationTakenFact
 import ee.nano.domain.model.PersonExportBlock
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.util.AppLanguage
@@ -66,5 +70,35 @@ class ExportCsvUseCaseTest {
 
         val symptomCells = csv.lines().drop(1).filter { it.isNotBlank() }.map { it.split(",")[3] }
         assertEquals(listOf("Yes (4/5)", "Yes", "No"), symptomCells)
+    }
+
+    @Test
+    fun `a custom medication is exported as typed and a predefined one translated`() {
+        val name = "Loratadiiin (Claritin)"
+        fun period(isCustom: Boolean) = MedicationPeriodDisplay(
+            name, MedicationCategory.ANTIHISTAMINE, "2026-07-20", "2026-07-20", MedicationStatus.ACTIVE, isCustom = isCustom
+        )
+        fun person(isCustom: Boolean) = PersonExportBlock(
+            displayName = "Mari",
+            medicationPeriods = listOf(period(isCustom)),
+            medicationTakenLogs = listOf(MedicationTakenFact("2026-07-20", name, isCustom = isCustom))
+        )
+        fun csv(isCustom: Boolean) = useCase(
+            ExportInput(
+                measurements = emptyList(),
+                selectedIndicatorIds = emptySet(),
+                people = listOf(person(isCustom)),
+                dateRange = DateRange(startIso = "2026-07-20", endIso = "2026-07-20"),
+                stationName = "Tallinn"
+            ),
+            AppLanguage.EN
+        )
+
+        val custom = csv(isCustom = true)
+        assertEquals(2, Regex(Regex.escape(name)).findAll(custom).count())
+        assertFalse(custom.contains("Loratadine"))
+        val predefined = csv(isCustom = false)
+        assertEquals(2, Regex(Regex.escape("Loratadine (Claritin)")).findAll(predefined).count())
+        assertFalse(predefined.contains(name))
     }
 }

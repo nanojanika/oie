@@ -60,7 +60,8 @@ internal data class ReminderPayload(
     val weekdays: String,
     val startDate: String?,
     val endDate: String?,
-    val remoteId: Long?
+    val remoteId: Long?,
+    val isCustom: Boolean = false
 ) {
     fun toMedicationEntry(fallbackStartDate: String) = MedicationEntry(
         id = entryId,
@@ -103,7 +104,8 @@ internal data class ReminderPayload(
                 endDate = intent.getStringExtra(MedicationReminderReceiver.EXTRA_END_DATE),
                 remoteId = intent.takeIf { it.hasExtra(MedicationReminderReceiver.EXTRA_REMOTE_ID) }
                     ?.getLongExtra(MedicationReminderReceiver.EXTRA_REMOTE_ID, -1L)
-                    ?.takeIf { it >= 0L }
+                    ?.takeIf { it >= 0L },
+                isCustom = intent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, false)
             )
         }
     }

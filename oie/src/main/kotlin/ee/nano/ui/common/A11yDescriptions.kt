@@ -32,7 +32,9 @@ fun calendarDayDescription(
         MedicationStatus.COMPLETED to "entry.medications",
         MedicationStatus.PLANNED   to "calendar.med_planned_legend"
     ).forEach { (status, key) ->
-        val names = day.activeMedications.filter { it.status == status }.map { it.name }.distinct()
+        val names = day.activeMedications.filter { it.status == status }
+            .map { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
+            .distinct()
         if (names.isNotEmpty()) parts += "${AppStrings.get(key, lang)}: ${names.joinToString(", ")}"
     }
     return parts.joinToString(", ")
@@ -76,7 +78,7 @@ fun sparklineDescription(
     }
     val medications = medicationPeriods
         .filter { period -> pointDates.any(period::isActiveOnDate) }
-        .map { AppStrings.translateMedicationName(it.medicationName, lang) }
+        .map { AppStrings.translateMedicationName(it.medicationName, lang, it.isCustom) }
         .distinct()
     if (medications.isNotEmpty()) {
         parts += AppStrings.get("chart.a11y.medications", lang).replace("{names}", medications.joinToString(", "))

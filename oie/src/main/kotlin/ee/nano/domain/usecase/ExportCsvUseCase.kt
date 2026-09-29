@@ -101,12 +101,12 @@ class ExportCsvUseCase {
             .joinToString("; ") { period ->
                 val start = DateUtils.isoToDisplay(period.startDate)
                 val end = period.endDate?.let(DateUtils::isoToDisplay) ?: AppStrings.get("csv.ongoing", lang)
-                val name = AppStrings.translateMedicationName(period.medicationName, lang)
+                val name = AppStrings.translateMedicationName(period.medicationName, lang, period.isCustom)
                 "$name $start–$end ${period.status.label(lang)}"
             },
         medicationTakenLogs
             .filter { it.date == date }
-            .joinToString("; ") { AppStrings.translateMedicationName(it.medicationName, lang) },
+            .joinToString("; ") { AppStrings.translateMedicationName(it.medicationName, lang, it.isCustom) },
         stationIdsByDate[date].orEmpty()
             .map { OieStation.fromIdOrDefault(it).name(lang) }
             .distinct()

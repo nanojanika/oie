@@ -313,6 +313,40 @@ class DayMarkEdgeCasesTest {
         assertFalse(day.syncedSymptomRecords.any { it.id >= 0 })
     }
 
+    @Test
+    fun `a legacy synced symptom this phone cannot name is shown as unknown and kept on re-save`() {
+        coEvery { dao.getEntriesForDate(DATE, null) } returns emptyList()
+        coEvery { dao.getAllSymptomsOnce() } returns listOf(SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧"))
+        coEvery { dao.insertSymptom(any()) } returns 60L
+        val inserted = mutableListOf<DiarySymptom>()
+        coEvery { dao.insertDiarySymptom(any()) } coAnswers { inserted += firstArg<DiarySymptom>() }
+        coEvery { dao.insertEntry(any()) } coAnswers { firstArg<DiaryEntry>().id }
+        val remote = DiaryEntryWithDetails(
+            entry = DiaryEntry(id = 77, date = DATE),
+            symptoms = listOf(DiarySymptom(77, 42, 4), DiarySymptom(77, 1, null)),
+            allergens = emptyList(),
+            symptomRecords = emptyList()
+        )
+        val viewModel = createViewModel()
+
+        viewModel.selectDay(DATE, remoteDiaryDetails = listOf(remote))
+        dispatcher.scheduler.runCurrent()
+        val day = viewModel.selectedDay.value!!
+        assertEquals(mapOf(-2L to 4, 1L to null), day.initialSelectedSymptoms)
+        assertEquals(listOf("Tundmatu sümptom"), day.syncedSymptomRecords.map { it.nameEt })
+
+        viewModel.saveEntry(
+            dateStr = DATE, existingEntry = day.existingEntry, timeSlot = TimeSlot.FULL_DAY, hour = null,
+            overallSeverity = 5, notes = "", selectedSymptoms = day.initialSelectedSymptoms,
+            allergens = emptyList(), stationId = OieStation.DEFAULT.id,
+            syncedSymptomRecords = day.syncedSymptomRecords
+        )
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(setOf(60L to 4, 1L to null), inserted.map { it.symptomId to it.severity }.toSet())
+        coVerify(exactly = 1) { dao.insertSymptom(SymptomRecord(nameEt = "Tundmatu sümptom", icon = "❔", isCustom = true)) }
+    }
+
     private companion object {
         const val DATE = "2026-08-20"
         const val OTHER_DATE = "2026-08-21"

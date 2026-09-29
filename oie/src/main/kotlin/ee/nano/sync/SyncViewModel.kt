@@ -315,6 +315,7 @@ class SyncViewModel(
                             val record = extRecords[entry.medicationId] ?: return@mapNotNull null
                             MedicationPeriodDisplay(
                                 medicationName       = record.name,
+                                isCustom             = record.isCustom,
                                 category             = record.category,
                                 startDate            = entry.startDate,
                                 endDate              = entry.endDate,
@@ -342,6 +343,7 @@ class SyncViewModel(
                             val record = extRecords[entry.medicationId] ?: return@mapNotNull null
                             MedicationPeriodDisplay(
                                 medicationName       = record.name,
+                                isCustom             = record.isCustom,
                                 category             = record.category,
                                 startDate            = entry.startDate,
                                 endDate              = entry.endDate,
@@ -423,6 +425,7 @@ class SyncViewModel(
                                 val record = extRecords[entry.medicationId] ?: return@mapNotNull null
                                 MedicationPeriodDisplay(
                                     medicationName       = record.name,
+                                    isCustom             = record.isCustom,
                                     category             = record.category,
                                     startDate            = entry.startDate,
                                     endDate              = entry.endDate,
@@ -495,6 +498,7 @@ class SyncViewModel(
                                 val record = localRecords[entry.medicationId] ?: return@mapNotNull null
                                 MedicationPeriodDisplay(
                                     medicationName       = record.name,
+                                    isCustom             = record.isCustom,
                                     category             = record.category,
                                     startDate            = entry.startDate,
                                     endDate              = entry.endDate,

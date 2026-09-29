@@ -613,9 +613,9 @@ private fun ChartLegend(
                 }
             }
             if (medicationPeriods.isNotEmpty()) {
-                medicationPeriods.distinctBy { it.medicationName }.forEach { med ->
+                medicationPeriods.distinctBy { it.medicationName to it.isCustom }.forEach { med ->
                     val color = medicationCategoryColor(med.category, med.medicationName)
-                    val displayName = AppStrings.translateMedicationName(med.medicationName, lang)
+                    val displayName = AppStrings.translateMedicationName(med.medicationName, lang, med.isCustom)
                     LegendItem(
                         color  = color.copy(alpha = 0.40f),
                         label  = "💊 $displayName",

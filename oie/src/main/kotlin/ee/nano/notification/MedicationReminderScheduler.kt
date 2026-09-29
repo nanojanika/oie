@@ -31,7 +31,8 @@ object MedicationReminderScheduler {
         context: Context,
         entry: MedicationEntry,
         medicationName: String,
-        personName: String? = null
+        personName: String? = null,
+        isCustom: Boolean
     ) {
         if (!entry.reminderEnabled) {
             cancelAlarm(context, entry)
@@ -47,7 +48,7 @@ object MedicationReminderScheduler {
             cancelAlarm(context, entry)
             return
         }
-        setAlarm(context, entry, medicationName, trigger, personName)
+        setAlarm(context, entry, medicationName, trigger, personName, isCustom)
     }
 
     fun alarmEntryId(entry: MedicationEntry): Long = entry.remoteId ?: entry.id
@@ -57,7 +58,8 @@ object MedicationReminderScheduler {
         entry:             MedicationEntry,
         medicationName:    String,
         prevTriggerMillis: Long = System.currentTimeMillis(),
-        personName:        String? = null
+        personName:        String? = null,
+        isCustom:          Boolean
     ) {
         if (!entry.reminderEnabled) return
 
@@ -67,7 +69,7 @@ object MedicationReminderScheduler {
             System.currentTimeMillis()
         )
             ?: return
-        setAlarm(context, entry, medicationName, nextTrigger, personName)
+        setAlarm(context, entry, medicationName, nextTrigger, personName, isCustom)
     }
 
     internal fun initialValidOccurrence(
@@ -119,7 +121,8 @@ object MedicationReminderScheduler {
         entry:            MedicationEntry,
         medicationName:   String,
         triggerAtMillis:  Long,
-        personName:       String? = null
+        personName:       String?,
+        isCustom:         Boolean
     ) {
         cancelLegacyAlarm(context, entry.id)
         val alarmId = alarmEntryId(entry)
@@ -143,6 +146,7 @@ object MedicationReminderScheduler {
         val intent = Intent(context, MedicationReminderReceiver::class.java).apply {
             putExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID,   alarmId)
             putExtra(MedicationReminderReceiver.EXTRA_MED_NAME,   medicationName)
+            putExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM,  isCustom)
             putExtra(MedicationReminderReceiver.EXTRA_NOTES,      entry.notes)
             putExtra(MedicationReminderReceiver.EXTRA_TRIGGER_MS, triggerAtMillis)
             putExtra(MedicationReminderReceiver.EXTRA_TARGET_UID, entry.targetUid)
@@ -282,13 +286,15 @@ object MedicationReminderScheduler {
         targetUid: String?,
         personName: String? = null,
         remoteId: Long? = null,
-        minutes: Int = 20
+        minutes: Int = 20,
+        isCustom: Boolean
     ) {
         val trigger = System.currentTimeMillis() + minutes * 60 * 1000L
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, MedicationReminderReceiver::class.java).apply {
             putExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID,   entryId)
             putExtra(MedicationReminderReceiver.EXTRA_MED_NAME,   medicationName)
+            putExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM,  isCustom)
             putExtra(MedicationReminderReceiver.EXTRA_NOTES,      notes)
             putExtra(MedicationReminderReceiver.EXTRA_TRIGGER_MS, trigger)
             putExtra(MedicationReminderReceiver.EXTRA_TARGET_UID, targetUid)
@@ -327,7 +333,8 @@ object MedicationReminderScheduler {
         context: Context,
         entry: MedicationEntry,
         medicationName: String,
-        personName: String? = null
+        personName: String? = null,
+        isCustom: Boolean
     ) {
         cancelReminder(context, entry)
 
@@ -341,7 +348,7 @@ object MedicationReminderScheduler {
             .toInstant()
             .toEpochMilli()
         
-        scheduleNextReminder(context, entry, medicationName, todayTrigger, personName)
+        scheduleNextReminder(context, entry, medicationName, todayTrigger, personName, isCustom)
     }
 
     fun rescheduleAllReminders(context: Context) {
@@ -365,9 +372,9 @@ object MedicationReminderScheduler {
         AppLog.d(TAG) { "Boot/Update: found ${entries.size} entries total, ${enabledEntries.size} with reminders" }
 
         enabledEntries.forEach { entry ->
-            val name = records[entry.medicationId]?.name ?: ""
+            val record = records[entry.medicationId]
             val personName = profileStore.getPersonName(entry.targetUid)
-            scheduleReminder(appContext, entry, name, personName)
+            scheduleReminder(appContext, entry, record?.name ?: "", personName, isCustom = record?.isCustom == true)
         }
         AppLog.i(TAG) { "Re-scheduled ${enabledEntries.size} reminders after Room lookup" }
     }

@@ -25,7 +25,8 @@ class MedicationPeriodDisplayTest {
         status = MedicationStatus.ACTIVE,
         reminderType = type,
         reminderIntervalDays = interval,
-        reminderWeekdays = weekdays
+        reminderWeekdays = weekdays,
+        isCustom = false
     )
 
     @Test

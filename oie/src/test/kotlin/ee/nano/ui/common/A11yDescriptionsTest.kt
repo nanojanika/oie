@@ -16,8 +16,32 @@ import org.junit.Test
 
 class A11yDescriptionsTest {
 
-    private fun med(name: String, status: MedicationStatus = MedicationStatus.ACTIVE) =
-        MedicationDayInfo(entryId = 1, category = MedicationCategory.ANTIHISTAMINE, status = status, name = name)
+    private fun med(name: String, status: MedicationStatus = MedicationStatus.ACTIVE, isCustom: Boolean = false) =
+        MedicationDayInfo(entryId = 1, category = MedicationCategory.ANTIHISTAMINE, status = status, name = name, isCustom = isCustom)
+
+    @Test
+    fun `day cell and sparkline read a custom medication as typed and translate a predefined one`() {
+        val day = CalendarDay(
+            dateStr = "2026-05-28", dayNum = 28,
+            activeMedications = listOf(
+                med("Loratadiiin (Claritin)"),
+                med("Loratadiiin (Claritin)", status = MedicationStatus.PLANNED, isCustom = true)
+            )
+        )
+        val description = calendarDayDescription(day, AppLanguage.EN, isMarked = false)
+        assertEquals(true, description.contains("Loratadine (Claritin)"))
+        assertEquals(true, description.contains("Loratadiiin (Claritin)"))
+
+        val points = listOf(OieDataPoint("2026-05-01", 1f), OieDataPoint("2026-05-02", 2f))
+        fun period(isCustom: Boolean) = MedicationPeriodDisplay(
+            "Loratadiiin (Claritin)", MedicationCategory.ANTIHISTAMINE, "2026-05-01", null, MedicationStatus.ACTIVE,
+            isCustom = isCustom
+        )
+        assertEquals(
+            "Pollen chart, 2 days: lowest 1, highest 2, latest 2 particles/m³, medications: Loratadine (Claritin), Loratadiiin (Claritin)",
+            sparklineDescription(points, emptySet(), AppLanguage.EN, medicationPeriods = listOf(period(false), period(true)))
+        )
+    }
 
     @Test
     fun `marked day today with high pollen and a medication reads as one estonian sentence`() {
@@ -185,10 +209,10 @@ class A11yDescriptionsTest {
             OieDataPoint("2026-05-01", 5f), OieDataPoint("2026-05-03", 7f), OieDataPoint("2026-05-05", 9f)
         )
         val periods = listOf(
-            MedicationPeriodDisplay("Cetirizine", MedicationCategory.ANTIHISTAMINE, "2026-05-03", "2026-05-04", MedicationStatus.ACTIVE),
-            MedicationPeriodDisplay("Cetirizine", MedicationCategory.ANTIHISTAMINE, "2026-05-05", null, MedicationStatus.ACTIVE),
-            MedicationPeriodDisplay("Avamys", MedicationCategory.ANTIHISTAMINE, "2026-05-02", "2026-05-02", MedicationStatus.COMPLETED),
-            MedicationPeriodDisplay("Zyrtec", MedicationCategory.ANTIHISTAMINE, "2026-06-01", null, MedicationStatus.PLANNED)
+            MedicationPeriodDisplay("Cetirizine", MedicationCategory.ANTIHISTAMINE, "2026-05-03", "2026-05-04", MedicationStatus.ACTIVE, isCustom = false),
+            MedicationPeriodDisplay("Cetirizine", MedicationCategory.ANTIHISTAMINE, "2026-05-05", null, MedicationStatus.ACTIVE, isCustom = false),
+            MedicationPeriodDisplay("Avamys", MedicationCategory.ANTIHISTAMINE, "2026-05-02", "2026-05-02", MedicationStatus.COMPLETED, isCustom = false),
+            MedicationPeriodDisplay("Zyrtec", MedicationCategory.ANTIHISTAMINE, "2026-06-01", null, MedicationStatus.PLANNED, isCustom = false)
         )
         assertEquals(
             "Pollen chart, 3 days: lowest 5, highest 9, latest 9 particles/m³, marked days: 2, " +
@@ -217,7 +241,7 @@ class A11yDescriptionsTest {
                 points, emptySet(), AppLanguage.ET,
                 symptomsByDate = mapOf("2026-05-02" to listOf("🤧 Aevastamine")),
                 medicationPeriods = listOf(
-                    MedicationPeriodDisplay("Cetirizine", MedicationCategory.ANTIHISTAMINE, "2026-05-01", null, MedicationStatus.ACTIVE)
+                    MedicationPeriodDisplay("Cetirizine", MedicationCategory.ANTIHISTAMINE, "2026-05-01", null, MedicationStatus.ACTIVE, isCustom = false)
                 )
             )
         )

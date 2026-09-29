@@ -262,6 +262,14 @@ class AppStringsTest {
             AppStrings.translateMedicationName("Mometasoonfuroaat (Nasonex)", AppLanguage.EN)
         )
         assertEquals("My local blend", AppStrings.translateMedicationName("My local blend", AppLanguage.EN, isCustom = true))
+        assertEquals("Loratadiiin (Claritin)", AppStrings.translateMedicationName("Loratadiiin (Claritin)", AppLanguage.EN, isCustom = true))
+        assertEquals("Loratadiiin (Claritin)", AppStrings.translateMedicationName("Loratadiiin (Claritin)", AppLanguage.ET, isCustom = true))
+    }
+
+    @Test
+    fun `the unknown synced symptom is named in both languages`() {
+        assertEquals("Tundmatu sümptom", AppStrings.translateSymptomName("Tundmatu sümptom", AppLanguage.ET))
+        assertEquals("Unknown symptom", AppStrings.translateSymptomName("Tundmatu sümptom", AppLanguage.EN))
     }
 
     @Test

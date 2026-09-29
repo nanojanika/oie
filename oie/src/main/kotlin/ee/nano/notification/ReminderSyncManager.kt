@@ -152,7 +152,8 @@ class ReminderSyncManager(
                         resolveReminder(key)?.let { (entry, record, personName) ->
                             if (entry.isReminderDueOn(day)) {
                                 MedicationReminderScheduler.scheduleReminder(
-                                    context, entry, record?.name.orEmpty(), personName
+                                    context, entry, record?.name.orEmpty(), personName,
+                                    isCustom = record?.isCustom == true
                                 )
                             }
                         }
@@ -165,7 +166,8 @@ class ReminderSyncManager(
                         resolveReminder(key)?.let { (entry, record, personName) ->
                             if (entry.isReminderDueOn(day)) {
                                 MedicationReminderScheduler.cancelAndScheduleNext(
-                                    context, entry, record?.name.orEmpty(), personName
+                                    context, entry, record?.name.orEmpty(), personName,
+                                    isCustom = record?.isCustom == true
                                 )
                             }
                         }
@@ -232,11 +234,13 @@ class ReminderSyncManager(
 
         enabledReminders.forEach { entry ->
             val scopedEntry = entry.withReminderTarget(reminderContext.reminderTargetUid)
+            val record = reminderContext.records[entry.medicationId]
             MedicationReminderScheduler.scheduleReminder(
                 context,
                 scopedEntry,
-                reminderContext.records[entry.medicationId]?.name.orEmpty(),
-                reminderContext.personName
+                record?.name.orEmpty(),
+                reminderContext.personName,
+                isCustom = record?.isCustom == true
             )
             AppLog.d(tag) { "Synced remote reminder for ${reminderContext.personName ?: "self"} at ${entry.reminderTime}" }
         }
