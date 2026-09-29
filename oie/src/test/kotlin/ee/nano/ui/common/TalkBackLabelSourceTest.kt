@@ -72,7 +72,9 @@ class TalkBackLabelSourceTest {
     @Test
     fun `the app shell stretches the undo timeout for accessibility`() {
         val shell = source("ui/navigation/AppShell.kt")
-        assertTrue(shell.contains("LocalAccessibilityManager.current"))
-        assertTrue(shell.contains("undoTimeoutMillis(accessibilityManager)"))
+        assertTrue(shell.contains("rememberAppUndoController()"))
+        val undo = source("ui/common/UndoController.kt")
+        assertTrue(undo.contains("LocalAccessibilityManager.current"))
+        assertTrue(undo.contains("undoTimeoutMillis(accessibilityManager)"))
     }
 }

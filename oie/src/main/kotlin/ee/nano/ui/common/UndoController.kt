@@ -1,7 +1,13 @@
 package ee.nano.ui.common
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.AccessibilityManager
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -79,6 +85,25 @@ class UndoController(
         _pending.value = null
         timeout?.cancel()
     }
+}
+
+class UndoViewModel : ViewModel() {
+
+    @Volatile
+    var timeoutMillis: () -> Long = { UNDO_TIMEOUT_MS }
+
+    val controller = UndoController(viewModelScope) { timeoutMillis() }
+}
+
+@Composable
+fun rememberAppUndoController(): UndoController {
+    val holder: UndoViewModel = viewModel()
+    val accessibilityManager = LocalAccessibilityManager.current
+    DisposableEffect(holder, accessibilityManager) {
+        holder.timeoutMillis = { undoTimeoutMillis(accessibilityManager) }
+        onDispose { holder.timeoutMillis = { UNDO_TIMEOUT_MS } }
+    }
+    return holder.controller
 }
 
 val LocalUndoController = staticCompositionLocalOf { UndoController(CoroutineScope(Job().apply { cancel() })) }

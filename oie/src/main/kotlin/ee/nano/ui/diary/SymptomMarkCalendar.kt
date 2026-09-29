@@ -76,9 +76,10 @@ fun SymptomMarkCalendar(
         val origin = noteDialogOrigin
             ?.let { runCatching { SymptomNoteOrigin.valueOf(it) }.getOrNull() }
             ?: return@let
+        val markIdAtOpen = noteDialogMarkId
         val existingMark = if (origin.isExisting) {
             SymptomMark(
-                id = noteDialogMarkId,
+                id = markIdAtOpen,
                 date = date,
                 notes = noteDialogText,
                 createdAt = noteDialogMarkCreatedAt,
@@ -103,7 +104,7 @@ fun SymptomMarkCalendar(
                 SymptomNoteOrigin.LOCAL_ENTRY ->
                     actions.onUpdateSymptomMarkNote(
                         date, note, stationId,
-                        DayMarkRef(noteDialogMarkId, fromDiaryEntry = origin == SymptomNoteOrigin.LOCAL_ENTRY),
+                        DayMarkRef(markIdAtOpen, fromDiaryEntry = origin == SymptomNoteOrigin.LOCAL_ENTRY),
                         onApplied
                     )
                 SymptomNoteOrigin.REMOTE_OWN -> {

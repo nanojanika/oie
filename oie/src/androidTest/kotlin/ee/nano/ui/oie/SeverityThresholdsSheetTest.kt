@@ -109,7 +109,7 @@ class SeverityThresholdsSheetTest {
             val minScaledLine = with(composeRule.density) { 34.dp.toPx() }
             assertTrue("title height ${titleHeight}px, expected at least ${minScaledLine}px", titleHeight >= minScaledLine)
 
-            composeRule.onNodeWithContentDescription(rowDescription(OieIndicator.entries.last(), lang))
+            composeRule.onNodeWithContentDescription(totalRowDescription(lang))
                 .performScrollTo()
                 .assertIsDisplayed()
             composeRule.onNodeWithText(AppStrings.get("severity.thresholds.source", lang))
@@ -142,6 +142,16 @@ class SeverityThresholdsSheetTest {
                 .performScrollTo()
                 .assertIsDisplayed()
         }
+        composeRule.onNodeWithContentDescription(totalRowDescription(lang))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(AppStrings.get("severity.thresholds.total_note", lang))
+            .performScrollTo()
+            .assertIsDisplayed()
+        assertEquals(
+            "${AppStrings.get("severity.thresholds.row_total", lang)}: < 10, 10–100, > 100",
+            totalRowDescription(lang)
+        )
         assertEquals(
             "${OieIndicator.BIRCH.icon} ${OieIndicator.BIRCH.displayName(lang)}: < 10, 10–100, > 100",
             rowDescription(OieIndicator.BIRCH, lang)
@@ -152,6 +162,11 @@ class SeverityThresholdsSheetTest {
         "${indicator.icon} ${indicator.displayName(lang)}: " +
             listOf(OieSeverity.LOW, OieSeverity.MODERATE, OieSeverity.HIGH)
                 .joinToString(", ") { severityRange(it, indicator).orEmpty() }
+
+    private fun totalRowDescription(lang: AppLanguage): String =
+        "${AppStrings.get("severity.thresholds.row_total", lang)}: " +
+            listOf(OieSeverity.LOW, OieSeverity.MODERATE, OieSeverity.HIGH)
+                .joinToString(", ") { severityRange(it, OieSeverity.GENERIC_THRESHOLDS).orEmpty() }
 
     @Suppress("DEPRECATION")
     private fun updateConfiguration(resources: Resources, configuration: Configuration) =
