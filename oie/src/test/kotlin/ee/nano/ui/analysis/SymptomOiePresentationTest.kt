@@ -29,7 +29,7 @@ class SymptomOiePresentationTest {
             oieValueAccessibilityText("Aevastamine", oieValue, AppLanguage.ET)
         )
         assertEquals(
-            "Sneezing: Birch, average measured value 12.5 grains/m³ (0 times: 0 with medication, 0 without, 0 times measured)",
+            "Sneezing: Birch, average measured value 12.5 particles/m³ (0 times: 0 with medication, 0 without, 0 times measured)",
             oieValueAccessibilityText("Sneezing", oieValue, AppLanguage.EN)
         )
     }
@@ -39,7 +39,7 @@ class SymptomOiePresentationTest {
         val oieValue = OieValueSummary(OieIndicator.BIRCH, 4f)
 
         assertEquals(
-            "Custom {oie} {value} {unit}: Birch, average measured value 4 grains/m³ (0 times: 0 with medication, 0 without, 0 times measured)",
+            "Custom {oie} {value} {unit}: Birch, average measured value 4 particles/m³ (0 times: 0 with medication, 0 without, 0 times measured)",
             oieValueAccessibilityText(
                 "Custom {oie} {value} {unit}",
                 oieValue,

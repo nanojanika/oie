@@ -90,7 +90,8 @@ class RelationSyncManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            onLastError("Koodi genereerimine ebaõnnestus: ${e.message}")
+            Log.w(TAG, "generatePairingCode failed: ${e.message}")
+            onLastError("sync.error.code_generate_failed")
             null
         }
     }
@@ -122,17 +123,17 @@ class RelationSyncManager(
                 .await()
 
             if (!codeDoc.exists()) {
-                onLastError("Koodi ei leitud. Kontrolli ja proovi uuesti.")
+                onLastError("sync.error.code_not_found")
                 return null
             }
 
             val childUid = codeDoc.getString("uid") ?: run {
-                onLastError("Vigane kood. Proovi uuesti.")
+                onLastError("sync.error.code_invalid")
                 return null
             }
 
             if (childUid == parentUid) {
-                onLastError("Sa ei saa iseennast lisada.")
+                onLastError("sync.error.code_self")
                 return null
             }
 
@@ -151,8 +152,11 @@ class RelationSyncManager(
                 avatar = codeDoc.getString("avatar") ?: "🦊",
                 isAlreadyLinked = alreadyLinked
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            onLastError("Koodi kontrollimine ebaõnnestus: ${e.message}")
+            Log.w(TAG, "previewChildByCode failed: ${e.message}")
+            onLastError("sync.error.code_check_failed")
             null
         }
     }

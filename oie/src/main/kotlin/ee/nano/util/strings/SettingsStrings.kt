@@ -58,7 +58,57 @@ internal val SettingsStrings = mapOf(
     "settings.language"          to mapOf(AppLanguage.ET to "Vaikimisi keel / Default language", AppLanguage.EN to "Default language / Vaikimisi keel"),
     "settings.lang.et"           to mapOf(AppLanguage.ET to "🇪🇪",                 AppLanguage.EN to "🇪🇪"),
     "settings.lang.en"           to mapOf(AppLanguage.ET to "🇬🇧",               AppLanguage.EN to "🇬🇧"),
-    "settings.attribution"       to mapOf(AppLanguage.ET to "Allikad: ohuseire.ee (mõõdetud), Open-Meteo / CAMS (prognoos)", AppLanguage.EN to "Sources: ohuseire.ee (measured), Open-Meteo / CAMS (forecast)"),
+    "settings.attribution.title"    to mapOf(AppLanguage.ET to "Allikad",            AppLanguage.EN to "Sources"),
+    "settings.attribution.measured" to mapOf(AppLanguage.ET to "Mõõdetud: ohuseire.ee", AppLanguage.EN to "Measured: ohuseire.ee"),
+    "settings.attribution.forecast" to mapOf(AppLanguage.ET to "Prognoos: Open-Meteo (CC BY 4.0)", AppLanguage.EN to "Forecast: Open-Meteo (CC BY 4.0)"),
+    "settings.attribution.open_meteo_open" to mapOf(AppLanguage.ET to "Ava open-meteo.com", AppLanguage.EN to "Open open-meteo.com"),
+    "settings.attribution.cams" to mapOf(
+        AppLanguage.ET to "Koostatud Copernicuse atmosfääriseire teenuse (Copernicus Atmosphere Monitoring Service) teabe põhjal {year}",
+        AppLanguage.EN to "Generated using Copernicus Atmosphere Monitoring Service information {year}"
+    ),
+    "sync.error.auth_failed" to mapOf(
+        AppLanguage.ET to "Sisselogimine ebaõnnestus. Kontrolli internetiühendust ja proovi uuesti.",
+        AppLanguage.EN to "Sign-in failed. Check your internet connection and try again."
+    ),
+    "sync.error.link_failed" to mapOf(
+        AppLanguage.ET to "Sidumine ebaõnnestus. Proovi uuesti.",
+        AppLanguage.EN to "Linking failed. Please try again."
+    ),
+    "sync.error.already_linked" to mapOf(AppLanguage.ET to "Laps on juba seotud.", AppLanguage.EN to "This child is already linked."),
+    "sync.error.code_generate_failed" to mapOf(
+        AppLanguage.ET to "Koodi genereerimine ebaõnnestus. Proovi uuesti.",
+        AppLanguage.EN to "Could not create a code. Please try again."
+    ),
+    "sync.error.code_not_found" to mapOf(
+        AppLanguage.ET to "Koodi ei leitud. Kontrolli ja proovi uuesti.",
+        AppLanguage.EN to "Code not found. Check it and try again."
+    ),
+    "sync.error.code_invalid" to mapOf(AppLanguage.ET to "Vigane kood. Proovi uuesti.", AppLanguage.EN to "Invalid code. Please try again."),
+    "sync.error.code_self" to mapOf(AppLanguage.ET to "Sa ei saa iseennast lisada.", AppLanguage.EN to "You cannot add yourself."),
+    "sync.error.code_check_failed" to mapOf(
+        AppLanguage.ET to "Koodi kontrollimine ebaõnnestus. Proovi uuesti.",
+        AppLanguage.EN to "Could not check the code. Please try again."
+    ),
+    "sync.error.account_delete_failed" to mapOf(
+        AppLanguage.ET to "Konto kustutamine ebaõnnestus. Proovi uuesti.",
+        AppLanguage.EN to "Could not delete the account. Please try again."
+    ),
+    "sync.error.dependent_create_failed" to mapOf(
+        AppLanguage.ET to "Isiku loomine ebaõnnestus. Proovi uuesti.",
+        AppLanguage.EN to "Could not add the person. Please try again."
+    ),
+    "sync.error.dependent_update_failed" to mapOf(
+        AppLanguage.ET to "Isiku muutmine ebaõnnestus. Proovi uuesti.",
+        AppLanguage.EN to "Could not change the person. Please try again."
+    ),
+    "sync.error.dependent_delete_failed" to mapOf(
+        AppLanguage.ET to "Isiku kustutamine ebaõnnestus. Proovi uuesti.",
+        AppLanguage.EN to "Could not delete the person. Please try again."
+    ),
+    "sync.error.dependent_local_delete_failed" to mapOf(
+        AppLanguage.ET to "Isiku kohalike andmete kustutamine ebaõnnestus.",
+        AppLanguage.EN to "Could not delete the person's data on this device."
+    ),
     "settings.link_child_title"  to mapOf(AppLanguage.ET to "Lisa laps",             AppLanguage.EN to "Add child"),
     "settings.link_child_prompt" to mapOf(AppLanguage.ET to "Sisesta lapse jagamiskood:", AppLanguage.EN to "Enter child's sharing code:"),
     "settings.link_btn"          to mapOf(AppLanguage.ET to "Seo",                   AppLanguage.EN to "Link"),

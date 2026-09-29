@@ -126,7 +126,7 @@ class RelationSyncManagerTest {
 
         assertEquals(mapOf("uid" to KID), fake.data("pairingCodes/OLDCODE1"))
         assertNull(fake.data("pairingCodes/$CODE"))
-        assertEquals(listOf("Koodi genereerimine ebaõnnestus: offline"), errors)
+        assertEquals(listOf("sync.error.code_generate_failed"), errors)
     }
 
     @Test
@@ -136,7 +136,7 @@ class RelationSyncManagerTest {
 
         assertNull(manager.generatePairingCode(db, KID) { errors += it })
 
-        assertEquals(listOf("Koodi genereerimine ebaõnnestus: offline"), errors)
+        assertEquals(listOf("sync.error.code_generate_failed"), errors)
         assertTrue(fake.writes.isEmpty())
         verify(exactly = 0) { profileStore.setPairingCode(any()) }
     }
@@ -188,10 +188,10 @@ class RelationSyncManagerTest {
 
         assertEquals(
             listOf(
-                "Koodi ei leitud. Kontrolli ja proovi uuesti.",
-                "Vigane kood. Proovi uuesti.",
-                "Sa ei saa iseennast lisada.",
-                "Koodi kontrollimine ebaõnnestus: offline"
+                "sync.error.code_not_found",
+                "sync.error.code_invalid",
+                "sync.error.code_self",
+                "sync.error.code_check_failed"
             ),
             errors
         )

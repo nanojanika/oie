@@ -103,8 +103,9 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         ReminderValidation.Unavailable
     }
 
-    private fun showNotification(context: Context, payload: ReminderPayload) {
-        val lang = if (context.resources.configuration.locales[0].language == "en") AppLanguage.EN else AppLanguage.ET
+    @androidx.annotation.VisibleForTesting(otherwise = androidx.annotation.VisibleForTesting.PRIVATE)
+    internal fun showNotification(context: Context, payload: ReminderPayload) {
+        val lang = reminderLanguage(context)
         val medName = payload.medicationName.ifBlank { AppStrings.get("notif.med_default_name", lang) }
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         NotificationChannels.ensureMedication(context, lang, renameExisting = false)
@@ -126,7 +127,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             Intent(context, MedicationReminderReceiver::class.java).apply {
                 action = ACTION_DISMISSED
                 putExtra(EXTRA_ENTRY_ID, payload.entryId)
-                putExtra(EXTRA_MED_NAME, medName)
+                putExtra(EXTRA_MED_NAME, payload.medicationName)
                 putExtra(EXTRA_NOTES, payload.notes)
                 putExtra(EXTRA_TARGET_UID, payload.targetUid)
                 putExtra(EXTRA_TARGET_NAME, payload.targetName)
@@ -281,6 +282,8 @@ internal suspend fun completeTakenAction(
         finish()
     }
 }
+
+internal fun reminderLanguage(context: Context): AppLanguage = UserProfileStore(context).getLanguage()
 
 internal suspend fun recordReminderTaken(
     context: Context,

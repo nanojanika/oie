@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import android.content.res.Configuration
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.RememberObserver
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import ee.nano.util.DateUtils
 import java.time.Instant
 import java.time.ZoneOffset
+import java.time.format.TextStyle
 import java.util.Locale
 
 private val ESTONIAN_MONTHS_FULL = DateUtils.ESTONIAN_MONTHS_FULL
@@ -93,39 +95,7 @@ fun DateInputDialog(
             millis
         }
 
-    val formatter = remember(lang) {
-        if (lang == AppLanguage.EN) {
-            object : DatePickerFormatter {
-                override fun formatMonthYear(monthMillis: Long?, locale: Locale): String? {
-                    if (monthMillis == null) return null
-                    val date = Instant.ofEpochMilli(monthMillis).atZone(ZoneOffset.UTC)
-                    val mn = ENGLISH_MONTHS_FULL[date.monthValue - 1]
-                    return "$mn ${date.year}"
-                }
-                override fun formatDate(dateMillis: Long?, locale: Locale, forContentDescription: Boolean): String? {
-                    if (dateMillis == null) return null
-                    val date = Instant.ofEpochMilli(dateMillis).atZone(ZoneOffset.UTC)
-                    val mn = ENGLISH_MONTHS_FULL[date.monthValue - 1]
-                    return "${mn} ${date.dayOfMonth}, ${date.year}"
-                }
-            }
-        } else {
-            object : DatePickerFormatter {
-                override fun formatMonthYear(monthMillis: Long?, locale: Locale): String? {
-                    if (monthMillis == null) return null
-                    val date = Instant.ofEpochMilli(monthMillis).atZone(ZoneOffset.UTC)
-                    val mn = ESTONIAN_MONTHS_FULL[date.monthValue - 1]
-                    return "$mn ${date.year}"
-                }
-                override fun formatDate(dateMillis: Long?, locale: Locale, forContentDescription: Boolean): String? {
-                    if (dateMillis == null) return null
-                    val date = Instant.ofEpochMilli(dateMillis).atZone(ZoneOffset.UTC)
-                    val mn = ESTONIAN_MONTHS_FULL[date.monthValue - 1]
-                    return "${date.dayOfMonth}. $mn ${date.year}"
-                }
-            }
-        }
-    }
+    val formatter = remember(lang) { datePickerFormatter(lang) }
     val pickerLocale = datePickerLocale(lang)
     val currentConfig = LocalConfiguration.current
     val localizedConfig = remember(currentConfig, lang) {
@@ -139,10 +109,7 @@ fun DateInputDialog(
         context.createConfigurationContext(config)
     }
 
-    remember(pickerLocale) {
-        Locale.setDefault(pickerLocale)
-        true
-    }
+    remember(pickerLocale) { PickerDefaultLocale.Hold(pickerLocale) }
 
     val datePickerState = rememberSaveable(
         lang, isLandscape, minSelectableIso, initialIso,
@@ -151,7 +118,6 @@ fun DateInputDialog(
             restore = { millis: Long ->
                 val restoredMillis = millis.takeIf { it != Long.MIN_VALUE }
                 val selectedMillis = coerceToSelectableDate(restoredMillis)
-                Locale.setDefault(pickerLocale)
                 DatePickerState(
                     locale                    = pickerLocale,
                     initialSelectedDateMillis = selectedMillis,
@@ -226,6 +192,64 @@ fun DateInputDialog(
                 showModeToggle   = true,
                 dateFormatter    = formatter
             )
+        }
+    }
+}
+
+internal object PickerDefaultLocale {
+    private val lock = Any()
+    private var holds = 0
+    private var saved: Locale? = null
+    private var applied: Locale? = null
+
+    fun acquire(locale: Locale) = synchronized(lock) {
+        if (holds == 0) saved = Locale.getDefault()
+        holds++
+        applied = locale
+        Locale.setDefault(locale)
+    }
+
+    fun release() = synchronized(lock) {
+        if (holds == 0) return@synchronized
+        holds--
+        if (holds == 0) {
+            val previous = saved
+            if (previous != null && Locale.getDefault() == applied) Locale.setDefault(previous)
+            saved = null
+            applied = null
+        }
+    }
+
+    class Hold(locale: Locale) : RememberObserver {
+        private var released = false
+
+        init { acquire(locale) }
+
+        private fun end() {
+            if (!released) { released = true; release() }
+        }
+
+        override fun onRemembered() = Unit
+        override fun onForgotten() = end()
+        override fun onAbandoned() = end()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal fun datePickerFormatter(lang: AppLanguage): DatePickerFormatter {
+    val months = if (lang == AppLanguage.EN) ENGLISH_MONTHS_FULL else ESTONIAN_MONTHS_FULL
+    val dayDot = if (lang == AppLanguage.EN) "" else "."
+    return object : DatePickerFormatter {
+        override fun formatMonthYear(monthMillis: Long?, locale: Locale): String? {
+            if (monthMillis == null) return null
+            val date = Instant.ofEpochMilli(monthMillis).atZone(ZoneOffset.UTC)
+            return "${months[date.monthValue - 1]} ${date.year}"
+        }
+        override fun formatDate(dateMillis: Long?, locale: Locale, forContentDescription: Boolean): String? {
+            if (dateMillis == null) return null
+            val date = Instant.ofEpochMilli(dateMillis).atZone(ZoneOffset.UTC)
+            val text = "${date.dayOfMonth}$dayDot ${months[date.monthValue - 1]} ${date.year}"
+            return if (forContentDescription) "${date.dayOfWeek.getDisplayName(TextStyle.FULL, datePickerLocale(lang))}, $text" else text
         }
     }
 }

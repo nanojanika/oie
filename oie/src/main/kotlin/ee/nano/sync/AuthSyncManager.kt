@@ -67,7 +67,7 @@ class AuthSyncManager(
             onSignedIn(uid)
         } catch (e: Exception) {
             Log.w(TAG, "Anonymous sign-in failed: ${e.message}")
-            _lastError.value = "Firebase auth failed: ${e.message}"
+            _lastError.value = "sync.error.auth_failed"
         }
     }
 

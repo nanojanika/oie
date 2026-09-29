@@ -253,7 +253,7 @@ class SyncService(
         val db = dbOrThrow()
         val parentUid = currentUid.value ?: return null
         val preview = previewChildByCode(code) ?: return null
-        if (preview.isAlreadyLinked && !allowExistingUpdate) { authManager.setLastError("Laps on juba seotud."); return null }
+        if (preview.isAlreadyLinked && !allowExistingUpdate) { authManager.setLastError("sync.error.already_linked"); return null }
         return try {
             db.collection("users").document(parentUid).collection("linkedChildren").document(preview.childUid)
                 .set(mapOf("nickname" to preview.nickname, "avatar" to preview.avatar)).await()
@@ -266,7 +266,13 @@ class SyncService(
             listenToChildMarks(preview.childUid)
             profileStore.setPairingCode(null)
             child
-        } catch (e: Exception) { authManager.setLastError("Sidumine ebaõnnestus: ${e.message}"); null }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "linkChild failed: ${e.message}")
+            authManager.setLastError("sync.error.link_failed")
+            null
+        }
     }
     fun unlinkChild(childUid: String) {
         val db = dbOrThrow()
@@ -345,7 +351,7 @@ class SyncService(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "deleteAccount failed: ${e.message}")
-            authManager.setLastError("Konto kustutamine ebaõnnestus: ${e.message}")
+            authManager.setLastError("sync.error.account_delete_failed")
             return false
         }
         dao.clearAllUserData()
@@ -366,7 +372,7 @@ class SyncService(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "deleteDependent local cleanup failed: ${e.message}")
-                authManager.setLastError("Isiku kohalike andmete kustutamine ebaõnnestus: ${e.message}")
+                authManager.setLastError("sync.error.dependent_local_delete_failed")
             }
             diaryManager.onDependentRemoved(depId)
             medicationManager.onDependentRemoved(depId)

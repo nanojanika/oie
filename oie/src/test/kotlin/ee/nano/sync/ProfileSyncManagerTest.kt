@@ -526,7 +526,7 @@ class ProfileSyncManagerTest {
         manager.updateDependent(fake.db, PARENT, DEP, "Vanaisa", "👴") { errors += it }
         advanceUntilIdle()
 
-        assertEquals(listOf("Isiku muutmine ebaõnnestus: offline"), errors)
+        assertEquals(listOf("sync.error.dependent_update_failed"), errors)
     }
 
     @Test
@@ -558,7 +558,7 @@ class ProfileSyncManagerTest {
 
         assertTrue(fake.writes.isEmpty())
         assertEquals(0, removed)
-        assertEquals(listOf("Isiku kustutamine ebaõnnestus: offline"), errors)
+        assertEquals(listOf("sync.error.dependent_delete_failed"), errors)
         assertEquals(listOf(DEP, "dep2"), manager.dependents.value.map { it.id })
     }
 
@@ -575,7 +575,7 @@ class ProfileSyncManagerTest {
 
         assertEquals(marks.take(500).map { Write(Op.DELETE, it, batched = true) }, fake.writes)
         assertEquals(0, removed)
-        assertEquals(listOf("Isiku kustutamine ebaõnnestus: offline"), errors)
+        assertEquals(listOf("sync.error.dependent_delete_failed"), errors)
         assertEquals(listOf(DEP, "dep2"), manager.dependents.value.map { it.id })
     }
 
@@ -589,7 +589,7 @@ class ProfileSyncManagerTest {
         assertFalse(manager.deleteDependent(fake.db, PARENT, DEP, { errors += it }, { error("removed") }))
 
         assertTrue(fake.writes.isEmpty())
-        assertEquals(listOf("Isiku kustutamine ebaõnnestus: offline"), errors)
+        assertEquals(listOf("sync.error.dependent_delete_failed"), errors)
         assertEquals(listOf(DEP, "dep2"), manager.dependents.value.map { it.id })
     }
 
@@ -602,7 +602,7 @@ class ProfileSyncManagerTest {
         assertFalse(manager.deleteDependent(fake.db, PARENT, DEP, { errors += it }, { error("removed") }))
 
         assertEquals(DELETE_BATCH_TIMEOUT_MS, currentTime)
-        assertEquals(listOf("Isiku kustutamine ebaõnnestus: Delete batch timed out"), errors)
+        assertEquals(listOf("sync.error.dependent_delete_failed"), errors)
         assertEquals(listOf(DEP, "dep2"), manager.dependents.value.map { it.id })
     }
 

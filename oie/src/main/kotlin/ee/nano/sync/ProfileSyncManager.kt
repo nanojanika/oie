@@ -266,9 +266,11 @@ class ProfileSyncManager(
                     .collection("dependents").document(id)
                     .set(mapOf("nickname" to nickname, "avatar" to avatar))
                     .await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "createDependent failed: ${e.message}")
-                onLastError("Isiku loomine ebaõnnestus: ${e.message}")
+                onLastError("sync.error.dependent_create_failed")
             }
         }
     }
@@ -280,9 +282,11 @@ class ProfileSyncManager(
                     .collection("dependents").document(id)
                     .set(mapOf("nickname" to nickname, "avatar" to avatar))
                     .await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "updateDependent failed: ${e.message}")
-                onLastError("Isiku muutmine ebaõnnestus: ${e.message}")
+                onLastError("sync.error.dependent_update_failed")
             }
         }
     }
@@ -303,7 +307,7 @@ class ProfileSyncManager(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "deleteDependent failed: ${e.message}")
-            onLastError("Isiku kustutamine ebaõnnestus: ${e.message}")
+            onLastError("sync.error.dependent_delete_failed")
             return false
         }
         onRemoved(id)
