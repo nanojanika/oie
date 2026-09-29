@@ -343,10 +343,26 @@ class SyncService(
                 authManager.setLastError("sync.error.unlink_failed")
             }
         }
-        listenerManager.removeChildListeners(childUid)
         profileManager.removeLinkedChild(childUid)
+        forgetChild(childUid)
+    }
+
+    private fun forgetChild(childUid: String) {
+        val syncedEntries = childrenMedicationEntries.value[childUid].orEmpty()
+        listenerManager.removeChildListeners(childUid)
         diaryManager.onChildRemoved(childUid)
         medicationManager.onChildRemoved(childUid)
+        profileStore.clearPerson(childUid)
+        scope.launch {
+            try {
+                cancelPersonReminders(childUid, syncedEntries)
+                dao.deleteMedicationForTarget(childUid)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Unlinked child local cleanup failed", e)
+            }
+        }
     }
 
     fun requestRoleChange() = relationManager.requestRoleChange(dbOrThrow(), currentUid.value ?: "")
@@ -411,6 +427,13 @@ class SyncService(
             authManager.setLastError("sync.error.account_delete_failed")
             return false
         }
+        try {
+            cancelAllReminders()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Cancelling reminders before the account wipe failed", e)
+        }
         dao.clearAllUserData()
         profileStore.clearProfile()
         signOutAndRestore()
@@ -467,10 +490,19 @@ class SyncService(
 
     fun rescheduleSyncedReminders() = reminderSyncManager.resyncAll()
 
-    private suspend fun cancelDependentReminders(depId: String) {
-        val ids = dao.getAllMedicationEntriesTarget(depId).flatMap { listOfNotNull(it.id, it.remoteId) } +
-            dependentMedicationEntries.value[depId].orEmpty().flatMap { listOfNotNull(it.id, it.remoteId) }
-        ids.toSet().forEach { MedicationReminderScheduler.cancelReminder(context, it, depId) }
+    private suspend fun cancelDependentReminders(depId: String) =
+        cancelPersonReminders(depId, dependentMedicationEntries.value[depId].orEmpty())
+
+    private suspend fun cancelPersonReminders(targetUid: String, synced: List<MedicationEntry>) {
+        val ids = (dao.getAllMedicationEntriesTarget(targetUid) + synced).flatMap { listOfNotNull(it.id, it.remoteId) }
+        ids.toSet().forEach { MedicationReminderScheduler.cancelReminder(context, it, targetUid) }
+    }
+
+    private suspend fun cancelAllReminders() {
+        dao.getActiveMedicationEntries().forEach { MedicationReminderScheduler.cancelReminder(context, it) }
+        remoteOwnMedicationEntries.value.forEach { MedicationReminderScheduler.cancelReminder(context, it) }
+        childrenMedicationEntries.value.forEach { (uid, entries) -> cancelPersonReminders(uid, entries) }
+        dependentMedicationEntries.value.forEach { (id, entries) -> cancelPersonReminders(id, entries) }
     }
     fun uploadDependentSymptomMark(pUid: String, dId: String, mark: SymptomMark) {
         if (skipDeletingDependent(dId)) return
@@ -486,7 +518,7 @@ class SyncService(
     private fun listenToLinkedChildren(parentUid: String) = profileManager.listenToLinkedChildren(dbOrThrow(), parentUid,
         onChildAdded = { listenToChildMarks(it) },
         onChildRequestsListen = { listenToAccountDeletionRequest(it); listenToRoleChangeRequest(it) },
-        onChildRequestsListenerRemove = { removeChildRequestListeners(it) },
+        onChildRequestsListenerRemove = { removeChildRequestListeners(it); forgetChild(it) },
         onSnapshot = { reattachOwnListeners(parentUid) }
     )
 

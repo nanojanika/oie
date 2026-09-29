@@ -387,6 +387,16 @@ class MedicationReminderRegressionTest {
     }
 
     @Test
+    fun `a removed person's alarm and snooze stay silent and stop`() {
+        listOf(false, true).forEach { isSnooze ->
+            assertEquals(
+                ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = false),
+                decideReminderDelivery(ReminderValidation.PersonRemoved, isSnooze, today = "2026-08-11")
+            )
+        }
+    }
+
+    @Test
     fun `taken and invalid dates suppress while preserving or ending recurrence`() {
         val dueEntry = entry(startDate = "2026-08-01")
         val taken = decideReminderDelivery(

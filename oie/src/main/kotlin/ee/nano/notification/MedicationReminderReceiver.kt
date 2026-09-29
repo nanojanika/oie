@@ -102,7 +102,9 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         val taken = localEntry?.let {
             dao.getMedicationTakenLogForDate(it.id, today, payload.targetUid) != null
         } ?: false
-        ReminderValidation.Available(localEntry, taken)
+        val personRemoved = localEntry == null && payload.targetUid != null &&
+            UserProfileStore(context).getPersonType(payload.targetUid) == null
+        if (personRemoved) ReminderValidation.PersonRemoved else ReminderValidation.Available(localEntry, taken)
     } catch (e: Exception) {
         AppLog.w(TAG, "Local validation unavailable; delivering the payload", e) { "entry ${payload.entryId}" }
         ReminderValidation.Unavailable

@@ -502,6 +502,29 @@ class MedicationReminderAlarmTest {
         assertTrue(alarms().isEmpty())
     }
 
+    @Test
+    fun `an alarm left behind by an unlinked child stays silent and stops`() {
+        val fired = fireableAlarmFor(entry(id = 41L, targetUid = "gone-child"))
+
+        receive(MedicationReminderReceiver(), fired.intent)
+
+        assertTrue(shadowOf(notificationManager).allNotifications.isEmpty())
+        assertTrue(alarms().isEmpty())
+    }
+
+    @Test
+    fun `a linked child's synced course without a Room copy yet is still shown and advanced`() {
+        UserProfileStore(app).savePersonType("child-uid", "child")
+        val fired = fireableAlarmFor(entry(id = 42L, targetUid = "child-uid"))
+
+        receive(MedicationReminderReceiver(), fired.intent)
+
+        assertNotNull(
+            shadowOf(notificationManager).getNotification(requestCode("child-uid", 42L, MedicationReminderIdentity.Purpose.NOTIFICATION))
+        )
+        assertTrue(alarms().single().triggerAtMs > fired.triggerMs)
+    }
+
     private class FiredAlarm(val intent: Intent, val triggerMs: Long)
 
     private fun fireableAlarmFor(entry: MedicationEntry): FiredAlarm {
