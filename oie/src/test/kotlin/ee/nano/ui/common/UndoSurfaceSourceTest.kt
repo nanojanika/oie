@@ -39,21 +39,27 @@ class UndoSurfaceSourceTest {
     }
 
     @Test
-    fun `only the app shell constructs a controller`() {
+    fun `only the undo view model constructs a controller`() {
         val mainSources = sourceDir("src/main/kotlin/ee/nano")
             .walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
-            .filterNot { it.name == "UndoController.kt" }
+            .toList()
 
         val construction = Regex("""(?<![A-Za-z])UndoController\(""")
-        val constructing = mainSources.filter { construction.containsMatchIn(it.readText()) }.toList()
-
+        val constructing = mainSources.filter { construction.containsMatchIn(it.readText()) }.map { it.name }
         assertEquals(
-            "Expected only AppShell.kt to construct an UndoController, found: " +
-                constructing.joinToString { it.name },
-            listOf("AppShell.kt"),
-            constructing.map { it.name }
+            "Expected only UndoController.kt (UndoViewModel and the preview default) to construct an UndoController, found: $constructing",
+            listOf("UndoController.kt"),
+            constructing
         )
+
+        val declaration = mainSources.single { it.name == "UndoController.kt" }.readText()
+        assertEquals(2, construction.findAll(declaration.replace("class UndoController(", "")).count())
+        assertTrue(declaration.containsCode("val controller = UndoController(viewModelScope)"))
+
+        val shell = sourceFile("src/main/kotlin/ee/nano/ui/navigation/AppShell.kt").readText()
+        assertTrue(shell.containsCode("val undoController = rememberAppUndoController()"))
+        assertFalse(shell.contains("remember { UndoController"))
     }
 
     @Test
@@ -119,6 +125,16 @@ class UndoSurfaceSourceTest {
     }
 
     private fun sourceFile(relativePath: String): File = repoFile("oie/$relativePath")
+
+    @Test
+    fun `the symptom card undo replays with the mark id captured when the card opened`() {
+        val source = sourceFile("src/main/kotlin/ee/nano/ui/diary/SymptomMarkCalendar.kt").readText()
+        val applySave = source.substringAfter("fun applySave(").substringBefore("SymptomMarkNoteDialog(")
+
+        assertTrue(source.containsCode("val markIdAtOpen = noteDialogMarkId"))
+        assertTrue(applySave.containsCode("DayMarkRef(markIdAtOpen,"))
+        assertFalse(applySave.contains("noteDialogMarkId"))
+    }
 
     private fun String.containsCode(snippet: String): Boolean =
         Regex(snippet.trim().split(Regex("""\s+""")).joinToString("""\s*""") { Regex.escape(it) }).containsMatchIn(this)

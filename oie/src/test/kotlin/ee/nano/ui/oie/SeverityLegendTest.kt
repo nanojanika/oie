@@ -111,4 +111,17 @@ class SeverityLegendTest {
             )
         }
     }
+
+    @Test
+    fun `the generic scale prints the classifier's own 10 and 100`() {
+        val generic = OieSeverity.GENERIC_THRESHOLDS
+        assertEquals("< 10", severityRange(OieSeverity.LOW, generic))
+        assertEquals("10–100", severityRange(OieSeverity.MODERATE, generic))
+        assertEquals("> 100", severityRange(OieSeverity.HIGH, generic))
+        assertNull(severityRange(OieSeverity.NONE, generic))
+        assertEquals(OieSeverity.LOW, OieSeverity.fromForecast("9.9", null))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromForecast("10", null))
+        assertEquals(OieSeverity.MODERATE, OieSeverity.fromForecast("100", null))
+        assertEquals(OieSeverity.HIGH, OieSeverity.fromForecast("100.1", null))
+    }
 }

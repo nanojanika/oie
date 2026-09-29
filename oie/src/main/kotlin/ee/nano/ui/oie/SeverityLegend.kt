@@ -46,8 +46,11 @@ fun severityRangeLabel(
     return "$name ($range ${AppStrings.get("season.unit", lang)})"
 }
 
-fun severityRange(level: OieSeverity, indicator: OieIndicator): String? {
-    val (lowMod, modHigh) = indicator.getThresholds()
+fun severityRange(level: OieSeverity, indicator: OieIndicator): String? =
+    severityRange(level, indicator.getThresholds())
+
+fun severityRange(level: OieSeverity, thresholds: Pair<Float, Float>): String? {
+    val (lowMod, modHigh) = thresholds
     return when (level) {
         OieSeverity.LOW      -> "< ${formatThreshold(lowMod)}"
         OieSeverity.MODERATE -> "${formatThreshold(lowMod)}–${formatThreshold(modHigh)}"
@@ -130,7 +133,22 @@ fun SeverityThresholdsSheet(onDismiss: () -> Unit) {
                         high     = severityRange(OieSeverity.HIGH, indicator).orEmpty()
                     )
                 }
+                val generic = OieSeverity.GENERIC_THRESHOLDS
+                val totalLabel = AppStrings.get("severity.thresholds.row_total", lang)
+                ThresholdRow(
+                    species  = "Σ $totalLabel",
+                    spokenSpecies = totalLabel,
+                    low      = severityRange(OieSeverity.LOW, generic).orEmpty(),
+                    moderate = severityRange(OieSeverity.MODERATE, generic).orEmpty(),
+                    high     = severityRange(OieSeverity.HIGH, generic).orEmpty()
+                )
             }
+
+            Text(
+                text = AppStrings.get("severity.thresholds.total_note", lang),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+            )
 
             Text(
                 text = AppStrings.get("severity.thresholds.source", lang),
@@ -147,14 +165,15 @@ private fun ThresholdRow(
     low: String,
     moderate: String,
     high: String,
-    isHeader: Boolean = false
+    isHeader: Boolean = false,
+    spokenSpecies: String = species
 ) {
     val style = if (isHeader) MaterialTheme.typography.labelMedium
                 else MaterialTheme.typography.bodySmall
     val weight = if (isHeader) FontWeight.SemiBold else FontWeight.Normal
 
     val rowSemantics = if (isHeader) Modifier else Modifier.semantics(mergeDescendants = true) {
-        contentDescription = "$species: $low, $moderate, $high"
+        contentDescription = "$spokenSpecies: $low, $moderate, $high"
     }
 
     Row(

@@ -156,6 +156,8 @@ class AppStringsTest {
             "severity.thresholds.intro",
             "severity.thresholds.unit_note",
             "severity.thresholds.col_species",
+            "severity.thresholds.row_total",
+            "severity.thresholds.total_note",
             "severity.thresholds.source",
             "severity.thresholds.info_cd"
         )

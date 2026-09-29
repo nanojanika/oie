@@ -50,6 +50,11 @@ internal val CommonStrings = mapOf(
         AppLanguage.EN to "All values in {unit} — pollen grains, or spores for Alternaria."
     ),
     "severity.thresholds.col_species" to mapOf(AppLanguage.ET to "Liik", AppLanguage.EN to "Species"),
+    "severity.thresholds.row_total" to mapOf(AppLanguage.ET to "Kokku / muu", AppLanguage.EN to "Total / other"),
+    "severity.thresholds.total_note" to mapOf(
+        AppLanguage.ET to "Σ on päeva kõigi liikide summa. See ja tundmatu liik värvitakse rea „Kokku / muu” skaala järgi.",
+        AppLanguage.EN to "Σ is the day's total of all species. It and any unknown species are coloured on the “Total / other” scale."
+    ),
     "severity.thresholds.source" to mapOf(
         AppLanguage.ET to "Allikas: Eesti aerobioloogilise seire aruanne (ohuseire.ee).",
         AppLanguage.EN to "Source: Estonian Aerobiological Monitoring Report (ohuseire.ee)."

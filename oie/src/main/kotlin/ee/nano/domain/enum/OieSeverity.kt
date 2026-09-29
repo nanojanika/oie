@@ -19,7 +19,7 @@ enum class OieSeverity(
     fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 
     companion object {
-        private val GENERIC_THRESHOLDS = 10f to 100f
+        val GENERIC_THRESHOLDS = 10f to 100f
 
         fun fromMeasured(value: String, indicator: OieIndicator?): OieSeverity {
             val v = value.toFloatOrNull() ?: return NONE

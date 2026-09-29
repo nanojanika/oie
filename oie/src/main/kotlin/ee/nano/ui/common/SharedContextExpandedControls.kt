@@ -33,6 +33,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.DateRangePreset
@@ -104,89 +106,91 @@ fun SharedContextExpandedControls(
             )
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (showDateRange) {
-                if (showPresets) {
-                    DateRangePreset.entries.forEach { preset ->
-                        FilterChip(
-                            selected = !useCustomRange && preset == selectedPreset,
-                            onClick = { onDateRangePresetChanged(preset) },
-                            label = {
-                                Text(
-                                    text = preset.label(lang),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
-                                    else FontWeight.Normal
+        Column(modifier = Modifier.semantics { isTraversalGroup = true }) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (showDateRange) {
+                    if (showPresets) {
+                        DateRangePreset.entries.forEach { preset ->
+                            FilterChip(
+                                selected = !useCustomRange && preset == selectedPreset,
+                                onClick = { onDateRangePresetChanged(preset) },
+                                label = {
+                                    Text(
+                                        text = preset.label(lang),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (!useCustomRange && preset == selectedPreset) FontWeight.Bold
+                                        else FontWeight.Normal
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
-                            },
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .height(24.dp)
+                                .width(1.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant)
+                        )
+                    }
+                    InputChip(
+                        selected = useCustomRange || usesForecastDates,
+                        onClick = { showStartDatePicker = true },
+                        label = { Text(DateUtils.isoToShortDisplay(effectiveStartIso), style = MaterialTheme.typography.labelMedium) },
+                        leadingIcon = {
+                            Icon(Icons.Filled.DateRange, contentDescription = AppStrings.get("oie.start_date", lang), modifier = Modifier.size(14.dp))
+                        }
+                    )
+                    InputChip(
+                        selected = useCustomRange || usesForecastDates,
+                        onClick = { showEndDatePicker = true },
+                        label = { Text(DateUtils.isoToShortDisplay(effectiveEndIso), style = MaterialTheme.typography.labelMedium) },
+                        leadingIcon = {
+                            Icon(Icons.Filled.DateRange, contentDescription = AppStrings.get("oie.end_date", lang), modifier = Modifier.size(14.dp))
+                        }
+                    )
+                }
+            
+                if (showPlace) {
+                    if (showDateRange) {
+                        Box(
+                            modifier = Modifier
+                                .height(24.dp)
+                                .width(1.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant)
+                        )
+                    }
+                    OieStation.entries.forEach { station ->
+                        FilterChip(
+                            selected = station == selectedStation,
+                            onClick = { onSelectedStationChanged(station) },
+                            label = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                 selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .height(24.dp)
-                            .width(1.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant)
-                    )
-                }
-                InputChip(
-                    selected = useCustomRange || usesForecastDates,
-                    onClick = { showStartDatePicker = true },
-                    label = { Text(DateUtils.isoToShortDisplay(effectiveStartIso), style = MaterialTheme.typography.labelMedium) },
-                    leadingIcon = {
-                        Icon(Icons.Filled.DateRange, contentDescription = AppStrings.get("oie.start_date", lang), modifier = Modifier.size(14.dp))
-                    }
-                )
-                InputChip(
-                    selected = useCustomRange || usesForecastDates,
-                    onClick = { showEndDatePicker = true },
-                    label = { Text(DateUtils.isoToShortDisplay(effectiveEndIso), style = MaterialTheme.typography.labelMedium) },
-                    leadingIcon = {
-                        Icon(Icons.Filled.DateRange, contentDescription = AppStrings.get("oie.end_date", lang), modifier = Modifier.size(14.dp))
-                    }
-                )
-            }
-            
-            if (showPlace) {
-                if (showDateRange) {
-                    Box(
-                        modifier = Modifier
-                            .height(24.dp)
-                            .width(1.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant)
-                    )
-                }
-                OieStation.entries.forEach { station ->
-                    FilterChip(
-                        selected = station == selectedStation,
-                        onClick = { onSelectedStationChanged(station) },
-                        label = { Text(station.name(lang), style = MaterialTheme.typography.labelMedium) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    )
                 }
             }
-        }
 
-        if (showPlace) {
-            Text(
-                text = AppStrings.get("context.place_info", lang),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-            )
+            if (showPlace) {
+                Text(
+                    text = AppStrings.get("context.place_info", lang),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
         }
 
         if (showDateRange && showStartDatePicker) {
