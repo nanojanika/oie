@@ -4,10 +4,10 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import ee.nano.testsupport.repoFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class OiePaletteTest {
 
@@ -90,7 +90,7 @@ class OiePaletteTest {
 
     @Test
     fun `no main source outside the theme writes the marked-day red or an ad-hoc divider alpha`() {
-        val sourceRoot = projectFile("oie/src/main/kotlin")
+        val sourceRoot = repoFile("oie/src/main/kotlin")
         val sources = sourceRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
         assertTrue("No Kotlin sources found under $sourceRoot", sources.isNotEmpty())
         val home = "ee/nano/ui/theme/OieTheme.kt"
@@ -111,13 +111,5 @@ class OiePaletteTest {
     private fun contrast(a: Color, b: Color): Float {
         val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
         return (hi + 0.05f) / (lo + 0.05f)
-    }
-
-    private fun projectFile(relativePath: String): File {
-        var dir = File("").absoluteFile
-        while (!File(dir, "settings.gradle.kts").exists()) {
-            dir = dir.parentFile ?: error("Could not locate the project root from ${File("").absolutePath}")
-        }
-        return File(dir, relativePath)
     }
 }

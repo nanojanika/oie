@@ -1,5 +1,6 @@
 package ee.nano.ui.analysis
 
+import ee.nano.testsupport.repoFile
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,12 +58,5 @@ class AnalysisSubtabRestorationSourceTest {
         assertFalse(table.contains(".clickable"))
     }
 
-    private fun sourceFile(relativePath: String): File {
-        val candidates = listOf(
-            File(relativePath),
-            File("oie/$relativePath")
-        )
-        return candidates.firstOrNull { it.isFile }
-            ?: error("$relativePath not found from ${File(".").absolutePath}")
-    }
+    private fun sourceFile(relativePath: String): File = repoFile("oie/$relativePath")
 }

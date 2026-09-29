@@ -9,11 +9,11 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationTakenFact
 import ee.nano.domain.model.PersonExportBlock
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.testsupport.repoFile
 import ee.nano.util.AppLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.nio.file.Files
-import java.nio.file.Paths
 
 class ExportCsvGoldenFileTest {
 
@@ -88,7 +88,7 @@ class ExportCsvGoldenFileTest {
     private fun assertMatchesGolden(name: String, input: ExportInput, lang: AppLanguage) {
         val actual = ExportCsvUseCase().invoke(input, lang = lang)
 
-        val outDir = Paths.get(System.getProperty("user.dir"), "build", "generated_test_baselines")
+        val outDir = repoFile("pollen").toPath().resolve("build/generated_test_baselines")
         Files.createDirectories(outDir)
         val written = outDir.resolve(name)
         Files.write(written, actual.toByteArray(Charsets.UTF_8))

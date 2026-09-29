@@ -1,5 +1,7 @@
 package ee.nano.ui.settings
 
+import ee.nano.testsupport.repoFile
+import ee.nano.testsupport.repoPath
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -137,7 +139,7 @@ class SettingsSectionContentSourceTest {
     fun `auth screen source is not present as a user-facing entry gate`() {
         assertFalse(
             "AuthScreen.kt must not remain as a user-facing Google sign-in gate",
-            sourceFileOrNull("src/main/kotlin/ee/nano/ui/auth/AuthScreen.kt")?.isFile == true
+            repoPath("oie/src/main/kotlin/ee/nano/ui/auth/AuthScreen.kt").exists()
         )
     }
 
@@ -245,16 +247,5 @@ class SettingsSectionContentSourceTest {
         return sourceFile("src/main/kotlin/ee/nano/ui/settings/SettingsSectionContent.kt")
     }
 
-    private fun sourceFile(relativePath: String): File {
-        return sourceFileOrNull(relativePath)
-            ?: error("$relativePath not found from ${File(".").absolutePath}")
-    }
-
-    private fun sourceFileOrNull(relativePath: String): File? {
-        val candidates = listOf(
-            File(relativePath),
-            File("oie/$relativePath")
-        )
-        return candidates.firstOrNull { it.exists() }
-    }
+    private fun sourceFile(relativePath: String): File = repoFile("oie/$relativePath")
 }
