@@ -11,6 +11,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.DailyEffectiveness
@@ -72,25 +74,53 @@ fun EffectivenessTimeline(
                         style = MaterialTheme.typography.bodyMedium
                     )
                 } else {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(
-                            items = uiState.analysis.timeline,
-                            key = { it.date }
-                        ) { day ->
-                            TimelineColumn(
-                                dayData = day,
-                                selectedEvidence = selectedEvidence,
-                                onClick = { onDayClick(day) }
-                            )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(
+                                items = uiState.analysis.timeline,
+                                key = { it.date }
+                            ) { day ->
+                                TimelineColumn(
+                                    dayData = day,
+                                    selectedEvidence = selectedEvidence,
+                                    onClick = { onDayClick(day) }
+                                )
+                            }
+                        }
+                        if (uiState.analysis.timeline.any { it.isOieUnknown }) {
+                            UnknownDayLegend()
                         }
                     }
                 }
             }
         }
+    }
+}
+
+internal const val TIMELINE_UNKNOWN_LEGEND_TAG = "timeline-unknown-legend"
+
+@Composable
+private fun UnknownDayLegend() {
+    val lang = LocalAppLanguage.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .semantics(mergeDescendants = true) {}
+            .testTag(TIMELINE_UNKNOWN_LEGEND_TAG),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        UnknownOieBadge(size = 20.dp)
+        Text(
+            text = AppStrings.get("timeline.legend.unknown", lang),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

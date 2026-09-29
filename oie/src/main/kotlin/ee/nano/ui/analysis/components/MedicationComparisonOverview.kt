@@ -159,6 +159,10 @@ fun MedicationComparisonOverview(
                 if (uiState.analysis.timeline.isEmpty()) {
                     EmptyState(lang)
                 } else {
+                    unavailableSelectedCityNote(uiState.analysis, lang)?.let { note ->
+                        UnavailableSelectedCityNote(note)
+                    }
+
                     val allComparisons = uiState.analysis.oieComparisons.filter { comparison ->
                         val evidence = comparison.evidence
                         evidence.medicationStats.denominator > 0 || evidence.nonMedicationStats.denominator > 0
@@ -199,6 +203,47 @@ fun MedicationComparisonOverview(
         }
         
         Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+internal const val MEDICATION_COMPARISON_UNAVAILABLE_NOTE_TAG = "medication-comparison-unavailable-note"
+
+internal fun unavailableSelectedCityNote(analysis: EffectivenessAnalysis, lang: AppLanguage): String? {
+    val station = analysis.failedSelectedStation ?: return null
+    return String.format(
+        java.util.Locale.ROOT,
+        AppStrings.get("analysis.effectiveness.selected_city_unavailable", lang),
+        station.name(lang)
+    )
+}
+
+@Composable
+private fun UnavailableSelectedCityNote(text: String) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .testTag(MEDICATION_COMPARISON_UNAVAILABLE_NOTE_TAG),
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp).semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Info,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+        }
     }
 }
 

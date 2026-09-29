@@ -21,5 +21,19 @@ internal val EffectivenessStrings = mapOf(
     "timeline.accessibility" to mapOf(
         AppLanguage.ET to "{date}: Õietolm: {oie} ({severity}), {symptoms}, {markedDay}, {medication}",
         AppLanguage.EN to "{date}: Pollen: {oie} ({severity}), {symptoms}, {markedDay}, {medication}"
+    ),
+    "timeline.oie.unavailable" to mapOf(AppLanguage.ET to "andmeid ei õnnestunud laadida", AppLanguage.EN to "could not be loaded"),
+    "timeline.oie.unavailable_value" to mapOf(
+        AppLanguage.ET to "teadmata (andmeid ei õnnestunud laadida)",
+        AppLanguage.EN to "unknown (data could not be loaded)"
+    ),
+    "timeline.severity.unknown" to mapOf(AppLanguage.ET to "Teadmata", AppLanguage.EN to "Unknown"),
+    "timeline.legend.unknown" to mapOf(
+        AppLanguage.ET to "Teadmata: selle päeva õietolmuandmeid ei õnnestunud laadida, päev jääb ravimivõrdlusest välja.",
+        AppLanguage.EN to "Unknown: pollen data for this day could not be loaded, so the day is left out of the medication comparison."
+    ),
+    "analysis.effectiveness.selected_city_unavailable" to mapOf(
+        AppLanguage.ET to "Õietolmuandmeid ei õnnestunud laadida: %1\$s. Kirjeteta päevad on ajajoonel teadmata ja jäävad võrdlusest välja.",
+        AppLanguage.EN to "Could not load pollen data for %1\$s. Days without records are unknown on the timeline and left out of the comparison."
     )
 )

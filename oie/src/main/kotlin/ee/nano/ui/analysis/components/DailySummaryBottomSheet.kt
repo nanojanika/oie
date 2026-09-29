@@ -90,6 +90,11 @@ fun DailySummaryBottomSheet(
     }
 }
 
+internal fun dailySummaryOieValue(dayData: DailyEffectiveness, lang: AppLanguage): String = when {
+    dayData.isOieUnknown -> AppStrings.get("timeline.oie.unavailable_value", lang)
+    else -> dayData.dominantOie?.displayName(lang) ?: AppStrings.get("timeline.oie.none", lang)
+}
+
 @Composable
 private fun DailySummaryContent(
     dayData: DailyEffectiveness,
@@ -115,16 +120,17 @@ private fun DailySummaryContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val oieName = dayData.dominantOie?.displayName(lang) 
-                    ?: AppStrings.get("timeline.oie.none", lang)
-                
+                val oieName = dailySummaryOieValue(dayData, lang)
+
                 Text(
                     text = AppStrings.get("analysis.dominant_trigger_format", lang)
                         .replace("{label}", AppStrings.get("analysis.dominant_trigger", lang))
                         .replace("{value}", oieName),
                     style = MaterialTheme.typography.bodyLarge
                 )
-                SeverityBadge(severity = dayData.oieSeverity)
+                if (!dayData.isOieUnknown) {
+                    SeverityBadge(severity = dayData.oieSeverity)
+                }
             }
         }
 

@@ -6,8 +6,12 @@ import ee.nano.domain.enum.OieStation
 data class EffectivenessAnalysis(
     val timeline: List<DailyEffectiveness>,
     val oieComparisons: List<OieComparison>,
-    val unavailableStations: Set<OieStation> = emptySet()
-)
+    val unavailableStations: Set<OieStation> = emptySet(),
+    val selectedStation: OieStation? = null
+) {
+    val failedSelectedStation: OieStation?
+        get() = selectedStation?.takeIf { it in unavailableStations }
+}
 
 const val MIN_EXPOSURE_DAYS = 1
 

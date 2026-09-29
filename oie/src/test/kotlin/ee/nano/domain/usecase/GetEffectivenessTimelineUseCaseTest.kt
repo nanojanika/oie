@@ -484,6 +484,88 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
+    fun `a failed selected city makes days without records unknown and is reported`() = runBlocking {
+        coEvery { oieRepository.getOieData(any(), OieStation.TARTU) } throws RuntimeException("offline")
+        stubCity(OieStation.TALLINN, birch("2026-05-10", "90", OieStation.TALLINN))
+        mockEvidence(marks = listOf(SymptomMark(date = "2026-05-10", stationId = OieStation.TALLINN.id)))
+
+        val analysis = (useCase("2026-05-10", "2026-05-11", PersonTarget.Self, OieStation.TARTU) as Result.Success).data
+
+        assertFalse("the Tallinn record day loaded", analysis.timeline[0].isOieUnknown)
+        assertTrue("a day without records follows the failed selected city", analysis.timeline[1].isOieUnknown)
+        assertEquals(OieSeverity.NONE, analysis.timeline[1].oieSeverity)
+        assertEquals(OieStation.TARTU, analysis.selectedStation)
+        assertEquals(OieStation.TARTU, analysis.failedSelectedStation)
+    }
+
+    @Test
+    fun `a failed selected city that no day follows is not reported as the selected city`() = runBlocking {
+        coEvery { oieRepository.getOieData(any(), OieStation.TARTU) } throws RuntimeException("offline")
+        stubCity(OieStation.TALLINN, birch("2026-05-10", "90", OieStation.TALLINN))
+        mockEvidence(marks = listOf(SymptomMark(date = "2026-05-10", stationId = OieStation.TALLINN.id)))
+
+        val analysis = (useCase("2026-05-10", "2026-05-10", PersonTarget.Self, OieStation.TARTU) as Result.Success).data
+
+        assertEquals(setOf(OieStation.TARTU), analysis.unavailableStations)
+        assertNull(analysis.selectedStation)
+        assertNull(analysis.failedSelectedStation)
+        assertFalse(analysis.timeline.single().isOieUnknown)
+    }
+
+    @Test
+    fun `an unknown day stays out of both cohorts`() = runBlocking {
+        coEvery { oieRepository.getOieData(any(), OieStation.TALLINN) } throws RuntimeException("offline")
+        stubCity(OieStation.TARTU, birch("2026-05-11", "90", OieStation.TARTU))
+        mockEvidence(
+            marks = listOf(SymptomMark(date = "2026-05-10", stationId = OieStation.TALLINN.id)),
+            logs = listOf(MedicationTakenLog(medicationEntryId = 1L, date = "2026-05-10"))
+        )
+
+        val analysis = (useCase("2026-05-10", "2026-05-11", PersonTarget.Self, OieStation.TARTU) as Result.Success).data
+
+        assertTrue("the failed record city's day is unknown", analysis.timeline[0].isOieUnknown)
+        assertFalse(analysis.timeline[1].isOieUnknown)
+        assertNull("the selected city loaded", analysis.failedSelectedStation)
+        assertTrue(analysis.oieComparisons.isNotEmpty())
+        analysis.oieComparisons.forEach { comparison ->
+            listOf(comparison.evidence.medicationStats, comparison.evidence.nonMedicationStats).forEach { stats ->
+                assertFalse("2026-05-10" in stats.exposedDates)
+                assertFalse("2026-05-10" in stats.overlapDates)
+            }
+        }
+        val birch = analysis.oieComparisons.single { it.indicator == OieIndicator.BIRCH }.evidence
+        assertEquals("the medicated unknown day is not a medication day", 0, birch.medicationStats.denominator)
+        assertEquals(1, birch.nonMedicationStats.denominator)
+    }
+
+    @Test
+    fun `a day with one loaded city of two is not unknown`() = runBlocking {
+        stubCity(OieStation.TALLINN, birch("2026-05-10", "40", OieStation.TALLINN))
+        coEvery { oieRepository.getOieData(any(), OieStation.TARTU) } throws RuntimeException("offline")
+        mockEvidence(
+            entries = listOf(DiaryEntry(date = "2026-05-10", stationId = OieStation.TALLINN.id)),
+            marks = listOf(SymptomMark(date = "2026-05-10", stationId = OieStation.TARTU.id))
+        )
+
+        val analysis = (useCase("2026-05-10", "2026-05-10", PersonTarget.Self, OieStation.TALLINN) as Result.Success).data
+
+        assertFalse(analysis.timeline.single().isOieUnknown)
+        assertEquals(40f, analysis.timeline.single().oieMeasurements[OieIndicator.BIRCH])
+    }
+
+    @Test
+    fun `a city that loads with zero rows stays loaded, not unknown`() = runBlocking {
+        coEvery { oieRepository.getOieData(any(), any()) } returns emptyList()
+        mockEvidence()
+
+        val analysis = (useCase("2026-05-10", "2026-05-11", PersonTarget.Self, OieStation.PARNU) as Result.Success).data
+
+        assertTrue(analysis.timeline.none { it.isOieUnknown })
+        assertTrue(analysis.timeline.all { it.oieSeverity == OieSeverity.NONE })
+        assertNull(analysis.failedSelectedStation)
+    }
+
+    @Test
     fun `every city failing is an error`() = runBlocking {
         coEvery { oieRepository.getOieData(any(), any()) } throws RuntimeException("offline")
         mockEvidence(marks = listOf(SymptomMark(date = "2026-05-10", stationId = OieStation.TALLINN.id)))
