@@ -1,6 +1,7 @@
 package ee.nano.notification
 
 import android.content.BroadcastReceiver
+import ee.nano.app.OieApp
 import android.content.Context
 import android.content.Intent
 import ee.nano.util.AppLog
@@ -26,18 +27,26 @@ internal suspend fun completeBootRescheduling(
 }
 
 internal suspend fun rescheduleAfterBoot(appContext: Context) {
-    if (DatabaseUpdateNotice.openOrNotify(appContext) == null) return
-    MedicationReminderScheduler.rescheduleAllRemindersAndAwait(appContext)
+    if (DatabaseUpdateNotice.openOrNotify(appContext) != null) {
+        MedicationReminderScheduler.rescheduleAllRemindersAndAwait(appContext)
+    }
+    (appContext as? OieApp)?.syncService?.rescheduleSyncedReminders()
 }
+
+internal val RESCHEDULE_ACTIONS: Set<String> = setOf(
+    Intent.ACTION_BOOT_COMPLETED,
+    Intent.ACTION_MY_PACKAGE_REPLACED,
+    "android.intent.action.QUICKBOOT_POWERON",
+    "com.htc.intent.action.QUICKBOOT_POWERON",
+    Intent.ACTION_TIME_CHANGED,
+    Intent.ACTION_TIMEZONE_CHANGED
+)
 
 class BootReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
-        if (action != Intent.ACTION_BOOT_COMPLETED && 
-            action != Intent.ACTION_MY_PACKAGE_REPLACED &&
-            action != "android.intent.action.QUICKBOOT_POWERON" &&
-            action != "com.htc.intent.action.QUICKBOOT_POWERON") return
+        if (action !in RESCHEDULE_ACTIONS) return
 
         AppLog.d(TAG) { "Re-scheduling medication reminders on action: $action" }
         val pendingResult = goAsync()

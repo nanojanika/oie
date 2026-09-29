@@ -296,20 +296,78 @@ class MedicationReminderRegressionTest {
 
     @Test
     fun `DAYS cadence stays anchored across Tallinn daylight saving change`() {
+        val alternateDays = entry(startDate = "2026-03-28", interval = 2)
+        assertEquals(
+            millis("2026-03-30", 8, 0),
+            MedicationReminderScheduler.nextValidOccurrence(
+                alternateDays,
+                millis("2026-03-29", 9, 0)
+            )
+        )
+    }
+
+    @Test
+    fun `a reminder time in the daylight saving gap keeps its time on the following days`() {
+        val daily = entry(startDate = "2027-03-28", reminderTime = "03:30")
+        val gapDay = MedicationReminderScheduler.nextValidOccurrence(daily, millis("2027-03-28", 0, 0))
+        assertEquals(
+            java.time.OffsetDateTime.parse("2027-03-28T04:30+03:00").toInstant().toEpochMilli(),
+            gapDay
+        )
+        assertEquals(
+            java.time.OffsetDateTime.parse("2027-03-29T03:30+03:00").toInstant().toEpochMilli(),
+            MedicationReminderScheduler.nextValidOccurrenceAfterTrigger(daily, gapDay!!, gapDay)
+        )
+    }
+
+    @Test
+    fun `occurrences are planned on the Tallinn date whatever the device zone`() {
         val original = TimeZone.getDefault()
         try {
-            TimeZone.setDefault(TimeZone.getTimeZone("Europe/Tallinn"))
-            val alternateDays = entry(startDate = "2026-03-28", interval = 2)
+            TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+            val oneDay = entry(startDate = "2026-07-02", endDate = "2026-07-02")
+            val now = java.time.Instant.parse("2026-07-01T22:30:00Z")
             assertEquals(
-                millis("2026-03-30", 8, 0),
-                MedicationReminderScheduler.nextValidOccurrence(
-                    alternateDays,
-                    millis("2026-03-29", 9, 0)
-                )
+                java.time.Instant.parse("2026-07-02T05:00:00Z").toEpochMilli(),
+                MedicationReminderScheduler.initialValidOccurrence(oneDay, now.toEpochMilli())
             )
+            assertEquals("2026-07-02", ee.nano.util.DateUtils.today(object : ee.nano.util.IClock {
+                override fun nowInstant() = now
+            }))
         } finally {
             TimeZone.setDefault(original)
         }
+    }
+
+    @Test
+    fun `a reminder recently delivered is not planned again, an older one is`() {
+        val daily = entry(startDate = "2026-08-01")
+        val fired = millis("2026-08-11", 8, 0)
+        val now = millis("2026-08-11", 8, 20)
+        assertEquals(
+            millis("2026-08-12", 8, 0),
+            MedicationReminderScheduler.initialValidOccurrence(daily, now, lastFiredMillis = fired)
+        )
+        assertEquals(fired, MedicationReminderScheduler.initialValidOccurrence(daily, now))
+        assertEquals(
+            millis("2026-08-11", 8, 0),
+            MedicationReminderScheduler.initialValidOccurrence(
+                daily, millis("2026-08-11", 6, 0), lastFiredMillis = fired
+            )
+        )
+    }
+
+    @Test
+    fun `a reminder turned off since the alarm was set stays silent and stops`() {
+        val off = entry(startDate = "2026-08-01").copy(reminderEnabled = false)
+        assertEquals(
+            ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = false),
+            decideReminderDelivery(ReminderValidation.Available(off, takenToday = false), isSnooze = false, today = "2026-08-11")
+        )
+        assertEquals(
+            ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = false),
+            decideReminderDelivery(ReminderValidation.Available(off, takenToday = false), isSnooze = true, today = "2026-08-11")
+        )
     }
 
     @Test
@@ -438,7 +496,7 @@ class MedicationReminderRegressionTest {
         millisecond: Int = 0
     ): Long {
         val parts = date.split("-").map(String::toInt)
-        return Calendar.getInstance().apply {
+        return Calendar.getInstance(TimeZone.getTimeZone("Europe/Tallinn")).apply {
             clear()
             set(parts[0], parts[1] - 1, parts[2], hour, minute, second)
             set(Calendar.MILLISECOND, millisecond)

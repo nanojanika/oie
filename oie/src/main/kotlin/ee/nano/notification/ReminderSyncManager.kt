@@ -175,6 +175,18 @@ class ReminderSyncManager(
         }
     }
 
+    fun resyncAll() {
+        scope.launch {
+            try {
+                allReminderContexts().forEach(::syncReminders)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(tag, "Replanning synced reminders failed", e)
+            }
+        }
+    }
+
     private fun MutableSet<ScopedMedicationEntryId>.addTakenIds(
         subjectKind: MedicationSubjectKind,
         subjectUid: String,
@@ -196,7 +208,7 @@ class ReminderSyncManager(
             .filterNot(MedicationEntry::isReminderCandidate)
             .forEach { entry ->
                 val scopedEntry = entry.withReminderTarget(reminderContext.reminderTargetUid)
-                MedicationReminderScheduler.cancelReminder(context, scopedEntry.id, scopedEntry.targetUid)
+                MedicationReminderScheduler.cancelReminder(context, scopedEntry)
                 AppLog.d(tag) { "Cancelled invalid remote reminder for ${reminderContext.personName ?: "self"}: entry ${entry.id} (${entry.status}, reminderEnabled=${entry.reminderEnabled})" }
             }
 
@@ -246,7 +258,7 @@ class ReminderSyncManager(
                     (localEntry.remoteId ?: localEntry.id) !in activeRemoteIds
             }
             staleLocalEntries.forEach { staleEntry ->
-                MedicationReminderScheduler.cancelReminder(context, staleEntry.id, staleEntry.targetUid)
+                MedicationReminderScheduler.cancelReminder(context, staleEntry)
                 AppLog.d(tag) { "Cancelled stale remote reminder for ${reminderContext.personName ?: "self"}: entry ${staleEntry.id} remoteId=${staleEntry.remoteId}" }
             }
         }

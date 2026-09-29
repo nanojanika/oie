@@ -16,12 +16,12 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import ee.nano.util.AppLog
+import ee.nano.util.DateUtils
 
 object MedicationReminderScheduler {
 
@@ -33,11 +33,24 @@ object MedicationReminderScheduler {
         medicationName: String,
         personName: String? = null
     ) {
-        if (!entry.reminderEnabled) return
-        val trigger = initialValidOccurrence(entry, System.currentTimeMillis())
-            ?: return
+        if (!entry.reminderEnabled) {
+            cancelAlarm(context, entry)
+            cancelSnooze(context, entry)
+            return
+        }
+        val trigger = initialValidOccurrence(
+            entry,
+            System.currentTimeMillis(),
+            ReminderFireLog.lastFired(context, entry.targetUid, alarmEntryId(entry))
+        )
+        if (trigger == null) {
+            cancelAlarm(context, entry)
+            return
+        }
         setAlarm(context, entry, medicationName, trigger, personName)
     }
+
+    fun alarmEntryId(entry: MedicationEntry): Long = entry.remoteId ?: entry.id
 
     fun scheduleNextReminder(
         context:           Context,
@@ -57,9 +70,16 @@ object MedicationReminderScheduler {
         setAlarm(context, entry, medicationName, nextTrigger, personName)
     }
 
-    internal fun initialValidOccurrence(entry: MedicationEntry, nowMillis: Long): Long? {
+    internal fun initialValidOccurrence(
+        entry: MedicationEntry,
+        nowMillis: Long,
+        lastFiredMillis: Long? = null
+    ): Long? {
         if (nowMillis == Long.MAX_VALUE) return null
-        return nextValidOccurrence(entry, nowMillis - GRACE_PERIOD_MS)
+        val graceStart = nowMillis - GRACE_PERIOD_MS
+        val recentlyFired = lastFiredMillis
+            ?.takeIf { it in graceStart..(nowMillis + GRACE_PERIOD_MS) }
+        return nextValidOccurrence(entry, maxOf(graceStart, recentlyFired?.plus(1) ?: graceStart))
     }
 
     internal fun nextValidOccurrenceAfterTrigger(
@@ -72,24 +92,17 @@ object MedicationReminderScheduler {
     )
 
     internal fun nextValidOccurrence(entry: MedicationEntry, notBeforeMillis: Long): Long? {
-        val reminderTime = MedicationReminderTime.parseOrNull(
+        val reminderTime = (MedicationReminderTime.parseOrNull(
             MedicationReminderTime.normalize(entry.reminderTime)
-        ) ?: LocalTime.of(8, 0)
-        val hour = reminderTime.hour
-        val minute = reminderTime.minute
-        
-        val notBefore = Instant.ofEpochMilli(notBeforeMillis).atZone(ZoneId.systemDefault())
-        var candidate = notBefore.withHour(hour).withMinute(minute).withSecond(0).withNano(0)
-        
-        if (candidate.toInstant().toEpochMilli() < notBeforeMillis) {
-            candidate = candidate.plusDays(1)
-        }
+        ) ?: LocalTime.of(8, 0)).withSecond(0).withNano(0)
 
+        var date = Instant.ofEpochMilli(notBeforeMillis).atZone(DateUtils.APP_ZONE).toLocalDate()
         while (true) {
-            val date = candidate.toLocalDate().toString()
-            if (entry.endDate != null && date > entry.endDate) return null
-            if (isValidOccurrenceDate(entry, date)) return candidate.toInstant().toEpochMilli()
-            candidate = candidate.plusDays(1)
+            val iso = date.toString()
+            if (entry.endDate != null && iso > entry.endDate) return null
+            val at = date.atTime(reminderTime).atZone(DateUtils.APP_ZONE).toInstant().toEpochMilli()
+            if (at >= notBeforeMillis && isValidOccurrenceDate(entry, iso)) return at
+            date = date.plusDays(1)
         }
     }
 
@@ -109,15 +122,18 @@ object MedicationReminderScheduler {
         personName:       String? = null
     ) {
         cancelLegacyAlarm(context, entry.id)
+        val alarmId = alarmEntryId(entry)
+        if (alarmId != entry.id) cancelAlarmById(context, entry.id, entry.targetUid)
 
         val endDateStr = entry.endDate
         if (endDateStr != null) {
             try {
                 val endDateTime = LocalDate.parse(endDateStr)
                     .atTime(LocalTime.MAX)
-                    .atZone(ZoneId.systemDefault())
+                    .atZone(DateUtils.APP_ZONE)
                 if (triggerAtMillis > endDateTime.toInstant().toEpochMilli()) {
                     AppLog.d(TAG) { "Not scheduling reminder for entry ${entry.id}: past end date $endDateStr" }
+                    cancelAlarmById(context, alarmId, entry.targetUid)
                     return
                 }
             } catch (_: Exception) {}
@@ -125,7 +141,7 @@ object MedicationReminderScheduler {
 
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, MedicationReminderReceiver::class.java).apply {
-            putExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID,   entry.id)
+            putExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID,   alarmId)
             putExtra(MedicationReminderReceiver.EXTRA_MED_NAME,   medicationName)
             putExtra(MedicationReminderReceiver.EXTRA_NOTES,      entry.notes)
             putExtra(MedicationReminderReceiver.EXTRA_TRIGGER_MS, triggerAtMillis)
@@ -146,7 +162,7 @@ object MedicationReminderScheduler {
         }
         val pending = PendingIntent.getBroadcast(
             context,
-            MedicationReminderIdentity.id(entry.targetUid, entry.id, MedicationReminderIdentity.Purpose.ALARM),
+            MedicationReminderIdentity.id(entry.targetUid, alarmId, MedicationReminderIdentity.Purpose.ALARM),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -196,6 +212,38 @@ object MedicationReminderScheduler {
             if (pending != null) am.cancel(pending)
         }
         AppLog.d(TAG) { "Cancelled reminder and dismissed notification for entry $entryId" }
+    }
+
+    fun cancelReminder(context: Context, entry: MedicationEntry) {
+        val alarmId = alarmEntryId(entry)
+        cancelReminder(context, alarmId, entry.targetUid)
+        if (alarmId != entry.id) cancelReminder(context, entry.id, entry.targetUid)
+    }
+
+    private fun cancelSnooze(context: Context, entry: MedicationEntry) {
+        val alarmId = alarmEntryId(entry)
+        cancelSnoozeReminder(context, alarmId, entry.targetUid)
+        if (alarmId != entry.id) cancelSnoozeReminder(context, entry.id, entry.targetUid)
+    }
+
+    private fun cancelAlarm(context: Context, entry: MedicationEntry) {
+        val alarmId = alarmEntryId(entry)
+        cancelAlarmById(context, alarmId, entry.targetUid)
+        if (alarmId != entry.id) cancelAlarmById(context, entry.id, entry.targetUid)
+    }
+
+    private fun cancelAlarmById(context: Context, entryId: Long, targetUid: String?) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pending = PendingIntent.getBroadcast(
+            context,
+            MedicationReminderIdentity.id(targetUid, entryId, MedicationReminderIdentity.Purpose.ALARM),
+            Intent(context, MedicationReminderReceiver::class.java),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pending != null) {
+            alarmManager.cancel(pending)
+            pending.cancel()
+        }
     }
 
     private fun cancelLegacyAlarm(context: Context, entryId: Long) {
@@ -281,15 +329,15 @@ object MedicationReminderScheduler {
         medicationName: String,
         personName: String? = null
     ) {
-        cancelReminder(context, entry.id, entry.targetUid)
-        
+        cancelReminder(context, entry)
+
         val reminderTime = MedicationReminderTime.parseOrNull(
             MedicationReminderTime.normalize(entry.reminderTime)
         ) ?: LocalTime.of(8, 0)
         
-        val todayTrigger = LocalDate.now()
+        val todayTrigger = LocalDate.now(DateUtils.APP_ZONE)
             .atTime(reminderTime)
-            .atZone(ZoneId.systemDefault())
+            .atZone(DateUtils.APP_ZONE)
             .toInstant()
             .toEpochMilli()
         

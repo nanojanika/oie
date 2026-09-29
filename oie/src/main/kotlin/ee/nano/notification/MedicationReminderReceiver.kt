@@ -42,6 +42,9 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 val today = ee.nano.util.DateUtils.today()
+                if (!payload.isSnooze) {
+                    ReminderFireLog.record(context, payload.targetUid, payload.entryId, payload.triggerMillis)
+                }
                 val validation = validateLocally(context, payload, today)
                 val decision = decideReminderDelivery(validation, payload.isSnooze, today)
 
@@ -306,7 +309,7 @@ internal suspend fun recordReminderTaken(
     val trustedEntry = if (remoteId != null) {
         dao.getMedicationEntryByRemoteIdAndTarget(remoteId, targetUid)
     } else {
-        dao.getMedicationEntry(entryId)
+        dao.getMedicationEntryByFlexibleId(entryId, targetUid)
             ?.takeIf { sameTarget(it.targetUid, targetUid) }
     }
     val existing = trustedEntry?.let {

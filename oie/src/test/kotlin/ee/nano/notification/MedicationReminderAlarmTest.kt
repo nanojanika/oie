@@ -19,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -34,6 +35,9 @@ import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowBroadcastPendingResult
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
@@ -49,7 +53,7 @@ class MedicationReminderAlarmTest {
     @Before
     fun setUp() {
         originalZone = TimeZone.getDefault()
-        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Tallinn"))
+        TimeZone.setDefault(TimeZone.getTimeZone(DEVICE_ZONE))
         DiaryDatabase.resetInstanceForTests()
         app = ApplicationProvider.getApplicationContext()
         alarmManager = app.getSystemService(AlarmManager::class.java)
@@ -156,6 +160,58 @@ class MedicationReminderAlarmTest {
     }
 
     @Test
+    fun `a reminder is planned at its time in Tallinn whatever zone the device is in`() {
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 20L, reminderTime = "08:00"), "Zyrtec")
+
+        val trigger = Instant.ofEpochMilli(alarms().single().triggerAtMs)
+        assertEquals(LocalTime.of(8, 0), trigger.atZone(ZoneId.of("Europe/Tallinn")).toLocalTime())
+        assertNotEquals(LocalTime.of(8, 0), trigger.atZone(ZoneId.of(DEVICE_ZONE)).toLocalTime())
+    }
+
+    @Test
+    fun `editing a course so it has no reminder or no further day removes its alarm`() {
+        val entry = entry(id = 21L)
+        MedicationReminderScheduler.scheduleReminder(app, entry, "Zyrtec")
+        MedicationReminderScheduler.snoozeReminder(app, 21L, "Zyrtec", "", targetUid = null)
+        MedicationReminderScheduler.scheduleReminder(app, entry.copy(reminderEnabled = false), "Zyrtec")
+        assertTrue(alarms().isEmpty())
+
+        MedicationReminderScheduler.scheduleReminder(app, entry, "Zyrtec")
+        MedicationReminderScheduler.scheduleReminder(
+            app,
+            entry.copy(startDate = DateUtils.daysAgo(10), endDate = DateUtils.daysAgo(1)),
+            "Zyrtec"
+        )
+        assertTrue(alarms().isEmpty())
+    }
+
+    @Test
+    fun `an adopted course is alarmed under its remote id, replacing an alarm under its Room id`() {
+        val roomOnly = entry(id = 22L)
+        MedicationReminderScheduler.scheduleReminder(app, roomOnly, "Zyrtec")
+
+        MedicationReminderScheduler.scheduleReminder(app, roomOnly.copy(remoteId = 900L), "Zyrtec")
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 900L, reminderTime = "21:15"), "Zyrtec")
+
+        val pending = shadowOf(alarms().single().operation)
+        assertEquals(requestCode(null, 900L, MedicationReminderIdentity.Purpose.ALARM), pending.requestCode)
+        assertEquals(900L, pending.savedIntent.getLongExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, -1L))
+        assertEquals("21:15", pending.savedIntent.getStringExtra(MedicationReminderReceiver.EXTRA_REMINDER_TIME))
+    }
+
+    @Test
+    fun `cancelling an adopted course removes its alarm under both ids`() {
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 23L), "Zyrtec")
+        MedicationReminderScheduler.snoozeReminder(app, 901L, "Zyrtec", "", targetUid = null)
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 901L), "Zyrtec")
+        assertEquals(3, alarms().size)
+
+        MedicationReminderScheduler.cancelReminder(app, entry(id = 23L).copy(remoteId = 901L))
+
+        assertTrue(alarms().isEmpty())
+    }
+
+    @Test
     fun `after boot only enabled active courses get their alarms back, with the medication name`() {
         val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
         val enabledId = insertEntry(entry(id = 0L, medicationId = medId))
@@ -189,6 +245,76 @@ class MedicationReminderAlarmTest {
         receive(BootReminderReceiver(), Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
 
         assertEquals(1, alarms().size)
+    }
+
+    @Test
+    fun `a clock change replans every alarm from the current time`() {
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        val stored = entry(id = 0L, medicationId = medId)
+        val entryId = insertEntry(stored)
+        MedicationReminderScheduler.scheduleNextReminder(
+            app, stored.copy(id = entryId), "Zyrtec", System.currentTimeMillis() + TimeUnit.DAYS.toMillis(3)
+        )
+        assertTrue(alarms().single().triggerAtMs > System.currentTimeMillis() + TimeUnit.DAYS.toMillis(2))
+
+        val before = System.currentTimeMillis()
+        receive(BootReminderReceiver(), Intent(Intent.ACTION_TIME_CHANGED))
+        val after = System.currentTimeMillis()
+
+        val alarm = alarms().single()
+        assertEquals(requestCode(null, entryId, MedicationReminderIdentity.Purpose.ALARM), shadowOf(alarm.operation).requestCode)
+        val expected = setOf(before, after).map {
+            MedicationReminderScheduler.initialValidOccurrence(stored.copy(id = entryId), it)
+        }
+        assertTrue(alarm.triggerAtMs in expected)
+    }
+
+    @Test
+    fun `a time zone change replans every reminder, still in Tallinn time`() {
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        insertEntry(entry(id = 0L, medicationId = medId, reminderTime = "08:00"))
+        insertEntry(entry(id = 0L, medicationId = medId, reminderTime = "20:30", targetUid = "child-uid"))
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
+
+        receive(BootReminderReceiver(), Intent(Intent.ACTION_TIMEZONE_CHANGED))
+
+        assertEquals(
+            setOf(LocalTime.of(8, 0), LocalTime.of(20, 30)),
+            alarms().map {
+                Instant.ofEpochMilli(it.triggerAtMs).atZone(ZoneId.of("Europe/Tallinn")).toLocalTime()
+            }.toSet()
+        )
+    }
+
+    @Test
+    fun `a zone change shortly after a delivered reminder does not deliver it again`() {
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        val tenMinutesAgo = LocalTime.now(ZoneId.of("Europe/Tallinn")).minusMinutes(10)
+        val stored = entry(id = 0L, medicationId = medId, startDate = DateUtils.daysAgo(2))
+            .copy(reminderTime = "%02d:%02d".format(tenMinutesAgo.hour, tenMinutesAgo.minute))
+        val entryId = insertEntry(stored)
+        val fired = fireableAlarmFor(stored.copy(id = entryId))
+        assertTrue(fired.triggerMs < System.currentTimeMillis())
+        receive(MedicationReminderReceiver(), fired.intent)
+        assertEquals(1, shadowOf(notificationManager).allNotifications.size)
+
+        receive(BootReminderReceiver(), Intent(Intent.ACTION_TIMEZONE_CHANGED))
+
+        assertTrue(alarms().single().triggerAtMs > System.currentTimeMillis())
+    }
+
+    @Test
+    fun `after boot an adopted course keeps one alarm, under its remote id`() {
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        val stored = entry(id = 0L, medicationId = medId).copy(remoteId = 902L)
+        val entryId = insertEntry(stored)
+        MedicationReminderScheduler.scheduleReminder(app, stored.copy(id = entryId, remoteId = null), "Zyrtec")
+
+        receive(BootReminderReceiver(), Intent(Intent.ACTION_BOOT_COMPLETED))
+
+        val pending = shadowOf(alarms().single().operation)
+        assertEquals(requestCode(null, 902L, MedicationReminderIdentity.Purpose.ALARM), pending.requestCode)
+        assertEquals(902L, pending.savedIntent.getLongExtra(MedicationReminderReceiver.EXTRA_REMOTE_ID, -1L))
     }
 
     @Test
@@ -297,6 +423,55 @@ class MedicationReminderAlarmTest {
         assertEquals(1, alarms().size)
     }
 
+    @Test
+    fun `an adopted course's reminder is shown under its remote id and its taken action logs the Room course`() {
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        val stored = entry(id = 0L, medicationId = medId).copy(remoteId = 903L)
+        val entryId = insertEntry(stored)
+        receive(MedicationReminderReceiver(), fireableAlarmFor(stored.copy(id = entryId)).intent)
+        val posted = shadowOf(notificationManager).getNotification(
+            requestCode(null, 903L, MedicationReminderIdentity.Purpose.NOTIFICATION)
+        )
+        assertNotNull(posted)
+
+        val today = DateUtils.today()
+        receive(MedicationReminderReceiver(), shadowOf(posted.actions.single().actionIntent).savedIntent)
+        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
+
+        assertNotNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, null) })
+    }
+
+    @Test
+    fun `a taken action from a synced course's alarm logs the adopted Room course`() {
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        val stored = entry(id = 0L, medicationId = medId).copy(remoteId = 904L)
+        val entryId = insertEntry(stored)
+        receive(MedicationReminderReceiver(), fireableAlarmFor(entry(id = 904L, medicationId = medId)).intent)
+        val posted = shadowOf(notificationManager).getNotification(
+            requestCode(null, 904L, MedicationReminderIdentity.Purpose.NOTIFICATION)
+        )
+        assertNotNull(posted)
+
+        val today = DateUtils.today()
+        receive(MedicationReminderReceiver(), shadowOf(posted.actions.single().actionIntent).savedIntent)
+        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
+
+        assertNotNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, null) })
+    }
+
+    @Test
+    fun `an alarm for a course whose reminder was turned off stays silent and stops`() {
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        val stored = entry(id = 0L, medicationId = medId, reminderEnabled = false)
+        val entryId = insertEntry(stored)
+        val fired = fireableAlarmFor(stored.copy(id = entryId, reminderEnabled = true))
+
+        receive(MedicationReminderReceiver(), fired.intent)
+
+        assertTrue(shadowOf(notificationManager).allNotifications.isEmpty())
+        assertTrue(alarms().isEmpty())
+    }
+
     private class FiredAlarm(val intent: Intent, val triggerMs: Long)
 
     private fun fireableAlarmFor(entry: MedicationEntry): FiredAlarm {
@@ -338,6 +513,10 @@ class MedicationReminderAlarmTest {
 
     private fun requestCode(targetUid: String?, entryId: Long, purpose: MedicationReminderIdentity.Purpose) =
         MedicationReminderIdentity.id(targetUid, entryId, purpose)
+
+    private companion object {
+        const val DEVICE_ZONE = "America/New_York"
+    }
 
     private fun entry(
         id: Long,

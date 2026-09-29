@@ -306,8 +306,9 @@ class CalendarViewModel(
         val existing = dao.getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
         val entryWithId: MedicationEntry
         if (existing != null) {
-            entryWithId = entry.copy(id = existing.id)
+            entryWithId = entry.copy(id = existing.id, remoteId = existing.remoteId)
             dao.updateMedicationEntry(entryWithId)
+            if (existing.reminderEnabled) MedicationReminderScheduler.cancelReminder(application, existing)
             onMedicationEntryUpdated?.invoke(entryWithId)
         } else {
             val newEntry = if (entry.id == 0L) entry.copy(id = newRecordId()) else entry
@@ -325,11 +326,12 @@ class CalendarViewModel(
         refreshAllMedicationEntries()
     }
 
-    fun updateMedicationEntry(entry: MedicationEntry) {
+    fun updateMedicationEntry(edited: MedicationEntry) {
         viewModelScope.launch {
-            val oldTargetUid = dao.getMedicationEntry(entry.id)?.targetUid
-            MedicationReminderScheduler.cancelReminder(application, entry.id, oldTargetUid)
+            val stored = dao.getMedicationEntry(edited.id)
+            val entry = edited.copy(remoteId = edited.remoteId ?: stored?.remoteId)
             dao.updateMedicationEntry(entry)
+            MedicationReminderScheduler.cancelReminder(application, stored ?: entry)
             if (entry.reminderEnabled) {
                 val name = dao.getAllMedicationsOnce(_activeTargetUid).find { it.id == entry.medicationId }?.name ?: ""
                 val personName = _activeTargetName ?: profileStore.get().nickname
@@ -345,7 +347,7 @@ class CalendarViewModel(
     fun deleteMedicationEntry(entry: MedicationEntry) {
         viewModelScope.launch {
             dao.deleteMedicationEntry(entry)
-            MedicationReminderScheduler.cancelReminder(application, entry.id, entry.targetUid)
+            MedicationReminderScheduler.cancelReminder(application, entry)
             onMedicationEntryDeleted?.invoke(entry.remoteId ?: entry.id, entry.targetUid)
             loadCalendar()
             refreshActiveMedicationEntries()
@@ -355,9 +357,13 @@ class CalendarViewModel(
 
     fun deleteMedicationEntryLocal(id: Long) {
         viewModelScope.launch {
-            val targetUid = dao.getMedicationEntry(id)?.targetUid
+            val stored = dao.getMedicationEntry(id)
             dao.deleteMedicationEntryById(id)
-            MedicationReminderScheduler.cancelReminder(application, id, targetUid)
+            if (stored != null) {
+                MedicationReminderScheduler.cancelReminder(application, stored)
+            } else {
+                MedicationReminderScheduler.cancelReminder(application, id, null)
+            }
             loadCalendar()
             refreshActiveMedicationEntries()
             refreshAllMedicationEntries()
@@ -391,7 +397,7 @@ class CalendarViewModel(
         viewModelScope.launch {
             val entries = try { dao.getActiveMedicationEntries() } catch (_: Exception) { emptyList() }
             entries.filter { it.medicationId == record.id }.forEach { entry ->
-                MedicationReminderScheduler.cancelReminder(application, entry.id, entry.targetUid)
+                MedicationReminderScheduler.cancelReminder(application, entry)
             }
             dao.deleteMedication(record)
             onMedicationRecordDeleted?.invoke(record.id)
@@ -495,12 +501,12 @@ class CalendarViewModel(
                     return@launch
                 }
                 val localEntry = adopted.entry
-                if (adopted.inserted && localEntry.reminderEnabled && localEntry.status == MedicationStatus.ACTIVE) {
+                if (localEntry.reminderEnabled && localEntry.status != MedicationStatus.COMPLETED) {
                     val name = dao.getMedicationRecord(localEntry.medicationId)?.name ?: ""
-                    if (name.isNotEmpty()) {
-                        val personName = _activeTargetName ?: profileStore.get().nickname
-                        MedicationReminderScheduler.scheduleReminder(application, localEntry, name, personName)
-                    }
+                    val personName = _activeTargetName ?: profileStore.get().nickname
+                    MedicationReminderScheduler.scheduleReminder(application, localEntry, name, personName)
+                } else if (!adopted.inserted) {
+                    MedicationReminderScheduler.cancelReminder(application, localEntry)
                 }
                 loadCalendar()
                 refreshActiveMedicationEntries()
@@ -1035,8 +1041,12 @@ class CalendarViewModel(
         try {
             val newlyCompletedIds = dao.syncMedicationStatuses(currentDay.value)
             newlyCompletedIds.forEach { id ->
-                val targetUid = try { dao.getMedicationEntry(id)?.targetUid } catch (_: Exception) { null }
-                MedicationReminderScheduler.cancelReminder(application, id, targetUid)
+                val stored = try { dao.getMedicationEntry(id) } catch (_: Exception) { null }
+                if (stored != null) {
+                    MedicationReminderScheduler.cancelReminder(application, stored)
+                } else {
+                    MedicationReminderScheduler.cancelReminder(application, id, null)
+                }
             }
         } catch (_: Exception) {}
     }
