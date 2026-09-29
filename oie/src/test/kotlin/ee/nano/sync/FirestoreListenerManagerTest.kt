@@ -432,4 +432,68 @@ class FirestoreListenerManagerTest {
         manager.listenToRoleChangeRequest(db, "child1") { _, _ -> }
         verify(exactly = 2) { requestDoc.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) }
     }
+
+    private fun listen(fake: FakeFirestore, target: SyncTarget, collection: String, onUpdate: (List<String>) -> Unit = {}) =
+        manager.listenToCollection(
+            db = fake.db,
+            currentUid = "u1",
+            target = target,
+            collection = collection,
+            mapper = { it.id },
+            onError = {},
+            onUpdate = onUpdate,
+            onClearError = {}
+        )
+
+    @Test
+    fun `a collection listener settles on its first snapshot, after its data reached onUpdate`() {
+        val fake = FakeFirestore()
+        fake.seed("marks/kid/quickMarks/a")
+        var settledWhenUpdated: Boolean? = null
+        listen(fake, SyncTarget.Child("kid"), "quickMarks") {
+            settledWhenUpdated = "child:kid:quickMarks" in manager.settledKeys.value
+        }
+        assertTrue(manager.settledKeys.value.isEmpty())
+
+        fake.emit("marks/kid/quickMarks", fromCache = true)
+
+        assertEquals(false, settledWhenUpdated)
+        assertEquals(setOf("child:kid:quickMarks"), manager.settledKeys.value)
+    }
+
+    @Test
+    fun `a listen error settles the listener too, so a denied collection never blocks the export`() {
+        val fake = FakeFirestore()
+        listen(fake, SyncTarget.Self, "diaryEntries")
+
+        fake.emitError("marks/u1/diaryEntries", FakeFirestore.permissionDenied())
+
+        assertEquals(setOf("self:diaryEntries"), manager.settledKeys.value)
+    }
+
+    @Test
+    fun `removing a person's listeners forgets only their settled keys, and reset forgets all`() {
+        val fake = FakeFirestore()
+        listen(fake, SyncTarget.Self, "quickMarks")
+        listen(fake, SyncTarget.Child("kid"), "quickMarks")
+        listen(fake, SyncTarget.Dependent("d1"), "quickMarks")
+        fake.emit("marks/u1/quickMarks")
+        fake.emit("marks/kid/quickMarks")
+        fake.emit("marks/u1/dependents/d1/quickMarks")
+        assertEquals(setOf("self:quickMarks", "child:kid:quickMarks", "dependent:d1:quickMarks"), manager.settledKeys.value)
+
+        manager.removeChildListeners("kid")
+        assertEquals(setOf("self:quickMarks", "dependent:d1:quickMarks"), manager.settledKeys.value)
+        manager.removeDependentListeners("d1")
+        assertEquals(setOf("self:quickMarks"), manager.settledKeys.value)
+        manager.removeOwnRemoteDataListeners()
+        assertTrue(manager.settledKeys.value.isEmpty())
+
+        listen(fake, SyncTarget.Child("kid"), "quickMarks")
+        assertTrue(manager.settledKeys.value.isEmpty())
+        fake.emit("marks/kid/quickMarks")
+        assertEquals(setOf("child:kid:quickMarks"), manager.settledKeys.value)
+        manager.resetAll()
+        assertTrue(manager.settledKeys.value.isEmpty())
+    }
 }

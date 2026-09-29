@@ -5,6 +5,10 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 internal class FirestoreListenerManager {
     private val lock = Any()
@@ -17,6 +21,10 @@ internal class FirestoreListenerManager {
     
     private var messagesListener: ListenerRegistration? = null
     private var pairingCodeListener: ListenerRegistration? = null
+
+    private val _settledKeys = MutableStateFlow<Set<String>>(emptySet())
+
+    val settledKeys: StateFlow<Set<String>> = _settledKeys.asStateFlow()
 
     fun <T> listenToCollection(
         db: FirebaseFirestore,
@@ -39,15 +47,19 @@ internal class FirestoreListenerManager {
         synchronized(lock) {
             if (ownRemoteListeners.containsKey(key) || childListeners.containsKey(key) || dependentListeners.containsKey(key)) return
 
+            val thisReg = arrayOfNulls<ListenerRegistration>(1)
             val reg = root.collection(collection).addSnapshotListener { snap, err ->
                 if (err != null) {
                     onError(err)
+                    markSettledIfCurrent(key, thisReg[0])
                     return@addSnapshotListener
                 }
                 val items = snap?.documents?.mapNotNull { doc -> mapOrSkip(key, doc, mapper) } ?: emptyList()
                 onUpdate(items)
                 onClearError()
+                markSettledIfCurrent(key, thisReg[0])
             }
+            thisReg[0] = reg
 
             when (target) {
                 SyncTarget.Self -> ownRemoteListeners[key] = reg
@@ -110,6 +122,18 @@ internal class FirestoreListenerManager {
         }
     }
 
+    private fun markSettledIfCurrent(key: String, reg: ListenerRegistration?) {
+        synchronized(lock) {
+            val current = ownRemoteListeners[key] ?: childListeners[key] ?: dependentListeners[key]
+            if (reg == null || current !== reg) return
+            if (key !in _settledKeys.value) _settledKeys.update { it + key }
+        }
+    }
+
+    private fun forgetSettled(predicate: (String) -> Boolean) {
+        _settledKeys.update { keys -> keys.filterNot(predicate).toSet() }
+    }
+
     private fun <T> mapOrSkip(key: String, doc: DocumentSnapshot, mapper: (DocumentSnapshot) -> T?): T? =
         try {
             mapper(doc)
@@ -133,6 +157,7 @@ internal class FirestoreListenerManager {
         synchronized(lock) {
             childListeners.filterKeys { it.startsWith(prefix) }.values.forEach { it.remove() }
             childListeners.keys.toList().filter { it.startsWith(prefix) }.forEach { childListeners.remove(it) }
+            forgetSettled { it.startsWith(prefix) }
         }
     }
 
@@ -141,6 +166,7 @@ internal class FirestoreListenerManager {
         synchronized(lock) {
             dependentListeners.filterKeys { it.startsWith(prefix) }.values.forEach { it.remove() }
             dependentListeners.keys.toList().filter { it.startsWith(prefix) }.forEach { dependentListeners.remove(it) }
+            forgetSettled { it.startsWith(prefix) }
         }
     }
 
@@ -148,6 +174,7 @@ internal class FirestoreListenerManager {
         synchronized(lock) {
             ownRemoteListeners.values.toList().forEach { it.remove() }
             ownRemoteListeners.clear()
+            forgetSettled { it.startsWith("${SyncTarget.Self.logLabel()}:") }
         }
     }
 
@@ -161,6 +188,7 @@ internal class FirestoreListenerManager {
             accountDeletionListeners.values.forEach { it.remove() }; accountDeletionListeners.clear()
             roleChangeRequestListeners.values.forEach { it.remove() }; roleChangeRequestListeners.clear()
             ownRoleChangeRequestListeners.values.forEach { it.remove() }; ownRoleChangeRequestListeners.clear()
+            _settledKeys.value = emptySet()
         }
         messagesListener?.remove()
         messagesListener = null

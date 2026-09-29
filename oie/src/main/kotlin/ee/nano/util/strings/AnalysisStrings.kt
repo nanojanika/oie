@@ -44,6 +44,7 @@ internal val AnalysisStrings = mapOf(
     "analysis.export_privacy"  to mapOf(AppLanguage.ET to "Fail sisaldab valitud inimeste tervise- ja ravimiandmeid. Salvesta või jaga seda ainult usaldusväärsesse kohta.", AppLanguage.EN to "This file contains selected people's health and medication data. Save or share it only to a trusted place."),
     "analysis.export_preview_cd" to mapOf(AppLanguage.ET to "Ekspordi eelvaade", AppLanguage.EN to "Export preview"),
     "analysis.export_oie_station" to mapOf(AppLanguage.ET to "Õietolmu jaam", AppLanguage.EN to "Pollen station"),
+    "analysis.export_still_syncing" to mapOf(AppLanguage.ET to "Andmed alles sünkroniseeruvad. Eksport on võimalik, kui kõigi valitud inimeste kirjed on kohal.", AppLanguage.EN to "Data is still syncing. You can export once every selected person's records have arrived."),
     "analysis.export_place_note" to mapOf(AppLanguage.ET to "Iga kirje enda asukoht on failis omaette veerus.", AppLanguage.EN to "Each record's own location is in its own column in the file."),
     "analysis.export_groups"   to mapOf(AppLanguage.ET to "Andmerühmad",        AppLanguage.EN to "Data groups"),
     "analysis.export_filename" to mapOf(AppLanguage.ET to "Failinimi",          AppLanguage.EN to "Filename"),

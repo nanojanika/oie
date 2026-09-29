@@ -57,6 +57,9 @@ class SyncViewModel(
     val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = syncService.childrenDiaryDetails
     val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = syncService.childrenSymptomMarks
     val dependents:           StateFlow<List<DependentPerson>>          = syncService.dependents
+    val linkedParentsSettled: StateFlow<Boolean> get() = syncService.linkedParentsSettled
+    val dependentsSettled:    StateFlow<Boolean> get() = syncService.dependentsSettled
+    val settledListenerKeys:  StateFlow<Set<String>> get() = syncService.settledListenerKeys
     val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = syncService.dependentSymptomMarks
     val dependentQuickMarks:   StateFlow<Map<String, List<QuickMark>>>   = syncService.dependentQuickMarks
     val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = syncService.dependentDiaryDetails
