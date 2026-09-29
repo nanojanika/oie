@@ -62,7 +62,8 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                             schedulingEntry,
                             payload.medicationName,
                             payload.triggerMillis,
-                            payload.targetName
+                            payload.targetName,
+                            isCustom = payload.isCustom
                         )
                     } catch (e: Exception) {
                         AppLog.w(TAG, "Failed to advance a reminder", e) { "entry ${payload.entryId}" }
@@ -132,6 +133,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 action = ACTION_DISMISSED
                 putExtra(EXTRA_ENTRY_ID, payload.entryId)
                 putExtra(EXTRA_MED_NAME, payload.medicationName)
+                putExtra(EXTRA_IS_CUSTOM, payload.isCustom)
                 putExtra(EXTRA_NOTES, payload.notes)
                 putExtra(EXTRA_TARGET_UID, payload.targetUid)
                 putExtra(EXTRA_TARGET_NAME, payload.targetName)
@@ -157,7 +159,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             }
 
         val body = payload.notes.ifBlank { AppStrings.get("notif.med_body_default", lang) }
-        val displayName = AppStrings.translateMedicationName(medName, lang)
+        val displayName = AppStrings.translateMedicationName(medName, lang, payload.isCustom)
         val title = payload.targetName?.let { "$it: $displayName" } ?: displayName
         val notification = androidx.core.app.NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
@@ -184,6 +186,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
     private fun handleDismissed(context: Context, intent: Intent) {
         val entryId    = intent.getLongExtra(EXTRA_ENTRY_ID, -1L)
         val medName    = intent.getStringExtra(EXTRA_MED_NAME) ?: ""
+        val isCustom   = intent.getBooleanExtra(EXTRA_IS_CUSTOM, false)
         val notes      = intent.getStringExtra(EXTRA_NOTES) ?: ""
         val targetUid  = intent.getStringExtra(EXTRA_TARGET_UID)
         val targetName = intent.getStringExtra(EXTRA_TARGET_NAME)
@@ -200,7 +203,8 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             targetUid,
             targetName,
             remoteId,
-            minutes = 20
+            minutes = 20,
+            isCustom = isCustom
         )
     }
 
@@ -255,6 +259,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
         const val EXTRA_ENTRY_ID   = "entryId"
         const val EXTRA_MED_NAME   = "medicationName"
+        const val EXTRA_IS_CUSTOM  = "medicationIsCustom"
         const val EXTRA_NOTES      = "notes"
         const val EXTRA_TRIGGER_MS = "triggerMs"
         const val EXTRA_TARGET_UID = "targetUid"

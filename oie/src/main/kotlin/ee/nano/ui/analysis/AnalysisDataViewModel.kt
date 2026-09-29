@@ -492,6 +492,7 @@ class AnalysisDataViewModel(
                     val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationPeriodDisplay(
                         medicationName       = record.name,
+                        isCustom             = record.isCustom,
                         category             = record.category,
                         startDate            = entry.startDate,
                         endDate              = entry.endDate,
@@ -784,6 +785,7 @@ private fun medicationExport(
             val record = records[entry.medicationId] ?: return@mapNotNull null
             MedicationPeriodDisplay(
                 medicationName = record.name,
+                isCustom = record.isCustom,
                 category = record.category,
                 startDate = entry.startDate,
                 endDate = entry.endDate,
@@ -798,7 +800,7 @@ private fun medicationExport(
         .mapNotNull { log ->
             val entry = coursesById[log.medicationEntryId] ?: return@mapNotNull null
             val record = records[entry.medicationId] ?: return@mapNotNull null
-            MedicationTakenFact(date = log.date, medicationName = record.name, takenByUid = log.takenByUid)
+            MedicationTakenFact(date = log.date, medicationName = record.name, takenByUid = log.takenByUid, isCustom = record.isCustom)
         }
     return periods to taken
 }

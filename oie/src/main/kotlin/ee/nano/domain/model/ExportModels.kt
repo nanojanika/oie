@@ -26,5 +26,6 @@ data class PersonExportBlock(
 data class MedicationTakenFact(
     val date: String,
     val medicationName: String,
-    val takenByUid: String? = null
+    val takenByUid: String? = null,
+    val isCustom: Boolean
 )

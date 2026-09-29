@@ -331,6 +331,7 @@ class OieViewModel(
                     val record = allRecords[entry.medicationId] ?: return@mapNotNull null
                     MedicationPeriodDisplay(
                         medicationName       = record.name,
+                        isCustom             = record.isCustom,
                         category             = record.category,
                         startDate            = entry.startDate,
                         endDate              = entry.endDate,

@@ -36,14 +36,16 @@ class CorrelationAnalyzerCountsTest {
                 category = MedicationCategory.ANTIHISTAMINE,
                 startDate = "2026-06-01",
                 endDate = "2026-06-01",
-                status = MedicationStatus.ACTIVE
+                status = MedicationStatus.ACTIVE,
+                isCustom = false
             ),
             MedicationPeriodDisplay(
                 medicationName = "Nasonex",
                 category = MedicationCategory.NASAL_SPRAY,
                 startDate = "2026-06-03",
                 endDate = "2026-06-03",
-                status = MedicationStatus.ACTIVE
+                status = MedicationStatus.ACTIVE,
+                isCustom = false
             )
         )
         
@@ -106,7 +108,8 @@ class CorrelationAnalyzerCountsTest {
                     category = MedicationCategory.ANTIHISTAMINE,
                     startDate = "2026-06-01",
                     endDate = "2026-06-01",
-                    status = MedicationStatus.ACTIVE
+                    status = MedicationStatus.ACTIVE,
+                    isCustom = false
                 )
             ),
             startIso = "2026-06-01",

@@ -243,7 +243,8 @@ class CorrelationAnalyzerDayCountingTest {
             startDate = "2026-06-01",
             endDate = "2026-06-14",
             status = MedicationStatus.ACTIVE,
-            reminderType = ReminderType.WEEKLY
+            reminderType = ReminderType.WEEKLY,
+            isCustom = false
         )
         val result = CorrelationAnalyzer.analyze(
             entries = emptyList(),

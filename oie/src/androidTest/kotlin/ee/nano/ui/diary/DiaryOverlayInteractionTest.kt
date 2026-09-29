@@ -558,7 +558,8 @@ class DiaryOverlayInteractionTest {
                                 entryId = 1,
                                 category = MedicationCategory.ANTIHISTAMINE,
                                 status = MedicationStatus.ACTIVE,
-                                name = "Cetirizine"
+                                name = "Cetirizine",
+                                isCustom = false
                             )
                         )
                     ),

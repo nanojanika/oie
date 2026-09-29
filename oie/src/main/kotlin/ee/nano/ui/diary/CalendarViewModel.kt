@@ -250,7 +250,8 @@ class CalendarViewModel(
                     entryId  = entry.id,
                     category = record.category,
                     status   = entry.status,
-                    name     = record.name
+                    name     = record.name,
+                    isCustom = record.isCustom
                 )
             }
 
@@ -317,9 +318,11 @@ class CalendarViewModel(
         }
         
         if (entryWithId.reminderEnabled) {
-            val name = dao.getAllMedicationsOnce(_activeTargetUid).find { it.id == entryWithId.medicationId }?.name ?: ""
+            val record = dao.getAllMedicationsOnce(_activeTargetUid).find { it.id == entryWithId.medicationId }
             val personName = _activeTargetName ?: profileStore.get().nickname
-            MedicationReminderScheduler.scheduleReminder(application, entryWithId, name, personName)
+            MedicationReminderScheduler.scheduleReminder(
+                application, entryWithId, record?.name ?: "", personName, isCustom = record?.isCustom == true
+            )
         }
         loadCalendar()
         refreshActiveMedicationEntries()
@@ -333,9 +336,11 @@ class CalendarViewModel(
             dao.updateMedicationEntry(entry)
             MedicationReminderScheduler.cancelReminder(application, stored ?: entry)
             if (entry.reminderEnabled) {
-                val name = dao.getAllMedicationsOnce(_activeTargetUid).find { it.id == entry.medicationId }?.name ?: ""
+                val record = dao.getAllMedicationsOnce(_activeTargetUid).find { it.id == entry.medicationId }
                 val personName = _activeTargetName ?: profileStore.get().nickname
-                MedicationReminderScheduler.scheduleReminder(application, entry, name, personName)
+                MedicationReminderScheduler.scheduleReminder(
+                    application, entry, record?.name ?: "", personName, isCustom = record?.isCustom == true
+                )
             }
             onMedicationEntryUpdated?.invoke(entry)
             loadCalendar()
@@ -491,33 +496,6 @@ class CalendarViewModel(
         try {
             dao.getMedicationTakenLogsInRange(startDate, endDate, _activeTargetUid)
         } catch (_: Exception) { emptyList() }
-
-    fun adoptRemoteMedicationEntry(entry: MedicationEntry, record: MedicationRecord?) {
-        viewModelScope.launch {
-            try {
-                val adopted = dao.adoptMedicationEntry(entry, record, _activeTargetUid)
-                if (adopted == null) {
-                    AppLog.w("CalendarViewModel", "adoptRemoteMedicationEntry: no medication record") { "medication ${entry.medicationId}" }
-                    return@launch
-                }
-                val localEntry = adopted.entry
-                if (localEntry.reminderEnabled && localEntry.status != MedicationStatus.COMPLETED) {
-                    val name = dao.getMedicationRecord(localEntry.medicationId)?.name ?: ""
-                    val personName = _activeTargetName ?: profileStore.get().nickname
-                    MedicationReminderScheduler.scheduleReminder(application, localEntry, name, personName)
-                } else if (!adopted.inserted) {
-                    MedicationReminderScheduler.cancelReminder(application, localEntry)
-                }
-                loadCalendar()
-                refreshActiveMedicationEntries()
-                refreshAllMedicationEntries()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                AppLog.w("CalendarViewModel", "adoptRemoteMedicationEntry failed", e)
-            }
-        }
-    }
 
     fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String? = null, date: String = currentDay.value) {
         if (date == currentDay.value) updateCurrentDayIfNeeded()
@@ -1212,7 +1190,8 @@ class CalendarViewModel(
                         entryId  = entry.id,
                         category = record.category,
                         status   = entry.status,
-                        name     = record.name
+                        name     = record.name,
+                        isCustom = record.isCustom
                     )
                 }
 

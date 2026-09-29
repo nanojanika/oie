@@ -64,12 +64,52 @@ class SyncedSymptomCatalogueTest {
     }
 
     @Test
-    fun `names are compared trimmed and a blank name keeps the synced id`() {
+    fun `names are compared trimmed and a blank name keeps a predefined synced id`() {
         val catalogue = SyncedSymptomCatalogue(local, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
 
         assertEquals(1L, catalogue.idOf(SymptomRecord(id = 9, nameEt = " Aevastamine ", icon = ""), 9))
-        assertEquals(9L, catalogue.idOf(SymptomRecord(id = 9, nameEt = "  ", icon = "", isCustom = true), 9))
+        assertEquals(1L, catalogue.idOf(SymptomRecord(id = 1, nameEt = "  ", icon = ""), 1))
         assertEquals(emptyList<SymptomRecord>(), catalogue.addedRecords)
+    }
+
+    @Test
+    fun `a record-less id of one of this phone's custom symptoms is not taken for it`() {
+        val catalogue = SyncedSymptomCatalogue(local, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+
+        assertEquals(-2L, catalogue.idOf(null, 17))
+        assertEquals(listOf(SyncedSymptomCatalogue.UNKNOWN_SYMPTOM_NAME_ET), catalogue.addedRecords.map { it.nameEt })
+    }
+
+    @Test
+    fun `a synced symptom without a record and an unknown id gets the unknown-symptom entry`() {
+        val catalogue = SyncedSymptomCatalogue(local, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+        val unknown = SymptomRecord(id = -2, nameEt = SyncedSymptomCatalogue.UNKNOWN_SYMPTOM_NAME_ET, icon = "❔", isCustom = true)
+
+        val byDate = catalogue.symptomsByDate(
+            listOf(
+                detail("2026-06-01", listOf(DiarySymptom(1, 42, 3), DiarySymptom(1, 1, 2), DiarySymptom(1, 43, 5)), emptyList()),
+                detail("2026-06-02", listOf(DiarySymptom(2, 43, null)), emptyList())
+            )
+        )
+        val blank = catalogue.idOf(SymptomRecord(id = 44, nameEt = " ", icon = ""), 44)
+
+        assertEquals(
+            mapOf("2026-06-01" to listOf(-2L, 1L, -2L), "2026-06-02" to listOf(-2L)),
+            byDate.mapValues { (_, ds) -> ds.map { it.symptomId } }
+        )
+        assertEquals(-2L, blank)
+        assertEquals(listOf(unknown), catalogue.addedRecords)
+        assertEquals("Tundmatu sümptom", catalogue.addedRecords.single().nameEt)
+    }
+
+    @Test
+    fun `the unknown-symptom entry reuses a local symptom of that name and waits for the local list`() {
+        val withSaved = local + SymptomRecord(id = 50, nameEt = "Tundmatu sümptom", icon = "❔", isCustom = true)
+        assertEquals(50L, SyncedSymptomCatalogue(withSaved, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID).idOf(null, 42))
+
+        val notLoaded = SyncedSymptomCatalogue(emptyList(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+        assertEquals(42L, notLoaded.idOf(null, 42))
+        assertEquals(emptyList<SymptomRecord>(), notLoaded.addedRecords)
     }
 
     @Test

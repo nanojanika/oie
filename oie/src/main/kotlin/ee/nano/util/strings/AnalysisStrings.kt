@@ -316,5 +316,6 @@ internal val SymptomNameTranslations = mapOf(
     "Pisaravool"        to "Watery eyes",
     "Põletikuline nohu" to "Inflammatory runny nose",
     "Ninaverejooks"     to "Nosebleed",
-    "Palavik"           to "Fever"
+    "Palavik"           to "Fever",
+    "Tundmatu sümptom"  to "Unknown symptom"
 )

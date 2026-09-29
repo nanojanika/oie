@@ -20,11 +20,36 @@ class ReminderLanguageTest {
 
     private val app: Application = ApplicationProvider.getApplicationContext()
 
-    private fun payload() = ReminderPayload(
-        entryId = 7L, medicationId = 1L, medicationName = "", notes = "", triggerMillis = 0L,
+    private fun payload(name: String = "", isCustom: Boolean = false) = ReminderPayload(
+        entryId = 7L, medicationId = 1L, medicationName = name, notes = "", triggerMillis = 0L,
         targetUid = null, targetName = null, isSnooze = false, reminderType = ReminderType.entries.first(),
-        reminderTime = "08:00", intervalDays = 1, weekdays = "", startDate = null, endDate = null, remoteId = null
+        reminderTime = "08:00", intervalDays = 1, weekdays = "", startDate = null, endDate = null, remoteId = null,
+        isCustom = isCustom
     )
+
+    @Test
+    fun `a custom medication keeps its typed name in the reminder and its snooze keeps the flag`() {
+        UserProfileStore(app).setLanguage(AppLanguage.EN)
+        val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        MedicationReminderReceiver().showNotification(app, payload("Loratadiiin (Claritin)", isCustom = true))
+        val custom = shadowOf(manager).allNotifications.single()
+        assertEquals("Loratadiiin (Claritin)", shadowOf(custom).contentTitle)
+        val snooze = shadowOf(custom.deleteIntent).savedIntent
+        assertEquals(true, snooze.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, false))
+        manager.cancelAll()
+
+        MedicationReminderReceiver().showNotification(app, payload("Loratadiiin (Claritin)"))
+        assertEquals("Loratadine (Claritin)", shadowOf(shadowOf(manager).allNotifications.single()).contentTitle)
+    }
+
+    @Test
+    fun `an alarm set before the flag was carried reads as predefined`() {
+        val intent = android.content.Intent().putExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, 3L)
+        assertEquals(false, ReminderPayload.from(intent)?.isCustom)
+        intent.putExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, true)
+        assertEquals(true, ReminderPayload.from(intent)?.isCustom)
+    }
 
     @Test
     @Config(qualifiers = "et")

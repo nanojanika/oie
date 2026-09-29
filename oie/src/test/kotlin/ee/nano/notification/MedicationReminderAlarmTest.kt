@@ -73,7 +73,7 @@ class MedicationReminderAlarmTest {
         val entry = entry(id = 11L, reminderTime = "09:30")
 
         val before = MedicationReminderScheduler.initialValidOccurrence(entry, System.currentTimeMillis())
-        MedicationReminderScheduler.scheduleReminder(app, entry, "Zyrtec", personName = "Mari")
+        MedicationReminderScheduler.scheduleReminder(app, entry, "Zyrtec", personName = "Mari", isCustom = false)
         val after = MedicationReminderScheduler.initialValidOccurrence(entry, System.currentTimeMillis())
 
         val alarm = alarms().single()
@@ -98,7 +98,7 @@ class MedicationReminderAlarmTest {
     fun `without the exact-alarm grant the reminder still gets an inexact wake-up alarm`() {
         ShadowAlarmManager.setCanScheduleExactAlarms(false)
 
-        MedicationReminderScheduler.scheduleReminder(app, entry(id = 12L), "Zyrtec")
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 12L), "Zyrtec", isCustom = false)
 
         val alarm = alarms().single()
         assertEquals(AlarmManager.RTC_WAKEUP, alarm.type)
@@ -107,11 +107,12 @@ class MedicationReminderAlarmTest {
 
     @Test
     fun `a disabled reminder or a course that ended yesterday schedules nothing`() {
-        MedicationReminderScheduler.scheduleReminder(app, entry(id = 13L, reminderEnabled = false), "Zyrtec")
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 13L, reminderEnabled = false), "Zyrtec", isCustom = false)
         MedicationReminderScheduler.scheduleReminder(
             app,
             entry(id = 14L, startDate = DateUtils.daysAgo(10), endDate = DateUtils.daysAgo(1)),
-            "Zyrtec"
+            "Zyrtec",
+            isCustom = false
         )
 
         assertTrue(alarms().isEmpty())
@@ -121,8 +122,8 @@ class MedicationReminderAlarmTest {
     fun `scheduling the same course twice replaces its alarm instead of adding a second`() {
         val entry = entry(id = 15L)
 
-        MedicationReminderScheduler.scheduleReminder(app, entry, "Zyrtec")
-        MedicationReminderScheduler.scheduleReminder(app, entry.copy(reminderTime = "21:15"), "Zyrtec")
+        MedicationReminderScheduler.scheduleReminder(app, entry, "Zyrtec", isCustom = false)
+        MedicationReminderScheduler.scheduleReminder(app, entry.copy(reminderTime = "21:15"), "Zyrtec", isCustom = false)
 
         val intent = shadowOf(alarms().single().operation).savedIntent
         assertEquals("21:15", intent.getStringExtra(MedicationReminderReceiver.EXTRA_REMINDER_TIME))
@@ -130,8 +131,8 @@ class MedicationReminderAlarmTest {
 
     @Test
     fun `the same entry id for self and for a child keeps two separate alarms`() {
-        MedicationReminderScheduler.scheduleReminder(app, entry(id = 16L), "Zyrtec")
-        MedicationReminderScheduler.scheduleReminder(app, entry(id = 16L, targetUid = "child-uid"), "Zyrtec", "Kai")
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 16L), "Zyrtec", isCustom = false)
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 16L, targetUid = "child-uid"), "Zyrtec", "Kai", isCustom = false)
 
         assertEquals(
             setOf(
@@ -148,9 +149,9 @@ class MedicationReminderAlarmTest {
 
     @Test
     fun `cancelling a reminder removes its alarm and snooze but leaves other courses`() {
-        MedicationReminderScheduler.scheduleReminder(app, entry(id = 17L), "Zyrtec")
-        MedicationReminderScheduler.snoozeReminder(app, 17L, "Zyrtec", "", targetUid = null)
-        MedicationReminderScheduler.scheduleReminder(app, entry(id = 18L), "Aerius")
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 17L), "Zyrtec", isCustom = false)
+        MedicationReminderScheduler.snoozeReminder(app, 17L, "Zyrtec", "", targetUid = null, isCustom = false)
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 18L), "Aerius", isCustom = false)
         assertEquals(3, alarms().size)
 
         MedicationReminderScheduler.cancelReminder(app, 17L, targetUid = null)
@@ -161,7 +162,7 @@ class MedicationReminderAlarmTest {
 
     @Test
     fun `a reminder is planned at its time in Tallinn whatever zone the device is in`() {
-        MedicationReminderScheduler.scheduleReminder(app, entry(id = 20L, reminderTime = "08:00"), "Zyrtec")
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 20L, reminderTime = "08:00"), "Zyrtec", isCustom = false)
 
         val trigger = Instant.ofEpochMilli(alarms().single().triggerAtMs)
         assertEquals(LocalTime.of(8, 0), trigger.atZone(ZoneId.of("Europe/Tallinn")).toLocalTime())
@@ -171,16 +172,17 @@ class MedicationReminderAlarmTest {
     @Test
     fun `editing a course so it has no reminder or no further day removes its alarm`() {
         val entry = entry(id = 21L)
-        MedicationReminderScheduler.scheduleReminder(app, entry, "Zyrtec")
-        MedicationReminderScheduler.snoozeReminder(app, 21L, "Zyrtec", "", targetUid = null)
-        MedicationReminderScheduler.scheduleReminder(app, entry.copy(reminderEnabled = false), "Zyrtec")
+        MedicationReminderScheduler.scheduleReminder(app, entry, "Zyrtec", isCustom = false)
+        MedicationReminderScheduler.snoozeReminder(app, 21L, "Zyrtec", "", targetUid = null, isCustom = false)
+        MedicationReminderScheduler.scheduleReminder(app, entry.copy(reminderEnabled = false), "Zyrtec", isCustom = false)
         assertTrue(alarms().isEmpty())
 
-        MedicationReminderScheduler.scheduleReminder(app, entry, "Zyrtec")
+        MedicationReminderScheduler.scheduleReminder(app, entry, "Zyrtec", isCustom = false)
         MedicationReminderScheduler.scheduleReminder(
             app,
             entry.copy(startDate = DateUtils.daysAgo(10), endDate = DateUtils.daysAgo(1)),
-            "Zyrtec"
+            "Zyrtec",
+            isCustom = false
         )
         assertTrue(alarms().isEmpty())
     }
@@ -188,10 +190,10 @@ class MedicationReminderAlarmTest {
     @Test
     fun `an adopted course is alarmed under its remote id, replacing an alarm under its Room id`() {
         val roomOnly = entry(id = 22L)
-        MedicationReminderScheduler.scheduleReminder(app, roomOnly, "Zyrtec")
+        MedicationReminderScheduler.scheduleReminder(app, roomOnly, "Zyrtec", isCustom = false)
 
-        MedicationReminderScheduler.scheduleReminder(app, roomOnly.copy(remoteId = 900L), "Zyrtec")
-        MedicationReminderScheduler.scheduleReminder(app, entry(id = 900L, reminderTime = "21:15"), "Zyrtec")
+        MedicationReminderScheduler.scheduleReminder(app, roomOnly.copy(remoteId = 900L), "Zyrtec", isCustom = false)
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 900L, reminderTime = "21:15"), "Zyrtec", isCustom = false)
 
         val pending = shadowOf(alarms().single().operation)
         assertEquals(requestCode(null, 900L, MedicationReminderIdentity.Purpose.ALARM), pending.requestCode)
@@ -201,9 +203,9 @@ class MedicationReminderAlarmTest {
 
     @Test
     fun `cancelling an adopted course removes its alarm under both ids`() {
-        MedicationReminderScheduler.scheduleReminder(app, entry(id = 23L), "Zyrtec")
-        MedicationReminderScheduler.snoozeReminder(app, 901L, "Zyrtec", "", targetUid = null)
-        MedicationReminderScheduler.scheduleReminder(app, entry(id = 901L), "Zyrtec")
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 23L), "Zyrtec", isCustom = false)
+        MedicationReminderScheduler.snoozeReminder(app, 901L, "Zyrtec", "", targetUid = null, isCustom = false)
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 901L), "Zyrtec", isCustom = false)
         assertEquals(3, alarms().size)
 
         MedicationReminderScheduler.cancelReminder(app, entry(id = 23L).copy(remoteId = 901L))
@@ -253,7 +255,8 @@ class MedicationReminderAlarmTest {
         val stored = entry(id = 0L, medicationId = medId)
         val entryId = insertEntry(stored)
         MedicationReminderScheduler.scheduleNextReminder(
-            app, stored.copy(id = entryId), "Zyrtec", System.currentTimeMillis() + TimeUnit.DAYS.toMillis(3)
+            app, stored.copy(id = entryId), "Zyrtec", System.currentTimeMillis() + TimeUnit.DAYS.toMillis(3),
+            isCustom = false
         )
         assertTrue(alarms().single().triggerAtMs > System.currentTimeMillis() + TimeUnit.DAYS.toMillis(2))
 
@@ -308,7 +311,7 @@ class MedicationReminderAlarmTest {
         val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
         val stored = entry(id = 0L, medicationId = medId).copy(remoteId = 902L)
         val entryId = insertEntry(stored)
-        MedicationReminderScheduler.scheduleReminder(app, stored.copy(id = entryId, remoteId = null), "Zyrtec")
+        MedicationReminderScheduler.scheduleReminder(app, stored.copy(id = entryId, remoteId = null), "Zyrtec", isCustom = false)
 
         receive(BootReminderReceiver(), Intent(Intent.ACTION_BOOT_COMPLETED))
 
@@ -375,6 +378,33 @@ class MedicationReminderAlarmTest {
     }
 
     @Test
+    fun `alarms and snoozes carry the custom-name flag`() {
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 31L), "Oma segu", isCustom = true)
+        assertTrue(shadowOf(alarms().single().operation).savedIntent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, false))
+        val fired = alarms().single()
+        alarmManager.cancel(fired.operation!!)
+        receive(MedicationReminderReceiver(), shadowOf(fired.operation).savedIntent)
+        val next = alarms().single()
+        assertTrue(next.triggerAtMs > fired.triggerAtMs)
+        assertTrue(shadowOf(next.operation).savedIntent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, false))
+        MedicationReminderScheduler.scheduleReminder(app, entry(id = 31L), "Zyrtec", isCustom = false)
+        assertFalse(shadowOf(alarms().single().operation).savedIntent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, true))
+
+        MedicationReminderReceiver().onReceive(
+            app,
+            Intent(app, MedicationReminderReceiver::class.java).apply {
+                action = MedicationReminderReceiver.ACTION_DISMISSED
+                putExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, 32L)
+                putExtra(MedicationReminderReceiver.EXTRA_MED_NAME, "Oma segu")
+                putExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, true)
+            }
+        )
+        val snoozeCode = requestCode(null, 32L, MedicationReminderIdentity.Purpose.SNOOZE)
+        val snooze = alarms().single { shadowOf(it.operation).requestCode == snoozeCode }
+        assertTrue(shadowOf(snooze.operation).savedIntent.getBooleanExtra(MedicationReminderReceiver.EXTRA_IS_CUSTOM, false))
+    }
+
+    @Test
     fun `dismissing the notification snoozes it for twenty minutes`() {
         val before = System.currentTimeMillis()
         MedicationReminderReceiver().onReceive(
@@ -407,7 +437,7 @@ class MedicationReminderAlarmTest {
         val notificationCode = requestCode(null, entryId, MedicationReminderIdentity.Purpose.NOTIFICATION)
         val posted = shadowOf(notificationManager).getNotification(notificationCode)
         assertNotNull(posted)
-        MedicationReminderScheduler.snoozeReminder(app, entryId, "Zyrtec", "", targetUid = null)
+        MedicationReminderScheduler.snoozeReminder(app, entryId, "Zyrtec", "", targetUid = null, isCustom = false)
         val snoozeCode = requestCode(null, entryId, MedicationReminderIdentity.Purpose.SNOOZE)
         assertTrue(alarms().any { shadowOf(it.operation).requestCode == snoozeCode })
 
@@ -475,7 +505,7 @@ class MedicationReminderAlarmTest {
     private class FiredAlarm(val intent: Intent, val triggerMs: Long)
 
     private fun fireableAlarmFor(entry: MedicationEntry): FiredAlarm {
-        MedicationReminderScheduler.scheduleReminder(app, entry, "Zyrtec")
+        MedicationReminderScheduler.scheduleReminder(app, entry, "Zyrtec", isCustom = false)
         val alarm = alarms().single()
         val intent = shadowOf(alarm.operation).savedIntent
         alarmManager.cancel(alarm.operation!!)

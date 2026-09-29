@@ -9,6 +9,8 @@ internal class SyncedSymptomCatalogue(
     firstSyntheticId: Long
 ) {
     private val records = localCatalogue.toMutableList()
+    private val predefinedIds = localCatalogue.filterNot { it.isCustom }.mapTo(HashSet()) { it.id }
+    private val localLoaded = localCatalogue.isNotEmpty()
     private val idByNameAndKind = mutableMapOf<Pair<String, Boolean>, Long>()
     private val idByName = mutableMapOf<String, Long>()
     private var nextSyntheticId = firstSyntheticId
@@ -31,9 +33,11 @@ internal class SyncedSymptomCatalogue(
     }
 
     fun idOf(record: SymptomRecord?, syncedId: Long): Long {
-        if (record == null) return syncedId
-        val name = record.nameEt.trim()
-        if (name.isEmpty()) return syncedId
+        val name = record?.nameEt?.trim().orEmpty()
+        if (record == null || name.isEmpty()) {
+            if (!localLoaded || syncedId in predefinedIds) return syncedId
+            return idOf(unknownRecord(syncedId), syncedId)
+        }
         idByNameAndKind[name to record.isCustom]?.let { return it }
         idByName[name]?.let { return it }
         while (records.any { it.id == nextSyntheticId }) nextSyntheticId--
@@ -56,5 +60,11 @@ internal class SyncedSymptomCatalogue(
 
     companion object {
         const val ANALYSIS_FIRST_SYNTHETIC_ID = -2L
+
+        const val UNKNOWN_SYMPTOM_NAME_ET = "Tundmatu sümptom"
+        private const val UNKNOWN_SYMPTOM_ICON = "❔"
+
+        private fun unknownRecord(syncedId: Long) =
+            SymptomRecord(id = syncedId, nameEt = UNKNOWN_SYMPTOM_NAME_ET, icon = UNKNOWN_SYMPTOM_ICON, isCustom = true)
     }
 }

@@ -216,7 +216,8 @@ data class SeasonFixture(
                     category = MedicationCategory.ANTIHISTAMINE,
                     startDate = SEASON_START_DATE,
                     endDate = SEASON_END_DATE,
-                    status = MedicationStatus.ACTIVE
+                    status = MedicationStatus.ACTIVE,
+                    isCustom = false
                 ),
                 MedicationPeriodDisplay(
                     medicationName = "Scheduled medication",
@@ -225,7 +226,8 @@ data class SeasonFixture(
                     endDate = SEASON_END_DATE,
                     status = MedicationStatus.ACTIVE,
                     reminderType = ReminderType.DAYS,
-                    reminderIntervalDays = 3
+                    reminderIntervalDays = 3,
+                    isCustom = false
                 )
             )
 

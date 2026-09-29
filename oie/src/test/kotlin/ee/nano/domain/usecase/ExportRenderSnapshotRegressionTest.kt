@@ -25,7 +25,8 @@ class ExportRenderSnapshotRegressionTest {
                 category = ee.nano.domain.enum.MedicationCategory.ANTIHISTAMINE,
                 startDate = "2026-06-20",
                 endDate = null,
-                status = ee.nano.domain.enum.MedicationStatus.ACTIVE
+                status = ee.nano.domain.enum.MedicationStatus.ACTIVE,
+                isCustom = false
             )
         )
 

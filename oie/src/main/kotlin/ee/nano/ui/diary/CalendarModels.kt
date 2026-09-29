@@ -14,7 +14,8 @@ data class MedicationDayInfo(
     val entryId:  Long,
     val category: MedicationCategory,
     val status:   MedicationStatus,
-    val name:     String
+    val name:     String,
+    val isCustom: Boolean
 )
 
 data class CalendarDay(

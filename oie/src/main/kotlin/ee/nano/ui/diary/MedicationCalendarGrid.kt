@@ -72,7 +72,8 @@ fun MedicationCalendarGrid(
                                     entryId  = entry.id,
                                     category = record.category,
                                     status   = entry.status,
-                                    name     = record.name
+                                    name     = record.name,
+                                    isCustom = record.isCustom
                                 )
                             }
                     } else emptyList()
