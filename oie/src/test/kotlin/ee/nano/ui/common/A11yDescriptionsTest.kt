@@ -35,7 +35,7 @@ class A11yDescriptionsTest {
     fun `allergia day names the diary entry and keeps the emoji shown in the cell`() {
         val day = CalendarDay(dateStr = "2026-05-28", dayNum = 28, oieMaxSeverity = OieSeverity.LOW)
         assertEquals(
-            "28. May 2026, Low pollen, Diary entry, 🤧 😷, 🌙",
+            "28 May 2026, Low pollen, Diary entry, 🤧 😷, 🌙",
             calendarDayDescription(
                 day, AppLanguage.EN,
                 hasDiaryEntry = true,
@@ -61,11 +61,11 @@ class A11yDescriptionsTest {
     fun `marked day in english uses the monitored symptom label when the legend does`() {
         val day = CalendarDay(dateStr = "2026-05-28", dayNum = 28, oieMaxSeverity = OieSeverity.MODERATE, isToday = true)
         assertEquals(
-            "28. May 2026, Today, Marked day, Moderate pollen",
+            "28 May 2026, Today, Marked day, Moderate pollen",
             calendarDayDescription(day, AppLanguage.EN, isMarked = true)
         )
         assertEquals(
-            "28. May 2026, Today, 🤧 Sneezing, Moderate pollen",
+            "28 May 2026, Today, 🤧 Sneezing, Moderate pollen",
             calendarDayDescription(day, AppLanguage.EN, isMarked = true, markedLabel = "🤧 Sneezing")
         )
     }
@@ -77,7 +77,7 @@ class A11yDescriptionsTest {
             activeMedications = listOf(med("Nasonex", MedicationStatus.PLANNED), med("Zyrtec", MedicationStatus.COMPLETED), med("Aerius"))
         )
         assertEquals(
-            "28. May 2026, Active medication: Aerius, Medications: Zyrtec, Medication (planned): Nasonex",
+            "28 May 2026, Active medication: Aerius, Medications: Zyrtec, Medication (planned): Nasonex",
             calendarDayDescription(day, AppLanguage.EN)
         )
     }
@@ -104,7 +104,7 @@ class A11yDescriptionsTest {
             )
         )
         assertEquals(
-            "Pollen chart 1. May 2026 – 2. May 2026. Total: highest 9 (2. May 2026), forecast. Marked days: 1, highest symptom feeling 5/5",
+            "Pollen chart 1 May 2026 – 2 May 2026. Total: highest 9 (2 May 2026), forecast. Marked days: 1, highest symptom feeling 5/5",
             analysisChartDescription(
                 series, listOf("2026-05-01", "2026-05-02"),
                 markedDates = setOf("2026-05-01"),
@@ -117,7 +117,7 @@ class A11yDescriptionsTest {
 
     @Test
     fun `plain day reads only its date`() {
-        assertEquals("3. May 2026", calendarDayDescription(CalendarDay(dateStr = "2026-05-03", dayNum = 3), AppLanguage.EN))
+        assertEquals("3 May 2026", calendarDayDescription(CalendarDay(dateStr = "2026-05-03", dayNum = 3), AppLanguage.EN))
     }
 
     @Test
@@ -168,7 +168,7 @@ class A11yDescriptionsTest {
     fun `analysis chart summary leaves the symptom overlay out when it is hidden`() {
         val series = listOf(ChartSeries(null, "Total", listOf("2026-05-01" to 1f, "2026-05-02" to 2f), Color.Gray))
         assertEquals(
-            "Pollen chart 1. May 2026 – 2. May 2026. Total: highest 2 (2. May 2026)",
+            "Pollen chart 1 May 2026 – 2 May 2026. Total: highest 2 (2 May 2026)",
             analysisChartDescription(
                 series, listOf("2026-05-01", "2026-05-02"),
                 markedDates = setOf("2026-05-01"),

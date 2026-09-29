@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.label
 import ee.nano.ui.common.LocalUndoController
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -43,7 +44,7 @@ fun QuickMarkLocationDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(SymptomCalendarDefaults.SPACING_NORMAL)) {
                 Text(
-                    text  = "${mark.icon} ${mark.timeSlot.label(lang)}",
+                    text  = mark.label(lang),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(

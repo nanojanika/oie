@@ -12,5 +12,13 @@ object MedicationReminderTime {
     fun parseOrNull(value: String): LocalTime? =
         value.takeIf(::isValid)?.let { LocalTime.of(it.substring(0, 2).toInt(), it.substring(3, 5).toInt()) }
 
-    fun normalize(value: String?): String = value?.takeIf(::isValid) ?: DEFAULT
+    private val loosePattern = Regex("(\\d{1,2}):(\\d{1,2})")
+
+    fun normalize(value: String?): String {
+        val trimmed = value?.trim() ?: return DEFAULT
+        val padded = loosePattern.matchEntire(trimmed)
+            ?.destructured?.let { (h, m) -> "${h.padStart(2, '0')}:${m.padStart(2, '0')}" }
+            ?: trimmed
+        return padded.takeIf(::isValid) ?: DEFAULT
+    }
 }

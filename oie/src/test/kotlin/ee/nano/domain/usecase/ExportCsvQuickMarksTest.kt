@@ -64,7 +64,7 @@ class ExportCsvQuickMarksTest {
 
         val allergens = header.indexOfFirst { it.endsWith("Allergeenid") }
         assertEquals("Mari - Kiirmärgised", header[allergens + 1])
-        assertEquals("🤧 Hommik; 😴 14:00", row[allergens + 1])
+        assertEquals("🤧 Hommik; 😴 Tund 14:00", row[allergens + 1])
     }
 
     @Test
@@ -115,7 +115,7 @@ class ExportCsvQuickMarksTest {
             ),
             AppLanguage.ET
         )
-        assertEquals(listOf("🤒 Kogu päev", "😴 08:00", "🤧 Õhtu", "👀 Tund"), labels.getValue(date))
+        assertEquals(listOf("🤒 Kogu päev", "😴 Tund 08:00", "🤧 Õhtu", "👀 Tund"), labels.getValue(date))
     }
 
     @Test

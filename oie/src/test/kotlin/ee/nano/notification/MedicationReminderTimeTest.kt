@@ -20,9 +20,25 @@ class MedicationReminderTimeTest {
 
         listOf("24:00", "23:60", "99:99", "8:00", "08:0", "noon", "").forEach {
             assertFalse(it, MedicationReminderTime.isValid(it))
-            assertEquals(MedicationReminderTime.DEFAULT, MedicationReminderTime.normalize(it))
+        }
+        listOf("24:00", "23:60", "99:99", "9:60", "24:0", "123:00", "09:300", "9:", ":30", "noon", "", "９:30").forEach {
+            assertEquals(it, MedicationReminderTime.DEFAULT, MedicationReminderTime.normalize(it))
         }
         assertEquals(MedicationReminderTime.DEFAULT, MedicationReminderTime.normalize(null))
+    }
+
+    @Test
+    fun `normalize pads a legacy single-digit hour or minute`() {
+        mapOf(
+            "9:30" to "09:30",
+            "9:5" to "09:05",
+            "08:0" to "08:00",
+            "0:0" to "00:00",
+            "23:59" to "23:59",
+            " 7:15 " to "07:15"
+        ).forEach { (stored, expected) ->
+            assertEquals(stored, expected, MedicationReminderTime.normalize(stored))
+        }
     }
 
     @Test

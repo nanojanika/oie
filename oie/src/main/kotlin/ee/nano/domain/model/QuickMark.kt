@@ -2,10 +2,12 @@ package ee.nano.domain.model
 
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
+import ee.nano.util.AppLanguage
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import java.util.Locale
 
 @Entity(tableName = "quick_marks")
 data class QuickMark(
@@ -33,6 +35,12 @@ data class QuickMark(
     @ColumnInfo(name = "station_id", defaultValue = "23")
     val stationId: Int = OieStation.DEFAULT.id
 )
+
+fun QuickMark.label(lang: AppLanguage): String {
+    val hour = hour?.takeIf { timeSlot == TimeSlot.HOURLY && it in 0..23 }
+    val time = hour?.let { String.format(Locale.ROOT, " %02d:00", it) }.orEmpty()
+    return "$icon ${timeSlot.label(lang)}$time"
+}
 
 val PREDEFINED_QUICK_MARK_ICONS = listOf(
     "💧", "🌈", "⭐", "💜", "🚀",

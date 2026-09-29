@@ -7,7 +7,9 @@ import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
@@ -109,14 +112,20 @@ fun SymptomPicker(
         ) {
             allSymptoms.forEach { symptom ->
                 val isSelected = symptom.id in selectedSymptoms
-                
+                var longPressed by remember(symptom.id) { mutableStateOf(false) }
+
                 val chip: @Composable () -> Unit = {
                     FilterChip(
                         selected = isSelected,
                         enabled  = enabled,
                         onClick  = {
-                            if (isSelected) onToggle(symptom.id, null)
-                            else            onToggle(symptom.id, 3)
+                            if (longPressed) {
+                                longPressed = false
+                            } else if (isSelected) {
+                                onToggle(symptom.id, null)
+                            } else {
+                                onToggle(symptom.id, 3)
+                            }
                         },
                         label = {
                             Text("${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
@@ -126,15 +135,23 @@ fun SymptomPicker(
                             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                             selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
                         ),
-                        modifier = if (!enabled) Modifier else Modifier.pointerInput(symptom) {
-                            detectTapGestures(
-                                onLongPress = { if (symptom.isCustom) symptomToEdit = symptom },
-                                onTap = {
-                                    if (isSelected) onToggle(symptom.id, null)
-                                    else            onToggle(symptom.id, 3)
+                        modifier = if (!enabled || !symptom.isCustom) Modifier else Modifier
+                            .pointerInput(symptom) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    longPressed = false
+                                    if (awaitLongPressOrCancellation(down.id) != null) {
+                                        longPressed = true
+                                        symptomToEdit = symptom
+                                    }
                                 }
-                            )
-                        },
+                            }
+                            .semantics {
+                                onLongClick(label = AppStrings.get("symptom.edit_dialog", lang)) {
+                                    symptomToEdit = symptom
+                                    true
+                                }
+                            },
                         trailingIcon = if (symptom.isCustom && enabled) {
                             {
                                 Icon(
