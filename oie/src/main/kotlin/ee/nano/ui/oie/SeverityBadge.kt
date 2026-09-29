@@ -87,6 +87,8 @@ fun SeverityBadge(severity: OieSeverity) {
                 style      = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color      = severity.color,
+                maxLines   = 1,
+                softWrap   = false,
                 modifier   = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
             )
         }

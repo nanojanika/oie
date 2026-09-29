@@ -7,6 +7,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieIndicator
@@ -82,6 +85,7 @@ fun formatMeasuredTime(measured: String, lang: AppLanguage): String = try {
     if (date != null) "${AppStrings.get("season.measured", lang)}${fmt.format(date)}" else measured
 } catch (_: Exception) { measured }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OieCard(
     measurement:       OieMeasurement,
@@ -106,13 +110,12 @@ fun OieCard(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
 
-            Row(
+            FlowRow(
                 modifier              = Modifier.fillMaxWidth(),
-                verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                itemVerticalAlignment = Alignment.CenterVertically,
+                verticalArrangement   = Arrangement.spacedBy(4.dp)
             ) {
                 Row(
-                    modifier             = Modifier.weight(1f, fill = false),
                     verticalAlignment    = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -121,6 +124,8 @@ fun OieCard(
                         text       = indicator?.displayName(lang) ?: "${measurement.indicator}",
                         style      = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines   = 1,
+                        overflow   = TextOverflow.Ellipsis,
                         modifier   = Modifier.weight(1f, fill = false)
                     )
                     if (indicator != null) {
@@ -140,8 +145,9 @@ fun OieCard(
                     }
                 }
                 Row(
+                    modifier             = Modifier.weight(1f),
                     verticalAlignment    = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
                 ) {
                     if (stats != null) TrendArrow(stats.trend)
                     SeverityBadge(severity)
