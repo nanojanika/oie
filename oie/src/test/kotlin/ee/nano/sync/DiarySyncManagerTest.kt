@@ -1,6 +1,6 @@
 package ee.nano.sync
 
-import android.util.Log
+import ee.nano.testsupport.AppLogRule
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import ee.nano.data.remote.DiaryEntryWithDetails
@@ -21,7 +21,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
-import io.mockk.verify
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -32,6 +31,9 @@ import org.junit.Before
 import org.junit.Test
 
 class DiarySyncManagerTest {
+
+    @get:org.junit.Rule
+    val appLog = AppLogRule()
 
     private val fake = FakeFirestore()
     private val db = fake.db
@@ -207,7 +209,7 @@ class DiarySyncManagerTest {
 
         assertEquals(0, rejections)
         assertTrue(fake.writes.isEmpty())
-        verify(exactly = 1) { Log.w("DiarySyncManager", "QuickMark upload failed: offline") }
+        assertEquals(1, appLog.count("DiarySyncManager", "QuickMark upload failed: offline"))
     }
 
     @Test

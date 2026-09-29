@@ -1,6 +1,5 @@
 package ee.nano.sync
 
-import android.util.Log
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import ee.nano.domain.model.*
@@ -11,6 +10,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
+import ee.nano.util.AppLog
 
 class MedicationSyncManager(
     private val scope: CoroutineScope,
@@ -253,7 +253,7 @@ class MedicationSyncManager(
     }
 
     private fun logWriteFailure(what: String, e: Exception) {
-        Log.w(TAG, "$what: ${e.message}")
+        AppLog.w(TAG, what, e)
         if (e.isPermissionDenied()) onWriteRejected()
     }
 

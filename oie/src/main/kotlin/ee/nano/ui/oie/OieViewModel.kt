@@ -20,7 +20,7 @@ import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.IUserProfileRepository
-import android.util.Log
+import ee.nano.util.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -254,7 +254,7 @@ class OieViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "fetchOieData failed", e)
+                AppLog.w(TAG, "fetchOieData failed", e)
                 _uiState.value = OieUiState.Error
             }
         }

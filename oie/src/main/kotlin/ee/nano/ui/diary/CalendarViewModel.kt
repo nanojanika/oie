@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
+import ee.nano.util.AppLog
 
 class CalendarViewModel(
     private val dao:        DiaryDao,
@@ -291,7 +292,7 @@ class CalendarViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.w("CalendarViewModel", "insertMedicationEntry failed: ${e.message}")
+                AppLog.w("CalendarViewModel", "insertMedicationEntry failed", e)
             }
         }
     }
@@ -490,7 +491,7 @@ class CalendarViewModel(
             try {
                 val adopted = dao.adoptMedicationEntry(entry, record, _activeTargetUid)
                 if (adopted == null) {
-                    android.util.Log.w("CalendarViewModel", "adoptRemoteMedicationEntry: no record for ${entry.medicationId}")
+                    AppLog.w("CalendarViewModel", "adoptRemoteMedicationEntry: no medication record") { "medication ${entry.medicationId}" }
                     return@launch
                 }
                 val localEntry = adopted.entry
@@ -507,7 +508,7 @@ class CalendarViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.w("CalendarViewModel", "adoptRemoteMedicationEntry failed: ${e.message}")
+                AppLog.w("CalendarViewModel", "adoptRemoteMedicationEntry failed", e)
             }
         }
     }

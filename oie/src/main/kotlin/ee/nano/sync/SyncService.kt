@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.google.firebase.auth.FirebaseAuth
@@ -31,6 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.absoluteValue
+import ee.nano.util.AppLog
 
 class SyncService(
     private val context: Context,
@@ -118,7 +118,7 @@ class SyncService(
                 scope.launch { signInAnonymously() }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Firebase init failed: ${e.message}")
+            AppLog.w(TAG, "Firebase init failed", e)
             authManager.setAvailable(false)
         }
     }
@@ -208,7 +208,7 @@ class SyncService(
             try {
                 medicationManager.uploadMedicationTakenLogAwait(dbOrThrow(), current, uid, log) { u, c -> resolveDependentTarget(u, c) }
             } catch (e: Exception) {
-                Log.w(TAG, "Log upload failed: ${e.message}")
+                AppLog.w(TAG, "Log upload failed", e)
                 if (e.isPermissionDenied()) _writeRejected.value = true
             }
         }
@@ -269,7 +269,7 @@ class SyncService(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "linkChild failed: ${e.message}")
+            AppLog.w(TAG, "linkChild failed", e)
             authManager.setLastError("sync.error.link_failed")
             null
         }
@@ -350,7 +350,7 @@ class SyncService(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "deleteAccount failed: ${e.message}")
+            AppLog.w(TAG, "deleteAccount failed", e)
             authManager.setLastError("sync.error.account_delete_failed")
             return false
         }
@@ -371,7 +371,7 @@ class SyncService(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "deleteDependent local cleanup failed: ${e.message}")
+                AppLog.w(TAG, "deleteDependent local cleanup failed", e)
                 authManager.setLastError("sync.error.dependent_local_delete_failed")
             }
             diaryManager.onDependentRemoved(depId)
@@ -458,7 +458,7 @@ class SyncService(
     private fun listenToRoleChangeRequest(childUid: String) {
         listenerManager.listenToRoleChangeRequest(dbOrThrow(), childUid) { doc, err ->
             if (err != null) {
-                Log.w(TAG, "roleChangeRequests/$childUid: $err")
+                AppLog.w(TAG, "roleChangeRequests listener failed", err) { childUid }
                 listenerManager.removeRoleChangeRequestListener(childUid)
                 return@listenToRoleChangeRequest
             }
@@ -484,7 +484,7 @@ class SyncService(
     private fun listenToOwnRoleChangeRequest(uid: String) {
         listenerManager.listenToOwnRoleChangeRequest(dbOrThrow(), uid) { doc, err ->
             if (err != null) {
-                Log.w(TAG, "own roleChangeRequests/$uid: $err")
+                AppLog.w(TAG, "own roleChangeRequests listener failed", err) { uid }
                 listenerManager.removeOwnRoleChangeRequestListener(uid)
                 return@listenToOwnRoleChangeRequest
             }

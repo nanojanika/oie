@@ -1,6 +1,7 @@
 package ee.nano.sync
 
 import android.content.Context
+import ee.nano.testsupport.AppLogRule
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.model.MedicationTakenLog
@@ -33,6 +34,9 @@ import org.junit.Assert.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncServiceRoleTest {
+
+    @get:org.junit.Rule
+    val appLog = AppLogRule()
 
     private val context = mockk<Context>(relaxed = true)
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
@@ -166,7 +170,7 @@ class SyncServiceRoleTest {
         listener.onEvent(null, mockk<FirebaseFirestoreException>(relaxed = true))
 
         assertEquals(listOf("kid1"), syncService.roleChangeRequests.value.map { it.uid })
-        verify { Log.w("SyncService", any<String>()) }
+        assertEquals(1, appLog.count("SyncService") { it.startsWith("roleChangeRequests listener failed: ") })
 
         callPrivate(syncService, "listenToRoleChangeRequest", "kid1")
         verify(exactly = 2) { roleRequestDoc.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) }

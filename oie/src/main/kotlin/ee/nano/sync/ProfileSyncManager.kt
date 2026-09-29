@@ -1,6 +1,5 @@
 package ee.nano.sync
 
-import android.util.Log
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -14,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlin.math.absoluteValue
+import ee.nano.util.AppLog
 
 class ProfileSyncManager(
     private val scope: CoroutineScope,
@@ -91,7 +91,7 @@ class ProfileSyncManager(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Profile read before upload failed: ${e.message}")
+                AppLog.w(TAG, "Profile read before upload failed", e)
                 false
             }
             val fields = mutableMapOf<String, Any>("nickname" to profile.nickname, "avatar" to profile.avatar)
@@ -101,7 +101,7 @@ class ProfileSyncManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Profile upload failed: ${e.message}")
+            AppLog.w(TAG, "Profile upload failed", e)
         }
     }
 
@@ -112,7 +112,7 @@ class ProfileSyncManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Linked profile copy update failed: ${e.message}")
+            AppLog.w(TAG, "Linked profile copy update failed", e)
             return
         }
         val fields = mapOf("nickname" to nickname, "avatar" to avatar)
@@ -125,7 +125,7 @@ class ProfileSyncManager(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Linked profile copy for ${doc.id} failed: ${e.message}")
+                AppLog.w(TAG, "Linked profile copy failed", e) { doc.id }
             }
         }
     }
@@ -141,7 +141,7 @@ class ProfileSyncManager(
                 role = doc.getString("role") ?: UserProfile.ROLE_CHILD
             )
         } catch (e: Exception) {
-            Log.w(TAG, "loadProfileFromFirestore failed: ${e.message}")
+            AppLog.w(TAG, "loadProfileFromFirestore failed", e)
             null
         }
     }
@@ -152,7 +152,7 @@ class ProfileSyncManager(
             .collection("linkedChildren")
             .addSnapshotListener { snap, err ->
                 if (err != null) {
-                    Log.w(TAG, "linkedChildren: $err")
+                    AppLog.w(TAG, "linkedChildren listener failed", err)
                     _linkedChildrenLoaded.value = true
                     return@addSnapshotListener
                 }
@@ -192,7 +192,7 @@ class ProfileSyncManager(
         val reg = db.collection("users").document(childUid)
             .collection("profile").document("data")
             .addSnapshotListener { doc, err ->
-                if (err != null) { Log.w(TAG, "linkedChildProfile $childUid: $err"); return@addSnapshotListener }
+                if (err != null) { AppLog.w(TAG, "linkedChildProfile listener failed", err) { childUid }; return@addSnapshotListener }
                 if (doc == null || !doc.exists()) return@addSnapshotListener
                 val nickname = doc.getString("nickname") ?: return@addSnapshotListener
                 val avatar = doc.getString("avatar") ?: "🦊"
@@ -210,7 +210,7 @@ class ProfileSyncManager(
             .collection("linkedParents")
             .addSnapshotListener { snap, err ->
                 if (err != null) {
-                    Log.w(TAG, "linkedParents: $err")
+                    AppLog.w(TAG, "linkedParents listener failed", err)
                     _linkedParentsSettled.value = true
                     return@addSnapshotListener
                 }
@@ -239,7 +239,7 @@ class ProfileSyncManager(
         ownProfileListener = db.collection("users").document(uid)
             .collection("profile").document("data")
             .addSnapshotListener { doc, err ->
-                if (err != null) { Log.w(TAG, "ownProfileListener: $err"); return@addSnapshotListener }
+                if (err != null) { AppLog.w(TAG, "ownProfile listener failed", err); return@addSnapshotListener }
                 if (doc == null) return@addSnapshotListener
                 val local = profileStore.get()
                 if (!doc.exists()) {
@@ -269,7 +269,7 @@ class ProfileSyncManager(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "createDependent failed: ${e.message}")
+                AppLog.w(TAG, "createDependent failed", e)
                 onLastError("sync.error.dependent_create_failed")
             }
         }
@@ -285,7 +285,7 @@ class ProfileSyncManager(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "updateDependent failed: ${e.message}")
+                AppLog.w(TAG, "updateDependent failed", e)
                 onLastError("sync.error.dependent_update_failed")
             }
         }
@@ -306,7 +306,7 @@ class ProfileSyncManager(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "deleteDependent failed: ${e.message}")
+            AppLog.w(TAG, "deleteDependent failed", e)
             onLastError("sync.error.dependent_delete_failed")
             return false
         }
@@ -321,7 +321,7 @@ class ProfileSyncManager(
             .collection("dependents")
             .addSnapshotListener { snap, err ->
                 if (err != null) {
-                    Log.w(TAG, "dependents: $err")
+                    AppLog.w(TAG, "dependents listener failed", err)
                     _dependentsSettled.value = true
                     return@addSnapshotListener
                 }

@@ -1,6 +1,5 @@
 package ee.nano.sync
 
-import android.util.Log
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -9,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import ee.nano.util.AppLog
 
 internal class FirestoreListenerManager {
     private val lock = Any()
@@ -138,7 +138,7 @@ internal class FirestoreListenerManager {
         try {
             mapper(doc)
         } catch (e: Exception) {
-            Log.w(TAG, "$key: skipping malformed document ${doc.id}", e)
+            AppLog.w(TAG, "Skipping a malformed document in ${key.substringAfterLast(':')}", e) { "$key/${doc.id}" }
             null
         }
 

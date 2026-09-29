@@ -20,7 +20,6 @@ import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
@@ -31,6 +30,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import ee.nano.util.AppLog
 
 private const val TAG = "CorrelationViewModel"
 
@@ -215,7 +215,7 @@ class CorrelationViewModel(
                 val unavailableStations = multiStationOie.failedStations
 
                 if (unavailableStations.isNotEmpty() && multiStationOie.perStation.isEmpty()) {
-                    Log.w(TAG, "pollen retrieval failed for every location: $unavailableStations")
+                    AppLog.w(TAG, "pollen retrieval failed for every location") { "$unavailableStations" }
                     ensureActive()
                     _uiState.value = CorrelationUiState.Error
                     return@launch
@@ -287,7 +287,7 @@ class CorrelationViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "correlation load failed", e)
+                AppLog.w(TAG, "correlation load failed", e)
                 ensureActive()
                 _uiState.value = CorrelationUiState.Error
             }

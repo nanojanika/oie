@@ -1,6 +1,5 @@
 package ee.nano.sync
 
-import android.util.Log
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CoroutineScope
@@ -11,6 +10,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
+import ee.nano.util.AppLog
 
 class AuthSyncManager(
     private val scope: CoroutineScope
@@ -66,7 +66,7 @@ class AuthSyncManager(
             val uid = result.user?.uid ?: return
             onSignedIn(uid)
         } catch (e: Exception) {
-            Log.w(TAG, "Anonymous sign-in failed: ${e.message}")
+            AppLog.w(TAG, "Anonymous sign-in failed", e)
             _lastError.value = "sync.error.auth_failed"
         }
     }

@@ -9,7 +9,7 @@
 }
 -keep,includedescriptorclasses class ee.nano.**$$serializer { *; }
 
--keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations, AnnotationDefault
+-keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations, AnnotationDefault, EnclosingMethod
 -keep interface ee.nano.data.remote.*ApiService { *; }
 -keep,allowobfuscation,allowshrinking class kotlin.coroutines.Continuation
 -keep,allowobfuscation,allowshrinking interface retrofit2.Call

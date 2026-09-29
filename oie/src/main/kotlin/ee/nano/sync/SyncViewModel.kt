@@ -10,7 +10,6 @@ import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_CHILD
 import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_DEPENDENT
 import ee.nano.util.DateUtils
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.data.remote.DiaryEntryWithDetails
@@ -29,6 +28,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import ee.nano.util.AppLog
 
 class SyncViewModel(
     private val profileStore: UserProfileStore,
@@ -624,10 +624,10 @@ class SyncViewModel(
 
     fun selectExclusivePerson(uid: String?) {
         val currentUidVal = syncService.currentUid.value
-        Log.d("SyncViewModel", "selectExclusivePerson: targetUid=$uid, currentUid=$currentUidVal")
+        AppLog.d("SyncViewModel") { "selectExclusivePerson: targetUid=$uid, currentUid=$currentUidVal" }
         
         if (uid.isNullOrBlank() || (currentUidVal != null && uid == currentUidVal)) {
-            Log.d("SyncViewModel", "Selecting Self")
+            AppLog.d("SyncViewModel") { "Selecting Self" }
             setActivePerson(PersonTarget.Self)
             return
         }
@@ -844,12 +844,12 @@ class SyncViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w("SyncViewModel", "deleteAccount failed: ${e.message}")
+                AppLog.w("SyncViewModel", "deleteAccount failed", e)
             } finally {
                 try {
                     if (!deleted) snapshot.restore()
                 } catch (e: Exception) {
-                    Log.w("SyncViewModel", "Restoring after a failed account deletion failed: ${e.message}")
+                    AppLog.w("SyncViewModel", "Restoring after a failed account deletion failed", e)
                 } finally {
                     _accountDeletionInProgress.value = false
                 }
@@ -1075,13 +1075,13 @@ class SyncViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logCleanupFailure("remote cleanup ${cleanup.kind} ${cleanup.loserId} failed", e)
+                logCleanupFailure("remote cleanup ${cleanup.kind} failed", e) { "loser ${cleanup.loserId}" }
             }
         }
     }
 
-    private fun logCleanupFailure(what: String, e: Exception) {
-        runCatching { Log.w(TAG, "$what: ${e.message}") }
+    private fun logCleanupFailure(what: String, e: Exception, detail: (() -> String)? = null) {
+        AppLog.w(TAG, what, e, detail)
     }
 
     private fun cleanupUid(targetUid: String?, ownUid: String): String? = when {

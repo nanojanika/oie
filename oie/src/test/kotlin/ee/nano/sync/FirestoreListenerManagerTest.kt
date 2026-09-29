@@ -1,6 +1,7 @@
 package ee.nano.sync
 
 import android.util.Log
+import ee.nano.testsupport.AppLogRule
 import com.google.firebase.firestore.*
 import ee.nano.testsupport.FakeFirestore
 import ee.nano.testsupport.stubAndroidLog
@@ -17,6 +18,9 @@ import org.junit.Test
 import java.util.concurrent.atomic.AtomicReference
 
 class FirestoreListenerManagerTest {
+
+    @get:org.junit.Rule
+    val appLog = AppLogRule()
 
     private val db = mockk<FirebaseFirestore>(relaxed = true)
     private val registration = mockk<ListenerRegistration>(relaxed = true)
@@ -73,7 +77,7 @@ class FirestoreListenerManagerTest {
         assertEquals(listOf(listOf("A", "C")), delivery.updates)
         assertEquals(1, delivery.cleared)
         assertTrue(delivery.errors.isEmpty())
-        verify(exactly = 1) { Log.w("FirestoreListenerManager", match<String> { "self:quickMarks" in it && "document b" in it }, any<IllegalArgumentException>()) }
+        assertEquals(1, appLog.lines.count { it.tag == "FirestoreListenerManager" && "self:quickMarks/b" in it.message && it.error is IllegalArgumentException })
     }
 
     @Test
@@ -85,8 +89,7 @@ class FirestoreListenerManagerTest {
         fake.emit("marks/u1/quickMarks")
 
         assertEquals(listOf(listOf("A", "C")), delivery.updates)
-        verify(exactly = 0) { Log.w(any(), any<String>()) }
-        verify(exactly = 0) { Log.w(any(), any<String>(), any()) }
+        assertEquals(0, appLog.lines.count { it.priority == Log.WARN })
         assertEquals(1, delivery.cleared)
     }
 
@@ -100,7 +103,7 @@ class FirestoreListenerManagerTest {
 
         assertEquals(listOf(emptyList<String>()), delivery.updates)
         assertEquals(1, delivery.cleared)
-        verify(exactly = 3) { Log.w("FirestoreListenerManager", any<String>(), any()) }
+        assertEquals(3, appLog.lines.count { it.tag == "FirestoreListenerManager" && it.error != null })
     }
 
     @Test

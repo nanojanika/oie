@@ -1,6 +1,7 @@
 package ee.nano.ui.analysis
 
 import ee.nano.testsupport.NoForecastRepository
+import ee.nano.testsupport.recordingAppLog
 import ee.nano.testsupport.TestClock
 import android.util.Log
 import ee.nano.data.local.DiaryDao
@@ -36,7 +37,6 @@ import io.mockk.coVerify
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -259,7 +259,7 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `a failing pollen load sets loadFailed, logs, keeps the last data and recovers on retry`() = runTest {
+    fun `a failing pollen load sets loadFailed, logs, keeps the last data and recovers on retry`() = runTest { recordingAppLog { lines ->
         seedOwnRecords()
         val useCase = mockk<GetMergedOieDataUseCase>()
         var fail = false
@@ -280,7 +280,7 @@ class AnalysisDataViewModelTest {
         assertEquals(listOf(measurement(D1, "5")), failed.measurements)
         assertEquals(setOf(D2), failed.symptomMarkedDates)
         assertEquals(before.recordFields(), failed.recordFields())
-        verify { Log.w("AnalysisDataViewModel", any<String>(), any<Throwable>()) }
+        assertTrue(lines.any { it.priority == Log.WARN && it.tag == "AnalysisDataViewModel" && it.error != null })
 
         fail = false
         rows = listOf(measurement(D2, "7"))
@@ -291,7 +291,7 @@ class AnalysisDataViewModelTest {
         assertFalse(retried.isLoading)
         assertEquals(rows, retried.measurements)
         assertEquals(setOf(D2, D5), retried.symptomMarkedDates)
-    }
+    } }
 
     @Test
     fun `a second fetch cancels the suspended first so only the second result lands`() = runTest {

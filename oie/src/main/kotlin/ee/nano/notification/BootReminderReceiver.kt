@@ -3,7 +3,7 @@ package ee.nano.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
+import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +25,11 @@ internal suspend fun completeBootRescheduling(
     }
 }
 
+internal suspend fun rescheduleAfterBoot(appContext: Context) {
+    if (DatabaseUpdateNotice.openOrNotify(appContext) == null) return
+    MedicationReminderScheduler.rescheduleAllRemindersAndAwait(appContext)
+}
+
 class BootReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -34,16 +39,14 @@ class BootReminderReceiver : BroadcastReceiver() {
             action != "android.intent.action.QUICKBOOT_POWERON" &&
             action != "com.htc.intent.action.QUICKBOOT_POWERON") return
 
-        Log.d(TAG, "Re-scheduling medication reminders on action: $action")
+        AppLog.d(TAG) { "Re-scheduling medication reminders on action: $action" }
         val pendingResult = goAsync()
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             completeBootRescheduling(
-                reschedule = {
-                    MedicationReminderScheduler.rescheduleAllRemindersAndAwait(appContext)
-                },
+                reschedule = { rescheduleAfterBoot(appContext) },
                 onFailure = { error ->
-                    Log.w(TAG, "Boot reminder rescheduling failed", error)
+                    AppLog.w(TAG, "Boot reminder rescheduling failed", error)
                 },
                 finish = pendingResult::finish
             )

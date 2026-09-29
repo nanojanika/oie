@@ -1,13 +1,10 @@
 package ee.nano.ui.oie
 
 import ee.nano.testsupport.FakeOieRepository
+import ee.nano.testsupport.recordingAppLog
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.FakeDiaryDao
 import android.util.Log
-import io.mockk.every
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
-import io.mockk.verify
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.repository.IOieRepository
@@ -87,18 +84,14 @@ class OieViewModelTest {
             override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation): List<OieMeasurement> = throw failure
             override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation): List<OieMeasurement> = throw failure
         }
-        mockkStatic(Log::class)
-        try {
-            every { Log.w(any(), any<String>(), any()) } returns 0
+        recordingAppLog { lines ->
             val viewModel = OieViewModel(repository, FakeDiaryDao(), FakeUserProfileRepository())
 
             viewModel.fetchOieData()
             advanceUntilIdle()
 
             assertEquals(OieUiState.Error, viewModel.uiState.value)
-            verify { Log.w(any(), any<String>(), failure) }
-        } finally {
-            unmockkStatic(Log::class)
+            assertTrue(lines.any { it.priority == Log.WARN && it.error === failure })
         }
     }
 

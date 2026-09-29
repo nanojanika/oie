@@ -1,7 +1,6 @@
 package ee.nano.notification
 
 import android.content.Context
-import android.util.Log
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
@@ -18,6 +17,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ee.nano.util.AppLog
 
 internal enum class MedicationSubjectKind { OWN, CHILD, DEPENDENT }
 
@@ -84,7 +84,7 @@ class ReminderSyncManager(
                 delay(dayCheckIntervalMillis)
                 val today = todayProvider()
                 if (today != currentDay.value) {
-                    Log.i(tag, "New day detected: $today (was ${currentDay.value}). Resetting reminder window.")
+                    AppLog.i(tag) { "New day detected: $today (was ${currentDay.value}). Resetting reminder window." }
                     takenCache.update(today, emptySet())
                     currentDay.value = today
                     MedicationReminderScheduler.rescheduleAllReminders(context)
@@ -147,7 +147,7 @@ class ReminderSyncManager(
             }.collect { (currentIds, day) ->
                 val change = takenCache.update(day, currentIds)
                 if (change.newlyUnmarked.isNotEmpty()) {
-                    Log.d(tag, "Medications unmarked via sync: ${change.newlyUnmarked}. Re-scheduling.")
+                    AppLog.d(tag) { "Medications unmarked via sync: ${change.newlyUnmarked}. Re-scheduling." }
                     change.newlyUnmarked.forEach { key ->
                         resolveReminder(key)?.let { (entry, record, personName) ->
                             if (entry.isReminderDueOn(day)) {
@@ -160,7 +160,7 @@ class ReminderSyncManager(
                 }
 
                 if (change.newlyMarked.isNotEmpty()) {
-                    Log.d(tag, "Medications marked via sync: ${change.newlyMarked}. Cancelling today's reminders.")
+                    AppLog.d(tag) { "Medications marked via sync: ${change.newlyMarked}. Cancelling today's reminders." }
                     change.newlyMarked.forEach { key ->
                         resolveReminder(key)?.let { (entry, record, personName) ->
                             if (entry.isReminderDueOn(day)) {
@@ -197,7 +197,7 @@ class ReminderSyncManager(
             .forEach { entry ->
                 val scopedEntry = entry.withReminderTarget(reminderContext.reminderTargetUid)
                 MedicationReminderScheduler.cancelReminder(context, scopedEntry.id, scopedEntry.targetUid)
-                Log.d(tag, "Cancelled invalid remote reminder for ${reminderContext.personName ?: "self"}: entry ${entry.id} (${entry.status}, reminderEnabled=${entry.reminderEnabled})")
+                AppLog.d(tag) { "Cancelled invalid remote reminder for ${reminderContext.personName ?: "self"}: entry ${entry.id} (${entry.status}, reminderEnabled=${entry.reminderEnabled})" }
             }
 
         val enabledReminders = reminderContext.entries
@@ -226,7 +226,7 @@ class ReminderSyncManager(
                 reminderContext.records[entry.medicationId]?.name.orEmpty(),
                 reminderContext.personName
             )
-            Log.d(tag, "Synced remote reminder for ${reminderContext.personName ?: "self"} at ${entry.reminderTime}")
+            AppLog.d(tag) { "Synced remote reminder for ${reminderContext.personName ?: "self"} at ${entry.reminderTime}" }
         }
 
         scope.launch(Dispatchers.IO) {
@@ -247,7 +247,7 @@ class ReminderSyncManager(
             }
             staleLocalEntries.forEach { staleEntry ->
                 MedicationReminderScheduler.cancelReminder(context, staleEntry.id, staleEntry.targetUid)
-                Log.d(tag, "Cancelled stale remote reminder for ${reminderContext.personName ?: "self"}: entry ${staleEntry.id} remoteId=${staleEntry.remoteId}")
+                AppLog.d(tag) { "Cancelled stale remote reminder for ${reminderContext.personName ?: "self"}: entry ${staleEntry.id} remoteId=${staleEntry.remoteId}" }
             }
         }
     }
@@ -261,14 +261,14 @@ class ReminderSyncManager(
                 val roomTargetUid = if (context.subjectKind == MedicationSubjectKind.OWN) null else context.subjectUid
                 val adopted = dao.adoptMedicationEntry(remoteEntry, context.records[remoteEntry.medicationId], roomTargetUid)
                 when {
-                    adopted == null -> Log.w(tag, "Auto-adoption skipped for entry ${remoteEntry.id}: unknown medication ${remoteEntry.medicationId}")
-                    adopted.inserted -> Log.d(tag, "Auto-adopted new remote reminder for ${context.personName ?: "self"}")
-                    else -> Log.d(tag, "Checked auto-adopted reminder for ${context.personName ?: "self"}")
+                    adopted == null -> AppLog.w(tag, "Auto-adoption skipped: unknown medication") { "entry ${remoteEntry.id}, medication ${remoteEntry.medicationId}" }
+                    adopted.inserted -> AppLog.d(tag) { "Auto-adopted new remote reminder for ${context.personName ?: "self"}" }
+                    else -> AppLog.d(tag) { "Checked auto-adopted reminder for ${context.personName ?: "self"}" }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(tag, "Auto-adoption failed for entry ${remoteEntry.id}: ${e.message}")
+                AppLog.w(tag, "Auto-adoption failed", e) { "entry ${remoteEntry.id}" }
             }
         }
     }

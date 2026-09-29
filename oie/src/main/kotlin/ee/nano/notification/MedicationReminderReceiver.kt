@@ -1,6 +1,5 @@
 package ee.nano.notification
 
-import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.UserProfileStore
 import ee.nano.app.OieApp
 import ee.nano.domain.enum.MedicationStatus
@@ -19,11 +18,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import ee.nano.util.AppLog
 
 class MedicationReminderReceiver : BroadcastReceiver() {
 
@@ -63,7 +62,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                             payload.targetName
                         )
                     } catch (e: Exception) {
-                        Log.w(TAG, "Failed to advance reminder ${payload.entryId}: ${e.message}")
+                        AppLog.w(TAG, "Failed to advance a reminder", e) { "entry ${payload.entryId}" }
                     }
                 }
 
@@ -71,25 +70,27 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                     if (hasNotificationPermission(context)) {
                         showNotification(context, payload)
                     } else {
-                        Log.i(TAG, "Notification suppressed: permission missing for entry ${payload.entryId}")
+                        AppLog.i(TAG) { "Notification suppressed: permission missing for entry ${payload.entryId}" }
                     }
                 } else {
-                    Log.d(TAG, "Suppressed reminder ${payload.entryId}; advance=${decision.advanceRecurrence}")
+                    AppLog.d(TAG) { "Suppressed reminder ${payload.entryId}; advance=${decision.advanceRecurrence}" }
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to display reminder ${payload.entryId}: ${e.message}")
+                AppLog.w(TAG, "Failed to display a reminder", e) { "entry ${payload.entryId}" }
             } finally {
                 pendingResult.finish()
             }
         }
     }
 
-    private suspend fun validateLocally(
+    @androidx.annotation.VisibleForTesting(otherwise = androidx.annotation.VisibleForTesting.PRIVATE)
+    internal suspend fun validateLocally(
         context: Context,
         payload: ReminderPayload,
         today: String
     ): ReminderValidation = try {
-        val dao = DiaryDatabase.getInstance(context).diaryDao()
+        val db = DatabaseUpdateNotice.openOrNotify(context) ?: return ReminderValidation.Unavailable
+        val dao = db.diaryDao()
         val localEntry = dao.getMedicationEntryByFlexibleId(
             payload.remoteId ?: payload.entryId,
             payload.targetUid
@@ -99,7 +100,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         } ?: false
         ReminderValidation.Available(localEntry, taken)
     } catch (e: Exception) {
-        Log.w(TAG, "Local validation unavailable for ${payload.entryId}; delivering payload: ${e.message}")
+        AppLog.w(TAG, "Local validation unavailable; delivering the payload", e) { "entry ${payload.entryId}" }
         ReminderValidation.Unavailable
     }
 
@@ -141,7 +142,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 putExtra(EXTRA_TARGET_UID, payload.targetUid)
                 putExtra(EXTRA_ENTRY_ID, payload.entryId)
                 addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                Log.d(TAG, "Configuring launch intent: targetUid=${payload.targetUid}, entryId=${payload.entryId}")
+                AppLog.d(TAG) { "Configuring launch intent: targetUid=${payload.targetUid}, entryId=${payload.entryId}" }
             }
             ?.let {
                 PendingIntent.getActivity(
@@ -174,7 +175,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             MedicationReminderIdentity.id(payload.targetUid, payload.entryId, MedicationReminderIdentity.Purpose.NOTIFICATION),
             notification
         )
-        Log.d(TAG, "Notification shown for entry ${payload.entryId} (isSnooze=${payload.isSnooze})")
+        AppLog.d(TAG) { "Notification shown for entry ${payload.entryId} (isSnooze=${payload.isSnooze})" }
     }
 
     private fun handleDismissed(context: Context, intent: Intent) {
@@ -228,7 +229,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                         syncService = (context.applicationContext as? OieApp)?.syncService
                     )
                 },
-                onFailure = { Log.w(TAG, "handleTaken failed: ${it.message}") },
+                onFailure = { AppLog.w(TAG, "handleTaken failed", it) },
                 finish = pendingResult::finish
             )
         }
@@ -294,11 +295,11 @@ internal suspend fun recordReminderTaken(
 ) {
     val profileStore = UserProfileStore(context)
     if (profileStore.get().isInactive || (targetUid != null && isClosedChild(targetUid, syncService, profileStore))) {
-        Log.w(REMINDER_TAKEN_TAG, "Taken action skipped: the account is closed")
+        AppLog.w(REMINDER_TAKEN_TAG, "Taken action skipped: the account is closed")
         syncService?.reportWriteRejected()
         return
     }
-    val db    = DiaryDatabase.getInstance(context)
+    val db    = DatabaseUpdateNotice.openOrNotify(context) ?: return
     val dao   = db.diaryDao()
     val today = ee.nano.util.DateUtils.today()
 
@@ -319,12 +320,12 @@ internal suspend fun recordReminderTaken(
                 ?: profileStore.get().firebaseUid
         )
         dao.insertMedicationTakenLog(log)
-        Log.d(REMINDER_TAKEN_TAG, "Marked entry ${trustedEntry.id} as taken for $today (local)")
+        AppLog.d(REMINDER_TAKEN_TAG) { "Marked entry ${trustedEntry.id} as taken for $today (local)" }
     }
 
     if (trustedEntry != null && trustedEntry.startDate == trustedEntry.endDate) {
         dao.updateMedicationStatus(trustedEntry.id, MedicationStatus.COMPLETED)
-        Log.d(REMINDER_TAKEN_TAG, "Single-day medication ${trustedEntry.id} marked as COMPLETED")
+        AppLog.d(REMINDER_TAKEN_TAG) { "Single-day medication ${trustedEntry.id} marked as COMPLETED" }
     }
 
     try {
@@ -342,10 +343,10 @@ internal suspend fun recordReminderTaken(
                 syncService.uploadMedicationTakenLogAwait(targetUid ?: currentUid, log)
             }
         } else {
-            Log.w(REMINDER_TAKEN_TAG, "Firestore sync skipped: initialized sync service unavailable")
+            AppLog.w(REMINDER_TAKEN_TAG, "Firestore sync skipped: initialized sync service unavailable")
         }
     } catch (e: Exception) {
-        Log.w(REMINDER_TAKEN_TAG, "Firestore sync after notification failed: ${e.message}")
+        AppLog.w(REMINDER_TAKEN_TAG, "Firestore sync after notification failed", e)
         if (e.isPermissionDenied()) syncService?.reportWriteRejected()
     }
 }
