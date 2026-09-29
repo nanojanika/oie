@@ -62,11 +62,11 @@ class AppStringsTest {
     @Test
     fun `forecast species info is concise in Estonian and English`() {
         assertEquals(
-            "Prognoositavad liigid",
+            "Prognoosist",
             AppStrings.get("forecast.species_info.title", AppLanguage.ET)
         )
         assertEquals(
-            "Forecasted species",
+            "About the forecast",
             AppStrings.get("forecast.species_info.title", AppLanguage.EN)
         )
         assertEquals(
@@ -76,6 +76,14 @@ class AppStringsTest {
         assertEquals(
             "Forecasted species: alder, birch, grass, and mugwort. Forecast not available for Alternaria.",
             AppStrings.get("forecast.species_info.body", AppLanguage.EN)
+        )
+        assertEquals(
+            "CAMS-i mudel prognoosib õietolmu kuni 4 päeva ette (täna ja järgmised 3 päeva), seega hilisemaid kuupäevi veel pole. Prognoos liigub iga päevaga ühe päeva võrra edasi.",
+            AppStrings.get("forecast.horizon_info.body", AppLanguage.ET)
+        )
+        assertEquals(
+            "The CAMS model forecasts pollen up to 4 days ahead (today and the next 3 days), so later dates aren't available yet. The forecast moves forward by one day each day.",
+            AppStrings.get("forecast.horizon_info.body", AppLanguage.EN)
         )
     }
 
