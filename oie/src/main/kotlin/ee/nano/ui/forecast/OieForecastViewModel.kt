@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.OieForecastLocation
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.OieDataPoint
 import ee.nano.domain.model.OieForecastDay
@@ -57,7 +58,10 @@ class OieForecastViewModel(
     private val locations = OieForecastLocation.entries
     private var selectedLocation = OieForecastLocation.fromStation(profileRepository.getSelectedStation())
     private var selectedDayDate: String? = null
-    private var lastMeasuredDate: String? = null
+
+    private val lastMeasuredDateByStation = mutableMapOf<Int, String>()
+    private val lastMeasuredDate: String?
+        get() = lastMeasuredDateByStation[selectedLocation.mappedStationId]
 
     private val _uiState = MutableStateFlow<OieForecastUiState>(
         OieForecastUiState.Loading(selectedLocation, locations)
@@ -71,9 +75,13 @@ class OieForecastViewModel(
         _activeTab.value = tab
     }
 
-    fun setLastMeasuredDate(date: String?) {
-        if (lastMeasuredDate == date) return
-        lastMeasuredDate = date
+    fun setLastMeasuredDate(
+        date: String?,
+        station: OieStation = OieStation.fromIdOrDefault(selectedLocation.mappedStationId)
+    ) {
+        if (lastMeasuredDateByStation[station.id] == date) return
+        if (date == null) lastMeasuredDateByStation.remove(station.id) else lastMeasuredDateByStation[station.id] = date
+        if (station.id != selectedLocation.mappedStationId) return
         selectedDayDate = null
         val current = uiState.value
         if (current is OieForecastUiState.Content) {
@@ -134,7 +142,6 @@ class OieForecastViewModel(
     private fun updateSelectedLocation(location: OieForecastLocation) {
         if (location == selectedLocation) return
         selectedLocation = location
-        lastMeasuredDate = null
         selectedDayDate = null
     }
 

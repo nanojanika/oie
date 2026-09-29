@@ -66,7 +66,6 @@ fun AppShell(
     val selectedContext by syncVm.selectedContext.collectAsState()
 
     LaunchedEffect(selectedContext.station) {
-        forecastVm.setLastMeasuredDate(null)
         oieVm.setStation(selectedContext.station)
     }
 
@@ -81,10 +80,8 @@ fun AppShell(
         oieVm.uiState.collect { state ->
             if (state is OieUiState.Success) {
                 val lastDate = state.lastMeasuredDate
-                val accepted = syncVm.setLastMeasuredDate(lastDate, state.station)
-                if (accepted) {
-                    forecastVm.setLastMeasuredDate(lastDate)
-                }
+                syncVm.setLastMeasuredDate(lastDate, state.station)
+                forecastVm.setLastMeasuredDate(lastDate, state.station)
             }
         }
     }
