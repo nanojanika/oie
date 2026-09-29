@@ -146,7 +146,7 @@ class SharedContextSourceTest {
         assertFalse(oieVm.contains("OieForecastLocation.fromStation(station)"))
         assertTrue(appShell.contains("oieVm.setStation(selectedContext.station)"))
         assertTrue(appShell.contains("syncVm.setLastMeasuredDate(lastDate, state.station)"))
-        assertTrue(appShell.contains("forecastVm.setLastMeasuredDate(lastDate)"))
+        assertTrue(appShell.contains("forecastVm.setLastMeasuredDate(lastDate, state.station)"))
         assertTrue(syncVm.contains("if (_selectedContext.value.station != station) return false"))
     }
 

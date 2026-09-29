@@ -337,6 +337,62 @@ class OieForecastViewModelTest {
     }
 
     @Test
+    fun `each location starts the day after its own measured data across location switches`() = runBlocking {
+        val days = listOf("2026-09-25", "2026-09-26", "2026-09-27", "2026-09-28", "2026-09-29", "2026-09-30")
+            .map { forecastDay(it) }
+        val viewModel = OieForecastViewModel(
+            repository = FakeForecastRepository(
+                snapshotsByLocation = mapOf(
+                    "tallinn" to forecastSnapshot(locationId = "tallinn", days = days),
+                    "kuressaare" to forecastSnapshot(locationId = "kuressaare", locationName = "Kuressaare", days = days)
+                )
+            ),
+            profileRepository = FakeUserProfileRepository(OieStation.TALLINN)
+        )
+
+        viewModel.setLastMeasuredDate("2026-09-26", OieStation.TALLINN)
+        viewModel.loadLatestForecast()
+        var state = viewModel.uiState.value as OieForecastUiState.Content
+        assertEquals("2026-09-27", state.selectableDays.first().date)
+
+        viewModel.loadLatestForecast(OieForecastLocation.KURESSAARE.locationId)
+        viewModel.setLastMeasuredDate("2026-09-28", OieStation.KURESSAARE)
+        state = viewModel.uiState.value as OieForecastUiState.Content
+        assertEquals(OieForecastLocation.KURESSAARE, state.selectedLocation)
+        assertEquals("2026-09-29", state.selectableDays.first().date)
+        assertEquals("2026-09-29", state.selectedDay.date)
+
+        viewModel.loadLatestForecast(OieForecastLocation.TALLINN.locationId)
+        state = viewModel.uiState.value as OieForecastUiState.Content
+        assertEquals("2026-09-27", state.selectableDays.first().date)
+    }
+
+    @Test
+    fun `measured date arriving before the location switch is kept for that location`() = runBlocking {
+        val days = listOf("2026-09-26", "2026-09-27", "2026-09-28", "2026-09-29").map { forecastDay(it) }
+        val viewModel = OieForecastViewModel(
+            repository = FakeForecastRepository(
+                snapshotsByLocation = mapOf(
+                    "tallinn" to forecastSnapshot(locationId = "tallinn", days = days),
+                    "kuressaare" to forecastSnapshot(locationId = "kuressaare", locationName = "Kuressaare", days = days)
+                )
+            ),
+            profileRepository = FakeUserProfileRepository(OieStation.TALLINN)
+        )
+        viewModel.setLastMeasuredDate("2026-09-26", OieStation.TALLINN)
+        viewModel.loadLatestForecast()
+
+        viewModel.setLastMeasuredDate("2026-09-28", OieStation.KURESSAARE)
+        var state = viewModel.uiState.value as OieForecastUiState.Content
+        assertEquals("2026-09-27", state.selectableDays.first().date)
+
+        viewModel.loadLatestForecast(OieForecastLocation.KURESSAARE.locationId)
+        state = viewModel.uiState.value as OieForecastUiState.Content
+        assertEquals(OieForecastLocation.KURESSAARE, state.selectedLocation)
+        assertEquals(listOf("2026-09-29"), state.selectableDays.map { it.date })
+    }
+
+    @Test
     fun `trend rows use forecast horizon peaks and sort zero or unavailable species last`() = runBlocking {
         val today = DateUtils.today()
         val tomorrow = DateUtils.addDays(today, 1)
