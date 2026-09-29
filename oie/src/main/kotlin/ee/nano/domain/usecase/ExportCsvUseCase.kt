@@ -99,9 +99,10 @@ class ExportCsvUseCase {
         quickMarksByDate[date].orEmpty().joinToString("; "),
         medicationPeriods.filter { it.coversDate(date) }
             .joinToString("; ") { period ->
-                val end = period.endDate ?: AppStrings.get("csv.ongoing", lang)
+                val start = DateUtils.isoToDisplay(period.startDate)
+                val end = period.endDate?.let(DateUtils::isoToDisplay) ?: AppStrings.get("csv.ongoing", lang)
                 val name = AppStrings.translateMedicationName(period.medicationName, lang)
-                "$name ${period.startDate}-$end ${period.status.label(lang)}"
+                "$name $start–$end ${period.status.label(lang)}"
             },
         medicationTakenLogs
             .filter { it.date == date }

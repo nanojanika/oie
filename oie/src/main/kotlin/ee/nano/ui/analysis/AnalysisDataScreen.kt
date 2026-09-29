@@ -145,12 +145,11 @@ fun AnalysisDataContent(
     val activeExportKey = exportPeople.firstOrNull { it.isActive }?.key ?: EXPORT_SELF_KEY
     var showExportSheet by remember { mutableStateOf(false) }
     var selectedExportPersonKeys by remember { mutableStateOf(setOf(activeExportKey)) }
-    var pendingSavePayload by remember { mutableStateOf<CsvExportPayload?>(null) }
     val saveDocumentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
-        val payload = pendingSavePayload
-        pendingSavePayload = null
+        val payload = viewModel.pendingSavePayload
+        viewModel.pendingSavePayload = null
         if (uri == null) {
             Toast.makeText(context, AppStrings.get("analysis.export_save_cancelled", lang), Toast.LENGTH_SHORT).show()
             return@rememberLauncherForActivityResult
@@ -175,13 +174,13 @@ fun AnalysisDataContent(
 
     LaunchedEffect(Unit) {
         viewModel.csvExportEvent.collect { event ->
-            val payload = event.payload
             when (event) {
                 is CsvExportEvent.Save -> {
-                    pendingSavePayload = payload
-                    saveDocumentLauncher.launch(payload.fileName)
+                    viewModel.pendingSavePayload = event.payload
+                    saveDocumentLauncher.launch(event.payload.fileName)
                 }
                 is CsvExportEvent.Share -> try {
+                    val payload = event.payload
                     val file = File(context.cacheDir, payload.fileName)
                     file.writeText(payload.csv)
                     val uri = FileProvider.getUriForFile(
@@ -200,6 +199,8 @@ fun AnalysisDataContent(
                 } catch (_: Exception) {
                     Toast.makeText(context, AppStrings.get("analysis.export_share_failed", lang), Toast.LENGTH_LONG).show()
                 }
+                CsvExportEvent.Failed ->
+                    Toast.makeText(context, AppStrings.get("analysis.export_failed", lang), Toast.LENGTH_LONG).show()
             }
         }
     }

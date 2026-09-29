@@ -14,6 +14,7 @@ class ExportFlowSourceTest {
         assertTrue(screen.contains("ActivityResultContracts.CreateDocument(\"text/csv\")"))
         assertTrue(screen.contains("CsvExportEvent.Save"))
         assertTrue(screen.contains("CsvExportEvent.Share"))
+        assertTrue(screen.contains("CsvExportEvent.Failed"))
         assertTrue(screen.contains("FileProvider.getUriForFile"))
         assertTrue(screen.contains("Intent.ACTION_SEND"))
         assertTrue(screen.contains("analysis.export_save_success"))

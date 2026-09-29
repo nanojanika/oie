@@ -146,6 +146,10 @@ class AnalysisDataViewModelTest {
                 it.targetUid == uid && it.startDate <= end && (it.endDate == null || it.endDate >= start)
             }
         }
+        coEvery { dao.getAllMedicationEntriesOwn() } answers { records.medicationEntries.filter { it.targetUid == null } }
+        coEvery { dao.getAllMedicationEntriesTarget(any()) } answers {
+            records.medicationEntries.filter { it.targetUid == firstArg<String>() }
+        }
         coEvery { dao.getAllMedicationsOnce(any()) } answers {
             records.medicationRecords.filter { it.targetUid == firstArg<String?>() }
         }
@@ -532,27 +536,38 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `the quick-mark gate drops local allergens but keeps own-remote ones (known defect)`() = runTest {
+    fun `the quick-mark gate drops local, own-remote and external allergens alike`() = runTest {
         seedOwnRecords()
         val vm = loaded()
         vm.setOwnRemoteData(emptyList(), emptyList(), emptyList(), allergensByDate = mapOf(D5 to listOf(AllergenEvent("Lepp", 2))))
+        vm.setExternalSymptomData(emptyList(), emptyList(), allergensByDate = mapOf(D6 to listOf(AllergenEvent("Kask", 4))))
         vm.updateMonitoredSymptomIds(setOf(1L))
         advanceUntilIdle()
 
         val events = vm.uiState.value.healthEventsByDate
         assertTrue(events.getValue(D3).allergens.isEmpty())
-        assertEquals(listOf(AllergenEvent("Lepp", 2)), events.getValue(D5).allergens)
+        assertFalse(D5 in events)
+        assertFalse(D6 in events)
+
+        vm.updateMonitoredSymptomIds(setOf(1L, -1L))
+        advanceUntilIdle()
+        val restored = vm.uiState.value.healthEventsByDate
+        assertEquals(listOf(AllergenEvent("Lepp", 2)), restored.getValue(D5).allergens)
+        assertEquals(listOf(AllergenEvent("Kask", 4)), restored.getValue(D6).allergens)
     }
 
     @Test
-    fun `own-remote symptom ids are not filtered by the monitored set (known defect)`() = runTest {
+    fun `own-remote and external symptom ids are filtered by the monitored set like local ones`() = runTest {
         seedOwnRecords()
         val vm = loaded()
         vm.setOwnRemoteData(emptyList(), emptyList(), emptyList(), symptomIdsByDate = mapOf(D3 to listOf(1L, 3L)))
+        vm.setExternalSymptomData(emptyList(), emptyList(), symptomIdsByDate = mapOf(D5 to listOf(3L), D6 to listOf(1L, 4L)))
         vm.updateMonitoredSymptomIds(setOf(1L))
         advanceUntilIdle()
 
-        assertEquals(listOf(1L, 3L), vm.uiState.value.symptomIdsByDate.getValue(D3))
+        val ids = vm.uiState.value.symptomIdsByDate
+        assertEquals(mapOf(D3 to listOf(1L), D6 to listOf(1L)), ids)
+        assertFalse(D5 in vm.uiState.value.healthEventsByDate)
     }
 
     @Test
@@ -694,7 +709,7 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `self export repeats a medication entry and taken log shared by Room and remote (known defect)`() = runTest {
+    fun `self export shows a medication entry and taken log shared by Room and remote once`() = runTest {
         with(records) {
             medicationRecords += MedicationRecord(id = 1, name = "Testravim", createdAt = 0)
             medicationEntries += MedicationEntry(id = 1, medicationId = 1, startDate = D1, endDate = D3, createdAt = 0)
@@ -708,9 +723,92 @@ class AnalysisDataViewModelTest {
         val vm = loaded()
 
         val csv = ExportCsv.parse(export(vm, setOf("self"), sync).payload.csv)
-        val period = "Testravim $D1-$D3 Active"
-        assertEquals("$period; $period", csv.cell(D2, "$ANN - Medication periods"))
-        assertEquals("Testravim; Testravim", csv.cell(D2, "$ANN - Medication taken"))
+        assertEquals("Testravim 01.06.2026–03.06.2026 Active", csv.cell(D2, "$ANN - Medication periods"))
+        assertEquals("Testravim", csv.cell(D2, "$ANN - Medication taken"))
+    }
+
+    @Test
+    fun `self export merges an adopted course and its uploaded taken log by their canonical id, the mirror copy wins`() = runTest {
+        with(records) {
+            medicationRecords += MedicationRecord(id = 1, name = "Testravim", createdAt = 0)
+            medicationEntries += MedicationEntry(id = 5, medicationId = 1, startDate = D1, endDate = D3, remoteId = 100, createdAt = 0)
+            takenLogs += MedicationTakenLog(id = 7, medicationEntryId = 5, date = D2, takenAt = 0)
+        }
+        val sync = syncViewModel(
+            remoteOwnMedicationEntries = listOf(MedicationEntry(id = 100, medicationId = 9, startDate = D1, endDate = D4, createdAt = 0)),
+            remoteOwnMedicationRecords = listOf(MedicationRecord(id = 9, name = "Testravim", createdAt = 0)),
+            remoteOwnMedicationTakenLogs = listOf(
+                MedicationTakenLog(id = 555, medicationEntryId = 100, date = D2, takenAt = 0),
+                MedicationTakenLog(id = 556, medicationEntryId = 100, date = D3, takenAt = 0)
+            )
+        )
+        val vm = loaded()
+
+        val csv = ExportCsv.parse(export(vm, setOf("self"), sync).payload.csv)
+        assertEquals("Testravim 01.06.2026–04.06.2026 Active", csv.cell(D2, "$ANN - Medication periods"))
+        assertEquals("Testravim 01.06.2026–04.06.2026 Active", csv.cell(D4, "$ANN - Medication periods"))
+        assertEquals("Testravim", csv.cell(D2, "$ANN - Medication taken"))
+        assertEquals("Testravim", csv.cell(D3, "$ANN - Medication taken"))
+        assertEquals("", csv.cell(D4, "$ANN - Medication taken"))
+    }
+
+    @Test
+    fun `a failing DAO read during export emits a failure event and logs it`() = runTest { recordingAppLog { lines ->
+        val vm = loaded()
+        coEvery { dao.getMedicationTakenLogsInRange(any(), any(), any()) } throws IllegalStateException("db closed")
+
+        val event = exportEvent(vm, setOf("self"), syncViewModel())
+
+        assertEquals(CsvExportEvent.Failed, event)
+        assertTrue(lines.any { it.message == "csv export failed" && it.error is IllegalStateException })
+    } }
+
+    @Test
+    fun `an export finished while nobody collects reaches the next collector once`() = runTest {
+        val vm = loaded()
+        vm.exportCsv(CsvExportAction.SHARE, AppLanguage.EN, setOf("self"), syncViewModel())
+        advanceUntilIdle()
+
+        val event = withTimeout(5_000) { vm.csvExportEvent.first() }
+        assertTrue(event is CsvExportEvent.Share)
+        val next = async { vm.csvExportEvent.first() }
+        runCurrent()
+        assertFalse(next.isCompleted)
+        next.cancel()
+    }
+
+    @Test
+    fun `an export nobody collected for longer than the event lifetime is dropped, a newer one still arrives`() = runTest {
+        val clock = TestClock("2026-08-14T00:00:00Z")
+        val vm = AnalysisDataViewModel(dao, mockk(relaxed = true), profileStore, clock, realUseCase())
+        advanceUntilIdle()
+        vm.exportCsv(CsvExportAction.SHARE, AppLanguage.EN, setOf("self"), syncViewModel())
+        advanceUntilIdle()
+
+        clock.now = clock.now.plusMillis(EXPORT_EVENT_TTL_MS + 1)
+        val stale = async { vm.csvExportEvent.first() }
+        runCurrent()
+        assertFalse(stale.isCompleted)
+        stale.cancel()
+
+        vm.exportCsv(CsvExportAction.SAVE, AppLanguage.EN, setOf("self"), syncViewModel())
+        advanceUntilIdle()
+        assertTrue(withTimeout(5_000) { vm.csvExportEvent.first() } is CsvExportEvent.Save)
+    }
+
+    @Test
+    fun `a winning mirror course whose medication has not synced keeps the Room copy's medication`() = runTest {
+        with(records) {
+            medicationRecords += MedicationRecord(id = 1, name = "Testravim", createdAt = 0)
+            medicationEntries += MedicationEntry(id = 1, medicationId = 1, startDate = D1, endDate = D2, createdAt = 0)
+        }
+        val sync = syncViewModel(
+            remoteOwnMedicationEntries = listOf(MedicationEntry(id = 1, medicationId = 9, startDate = D1, endDate = D3, createdAt = 0))
+        )
+        val vm = loaded()
+
+        val csv = ExportCsv.parse(export(vm, setOf("self"), sync).payload.csv)
+        assertEquals("Testravim 01.06.2026–03.06.2026 Active", csv.cell(D3, "$ANN - Medication periods"))
     }
 
     @Test
@@ -756,7 +854,7 @@ class AnalysisDataViewModelTest {
         assertEquals("Lepp (2/5)", csv.cell(D3, "Kid - Allergens"))
         assertEquals("🤧 Morning", csv.cell(D4, "Kid - Quick marks"))
         assertEquals("", csv.cell(D6, "Kid - Quick marks"))
-        assertEquals("Lapseravim $D1-$D3 Active", csv.cell(D2, "Kid - Medication periods"))
+        assertEquals("Lapseravim 01.06.2026–03.06.2026 Active", csv.cell(D2, "Kid - Medication periods"))
         assertEquals("", csv.cell(D4, "Kid - Medication periods"))
         assertEquals("Lapseravim", csv.cell(D2, "Kid - Medication taken"))
         for (date in listOf(D1, D3, D4, D5, D6, D7)) assertEquals("", csv.cell(date, "Kid - Medication taken"))
@@ -870,17 +968,40 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `dependent export ignores Room medications (known defect)`() = runTest {
+    fun `dependent export merges Room and synced medications by id, the mirror copy wins`() = runTest {
         with(records) {
             medicationRecords += MedicationRecord(id = 5, name = "Sõltlaseravim", targetUid = DEP, createdAt = 0)
             medicationEntries += MedicationEntry(id = 5, medicationId = 5, startDate = D2, endDate = D4, targetUid = DEP, createdAt = 0)
             takenLogs += MedicationTakenLog(id = 5, medicationEntryId = 5, date = D3, takenAt = 0)
+            medicationRecords += MedicationRecord(id = 1, name = "Testravim", createdAt = 0)
+            medicationEntries += MedicationEntry(id = 1, medicationId = 1, startDate = D1, endDate = D7, createdAt = 0)
+            takenLogs += MedicationTakenLog(id = 1, medicationEntryId = 1, date = D3, takenAt = 0)
         }
         val vm = loaded()
 
-        val csv = ExportCsv.parse(export(vm, setOf("dependent:$DEP"), syncViewModel(names = mapOf(DEP to "Dep"))).payload.csv)
-        assertEquals("", csv.cell(D3, "Dep - Medication periods"))
-        assertEquals("", csv.cell(D3, "Dep - Medication taken"))
+        val roomOnly = ExportCsv.parse(export(vm, setOf("dependent:$DEP"), syncViewModel(names = mapOf(DEP to "Dep"))).payload.csv)
+        assertEquals("Sõltlaseravim 02.06.2026–04.06.2026 Active", roomOnly.cell(D3, "Dep - Medication periods"))
+        assertEquals("Sõltlaseravim", roomOnly.cell(D3, "Dep - Medication taken"))
+        assertEquals("", roomOnly.cell(D1, "Dep - Medication periods"))
+
+        val sync = syncViewModel(
+            names = mapOf(DEP to "Dep"),
+            dependentMedicationEntries = mapOf(DEP to listOf(
+                MedicationEntry(id = 5, medicationId = 5, startDate = D2, endDate = D3, targetUid = DEP, createdAt = 0),
+                MedicationEntry(id = 6, medicationId = 5, startDate = D6, endDate = null, targetUid = DEP, createdAt = 0)
+            )),
+            dependentMedicationRecords = mapOf(DEP to listOf(MedicationRecord(id = 5, name = "Sõltlaseravim", targetUid = DEP, createdAt = 0))),
+            dependentMedicationTakenLogs = mapOf(DEP to listOf(
+                MedicationTakenLog(id = 900, medicationEntryId = 5, date = D3, takenAt = 0),
+                MedicationTakenLog(id = 901, medicationEntryId = 6, date = D6, takenAt = 0)
+            ))
+        )
+        val merged = ExportCsv.parse(export(vm, setOf("dependent:$DEP"), sync).payload.csv)
+        assertEquals("Sõltlaseravim 02.06.2026–03.06.2026 Active", merged.cell(D3, "Dep - Medication periods"))
+        assertEquals("", merged.cell(D4, "Dep - Medication periods"))
+        assertEquals("Sõltlaseravim 06.06.2026–ongoing Active", merged.cell(D6, "Dep - Medication periods"))
+        assertEquals("Sõltlaseravim", merged.cell(D3, "Dep - Medication taken"))
+        assertEquals("Sõltlaseravim", merged.cell(D6, "Dep - Medication taken"))
     }
 
     @Test
@@ -916,7 +1037,7 @@ class AnalysisDataViewModelTest {
         }
     }
 
-    private suspend fun TestScope.export(
+    private suspend fun TestScope.exportEvent(
         vm: AnalysisDataViewModel,
         keys: Set<String>,
         sync: SyncViewModel,
@@ -928,6 +1049,13 @@ class AnalysisDataViewModelTest {
         advanceUntilIdle()
         return withTimeout(5_000) { event.await() }
     }
+
+    private suspend fun TestScope.export(
+        vm: AnalysisDataViewModel,
+        keys: Set<String>,
+        sync: SyncViewModel,
+        action: CsvExportAction = CsvExportAction.SAVE
+    ): CsvExportEvent.Ready = exportEvent(vm, keys, sync, action) as CsvExportEvent.Ready
 
     private fun childSync() = syncViewModel(
         names = mapOf("kid" to "Kid"),
@@ -968,7 +1096,10 @@ class AnalysisDataViewModelTest {
         childrenMedicationTakenLogs: Map<String, List<MedicationTakenLog>> = emptyMap(),
         dependentSymptomMarks: Map<String, List<SymptomMark>> = emptyMap(),
         dependentDiaryDetails: Map<String, List<DiaryEntryWithDetails>> = emptyMap(),
-        dependentQuickMarks: Map<String, List<QuickMark>> = emptyMap()
+        dependentQuickMarks: Map<String, List<QuickMark>> = emptyMap(),
+        dependentMedicationEntries: Map<String, List<MedicationEntry>> = emptyMap(),
+        dependentMedicationRecords: Map<String, List<MedicationRecord>> = emptyMap(),
+        dependentMedicationTakenLogs: Map<String, List<MedicationTakenLog>> = emptyMap()
     ): SyncViewModel = mockk<SyncViewModel>(relaxed = true).also { s ->
         every { s.profile } returns MutableStateFlow(UserProfile(nickname = "Ann", avatar = "🦊"))
         every { s.getPersonName(any()) } answers { names[firstArg<String?>()] }
@@ -988,9 +1119,9 @@ class AnalysisDataViewModelTest {
         every { s.dependentSymptomMarks } returns MutableStateFlow(dependentSymptomMarks)
         every { s.dependentDiaryDetails } returns MutableStateFlow(dependentDiaryDetails)
         every { s.dependentQuickMarks } returns MutableStateFlow(dependentQuickMarks)
-        every { s.dependentMedicationEntries } returns MutableStateFlow(emptyMap())
-        every { s.dependentMedicationRecords } returns MutableStateFlow(emptyMap())
-        every { s.dependentMedicationTakenLogs } returns MutableStateFlow(emptyMap())
+        every { s.dependentMedicationEntries } returns MutableStateFlow(dependentMedicationEntries)
+        every { s.dependentMedicationRecords } returns MutableStateFlow(dependentMedicationRecords)
+        every { s.dependentMedicationTakenLogs } returns MutableStateFlow(dependentMedicationTakenLogs)
     }
 
     private companion object {

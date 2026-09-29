@@ -54,6 +54,7 @@ internal val AnalysisStrings = mapOf(
     "analysis.export_share_cd" to mapOf(AppLanguage.ET to "Jaga CSV faili teise rakendusse", AppLanguage.EN to "Share CSV file to another app"),
     "analysis.export_save_success" to mapOf(AppLanguage.ET to "CSV salvestatud", AppLanguage.EN to "CSV saved"),
     "analysis.export_save_cancelled" to mapOf(AppLanguage.ET to "Salvestamine tühistatud", AppLanguage.EN to "Save cancelled"),
+    "analysis.export_failed" to mapOf(AppLanguage.ET to "CSV eksport ebaõnnestus", AppLanguage.EN to "CSV export failed"),
     "analysis.export_save_failed" to mapOf(AppLanguage.ET to "CSV salvestamine ebaõnnestus", AppLanguage.EN to "CSV save failed"),
     "analysis.export_share_started" to mapOf(AppLanguage.ET to "Jaga CSV-d", AppLanguage.EN to "Sharing CSV"),
     "analysis.export_share_failed" to mapOf(AppLanguage.ET to "CSV jagamine ebaõnnestus", AppLanguage.EN to "CSV share failed"),
