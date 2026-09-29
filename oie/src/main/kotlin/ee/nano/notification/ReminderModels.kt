@@ -25,6 +25,9 @@ internal fun decideReminderDelivery(
         return ReminderDeliveryDecision(displayNotification = true, advanceRecurrence = !isSnooze)
     }
     validation as ReminderValidation.Available
+    if (validation.entry?.reminderEnabled == false) {
+        return ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = false)
+    }
     if (validation.takenToday) {
         return ReminderDeliveryDecision(displayNotification = false, advanceRecurrence = !isSnooze)
     }

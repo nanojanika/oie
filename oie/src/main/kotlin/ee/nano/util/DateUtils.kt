@@ -18,15 +18,15 @@ object DateUtils {
     private val instantFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
     private val basisFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
-    private val estoniaZone = ZoneId.of("Europe/Tallinn")
+    val APP_ZONE: ZoneId = ZoneId.of("Europe/Tallinn")
 
-    fun today(): String = LocalDate.now(estoniaZone).format(isoFormatter)
+    fun today(): String = LocalDate.now(APP_ZONE).format(isoFormatter)
 
-    fun today(clock: IClock): String = LocalDate.ofInstant(clock.nowInstant(), estoniaZone).format(isoFormatter)
+    fun today(clock: IClock): String = LocalDate.ofInstant(clock.nowInstant(), APP_ZONE).format(isoFormatter)
 
-    fun daysAgo(days: Int): String = LocalDate.now(estoniaZone).minusDays(days.toLong()).format(isoFormatter)
+    fun daysAgo(days: Int): String = LocalDate.now(APP_ZONE).minusDays(days.toLong()).format(isoFormatter)
 
-    fun daysAhead(days: Int): String = LocalDate.now(estoniaZone).plusDays(days.toLong()).format(isoFormatter)
+    fun daysAhead(days: Int): String = LocalDate.now(APP_ZONE).plusDays(days.toLong()).format(isoFormatter)
 
     fun nextDay(iso: String): String = addDays(iso, 1)
 
@@ -54,7 +54,7 @@ object DateUtils {
     fun formatIsoInstantToLocalDisplay(iso: String, lang: AppLanguage = AppLanguage.ET): String? {
         return try {
             val instant = Instant.parse(iso)
-            val dateTime = instant.atZone(estoniaZone)
+            val dateTime = instant.atZone(APP_ZONE)
             val locale = if (lang == AppLanguage.EN) Locale.ENGLISH else Locale("et", "EE")
             dateTime.format(instantFormatter.withLocale(locale))
         } catch (_: Exception) {

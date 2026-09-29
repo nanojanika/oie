@@ -379,9 +379,11 @@ class SyncService(
             profileStore.clearPerson(depId)
         }
 
+    fun rescheduleSyncedReminders() = reminderSyncManager.resyncAll()
+
     private suspend fun cancelDependentReminders(depId: String) {
         val ids = dao.getAllMedicationEntriesTarget(depId).flatMap { listOfNotNull(it.id, it.remoteId) } +
-            dependentMedicationEntries.value[depId].orEmpty().map { it.id }
+            dependentMedicationEntries.value[depId].orEmpty().flatMap { listOfNotNull(it.id, it.remoteId) }
         ids.toSet().forEach { MedicationReminderScheduler.cancelReminder(context, it, depId) }
     }
     fun uploadDependentSymptomMark(pUid: String, dId: String, mark: SymptomMark) = diaryManager.uploadDependentSymptomMark(dbOrThrow(), pUid, dId, mark)
