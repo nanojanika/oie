@@ -2,8 +2,10 @@ package ee.nano.data.repository
 
 import android.util.Log
 import ee.nano.domain.model.*
-import ee.nano.domain.repository.IDiaryRepository
+import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.sync.SyncService
 import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +25,9 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class EffectivenessEvidenceRepositoryImplTest {
 
-    private val diaryRepo = mockk<IDiaryRepository>()
+    private val diaryEntries = mockk<IDiaryEntryRepository>()
+    private val dayMarks = mockk<IDayMarkRepository>()
+    private val symptomCatalog = mockk<ISymptomCatalogRepository>()
     private val medicationRepo = mockk<IMedicationRepository>()
     private val syncService = mockk<SyncService>()
 
@@ -44,7 +48,7 @@ class EffectivenessEvidenceRepositoryImplTest {
         every { Log.w(any(), any<String>()) } returns 0
         every { Log.e(any(), any<String>()) } returns 0
 
-        repository = EffectivenessEvidenceRepositoryImpl(diaryRepo, medicationRepo, syncService)
+        repository = EffectivenessEvidenceRepositoryImpl(diaryEntries, dayMarks, symptomCatalog, medicationRepo, syncService)
         
         diaryDetails = MutableStateFlow(emptyMap())
         symptomMarks = MutableStateFlow(emptyMap())
@@ -64,41 +68,41 @@ class EffectivenessEvidenceRepositoryImplTest {
         every { syncService.isAvailable } returns availableFlow
         every { syncService.currentUid } returns currentUidFlow
 
-        coEvery { diaryRepo.getAllSymptomsOnce() } returns emptyList()
+        coEvery { symptomCatalog.getAllSymptomsOnce() } returns emptyList()
         coEvery { medicationRepo.getAllMedicationsUnfilteredOnce() } returns emptyList()
     }
 
     @Test
     fun `Self target uses local repositories`() = runTest {
-        coEvery { diaryRepo.getEntriesInRange(any(), any(), null) } returns listOf(mockk())
-        coEvery { diaryRepo.getSymptomMarksInRange(any(), any(), null) } returns emptyList()
+        coEvery { diaryEntries.getEntriesInRange(any(), any(), null) } returns listOf(mockk())
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns emptyList()
         coEvery { medicationRepo.getMedicationTakenLogsInRange(any(), any(), null) } returns emptyList()
-        coEvery { diaryRepo.getDiarySymptomsInRange(any(), any(), null) } returns emptyList()
+        coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), null) } returns emptyList()
         coEvery { medicationRepo.getMedicationEntriesInRange(any(), any(), null) } returns emptyList()
-        coEvery { diaryRepo.getAllSymptomsOnce() } returns emptyList()
+        coEvery { symptomCatalog.getAllSymptomsOnce() } returns emptyList()
         coEvery { medicationRepo.getAllMedicationsUnfilteredOnce() } returns emptyList()
 
         val result = repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.Self)
 
         assertTrue(result is Result.Success)
-        coVerify { diaryRepo.getEntriesInRange("2026-06-01", "2026-06-10", null) }
+        coVerify { diaryEntries.getEntriesInRange("2026-06-01", "2026-06-10", null) }
     }
 
     @Test
     fun `ManagedDependent target uses local repositories with ID`() = runTest {
         val depId = "dep_456"
-        coEvery { diaryRepo.getEntriesInRange(any(), any(), depId) } returns emptyList()
-        coEvery { diaryRepo.getSymptomMarksInRange(any(), any(), depId) } returns emptyList()
+        coEvery { diaryEntries.getEntriesInRange(any(), any(), depId) } returns emptyList()
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), depId) } returns emptyList()
         coEvery { medicationRepo.getMedicationTakenLogsInRange(any(), any(), depId) } returns emptyList()
-        coEvery { diaryRepo.getDiarySymptomsInRange(any(), any(), depId) } returns emptyList()
+        coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), depId) } returns emptyList()
         coEvery { medicationRepo.getMedicationEntriesInRange(any(), any(), depId) } returns emptyList()
-        coEvery { diaryRepo.getAllSymptomsOnce() } returns emptyList()
+        coEvery { symptomCatalog.getAllSymptomsOnce() } returns emptyList()
         coEvery { medicationRepo.getAllMedicationsUnfilteredOnce() } returns emptyList()
 
         val result = repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.ManagedDependent(depId))
 
         assertTrue(result is Result.Success)
-        coVerify { diaryRepo.getEntriesInRange("2026-06-01", "2026-06-10", depId) }
+        coVerify { diaryEntries.getEntriesInRange("2026-06-01", "2026-06-10", depId) }
     }
 
     @Test
@@ -119,7 +123,7 @@ class EffectivenessEvidenceRepositoryImplTest {
         assertEquals(1, evidence.medicationLogs.size)
         assertEquals("2026-06-05", evidence.medicationLogs[0].date)
         
-        coVerify(exactly = 0) { diaryRepo.getEntriesInRange(any(), any(), childUid) }
+        coVerify(exactly = 0) { diaryEntries.getEntriesInRange(any(), any(), childUid) }
     }
 
     @Test
@@ -235,7 +239,7 @@ class EffectivenessEvidenceRepositoryImplTest {
 
     @Test
     fun `repository preserves cancellation`() = runTest {
-        coEvery { diaryRepo.getEntriesInRange(any(), any(), null) } throws CancellationException("context changed")
+        coEvery { diaryEntries.getEntriesInRange(any(), any(), null) } throws CancellationException("context changed")
 
         try {
             repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.Self)

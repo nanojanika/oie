@@ -3,7 +3,7 @@ package ee.nano.di
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
 import ee.nano.data.repository.DayMarkRepositoryImpl
-import ee.nano.data.repository.DiaryRepositoryImpl
+import ee.nano.data.repository.DiaryEntryRepositoryImpl
 import ee.nano.data.repository.EffectivenessEvidenceRepositoryImpl
 import ee.nano.data.repository.LocalDataWipeImpl
 import ee.nano.data.repository.MedicationRepositoryImpl
@@ -30,7 +30,7 @@ val repositoryModule = module {
 
     single { OieForecastRepository(get<ee.nano.data.remote.OpenMeteoRemoteDataSource>(), get()) } bind IOieForecastRepository::class
 
-    single<IDiaryRepository> { DiaryRepositoryImpl(get<ee.nano.data.local.DiaryDao>(), get<ee.nano.data.local.SymptomDao>()) }
+    single<IDiaryEntryRepository> { DiaryEntryRepositoryImpl(get()) }
 
     single<ISymptomCatalogRepository> { SymptomCatalogRepositoryImpl(get()) }
 
@@ -45,7 +45,7 @@ val repositoryModule = module {
     single { SyncService(androidContext(), get(), get(), get(), get()) }
 
     single<IEffectivenessEvidenceRepository> {
-        EffectivenessEvidenceRepositoryImpl(get(), get(), get())
+        EffectivenessEvidenceRepositoryImpl(get(), get(), get(), get(), get())
     }
 
     single { UserProfileStore(androidContext()) } binds arrayOf(IUserProfileRepository::class, IPersonCacheRepository::class)

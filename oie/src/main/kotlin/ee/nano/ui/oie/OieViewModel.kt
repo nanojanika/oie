@@ -16,8 +16,9 @@ import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
-import ee.nano.data.local.DiaryDao
 import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IDiaryEntryRepository
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
@@ -47,9 +48,10 @@ sealed class OieUiState {
 
 class OieViewModel(
     private val repository:         IOieRepository,
-    private val dao:                DiaryDao,
+    private val diaryEntries:       IDiaryEntryRepository,
     private val symptomCatalog:     ISymptomCatalogRepository,
     private val dayMarks:           IDayMarkRepository,
+    private val medications:        IMedicationRepository,
     private val profileStore:       IUserProfileRepository
 ) : ViewModel() {
 
@@ -154,7 +156,7 @@ class OieViewModel(
     private fun loadAllMedicationRecords() {
         viewModelScope.launch {
             try {
-                _allMedicationRecords.value = dao.getAllMedicationsOnce(_activeTargetUid)
+                _allMedicationRecords.value = medications.getAllMedicationsOnce(_activeTargetUid)
             } catch (_: Exception) {
             }
         }
@@ -284,8 +286,8 @@ class OieViewModel(
                 _symptomMarkedDates.value = localMarkedDates + externalMarkedDates
 
                 val symptomRecords = symptomCatalog.getAllSymptomsOnce().associateBy { it.id }
-                val diarySymptoms = dao.getDiarySymptomsInRange(startIso, endIso, _activeTargetUid)
-                val entries = dao.getEntriesInRange(startIso, endIso, _activeTargetUid)
+                val diarySymptoms = diaryEntries.getDiarySymptomsInRange(startIso, endIso, _activeTargetUid)
+                val entries = diaryEntries.getEntriesInRange(startIso, endIso, _activeTargetUid)
                 val entryIdToDate = entries.associate { it.id to it.date }
                 
                 val specificIds = symptomIds.filter { it > 0 }
@@ -317,8 +319,8 @@ class OieViewModel(
         viewModelScope.launch {
             try {
                 val (startIso, endIso) = effectiveDateRange()
-                val localEntries = dao.getMedicationEntriesInRange(startIso, endIso, _activeTargetUid)
-                val localRecords = dao.getAllMedicationsOnce(_activeTargetUid)
+                val localEntries = medications.getMedicationEntriesInRange(startIso, endIso, _activeTargetUid)
+                val localRecords = medications.getAllMedicationsOnce(_activeTargetUid)
 
                 val externalEntries = _externalMedicationEntries.value.filter { entry ->
                     entry.startDate <= endIso && (entry.endDate == null || entry.endDate >= startIso)
