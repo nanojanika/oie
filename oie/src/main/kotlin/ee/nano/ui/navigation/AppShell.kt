@@ -23,10 +23,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.NavSection
 import ee.nano.domain.model.UserProfile
-import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.analysis.CorrelationViewModel
@@ -87,7 +88,7 @@ fun AppShell(
     }
 
     val context      = LocalContext.current
-    val profileStore = remember { UserProfileStore(context) }
+    val profileStore = koinInject<IUserProfileRepository>()
     val profile      by syncVm.profile.collectAsState()
 
     var currentLanguage by remember { mutableStateOf(profileStore.getLanguage()) }

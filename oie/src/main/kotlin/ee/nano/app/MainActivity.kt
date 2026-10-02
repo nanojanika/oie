@@ -12,14 +12,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.notification.MedicationReminderReceiver
 import ee.nano.ui.navigation.AppShell
 import ee.nano.ui.theme.OieTheme
+import org.koin.compose.koinInject
 
 class MainActivity : ComponentActivity() {
 
@@ -54,8 +53,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppRoot(intent: Intent? = null) {
-    val context      = LocalContext.current
-    val profileStore = remember { UserProfileStore(context) }
+    val profileStore = koinInject<IUserProfileRepository>()
     val setupDone    = profileStore.isSetupComplete()
 
     val gotoDiaryMed = intent?.getBooleanExtra(MedicationReminderReceiver.EXTRA_GOTO_DIARY_MED, false) ?: false
