@@ -3,7 +3,6 @@ package ee.nano.ui.diary
 import ee.nano.domain.model.DayRecordConstraints
 import ee.nano.util.DateUtils
 import ee.nano.domain.model.DayRecordMerge
-import ee.nano.data.local.DiaryDao
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.CustomIcon
@@ -25,6 +24,7 @@ import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.IOieRepository
@@ -52,10 +52,10 @@ import java.time.LocalDate
 import ee.nano.util.AppLog
 
 class CalendarViewModel(
-    private val dao:        DiaryDao,
     private val diaryEntries: IDiaryEntryRepository,
     private val symptomCatalog: ISymptomCatalogRepository,
     private val dayMarks: IDayMarkRepository,
+    private val medications: IMedicationRepository,
     private val oieRepo: IOieRepository,
     private val reminderScheduler: IMedicationReminderScheduler,
     private val pendingCleanups: IPendingCleanupRepository,
@@ -82,7 +82,7 @@ class CalendarViewModel(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val allMedications: StateFlow<List<MedicationRecord>> = _activeTargetUidFlow
-        .flatMapLatest { uid -> dao.getAllMedications(uid) }
+        .flatMapLatest { uid -> medications.getAllMedications(uid) }
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private val _activeMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
@@ -243,12 +243,12 @@ class CalendarViewModel(
                 .distinctBy { it.id }
 
             val localMedicationEntries =
-                try { dao.getMedicationEntriesForDate(dateStr, _activeTargetUid) } catch (_: Exception) { emptyList() }
+                try { medications.getMedicationEntriesForDate(dateStr, _activeTargetUid) } catch (_: Exception) { emptyList() }
             val medicationEntries = (localMedicationEntries + remoteMedicationEntries)
                 .filter { it.isActiveOnDate(dateStr) }
                 .distinctBy { it.id }
             val medicationRecords =
-                (try { dao.getAllMedicationsOnce(_activeTargetUid).associateBy { it.id } } catch (_: Exception) { emptyMap() }) +
+                (try { medications.getAllMedicationsOnce(_activeTargetUid).associateBy { it.id } } catch (_: Exception) { emptyMap() }) +
                     remoteMedicationRecords.associateBy { it.id }
             val activeMedications = medicationEntries.mapNotNull { entry ->
                 val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
@@ -306,25 +306,25 @@ class CalendarViewModel(
 
     private suspend fun saveNewMedicationEntry(requested: MedicationEntry, record: MedicationRecord?) {
         val medicationId = record
-            ?.takeIf { dao.getMedicationRecord(it.id) == null }
-            ?.let { dao.adoptMedicationRecord(it, _activeTargetUid) }
+            ?.takeIf { medications.getMedicationRecord(it.id) == null }
+            ?.let { medications.adoptMedicationRecord(it, _activeTargetUid) }
             ?: requested.medicationId
         val entry = requested.copy(medicationId = medicationId)
-        val existing = dao.getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
+        val existing = medications.getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
         val entryWithId: MedicationEntry
         if (existing != null) {
             entryWithId = entry.copy(id = existing.id, remoteId = existing.remoteId)
-            dao.updateMedicationEntry(entryWithId)
+            medications.updateMedicationEntry(entryWithId)
             if (existing.reminderEnabled) reminderScheduler.cancelReminder(existing)
             onMedicationEntryUpdated?.invoke(entryWithId)
         } else {
             val newEntry = if (entry.id == 0L) entry.copy(id = newRecordId()) else entry
-            entryWithId = dao.insertMedicationEntryWithFreshId(newEntry)
+            entryWithId = medications.insertMedicationEntryWithFreshId(newEntry)
             onMedicationEntryInserted?.invoke(entryWithId)
         }
         
         if (entryWithId.reminderEnabled) {
-            val record = dao.getAllMedicationsOnce(_activeTargetUid).find { it.id == entryWithId.medicationId }
+            val record = medications.getAllMedicationsOnce(_activeTargetUid).find { it.id == entryWithId.medicationId }
             val personName = _activeTargetName ?: profileStore.get().nickname
             reminderScheduler.scheduleReminder(
                 entryWithId, record?.name ?: "", personName, isCustom = record?.isCustom == true
@@ -337,12 +337,12 @@ class CalendarViewModel(
 
     fun updateMedicationEntry(edited: MedicationEntry) {
         viewModelScope.launch {
-            val stored = dao.getMedicationEntry(edited.id)
+            val stored = medications.getMedicationEntry(edited.id)
             val entry = edited.copy(remoteId = edited.remoteId ?: stored?.remoteId)
-            dao.updateMedicationEntry(entry)
+            medications.updateMedicationEntry(entry)
             reminderScheduler.cancelReminder(stored ?: entry)
             if (entry.reminderEnabled) {
-                val record = dao.getAllMedicationsOnce(_activeTargetUid).find { it.id == entry.medicationId }
+                val record = medications.getAllMedicationsOnce(_activeTargetUid).find { it.id == entry.medicationId }
                 val personName = _activeTargetName ?: profileStore.get().nickname
                 reminderScheduler.scheduleReminder(
                     entry, record?.name ?: "", personName, isCustom = record?.isCustom == true
@@ -357,7 +357,7 @@ class CalendarViewModel(
 
     fun deleteMedicationEntry(entry: MedicationEntry) {
         viewModelScope.launch {
-            dao.deleteMedicationEntry(entry)
+            medications.deleteMedicationEntry(entry)
             reminderScheduler.cancelReminder(entry)
             onMedicationEntryDeleted?.invoke(entry.remoteId ?: entry.id, entry.targetUid)
             loadCalendar()
@@ -368,8 +368,8 @@ class CalendarViewModel(
 
     fun deleteMedicationEntryLocal(id: Long) {
         viewModelScope.launch {
-            val stored = dao.getMedicationEntry(id)
-            dao.deleteMedicationEntryById(id)
+            val stored = medications.getMedicationEntry(id)
+            medications.deleteMedicationEntryById(id)
             if (stored != null) {
                 reminderScheduler.cancelReminder(stored)
             } else {
@@ -384,14 +384,14 @@ class CalendarViewModel(
     fun insertMedicationRecord(medication: MedicationRecord) {
         viewModelScope.launch {
             val tagged = medication.copy(targetUid = _activeTargetUid)
-            val existing = dao.getMedicationByName(tagged.name, tagged.targetUid)
+            val existing = medications.getMedicationByName(tagged.name, tagged.targetUid)
             if (existing != null) {
                 val updated = tagged.copy(id = existing.id)
-                dao.updateMedication(updated)
+                medications.updateMedication(updated)
                 onMedicationRecordInserted?.invoke(updated)
             } else {
                 val newRecord = if (tagged.id == 0L) tagged.copy(id = newRecordId()) else tagged
-                onMedicationRecordInserted?.invoke(dao.insertMedicationWithFreshId(newRecord))
+                onMedicationRecordInserted?.invoke(medications.insertMedicationWithFreshId(newRecord))
             }
         }
     }
@@ -399,18 +399,18 @@ class CalendarViewModel(
     fun updateMedicationRecord(record: MedicationRecord) {
         viewModelScope.launch {
             val tagged = record.copy(targetUid = _activeTargetUid)
-            dao.updateMedication(tagged)
+            medications.updateMedication(tagged)
             onMedicationRecordUpdated?.invoke(tagged)
         }
     }
 
     fun deleteMedicationRecord(record: MedicationRecord) {
         viewModelScope.launch {
-            val entries = try { dao.getActiveMedicationEntries() } catch (_: Exception) { emptyList() }
+            val entries = try { medications.getActiveMedicationEntries() } catch (_: Exception) { emptyList() }
             entries.filter { it.medicationId == record.id }.forEach { entry ->
                 reminderScheduler.cancelReminder(entry)
             }
-            dao.deleteMedication(record)
+            medications.deleteMedication(record)
             onMedicationRecordDeleted?.invoke(record.id)
             loadCalendar()
             refreshActiveMedicationEntries()
@@ -433,9 +433,9 @@ class CalendarViewModel(
     fun markMedicationTaken(entryId: Long, date: String = currentDay.value) {
         viewModelScope.launch {
             if (date == currentDay.value) updateCurrentDayIfNeeded()
-            val existing = dao.getMedicationTakenLogForDate(entryId, date, _activeTargetUid)
+            val existing = medications.getMedicationTakenLogForDate(entryId, date, _activeTargetUid)
             if (existing == null) {
-                val entry = dao.getMedicationEntry(entryId)
+                val entry = medications.getMedicationEntry(entryId)
                 val medicationEntryIdForUpload = entry?.remoteId ?: entryId
                 val log = MedicationTakenLog(
                     medicationEntryId = medicationEntryIdForUpload,
@@ -444,13 +444,13 @@ class CalendarViewModel(
                 )
                 
                 val roomLog = log.copy(medicationEntryId = entryId)
-                dao.insertMedicationTakenLog(roomLog)
+                medications.insertMedicationTakenLog(roomLog)
                 
                 val syncLog = log.copy(id = medicationTakenFactId(medicationEntryIdForUpload, date))
                 onMedicationTakenToggled?.invoke(syncLog, null)
 
                 if (entry != null && entry.startDate == entry.endDate) {
-                    dao.updateMedicationStatus(entryId, MedicationStatus.COMPLETED)
+                    medications.updateMedicationStatus(entryId, MedicationStatus.COMPLETED)
                     loadCalendar()
                 }
             }
@@ -461,10 +461,10 @@ class CalendarViewModel(
     fun unmarkMedicationTaken(entryId: Long, date: String = currentDay.value) {
         viewModelScope.launch {
             if (date == currentDay.value) updateCurrentDayIfNeeded()
-            val existing = dao.getMedicationTakenLogForDate(entryId, date, _activeTargetUid)
+            val existing = medications.getMedicationTakenLogForDate(entryId, date, _activeTargetUid)
             if (existing != null) {
-                dao.deleteMedicationTakenLog(existing)
-                val entry = dao.getMedicationEntry(entryId)
+                medications.deleteMedicationTakenLog(existing)
+                val entry = medications.getMedicationEntry(entryId)
                 emitRemoteTakenDeletes(entry?.remoteId ?: entryId, date, existing.id)
             }
             if (date == currentDay.value) refreshTakenToday()
@@ -473,11 +473,11 @@ class CalendarViewModel(
 
     fun deleteAllTakenLogsInRange(entryId: Long, startDate: String, endDate: String) {
         viewModelScope.launch {
-            val entry = dao.getMedicationEntry(entryId)
+            val entry = medications.getMedicationEntry(entryId)
             val canonicalEntryId = entry?.remoteId ?: entryId
-            val logs = dao.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, _activeTargetUid)
+            val logs = medications.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, _activeTargetUid)
             logs.forEach { log ->
-                dao.deleteMedicationTakenLog(log)
+                medications.deleteMedicationTakenLog(log)
                 emitRemoteTakenDeletes(canonicalEntryId, log.date, log.id)
             }
             refreshTakenToday()
@@ -490,17 +490,17 @@ class CalendarViewModel(
         endDate:   String
     ): List<MedicationTakenLog> =
         try {
-            dao.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, _activeTargetUid)
+            medications.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, _activeTargetUid)
         } catch (_: Exception) { emptyList() }
 
     suspend fun loadTakenLogsForDate(date: String): List<MedicationTakenLog> =
         try {
-            dao.getMedicationTakenLogsForDate(date, _activeTargetUid)
+            medications.getMedicationTakenLogsForDate(date, _activeTargetUid)
         } catch (_: Exception) { emptyList() }
 
     suspend fun loadTakenLogsInRange(startDate: String, endDate: String): List<MedicationTakenLog> =
         try {
-            dao.getMedicationTakenLogsInRange(startDate, endDate, _activeTargetUid)
+            medications.getMedicationTakenLogsInRange(startDate, endDate, _activeTargetUid)
         } catch (_: Exception) { emptyList() }
 
     fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String? = null, date: String = currentDay.value) {
@@ -532,7 +532,7 @@ class CalendarViewModel(
 
     private suspend fun refreshTakenToday() {
         updateCurrentDayIfNeeded()
-        val logs = dao.getMedicationTakenLogsForDate(currentDay.value, _activeTargetUid)
+        val logs = medications.getMedicationTakenLogsForDate(currentDay.value, _activeTargetUid)
         _takenEntryIdsToday.value = logs.map { it.medicationEntryId }.toSet()
     }
 
@@ -547,9 +547,9 @@ class CalendarViewModel(
     private suspend fun refreshActiveMedicationEntries() {
         _activeMedicationEntries.value = try {
             if (_activeTargetUid != null) {
-                dao.getActiveMedicationEntriesTarget(_activeTargetUid!!)
+                medications.getActiveMedicationEntriesTarget(_activeTargetUid!!)
             } else {
-                dao.getActiveMedicationEntriesOwn()
+                medications.getActiveMedicationEntriesOwn()
             }
         } catch (_: Exception) { emptyList() }
         refreshTakenToday()
@@ -558,9 +558,9 @@ class CalendarViewModel(
     private suspend fun refreshAllMedicationEntries() {
         _allMedicationEntries.value = try {
             if (_activeTargetUid != null) {
-                dao.getAllMedicationEntriesTarget(_activeTargetUid!!)
+                medications.getAllMedicationEntriesTarget(_activeTargetUid!!)
             } else {
-                dao.getAllMedicationEntriesOwn()
+                medications.getAllMedicationEntriesOwn()
             }
         } catch (_: Exception) { emptyList() }
     }
@@ -1023,9 +1023,9 @@ class CalendarViewModel(
 
     private suspend fun syncMedicationStatuses() {
         try {
-            val newlyCompletedIds = dao.syncMedicationStatuses(currentDay.value)
+            val newlyCompletedIds = medications.syncMedicationStatuses(currentDay.value)
             newlyCompletedIds.forEach { id ->
-                val stored = try { dao.getMedicationEntry(id) } catch (_: Exception) { null }
+                val stored = try { medications.getMedicationEntry(id) } catch (_: Exception) { null }
                 if (stored != null) {
                     reminderScheduler.cancelReminder(stored)
                 } else {
@@ -1095,9 +1095,9 @@ class CalendarViewModel(
         
         val entries = try {
             val local = if (_activeTargetUid != null) {
-                dao.getMedicationEntriesForMonthTarget(monthStart, monthEnd, _activeTargetUid!!)
+                medications.getMedicationEntriesForMonthTarget(monthStart, monthEnd, _activeTargetUid!!)
             } else {
-                dao.getMedicationEntriesForMonthOwn(monthStart, monthEnd)
+                medications.getMedicationEntriesForMonthOwn(monthStart, monthEnd)
             }
             val external = _externalMedicationEntries.value.filter { entry ->
                 entry.startDate <= monthEnd && (entry.endDate == null || entry.endDate >= monthStart)
@@ -1106,7 +1106,7 @@ class CalendarViewModel(
         } catch (_: Exception) { emptyList() }
 
         val records = try {
-            val local = dao.getAllMedicationsOnce(_activeTargetUid).associateBy { it.id }
+            val local = medications.getAllMedicationsOnce(_activeTargetUid).associateBy { it.id }
             val external = _externalMedicationRecords.value.associateBy { it.id }
             local + external
         } catch (_: Exception) { emptyMap() }
@@ -1118,11 +1118,11 @@ class CalendarViewModel(
 
     private suspend fun refreshMedicationLists() {
         _activeMedicationEntries.value = try {
-            if (_activeTargetUid != null) dao.getActiveMedicationEntriesTarget(_activeTargetUid!!) else dao.getActiveMedicationEntriesOwn()
+            if (_activeTargetUid != null) medications.getActiveMedicationEntriesTarget(_activeTargetUid!!) else medications.getActiveMedicationEntriesOwn()
         } catch (_: Exception) { emptyList() }
 
         _allMedicationEntries.value = try {
-            if (_activeTargetUid != null) dao.getAllMedicationEntriesTarget(_activeTargetUid!!) else dao.getAllMedicationEntriesOwn()
+            if (_activeTargetUid != null) medications.getAllMedicationEntriesTarget(_activeTargetUid!!) else medications.getAllMedicationEntriesOwn()
         } catch (_: Exception) { emptyList() }
     }
 

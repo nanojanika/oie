@@ -1,6 +1,5 @@
 package ee.nano.sync
 
-import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DependentPerson
@@ -17,6 +16,7 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
@@ -54,7 +54,7 @@ import ee.nano.testsupport.syncViewModel
 class SyncViewModelTest {
 
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
-    private val dao = mockk<DiaryDao>()
+    private val medications = mockk<IMedicationRepository>()
     private val diaryEntries = mockk<IDiaryEntryRepository>()
     private val symptomCatalog = mockk<ISymptomCatalogRepository>()
     private val dayMarks = mockk<IDayMarkRepository>()
@@ -596,7 +596,7 @@ class SyncViewModelTest {
         verify(exactly = 0) { syncService.dispose() }
     }
 
-    private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, contextRepo = contextRepository, syncService = syncService)
+    private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, contextRepo = contextRepository, syncService = syncService)
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> privateFlow(target: Any, name: String): MutableStateFlow<T> =

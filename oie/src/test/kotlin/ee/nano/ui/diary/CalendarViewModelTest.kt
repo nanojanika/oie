@@ -2,8 +2,8 @@ package ee.nano.ui.diary
 
 import android.app.Application
 import ee.nano.testsupport.recordingAppLog
-import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieStation
@@ -52,7 +52,7 @@ import ee.nano.testsupport.calendarViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
 class CalendarViewModelTest {
 
-    private val dao = mockk<DiaryDao>()
+    private val medications = mockk<IMedicationRepository>()
 
     private val diaryEntries = mockk<IDiaryEntryRepository>()
     private val symptomCatalog = mockk<ISymptomCatalogRepository>()
@@ -71,9 +71,9 @@ class CalendarViewModelTest {
 
         every { symptomCatalog.getAllSymptoms() } returns flowOf(emptyList())
         every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
-        every { dao.getAllMedications(any()) } returns flowOf(emptyList())
-        coEvery { dao.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
-        coEvery { dao.syncMedicationStatuses(any()) } returns emptyList()
+        every { medications.getAllMedications(any()) } returns flowOf(emptyList())
+        coEvery { medications.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
+        coEvery { medications.syncMedicationStatuses(any()) } returns emptyList()
         
         coEvery { diaryEntries.getDatesWithEntries(any(), any()) } returns emptyList()
         coEvery { dayMarks.getQuickMarksForMonth(any(), any()) } returns emptyList()
@@ -81,10 +81,10 @@ class CalendarViewModelTest {
         coEvery { diaryEntries.getEntriesInRange(any(), any(), any()) } returns emptyList()
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns emptyList()
         coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), any()) } returns emptyList()
-        coEvery { dao.getMedicationEntriesForMonthOwn(any(), any()) } returns emptyList()
-        coEvery { dao.getAllMedicationsOnce(any()) } returns emptyList()
-        coEvery { dao.getActiveMedicationEntriesOwn() } returns emptyList()
-        coEvery { dao.getAllMedicationEntriesOwn() } returns emptyList()
+        coEvery { medications.getMedicationEntriesForMonthOwn(any(), any()) } returns emptyList()
+        coEvery { medications.getAllMedicationsOnce(any()) } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesOwn() } returns emptyList()
+        coEvery { medications.getAllMedicationEntriesOwn() } returns emptyList()
         coEvery { diaryEntries.deleteDiarySymptom(any(), any()) } returns Unit
         coEvery { diaryEntries.deleteEntry(any()) } returns Unit
         coEvery { dayMarks.deleteSymptomMark(any()) } returns Unit
@@ -97,11 +97,11 @@ class CalendarViewModelTest {
 
     @Test(timeout = 30_000)
     fun `loadCalendar triggers medication status sync`() {
-        val viewModel = calendarViewModel(dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = UserProfileStore(application))
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = UserProfileStore(application))
 
         testDispatcher.scheduler.runCurrent()
 
-        coVerify { dao.syncMedicationStatuses(DateUtils.today()) }
+        coVerify { medications.syncMedicationStatuses(DateUtils.today()) }
     }
 
     @Test(timeout = 30_000)
@@ -125,11 +125,11 @@ class CalendarViewModelTest {
     fun `local day transition clears only current-day cache and preserves history`() {
         var day = "2026-08-14"
         val yesterdayLog = MedicationTakenLog(id = 91, medicationEntryId = 42, date = day)
-        coEvery { dao.getMedicationTakenLogsForDate("2026-08-14", any()) } returns listOf(yesterdayLog)
-        coEvery { dao.getMedicationTakenLogsForDate("2026-08-15", any()) } returns emptyList()
+        coEvery { medications.getMedicationTakenLogsForDate("2026-08-14", any()) } returns listOf(yesterdayLog)
+        coEvery { medications.getMedicationTakenLogsForDate("2026-08-15", any()) } returns emptyList()
 
         val viewModel = calendarViewModel(
-            dao = dao,
+            medications = medications,
             diaryEntries = diaryEntries,
             symptomCatalog = symptomCatalog,
             dayMarks = dayMarks,
@@ -146,7 +146,7 @@ class CalendarViewModelTest {
         assertEquals("2026-08-15", viewModel.currentDay.value)
         assertTrue(viewModel.takenEntryIdsToday.value.isEmpty())
         assertFalse(viewModel.updateCurrentDayIfNeeded())
-        coVerify(exactly = 0) { dao.deleteMedicationTakenLog(any()) }
+        coVerify(exactly = 0) { medications.deleteMedicationTakenLog(any()) }
     }
 
     @Test
@@ -391,9 +391,9 @@ class CalendarViewModelTest {
     fun `a quick mark saved for another person is uploaded with that person as target`() {
         coEvery { dayMarks.insertQuickMark(any()) } coAnswers { firstArg<QuickMark>().id }
         coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
-        coEvery { dao.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
-        coEvery { dao.getActiveMedicationEntriesTarget(any()) } returns emptyList()
-        coEvery { dao.getAllMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
         val viewModel = createViewModel().apply { setActiveTargetUid("child-uid", "Kid") }
         testDispatcher.scheduler.runCurrent()
         var uploaded: QuickMark? = null
@@ -825,7 +825,7 @@ class CalendarViewModelTest {
     @Test(timeout = 30_000)
     fun `the entry form produces the same station for owner and child alike`() {
         listOf(null, "child-1", "dependent-7").forEach { targetUid ->
-            clearMocks(dao, diaryEntries, dayMarks, answers = false, recordedCalls = true, verificationMarks = true)
+            clearMocks(medications, diaryEntries, dayMarks, answers = false, recordedCalls = true, verificationMarks = true)
             every { profileStore.getSelectedStation() } returns OieStation.TALLINN
             val inserted = slot<DiaryEntry>()
             coEvery { diaryEntries.getEntriesForDate(TEST_DATE, targetUid) } returns emptyList()
@@ -899,16 +899,16 @@ class CalendarViewModelTest {
     private fun stubEmptyDay() {
         coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns emptyList()
         coEvery { dayMarks.getQuickMarksForDate(TEST_DATE, null) } returns emptyList()
-        coEvery { dao.getMedicationEntriesForDate(TEST_DATE, null) } returns emptyList()
+        coEvery { medications.getMedicationEntriesForDate(TEST_DATE, null) } returns emptyList()
     }
 
     @Test
     fun `a new medication course gets a minted id shared by Room and the upload`() {
         val inserted = slot<MedicationEntry>()
-        coEvery { dao.insertMedicationEntryWithFreshId(capture(inserted)) } coAnswers {
+        coEvery { medications.insertMedicationEntryWithFreshId(capture(inserted)) } coAnswers {
             firstArg<MedicationEntry>().let { it.copy(id = it.id.takeIf { id -> id != 0L } ?: 1L) }
         }
-        coEvery { dao.getMedicationEntryByMatch(any(), any(), any()) } returns null
+        coEvery { medications.getMedicationEntryByMatch(any(), any(), any()) } returns null
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
         val uploaded = mutableListOf<MedicationEntry>()
@@ -926,10 +926,10 @@ class CalendarViewModelTest {
     @Test
     fun `a new course with a reminder is scheduled under the minted id`() {
         val inserted = slot<MedicationEntry>()
-        coEvery { dao.insertMedicationEntryWithFreshId(capture(inserted)) } coAnswers {
+        coEvery { medications.insertMedicationEntryWithFreshId(capture(inserted)) } coAnswers {
             firstArg<MedicationEntry>().let { it.copy(id = it.id.takeIf { id -> id != 0L } ?: 1L) }
         }
-        coEvery { dao.getMedicationEntryByMatch(any(), any(), any()) } returns null
+        coEvery { medications.getMedicationEntryByMatch(any(), any(), any()) } returns null
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
         var uploaded: MedicationEntry? = null
@@ -949,11 +949,11 @@ class CalendarViewModelTest {
 
     @Test
     fun `a matching or explicitly keyed medication course keeps its id`() {
-        coEvery { dao.getMedicationEntryByMatch(3L, TEST_DATE, null) } returns
+        coEvery { medications.getMedicationEntryByMatch(3L, TEST_DATE, null) } returns
             MedicationEntry(id = 11L, medicationId = 3L, startDate = TEST_DATE)
-        coEvery { dao.getMedicationEntryByMatch(4L, TEST_DATE, null) } returns null
-        coEvery { dao.updateMedicationEntry(any()) } returns Unit
-        coEvery { dao.insertMedicationEntryWithFreshId(any()) } coAnswers { firstArg() }
+        coEvery { medications.getMedicationEntryByMatch(4L, TEST_DATE, null) } returns null
+        coEvery { medications.updateMedicationEntry(any()) } returns Unit
+        coEvery { medications.insertMedicationEntryWithFreshId(any()) } coAnswers { firstArg() }
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
         var updated: MedicationEntry? = null
@@ -967,16 +967,16 @@ class CalendarViewModelTest {
 
         assertEquals(11L, updated?.id)
         assertEquals(22L, inserted?.id)
-        coVerify(exactly = 1) { dao.insertMedicationEntryWithFreshId(match { it.id == 22L }) }
+        coVerify(exactly = 1) { medications.insertMedicationEntryWithFreshId(match { it.id == 22L }) }
     }
 
     @Test
     fun `a new custom medication gets a minted id shared by Room and the upload`() {
         val inserted = slot<MedicationRecord>()
-        coEvery { dao.insertMedicationWithFreshId(capture(inserted)) } coAnswers {
+        coEvery { medications.insertMedicationWithFreshId(capture(inserted)) } coAnswers {
             firstArg<MedicationRecord>().let { it.copy(id = it.id.takeIf { id -> id != 0L } ?: 1L) }
         }
-        coEvery { dao.getMedicationByName(any(), any()) } returns null
+        coEvery { medications.getMedicationByName(any(), any()) } returns null
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
         val uploaded = mutableListOf<MedicationRecord>()
@@ -993,10 +993,10 @@ class CalendarViewModelTest {
 
     @Test
     fun `an existing or explicitly keyed custom medication keeps its id`() {
-        coEvery { dao.getMedicationByName("Olemas", null) } returns MedicationRecord(id = 11L, name = "Olemas", isCustom = true)
-        coEvery { dao.getMedicationByName("Uus", null) } returns null
-        coEvery { dao.updateMedication(any()) } returns Unit
-        coEvery { dao.insertMedicationWithFreshId(any()) } coAnswers { firstArg() }
+        coEvery { medications.getMedicationByName("Olemas", null) } returns MedicationRecord(id = 11L, name = "Olemas", isCustom = true)
+        coEvery { medications.getMedicationByName("Uus", null) } returns null
+        coEvery { medications.updateMedication(any()) } returns Unit
+        coEvery { medications.insertMedicationWithFreshId(any()) } coAnswers { firstArg() }
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
         val uploaded = mutableListOf<MedicationRecord>()
@@ -1007,18 +1007,18 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         assertEquals(listOf(11L, 22L), uploaded.map { it.id })
-        coVerify(exactly = 1) { dao.insertMedicationWithFreshId(match { it.id == 22L }) }
+        coVerify(exactly = 1) { medications.insertMedicationWithFreshId(match { it.id == 22L }) }
     }
 
     @Test
     fun `a new course for a remote-only medication adopts its record first and a failed save does not crash`() {
         recordingAppLog { lines ->
             val remoteRecord = MedicationRecord(id = 700L, name = "Nasonex", isCustom = true)
-            coEvery { dao.getMedicationRecord(700L) } returns null
-            coEvery { dao.adoptMedicationRecord(remoteRecord, null) } returns 12L
-            coEvery { dao.getMedicationEntryByMatch(any(), any(), any()) } returns null
+            coEvery { medications.getMedicationRecord(700L) } returns null
+            coEvery { medications.adoptMedicationRecord(remoteRecord, null) } returns 12L
+            coEvery { medications.getMedicationEntryByMatch(any(), any(), any()) } returns null
             val inserted = mutableListOf<MedicationEntry>()
-            coEvery { dao.insertMedicationEntryWithFreshId(capture(inserted)) } coAnswers { firstArg() } andThenThrows
+            coEvery { medications.insertMedicationEntryWithFreshId(capture(inserted)) } coAnswers { firstArg() } andThenThrows
                 IllegalStateException("boom")
             val viewModel = createViewModel()
             testDispatcher.scheduler.runCurrent()
@@ -1036,7 +1036,7 @@ class CalendarViewModelTest {
 
     @Test
     fun `deleting an adopted course deletes the remote document under its remote id`() {
-        coEvery { dao.deleteMedicationEntry(any()) } returns Unit
+        coEvery { medications.deleteMedicationEntry(any()) } returns Unit
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
         val deleted = mutableListOf<Long>()
@@ -1057,8 +1057,8 @@ class CalendarViewModelTest {
             id = 5L, medicationId = 3L, startDate = TEST_DATE, reminderEnabled = true,
             reminderTime = "08:00", remoteId = 900L
         )
-        coEvery { dao.getMedicationEntry(5L) } returns stored
-        coEvery { dao.updateMedicationEntry(any()) } returns Unit
+        coEvery { medications.getMedicationEntry(5L) } returns stored
+        coEvery { medications.updateMedicationEntry(any()) } returns Unit
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -1067,7 +1067,7 @@ class CalendarViewModelTest {
 
         assertEquals(listOf(Call.CancelEntry::class, Call.Schedule::class), reminderScheduler.calls.map { it::class })
         assertEquals(listOf(900L to null, 5L to null), reminderScheduler.cancelledKeys)
-        coVerify { dao.updateMedicationEntry(match { it.remoteId == 900L && it.reminderTime == "21:15" }) }
+        coVerify { medications.updateMedicationEntry(match { it.remoteId == 900L && it.reminderTime == "21:15" }) }
         val scheduled = reminderScheduler.scheduled.single().entry
         assertEquals("21:15", scheduled.reminderTime)
         assertEquals("2026-12-31", scheduled.endDate)
@@ -1077,8 +1077,8 @@ class CalendarViewModelTest {
     @Test
     fun `an edit that turns the reminder off only cancels the alarm`() {
         val stored = MedicationEntry(id = 5L, medicationId = 3L, startDate = TEST_DATE, reminderEnabled = true)
-        coEvery { dao.getMedicationEntry(5L) } returns stored
-        coEvery { dao.updateMedicationEntry(any()) } returns Unit
+        coEvery { medications.getMedicationEntry(5L) } returns stored
+        coEvery { medications.updateMedicationEntry(any()) } returns Unit
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -1091,10 +1091,10 @@ class CalendarViewModelTest {
 
     @Test
     fun `saving over a matching course replaces that course's alarm`() {
-        coEvery { dao.getMedicationEntryByMatch(3L, TEST_DATE, null) } returns MedicationEntry(
+        coEvery { medications.getMedicationEntryByMatch(3L, TEST_DATE, null) } returns MedicationEntry(
             id = 11L, medicationId = 3L, startDate = TEST_DATE, reminderEnabled = true, remoteId = 910L
         )
-        coEvery { dao.updateMedicationEntry(any()) } returns Unit
+        coEvery { medications.updateMedicationEntry(any()) } returns Unit
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -1114,9 +1114,9 @@ class CalendarViewModelTest {
     @Test
     fun `a local-only delete cancels the stored course or, when none is stored, the bare id`() {
         val stored = MedicationEntry(id = 5L, medicationId = 3L, startDate = TEST_DATE, remoteId = 900L)
-        coEvery { dao.getMedicationEntry(5L) } returns stored
-        coEvery { dao.getMedicationEntry(6L) } returns null
-        coEvery { dao.deleteMedicationEntryById(any()) } returns Unit
+        coEvery { medications.getMedicationEntry(5L) } returns stored
+        coEvery { medications.getMedicationEntry(6L) } returns null
+        coEvery { medications.deleteMedicationEntryById(any()) } returns Unit
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -1133,8 +1133,8 @@ class CalendarViewModelTest {
         val first = MedicationEntry(id = 5L, medicationId = 3L, startDate = TEST_DATE)
         val other = MedicationEntry(id = 6L, medicationId = 4L, startDate = TEST_DATE)
         val second = MedicationEntry(id = 7L, medicationId = 3L, startDate = TEST_DATE, targetUid = "child-1")
-        coEvery { dao.getActiveMedicationEntries() } returns listOf(first, other, second)
-        coEvery { dao.deleteMedication(any()) } returns Unit
+        coEvery { medications.getActiveMedicationEntries() } returns listOf(first, other, second)
+        coEvery { medications.deleteMedication(any()) } returns Unit
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -1147,9 +1147,9 @@ class CalendarViewModelTest {
     @Test
     fun `courses the status sync completes have their alarms cancelled`() {
         val stored = MedicationEntry(id = 5L, medicationId = 3L, startDate = TEST_DATE, remoteId = 900L)
-        coEvery { dao.syncMedicationStatuses(any()) } returns listOf(5L, 6L) andThen emptyList()
-        coEvery { dao.getMedicationEntry(5L) } returns stored
-        coEvery { dao.getMedicationEntry(6L) } returns null
+        coEvery { medications.syncMedicationStatuses(any()) } returns listOf(5L, 6L) andThen emptyList()
+        coEvery { medications.getMedicationEntry(5L) } returns stored
+        coEvery { medications.getMedicationEntry(6L) } returns null
 
         createViewModel()
         testDispatcher.scheduler.runCurrent()
@@ -1158,7 +1158,7 @@ class CalendarViewModelTest {
     }
 
     private fun createViewModel() =
-        calendarViewModel(dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore)
+        calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore)
 
     private companion object {
         const val TEST_DATE = "2026-08-20"

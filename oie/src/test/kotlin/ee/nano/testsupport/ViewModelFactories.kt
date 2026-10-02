@@ -52,10 +52,10 @@ internal fun effectivenessTimelineViewModel(
 ) = EffectivenessTimelineViewModel(getEffectivenessTimelineUseCase = getEffectivenessTimelineUseCase, contextRepo = contextRepo)
 
 internal fun calendarViewModel(
-    dao: DiaryDao,
     diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
+    medications: IMedicationRepository = FakeMedicationRepository(),
     oieRepo: IOieRepository,
     reminderScheduler: IMedicationReminderScheduler,
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
@@ -63,10 +63,10 @@ internal fun calendarViewModel(
     dayCheckIntervalMillis: Long = 60_000L,
     profileStore: IUserProfileRepository,
 ) = CalendarViewModel(
-    dao = dao,
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
     dayMarks = dayMarks,
+    medications = medications,
     oieRepo = oieRepo,
     reminderScheduler = reminderScheduler,
     pendingCleanups = pendingCleanups,
@@ -114,20 +114,20 @@ internal fun analysisDataViewModel(
 internal fun syncViewModel(
     profileStore: IUserProfileRepository,
     personCache: IPersonCacheRepository,
-    dao: DiaryDao,
     diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
+    medications: IMedicationRepository = FakeMedicationRepository(),
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     contextRepo: ISelectedContextRepository,
     syncService: SyncService,
 ) = SyncViewModel(
     profileStore = profileStore,
     personCache = personCache,
-    dao = dao,
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
     dayMarks = dayMarks,
+    medications = medications,
     pendingCleanups = pendingCleanups,
     contextRepo = contextRepo,
     syncService = syncService,

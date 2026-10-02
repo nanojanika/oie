@@ -6,7 +6,6 @@ import ee.nano.testsupport.stubAndroidLog
 import org.junit.After
 import org.junit.Before
 import ee.nano.testsupport.TestClock
-import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.analysis.CorrelationAnalyzer
@@ -493,15 +492,15 @@ class StationInvarianceTest {
         val dispatcher = StandardTestDispatcher()
         Dispatchers.setMain(dispatcher)
         try {
-            val dao = mockk<DiaryDao>()
+            val medications = mockk<IMedicationRepository>()
             val diaryEntries = mockk<IDiaryEntryRepository>()
             val symptomCatalog = mockk<ISymptomCatalogRepository>()
             val dayMarks = mockk<IDayMarkRepository>()
             every { symptomCatalog.getAllSymptoms() } returns flowOf(fixture.evidence.symptomRecords)
             every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
-            every { dao.getAllMedications(any()) } returns flowOf(fixture.evidence.medicationRecords)
-            coEvery { dao.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
-            coEvery { dao.syncMedicationStatuses(any()) } returns emptyList()
+            every { medications.getAllMedications(any()) } returns flowOf(fixture.evidence.medicationRecords)
+            coEvery { medications.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
+            coEvery { medications.syncMedicationStatuses(any()) } returns emptyList()
             coEvery { diaryEntries.getDatesWithEntries(any(), isNull()) } returns
                 fixture.evidence.diaryEntries.filter { it.targetUid == null }.map { it.date }
             coEvery { diaryEntries.getDatesWithEntries(any(), not(isNull<String>())) } answers {
@@ -528,16 +527,16 @@ class StationInvarianceTest {
                 val entryIds = fixture.evidence.diaryEntries.filter { it.targetUid == uid }.map { it.id }.toSet()
                 fixture.evidence.diarySymptoms.filter { it.diaryEntryId in entryIds }
             }
-            coEvery { dao.getMedicationEntriesForMonthOwn(any(), any()) } returns fixture.evidence.medicationEntries
-            coEvery { dao.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
-            coEvery { dao.getActiveMedicationEntriesOwn() } returns fixture.evidence.medicationEntries
-            coEvery { dao.getAllMedicationEntriesOwn() } returns fixture.evidence.medicationEntries
+            coEvery { medications.getMedicationEntriesForMonthOwn(any(), any()) } returns fixture.evidence.medicationEntries
+            coEvery { medications.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
+            coEvery { medications.getActiveMedicationEntriesOwn() } returns fixture.evidence.medicationEntries
+            coEvery { medications.getAllMedicationEntriesOwn() } returns fixture.evidence.medicationEntries
 
             val profileStore = mockk<IUserProfileRepository>(relaxed = true)
             every { profileStore.getSelectedStation() } returns selected
 
             val viewModel = calendarViewModel(
-                dao = dao,
+                medications = medications,
                 diaryEntries = diaryEntries,
                 symptomCatalog = symptomCatalog,
                 dayMarks = dayMarks,
@@ -582,7 +581,7 @@ class StationInvarianceTest {
         val dispatcher = StandardTestDispatcher()
         Dispatchers.setMain(dispatcher)
         try {
-            val dao = mockk<DiaryDao>()
+            val medications = mockk<IMedicationRepository>()
             val diaryEntries = mockk<IDiaryEntryRepository>()
             val symptomCatalog = mockk<ISymptomCatalogRepository>()
             val dayMarks = mockk<IDayMarkRepository>()
@@ -595,9 +594,9 @@ class StationInvarianceTest {
             coEvery { dayMarks.getQuickMarksInRange(any(), any(), any()) } answers {
                 fixture.quickMarks.filter { it.targetUid == thirdArg<String?>() }
             }
-            coEvery { dao.getMedicationEntriesInRange(any(), any(), any()) } returns
+            coEvery { medications.getMedicationEntriesInRange(any(), any(), any()) } returns
                 fixture.evidence.medicationEntries
-            coEvery { dao.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
+            coEvery { medications.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
 
             val profileStore = mockk<UserProfileStore>(relaxed = true)
             every { profileStore.get() } returns ee.nano.domain.model.UserProfile()
@@ -645,7 +644,7 @@ class StationInvarianceTest {
             every { syncService.accountDeletionRequests } returns MutableStateFlow(emptyList())
             every { syncService.systemMessages } returns MutableStateFlow(emptyList())
 
-            val viewModel = syncViewModel(profileStore = profileStore, personCache = profileStore, dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, contextRepo = contextRepo, syncService = syncService)
+            val viewModel = syncViewModel(profileStore = profileStore, personCache = profileStore, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, contextRepo = contextRepo, syncService = syncService)
             viewModel.loadForecastMarkOverlays(SEASON_START_DATE, SEASON_END_DATE)
             dispatcher.scheduler.advanceUntilIdle()
 
