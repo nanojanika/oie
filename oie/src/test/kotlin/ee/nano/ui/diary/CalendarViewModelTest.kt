@@ -45,6 +45,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ee.nano.testsupport.calendarViewModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CalendarViewModelTest {
@@ -89,7 +90,7 @@ class CalendarViewModelTest {
 
     @Test(timeout = 30_000)
     fun `loadCalendar triggers medication status sync`() {
-        val viewModel = CalendarViewModel(dao, oieRepo, application)
+        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application)
 
         testDispatcher.scheduler.runCurrent()
 
@@ -103,7 +104,7 @@ class CalendarViewModelTest {
         coEvery { dao.getMedicationTakenLogsForDate("2026-08-14", any()) } returns listOf(yesterdayLog)
         coEvery { dao.getMedicationTakenLogsForDate("2026-08-15", any()) } returns emptyList()
 
-        val viewModel = CalendarViewModel(
+        val viewModel = calendarViewModel(
             dao = dao,
             oieRepo = oieRepo,
             application = application,
@@ -1122,7 +1123,7 @@ class CalendarViewModelTest {
     }
 
     private fun createViewModel() =
-        CalendarViewModel(dao, oieRepo, application, profileStore = profileStore)
+        calendarViewModel(dao = dao, oieRepo = oieRepo, application = application, profileStore = profileStore)
 
     private companion object {
         const val TEST_DATE = "2026-08-20"

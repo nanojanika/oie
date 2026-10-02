@@ -19,6 +19,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import ee.nano.testsupport.effectivenessTimelineViewModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EffectivenessTimelineViewModelTest {
@@ -60,7 +61,7 @@ class EffectivenessTimelineViewModelTest {
         val analysis = EffectivenessAnalysis(listOf(mockk<DailyEffectiveness>()), emptyList())
         coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(analysis)
 
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         
         assertEquals(EffectivenessTimelineUiState.Loading, viewModel.uiState.value)
 
@@ -72,7 +73,7 @@ class EffectivenessTimelineViewModelTest {
 
     @Test
     fun `re-triggers fetch when date range updates`() = runTest {
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
 
         val newRange = DateRange.of("2026-07-01", "2026-07-10")
@@ -87,7 +88,7 @@ class EffectivenessTimelineViewModelTest {
 
     @Test
     fun `re-triggers fetch when active person updates`() = runTest {
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
 
         val newPerson = PersonTarget.LinkedChild("child_123")
@@ -102,7 +103,7 @@ class EffectivenessTimelineViewModelTest {
 
     @Test
     fun `re-triggers fetch when station updates`() = runTest {
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
 
         val newStation = OieStation.TALLINN
@@ -117,7 +118,7 @@ class EffectivenessTimelineViewModelTest {
 
     @Test
     fun `clears selection immediately on context change`() = runTest {
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
 
         val day = mockk<DailyEffectiveness>()
@@ -158,7 +159,7 @@ class EffectivenessTimelineViewModelTest {
             )
         )
         coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(analysis)
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
 
         viewModel.selectEvidence(OieIndicator.BIRCH, MedicationCohort.MEDICATION)
@@ -187,7 +188,7 @@ class EffectivenessTimelineViewModelTest {
             listOf(OieComparison(OieIndicator.BIRCH, ComparisonEvidence.Insufficient(stats, stats.copy(cohort = MedicationCohort.NON_MEDICATION))))
         )
         coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(analysis)
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
         viewModel.selectEvidence(OieIndicator.BIRCH, MedicationCohort.MEDICATION)
 
@@ -204,7 +205,7 @@ class EffectivenessTimelineViewModelTest {
             Result.Success(EffectivenessAnalysis(emptyList(), emptyList()))
         }
 
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         
         selectedContextFlow.value = selectedContextFlow.value.copy(activePerson = PersonTarget.ManagedDependent("dep_1"))
         advanceTimeBy(500)
@@ -219,7 +220,7 @@ class EffectivenessTimelineViewModelTest {
     fun `sets range too long state when use case returns date range error`() = runTest {
         coEvery { useCase(any(), any(), any(), any()) } returns Result.Error("Date range too large (max 1 year)")
 
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value is EffectivenessTimelineUiState.RangeTooLong)
@@ -229,7 +230,7 @@ class EffectivenessTimelineViewModelTest {
     fun `sets error state when use case fails with other error`() = runTest {
         coEvery { useCase(any(), any(), any(), any()) } returns Result.Error("Network error")
 
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value is EffectivenessTimelineUiState.Error)
@@ -244,7 +245,7 @@ class EffectivenessTimelineViewModelTest {
         )
         coEvery { useCase(any(), any(), any(), any()) } returns Result.Error(message)
 
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
 
         assertEquals(EffectivenessTimelineUiState.Error(message), viewModel.uiState.value)
@@ -268,7 +269,7 @@ class EffectivenessTimelineViewModelTest {
         val analysis = EffectivenessAnalysis(listOf(day), emptyList())
         coEvery { useCase(any(), any(), any(), any()) } returns Result.Success(analysis)
 
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
 
         assertEquals(EffectivenessTimelineUiState.Success(analysis), viewModel.uiState.value)
@@ -282,7 +283,7 @@ class EffectivenessTimelineViewModelTest {
         )
         every { useCase.observeEvidenceChanges(PersonTarget.LinkedChild("child_1")) } returns updates
 
-        viewModel = EffectivenessTimelineViewModel(useCase, contextRepo)
+        viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
         updates.emit(Unit)
         advanceUntilIdle()

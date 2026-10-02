@@ -55,6 +55,10 @@ import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ee.nano.testsupport.calendarViewModel
+import ee.nano.testsupport.oieViewModel
+import ee.nano.testsupport.analysisDataViewModel
+import ee.nano.testsupport.syncViewModel
 
 
 private val fixedClock get() = TestClock("2026-08-14T00:00:00Z")
@@ -443,7 +447,7 @@ class StationInvarianceTest {
         every { profileStore.getSelectedStation() } returns selected
         every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
 
-        val viewModel = OieViewModel(FixedOieRepository(fixture), dao, profileStore)
+        val viewModel = oieViewModel(repository = FixedOieRepository(fixture), dao = dao, profileStore = profileStore)
         if (wholeSeason) viewModel.setCustomDateRange(SEASON_START_DATE, SEASON_END_DATE)
         viewModel.setExternalSymptomData(externalMarks)
         viewModel.fetchOieData()
@@ -521,7 +525,7 @@ class StationInvarianceTest {
             val profileStore = mockk<IUserProfileRepository>(relaxed = true)
             every { profileStore.getSelectedStation() } returns selected
 
-            val viewModel = CalendarViewModel(
+            val viewModel = calendarViewModel(
                 dao = dao,
                 oieRepo = mockk(relaxed = true),
                 application = mockk(relaxed = true),
@@ -624,7 +628,7 @@ class StationInvarianceTest {
             every { syncService.accountDeletionRequests } returns MutableStateFlow(emptyList())
             every { syncService.systemMessages } returns MutableStateFlow(emptyList())
 
-            val viewModel = SyncViewModel(profileStore, dao, contextRepo, syncService)
+            val viewModel = syncViewModel(profileStore = profileStore, dao = dao, contextRepo = contextRepo, syncService = syncService)
             viewModel.loadForecastMarkOverlays(SEASON_START_DATE, SEASON_END_DATE)
             dispatcher.scheduler.advanceUntilIdle()
 
@@ -679,7 +683,7 @@ class StationInvarianceTest {
             every { profileStore.getSelectedStation() } returns selected
             every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
 
-            val viewModel = AnalysisDataViewModel(
+            val viewModel = analysisDataViewModel(
                 dao = dao,
                 repo = mockk(relaxed = true),
                 profileStore = profileStore,
