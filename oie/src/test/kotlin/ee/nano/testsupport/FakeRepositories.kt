@@ -4,6 +4,7 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.UserProfile
+import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.IUserProfileRepository
@@ -36,8 +37,15 @@ internal class FakeUserProfileRepository(
     var stationWrites: Int = 0
         private set
 
-    override fun get(): UserProfile = UserProfile(selectedStation = station.id)
-    override fun save(profile: UserProfile) = Unit
+    private val _profileFlow = MutableStateFlow(UserProfile(selectedStation = station.id))
+    override val profileFlow: StateFlow<UserProfile> = _profileFlow.asStateFlow()
+
+    private fun write(change: (UserProfile) -> UserProfile) {
+        _profileFlow.value = change(_profileFlow.value)
+    }
+
+    override fun get(): UserProfile = _profileFlow.value
+    override fun save(profile: UserProfile) = write { profile }
     override fun getLanguage(): AppLanguage = AppLanguage.ET
     override fun setLanguage(lang: AppLanguage) = Unit
     override fun getSelectedStation(): OieStation = station
@@ -45,16 +53,35 @@ internal class FakeUserProfileRepository(
         stationWrites += 1
     }
     override fun isSetupComplete(): Boolean = true
-    override fun setFirebaseUid(uid: String) = Unit
+    override fun setFirebaseUid(uid: String) = write { it.copy(firebaseUid = uid) }
+    override fun setDefaultTab(tab: String) = write { it.copy(defaultTab = tab) }
 
     private val _showSymptomsFlow = MutableStateFlow(true)
     override val showSymptomsFlow: StateFlow<Boolean> = _showSymptomsFlow.asStateFlow()
     override fun getShowSymptoms(): Boolean = _showSymptomsFlow.value
-    override fun setShowSymptoms(show: Boolean) { _showSymptomsFlow.value = show }
+    override fun setShowSymptoms(show: Boolean) {
+        _showSymptomsFlow.value = show
+        write { it.copy(showSymptoms = show) }
+    }
 
-    private val personTypes = mutableMapOf<String, String>()
-    override fun savePersonType(uid: String, type: String) { personTypes[uid] = type }
-    override fun getPersonType(uid: String): String? = personTypes[uid]
+    private var monitoredSymptomIds: Set<Long> = emptySet()
+    override fun getMonitoredSymptomIds(): Set<Long> = monitoredSymptomIds
+    override fun setMonitoredSymptomIds(ids: Set<Long>) { monitoredSymptomIds = ids }
+}
+
+internal class FakePersonCacheRepository(
+    private val profile: IUserProfileRepository = FakeUserProfileRepository()
+) : IPersonCacheRepository {
+    private val names = mutableMapOf<String, String>()
+    private val types = mutableMapOf<String, String>()
+    private val inactive = mutableMapOf<String, Boolean>()
+
+    override fun getPersonName(uid: String?): String? = if (uid == null) profile.get().nickname else names[uid]
+    override fun savePersonName(uid: String, name: String) { names[uid] = name }
+    override fun getPersonType(uid: String): String? = types[uid]
+    override fun savePersonType(uid: String, type: String) { types[uid] = type }
+    override fun savePersonInactive(uid: String, inactive: Boolean) { this.inactive[uid] = inactive }
+    override fun isPersonInactive(uid: String): Boolean = inactive[uid] ?: false
 }
 
 

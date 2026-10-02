@@ -3,6 +3,7 @@ package ee.nano.ui.diary
 import android.app.Application
 import ee.nano.testsupport.recordingAppLog
 import ee.nano.data.local.DiaryDao
+import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieStation
@@ -90,7 +91,7 @@ class CalendarViewModelTest {
 
     @Test(timeout = 30_000)
     fun `loadCalendar triggers medication status sync`() {
-        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application)
+        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application, profileStore = UserProfileStore(application))
 
         testDispatcher.scheduler.runCurrent()
 
@@ -108,7 +109,8 @@ class CalendarViewModelTest {
             dao = dao,
             oieRepo = oieRepo,
             application = application,
-            todayProvider = { day }
+            todayProvider = { day },
+            profileStore = UserProfileStore(application)
         )
         testDispatcher.scheduler.runCurrent()
         assertEquals(setOf(42L), viewModel.takenEntryIdsToday.value)

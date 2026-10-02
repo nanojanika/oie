@@ -5,6 +5,7 @@ import android.content.Context
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
+import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISelectedContextRepository
@@ -40,7 +41,7 @@ internal fun calendarViewModel(
     application: Application,
     todayProvider: () -> String = DateUtils::today,
     dayCheckIntervalMillis: Long = 60_000L,
-    profileStore: IUserProfileRepository = UserProfileStore(application),
+    profileStore: IUserProfileRepository,
 ) = CalendarViewModel(
     dao = dao,
     oieRepo = oieRepo,
@@ -56,17 +57,18 @@ internal fun oieViewModel(repository: IOieRepository, dao: DiaryDao, profileStor
 internal fun analysisDataViewModel(
     dao: DiaryDao,
     repo: OieRepository,
-    profileStore: UserProfileStore,
+    profileStore: IUserProfileRepository,
     clock: IClock,
     getMergedOieData: GetMergedOieDataUseCase,
 ) = AnalysisDataViewModel(dao = dao, repo = repo, profileStore = profileStore, clock = clock, getMergedOieData = getMergedOieData)
 
 internal fun syncViewModel(
-    profileStore: UserProfileStore,
+    profileStore: IUserProfileRepository,
+    personCache: IPersonCacheRepository,
     dao: DiaryDao,
     contextRepo: ISelectedContextRepository,
     syncService: SyncService,
-) = SyncViewModel(profileStore = profileStore, dao = dao, contextRepo = contextRepo, syncService = syncService)
+) = SyncViewModel(profileStore = profileStore, personCache = personCache, dao = dao, contextRepo = contextRepo, syncService = syncService)
 
 internal fun syncService(context: Context, scope: CoroutineScope, profileStore: UserProfileStore, dao: DiaryDao) =
     SyncService(context = context, scope = scope, profileStore = profileStore, dao = dao)

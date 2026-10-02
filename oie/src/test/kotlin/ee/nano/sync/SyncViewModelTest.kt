@@ -16,8 +16,8 @@ import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.ISelectedContextRepository
-import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_CHILD
-import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_DEPENDENT
+import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
+import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_DEPENDENT
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -588,7 +588,7 @@ class SyncViewModelTest {
         verify(exactly = 0) { syncService.dispose() }
     }
 
-    private fun createViewModel() = syncViewModel(profileStore = profileStore, dao = dao, contextRepo = contextRepository, syncService = syncService)
+    private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, dao = dao, contextRepo = contextRepository, syncService = syncService)
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> privateFlow(target: Any, name: String): MutableStateFlow<T> =

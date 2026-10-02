@@ -7,6 +7,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.firebase.FirebaseApp
 import ee.nano.data.local.DiaryDatabase
+import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.repository.IPersonCacheRepository
+import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.sync.SyncService
@@ -33,6 +36,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -122,6 +126,14 @@ class KoinGraphTest {
         }
         val resolved = resolvedViewModels.map { it::class }.toSet()
         assertEquals(staleListMessage("EXPECTED_VIEW_MODELS", "viewModelModule", EXPECTED_VIEW_MODELS, resolved), EXPECTED_VIEW_MODELS, resolved)
+    }
+
+    @Test
+    fun `both profile roles are the one user profile store single`() {
+        val store = koin.get<UserProfileStore>()
+
+        assertSame(store, koin.get<IUserProfileRepository>())
+        assertSame(store, koin.get<IPersonCacheRepository>())
     }
 
     @Test

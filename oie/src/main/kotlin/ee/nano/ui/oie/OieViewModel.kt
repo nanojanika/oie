@@ -17,7 +17,6 @@ import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
 import ee.nano.data.local.DiaryDao
-import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.util.AppLog

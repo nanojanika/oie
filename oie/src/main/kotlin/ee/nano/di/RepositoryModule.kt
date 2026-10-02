@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.bind
+import org.koin.dsl.binds
 import org.koin.dsl.module
 
 val repositoryModule = module {
@@ -34,7 +35,7 @@ val repositoryModule = module {
         EffectivenessEvidenceRepositoryImpl(get(), get(), get())
     }
 
-    single { UserProfileStore(androidContext()) } bind IUserProfileRepository::class
+    single { UserProfileStore(androidContext()) } binds arrayOf(IUserProfileRepository::class, IPersonCacheRepository::class)
 
     single<ISelectedContextRepository> { SelectedContextRepositoryImpl(get()) }
 }

@@ -130,6 +130,6 @@
     <ID>TooManyFunctions:SymptomDao.kt$SymptomDao</ID>
     <ID>TooManyFunctions:SyncService.kt$SyncService</ID>
     <ID>TooManyFunctions:SyncViewModel.kt$SyncViewModel : ViewModel</ID>
-    <ID>TooManyFunctions:UserProfileStore.kt$UserProfileStore : IUserProfileRepository</ID>
+    <ID>TooManyFunctions:UserProfileStore.kt$UserProfileStore : IUserProfileRepositoryIPersonCacheRepository</ID>
   </CurrentIssues>
 </SmellBaseline>

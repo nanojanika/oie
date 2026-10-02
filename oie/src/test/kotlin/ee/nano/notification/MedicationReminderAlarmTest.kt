@@ -14,6 +14,8 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.testsupport.startReceiverKoin
+import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -56,6 +58,7 @@ class MedicationReminderAlarmTest {
         TimeZone.setDefault(TimeZone.getTimeZone(DEVICE_ZONE))
         DiaryDatabase.resetInstanceForTests()
         app = ApplicationProvider.getApplicationContext()
+        startReceiverKoin(app)
         alarmManager = app.getSystemService(AlarmManager::class.java)
         notificationManager = app.getSystemService(NotificationManager::class.java)
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
@@ -64,6 +67,7 @@ class MedicationReminderAlarmTest {
 
     @After
     fun tearDown() {
+        stopReceiverKoin()
         DiaryDatabase.resetInstanceForTests()
         TimeZone.setDefault(originalZone)
     }

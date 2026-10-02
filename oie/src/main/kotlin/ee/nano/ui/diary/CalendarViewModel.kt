@@ -24,7 +24,6 @@ import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.TimeSlot
-import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.ui.analysis.SyncedSymptomCatalogue
@@ -55,7 +54,7 @@ class CalendarViewModel(
     private val application: Application,
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = 60_000L,
-    private val profileStore: IUserProfileRepository = UserProfileStore(application)
+    private val profileStore: IUserProfileRepository
 ) : ViewModel() {
 
     private fun currentStationId(): Int = profileStore.getSelectedStation().id

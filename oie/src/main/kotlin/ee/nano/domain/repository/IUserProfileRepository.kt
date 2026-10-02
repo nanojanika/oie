@@ -13,16 +13,14 @@ interface IUserProfileRepository {
     fun setSelectedStation(stationId: Int)
     fun isSetupComplete(): Boolean
     fun setFirebaseUid(uid: String)
+    fun setDefaultTab(tab: String)
+
+    val profileFlow: kotlinx.coroutines.flow.StateFlow<UserProfile>
 
     fun getShowSymptoms(): Boolean
     fun setShowSymptoms(show: Boolean)
     val showSymptomsFlow: kotlinx.coroutines.flow.StateFlow<Boolean>
 
-    fun savePersonType(uid: String, type: String)
-    fun getPersonType(uid: String): String?
-
-    companion object {
-        const val TYPE_CHILD     = "child"
-        const val TYPE_DEPENDENT = "dependent"
-    }
+    fun getMonitoredSymptomIds(): Set<Long>
+    fun setMonitoredSymptomIds(ids: Set<Long>)
 }
