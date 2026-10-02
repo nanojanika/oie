@@ -55,6 +55,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ee.nano.testsupport.FakeMedicationReminderScheduler
 import ee.nano.testsupport.calendarViewModel
 import ee.nano.testsupport.oieViewModel
 import ee.nano.testsupport.analysisDataViewModel
@@ -528,7 +529,7 @@ class StationInvarianceTest {
             val viewModel = calendarViewModel(
                 dao = dao,
                 oieRepo = mockk(relaxed = true),
-                application = mockk(relaxed = true),
+                reminderScheduler = FakeMedicationReminderScheduler(),
                 todayProvider = { "2026-06-15" },
                 profileStore = profileStore
             )

@@ -1,6 +1,5 @@
 package ee.nano.ui.diary
 
-import android.app.Application
 import ee.nano.data.local.DiaryDao
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.data.remote.OieRepository
@@ -33,6 +32,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import ee.nano.testsupport.FakeMedicationReminderScheduler
 import ee.nano.testsupport.calendarViewModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -40,7 +40,6 @@ class DayMarkEdgeCasesTest {
 
     private val dao = mockk<DiaryDao>(relaxed = true)
     private val oieRepo = mockk<OieRepository>(relaxed = true)
-    private val application = mockk<Application>(relaxed = true)
     private val profileStore = mockk<IUserProfileRepository>(relaxed = true)
     private val dispatcher = StandardTestDispatcher()
 
@@ -56,7 +55,7 @@ class DayMarkEdgeCasesTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun createViewModel() = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application, profileStore = profileStore)
+    private fun createViewModel() = calendarViewModel(dao = dao, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = profileStore)
         .also { dispatcher.scheduler.runCurrent() }
 
     @Test

@@ -9,7 +9,6 @@ import ee.nano.ui.analysis.EffectivenessTimelineViewModel
 import ee.nano.ui.diary.CalendarViewModel
 import ee.nano.ui.forecast.OieForecastViewModel
 import ee.nano.ui.oie.OieViewModel
-import org.koin.android.ext.koin.androidApplication
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 
@@ -18,7 +17,7 @@ val viewModelModule = module {
     
     viewModel { OieForecastViewModel(get(), get()) }
     
-    viewModel { CalendarViewModel(get(), get(), androidApplication(), profileStore = get()) }
+    viewModel { CalendarViewModel(get(), get(), get(), profileStore = get()) }
     
     viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get()) }
     
