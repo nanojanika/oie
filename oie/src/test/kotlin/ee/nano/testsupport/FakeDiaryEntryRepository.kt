@@ -35,16 +35,57 @@ internal class FakeDiaryEntryRepository(
         return id
     }
 
-    fun insertDiarySymptom(ds: DiarySymptom) {
+    override suspend fun updateEntry(entry: DiaryEntry) {
+        if (entry.id !in entryRows) return
+        if (entry.targetUid == null && entryRows.values.any { it.isSelfOn(entry.date) && it.id != entry.id }) {
+            throw SQLiteConstraintException(DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE)
+        }
+        if (entry.targetUid != null && entryRows.values.any { it.id != entry.id && it.targetUid == entry.targetUid && it.date == entry.date }) {
+            throw SQLiteConstraintException("UNIQUE constraint failed: diary_entries.date, diary_entries.target_uid")
+        }
+        entryRows[entry.id] = entry
+    }
+
+    override suspend fun deleteEntry(entry: DiaryEntry) {
+        if (entryRows.remove(entry.id) == null) return
+        deleteDiarySymptomsByEntry(entry.id)
+        deleteAllergensByEntry(entry.id)
+    }
+
+    override suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry> =
+        entryRows.values.filter { it.targetUid == targetUid && it.date == date }.sortedByDescending { it.createdAt }
+
+    override suspend fun getDatesWithEntries(yearMonth: String, targetUid: String?): List<String> =
+        entryRows.values.filter { it.targetUid == targetUid && it.date.startsWith(yearMonth) }.map { it.date }.distinct()
+
+    override suspend fun insertDiarySymptom(ds: DiarySymptom) {
         symptomRows[ds.diaryEntryId to ds.symptomId] = ds
     }
 
-    fun insertAllergen(allergen: AllergenEntry): Long {
+    override suspend fun getDiarySymptomsForEntry(entryId: Long): List<DiarySymptom> =
+        symptomRows.values.filter { it.diaryEntryId == entryId }
+
+    override suspend fun deleteDiarySymptom(entryId: Long, symptomId: Long) {
+        symptomRows.remove(entryId to symptomId)
+    }
+
+    override suspend fun deleteDiarySymptomsByEntry(entryId: Long) {
+        symptomRows.keys.removeAll { it.first == entryId }
+    }
+
+    override suspend fun insertAllergen(allergen: AllergenEntry): Long {
         val id = if (allergen.id == 0L) lastAllergenId + 1 else allergen.id
         if (id in allergenRows) throw SQLiteConstraintException("UNIQUE constraint failed: allergen_entries.id")
         allergenRows[id] = allergen.copy(id = id)
         lastAllergenId = maxOf(lastAllergenId, id)
         return id
+    }
+
+    override suspend fun getAllergensForEntryOnce(entryId: Long): List<AllergenEntry> =
+        allergenRows.values.filter { it.diaryEntryId == entryId }
+
+    override suspend fun deleteAllergensByEntry(entryId: Long) {
+        allergenRows.values.removeAll { it.diaryEntryId == entryId }
     }
 
     override suspend fun getEntryById(id: Long): DiaryEntry? = entryRows[id]

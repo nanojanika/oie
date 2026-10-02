@@ -53,6 +53,7 @@ internal fun effectivenessTimelineViewModel(
 
 internal fun calendarViewModel(
     dao: DiaryDao,
+    diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
     oieRepo: IOieRepository,
@@ -63,6 +64,7 @@ internal fun calendarViewModel(
     profileStore: IUserProfileRepository,
 ) = CalendarViewModel(
     dao = dao,
+    diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
     dayMarks = dayMarks,
     oieRepo = oieRepo,
@@ -91,6 +93,7 @@ internal fun oieViewModel(
 
 internal fun analysisDataViewModel(
     dao: DiaryDao,
+    diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
@@ -99,6 +102,7 @@ internal fun analysisDataViewModel(
     getMergedOieData: GetMergedOieDataUseCase,
 ) = AnalysisDataViewModel(
     dao = dao,
+    diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
     dayMarks = dayMarks,
     pendingCleanups = pendingCleanups,
@@ -111,6 +115,7 @@ internal fun syncViewModel(
     profileStore: IUserProfileRepository,
     personCache: IPersonCacheRepository,
     dao: DiaryDao,
+    diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
@@ -120,6 +125,7 @@ internal fun syncViewModel(
     profileStore = profileStore,
     personCache = personCache,
     dao = dao,
+    diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
     dayMarks = dayMarks,
     pendingCleanups = pendingCleanups,

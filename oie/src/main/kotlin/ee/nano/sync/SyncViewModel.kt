@@ -5,6 +5,7 @@ import ee.nano.domain.model.*
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
@@ -36,6 +37,7 @@ class SyncViewModel(
     private val profileStore: IUserProfileRepository,
     private val personCache:  IPersonCacheRepository,
     private val dao:          DiaryDao,
+    private val diaryEntries: IDiaryEntryRepository,
     private val symptomCatalog: ISymptomCatalogRepository,
     private val dayMarks: IDayMarkRepository,
     private val pendingCleanups: IPendingCleanupRepository,
@@ -453,18 +455,18 @@ class SyncViewModel(
                                     
                                     val specificIds = symptomIds.filter { it > 0 }
                                     val deDates = if (specificIds.isNotEmpty()) {
-                                        dao.getDatesWithSymptomsInRange(specificIds, start, end, null).toSet()
+                                        diaryEntries.getDatesWithSymptomsInRange(specificIds, start, end, null).toSet()
                                     } else emptySet()
                                     
                                     smDates + deDates
                                 }
                             }
 
-                            val entriesById = dao.getEntriesInRange(start, end, null).associateBy { it.id }
+                            val entriesById = diaryEntries.getEntriesInRange(start, end, null).associateBy { it.id }
                             val symptomsById = symptomCatalog.getAllSymptomsOnce().associateBy { it.id }
 
                             val symptomIconsByDate = if (symptomIds.isEmpty() || symptomIds.any { it > 0 }) {
-                                dao.getDiarySymptomsInRange(start, end, null)
+                                diaryEntries.getDiarySymptomsInRange(start, end, null)
                                     .filter { symptomIds.isEmpty() || it.symptomId in symptomIds }
                                     .mapNotNull { symptom ->
                                         val date = entriesById[symptom.diaryEntryId]?.date ?: return@mapNotNull null
@@ -482,7 +484,7 @@ class SyncViewModel(
                             } else emptyMap()
                             mergedIcons = mergeIconMaps(symptomIconsByDate, quickMarkIconsByDate)
 
-                            val diarySymptoms = dao.getDiarySymptomsInRange(start, end, null)
+                            val diarySymptoms = diaryEntries.getDiarySymptomsInRange(start, end, null)
                             val specificIds = symptomIds.filter { it > 0 }
                             val filteredDiarySymptoms = when {
                                 symptomIds.isEmpty() -> diarySymptoms
@@ -1104,11 +1106,11 @@ class SyncViewModel(
     private suspend fun runRemoteCleanup(cleanup: PendingRemoteCleanup, uid: String): Boolean {
         when (cleanup.kind) {
             PendingRemoteCleanup.KIND_DIARY_ENTRY -> {
-                dao.getEntryById(cleanup.survivorId)?.let { survivor ->
-                    val symptoms = dao.getDiarySymptomsForEntry(survivor.id)
+                diaryEntries.getEntryById(cleanup.survivorId)?.let { survivor ->
+                    val symptoms = diaryEntries.getDiarySymptomsForEntry(survivor.id)
                     val symptomIds = symptoms.map { it.symptomId }.toSet()
                     syncService.uploadDiaryEntryFullAwait(
-                        uid, survivor, symptoms, dao.getAllergensForEntryOnce(survivor.id),
+                        uid, survivor, symptoms, diaryEntries.getAllergensForEntryOnce(survivor.id),
                         symptomCatalog.getAllSymptomsOnce().filter { it.id in symptomIds }
                     )
                 }

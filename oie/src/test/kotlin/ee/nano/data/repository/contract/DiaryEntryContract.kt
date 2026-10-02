@@ -20,10 +20,14 @@ import org.junit.Test
 
 abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() {
 
-    protected abstract suspend fun seedDiarySymptom(symptom: DiarySymptom)
-    protected abstract suspend fun seedAllergen(allergen: AllergenEntry)
+    protected abstract suspend fun seedSymptomRecord(symptomId: Long)
     protected abstract suspend fun seedSymptomMark(mark: SymptomMark)
     protected abstract suspend fun seedQuickMark(mark: QuickMark)
+
+    private suspend fun seedDiarySymptom(symptom: DiarySymptom) {
+        seedSymptomRecord(symptom.symptomId)
+        repository.insertDiarySymptom(symptom)
+    }
 
     private fun entry(date: String, targetUid: String? = null, notes: String = "", id: Long = 0) =
         DiaryEntry(id = id, date = date, notes = notes, createdAt = 1_000L, targetUid = targetUid)
@@ -39,6 +43,10 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
     @Test
     fun `absent rows read empty, null or false`() = runBlocking {
         assertNull(repository.getEntryById(7))
+        assertEquals(emptyList<DiaryEntry>(), repository.getEntriesForDate(DAY, null))
+        assertEquals(emptyList<String>(), repository.getDatesWithEntries(MONTH, null))
+        assertEquals(emptyList<DiarySymptom>(), repository.getDiarySymptomsForEntry(7))
+        assertEquals(emptyList<AllergenEntry>(), repository.getAllergensForEntryOnce(7))
         assertEquals(emptyList<DiaryEntry>(), repository.getEntriesInRange(MONTH_START, MONTH_END, null))
         assertEquals(emptyList<DiarySymptom>(), repository.getDiarySymptomsInRange(MONTH_START, MONTH_END, null))
         assertEquals(emptyList<AllergenEntry>(), repository.getAllergensInRange(MONTH_START, MONTH_END, null))
@@ -83,10 +91,10 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
         seedDiarySymptom(DiarySymptom(first, 1, severity = 3))
         seedDiarySymptom(DiarySymptom(last, 2, severity = null))
         seedDiarySymptom(DiarySymptom(child, 1, severity = 5))
-        seedAllergen(allergen(before, "maapähkel"))
-        seedAllergen(allergen(first, "piim"))
-        seedAllergen(allergen(last, "muna"))
-        seedAllergen(allergen(child, "kass"))
+        repository.insertAllergen(allergen(before, "maapähkel"))
+        repository.insertAllergen(allergen(first, "piim"))
+        repository.insertAllergen(allergen(last, "muna"))
+        repository.insertAllergen(allergen(child, "kass"))
 
         assertEquals(
             setOf(DiarySymptom(first, 1, severity = 3), DiarySymptom(last, 2, severity = null)),
@@ -174,8 +182,121 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
         assertEquals(listOf(DAY), repository.getEntriesInRange(MONTH_START, MONTH_END, null).map { it.date })
     }
 
+    @Test
+    fun `the day's entry and the month's dates read for the asked person only`() = runBlocking {
+        val self = repository.insertEntry(entry(DAY, notes = "mina"))
+        repository.insertEntry(entry(MONTH_END))
+        repository.insertEntry(entry("2026-05-15"))
+        repository.insertEntry(entry(DAY, targetUid = "child"))
+        repository.insertEntry(entry("2026-06-20", targetUid = "child"))
+
+        assertEquals(listOf(entry(DAY, notes = "mina", id = self)), repository.getEntriesForDate(DAY, null))
+        assertEquals(listOf(DAY), repository.getEntriesForDate(DAY, "child").map { it.date })
+        assertEquals(emptyList<DiaryEntry>(), repository.getEntriesForDate(DAY, "other"))
+        assertEquals(listOf(DAY, MONTH_END), repository.getDatesWithEntries(MONTH, null).sorted())
+        assertEquals(listOf(DAY, "2026-06-20"), repository.getDatesWithEntries(MONTH, "child").sorted())
+        assertEquals(emptyList<String>(), repository.getDatesWithEntries("2026-07", null))
+    }
+
+    @Test
+    fun `an update rewrites the stored row whole, and an absent id changes nothing`() = runBlocking {
+        val id = repository.insertEntry(entry(DAY, notes = "enne"))
+        val rewritten = entry(DAY, notes = "pärast", id = id).copy(timeSlot = TimeSlot.HOURLY, hour = 9, overallSeverity = 2, stationId = 4)
+
+        repository.updateEntry(rewritten)
+        repository.updateEntry(entry(MONTH_END, notes = "puudub", id = 99))
+
+        assertEquals(rewritten, repository.getEntryById(id))
+        assertNull(repository.getEntryById(99))
+        assertEquals(listOf(rewritten), repository.getEntriesInRange(MONTH_START, MONTH_END, null))
+    }
+
+    @Test
+    fun `moving an entry onto a date its person already holds aborts and leaves both rows`() = runBlocking<Unit> {
+        val held = repository.insertEntry(entry(DAY, notes = "held"))
+        val moved = repository.insertEntry(entry(MONTH_END, notes = "moved"))
+        val childHeld = repository.insertEntry(entry(DAY, targetUid = "child", notes = "held"))
+        val childMoved = repository.insertEntry(entry(MONTH_END, targetUid = "child", notes = "moved"))
+
+        assertAborts(DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE) { repository.updateEntry(entry(DAY, notes = "moved", id = moved)) }
+        assertAborts("UNIQUE constraint failed: diary_entries.date, diary_entries.target_uid") {
+            repository.updateEntry(entry(DAY, targetUid = "child", notes = "moved", id = childMoved))
+        }
+
+        assertEquals(listOf(held, moved), repository.getEntriesInRange(MONTH_START, MONTH_END, null).map { it.id })
+        assertEquals(listOf(childHeld, childMoved), repository.getEntriesInRange(MONTH_START, MONTH_END, "child").map { it.id })
+        assertEquals(entry(MONTH_END, notes = "moved", id = moved), repository.getEntryById(moved))
+        repository.updateEntry(entry("2026-06-20", notes = "moved", id = moved))
+        assertEquals("2026-06-20", repository.getEntryById(moved)?.date)
+    }
+
+    @Test
+    fun `deleting an entry takes its symptoms and allergens with it and leaves the others`() = runBlocking {
+        val gone = repository.insertEntry(entry(DAY))
+        val kept = repository.insertEntry(entry(MONTH_END))
+        seedDiarySymptom(DiarySymptom(gone, 1, severity = 2))
+        seedDiarySymptom(DiarySymptom(kept, 1, severity = 4))
+        repository.insertAllergen(allergen(gone, "piim"))
+        val keptAllergen = repository.insertAllergen(allergen(kept, "muna"))
+
+        repository.deleteEntry(entry(DAY, id = gone))
+        repository.deleteEntry(entry(DAY, id = 99))
+
+        assertNull(repository.getEntryById(gone))
+        assertEquals(emptyList<DiarySymptom>(), repository.getDiarySymptomsForEntry(gone))
+        assertEquals(emptyList<AllergenEntry>(), repository.getAllergensForEntryOnce(gone))
+        assertEquals(listOf(DiarySymptom(kept, 1, severity = 4)), repository.getDiarySymptomsInRange(MONTH_START, MONTH_END, null))
+        assertEquals(listOf(allergen(kept, "muna").copy(id = keptAllergen)), repository.getAllergensInRange(MONTH_START, MONTH_END, null))
+    }
+
+    @Test
+    fun `an entry's symptoms and allergens read and delete for that entry only`() = runBlocking {
+        val id = repository.insertEntry(entry(DAY))
+        val other = repository.insertEntry(entry(MONTH_END))
+        seedDiarySymptom(DiarySymptom(id, 1, severity = 2))
+        seedDiarySymptom(DiarySymptom(id, 2, severity = null))
+        seedDiarySymptom(DiarySymptom(id, 3, severity = 5))
+        seedDiarySymptom(DiarySymptom(other, 1, severity = 1))
+        repository.insertAllergen(allergen(id, "piim"))
+        repository.insertAllergen(allergen(id, "muna"))
+        repository.insertAllergen(allergen(other, "kass"))
+
+        assertEquals(
+            setOf(DiarySymptom(id, 1, severity = 2), DiarySymptom(id, 2, severity = null), DiarySymptom(id, 3, severity = 5)),
+            repository.getDiarySymptomsForEntry(id).toSet(),
+        )
+        assertEquals(setOf("piim", "muna"), repository.getAllergensForEntryOnce(id).map { it.name }.toSet())
+
+        repository.deleteDiarySymptom(id, 2)
+        repository.deleteDiarySymptom(id, 9)
+        assertEquals(setOf(1L, 3L), repository.getDiarySymptomsForEntry(id).map { it.symptomId }.toSet())
+
+        repository.deleteDiarySymptomsByEntry(id)
+        repository.deleteAllergensByEntry(id)
+        assertEquals(emptyList<DiarySymptom>(), repository.getDiarySymptomsForEntry(id))
+        assertEquals(emptyList<AllergenEntry>(), repository.getAllergensForEntryOnce(id))
+        assertEquals(listOf(DiarySymptom(other, 1, severity = 1)), repository.getDiarySymptomsForEntry(other))
+        assertEquals(listOf("kass"), repository.getAllergensForEntryOnce(other).map { it.name })
+        assertEquals(entry(DAY, id = id), repository.getEntryById(id))
+    }
+
+    @Test
+    fun `an allergen is read back whole under the id it returns, and a stored id aborts`() = runBlocking<Unit> {
+        val id = repository.insertEntry(entry(DAY))
+        val whole = allergen(id, "piim").copy(severity = 5)
+        val first = repository.insertAllergen(whole)
+        val second = repository.insertAllergen(allergen(id, "muna"))
+
+        assertEquals(1L, first)
+        assertEquals(2L, second)
+        assertEquals(setOf(whole.copy(id = first), allergen(id, "muna").copy(id = second)), repository.getAllergensForEntryOnce(id).toSet())
+        assertThrows(SQLiteConstraintException::class.java) { runBlocking { repository.insertAllergen(allergen(id, "kass").copy(id = first)) } }
+        assertEquals(setOf("piim", "muna"), repository.getAllergensForEntryOnce(id).map { it.name }.toSet())
+    }
+
     private companion object {
         const val DAY = "2026-06-15"
+        const val MONTH = "2026-06"
         const val MONTH_START = "2026-06-01"
         const val MONTH_END = "2026-06-30"
     }

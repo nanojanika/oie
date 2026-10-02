@@ -8,11 +8,33 @@ interface IDiaryEntryRepository {
 
     suspend fun insertEntry(entry: DiaryEntry): Long
 
+    suspend fun updateEntry(entry: DiaryEntry)
+
+    suspend fun deleteEntry(entry: DiaryEntry)
+
+    suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry>
+
     suspend fun getEntryById(id: Long): DiaryEntry?
+
+    suspend fun getDatesWithEntries(yearMonth: String, targetUid: String?): List<String>
 
     suspend fun getEntriesInRange(startDate: String, endDate: String, targetUid: String?): List<DiaryEntry>
 
     suspend fun hasAnyDiaryData(targetUid: String?): Boolean
+
+    suspend fun insertDiarySymptom(ds: DiarySymptom)
+
+    suspend fun getDiarySymptomsForEntry(entryId: Long): List<DiarySymptom>
+
+    suspend fun deleteDiarySymptom(entryId: Long, symptomId: Long)
+
+    suspend fun deleteDiarySymptomsByEntry(entryId: Long)
+
+    suspend fun insertAllergen(allergen: AllergenEntry): Long
+
+    suspend fun getAllergensForEntryOnce(entryId: Long): List<AllergenEntry>
+
+    suspend fun deleteAllergensByEntry(entryId: Long)
 
     suspend fun getDiarySymptomsInRange(start: String, end: String, targetUid: String?): List<DiarySymptom>
 
