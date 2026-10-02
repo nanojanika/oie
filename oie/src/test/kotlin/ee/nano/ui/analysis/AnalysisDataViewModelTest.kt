@@ -28,6 +28,7 @@ import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
+import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.sync.SyncViewModel
 import ee.nano.testsupport.SeasonFixture
@@ -40,6 +41,7 @@ import io.mockk.coVerify
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -801,6 +803,19 @@ class AnalysisDataViewModelTest {
         vm.exportCsv(CsvExportAction.SAVE, AppLanguage.EN, setOf("self"), syncViewModel())
         advanceUntilIdle()
         assertTrue(withTimeout(5_000) { vm.csvExportEvent.first() } is CsvExportEvent.Save)
+    }
+
+    @Test
+    fun `the export renders through the injected use case in the requested language`() = runTest {
+        val exportCsvUseCase = mockk<ExportCsvUseCase>()
+        every { exportCsvUseCase.invoke(any(), any()) } returns "stub\n"
+        val vm = analysisDataViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = fixedClock, getMergedOieData = realUseCase(), exportCsvUseCase = exportCsvUseCase)
+        advanceUntilIdle()
+
+        val payload = export(vm, setOf("self"), syncViewModel()).payload
+
+        assertEquals("stub\n", payload.csv)
+        verify(exactly = 1) { exportCsvUseCase.invoke(any(), AppLanguage.EN) }
     }
 
     @Test
