@@ -15,6 +15,7 @@ import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
+import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
@@ -54,6 +55,7 @@ class SyncViewModelTest {
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
     private val dao = mockk<DiaryDao>()
     private val symptomCatalog = mockk<ISymptomCatalogRepository>()
+    private val dayMarks = mockk<IDayMarkRepository>()
     private val pendingCleanups = mockk<IPendingCleanupRepository>()
     private val contextRepository = mockk<ISelectedContextRepository>(relaxed = true)
     private val syncService = mockk<SyncService>(relaxed = true)
@@ -528,16 +530,16 @@ class SyncViewModelTest {
     fun `the one-time reconcile folds same-date remote self marks into the local one`() {
         stubCleanupQueue(listOf(PendingRemoteCleanup(id = 3, kind = PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS, loserId = 0, survivorId = 0)))
         val local = SymptomMark(id = 1, date = TEST_DATE, notes = "hommik")
-        coEvery { dao.getAllSelfSymptomMarks() } returns listOf(local)
-        coEvery { dao.getSymptomMarkById(1) } returns local
-        coEvery { dao.updateSymptomMark(any()) } returns Unit
+        coEvery { dayMarks.getAllSelfSymptomMarks() } returns listOf(local)
+        coEvery { dayMarks.getSymptomMarkById(1) } returns local
+        coEvery { dayMarks.updateSymptomMark(any()) } returns Unit
         coEvery { syncService.fetchSymptomMarks("parent") } returns listOf(local, SymptomMark(id = 9, date = TEST_DATE, notes = "õhtu"))
 
         createViewModel()
         dispatcher.scheduler.runCurrent()
 
         val merged = local.copy(notes = "hommik\nõhtu")
-        coVerify(exactly = 1) { dao.updateSymptomMark(merged) }
+        coVerify(exactly = 1) { dayMarks.updateSymptomMark(merged) }
         coVerify(exactly = 1) { syncService.uploadSymptomMarkAwait("parent", merged) }
         coVerify(exactly = 1) { syncService.deleteSymptomMarkRemoteAwait("parent", 9) }
         coVerify(exactly = 1) { pendingCleanups.deletePendingRemoteCleanup(3) }
@@ -558,21 +560,21 @@ class SyncViewModelTest {
     @Test
     fun `the reconcile leaves a mark the user removed meanwhile alone`() {
         stubCleanupQueue(listOf(PendingRemoteCleanup(id = 3, kind = PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS, loserId = 0, survivorId = 0)))
-        coEvery { dao.getAllSelfSymptomMarks() } returns listOf(SymptomMark(id = 1, date = TEST_DATE))
-        coEvery { dao.getSymptomMarkById(1) } returns null
+        coEvery { dayMarks.getAllSelfSymptomMarks() } returns listOf(SymptomMark(id = 1, date = TEST_DATE))
+        coEvery { dayMarks.getSymptomMarkById(1) } returns null
         coEvery { syncService.fetchSymptomMarks("parent") } returns listOf(SymptomMark(id = 9, date = TEST_DATE, notes = "õhtu"))
 
         createViewModel()
         dispatcher.scheduler.advanceUntilIdle()
 
-        coVerify(exactly = 0) { dao.updateSymptomMark(any()) }
+        coVerify(exactly = 0) { dayMarks.updateSymptomMark(any()) }
         coVerify(exactly = 0) { syncService.uploadSymptomMarkAwait(any(), any()) }
     }
 
     @Test
     fun `a failed reconcile read keeps the job for the next sync`() {
         stubCleanupQueue(listOf(PendingRemoteCleanup(id = 3, kind = PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS, loserId = 0, survivorId = 0)))
-        coEvery { dao.getAllSelfSymptomMarks() } returns emptyList()
+        coEvery { dayMarks.getAllSelfSymptomMarks() } returns emptyList()
         coEvery { syncService.fetchSymptomMarks(any()) } throws IllegalStateException("offline")
 
         createViewModel()
@@ -592,7 +594,7 @@ class SyncViewModelTest {
         verify(exactly = 0) { syncService.dispose() }
     }
 
-    private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, dao = dao, symptomCatalog = symptomCatalog, pendingCleanups = pendingCleanups, contextRepo = contextRepository, syncService = syncService)
+    private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, contextRepo = contextRepository, syncService = syncService)
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> privateFlow(target: Any, name: String): MutableStateFlow<T> =

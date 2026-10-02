@@ -24,6 +24,7 @@ import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.UserProfile
+import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
@@ -101,6 +102,7 @@ class AnalysisDataViewModelTest {
     private val records = Records()
     private val dao = mockk<DiaryDao>()
     private val symptomCatalog = mockk<ISymptomCatalogRepository>()
+    private val dayMarks = mockk<IDayMarkRepository>()
     private val pendingCleanups = FakePendingCleanupRepository()
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
     private val fixture = SeasonFixture.create()
@@ -118,15 +120,15 @@ class AnalysisDataViewModelTest {
         every { profileStore.getMonitoredSymptomIds() } returns emptySet()
 
         coEvery { symptomCatalog.getAllSymptomsOnce() } answers { records.symptomRecords.toList() }
-        coEvery { dao.getMarkedDatesInRange(any(), any(), any()) } answers {
+        coEvery { dayMarks.getMarkedDatesInRange(any(), any(), any()) } answers {
             val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
             records.symptomMarks.filter { it.targetUid == uid && it.date in start..end }.map { it.date }
         }
-        coEvery { dao.getSymptomMarksInRange(any(), any(), any()) } answers {
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), any()) } answers {
             val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
             records.symptomMarks.filter { it.targetUid == uid && it.date in start..end }
         }
-        coEvery { dao.getQuickMarksInRange(any(), any(), any()) } answers {
+        coEvery { dayMarks.getQuickMarksInRange(any(), any(), any()) } answers {
             val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
             records.quickMarks.filter { it.targetUid == uid && it.date in start..end }
         }
@@ -172,7 +174,7 @@ class AnalysisDataViewModelTest {
     private fun realUseCase() = GetMergedOieDataUseCase(oieRepo, NoForecastRepository, fixedClock)
 
     private fun viewModel(useCase: GetMergedOieDataUseCase = realUseCase()) =
-        analysisDataViewModel(dao = dao, symptomCatalog = symptomCatalog, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = fixedClock, getMergedOieData = useCase)
+        analysisDataViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = fixedClock, getMergedOieData = useCase)
 
     private fun TestScope.loaded(
         useCase: GetMergedOieDataUseCase = realUseCase(),
@@ -374,7 +376,7 @@ class AnalysisDataViewModelTest {
             records = listOf(MedicationRecord(id = 61, name = "Lapseravim", createdAt = 0))
         )
         advanceUntilIdle()
-        clearMocks(dao, answers = false)
+        clearMocks(dao, dayMarks, answers = false)
         vm.fetchData()
         advanceUntilIdle()
 
@@ -384,7 +386,7 @@ class AnalysisDataViewModelTest {
         assertEquals(mapOf(D3 to listOf(1L)), state.symptomIdsByDate)
         assertEquals(listOf(AllergenEvent("Lepp", 4)), state.healthEventsByDate.getValue(D3).allergens)
         assertEquals(listOf("Lapseravim"), state.medicationPeriods.map { it.medicationName })
-        confirmVerified(dao)
+        confirmVerified(dao, dayMarks)
     }
 
     @Test
@@ -396,7 +398,7 @@ class AnalysisDataViewModelTest {
         vm.setShowOwnData(false)
         vm.setActiveTargetUid(DEP)
         advanceUntilIdle()
-        clearMocks(dao, answers = false)
+        clearMocks(dao, dayMarks, answers = false)
         vm.fetchData()
         advanceUntilIdle()
 
@@ -404,13 +406,13 @@ class AnalysisDataViewModelTest {
         assertEquals(setOf(D3), state.symptomMarkedDates)
         assertEquals(mapOf(D4 to 3), state.symptomSeverityByDate)
         assertEquals(listOf("Sõltlaseravim"), state.medicationPeriods.map { it.medicationName })
-        coVerify(exactly = 1) { dao.getMarkedDatesInRange(START, END, DEP) }
+        coVerify(exactly = 1) { dayMarks.getMarkedDatesInRange(START, END, DEP) }
         coVerify(exactly = 1) { dao.getEntriesInRange(START, END, DEP) }
         coVerify(exactly = 1) { dao.getAllergensInRange(START, END, DEP) }
         coVerify(exactly = 1) { dao.getDiarySymptomsInRange(START, END, DEP) }
         coVerify(exactly = 1) { dao.getMedicationEntriesInRange(START, END, DEP) }
         coVerify(exactly = 1) { dao.getAllMedicationsOnce(DEP) }
-        confirmVerified(dao)
+        confirmVerified(dao, dayMarks)
     }
 
     @Test
@@ -465,7 +467,7 @@ class AnalysisDataViewModelTest {
         advanceUntilIdle()
         assertEquals(localOnly, vm.uiState.value.recordFields())
 
-        clearMocks(dao, answers = false)
+        clearMocks(dao, dayMarks, answers = false)
         vm.clearOwnRemoteData()
         advanceUntilIdle()
         coVerify(exactly = 0) { dao.getEntriesInRange(any(), any(), any()) }
@@ -512,7 +514,7 @@ class AnalysisDataViewModelTest {
         val vm = loaded()
         vm.setOwnRemoteData(listOf(SymptomMark(id = 10, date = D5)), emptyList(), emptyList())
         advanceUntilIdle()
-        clearMocks(dao, answers = false)
+        clearMocks(dao, dayMarks, answers = false)
 
         vm.updateMonitoredSymptomIds(setOf(1L))
         advanceUntilIdle()
@@ -521,7 +523,7 @@ class AnalysisDataViewModelTest {
         assertEquals(mapOf(D3 to HealthEvent(D3, symptomSeverity = 4, symptomIds = listOf(1L))), gated.healthEventsByDate)
         assertEquals(mapOf(D3 to 4), gated.symptomSeverityByDate)
         assertEquals(mapOf(D3 to listOf(1L)), gated.symptomIdsByDate)
-        coVerify(exactly = 0) { dao.getMarkedDatesInRange(any(), any(), any()) }
+        coVerify(exactly = 0) { dayMarks.getMarkedDatesInRange(any(), any(), any()) }
         coVerify(exactly = 0) { dao.getAllergensInRange(any(), any(), any()) }
 
         vm.updateMonitoredSymptomIds(setOf(1L, -1L))
@@ -783,7 +785,7 @@ class AnalysisDataViewModelTest {
     @Test
     fun `an export nobody collected for longer than the event lifetime is dropped, a newer one still arrives`() = runTest {
         val clock = TestClock("2026-08-14T00:00:00Z")
-        val vm = analysisDataViewModel(dao = dao, symptomCatalog = symptomCatalog, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = clock, getMergedOieData = realUseCase())
+        val vm = analysisDataViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = clock, getMergedOieData = realUseCase())
         advanceUntilIdle()
         vm.exportCsv(CsvExportAction.SHARE, AppLanguage.EN, setOf("self"), syncViewModel())
         advanceUntilIdle()

@@ -13,6 +13,7 @@ import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import io.mockk.coEvery
@@ -42,6 +43,7 @@ class DayMarkEdgeCasesTest {
 
     private val dao = mockk<DiaryDao>(relaxed = true)
     private val symptomCatalog = mockk<ISymptomCatalogRepository>(relaxed = true)
+    private val dayMarks = mockk<IDayMarkRepository>(relaxed = true)
     private val oieRepo = mockk<IOieRepository>(relaxed = true)
     private val pendingCleanups = mockk<IPendingCleanupRepository>(relaxed = true)
     private val profileStore = mockk<IUserProfileRepository>(relaxed = true)
@@ -59,15 +61,15 @@ class DayMarkEdgeCasesTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun createViewModel() = calendarViewModel(dao = dao, symptomCatalog = symptomCatalog, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), pendingCleanups = pendingCleanups, profileStore = profileStore)
+    private fun createViewModel() = calendarViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), pendingCleanups = pendingCleanups, profileStore = profileStore)
         .also { dispatcher.scheduler.runCurrent() }
 
     @Test
     fun `a second tap racing the first un-marks the day instead of being dropped`() {
         var stored: SymptomMark? = null
-        coEvery { dao.getSymptomMarkForDate(DATE, null) } coAnswers { yield(); stored }
-        coEvery { dao.insertSymptomMark(any()) } coAnswers { firstArg<SymptomMark>().also { stored = it }.id }
-        coEvery { dao.deleteSymptomMark(any()) } coAnswers { stored = null }
+        coEvery { dayMarks.getSymptomMarkForDate(DATE, null) } coAnswers { yield(); stored }
+        coEvery { dayMarks.insertSymptomMark(any()) } coAnswers { firstArg<SymptomMark>().also { stored = it }.id }
+        coEvery { dayMarks.deleteSymptomMark(any()) } coAnswers { stored = null }
         val events = mutableListOf<String>()
         val viewModel = createViewModel()
         viewModel.onSymptomMarkToggled = { inserted, deleted -> events += if (inserted != null) "insert" else "delete $deleted" }
@@ -109,7 +111,7 @@ class DayMarkEdgeCasesTest {
         val plain = SymptomMark(id = 3, date = DATE, notes = "plain", stationId = OieStation.TARTU.id)
         val shadowed = SymptomMark(id = 4, date = OTHER_DATE, notes = "shadowed")
         val entry = DiaryEntry(id = 9, date = OTHER_DATE, notes = "entry")
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(plain, shadowed)
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(plain, shadowed)
         coEvery { dao.getEntriesWithSymptomsInRange(listOf(7L), any(), any(), null) } returns listOf(entry)
         val viewModel = createViewModel()
 
@@ -125,9 +127,9 @@ class DayMarkEdgeCasesTest {
     @Test
     fun `saving a plain mark's card under monitoring corrects that mark and deletes nothing`() {
         val plain = SymptomMark(id = 3, date = DATE, notes = "vana", stationId = OieStation.TALLINN.id)
-        coEvery { dao.getSymptomMarkForDate(DATE, null) } returns plain
+        coEvery { dayMarks.getSymptomMarkForDate(DATE, null) } returns plain
         val updated = slot<SymptomMark>()
-        coEvery { dao.updateSymptomMark(capture(updated)) } returns Unit
+        coEvery { dayMarks.updateSymptomMark(capture(updated)) } returns Unit
         val viewModel = createViewModel()
         viewModel.setMonitoredSymptomIds(setOf(-1L, 7L))
         dispatcher.scheduler.runCurrent()
@@ -139,7 +141,7 @@ class DayMarkEdgeCasesTest {
         assertEquals(true, applied)
         assertEquals(OieStation.PARNU.id, updated.captured.stationId)
         assertEquals("uus", updated.captured.notes)
-        coVerify(exactly = 0) { dao.deleteSymptomMark(any()) }
+        coVerify(exactly = 0) { dayMarks.deleteSymptomMark(any()) }
         coVerify(exactly = 0) { dao.updateEntry(any()) }
     }
 
@@ -159,23 +161,23 @@ class DayMarkEdgeCasesTest {
     @Test
     fun `the new-mark save on a day marked meanwhile keeps the mark and adds the note`() {
         val existing = SymptomMark(id = 3, date = DATE, notes = "hommik")
-        coEvery { dao.getSymptomMarkForDate(DATE, null) } returns existing
+        coEvery { dayMarks.getSymptomMarkForDate(DATE, null) } returns existing
         val updated = slot<SymptomMark>()
-        coEvery { dao.updateSymptomMark(capture(updated)) } returns Unit
+        coEvery { dayMarks.updateSymptomMark(capture(updated)) } returns Unit
         val viewModel = createViewModel()
 
         viewModel.markDay(DATE, "õhtu")
         dispatcher.scheduler.runCurrent()
 
         assertEquals("hommik\nõhtu", updated.captured.notes)
-        coVerify(exactly = 0) { dao.deleteSymptomMark(any()) }
-        coVerify(exactly = 0) { dao.insertSymptomMark(any()) }
+        coVerify(exactly = 0) { dayMarks.deleteSymptomMark(any()) }
+        coVerify(exactly = 0) { dayMarks.insertSymptomMark(any()) }
     }
 
     @Test
     fun `deleting a plain mark's card removes that mark even with a symptom monitored`() {
         val plain = SymptomMark(id = 3, date = DATE)
-        coEvery { dao.getSymptomMarkForDate(DATE, null) } returns plain
+        coEvery { dayMarks.getSymptomMarkForDate(DATE, null) } returns plain
         val viewModel = createViewModel()
         viewModel.setMonitoredSymptomIds(setOf(-1L, 7L))
         dispatcher.scheduler.runCurrent()
@@ -183,7 +185,7 @@ class DayMarkEdgeCasesTest {
         viewModel.removeSymptomMark(DATE, 3)
         dispatcher.scheduler.runCurrent()
 
-        coVerify(exactly = 1) { dao.deleteSymptomMark(plain) }
+        coVerify(exactly = 1) { dayMarks.deleteSymptomMark(plain) }
         coVerify(exactly = 0) { dao.insertDiarySymptom(any()) }
     }
 
@@ -233,7 +235,7 @@ class DayMarkEdgeCasesTest {
 
     @Test
     fun `a plain mark card whose mark was replaced reports nothing written`() {
-        coEvery { dao.getSymptomMarkForDate(DATE, null) } returns SymptomMark(id = 99, date = DATE)
+        coEvery { dayMarks.getSymptomMarkForDate(DATE, null) } returns SymptomMark(id = 99, date = DATE)
         val viewModel = createViewModel()
         var applied: Boolean? = null
 
@@ -241,7 +243,7 @@ class DayMarkEdgeCasesTest {
         dispatcher.scheduler.runCurrent()
 
         assertEquals(false, applied)
-        coVerify(exactly = 0) { dao.updateSymptomMark(any()) }
+        coVerify(exactly = 0) { dayMarks.updateSymptomMark(any()) }
     }
 
     @Test
@@ -263,7 +265,7 @@ class DayMarkEdgeCasesTest {
 
         coVerify(exactly = 1) { dao.deleteDiarySymptom(9, 7) }
         coVerify(exactly = 1) { dao.deleteEntry(entry) }
-        coVerify(exactly = 0) { dao.insertSymptomMark(any()) }
+        coVerify(exactly = 0) { dayMarks.insertSymptomMark(any()) }
         coVerify(exactly = 0) { dao.insertDiarySymptom(any()) }
     }
 

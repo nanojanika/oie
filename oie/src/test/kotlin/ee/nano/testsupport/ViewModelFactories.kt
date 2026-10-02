@@ -3,6 +3,7 @@ package ee.nano.testsupport
 import android.content.Context
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IPendingCleanupRepository
@@ -29,8 +30,9 @@ import kotlinx.coroutines.CoroutineScope
 internal fun correlationViewModel(
     dao: DiaryDao,
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
+    dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
     getMergedOieData: GetMergedOieDataUseCase,
-) = CorrelationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+) = CorrelationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
 
 internal fun oieForecastViewModel(repository: IOieForecastRepository, profileRepository: IUserProfileRepository) =
     OieForecastViewModel(repository = repository, profileRepository = profileRepository)
@@ -43,6 +45,7 @@ internal fun effectivenessTimelineViewModel(
 internal fun calendarViewModel(
     dao: DiaryDao,
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
+    dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
     oieRepo: IOieRepository,
     reminderScheduler: IMedicationReminderScheduler,
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
@@ -52,6 +55,7 @@ internal fun calendarViewModel(
 ) = CalendarViewModel(
     dao = dao,
     symptomCatalog = symptomCatalog,
+    dayMarks = dayMarks,
     oieRepo = oieRepo,
     reminderScheduler = reminderScheduler,
     pendingCleanups = pendingCleanups,
@@ -64,12 +68,20 @@ internal fun oieViewModel(
     repository: IOieRepository,
     dao: DiaryDao,
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
+    dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
     profileStore: IUserProfileRepository,
-) = OieViewModel(repository = repository, dao = dao, symptomCatalog = symptomCatalog, profileStore = profileStore)
+) = OieViewModel(
+    repository = repository,
+    dao = dao,
+    symptomCatalog = symptomCatalog,
+    dayMarks = dayMarks,
+    profileStore = profileStore,
+)
 
 internal fun analysisDataViewModel(
     dao: DiaryDao,
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
+    dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     profileStore: IUserProfileRepository,
     clock: IClock,
@@ -77,6 +89,7 @@ internal fun analysisDataViewModel(
 ) = AnalysisDataViewModel(
     dao = dao,
     symptomCatalog = symptomCatalog,
+    dayMarks = dayMarks,
     pendingCleanups = pendingCleanups,
     profileStore = profileStore,
     clock = clock,
@@ -88,6 +101,7 @@ internal fun syncViewModel(
     personCache: IPersonCacheRepository,
     dao: DiaryDao,
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
+    dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     contextRepo: ISelectedContextRepository,
     syncService: SyncService,
@@ -96,6 +110,7 @@ internal fun syncViewModel(
     personCache = personCache,
     dao = dao,
     symptomCatalog = symptomCatalog,
+    dayMarks = dayMarks,
     pendingCleanups = pendingCleanups,
     contextRepo = contextRepo,
     syncService = syncService,

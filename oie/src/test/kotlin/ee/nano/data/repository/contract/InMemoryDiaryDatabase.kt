@@ -21,6 +21,10 @@ class InMemoryDiaryDatabase : ExternalResource() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), DiaryDatabase::class.java)
             .allowMainThreadQueries()
             .build()
+        db.openHelper.writableDatabase.let { sqlite ->
+            DiaryDatabase.createSelfSymptomMarkGuards(sqlite)
+            DiaryDatabase.createSelfDiaryEntryGuards(sqlite)
+        }
     }
 
     override fun after() = db.close()

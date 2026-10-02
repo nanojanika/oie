@@ -4,6 +4,7 @@ import ee.nano.data.local.DiaryDao
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.DateRangePreset
+import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
@@ -36,6 +37,7 @@ class SyncViewModel(
     private val personCache:  IPersonCacheRepository,
     private val dao:          DiaryDao,
     private val symptomCatalog: ISymptomCatalogRepository,
+    private val dayMarks: IDayMarkRepository,
     private val pendingCleanups: IPendingCleanupRepository,
     private val contextRepo:  ISelectedContextRepository,
     val syncService:          SyncService
@@ -442,11 +444,11 @@ class SyncViewModel(
                         } else {
                             trendDates = when {
                                 symptomIds.isEmpty() -> {
-                                    dao.getMarkedDatesInRange(start, end, null).toSet()
+                                    dayMarks.getMarkedDatesInRange(start, end, null).toSet()
                                 }
                                 else -> {
                                     val smDates = if (-1L in symptomIds) {
-                                        dao.getMarkedDatesInRange(start, end, null).toSet()
+                                        dayMarks.getMarkedDatesInRange(start, end, null).toSet()
                                     } else emptySet()
                                     
                                     val specificIds = symptomIds.filter { it > 0 }
@@ -474,7 +476,7 @@ class SyncViewModel(
                             } else emptyMap()
 
                             val quickMarkIconsByDate = if (symptomIds.isEmpty() || -1L in symptomIds) {
-                                dao.getQuickMarksInRange(start, end, null)
+                                dayMarks.getQuickMarksInRange(start, end, null)
                                     .groupBy { it.date }
                                     .mapValues { (_, marks) -> marks.map { it.icon }.distinct() }
                             } else emptyMap()
@@ -1114,11 +1116,11 @@ class SyncViewModel(
             }
             PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS -> {
                 if (cleanup.targetUid != null) return true
-                val plan = planSelfMarkReconcile(dao.getAllSelfSymptomMarks(), syncService.fetchSymptomMarks(uid))
+                val plan = planSelfMarkReconcile(dayMarks.getAllSelfSymptomMarks(), syncService.fetchSymptomMarks(uid))
                 plan.survivors.forEach { planned ->
-                    val fresh = dao.getSymptomMarkById(planned.id) ?: return@forEach
+                    val fresh = dayMarks.getSymptomMarkById(planned.id) ?: return@forEach
                     val merged = fresh.copy(notes = DayRecordMerge.notes(listOf(fresh.notes, planned.notes)))
-                    if (merged != fresh) dao.updateSymptomMark(merged)
+                    if (merged != fresh) dayMarks.updateSymptomMark(merged)
                     syncService.uploadSymptomMarkAwait(uid, merged)
                 }
                 plan.loserIds.forEach { syncService.deleteSymptomMarkRemoteAwait(uid, it) }
