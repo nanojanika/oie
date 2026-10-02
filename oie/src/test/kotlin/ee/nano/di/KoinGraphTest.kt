@@ -1,0 +1,177 @@
+package ee.nano.di
+
+import android.app.Application
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.google.firebase.FirebaseApp
+import ee.nano.data.local.DiaryDatabase
+import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
+import ee.nano.domain.usecase.GetMergedOieDataUseCase
+import ee.nano.sync.SyncService
+import ee.nano.sync.SyncViewModel
+import ee.nano.testsupport.AppLogRule
+import ee.nano.ui.analysis.AnalysisDataViewModel
+import ee.nano.ui.analysis.CorrelationViewModel
+import ee.nano.ui.analysis.EffectivenessTimelineViewModel
+import ee.nano.ui.diary.CalendarViewModel
+import ee.nano.ui.forecast.OieForecastViewModel
+import ee.nano.ui.oie.OieViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.Koin
+import org.koin.core.annotation.KoinInternalApi
+import org.koin.core.context.GlobalContext
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.core.definition.BeanDefinition
+import org.koin.core.module.Module
+import org.koin.dsl.module
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.reflect.KClass
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [34])
+class KoinGraphTest {
+
+    @get:Rule
+    val appLog = AppLogRule()
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+
+    private lateinit var inMemoryDb: DiaryDatabase
+    private lateinit var koin: Koin
+    private lateinit var syncService: SyncService
+    private lateinit var appScope: CoroutineScope
+    private val resolvedViewModels = mutableListOf<ViewModel>()
+
+    @Before
+    fun startGraph() {
+        Dispatchers.setMain(StandardTestDispatcher())
+        stopKoin()
+        inMemoryDb = Room.inMemoryDatabaseBuilder(app, DiaryDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val db = inMemoryDb
+        koin = startKoin {
+            androidContext(app)
+            modules(dataModule, repositoryModule, viewModelModule, module { single { db } })
+        }.koin
+        appScope = koin.get()
+        syncService = koin.get()
+    }
+
+    @After
+    fun tearDown() = tearDownGraph()
+
+    @Test
+    fun `sync service resolves offline because firebase is not initialised`() {
+        assertTrue("Firebase must not be initialised under Robolectric", FirebaseApp.getApps(app).isEmpty())
+        assertFalse(syncService.isAvailable.value)
+        assertEquals(1, appLog.count("SyncService") { it.startsWith("Firebase init failed") })
+    }
+
+    @Test
+    fun `the view models registered in viewModelModule are exactly the expected ones`() {
+        val registered = viewModelModule.definitions()
+            .map { it.primaryType }
+            .filter { ViewModel::class.java.isAssignableFrom(it.java) }
+            .toSet()
+
+        assertEquals(staleListMessage("EXPECTED_VIEW_MODELS", "viewModelModule", EXPECTED_VIEW_MODELS, registered), EXPECTED_VIEW_MODELS, registered)
+    }
+
+    @Test
+    fun `the use cases registered in the modules are exactly the expected ones`() {
+        val registered = allModules.flatMap { it.definitions() }
+            .map { it.primaryType }
+            .filter { it.java.name.startsWith("ee.nano.domain.usecase.") }
+            .toSet()
+
+        assertEquals(staleListMessage("EXPECTED_USE_CASES", "the Koin modules", EXPECTED_USE_CASES, registered), EXPECTED_USE_CASES, registered)
+    }
+
+    @Test
+    fun `every definition in the real modules resolves`() {
+        allModules.flatMap { it.definitions() }.forEach { definition ->
+            val instance = koin.get<Any>(definition.primaryType, definition.qualifier)
+            assertNotNull("${definition.primaryType.qualifiedName} did not resolve", instance)
+            if (instance is ViewModel) resolvedViewModels += instance
+        }
+        val resolved = resolvedViewModels.map { it::class }.toSet()
+        assertEquals(staleListMessage("EXPECTED_VIEW_MODELS", "viewModelModule", EXPECTED_VIEW_MODELS, resolved), EXPECTED_VIEW_MODELS, resolved)
+    }
+
+    @Test
+    fun `tearing the graph down cancels the app scope and stops koin`() {
+        val scopeJob = appScope.coroutineContext[Job]!!
+
+        tearDownGraph()
+
+        assertTrue(scopeJob.isCancelled)
+        assertTrue(scopeJob.children.none())
+        assertNull(GlobalContext.getOrNull())
+    }
+
+    private fun tearDownGraph() {
+        if (::syncService.isInitialized) syncService.dispose()
+        if (::appScope.isInitialized) runBlocking { appScope.coroutineContext[Job]!!.cancelAndJoin() }
+        resolvedViewModels.forEach { it.viewModelScope.cancel() }
+        resolvedViewModels.clear()
+        stopKoin()
+        if (::inMemoryDb.isInitialized && inMemoryDb.isOpen) inMemoryDb.close()
+        DiaryDatabase.resetInstanceForTests()
+        Dispatchers.resetMain()
+    }
+
+    private companion object {
+        val EXPECTED_VIEW_MODELS: Set<KClass<*>> = setOf(
+            OieViewModel::class,
+            OieForecastViewModel::class,
+            CalendarViewModel::class,
+            AnalysisDataViewModel::class,
+            CorrelationViewModel::class,
+            SyncViewModel::class,
+            EffectivenessTimelineViewModel::class,
+        )
+
+        val EXPECTED_USE_CASES: Set<KClass<*>> = setOf(
+            GetEffectivenessTimelineUseCase::class,
+            GetMergedOieDataUseCase::class,
+        )
+
+        val allModules = listOf(dataModule, repositoryModule, viewModelModule)
+
+        @OptIn(KoinInternalApi::class)
+        fun Module.definitions(): List<BeanDefinition<*>> =
+            mappings.values.map { it.beanDefinition }.distinct()
+
+        fun staleListMessage(list: String, source: String, expected: Set<KClass<*>>, actual: Set<KClass<*>>): String {
+            val added = (actual - expected).map { it.qualifiedName }
+            val removed = (expected - actual).map { it.qualifiedName }
+            return "update $list in KoinGraphTest together with $source; registered but not expected: $added, expected but not registered: $removed"
+        }
+    }
+}
