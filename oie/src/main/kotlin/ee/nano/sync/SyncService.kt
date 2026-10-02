@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -39,7 +38,8 @@ class SyncService(
     private val profileStore: UserProfileStore,
     private val medications: IMedicationRepository,
     private val localDataWipe: ILocalDataWipe,
-    private val reminders: IMedicationReminderScheduler
+    private val reminders: IMedicationReminderScheduler,
+    private val firebase: IFirebaseProvider
 ) {
     private val authManager = AuthSyncManager(scope)
     private val profileManager = ProfileSyncManager(scope, profileStore)
@@ -102,13 +102,12 @@ class SyncService(
     private fun tryInit() {
         try {
             profileStore.restoreLegacyGuestBackup()
-            val app = context.applicationContext as? ee.nano.app.OieApp
-            if (app != null && !app.firebaseAvailable) {
+            if (!firebase.isAvailable) {
                 authManager.setAvailable(false)
                 return
             }
 
-            authManager.initialize(FirebaseAuth.getInstance(), FirebaseFirestore.getInstance())
+            authManager.initialize(firebase.auth, firebase.firestore)
             val hadLegacyGuestSession = profileStore.neutralizeLegacyGuestSession()
             val currentUser = authManager.auth?.currentUser
             if (currentUser != null) {

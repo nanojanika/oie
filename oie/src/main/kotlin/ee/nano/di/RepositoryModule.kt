@@ -13,6 +13,8 @@ import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.data.repository.SymptomCatalogRepositoryImpl
 import ee.nano.domain.repository.*
 import ee.nano.notification.MedicationReminderSchedulerImpl
+import ee.nano.sync.FirebaseProviderImpl
+import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.SyncService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +44,9 @@ val repositoryModule = module {
 
     single<ILocalDataWipe> { LocalDataWipeImpl(get()) }
 
-    single { SyncService(androidContext(), get(), get(), get(), get(), get()) }
+    single<IFirebaseProvider> { FirebaseProviderImpl(androidContext()) }
+
+    single { SyncService(androidContext(), get(), get(), get(), get(), get(), get()) }
 
     single<IEffectivenessEvidenceRepository> {
         EffectivenessEvidenceRepositoryImpl(get(), get(), get(), get(), get())

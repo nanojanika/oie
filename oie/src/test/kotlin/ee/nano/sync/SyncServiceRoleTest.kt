@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import ee.nano.testsupport.FakeFirebaseProvider
 import ee.nano.testsupport.syncService
 import ee.nano.domain.model.AccountDeletionRequest
 import ee.nano.domain.model.RoleChangeRequest
@@ -54,16 +55,12 @@ class SyncServiceRoleTest {
 
     @Before
     fun setup() {
-        mockkStatic(FirebaseAuth::class)
-        mockkStatic(FirebaseFirestore::class)
         mockkStatic(FieldValue::class)
-        every { FirebaseAuth.getInstance() } returns auth
-        every { FirebaseFirestore.getInstance() } returns db
         every { FieldValue.serverTimestamp() } returns mockk()
         mockkStatic(Log::class)
         every { Log.w(any(), any<String>()) } returns 0
         
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications)
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, firebase = FakeFirebaseProvider.online(auth, db))
     }
 
     @After
@@ -74,14 +71,13 @@ class SyncServiceRoleTest {
     @Test
     fun `a launch without Firebase keeps the legacy guest flag for a later launch`() {
         clearMocks(profileStore, answers = false)
-        val app = mockk<ee.nano.app.OieApp>(relaxed = true)
-        every { app.firebaseAvailable } returns false
-        val noFirebase = mockk<Context>(relaxed = true)
-        every { noFirebase.applicationContext } returns app
-
-        val service = syncService(context = noFirebase, scope = testScope, profileStore = profileStore, medications = medications)
+        val service = syncService(
+            context = context, scope = testScope, profileStore = profileStore, medications = medications,
+            firebase = FakeFirebaseProvider(isAvailable = false),
+        )
 
         assertFalse(service.isAvailable.value)
+        assertEquals(0, appLog.count("SyncService") { it.startsWith("Firebase init failed") })
         verify(exactly = 1) { profileStore.restoreLegacyGuestBackup() }
         verify(exactly = 0) { profileStore.neutralizeLegacyGuestSession() }
     }
@@ -89,11 +85,13 @@ class SyncServiceRoleTest {
     @Test
     fun `a failed Firebase init keeps the legacy guest flag for a later launch`() {
         clearMocks(profileStore, answers = false)
-        every { FirebaseAuth.getInstance() } throws IllegalStateException("no default app")
-
-        val service = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications)
+        val service = syncService(
+            context = context, scope = testScope, profileStore = profileStore, medications = medications,
+            firebase = FakeFirebaseProvider(isAvailable = true),
+        )
 
         assertFalse(service.isAvailable.value)
+        assertEquals(1, appLog.count("SyncService") { it.startsWith("Firebase init failed") })
         verify(exactly = 1) { profileStore.restoreLegacyGuestBackup() }
         verify(exactly = 0) { profileStore.neutralizeLegacyGuestSession() }
     }
