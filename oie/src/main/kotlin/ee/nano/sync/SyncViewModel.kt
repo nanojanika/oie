@@ -6,6 +6,7 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_DEPENDENT
@@ -34,6 +35,7 @@ class SyncViewModel(
     private val profileStore: IUserProfileRepository,
     private val personCache:  IPersonCacheRepository,
     private val dao:          DiaryDao,
+    private val symptomCatalog: ISymptomCatalogRepository,
     private val pendingCleanups: IPendingCleanupRepository,
     private val contextRepo:  ISelectedContextRepository,
     val syncService:          SyncService
@@ -171,7 +173,7 @@ class SyncViewModel(
         ))
     }
 
-    val allSymptoms: StateFlow<List<SymptomRecord>> = dao.getAllSymptoms()
+    val allSymptoms: StateFlow<List<SymptomRecord>> = symptomCatalog.getAllSymptoms()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val showSymptomsFlow: StateFlow<Boolean> = profileStore.showSymptomsFlow
@@ -457,7 +459,7 @@ class SyncViewModel(
                             }
 
                             val entriesById = dao.getEntriesInRange(start, end, null).associateBy { it.id }
-                            val symptomsById = dao.getAllSymptomsOnce().associateBy { it.id }
+                            val symptomsById = symptomCatalog.getAllSymptomsOnce().associateBy { it.id }
 
                             val symptomIconsByDate = if (symptomIds.isEmpty() || symptomIds.any { it > 0 }) {
                                 dao.getDiarySymptomsInRange(start, end, null)
@@ -1105,7 +1107,7 @@ class SyncViewModel(
                     val symptomIds = symptoms.map { it.symptomId }.toSet()
                     syncService.uploadDiaryEntryFullAwait(
                         uid, survivor, symptoms, dao.getAllergensForEntryOnce(survivor.id),
-                        dao.getAllSymptomsOnce().filter { it.id in symptomIds }
+                        symptomCatalog.getAllSymptomsOnce().filter { it.id in symptomIds }
                     )
                 }
                 if (cleanup.loserId != cleanup.survivorId) syncService.deleteDiaryEntryRemoteAwait(uid, cleanup.loserId)

@@ -26,6 +26,7 @@ import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.IOieRepository
+import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.ui.analysis.SyncedSymptomCatalogue
 
@@ -50,6 +51,7 @@ import ee.nano.util.AppLog
 
 class CalendarViewModel(
     private val dao:        DiaryDao,
+    private val symptomCatalog: ISymptomCatalogRepository,
     private val oieRepo: IOieRepository,
     private val reminderScheduler: IMedicationReminderScheduler,
     private val pendingCleanups: IPendingCleanupRepository,
@@ -66,10 +68,10 @@ class CalendarViewModel(
     private val _selectedDay = MutableStateFlow<DiaryInitialData?>(null)
     val selectedDay: StateFlow<DiaryInitialData?> = _selectedDay
 
-    val allSymptoms: StateFlow<List<SymptomRecord>> = dao.getAllSymptoms()
+    val allSymptoms: StateFlow<List<SymptomRecord>> = symptomCatalog.getAllSymptoms()
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    val allCustomIcons: StateFlow<List<CustomIcon>> = dao.getAllCustomIcons()
+    val allCustomIcons: StateFlow<List<CustomIcon>> = symptomCatalog.getAllCustomIcons()
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private val _activeTargetUidFlow = MutableStateFlow<String?>(null)
@@ -209,7 +211,7 @@ class CalendarViewModel(
             val existingEntry = localEntry ?: remoteDetail?.entry
 
             val showsRemote = remoteDetail != null && (localEntry == null || localEntry.id == remoteDetail.entry.id)
-            val catalogue = if (showsRemote) SyncedSymptomCatalogue(dao.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID) else null
+            val catalogue = if (showsRemote) SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID) else null
             val selectedSymptoms: Map<Long, Int?> = when {
                 showsRemote && remoteDetail != null && catalogue != null ->
                     catalogue.symptomsOf(remoteDetail)
@@ -276,13 +278,13 @@ class CalendarViewModel(
 
     fun addCustomSymptom(nameEt: String, icon: String) {
         viewModelScope.launch {
-            dao.insertSymptom(SymptomRecord(nameEt = nameEt, icon = icon, isCustom = true))
+            symptomCatalog.insertSymptom(SymptomRecord(nameEt = nameEt, icon = icon, isCustom = true))
         }
     }
 
     fun addCustomIcon(icon: String) {
         viewModelScope.launch {
-            dao.insertCustomIcon(CustomIcon(icon = icon))
+            symptomCatalog.insertCustomIcon(CustomIcon(icon = icon))
         }
     }
 
@@ -414,13 +416,13 @@ class CalendarViewModel(
 
     fun updateSymptomRecord(record: SymptomRecord) {
         viewModelScope.launch {
-            dao.updateSymptom(record)
+            symptomCatalog.updateSymptom(record)
         }
     }
 
     fun deleteSymptomRecord(record: SymptomRecord) {
         viewModelScope.launch {
-            dao.deleteSymptomWithJunctions(record)
+            symptomCatalog.deleteSymptomWithJunctions(record)
         }
     }
 
@@ -925,7 +927,7 @@ class CalendarViewModel(
         syncedRecords: List<SymptomRecord>
     ): Map<Long, Int?> {
         if (selected.keys.none { it < 0 }) return selected
-        val local = dao.getAllSymptomsOnce()
+        val local = symptomCatalog.getAllSymptomsOnce()
         val resolved = LinkedHashMap<Long, Int?>()
         selected.forEach { (id, severity) ->
             val localId = if (id >= 0) id else {
@@ -934,7 +936,7 @@ class CalendarViewModel(
                 local.find { it.nameEt.trim() == name && it.isCustom == record.isCustom }?.id
                     ?: local.find { it.nameEt.trim() == name }?.id
                     ?: SymptomRecord(nameEt = name, icon = record.icon, isCustom = true).let { created ->
-                        dao.insertSymptom(created).also { createdSymptomRecords[it] = created.copy(id = it) }
+                        symptomCatalog.insertSymptom(created).also { createdSymptomRecords[it] = created.copy(id = it) }
                     }
             }
             resolved[localId] = DayRecordMerge.severity(resolved[localId], severity)
@@ -1069,7 +1071,7 @@ class CalendarViewModel(
         val monthEnd   = "$cacheKey-31"
         return try {
             val entriesById = dao.getEntriesInRange(monthStart, monthEnd, _activeTargetUid).associateBy { it.id }
-            val symptomsById = dao.getAllSymptomsOnce().associateBy { it.id }
+            val symptomsById = symptomCatalog.getAllSymptomsOnce().associateBy { it.id }
             dao.getDiarySymptomsInRange(monthStart, monthEnd, _activeTargetUid)
                 .mapNotNull { symptom ->
                     val date = entriesById[symptom.diaryEntryId]?.date ?: return@mapNotNull null

@@ -39,6 +39,7 @@ import androidx.lifecycle.viewModelScope
 import ee.nano.analysis.AnalysisOrchestrator
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.repository.IPendingCleanupRepository
+import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.util.IClock
@@ -101,6 +102,7 @@ sealed interface CsvExportEvent {
 
 class AnalysisDataViewModel(
     private val dao:          DiaryDao,
+    private val symptomCatalog: ISymptomCatalogRepository,
     private val pendingCleanups: IPendingCleanupRepository,
     private val profileStore: IUserProfileRepository,
     private val clock:        IClock,
@@ -294,7 +296,7 @@ class AnalysisDataViewModel(
 
     private fun loadAllSymptoms() {
         viewModelScope.launch {
-            try { _allSymptoms.value = dao.getAllSymptomsOnce() } catch (_: Exception) {}
+            try { _allSymptoms.value = symptomCatalog.getAllSymptomsOnce() } catch (_: Exception) {}
         }
     }
 
@@ -556,7 +558,7 @@ class AnalysisDataViewModel(
         val activeSymptomIds = monitoredSymptomIds
         return when {
             key == "self" -> {
-                val catalogue = SyncedSymptomCatalogue(dao.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+                val catalogue = SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
                 val symptomMarkRecords = mergeLocalAndMirror(
                     dao.getSymptomMarksInRange(state.startDate, state.endDate, null),
                     syncViewModel?.remoteOwnSymptomMarks?.value.orEmpty(),
@@ -618,7 +620,7 @@ class AnalysisDataViewModel(
             }
             key.startsWith("child:") -> {
                 val uid = key.removePrefix("child:")
-                val catalogue = SyncedSymptomCatalogue(dao.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+                val catalogue = SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
                 val markRecords = syncViewModel?.childrenSymptomMarks?.value?.get(uid)
                     ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
                 val marks = markRecords.map { it.date }.toSet()
@@ -676,7 +678,7 @@ class AnalysisDataViewModel(
                     withoutPendingCleanups(syncViewModel?.dependentDiaryDetails?.value?.get(id).orEmpty(), id),
                     id = { it.entry.id }
                 ).filter { it.entry.date in state.startDate..state.endDate }
-                val catalogue = SyncedSymptomCatalogue(dao.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+                val catalogue = SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
                 val diarySymptomSources = listOf(catalogue.symptomsByDate(details))
                 val severity = symptomFeelingByDate(diarySymptomSources, activeSymptomIds)
                 val symptomsByDate = symptomLabelsByDate(diarySymptomSources, activeSymptomIds, catalogue, lang)

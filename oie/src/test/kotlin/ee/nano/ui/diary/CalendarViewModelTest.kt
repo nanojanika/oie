@@ -16,6 +16,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.util.DateUtils
 import io.mockk.coEvery
@@ -50,6 +51,7 @@ import ee.nano.testsupport.calendarViewModel
 class CalendarViewModelTest {
 
     private val dao = mockk<DiaryDao>()
+    private val symptomCatalog = mockk<ISymptomCatalogRepository>()
     private val oieRepo = mockk<IOieRepository>(relaxed = true)
     private val application = mockk<Application>(relaxed = true)
     private val profileStore = mockk<IUserProfileRepository>(relaxed = true)
@@ -62,8 +64,8 @@ class CalendarViewModelTest {
 
         every { profileStore.getSelectedStation() } returns OieStation.DEFAULT
 
-        every { dao.getAllSymptoms() } returns flowOf(emptyList())
-        every { dao.getAllCustomIcons() } returns flowOf(emptyList())
+        every { symptomCatalog.getAllSymptoms() } returns flowOf(emptyList())
+        every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
         every { dao.getAllMedications(any()) } returns flowOf(emptyList())
         coEvery { dao.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
         coEvery { dao.syncMedicationStatuses(any()) } returns emptyList()
@@ -72,7 +74,7 @@ class CalendarViewModelTest {
         coEvery { dao.getQuickMarksForMonth(any(), any()) } returns emptyList()
         coEvery { dao.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
         coEvery { dao.getEntriesInRange(any(), any(), any()) } returns emptyList()
-        coEvery { dao.getAllSymptomsOnce() } returns emptyList()
+        coEvery { symptomCatalog.getAllSymptomsOnce() } returns emptyList()
         coEvery { dao.getDiarySymptomsInRange(any(), any(), any()) } returns emptyList()
         coEvery { dao.getMedicationEntriesForMonthOwn(any(), any()) } returns emptyList()
         coEvery { dao.getAllMedicationsOnce(any()) } returns emptyList()
@@ -90,7 +92,7 @@ class CalendarViewModelTest {
 
     @Test(timeout = 30_000)
     fun `loadCalendar triggers medication status sync`() {
-        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = UserProfileStore(application))
+        val viewModel = calendarViewModel(dao = dao, symptomCatalog = symptomCatalog, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = UserProfileStore(application))
 
         testDispatcher.scheduler.runCurrent()
 
@@ -123,6 +125,7 @@ class CalendarViewModelTest {
 
         val viewModel = calendarViewModel(
             dao = dao,
+            symptomCatalog = symptomCatalog,
             oieRepo = oieRepo,
             reminderScheduler = reminderScheduler,
             todayProvider = { day },
@@ -1148,7 +1151,7 @@ class CalendarViewModelTest {
     }
 
     private fun createViewModel() =
-        calendarViewModel(dao = dao, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore)
+        calendarViewModel(dao = dao, symptomCatalog = symptomCatalog, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore)
 
     private companion object {
         const val TEST_DATE = "2026-08-20"

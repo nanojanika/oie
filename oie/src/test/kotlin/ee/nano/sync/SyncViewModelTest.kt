@@ -19,6 +19,7 @@ import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_DEPENDENT
+import ee.nano.domain.repository.ISymptomCatalogRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -52,6 +53,7 @@ class SyncViewModelTest {
 
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
     private val dao = mockk<DiaryDao>()
+    private val symptomCatalog = mockk<ISymptomCatalogRepository>()
     private val pendingCleanups = mockk<IPendingCleanupRepository>()
     private val contextRepository = mockk<ISelectedContextRepository>(relaxed = true)
     private val syncService = mockk<SyncService>(relaxed = true)
@@ -71,7 +73,7 @@ class SyncViewModelTest {
         storedProfile.value = UserProfile()
         every { profileStore.get() } answers { storedProfile.value }
         every { profileStore.profileFlow } returns storedProfile
-        every { dao.getAllSymptoms() } returns flowOf(emptyList())
+        every { symptomCatalog.getAllSymptoms() } returns flowOf(emptyList())
         coEvery { pendingCleanups.getPendingRemoteCleanups() } returns emptyList()
         every { contextRepository.selectedContext } returns MutableStateFlow(SelectedAppContext())
         every { syncService.currentUid } returns currentUid
@@ -491,7 +493,7 @@ class SyncViewModelTest {
         coEvery { dao.getDiarySymptomsForEntry(1) } returns listOf(DiarySymptom(1, 5, 3))
         coEvery { dao.getAllergensForEntryOnce(1) } returns emptyList()
         val record = SymptomRecord(id = 5, nameEt = "Nohu", icon = "🤒")
-        coEvery { dao.getAllSymptomsOnce() } returns listOf(record, SymptomRecord(id = 6, nameEt = "Köha", icon = "🗣"))
+        coEvery { symptomCatalog.getAllSymptomsOnce() } returns listOf(record, SymptomRecord(id = 6, nameEt = "Köha", icon = "🗣"))
 
         val viewModel = createViewModel()
         dispatcher.scheduler.runCurrent()
@@ -590,7 +592,7 @@ class SyncViewModelTest {
         verify(exactly = 0) { syncService.dispose() }
     }
 
-    private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, dao = dao, pendingCleanups = pendingCleanups, contextRepo = contextRepository, syncService = syncService)
+    private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, dao = dao, symptomCatalog = symptomCatalog, pendingCleanups = pendingCleanups, contextRepo = contextRepository, syncService = syncService)
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> privateFlow(target: Any, name: String): MutableStateFlow<T> =

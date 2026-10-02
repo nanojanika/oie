@@ -13,6 +13,7 @@ import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -40,6 +41,7 @@ import ee.nano.testsupport.calendarViewModel
 class DayMarkEdgeCasesTest {
 
     private val dao = mockk<DiaryDao>(relaxed = true)
+    private val symptomCatalog = mockk<ISymptomCatalogRepository>(relaxed = true)
     private val oieRepo = mockk<IOieRepository>(relaxed = true)
     private val pendingCleanups = mockk<IPendingCleanupRepository>(relaxed = true)
     private val profileStore = mockk<IUserProfileRepository>(relaxed = true)
@@ -49,15 +51,15 @@ class DayMarkEdgeCasesTest {
     fun setup() {
         Dispatchers.setMain(dispatcher)
         every { profileStore.getSelectedStation() } returns OieStation.DEFAULT
-        every { dao.getAllSymptoms() } returns flowOf(emptyList())
-        every { dao.getAllCustomIcons() } returns flowOf(emptyList())
+        every { symptomCatalog.getAllSymptoms() } returns flowOf(emptyList())
+        every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
         every { dao.getAllMedications(any()) } returns flowOf(emptyList())
     }
 
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun createViewModel() = calendarViewModel(dao = dao, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), pendingCleanups = pendingCleanups, profileStore = profileStore)
+    private fun createViewModel() = calendarViewModel(dao = dao, symptomCatalog = symptomCatalog, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), pendingCleanups = pendingCleanups, profileStore = profileStore)
         .also { dispatcher.scheduler.runCurrent() }
 
     @Test
@@ -268,8 +270,8 @@ class DayMarkEdgeCasesTest {
     @Test
     fun `a synced symptom this phone lacks is matched by name or created on save`() {
         coEvery { dao.getEntriesForDate(DATE, null) } returns emptyList()
-        coEvery { dao.getAllSymptomsOnce() } returns listOf(SymptomRecord(id = 17, nameEt = "Kõhuvalu", icon = "🤢", isCustom = true))
-        coEvery { dao.insertSymptom(any()) } returns 40L
+        coEvery { symptomCatalog.getAllSymptomsOnce() } returns listOf(SymptomRecord(id = 17, nameEt = "Kõhuvalu", icon = "🤢", isCustom = true))
+        coEvery { symptomCatalog.insertSymptom(any()) } returns 40L
         val inserted = mutableListOf<DiarySymptom>()
         coEvery { dao.insertDiarySymptom(any()) } coAnswers { inserted += firstArg<DiarySymptom>() }
         coEvery { dao.insertEntry(any()) } coAnswers { firstArg<DiaryEntry>().id }
@@ -287,14 +289,14 @@ class DayMarkEdgeCasesTest {
         dispatcher.scheduler.runCurrent()
 
         assertEquals(setOf(17L to 3, 40L to null, 1L to 2), inserted.map { it.symptomId to it.severity }.toSet())
-        coVerify(exactly = 1) { dao.insertSymptom(SymptomRecord(nameEt = "Kõrvavalu", icon = "👂", isCustom = true)) }
+        coVerify(exactly = 1) { symptomCatalog.insertSymptom(SymptomRecord(nameEt = "Kõrvavalu", icon = "👂", isCustom = true)) }
         assertEquals(listOf("Kõrvavalu"), viewModel.symptomRecordsFor(setOf(40L)).map { it.nameEt })
     }
 
     @Test
     fun `the sheet places a synced entry's symptoms on this phone's catalogue by record`() {
         coEvery { dao.getEntriesForDate(DATE, null) } returns emptyList()
-        coEvery { dao.getAllSymptomsOnce() } returns listOf(SymptomRecord(id = 17, nameEt = "Kõhuvalu", icon = "🤢", isCustom = true))
+        coEvery { symptomCatalog.getAllSymptomsOnce() } returns listOf(SymptomRecord(id = 17, nameEt = "Kõhuvalu", icon = "🤢", isCustom = true))
         val remote = DiaryEntryWithDetails(
             entry = DiaryEntry(id = 77, date = DATE),
             symptoms = listOf(DiarySymptom(77, 42, 3), DiarySymptom(77, 43, null)),
@@ -318,8 +320,8 @@ class DayMarkEdgeCasesTest {
     @Test
     fun `a legacy synced symptom this phone cannot name is shown as unknown and kept on re-save`() {
         coEvery { dao.getEntriesForDate(DATE, null) } returns emptyList()
-        coEvery { dao.getAllSymptomsOnce() } returns listOf(SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧"))
-        coEvery { dao.insertSymptom(any()) } returns 60L
+        coEvery { symptomCatalog.getAllSymptomsOnce() } returns listOf(SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧"))
+        coEvery { symptomCatalog.insertSymptom(any()) } returns 60L
         val inserted = mutableListOf<DiarySymptom>()
         coEvery { dao.insertDiarySymptom(any()) } coAnswers { inserted += firstArg<DiarySymptom>() }
         coEvery { dao.insertEntry(any()) } coAnswers { firstArg<DiaryEntry>().id }
@@ -346,7 +348,7 @@ class DayMarkEdgeCasesTest {
         dispatcher.scheduler.runCurrent()
 
         assertEquals(setOf(60L to 4, 1L to null), inserted.map { it.symptomId to it.severity }.toSet())
-        coVerify(exactly = 1) { dao.insertSymptom(SymptomRecord(nameEt = "Tundmatu sümptom", icon = "❔", isCustom = true)) }
+        coVerify(exactly = 1) { symptomCatalog.insertSymptom(SymptomRecord(nameEt = "Tundmatu sümptom", icon = "❔", isCustom = true)) }
     }
 
     private companion object {
