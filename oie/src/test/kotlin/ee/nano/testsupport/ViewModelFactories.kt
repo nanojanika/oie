@@ -4,6 +4,7 @@ import android.content.Context
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.repository.IMedicationReminderScheduler
+import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
@@ -38,6 +39,7 @@ internal fun calendarViewModel(
     dao: DiaryDao,
     oieRepo: IOieRepository,
     reminderScheduler: IMedicationReminderScheduler,
+    pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     todayProvider: () -> String = DateUtils::today,
     dayCheckIntervalMillis: Long = 60_000L,
     profileStore: IUserProfileRepository,
@@ -45,6 +47,7 @@ internal fun calendarViewModel(
     dao = dao,
     oieRepo = oieRepo,
     reminderScheduler = reminderScheduler,
+    pendingCleanups = pendingCleanups,
     todayProvider = todayProvider,
     dayCheckIntervalMillis = dayCheckIntervalMillis,
     profileStore = profileStore,
@@ -55,18 +58,33 @@ internal fun oieViewModel(repository: IOieRepository, dao: DiaryDao, profileStor
 
 internal fun analysisDataViewModel(
     dao: DiaryDao,
+    pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     profileStore: IUserProfileRepository,
     clock: IClock,
     getMergedOieData: GetMergedOieDataUseCase,
-) = AnalysisDataViewModel(dao = dao, profileStore = profileStore, clock = clock, getMergedOieData = getMergedOieData)
+) = AnalysisDataViewModel(
+    dao = dao,
+    pendingCleanups = pendingCleanups,
+    profileStore = profileStore,
+    clock = clock,
+    getMergedOieData = getMergedOieData,
+)
 
 internal fun syncViewModel(
     profileStore: IUserProfileRepository,
     personCache: IPersonCacheRepository,
     dao: DiaryDao,
+    pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     contextRepo: ISelectedContextRepository,
     syncService: SyncService,
-) = SyncViewModel(profileStore = profileStore, personCache = personCache, dao = dao, contextRepo = contextRepo, syncService = syncService)
+) = SyncViewModel(
+    profileStore = profileStore,
+    personCache = personCache,
+    dao = dao,
+    pendingCleanups = pendingCleanups,
+    contextRepo = contextRepo,
+    syncService = syncService,
+)
 
 internal fun syncService(context: Context, scope: CoroutineScope, profileStore: UserProfileStore, dao: DiaryDao) =
     SyncService(context = context, scope = scope, profileStore = profileStore, dao = dao)

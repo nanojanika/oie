@@ -38,6 +38,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.analysis.AnalysisOrchestrator
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.util.IClock
@@ -100,6 +101,7 @@ sealed interface CsvExportEvent {
 
 class AnalysisDataViewModel(
     private val dao:          DiaryDao,
+    private val pendingCleanups: IPendingCleanupRepository,
     private val profileStore: IUserProfileRepository,
     private val clock:        IClock,
     private val getMergedOieData: GetMergedOieDataUseCase
@@ -730,7 +732,7 @@ class AnalysisDataViewModel(
     private suspend fun withoutPendingCleanups(mirror: List<DiaryEntryWithDetails>, targetUid: String?): List<DiaryEntryWithDetails> {
         if (mirror.isEmpty()) return mirror
         val pendingIds = try {
-            dao.getPendingRemoteCleanups()
+            pendingCleanups.getPendingRemoteCleanups()
                 .filter { it.kind == PendingRemoteCleanup.KIND_DIARY_ENTRY && it.targetUid == targetUid }
                 .flatMap { listOf(it.loserId, it.survivorId) }
                 .toSet()

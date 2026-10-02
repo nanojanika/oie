@@ -57,6 +57,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import ee.nano.testsupport.ExportCsv
+import ee.nano.testsupport.FakePendingCleanupRepository
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -90,7 +91,6 @@ class AnalysisDataViewModelTest {
         val medicationRecords = mutableListOf<MedicationRecord>()
         val medicationEntries = mutableListOf<MedicationEntry>()
         val takenLogs = mutableListOf<MedicationTakenLog>()
-        val pendingCleanups = mutableListOf<PendingRemoteCleanup>()
 
         fun entryIdsIn(start: String, end: String, uid: String?) =
             entries.filter { it.targetUid == uid && it.date in start..end }.map { it.id }.toSet()
@@ -99,6 +99,7 @@ class AnalysisDataViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val records = Records()
     private val dao = mockk<DiaryDao>()
+    private val pendingCleanups = FakePendingCleanupRepository()
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
     private val fixture = SeasonFixture.create()
     private val oieRepo = RecordingOieRepository(fixture)
@@ -140,7 +141,6 @@ class AnalysisDataViewModelTest {
             records.allergens.filter { it.diaryEntryId in ids }
         }
         coEvery { dao.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
-        coEvery { dao.getPendingRemoteCleanups() } answers { records.pendingCleanups.toList() }
         coEvery { dao.getMedicationEntriesInRange(any(), any(), any()) } answers {
             val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
             records.medicationEntries.filter {
@@ -170,7 +170,7 @@ class AnalysisDataViewModelTest {
     private fun realUseCase() = GetMergedOieDataUseCase(oieRepo, NoForecastRepository, fixedClock)
 
     private fun viewModel(useCase: GetMergedOieDataUseCase = realUseCase()) =
-        analysisDataViewModel(dao = dao, profileStore = profileStore, clock = fixedClock, getMergedOieData = useCase)
+        analysisDataViewModel(dao = dao, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = fixedClock, getMergedOieData = useCase)
 
     private fun TestScope.loaded(
         useCase: GetMergedOieDataUseCase = realUseCase(),
@@ -688,9 +688,9 @@ class AnalysisDataViewModelTest {
         with(records) {
             entries += DiaryEntry(id = 1, date = D3, createdAt = 1, stationId = KURESSAARE)
             allergens += AllergenEntry(id = 1, diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER, severity = 3)
-            pendingCleanups += PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 9, survivorId = 1)
-            pendingCleanups += PendingRemoteCleanup(id = 2, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 7, survivorId = 8, targetUid = DEP)
         }
+        pendingCleanups.insertPendingRemoteCleanup(PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 9, survivorId = 1))
+        pendingCleanups.insertPendingRemoteCleanup(PendingRemoteCleanup(id = 2, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 7, survivorId = 8, targetUid = DEP))
         val sync = syncViewModel(
             remoteOwnDiaryDetails = listOf(
                 DiaryEntryWithDetails(DiaryEntry(id = 1, date = D3, createdAt = 1, stationId = JOHVI), emptyList(),
@@ -781,7 +781,7 @@ class AnalysisDataViewModelTest {
     @Test
     fun `an export nobody collected for longer than the event lifetime is dropped, a newer one still arrives`() = runTest {
         val clock = TestClock("2026-08-14T00:00:00Z")
-        val vm = analysisDataViewModel(dao = dao, profileStore = profileStore, clock = clock, getMergedOieData = realUseCase())
+        val vm = analysisDataViewModel(dao = dao, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = clock, getMergedOieData = realUseCase())
         advanceUntilIdle()
         vm.exportCsv(CsvExportAction.SHARE, AppLanguage.EN, setOf("self"), syncViewModel())
         advanceUntilIdle()
