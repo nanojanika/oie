@@ -4,7 +4,7 @@ import android.app.Application
 import ee.nano.testsupport.recordingAppLog
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
-import ee.nano.data.remote.OieRepository
+import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
@@ -50,7 +50,7 @@ import ee.nano.testsupport.calendarViewModel
 class CalendarViewModelTest {
 
     private val dao = mockk<DiaryDao>()
-    private val oieRepo = mockk<OieRepository>(relaxed = true)
+    private val oieRepo = mockk<IOieRepository>(relaxed = true)
     private val application = mockk<Application>(relaxed = true)
     private val profileStore = mockk<IUserProfileRepository>(relaxed = true)
     private val reminderScheduler = FakeMedicationReminderScheduler()
@@ -95,6 +95,23 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         coVerify { dao.syncMedicationStatuses(DateUtils.today()) }
+    }
+
+    @Test(timeout = 30_000)
+    fun `month pollen is fetched once per month through the pollen interface`() {
+        coEvery { oieRepo.getOieDataForMonth(any(), any(), any()) } returns emptyList()
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.navigateToMonth(2026, 5)
+        testDispatcher.scheduler.runCurrent()
+        viewModel.navigateToMonth(2026, 6)
+        testDispatcher.scheduler.runCurrent()
+        viewModel.navigateToMonth(2026, 5)
+        testDispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 1) { oieRepo.getOieDataForMonth(2026, 5, OieStation.DEFAULT) }
+        coVerify(exactly = 1) { oieRepo.getOieDataForMonth(2026, 6, OieStation.DEFAULT) }
     }
 
     @Test(timeout = 30_000)

@@ -5,7 +5,6 @@ import ee.nano.util.DateUtils
 import ee.nano.domain.model.DayRecordMerge
 import ee.nano.data.local.DiaryDao
 import ee.nano.domain.model.DiaryEntryWithDetails
-import ee.nano.data.remote.OieRepository
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.DiaryEntry
@@ -25,6 +24,7 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.repository.IMedicationReminderScheduler
+import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.ui.analysis.SyncedSymptomCatalogue
 
@@ -49,7 +49,7 @@ import ee.nano.util.AppLog
 
 class CalendarViewModel(
     private val dao:        DiaryDao,
-    private val oieRepo: OieRepository,
+    private val oieRepo: IOieRepository,
     private val reminderScheduler: IMedicationReminderScheduler,
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = 60_000L,

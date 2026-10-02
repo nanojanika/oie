@@ -3,7 +3,7 @@ package ee.nano.ui.diary
 import android.app.Application
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
-import ee.nano.data.remote.OieRepository
+import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
@@ -34,7 +34,7 @@ import ee.nano.testsupport.calendarViewModel
 class DiaryEntrySaveWiringTest {
 
     private val dao = mockk<DiaryDao>()
-    private val oieRepo = mockk<OieRepository>(relaxed = true)
+    private val oieRepo = mockk<IOieRepository>(relaxed = true)
     private val application = mockk<Application>(relaxed = true)
     private val profileStore = mockk<IUserProfileRepository>(relaxed = true)
     private val testDispatcher = StandardTestDispatcher()

@@ -19,7 +19,7 @@ val viewModelModule = module {
     
     viewModel { CalendarViewModel(get(), get(), get(), profileStore = get()) }
     
-    viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get()) }
+    viewModel { AnalysisDataViewModel(get(), get(), get(), get()) }
     
     viewModel { CorrelationViewModel(get(), get()) }
 
