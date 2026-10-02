@@ -3,6 +3,7 @@ package ee.nano.testsupport
 import android.content.Context
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.IPersonCacheRepository
@@ -86,5 +87,10 @@ internal fun syncViewModel(
     syncService = syncService,
 )
 
-internal fun syncService(context: Context, scope: CoroutineScope, profileStore: UserProfileStore, dao: DiaryDao) =
-    SyncService(context = context, scope = scope, profileStore = profileStore, dao = dao)
+internal fun syncService(
+    context: Context,
+    scope: CoroutineScope,
+    profileStore: UserProfileStore,
+    dao: DiaryDao,
+    localDataWipe: ILocalDataWipe = FakeLocalDataWipe(),
+) = SyncService(context = context, scope = scope, profileStore = profileStore, dao = dao, localDataWipe = localDataWipe)

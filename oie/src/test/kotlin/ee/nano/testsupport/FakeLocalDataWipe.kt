@@ -1,0 +1,42 @@
+package ee.nano.testsupport
+
+import ee.nano.domain.repository.ILocalDataWipe
+
+enum class LocalTable {
+    DIARY_ENTRIES, QUICK_MARKS, SYMPTOM_MARKS, MEDICATION_COURSES, TAKEN_LOGS, CUSTOM_MEDICATIONS,
+    PREDEFINED_MEDICATIONS, CUSTOM_SYMPTOMS, PREDEFINED_SYMPTOMS, CUSTOM_ICONS, PENDING_CLEANUPS,
+}
+
+data class LocalRow(val table: LocalTable, val targetUid: String?)
+
+internal class FakeLocalDataWipe : ILocalDataWipe {
+
+    private val stored = mutableListOf<LocalRow>()
+
+    val rows: List<LocalRow> get() = stored.toList()
+
+    fun seed(rows: List<LocalRow>) {
+        stored += rows
+    }
+
+    override suspend fun clearAllUserData() {
+        stored.retainAll { it.table in PREDEFINED_CATALOG }
+    }
+
+    override suspend fun deleteAllForTarget(targetUid: String) {
+        stored.removeAll { it.targetUid == targetUid && it.table in PERSON_TABLES }
+    }
+
+    override suspend fun deleteMedicationForTarget(targetUid: String) {
+        stored.removeAll { it.targetUid == targetUid && it.table in COURSE_TABLES }
+    }
+
+    private companion object {
+        val PREDEFINED_CATALOG = setOf(LocalTable.PREDEFINED_MEDICATIONS, LocalTable.PREDEFINED_SYMPTOMS)
+        val COURSE_TABLES = setOf(LocalTable.MEDICATION_COURSES, LocalTable.TAKEN_LOGS)
+        val PERSON_TABLES = COURSE_TABLES + setOf(
+            LocalTable.CUSTOM_MEDICATIONS, LocalTable.DIARY_ENTRIES, LocalTable.QUICK_MARKS,
+            LocalTable.SYMPTOM_MARKS, LocalTable.PENDING_CLEANUPS,
+        )
+    }
+}

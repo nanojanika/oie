@@ -22,6 +22,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
+import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.testsupport.FakeFirestore
 import io.mockk.*
@@ -45,6 +46,7 @@ class SyncServiceDeletionTest {
     private val context = mockk<Context>(relaxed = true)
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
     private val dao = mockk<DiaryDao>(relaxed = true)
+    private val localDataWipe = mockk<ILocalDataWipe>(relaxed = true)
     private val testScope = TestScope(UnconfinedTestDispatcher())
     private val auth = mockk<FirebaseAuth>(relaxed = true)
     private val db = mockk<FirebaseFirestore>(relaxed = true)
@@ -65,7 +67,7 @@ class SyncServiceDeletionTest {
         every { MedicationReminderScheduler.cancelReminder(any(), any(), any()) } just Runs
         every { profileStore.get() } returns UserProfile()
 
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, dao = dao)
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, dao = dao, localDataWipe = localDataWipe)
         store = FakeStore(db)
     }
 
@@ -85,7 +87,7 @@ class SyncServiceDeletionTest {
 
         val expected = MARK_COLLECTIONS.map { "marks/$PARENT/dependents/$DEP/$it/x-$it" } + "users/$PARENT/dependents/$DEP"
         assertEquals(expected.toSet(), store.deleted.toSet())
-        coVerify(exactly = 1) { dao.deleteAllForTarget(DEP) }
+        coVerify(exactly = 1) { localDataWipe.deleteAllForTarget(DEP) }
         assertTrue(syncService.dependents.value.isEmpty())
         assertEquals("users/$PARENT/dependents/$DEP", store.deleted.last())
         assertFalse(DEP in syncService.dependentSymptomMarks.value)
@@ -104,7 +106,7 @@ class SyncServiceDeletionTest {
 
         assertFalse(syncService.deleteDependent(PARENT, DEP))
 
-        coVerify(exactly = 0) { dao.deleteAllForTarget(any()) }
+        coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }
         assertEquals(listOf(DEP), syncService.dependents.value.map { it.id })
         assertTrue(DEP in syncService.dependentQuickMarks.value)
         assertTrue(DEP in syncService.dependentDiaryDetails.value)
@@ -120,7 +122,7 @@ class SyncServiceDeletionTest {
         assertFalse(syncService.deleteDependent(PARENT, DEP))
 
         assertEquals(0, store.commits)
-        coVerify(exactly = 0) { dao.deleteAllForTarget(any()) }
+        coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }
         assertEquals(listOf(DEP), syncService.dependents.value.map { it.id })
     }
 
@@ -133,7 +135,7 @@ class SyncServiceDeletionTest {
 
         assertFalse(syncService.deleteDependent(PARENT, DEP))
 
-        coVerify(exactly = 0) { dao.deleteAllForTarget(any()) }
+        coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }
         assertEquals(listOf(DEP), syncService.dependents.value.map { it.id })
         assertEquals("sync.error.dependent_delete_failed", syncService.lastError.value)
     }
@@ -149,7 +151,7 @@ class SyncServiceDeletionTest {
 
         coVerifyOrder {
             MedicationReminderScheduler.cancelReminder(any(), 5L, DEP)
-            dao.deleteAllForTarget(DEP)
+            localDataWipe.deleteAllForTarget(DEP)
         }
         verify { MedicationReminderScheduler.cancelReminder(any(), 50L, DEP) }
     }
@@ -158,7 +160,7 @@ class SyncServiceDeletionTest {
     fun `a local cleanup failure is reported but the deleted dependent still leaves the list`() = runTest {
         setCurrentUid(PARENT)
         seedDependentState()
-        coEvery { dao.deleteAllForTarget(DEP) } throws IllegalStateException("disk full")
+        coEvery { localDataWipe.deleteAllForTarget(DEP) } throws IllegalStateException("disk full")
 
         assertTrue(syncService.deleteDependent(PARENT, DEP))
 
@@ -191,7 +193,7 @@ class SyncServiceDeletionTest {
         assertTrue(order.indexOf("users/$UID/linkedChildren/kid") > order.indexOf("users/$UID/dependents/$DEP"))
         assertEquals("users/$UID/profile/data", order.last())
         assertEquals(4, store.commits)
-        coVerify(exactly = 1) { dao.clearAllUserData() }
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
         verify(exactly = 1) { profileStore.clearProfile() }
         verify { auth.signOut() }
         assertNull(syncService.currentUid.value)
@@ -284,7 +286,7 @@ class SyncServiceDeletionTest {
 
         store.failCommit = false
         assertTrue(syncService.deleteAccount())
-        coVerify(exactly = 1) { dao.clearAllUserData() }
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
     }
 
     @Test
@@ -311,7 +313,7 @@ class SyncServiceDeletionTest {
             assertTrue(paths.indexOf("users/$p/messages/delete_request_$UID") < paths.indexOf("users/$UID/linkedParents/$p"))
         }
         assertEquals("sibling", fake.data("users/par/messages/m9")?.get("childUid"))
-        coVerify(exactly = 1) { dao.clearAllUserData() }
+        coVerify(exactly = 1) { localDataWipe.clearAllUserData() }
     }
 
     @Test
@@ -442,7 +444,7 @@ class SyncServiceDeletionTest {
         coVerifyOrder {
             MedicationReminderScheduler.cancelReminder(any(), 30L, null)
             MedicationReminderScheduler.cancelReminder(any(), 3L, null)
-            dao.clearAllUserData()
+            localDataWipe.clearAllUserData()
         }
         listOf(5L, 50L, 7L, 70L).forEach { verify { MedicationReminderScheduler.cancelReminder(any(), it, "kid") } }
         verify { MedicationReminderScheduler.cancelReminder(any(), 8L, DEP) }
@@ -460,11 +462,11 @@ class SyncServiceDeletionTest {
 
         fake.remove("users/$UID/dependents/$DEP")
         fake.emit("users/$UID/dependents", fromCache = true)
-        coVerify(exactly = 0) { dao.deleteAllForTarget(any()) }
+        coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }
 
         fake.emit("users/$UID/dependents")
 
-        coVerify(exactly = 1) { dao.deleteAllForTarget(DEP) }
+        coVerify(exactly = 1) { localDataWipe.deleteAllForTarget(DEP) }
         verify(exactly = 1) { profileStore.clearPerson(DEP) }
         assertFalse(DEP in syncService.dependentQuickMarks.value)
         assertTrue(fake.activeListenerPaths.none { it.startsWith("marks/$UID/dependents/$DEP/") })
@@ -482,7 +484,7 @@ class SyncServiceDeletionTest {
 
         assertNull(fake.data("users/$UID/dependents/$DEP"))
         assertNull(fake.data("marks/$UID/dependents/$DEP/quickMarks/q1"))
-        coVerify(exactly = 1) { dao.deleteAllForTarget(DEP) }
+        coVerify(exactly = 1) { localDataWipe.deleteAllForTarget(DEP) }
         assertNull(syncService.lastError.value)
 
         fake.seed("users/$UID/dependents/$DEP", mapOf("deleting" to true))
@@ -496,7 +498,7 @@ class SyncServiceDeletionTest {
         val known = mutableMapOf<String, Set<String>>()
         every { profileStore.getKnownDependentIds(any()) } answers { known[firstArg()] ?: emptySet() }
         every { profileStore.setKnownDependentIds(any(), any()) } answers { known[firstArg()] = secondArg() }
-        coEvery { dao.deleteAllForTarget(DEP) } throws IllegalStateException("disk full") andThenJust Runs
+        coEvery { localDataWipe.deleteAllForTarget(DEP) } throws IllegalStateException("disk full") andThenJust Runs
         fake.seed("users/$UID/dependents/$DEP")
         callPrivate(syncService, "listenToDependents", UID)
         fake.emit("users/$UID/dependents")
@@ -507,11 +509,11 @@ class SyncServiceDeletionTest {
         assertEquals(setOf(DEP), known[UID])
 
         fake.emit("users/$UID/dependents")
-        coVerify(exactly = 2) { dao.deleteAllForTarget(DEP) }
+        coVerify(exactly = 2) { localDataWipe.deleteAllForTarget(DEP) }
         assertEquals(emptySet<String>(), known[UID])
 
         fake.emit("users/$UID/dependents")
-        coVerify(exactly = 2) { dao.deleteAllForTarget(DEP) }
+        coVerify(exactly = 2) { localDataWipe.deleteAllForTarget(DEP) }
     }
 
     @Test
@@ -528,7 +530,7 @@ class SyncServiceDeletionTest {
         assertEquals(mapOf<String, Any?>("deleting" to true), fake.data("users/$UID/dependents/$DEP"))
         assertEquals(1, fake.writes.size)
         assertNull(syncService.lastError.value)
-        coVerify(exactly = 0) { dao.deleteAllForTarget(any()) }
+        coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }
     }
 
     @Test
@@ -632,7 +634,7 @@ class SyncServiceDeletionTest {
     }
 
     private fun assertLocalDataKept() {
-        coVerify(exactly = 0) { dao.clearAllUserData() }
+        coVerify(exactly = 0) { localDataWipe.clearAllUserData() }
         verify(exactly = 0) { profileStore.clearProfile() }
         verify(exactly = 0) { auth.signOut() }
         assertEquals(UID, syncService.currentUid.value)
@@ -675,9 +677,9 @@ class SyncServiceDeletionTest {
         listOf(50L, 7L, 70L).forEach { verify { MedicationReminderScheduler.cancelReminder(any(), it, "kid") } }
         coVerifyOrder {
             MedicationReminderScheduler.cancelReminder(any(), 5L, "kid")
-            dao.deleteMedicationForTarget("kid")
+            localDataWipe.deleteMedicationForTarget("kid")
         }
-        coVerify(exactly = 0) { dao.deleteAllForTarget(any()) }
+        coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }
         verify { profileStore.clearPerson("kid") }
         assertFalse("kid" in syncService.childrenMedicationEntries.value)
     }

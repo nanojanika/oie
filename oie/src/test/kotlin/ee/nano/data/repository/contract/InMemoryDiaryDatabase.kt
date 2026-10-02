@@ -12,6 +12,11 @@ class InMemoryDiaryDatabase : ExternalResource() {
 
     val dao: DiaryDao get() = db.diaryDao()
 
+    fun firstColumn(sql: String): List<String?> =
+        db.openHelper.readableDatabase.query(sql).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(if (cursor.isNull(0)) null else cursor.getString(0)) }
+        }
+
     override fun before() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), DiaryDatabase::class.java)
             .allowMainThreadQueries()
