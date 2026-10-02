@@ -2,7 +2,6 @@ package ee.nano.sync
 
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
-import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.data.remote.diaryEntryToFirestore
 import ee.nano.data.remote.quickMarkToFirestore
 import ee.nano.data.remote.symptomMarkToFirestore
