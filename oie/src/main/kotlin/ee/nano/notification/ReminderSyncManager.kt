@@ -5,7 +5,7 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.data.local.DiaryDao
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.sync.SyncService
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.CancellationException
@@ -69,7 +69,7 @@ internal fun MedicationEntry.isReminderCandidate(): Boolean =
 class ReminderSyncManager(
     private val context: Context,
     private val syncService: SyncService,
-    private val dao: DiaryDao,
+    private val medications: IMedicationRepository,
     private val scope: CoroutineScope,
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = 60_000L
@@ -251,9 +251,9 @@ class ReminderSyncManager(
                 else -> reminderContext.reminderTargetUid ?: reminderContext.subjectUid
             }
             val localEntries = if (targetUid == null) {
-                dao.getActiveMedicationEntriesOwn()
+                medications.getActiveMedicationEntriesOwn()
             } else {
-                dao.getActiveMedicationEntriesTarget(targetUid)
+                medications.getActiveMedicationEntriesTarget(targetUid)
             }
             val staleLocalEntries = localEntries.filter { localEntry ->
                 localEntry.reminderEnabled &&
@@ -275,7 +275,7 @@ class ReminderSyncManager(
         reminders.forEach { remoteEntry ->
             try {
                 val roomTargetUid = if (context.subjectKind == MedicationSubjectKind.OWN) null else context.subjectUid
-                val adopted = dao.adoptMedicationEntry(remoteEntry, context.records[remoteEntry.medicationId], roomTargetUid)
+                val adopted = medications.adoptMedicationEntry(remoteEntry, context.records[remoteEntry.medicationId], roomTargetUid)
                 when {
                     adopted == null -> AppLog.w(tag, "Auto-adoption skipped: unknown medication") { "entry ${remoteEntry.id}, medication ${remoteEntry.medicationId}" }
                     adopted.inserted -> AppLog.d(tag) { "Auto-adopted new remote reminder for ${context.personName ?: "self"}" }
@@ -299,7 +299,7 @@ class ReminderSyncManager(
         val remoteEntry = reminderContext.entries.firstOrNull { (it.remoteId ?: it.id) == key.canonicalEntryId }
             ?: return null
         
-        val localEntry = dao.getMedicationEntryByRemoteId(key.canonicalEntryId)
+        val localEntry = medications.getMedicationEntryByRemoteId(key.canonicalEntryId)
             ?.takeIf { it.targetUid == key.subjectUid || key.subjectUid == syncService.currentUid.value }
         val entry = (localEntry ?: remoteEntry).withReminderTarget(reminderContext.reminderTargetUid)
         return Triple(entry, reminderContext.records[remoteEntry.medicationId], reminderContext.personName)

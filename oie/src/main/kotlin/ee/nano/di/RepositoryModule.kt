@@ -42,7 +42,7 @@ val repositoryModule = module {
 
     single<ILocalDataWipe> { LocalDataWipeImpl(get()) }
 
-    single { SyncService(androidContext(), get(), get(), get(), get()) }
+    single { SyncService(androidContext(), get(), get(), get(), get(), get()) }
 
     single<IEffectivenessEvidenceRepository> {
         EffectivenessEvidenceRepositoryImpl(get(), get(), get(), get(), get())

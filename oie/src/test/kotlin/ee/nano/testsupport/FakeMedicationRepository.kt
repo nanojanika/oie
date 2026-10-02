@@ -1,6 +1,7 @@
 package ee.nano.testsupport
 
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.model.AdoptedMedicationEntry
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -98,6 +99,26 @@ internal class FakeMedicationRepository(
         error("no free medication entry id after $FRESH_ID_ATTEMPTS attempts")
     }
 
+    override suspend fun adoptMedicationEntry(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?): AdoptedMedicationEntry? {
+        val medicationId = record?.let { adoptMedicationRecord(it, targetUid) }
+            ?: getMedicationRecord(remote.medicationId)?.id
+            ?: return null
+        val remoteId = remote.remoteId ?: remote.id
+        val byRemoteId = getMedicationEntryByFlexibleId(remoteId, targetUid)
+        val existing = byRemoteId ?: getMedicationEntryByMatch(medicationId, remote.startDate, targetUid)
+        val toSave = remote.copy(
+            id = existing?.id ?: 0L,
+            medicationId = medicationId,
+            remoteId = if (existing != null && byRemoteId == null) existing.remoteId else remoteId,
+            targetUid = targetUid,
+        )
+        return when {
+            existing == null -> AdoptedMedicationEntry(insertMedicationEntryWithFreshId(toSave), inserted = true)
+            existing != toSave -> { updateMedicationEntry(toSave); AdoptedMedicationEntry(toSave, inserted = false) }
+            else -> AdoptedMedicationEntry(existing, inserted = false)
+        }
+    }
+
     override suspend fun updateMedicationEntry(entry: MedicationEntry) {
         if (entry.id in entryRows) entryRows[entry.id] = entry
     }
@@ -128,6 +149,12 @@ internal class FakeMedicationRepository(
 
     override suspend fun getMedicationEntryByRemoteId(remoteId: Long): MedicationEntry? =
         entryRows.values.firstOrNull { it.remoteId == remoteId }
+
+    override suspend fun getMedicationEntryByRemoteIdAndTarget(remoteId: Long, targetUid: String?): MedicationEntry? =
+        entryRows.values.firstOrNull { it.remoteId == remoteId && it.targetUid == targetUid }
+
+    override suspend fun getMedicationEntryByFlexibleId(id: Long, targetUid: String?): MedicationEntry? =
+        entryRows.values.firstOrNull { (it.id == id || it.remoteId == id) && it.targetUid == targetUid }
 
     override suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?): MedicationEntry? =
         entryRows.values.firstOrNull { it.medicationId == medicationId && it.startDate == startDate && it.targetUid == targetUid }

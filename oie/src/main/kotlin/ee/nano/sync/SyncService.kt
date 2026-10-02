@@ -13,13 +13,13 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Source
-import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.*
 import ee.nano.domain.enum.*
 import ee.nano.domain.model.*
 import ee.nano.domain.repository.ILocalDataWipe
-import ee.nano.notification.MedicationReminderScheduler
+import ee.nano.domain.repository.IMedicationReminderScheduler
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.notification.ReminderSyncManager
 import ee.nano.util.AppStrings
 import kotlinx.coroutines.CancellationException
@@ -37,8 +37,9 @@ class SyncService(
     private val context: Context,
     private val scope: CoroutineScope,
     private val profileStore: UserProfileStore,
-    private val dao: DiaryDao,
-    private val localDataWipe: ILocalDataWipe
+    private val medications: IMedicationRepository,
+    private val localDataWipe: ILocalDataWipe,
+    private val reminders: IMedicationReminderScheduler
 ) {
     private val authManager = AuthSyncManager(scope)
     private val profileManager = ProfileSyncManager(scope, profileStore)
@@ -91,7 +92,7 @@ class SyncService(
     private val resumedDependentDeletions = mutableSetOf<String>()
     private val dependentCleanupsRunning = mutableSetOf<String>()
 
-    private val reminderSyncManager = ReminderSyncManager(context, this, dao, scope)
+    private val reminderSyncManager = ReminderSyncManager(context, this, medications, scope)
 
     init {
         tryInit()
@@ -496,13 +497,13 @@ class SyncService(
         cancelPersonReminders(depId, dependentMedicationEntries.value[depId].orEmpty())
 
     private suspend fun cancelPersonReminders(targetUid: String, synced: List<MedicationEntry>) {
-        val ids = (dao.getAllMedicationEntriesTarget(targetUid) + synced).flatMap { listOfNotNull(it.id, it.remoteId) }
-        ids.toSet().forEach { MedicationReminderScheduler.cancelReminder(context, it, targetUid) }
+        val ids = (medications.getAllMedicationEntriesTarget(targetUid) + synced).flatMap { listOfNotNull(it.id, it.remoteId) }
+        ids.toSet().forEach { reminders.cancelReminder(it, targetUid) }
     }
 
     private suspend fun cancelAllReminders() {
-        dao.getActiveMedicationEntries().forEach { MedicationReminderScheduler.cancelReminder(context, it) }
-        remoteOwnMedicationEntries.value.forEach { MedicationReminderScheduler.cancelReminder(context, it) }
+        medications.getActiveMedicationEntries().forEach { reminders.cancelReminder(it) }
+        remoteOwnMedicationEntries.value.forEach { reminders.cancelReminder(it) }
         childrenMedicationEntries.value.forEach { (uid, entries) -> cancelPersonReminders(uid, entries) }
         dependentMedicationEntries.value.forEach { (id, entries) -> cancelPersonReminders(id, entries) }
     }

@@ -1,6 +1,7 @@
 package ee.nano.data.repository.contract
 
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.model.AdoptedMedicationEntry
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -138,6 +139,54 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
         assertEquals(own, repository.getMedicationEntryByMatch(med, DAY, null)?.id)
         assertEquals(childs, repository.getMedicationEntryByMatch(med, DAY, "child")?.id)
         assertNull(repository.getMedicationEntryByMatch(med, OTHER_DAY, null))
+    }
+
+    @Test
+    fun `the reminder lookups match a course by remote id, or by id or remote id, for the asked person only`() = runBlocking {
+        val med = repository.insertMedication(record("Zyrtec"))
+        val own = repository.insertMedicationEntry(course(med, DAY, remoteId = 900))
+        val childs = repository.insertMedicationEntry(course(med, DAY, targetUid = "child", remoteId = 900))
+
+        assertEquals(own, repository.getMedicationEntryByRemoteIdAndTarget(900, null)?.id)
+        assertEquals(childs, repository.getMedicationEntryByRemoteIdAndTarget(900, "child")?.id)
+        assertNull(repository.getMedicationEntryByRemoteIdAndTarget(own, null))
+        assertNull(repository.getMedicationEntryByRemoteIdAndTarget(900, "other"))
+
+        assertEquals(own, repository.getMedicationEntryByFlexibleId(900, null)?.id)
+        assertEquals(own, repository.getMedicationEntryByFlexibleId(own, null)?.id)
+        assertEquals(childs, repository.getMedicationEntryByFlexibleId(900, "child")?.id)
+        assertEquals(childs, repository.getMedicationEntryByFlexibleId(childs, "child")?.id)
+        assertNull(repository.getMedicationEntryByFlexibleId(own, "child"))
+        assertNull(repository.getMedicationEntryByFlexibleId(901, null))
+    }
+
+    @Test
+    fun `adopting a course stores its record first, inserts it once under its remote id, then updates that course`() = runBlocking {
+        val record = record("Vanema rohi", isCustom = true, id = 7_000_001)
+        val first = repository.adoptMedicationEntry(course(7_000_001, DAY, targetUid = "remote", id = 900), record, "child")!!
+        val again = repository.adoptMedicationEntry(course(7_000_001, OTHER_DAY, id = 900), record, "child")!!
+        val unchanged = repository.adoptMedicationEntry(course(7_000_001, OTHER_DAY, id = 900), record, "child")!!
+
+        val stored = course(7_000_001, OTHER_DAY, targetUid = "child", remoteId = 900, id = first.entry.id)
+        assertEquals(course(7_000_001, DAY, targetUid = "child", remoteId = 900, id = first.entry.id), first.entry)
+        assertEquals(true, first.inserted)
+        assertEquals(AdoptedMedicationEntry(stored, inserted = false), again)
+        assertEquals(AdoptedMedicationEntry(stored, inserted = false), unchanged)
+        assertEquals(listOf(stored), repository.getAllMedicationEntriesTarget("child"))
+        assertEquals(record.copy(targetUid = "child"), repository.getMedicationRecord(7_000_001))
+    }
+
+    @Test
+    fun `adopting a course keeps a local course of the same medication and start, and skips an unknown medication`() = runBlocking {
+        val med = repository.insertMedication(record("Nasonex"))
+        val local = repository.insertMedicationEntry(course(med, DAY))
+
+        val adopted = repository.adoptMedicationEntry(course(med, DAY, remoteId = 900, id = 5).copy(notes = "õhtul"), null, null)!!
+
+        assertEquals(AdoptedMedicationEntry(course(med, DAY, id = local).copy(notes = "õhtul"), inserted = false), adopted)
+        assertEquals(listOf(adopted.entry), repository.getAllMedicationEntriesOwn())
+        assertNull(repository.adoptMedicationEntry(course(555, DAY, id = 6), null, null))
+        assertEquals(listOf(adopted.entry), repository.getAllMedicationEntriesOwn())
     }
 
     @Test
