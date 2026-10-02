@@ -1,6 +1,6 @@
 package ee.nano.ui.analysis
 
-import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.SymptomRecord

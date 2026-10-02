@@ -8,19 +8,6 @@ private fun allowed(file: String, ref: String, rules: String, removedBy: String)
     Allowed("$MAIN/$file", ref, rules.split(' ').toSet(), removedBy)
 
 internal val layeringAllowlist: List<Allowed> = listOf(
-    allowed("ui/analysis/AnalysisDataViewModel.kt", "ee.nano.data.remote.DiaryEntryWithDetails", "L1", "11.5"),
-    allowed("ui/analysis/CorrelationSectionContent.kt", "ee.nano.data.remote.DiaryEntryWithDetails", "L1", "11.5"),
-    allowed("ui/analysis/CorrelationViewModel.kt", "ee.nano.data.remote.DiaryEntryWithDetails", "L1", "11.5"),
-    allowed("ui/analysis/SyncedSymptomCatalogue.kt", "ee.nano.data.remote.DiaryEntryWithDetails", "L1", "11.5"),
-    allowed("ui/diary/ActiveRemoteRecords.kt", "ee.nano.data.remote.DiaryEntryWithDetails", "L1", "11.5"),
-    allowed("ui/diary/CalendarSectionContract.kt", "ee.nano.data.remote.DiaryEntryWithDetails", "L1", "11.5"),
-    allowed("ui/diary/CalendarViewModel.kt", "ee.nano.data.remote.DiaryEntryWithDetails", "L1", "11.5"),
-    allowed("sync/SyncViewModel.kt", "ee.nano.data.remote.DiaryEntryWithDetails", "L1", "11.5"),
-    allowed("ui/diary/CalendarViewModel.kt", "ee.nano.data.local.DayRecordMerge", "L1", "11.5"),
-    allowed("ui/diary/SymptomMarkCalendar.kt", "ee.nano.data.local.DayRecordMerge", "L1", "11.5"),
-    allowed("sync/SyncViewModel.kt", "ee.nano.data.local.DayRecordMerge", "L1", "11.5"),
-    allowed("ui/diary/CalendarViewModel.kt", "ee.nano.data.local.DiaryDatabase", "L1", "11.5"),
-
     allowed("ui/diary/CalendarViewModel.kt", "ee.nano.data.local.UserProfileStore", "L1", "11.6"),
     allowed("ui/analysis/AnalysisDataViewModel.kt", "ee.nano.data.local.UserProfileStore", "L1 L2", "11.6"),
     allowed("ui/pollen/OieViewModel.kt", "ee.nano.data.local.UserProfileStore", "L1", "11.6"),

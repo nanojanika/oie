@@ -27,7 +27,7 @@ class EffectivenessEvidenceRepositoryImplTest {
     private val medicationRepo = mockk<IMedicationRepository>()
     private val syncService = mockk<SyncService>()
 
-    private lateinit var diaryDetails: MutableStateFlow<Map<String, List<ee.nano.data.remote.DiaryEntryWithDetails>>>
+    private lateinit var diaryDetails: MutableStateFlow<Map<String, List<ee.nano.domain.model.DiaryEntryWithDetails>>>
     private lateinit var symptomMarks: MutableStateFlow<Map<String, List<SymptomMark>>>
     private lateinit var medicationLogs: MutableStateFlow<Map<String, List<MedicationTakenLog>>>
     private lateinit var medicationEntries: MutableStateFlow<Map<String, List<MedicationEntry>>>
@@ -207,7 +207,7 @@ class EffectivenessEvidenceRepositoryImplTest {
         val entry = DiaryEntry(id = 7, date = "2026-06-05", overallSeverity = 3)
         diaryDetails.value = mapOf(
             childUid to listOf(
-                ee.nano.data.remote.DiaryEntryWithDetails(
+                ee.nano.domain.model.DiaryEntryWithDetails(
                     entry = entry,
                     symptoms = listOf(
                         DiarySymptom(entry.id, 11, 2),

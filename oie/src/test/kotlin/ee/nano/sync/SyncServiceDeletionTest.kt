@@ -15,7 +15,7 @@ import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.WriteBatch
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
-import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord

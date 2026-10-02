@@ -14,7 +14,7 @@ import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
-import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.CustomIcon

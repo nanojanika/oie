@@ -32,8 +32,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ee.nano.sync.AccountDeletionRequest
-import ee.nano.sync.RoleChangeRequest
+import ee.nano.domain.model.AccountDeletionRequest
+import ee.nano.domain.model.RoleChangeRequest
 import ee.nano.sync.SyncViewModel
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage

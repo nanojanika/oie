@@ -5,7 +5,7 @@ import ee.nano.domain.model.AVATAR_OPTIONS
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.UserProfile
-import ee.nano.sync.ChildLinkPreview
+import ee.nano.domain.model.ChildLinkPreview
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.rememberIsActualTablet

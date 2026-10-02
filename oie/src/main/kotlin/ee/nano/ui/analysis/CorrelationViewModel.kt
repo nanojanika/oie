@@ -2,7 +2,7 @@ package ee.nano.ui.analysis
 
 import ee.nano.util.DateUtils
 import ee.nano.data.local.DiaryDao
-import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.analysis.CorrelationAnalyzer
 import ee.nano.domain.analysis.DatedStation
 import ee.nano.domain.analysis.CorrelationResult

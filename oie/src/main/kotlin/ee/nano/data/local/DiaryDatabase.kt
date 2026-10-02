@@ -125,19 +125,17 @@ abstract class DiaryDatabase : RoomDatabase() {
             }
         }
 
-        const val ONE_SELF_ENTRY_PER_DATE = "one self diary entry per date"
-
         internal fun createSelfDiaryEntryGuards(db: SupportSQLiteDatabase) {
             db.execSQL(
                 "CREATE TRIGGER IF NOT EXISTS diary_entries_one_self_entry_per_date_insert " +
                     "BEFORE INSERT ON diary_entries WHEN NEW.target_uid IS NULL " +
-                    "BEGIN SELECT RAISE(ABORT, '$ONE_SELF_ENTRY_PER_DATE') " +
+                    "BEGIN SELECT RAISE(ABORT, '${DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE}') " +
                     "WHERE EXISTS (SELECT 1 FROM diary_entries WHERE date = NEW.date AND target_uid IS NULL AND (NEW.id IS NULL OR id != NEW.id)); END"
             )
             db.execSQL(
                 "CREATE TRIGGER IF NOT EXISTS diary_entries_one_self_entry_per_date_update " +
                     "BEFORE UPDATE OF date, target_uid ON diary_entries WHEN NEW.target_uid IS NULL " +
-                    "BEGIN SELECT RAISE(ABORT, '$ONE_SELF_ENTRY_PER_DATE') " +
+                    "BEGIN SELECT RAISE(ABORT, '${DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE}') " +
                     "WHERE EXISTS (SELECT 1 FROM diary_entries WHERE date = NEW.date AND target_uid IS NULL AND id NOT IN (NEW.id, OLD.id)); END"
             )
         }
@@ -190,20 +188,18 @@ abstract class DiaryDatabase : RoomDatabase() {
             }
         }
 
-        const val ONE_SELF_MARK_PER_DATE = "one self symptom mark per date"
-
         internal fun createSelfSymptomMarkGuards(db: SupportSQLiteDatabase) {
             db.execSQL("DROP TRIGGER IF EXISTS symptom_marks_one_self_mark_per_date_insert")
             db.execSQL(
                 "CREATE TRIGGER IF NOT EXISTS symptom_marks_one_self_mark_per_date_insert " +
                     "BEFORE INSERT ON symptom_marks WHEN NEW.target_uid IS NULL " +
-                    "BEGIN SELECT RAISE(ABORT, '$ONE_SELF_MARK_PER_DATE') " +
+                    "BEGIN SELECT RAISE(ABORT, '${DayRecordConstraints.ONE_SELF_MARK_PER_DATE}') " +
                     "WHERE EXISTS (SELECT 1 FROM symptom_marks WHERE date = NEW.date AND target_uid IS NULL AND (NEW.id IS NULL OR id != NEW.id)); END"
             )
             db.execSQL(
                 "CREATE TRIGGER IF NOT EXISTS symptom_marks_one_self_mark_per_date_update " +
                     "BEFORE UPDATE OF date, target_uid ON symptom_marks WHEN NEW.target_uid IS NULL " +
-                    "BEGIN SELECT RAISE(ABORT, '$ONE_SELF_MARK_PER_DATE') " +
+                    "BEGIN SELECT RAISE(ABORT, '${DayRecordConstraints.ONE_SELF_MARK_PER_DATE}') " +
                     "WHERE EXISTS (SELECT 1 FROM symptom_marks WHERE date = NEW.date AND target_uid IS NULL AND id NOT IN (NEW.id, OLD.id)); END"
             )
         }

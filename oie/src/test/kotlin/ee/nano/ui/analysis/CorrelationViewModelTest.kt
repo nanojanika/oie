@@ -18,7 +18,7 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.AllergenEntry
-import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.MedicationEntry
