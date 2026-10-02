@@ -1,0 +1,215 @@
+package ee.nano.testsupport
+
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.newRecordId
+import ee.nano.domain.repository.IMedicationRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import java.util.Arrays
+
+internal class FakeMedicationRepository(
+    records: List<MedicationRecord> = emptyList(),
+    entries: List<MedicationEntry> = emptyList(),
+    takenLogs: List<MedicationTakenLog> = emptyList(),
+) : IMedicationRepository {
+
+    private val recordRows = MutableStateFlow(records.associateBy { it.id })
+    private val entryRows = entries.associateBy { it.id }.toSortedMap()
+    private val logRows = takenLogs.associateBy { it.id }.toSortedMap()
+    private var lastRecordId = records.maxOfOrNull { it.id } ?: 0L
+    private var lastEntryId = entries.maxOfOrNull { it.id } ?: 0L
+    private var lastLogId = takenLogs.maxOfOrNull { it.id } ?: 0L
+
+    val records: List<MedicationRecord> get() = recordRows.value.values.sortedBy { it.id }
+
+    val entries: List<MedicationEntry> get() = entryRows.values.toList()
+
+    val takenLogs: List<MedicationTakenLog> get() = logRows.values.toList()
+
+    override suspend fun insertMedication(medication: MedicationRecord): Long {
+        val id = if (medication.id == 0L) lastRecordId + 1 else medication.id
+        if (id in recordRows.value) return SKIPPED
+        recordRows.value += id to medication.copy(id = id)
+        lastRecordId = maxOf(lastRecordId, id)
+        return id
+    }
+
+    override suspend fun insertMedicationWithFreshId(medication: MedicationRecord): MedicationRecord {
+        var candidate = medication
+        repeat(FRESH_ID_ATTEMPTS) {
+            val id = insertMedication(candidate)
+            if (id != SKIPPED) return candidate.copy(id = id)
+            candidate = candidate.copy(id = newRecordId())
+        }
+        error("no free medication record id after $FRESH_ID_ATTEMPTS attempts")
+    }
+
+    override suspend fun adoptMedicationRecord(record: MedicationRecord, targetUid: String?): Long {
+        val recordTarget = if (record.isCustom) targetUid else null
+        recordRows.value[record.id]
+            ?.takeIf { !it.isCustom || it.targetUid == recordTarget }
+            ?.let { return it.id }
+        getMedicationByName(record.name, recordTarget)?.let { return it.id }
+        return insertMedicationWithFreshId(record.copy(targetUid = recordTarget)).id
+    }
+
+    override suspend fun updateMedication(medication: MedicationRecord) {
+        if (medication.id in recordRows.value) recordRows.value += medication.id to medication
+    }
+
+    override suspend fun deleteMedication(medication: MedicationRecord) {
+        if (medication.id !in recordRows.value) return
+        recordRows.value -= medication.id
+        entryRows.values.filter { it.medicationId == medication.id }.forEach { deleteMedicationEntryById(it.id) }
+    }
+
+    override fun getAllMedications(targetUid: String?): Flow<List<MedicationRecord>> =
+        recordRows.map { visibleTo(it, targetUid) }
+
+    override suspend fun getAllMedicationsOnce(targetUid: String?): List<MedicationRecord> =
+        visibleTo(recordRows.value, targetUid)
+
+    override suspend fun getAllMedicationsUnfilteredOnce(): List<MedicationRecord> = records
+
+    override suspend fun getMedicationByName(name: String, targetUid: String?): MedicationRecord? =
+        records.firstOrNull { it.name == name && it.targetUid == targetUid }
+
+    override suspend fun getMedicationRecord(id: Long): MedicationRecord? = recordRows.value[id]
+
+    override suspend fun insertMedicationEntry(entry: MedicationEntry): Long {
+        val id = if (entry.id == 0L) lastEntryId + 1 else entry.id
+        if (id in entryRows) return SKIPPED
+        entryRows[id] = entry.copy(id = id)
+        lastEntryId = maxOf(lastEntryId, id)
+        return id
+    }
+
+    override suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry {
+        var candidate = entry
+        repeat(FRESH_ID_ATTEMPTS) {
+            val id = insertMedicationEntry(candidate)
+            if (id != SKIPPED) return candidate.copy(id = id)
+            candidate = candidate.copy(id = newRecordId())
+        }
+        error("no free medication entry id after $FRESH_ID_ATTEMPTS attempts")
+    }
+
+    override suspend fun updateMedicationEntry(entry: MedicationEntry) {
+        if (entry.id in entryRows) entryRows[entry.id] = entry
+    }
+
+    override suspend fun updateMedicationStatus(id: Long, status: MedicationStatus) {
+        entryRows[id]?.let { entryRows[id] = it.copy(status = status) }
+    }
+
+    override suspend fun syncMedicationStatuses(today: String): List<Long> {
+        val toComplete = entryRows.values
+            .filter { it.status != MedicationStatus.COMPLETED && it.endDate != null && it.endDate < today }
+            .map { it.id }
+        toComplete.forEach { updateMedicationStatus(it, MedicationStatus.COMPLETED) }
+        entryRows.values
+            .filter { it.status == MedicationStatus.PLANNED && it.startDate <= today && (it.endDate == null || it.endDate >= today) }
+            .forEach { updateMedicationStatus(it.id, MedicationStatus.ACTIVE) }
+        return toComplete
+    }
+
+    override suspend fun deleteMedicationEntry(entry: MedicationEntry) = deleteMedicationEntryById(entry.id)
+
+    override suspend fun deleteMedicationEntryById(id: Long) {
+        if (entryRows.remove(id) == null) return
+        logRows.values.removeAll { it.medicationEntryId == id }
+    }
+
+    override suspend fun getMedicationEntry(id: Long): MedicationEntry? = entryRows[id]
+
+    override suspend fun getMedicationEntryByRemoteId(remoteId: Long): MedicationEntry? =
+        entryRows.values.firstOrNull { it.remoteId == remoteId }
+
+    override suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?): MedicationEntry? =
+        entryRows.values.firstOrNull { it.medicationId == medicationId && it.startDate == startDate && it.targetUid == targetUid }
+
+    override suspend fun getMedicationEntriesInRange(startDate: String, endDate: String, targetUid: String?): List<MedicationEntry> =
+        overlapping(startDate, endDate, targetUid).sortedBy { it.startDate }
+
+    override suspend fun getMedicationEntriesForDate(date: String, targetUid: String?): List<MedicationEntry> =
+        overlapping(date, date, targetUid)
+
+    override suspend fun getActiveMedicationEntries(): List<MedicationEntry> =
+        entryRows.values.filter { it.status != MedicationStatus.COMPLETED }.sortedBy { it.startDate }
+
+    override suspend fun getAllMedicationEntriesOwn(): List<MedicationEntry> = coursesOf(null)
+
+    override suspend fun getAllMedicationEntriesTarget(targetUid: String): List<MedicationEntry> = coursesOf(targetUid)
+
+    override suspend fun getActiveMedicationEntriesOwn(): List<MedicationEntry> =
+        coursesOf(null).filter { it.status != MedicationStatus.COMPLETED }
+
+    override suspend fun getActiveMedicationEntriesTarget(targetUid: String): List<MedicationEntry> =
+        coursesOf(targetUid).filter { it.status != MedicationStatus.COMPLETED }
+
+    override suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String): List<MedicationEntry> =
+        overlapping(startDate, endDate, null)
+
+    override suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String): List<MedicationEntry> =
+        overlapping(startDate, endDate, targetUid)
+
+    override suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long {
+        val id = if (log.id == 0L) lastLogId + 1 else log.id
+        if (id in logRows) return SKIPPED
+        if (logRows.values.any { it.medicationEntryId == log.medicationEntryId && it.date == log.date }) return SKIPPED
+        logRows[id] = log.copy(id = id)
+        lastLogId = maxOf(lastLogId, id)
+        return id
+    }
+
+    override suspend fun deleteMedicationTakenLog(log: MedicationTakenLog) {
+        logRows.remove(log.id)
+    }
+
+    override suspend fun getMedicationTakenLogsForEntry(entryId: Long): List<MedicationTakenLog> =
+        logRows.values.filter { it.medicationEntryId == entryId }.sortedBy { it.date }
+
+    override suspend fun getMedicationTakenLogForDate(entryId: Long, date: String, targetUid: String?): MedicationTakenLog? =
+        logsOf(targetUid).firstOrNull { it.medicationEntryId == entryId && it.date == date }
+
+    override suspend fun getMedicationTakenLogsForDate(date: String, targetUid: String?): List<MedicationTakenLog> =
+        logsOf(targetUid).filter { it.date == date }
+
+    override suspend fun getMedicationTakenLogsInRange(startDate: String, endDate: String, targetUid: String?): List<MedicationTakenLog> =
+        logsOf(targetUid).filter { it.date in startDate..endDate }
+
+    override suspend fun getMedicationTakenLogsForEntryInRange(
+        entryId: Long,
+        startDate: String,
+        endDate: String,
+        targetUid: String?,
+    ): List<MedicationTakenLog> =
+        logsOf(targetUid).filter { it.medicationEntryId == entryId && it.date in startDate..endDate }.sortedBy { it.date }
+
+    private fun overlapping(start: String, end: String, targetUid: String?): List<MedicationEntry> =
+        entryRows.values.filter { it.targetUid == targetUid && it.startDate <= end && (it.endDate == null || it.endDate >= start) }
+
+    private fun coursesOf(targetUid: String?): List<MedicationEntry> =
+        entryRows.values.filter { it.targetUid == targetUid }.sortedBy { it.startDate }
+
+    private fun logsOf(targetUid: String?): List<MedicationTakenLog> =
+        logRows.values.filter { log -> entryRows[log.medicationEntryId]?.let { it.targetUid == targetUid } == true }
+
+    private companion object {
+        const val SKIPPED = -1L
+
+        const val FRESH_ID_ATTEMPTS = 5
+
+        fun visibleTo(rows: Map<Long, MedicationRecord>, targetUid: String?): List<MedicationRecord> = rows.values
+            .filter { !it.isCustom || it.targetUid == targetUid }
+            .sortedWith(
+                compareBy<MedicationRecord> { it.isCustom }
+                    .thenComparator { a, b -> Arrays.compare(a.name.codePoints().toArray(), b.name.codePoints().toArray()) }
+                    .thenBy { it.id },
+            )
+    }
+}

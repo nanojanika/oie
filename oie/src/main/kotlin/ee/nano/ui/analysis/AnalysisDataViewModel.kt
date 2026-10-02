@@ -3,7 +3,6 @@ package ee.nano.ui.analysis
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
-import ee.nano.data.local.DiaryDao
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.DateRange
@@ -40,6 +39,7 @@ import ee.nano.analysis.AnalysisOrchestrator
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
@@ -103,10 +103,10 @@ sealed interface CsvExportEvent {
 }
 
 class AnalysisDataViewModel(
-    private val dao:          DiaryDao,
     private val diaryEntries: IDiaryEntryRepository,
     private val symptomCatalog: ISymptomCatalogRepository,
     private val dayMarks: IDayMarkRepository,
+    private val medications: IMedicationRepository,
     private val pendingCleanups: IPendingCleanupRepository,
     private val profileStore: IUserProfileRepository,
     private val clock:        IClock,
@@ -476,12 +476,12 @@ class AnalysisDataViewModel(
 
                 val localMedicationEntries = if (shouldLoadLocalData) {
                     try {
-                        dao.getMedicationEntriesInRange(state.startDate, state.endDate, activeTargetUid)
+                        medications.getMedicationEntriesInRange(state.startDate, state.endDate, activeTargetUid)
                     } catch (_: Exception) { emptyList() }
                 } else emptyList()
                 val localMedicationRecords = if (shouldLoadLocalData) {
                     try {
-                        dao.getAllMedicationsOnce(activeTargetUid).associateBy { it.id }
+                        medications.getAllMedicationsOnce(activeTargetUid).associateBy { it.id }
                     } catch (_: Exception) { emptyMap() }
                 } else emptyMap()
                 fun inRange(entries: List<MedicationEntry>) = entries.filter {
@@ -584,8 +584,8 @@ class AnalysisDataViewModel(
 
                 val (medPeriods, medTaken) = medicationExport(
                     mergeLocalAndMirrorMedication(
-                        MedicationLayer(dao.getAllMedicationEntriesOwn(), dao.getAllMedicationsOnce(null)),
-                        dao.getMedicationTakenLogsInRange(state.startDate, state.endDate, null),
+                        MedicationLayer(medications.getAllMedicationEntriesOwn(), medications.getAllMedicationsOnce(null)),
+                        medications.getMedicationTakenLogsInRange(state.startDate, state.endDate, null),
                         MedicationLayer(
                             syncViewModel?.remoteOwnMedicationEntries?.value.orEmpty(),
                             syncViewModel?.remoteOwnMedicationRecords?.value.orEmpty()
@@ -695,8 +695,8 @@ class AnalysisDataViewModel(
                 
                 val (medPeriods, medTaken) = medicationExport(
                     mergeLocalAndMirrorMedication(
-                        MedicationLayer(dao.getAllMedicationEntriesTarget(id), dao.getAllMedicationsOnce(id)),
-                        dao.getMedicationTakenLogsInRange(state.startDate, state.endDate, id),
+                        MedicationLayer(medications.getAllMedicationEntriesTarget(id), medications.getAllMedicationsOnce(id)),
+                        medications.getMedicationTakenLogsInRange(state.startDate, state.endDate, id),
                         MedicationLayer(
                             syncViewModel?.dependentMedicationEntries?.value?.get(id).orEmpty(),
                             syncViewModel?.dependentMedicationRecords?.value?.get(id).orEmpty()
