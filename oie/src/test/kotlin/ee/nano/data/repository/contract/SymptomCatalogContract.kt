@@ -77,29 +77,32 @@ abstract class SymptomCatalogContract : RepositoryContract<ISymptomCatalogReposi
 
     @Test
     fun `the symptom flow emits again after every insert, update and delete`() = runBlocking {
-        val symptoms = repository.getAllSymptoms()
-        symptoms.awaitValue(emptyList())
+        repository.getAllSymptoms().collectLive {
+            awaitValue(emptyList())
 
-        val id = repository.insertSymptom(custom("Peavalu"))
-        symptoms.awaitValue(listOf(custom("Peavalu", id = id)))
+            val id = repository.insertSymptom(custom("Peavalu"))
+            awaitValue(listOf(custom("Peavalu", id = id)))
 
-        repository.updateSymptom(custom("Migreen", id = id))
-        symptoms.awaitValue(listOf(custom("Migreen", id = id)))
+            repository.updateSymptom(custom("Migreen", id = id))
+            awaitValue(listOf(custom("Migreen", id = id)))
 
-        repository.deleteSymptomWithJunctions(custom("Migreen", id = id))
-        symptoms.awaitValue(emptyList())
+            repository.deleteSymptomWithJunctions(custom("Migreen", id = id))
+            awaitValue(emptyList())
+        }
     }
 
     @Test
     fun `custom icons read oldest first and the flow emits again after an insert`() = runBlocking {
-        val icons = repository.getAllCustomIcons()
-        icons.awaitValue(emptyList())
+        repository.getAllCustomIcons().collectLive {
+            awaitValue(emptyList())
 
-        val sun = repository.insertCustomIcon(CustomIcon(icon = "🌞"))
-        val flower = repository.insertCustomIcon(CustomIcon(icon = "🌼"))
+            val sun = repository.insertCustomIcon(CustomIcon(id = 5, icon = "🌞"))
+            val flower = repository.insertCustomIcon(CustomIcon(id = 2, icon = "🌼"))
+            val tulip = repository.insertCustomIcon(CustomIcon(icon = "🌷"))
 
-        assertEquals(listOf(1L, 2L), listOf(sun, flower))
-        icons.awaitValue(listOf(CustomIcon(sun, "🌞"), CustomIcon(flower, "🌼")))
+            assertEquals(listOf(5L, 2L, 6L), listOf(sun, flower, tulip))
+            awaitValue(listOf(CustomIcon(flower, "🌼"), CustomIcon(sun, "🌞"), CustomIcon(tulip, "🌷")))
+        }
     }
 
     @Test
