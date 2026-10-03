@@ -441,33 +441,18 @@ class SyncViewModel(
         }
     }
 
-    fun toggleDependentSymptomMark(dependentId: String, dateStr: String) {
-        if (!canWriteFor(dependentId)) return
-        val parentUid = syncAuth.currentUid.value ?: return
-        toggleRemoteDateItem(
-            items = dependentSymptomMarks.value[dependentId].orEmpty(),
-            dateStr = dateStr,
-            itemDate = SymptomMark::date,
-            itemId = SymptomMark::id,
-            create = { newRemoteSymptomMark(dateStr) },
-            delete = { markId -> diaryWrites.deleteDependentSymptomMark(parentUid, dependentId, markId) },
-            insert = { mark -> diaryWrites.uploadDependentSymptomMark(parentUid, dependentId, mark) }
-        )
-    }
+    fun toggleDependentSymptomMark(dependentId: String, dateStr: String) = writes.toggleDependentSymptomMark(dependentId, dateStr)
 
-    fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark) {
-        if (!canWriteFor(dependentId)) return
-        val parentUid = syncAuth.currentUid.value ?: return
-        diaryWrites.uploadDependentSymptomMark(parentUid, dependentId, mark)
-    }
+    fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark) = writes.uploadDependentSymptomMark(dependentId, mark)
 
-    fun deleteDependentSymptomMark(dependentId: String, markId: Long) {
-        if (!canWriteFor(dependentId)) return
-        val parentUid = syncAuth.currentUid.value ?: return
-        diaryWrites.deleteDependentSymptomMark(parentUid, dependentId, markId)
-    }
+    fun deleteDependentSymptomMark(dependentId: String, markId: Long) = writes.deleteDependentSymptomMark(dependentId, markId)
 
     enum class PairingStatus { IDLE, GENERATED, SUCCESS, FAILED, EXPIRED }
+
+    private val writes = RemoteWriteRouter(
+        syncAuth, diaryWrites, medicationWrites, profileStore, personCache, ownRemoteData, linkedChildrenData, dependentsData,
+        currentStationId = { _selectedContext.value.station.id }
+    )
 
     private val pairing = PairingController(viewModelScope, relationCommands) { uid ->
         if (_selectedContext.value.activePerson == PersonTarget.LinkedChild(uid)) {
@@ -630,34 +615,14 @@ class SyncViewModel(
         return hasDiary || hasMarks || hasQuick || hasMeds
     }
 
-    fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?) {
-        if (!canWriteFor(uid.ifBlank { null })) return
-        val currentUid = syncAuth.currentUid.value ?: return
-        val targetUid  = uid.ifBlank { currentUid }
-        if (insertedMark != null) {
-            diaryWrites.uploadSymptomMark(targetUid, insertedMark)
-        } else if (deletedMarkId != null) {
-            diaryWrites.deleteSymptomMarkRemote(targetUid, deletedMarkId)
-        }
-    }
+    fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?) =
+        writes.onSymptomMarkToggled(uid, insertedMark, deletedMarkId)
 
-    fun uploadQuickMark(mark: QuickMark, targetUid: String? = null) {
-        if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncAuth.currentUid.value ?: return
-        diaryWrites.uploadQuickMark(uid, mark)
-    }
+    fun uploadQuickMark(mark: QuickMark, targetUid: String? = null) = writes.uploadQuickMark(mark, targetUid)
 
-    fun uploadQuickMarkCorrection(mark: QuickMark, targetUid: String? = null) {
-        if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncAuth.currentUid.value ?: return
-        diaryWrites.uploadQuickMark(uid, mark, isCorrection = true)
-    }
+    fun uploadQuickMarkCorrection(mark: QuickMark, targetUid: String? = null) = writes.uploadQuickMarkCorrection(mark, targetUid)
 
-    fun deleteQuickMarkRemote(markId: Long, targetUid: String? = null) {
-        if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncAuth.currentUid.value ?: return
-        diaryWrites.deleteQuickMarkRemote(uid, markId)
-    }
+    fun deleteQuickMarkRemote(markId: Long, targetUid: String? = null) = writes.deleteQuickMarkRemote(markId, targetUid)
 
     fun uploadDiaryEntryFull(
         entry: DiaryEntry,
@@ -665,117 +630,30 @@ class SyncViewModel(
         allergens: List<AllergenEntry>,
         symptomRecords: List<SymptomRecord>,
         targetUid: String? = null
-    ) {
-        if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncAuth.currentUid.value ?: return
-        diaryWrites.uploadDiaryEntryFull(uid, entry, symptoms, allergens, symptomRecords)
-    }
+    ) = writes.uploadDiaryEntryFull(entry, symptoms, allergens, symptomRecords, targetUid)
 
-    fun deleteDiaryEntryRemote(entryId: Long, targetUid: String? = null) {
-        if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncAuth.currentUid.value ?: return
-        diaryWrites.deleteDiaryEntryRemote(uid, entryId)
-    }
+    fun deleteDiaryEntryRemote(entryId: Long, targetUid: String? = null) = writes.deleteDiaryEntryRemote(entryId, targetUid)
 
-    fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String? = null, record: MedicationRecord? = null) {
-        if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncAuth.currentUid.value ?: return
-        medicationWrites.uploadMedicationEntry(uid, entry, record)
-    }
+    fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String? = null, record: MedicationRecord? = null) =
+        writes.uploadMedicationEntry(entry, targetUid, record)
 
-    fun deleteMedicationEntryRemote(entryId: Long, targetUid: String? = null) {
-        if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncAuth.currentUid.value ?: return
-        medicationWrites.deleteMedicationEntryRemote(uid, entryId)
-    }
+    fun deleteMedicationEntryRemote(entryId: Long, targetUid: String? = null) = writes.deleteMedicationEntryRemote(entryId, targetUid)
 
-    fun uploadMedicationRecord(record: MedicationRecord, targetUid: String? = null) {
-        if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncAuth.currentUid.value ?: return
-        medicationWrites.uploadMedicationRecord(uid, record)
-    }
+    fun uploadMedicationRecord(record: MedicationRecord, targetUid: String? = null) = writes.uploadMedicationRecord(record, targetUid)
 
-    fun deleteMedicationRecordRemote(recordId: Long, targetUid: String? = null) {
-        if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncAuth.currentUid.value ?: return
-        medicationWrites.deleteMedicationRecordRemote(uid, recordId)
-    }
+    fun deleteMedicationRecordRemote(recordId: Long, targetUid: String? = null) = writes.deleteMedicationRecordRemote(recordId, targetUid)
 
-    fun uploadMedicationTakenLog(log: MedicationTakenLog, targetUid: String? = null) {
-        if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncAuth.currentUid.value ?: return
-        medicationWrites.uploadMedicationTakenLog(uid, log)
-    }
+    fun uploadMedicationTakenLog(log: MedicationTakenLog, targetUid: String? = null) = writes.uploadMedicationTakenLog(log, targetUid)
 
-    fun deleteMedicationTakenLogRemote(logId: Long, targetUid: String? = null) {
-        if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncAuth.currentUid.value ?: return
-        medicationWrites.deleteMedicationTakenLogRemote(uid, logId)
-    }
+    fun deleteMedicationTakenLogRemote(logId: Long, targetUid: String? = null) = writes.deleteMedicationTakenLogRemote(logId, targetUid)
 
-    fun deleteOwnRemoteSymptomMarkByDate(dateStr: String) {
-        if (!canWriteFor(null)) return
-        val mark = remoteOwnSymptomMarks.value.find { it.date == dateStr } ?: return
-        val uid  = syncAuth.currentUid.value ?: return
-        diaryWrites.deleteSymptomMarkRemote(uid, mark.id)
-    }
+    fun deleteOwnRemoteSymptomMarkByDate(dateStr: String) = writes.deleteOwnRemoteSymptomMarkByDate(dateStr)
 
-    fun deleteSymptomMarkRemoteUngated(uid: String, markId: Long) = diaryWrites.deleteSymptomMarkRemote(uid, markId)
+    fun deleteSymptomMarkRemoteUngated(uid: String, markId: Long) = writes.deleteSymptomMarkRemoteUngated(uid, markId)
 
-    fun updateChildSymptomMark(childUid: String, mark: SymptomMark) {
-        if (!canWriteFor(childUid)) return
-        diaryWrites.uploadSymptomMark(childUid, mark)
-    }
+    fun updateChildSymptomMark(childUid: String, mark: SymptomMark) = writes.updateChildSymptomMark(childUid, mark)
 
-    fun toggleChildSymptomMark(childUid: String, dateStr: String) {
-        if (!canWriteFor(childUid)) return
-        toggleRemoteDateItem(
-            items = childrenSymptomMarks.value[childUid].orEmpty(),
-            dateStr = dateStr,
-            itemDate = SymptomMark::date,
-            itemId = SymptomMark::id,
-            create = { newRemoteSymptomMark(dateStr) },
-            delete = { markId -> diaryWrites.deleteSymptomMarkRemote(childUid, markId) },
-            insert = { mark -> diaryWrites.uploadSymptomMark(childUid, mark) }
-        )
-    }
-
-    private fun newRemoteSymptomMark(dateStr: String) = SymptomMark(
-        id = System.currentTimeMillis(),
-        date = dateStr,
-        createdAt = System.currentTimeMillis(),
-        stationId = _selectedContext.value.station.id
-    )
-
-    private inline fun <Item> toggleRemoteDateItem(
-        items: List<Item>,
-        dateStr: String,
-        itemDate: (Item) -> String,
-        itemId: (Item) -> Long,
-        create: () -> Item,
-        delete: (Long) -> Unit,
-        insert: (Item) -> Unit
-    ) {
-        val existingItem = items.find { itemDate(it) == dateStr }
-        if (existingItem != null) {
-            delete(itemId(existingItem))
-        } else {
-            insert(create())
-        }
-    }
-
-    private fun canWriteFor(targetUid: String?): Boolean {
-        if (profile.value.isInactive) return false
-        if (targetUid == null || dependents.value.any { it.id == targetUid }) return true
-        val child = linkedChildren.value.find { it.uid == targetUid }
-        val blocked = when {
-            child != null -> child.isInactive
-            personCache.getPersonType(targetUid) != TYPE_CHILD -> false
-            else -> true
-        }
-        if (blocked) diaryWrites.reportWriteRejected()
-        return !blocked
-    }
+    fun toggleChildSymptomMark(childUid: String, dateStr: String) = writes.toggleChildSymptomMark(childUid, dateStr)
 
     private val remoteCleanupLock = Mutex()
 
