@@ -1,6 +1,5 @@
 package ee.nano.ui.diary
 
-import ee.nano.domain.model.DayRecordConstraints
 import ee.nano.util.DateUtils
 import ee.nano.domain.model.DayRecordMerge
 import ee.nano.domain.model.DiaryEntryWithDetails
@@ -30,9 +29,9 @@ import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
+import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import ee.nano.ui.analysis.SyncedSymptomCatalogue
 
-import android.database.sqlite.SQLiteConstraintException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.enum.OieIndicator
@@ -59,6 +58,7 @@ class CalendarViewModel(
     private val oieRepo: IOieRepository,
     private val reminderScheduler: IMedicationReminderScheduler,
     private val saveDiaryEntry: SaveDiaryEntryUseCase,
+    private val toggleDayMark: ToggleDayMarkUseCase,
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = 60_000L,
     private val profileStore: IUserProfileRepository
@@ -598,20 +598,27 @@ class CalendarViewModel(
         }
     }
 
-    private fun primaryMonitoredSymptomId(): Long? = _monitoredSymptomIds.value.find { it > 0 }
+    private fun primaryMonitoredSymptomId(): Long? = ToggleDayMarkUseCase.primaryMonitoredSymptomId(_monitoredSymptomIds.value)
+
+    private val dayMarkWrites = ToggleDayMarkUseCase.Writes(
+        currentStationId = ::currentStationId,
+        onDiaryEntrySaved = { entry, symptoms, allergens -> onDiaryEntrySaved?.invoke(entry, symptoms, allergens) },
+        onDiaryEntryDeleted = { id -> onDiaryEntryDeleted?.invoke(id) },
+        onSymptomMarkToggled = { mark, deletedId -> onSymptomMarkToggled?.invoke(mark, deletedId) }
+    )
+
+    private suspend fun changeDayMark(change: ToggleDayMarkUseCase.Change, dateStr: String, note: String, targetUid: String?) {
+        when (toggleDayMark(change, dateStr, note, targetUid, { _monitoredSymptomIds.value }, dayMarkWrites)) {
+            ToggleDayMarkUseCase.Stored.DIARY_ENTRY -> refreshAfterDiarySymptomToggle()
+            ToggleDayMarkUseCase.Stored.SYMPTOM_MARK -> refreshSymptomMarks()
+        }
+    }
 
     fun toggleSymptomMark(dateStr: String, note: String = "", targetUid: String? = null) {
         viewModelScope.launch {
             val effectiveTargetUid = targetUid ?: _activeTargetUid
             dayLock(dateStr, effectiveTargetUid).withLock {
-                val primarySymptomId = primaryMonitoredSymptomId()
-                if (primarySymptomId != null) {
-                    toggleDiarySymptom(dateStr, note, effectiveTargetUid, primarySymptomId)
-                    refreshAfterDiarySymptomToggle()
-                } else {
-                    toggleLocalSymptomMark(dateStr, note, effectiveTargetUid)
-                    refreshSymptomMarks()
-                }
+                changeDayMark(ToggleDayMarkUseCase.Change.Toggle, dateStr, note, effectiveTargetUid)
             }
         }
     }
@@ -620,35 +627,7 @@ class CalendarViewModel(
         viewModelScope.launch {
             val targetUid = _activeTargetUid
             dayLock(dateStr, targetUid).withLock {
-                val primarySymptomId = primaryMonitoredSymptomId()
-                if (primarySymptomId != null) {
-                    val entry = diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull()
-                    if (entry == null) {
-                        createDiaryEntryWithSymptom(dateStr, note, targetUid, primarySymptomId)
-                    } else {
-                        val withNote = if (note.isBlank()) entry else entry.copy(notes = DayRecordMerge.notes(listOf(entry.notes, note)))
-                        if (withNote != entry) diaryEntries.updateEntry(withNote)
-                        val symptoms = diaryEntries.getDiarySymptomsForEntry(entry.id)
-                        if (symptoms.none { it.symptomId == primarySymptomId }) {
-                            addDiarySymptom(withNote, symptoms, primarySymptomId)
-                        } else if (withNote != entry) {
-                            onDiaryEntrySaved?.invoke(withNote, symptoms, diaryEntries.getAllergensForEntryOnce(entry.id))
-                        }
-                    }
-                    refreshAfterDiarySymptomToggle()
-                } else {
-                    val existing = dayMarks.getSymptomMarkForDate(dateStr, targetUid)
-                    if (existing == null) {
-                        insertLocalSymptomMark(dateStr, note, targetUid)
-                    } else {
-                        val withNote = if (note.isBlank()) existing else existing.copy(notes = DayRecordMerge.notes(listOf(existing.notes, note)))
-                        if (withNote != existing) {
-                            dayMarks.updateSymptomMark(withNote)
-                            onSymptomMarkToggled?.invoke(withNote, null)
-                        }
-                    }
-                    refreshSymptomMarks()
-                }
+                changeDayMark(ToggleDayMarkUseCase.Change.Mark, dateStr, note, targetUid)
             }
         }
     }
@@ -671,105 +650,14 @@ class CalendarViewModel(
         viewModelScope.launch {
             val targetUid = _activeTargetUid
             dayLock(dateStr, targetUid).withLock {
-                val entry = diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull { it.id == entryId }
-                if (entry != null) {
-                    val monitored = _monitoredSymptomIds.value.filter { it > 0 }.toSet()
-                    var symptoms = diaryEntries.getDiarySymptomsForEntry(entry.id)
-                    symptoms.filter { it.symptomId in monitored }.forEach { symptom ->
-                        removeDiarySymptom(entry, symptoms, symptom.symptomId)
-                        symptoms = symptoms - symptom
-                    }
-                }
-                refreshAfterDiarySymptomToggle()
+                changeDayMark(ToggleDayMarkUseCase.Change.RemoveFromEntry(entryId), dateStr, "", targetUid)
             }
         }
-    }
-
-    private suspend fun toggleDiarySymptom(dateStr: String, note: String, targetUid: String?, symptomId: Long) {
-        val entry = diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull()
-        if (entry == null) {
-            createDiaryEntryWithSymptom(dateStr, note, targetUid, symptomId)
-            return
-        }
-
-        val symptoms = diaryEntries.getDiarySymptomsForEntry(entry.id)
-        if (symptoms.any { it.symptomId == symptomId }) {
-            removeDiarySymptom(entry, symptoms, symptomId)
-        } else {
-            addDiarySymptom(entry, symptoms, symptomId)
-        }
-    }
-
-    private suspend fun createDiaryEntryWithSymptom(
-        dateStr: String,
-        note: String,
-        targetUid: String?,
-        symptomId: Long
-    ) {
-        val entry = DiaryEntry(
-            id = newRecordId(),
-            date = dateStr,
-            notes = note,
-            overallSeverity = ONE_TAP_ENTRY_OVERALL_SEVERITY,
-            targetUid = targetUid,
-            stationId = currentStationId()
-        )
-        val entryId = try {
-            diaryEntries.insertEntry(entry)
-        } catch (e: SQLiteConstraintException) {
-            if (!DayRecordConstraints.isOneEntryPerDateViolation(e)) throw e
-            val existing = diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull() ?: throw e
-            val symptoms = diaryEntries.getDiarySymptomsForEntry(existing.id)
-            if (symptoms.none { it.symptomId == symptomId }) addDiarySymptom(existing, symptoms, symptomId)
-            return
-        }
-        val symptom = DiarySymptom(entryId, symptomId, severity = null)
-        diaryEntries.insertDiarySymptom(symptom)
-        onDiaryEntrySaved?.invoke(entry.copy(id = entryId), listOf(symptom), emptyList())
-    }
-
-    private suspend fun removeDiarySymptom(entry: DiaryEntry, symptoms: List<DiarySymptom>, symptomId: Long) {
-        diaryEntries.deleteDiarySymptom(entry.id, symptomId)
-        val remainingSymptoms = symptoms.filterNot { it.symptomId == symptomId }
-        val allergens = diaryEntries.getAllergensForEntryOnce(entry.id)
-        if (remainingSymptoms.isEmpty() && allergens.isEmpty() && entry.notes.isBlank()) {
-            diaryEntries.deleteEntry(entry)
-            onDiaryEntryDeleted?.invoke(entry.id)
-        } else {
-            onDiaryEntrySaved?.invoke(entry, remainingSymptoms, allergens)
-        }
-    }
-
-    private suspend fun addDiarySymptom(entry: DiaryEntry, symptoms: List<DiarySymptom>, symptomId: Long) {
-        val symptom = DiarySymptom(entry.id, symptomId, severity = null)
-        diaryEntries.insertDiarySymptom(symptom)
-        onDiaryEntrySaved?.invoke(entry, symptoms + symptom, diaryEntries.getAllergensForEntryOnce(entry.id))
     }
 
     private suspend fun refreshAfterDiarySymptomToggle() {
         refreshSymptomMarks()
         loadCalendar()
-    }
-
-    private suspend fun toggleLocalSymptomMark(dateStr: String, note: String, targetUid: String?) {
-        val existingMark = dayMarks.getSymptomMarkForDate(dateStr, targetUid)
-        if (existingMark != null) {
-            dayMarks.deleteSymptomMark(existingMark)
-            onSymptomMarkToggled?.invoke(null, existingMark.id)
-            return
-        }
-        insertLocalSymptomMark(dateStr, note, targetUid)
-    }
-
-    private suspend fun insertLocalSymptomMark(dateStr: String, note: String, targetUid: String?) {
-        val mark = SymptomMark(id = newRecordId(), date = dateStr, notes = note, targetUid = targetUid, stationId = currentStationId())
-        val id = try {
-            dayMarks.insertSymptomMark(mark)
-        } catch (e: SQLiteConstraintException) {
-            if (e.message?.contains(DayRecordConstraints.ONE_SELF_MARK_PER_DATE) != true) throw e
-            return
-        }
-        onSymptomMarkToggled?.invoke(mark.copy(id = id), null)
     }
 
     fun updateSymptomMarkNote(
@@ -1028,8 +916,6 @@ class CalendarViewModel(
 
         private fun dayLock(date: String, targetUid: String?): Mutex =
             synchronized(dayLocks) { dayLocks.getOrPut("${targetUid.orEmpty()}|$date") { Mutex() } }
-
-        private const val ONE_TAP_ENTRY_OVERALL_SEVERITY = 7
 
         fun resolveTakenEntryIds(
             logs: List<MedicationTakenLog>,

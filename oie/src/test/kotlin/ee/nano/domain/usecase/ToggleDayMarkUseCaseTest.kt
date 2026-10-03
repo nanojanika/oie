@@ -1,0 +1,241 @@
+package ee.nano.domain.usecase
+
+import android.database.sqlite.SQLiteConstraintException
+import ee.nano.domain.enum.AllergenCategory
+import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.DayRecordConstraints
+import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IDiaryEntryRepository
+import ee.nano.domain.usecase.ToggleDayMarkUseCase.Change
+import ee.nano.domain.usecase.ToggleDayMarkUseCase.Stored
+import ee.nano.testsupport.FakeDayMarkRepository
+import ee.nano.testsupport.FakeDiaryEntryRepository
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+class ToggleDayMarkUseCaseTest {
+
+    private val dayMarks = FakeDayMarkRepository()
+    private val entries = FakeDiaryEntryRepository(dayMarks = dayMarks)
+
+    private val events = mutableListOf<String>()
+    private val writes = ToggleDayMarkUseCase.Writes(
+        currentStationId = { STATION },
+        onDiaryEntrySaved = { entry, symptoms, allergens -> events += "saved ${entry.id} ${symptoms.map { it.symptomId }} ${allergens.size}" },
+        onDiaryEntryDeleted = { id -> events += "deleted $id" },
+        onSymptomMarkToggled = { mark, deletedId -> events += "mark ${mark?.id} ${deletedId}" },
+    )
+
+    private fun change(
+        change: Change,
+        monitored: Set<Long>,
+        note: String = "",
+        targetUid: String? = null,
+        diaryEntries: IDiaryEntryRepository = entries,
+        marks: IDayMarkRepository = dayMarks,
+    ): Stored = runBlocking { ToggleDayMarkUseCase(diaryEntries, marks)(change, DAY, note, targetUid, { monitored }, writes) }
+
+    @Test
+    fun `only a specific symptom is a primary monitored symptom, "any mark" is not`() {
+        assertNull(ToggleDayMarkUseCase.primaryMonitoredSymptomId(emptySet()))
+        assertNull(ToggleDayMarkUseCase.primaryMonitoredSymptomId(setOf(ANY_MARK)))
+        assertEquals(8L, ToggleDayMarkUseCase.primaryMonitoredSymptomId(setOf(ANY_MARK, 8L)))
+    }
+
+    @Test
+    fun `under any-mark monitoring a toggle marks and un-marks the day with a plain day mark`() {
+        assertEquals(Stored.SYMPTOM_MARK, change(Change.Toggle, setOf(ANY_MARK), note = "itchy"))
+
+        val mark = dayMarks.symptomMarks.single()
+        assertEquals(DAY to "itchy", mark.date to mark.notes)
+        assertEquals(STATION, mark.stationId)
+        assertTrue(entries.entries.isEmpty())
+
+        assertEquals(Stored.SYMPTOM_MARK, change(Change.Toggle, setOf(ANY_MARK)))
+
+        assertTrue(dayMarks.symptomMarks.isEmpty())
+        assertEquals(listOf("mark ${mark.id} null", "mark null ${mark.id}"), events)
+    }
+
+    @Test
+    fun `with a monitored symptom a toggle creates the day's entry with that symptom, then removes the empty entry`() {
+        assertEquals(Stored.DIARY_ENTRY, change(Change.Toggle, setOf(8L)))
+
+        val entry = entries.entries.single()
+        assertEquals(DiaryEntry(id = entry.id, date = DAY, overallSeverity = 7, stationId = STATION, createdAt = entry.createdAt), entry)
+        runBlocking { assertEquals(listOf(DiarySymptom(entry.id, 8L, null)), entries.getDiarySymptomsForEntry(entry.id)) }
+        assertTrue(dayMarks.symptomMarks.isEmpty())
+
+        assertEquals(Stored.DIARY_ENTRY, change(Change.Toggle, setOf(8L)))
+
+        assertTrue(entries.entries.isEmpty())
+        assertEquals(listOf("saved ${entry.id} [8] 0", "deleted ${entry.id}"), events)
+    }
+
+    @Test
+    fun `toggling the monitored symptom off keeps an entry that still holds other content`() {
+        runBlocking {
+            entries.insertEntry(DiaryEntry(id = 5L, date = DAY))
+            entries.insertDiarySymptom(DiarySymptom(5L, 8L))
+            entries.insertAllergen(AllergenEntry(diaryEntryId = 5L, name = "Kass", category = AllergenCategory.ANIMAL))
+        }
+
+        change(Change.Toggle, setOf(8L))
+
+        assertEquals(listOf(5L), entries.entries.map { it.id })
+        assertEquals(listOf("saved 5 [] 1"), events)
+    }
+
+    @Test
+    fun `toggling on adds the monitored symptom to an existing entry`() {
+        runBlocking {
+            entries.insertEntry(DiaryEntry(id = 5L, date = DAY))
+            entries.insertDiarySymptom(DiarySymptom(5L, 2L, 3))
+        }
+
+        change(Change.Toggle, setOf(8L))
+
+        runBlocking { assertEquals(setOf(DiarySymptom(5L, 2L, 3), DiarySymptom(5L, 8L, null)), entries.getDiarySymptomsForEntry(5L).toSet()) }
+        assertEquals(listOf("saved 5 [2, 8] 0"), events)
+    }
+
+    @Test
+    fun `a target person's mark is stored and looked up under their uid`() {
+        change(Change.Toggle, setOf(8L), targetUid = "child")
+        change(Change.Toggle, emptySet(), targetUid = "child")
+
+        assertEquals("child", entries.entries.single().targetUid)
+        assertEquals("child", dayMarks.symptomMarks.single().targetUid)
+        runBlocking {
+            assertTrue(entries.getEntriesForDate(DAY, null).isEmpty())
+            assertNull(dayMarks.getSymptomMarkForDate(DAY, null))
+        }
+    }
+
+    @Test
+    fun `mark never removes and folds the note into a mark or entry that exists`() {
+        runBlocking { dayMarks.insertSymptomMark(SymptomMark(id = 3L, date = DAY, notes = "old")) }
+
+        assertEquals(Stored.SYMPTOM_MARK, change(Change.Mark, emptySet(), note = "new"))
+        assertEquals(Stored.SYMPTOM_MARK, change(Change.Mark, emptySet()))
+
+        assertEquals("old\nnew", dayMarks.symptomMarks.single().notes)
+
+        runBlocking {
+            entries.insertEntry(DiaryEntry(id = 5L, date = DAY, notes = "seen"))
+            entries.insertDiarySymptom(DiarySymptom(5L, 8L))
+        }
+        assertEquals(Stored.DIARY_ENTRY, change(Change.Mark, setOf(8L), note = "again"))
+        assertEquals(Stored.DIARY_ENTRY, change(Change.Mark, setOf(8L)))
+
+        assertEquals("seen\nagain", entries.entries.single().notes)
+        runBlocking { assertEquals(listOf(DiarySymptom(5L, 8L)), entries.getDiarySymptomsForEntry(5L)) }
+        assertEquals(listOf("mark 3 null", "saved 5 [8] 0"), events)
+    }
+
+    @Test
+    fun `mark on an unmarked day creates the mark or the entry`() {
+        change(Change.Mark, emptySet(), note = "n")
+        assertEquals("n", dayMarks.symptomMarks.single().notes)
+
+        change(Change.Mark, setOf(8L))
+        runBlocking { assertEquals(listOf(8L), entries.getDiarySymptomsForEntry(entries.entries.single().id).map { it.symptomId }) }
+    }
+
+    @Test
+    fun `removing a day mark from an entry drops only the monitored symptoms and reads monitoring after the lookup`() {
+        runBlocking {
+            entries.insertEntry(DiaryEntry(id = 5L, date = DAY))
+            entries.insertDiarySymptom(DiarySymptom(5L, 8L))
+            entries.insertDiarySymptom(DiarySymptom(5L, 9L))
+            entries.insertDiarySymptom(DiarySymptom(5L, 2L))
+        }
+        var monitoredReads = 0
+
+        val stored = runBlocking {
+            ToggleDayMarkUseCase(entries, dayMarks)(Change.RemoveFromEntry(5L), DAY, "", null, { monitoredReads++; setOf(ANY_MARK, 8L, 9L) }, writes)
+        }
+
+        assertEquals(Stored.DIARY_ENTRY, stored)
+        assertEquals(1, monitoredReads)
+        runBlocking { assertEquals(listOf(DiarySymptom(5L, 2L)), entries.getDiarySymptomsForEntry(5L)) }
+        assertEquals(listOf("saved 5 [9, 2] 0", "saved 5 [2] 0"), events)
+    }
+
+    @Test
+    fun `removing from an entry that is gone changes nothing`() {
+        assertEquals(Stored.DIARY_ENTRY, change(Change.RemoveFromEntry(5L), setOf(8L)))
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `when the one-mark guard aborts the insert, the day stays marked by the other write and nothing is reported`() {
+        val racing = object : IDayMarkRepository by dayMarks {
+            override suspend fun insertSymptomMark(mark: SymptomMark): Long = throw abort("abort: ${DayRecordConstraints.ONE_SELF_MARK_PER_DATE}")
+        }
+
+        assertEquals(Stored.SYMPTOM_MARK, change(Change.Toggle, emptySet(), marks = racing))
+
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `when the one-entry guard aborts the insert, the entry written meanwhile takes the symptom`() {
+        var lookups = 0
+        val racing = object : IDiaryEntryRepository by entries {
+            override suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry> =
+                if (lookups++ == 0) emptyList() else entries.getEntriesForDate(date, targetUid)
+
+            override suspend fun insertEntry(entry: DiaryEntry): Long {
+                entries.insertEntry(DiaryEntry(id = 5L, date = DAY, notes = "other"))
+                throw abort(DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE)
+            }
+        }
+
+        change(Change.Toggle, setOf(8L), diaryEntries = racing)
+
+        runBlocking { assertEquals(listOf(DiarySymptom(5L, 8L)), entries.getDiarySymptomsForEntry(5L)) }
+        assertEquals(listOf("saved 5 [8] 0"), events)
+    }
+
+    @Test
+    fun `any other insert failure propagates`() {
+        val failure = abort("FOREIGN KEY constraint failed")
+        val failingMarks = object : IDayMarkRepository by dayMarks {
+            override suspend fun insertSymptomMark(mark: SymptomMark): Long = throw failure
+        }
+        val failingEntries = object : IDiaryEntryRepository by entries {
+            override suspend fun insertEntry(entry: DiaryEntry): Long = throw failure
+        }
+
+        assertSame(failure, failureOf { change(Change.Toggle, emptySet(), marks = failingMarks) })
+        assertSame(failure, failureOf { change(Change.Toggle, setOf(8L), diaryEntries = failingEntries) })
+    }
+
+    private fun failureOf(block: () -> Unit): Throwable? =
+        try {
+            block()
+            fail("expected the change to throw")
+            null
+        } catch (e: SQLiteConstraintException) {
+            e
+        }
+
+    private fun abort(message: String) = mockk<SQLiteConstraintException> { every { this@mockk.message } returns message }
+
+    private companion object {
+        const val DAY = "2026-05-04"
+        const val STATION = 42
+        const val ANY_MARK = -1L
+    }
+}

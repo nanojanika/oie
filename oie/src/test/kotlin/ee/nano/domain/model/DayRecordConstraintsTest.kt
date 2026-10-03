@@ -21,4 +21,11 @@ class DayRecordConstraintsTest {
         assertFalse(DayRecordConstraints.isOneEntryPerDateViolation(RuntimeException("FOREIGN KEY constraint failed")))
         assertFalse(DayRecordConstraints.isOneEntryPerDateViolation(RuntimeException()))
     }
+
+    @Test
+    fun `the one-mark rule is the mark guard trigger only`() {
+        assertTrue(DayRecordConstraints.isOneMarkPerDateViolation(RuntimeException("abort: one self symptom mark per date (code 1811)")))
+        assertFalse(DayRecordConstraints.isOneMarkPerDateViolation(RuntimeException("UNIQUE constraint failed: symptom_marks.date, symptom_marks.target_uid")))
+        assertFalse(DayRecordConstraints.isOneMarkPerDateViolation(RuntimeException()))
+    }
 }

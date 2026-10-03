@@ -9,4 +9,6 @@ object DayRecordConstraints {
         val message = e.message.orEmpty()
         return ONE_SELF_ENTRY_PER_DATE in message || "UNIQUE constraint failed: diary_entries" in message
     }
+
+    fun isOneMarkPerDateViolation(e: Throwable): Boolean = e.message?.contains(ONE_SELF_MARK_PER_DATE) == true
 }
