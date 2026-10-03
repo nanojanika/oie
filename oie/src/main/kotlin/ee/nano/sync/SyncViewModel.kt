@@ -32,7 +32,6 @@ import ee.nano.ui.analysis.SyncedSymptomCatalogue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -470,58 +469,26 @@ class SyncViewModel(
 
     enum class PairingStatus { IDLE, GENERATED, SUCCESS, FAILED, EXPIRED }
 
-    private val _pairingStatus = MutableStateFlow(PairingStatus.IDLE)
-    val pairingStatus: StateFlow<PairingStatus> = _pairingStatus.asStateFlow()
-
-    private var pairingTimeoutJob: Job? = null
-
-    private val _pairingCode = MutableStateFlow<String?>(null)
-    val pairingCode: StateFlow<String?> = _pairingCode
-
-    fun generatePairingCode() {
-        viewModelScope.launch {
-            val code = relationCommands.generatePairingCode()
-            _pairingCode.value = code
-            if (code != null) {
-                _pairingStatus.value = PairingStatus.GENERATED
-                relationCommands.listenToPairingCodeDeletion(code) {
-                    if (_pairingStatus.value == PairingStatus.GENERATED) {
-                        _pairingStatus.value = PairingStatus.FAILED
-                    }
-                }
-                startPairingTimeout()
-            }
-        }
-    }
-
-    private fun startPairingTimeout() {
-        pairingTimeoutJob?.cancel()
-        pairingTimeoutJob = viewModelScope.launch {
-            delay(10 * 60 * 1000)
-            if (_pairingStatus.value == PairingStatus.GENERATED) {
-                _pairingStatus.value = PairingStatus.EXPIRED
-            }
-        }
-    }
-
-    suspend fun previewChildLinkByCode(code: String): ChildLinkPreview? =
-        relationCommands.previewChildByCode(code.uppercase())
-
-    suspend fun linkChildByCodeAndWait(code: String, allowExistingUpdate: Boolean = false): LinkedChild? =
-        relationCommands.linkChildByCode(code.uppercase(), allowExistingUpdate)
-
-    fun linkChildByCode(code: String, allowExistingUpdate: Boolean = false) {
-        viewModelScope.launch {
-            relationCommands.linkChildByCode(code.uppercase(), allowExistingUpdate)
-        }
-    }
-
-    fun unlinkChild(uid: String) {
-        relationCommands.unlinkChild(uid)
+    private val pairing = PairingController(viewModelScope, relationCommands) { uid ->
         if (_selectedContext.value.activePerson == PersonTarget.LinkedChild(uid)) {
             setActivePerson(PersonTarget.Self)
         }
     }
+
+    val pairingStatus: StateFlow<PairingStatus> = pairing.pairingStatus
+
+    val pairingCode: StateFlow<String?> = pairing.pairingCode
+
+    fun generatePairingCode() = pairing.generatePairingCode()
+
+    suspend fun previewChildLinkByCode(code: String): ChildLinkPreview? = pairing.previewChildLinkByCode(code)
+
+    suspend fun linkChildByCodeAndWait(code: String, allowExistingUpdate: Boolean = false): LinkedChild? =
+        pairing.linkChildByCodeAndWait(code, allowExistingUpdate)
+
+    fun linkChildByCode(code: String, allowExistingUpdate: Boolean = false) = pairing.linkChildByCode(code, allowExistingUpdate)
+
+    fun unlinkChild(uid: String) = pairing.unlinkChild(uid)
 
     fun requestRoleChange() {
         relationCommands.requestRoleChange()
@@ -890,12 +857,7 @@ class SyncViewModel(
         }
 
         viewModelScope.launch {
-            linkedParentsList.collect { parents ->
-                if (_pairingStatus.value == PairingStatus.GENERATED && parents.isNotEmpty()) {
-                    _pairingStatus.value = PairingStatus.SUCCESS
-                    pairingTimeoutJob?.cancel()
-                }
-            }
+            linkedParentsList.collect { parents -> pairing.onLinkedParents(parents) }
         }
 
         viewModelScope.launch {
