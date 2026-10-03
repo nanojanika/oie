@@ -3,7 +3,7 @@
   <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>LargeClass:CalendarViewModel.kt$CalendarViewModel : ViewModel</ID>
-    <ID>LargeClass:SyncService.kt$SyncService</ID>
+    <ID>LargeClass:SyncService.kt$SyncService : SyncAuthStateOwnRemoteDataLinkedChildrenDataDependentsDataLinkedParentsDataListenerSettlementRelationsStateRelationCommandsDiaryRemoteWritesMedicationRemoteWritesAccountCommands</ID>
     <ID>LargeClass:SyncViewModel.kt$SyncViewModel : ViewModel</ID>
     <ID>LongMethod:AdaptiveLayout.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun AdaptiveTopBar( title: String, isLandscape: Boolean, onLanguageChanged: ((AppLanguage) -&gt; Unit)? = null, centerContent: @Composable () -&gt; Unit = {}, actions: @Composable () -&gt; Unit = {}, scrollBehavior: TopAppBarScrollBehavior? = null )</ID>
     <ID>LongMethod:AddCustomMedicationDialog.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun AddCustomMedicationDialog( onSave: (MedicationRecord) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
@@ -128,7 +128,7 @@
     <ID>TooManyFunctions:ProfileSyncManager.kt$ProfileSyncManager</ID>
     <ID>TooManyFunctions:RelationSyncManager.kt$RelationSyncManager</ID>
     <ID>TooManyFunctions:SymptomDao.kt$SymptomDao</ID>
-    <ID>TooManyFunctions:SyncService.kt$SyncService</ID>
+    <ID>TooManyFunctions:SyncService.kt$SyncService : SyncAuthStateOwnRemoteDataLinkedChildrenDataDependentsDataLinkedParentsDataListenerSettlementRelationsStateRelationCommandsDiaryRemoteWritesMedicationRemoteWritesAccountCommands</ID>
     <ID>TooManyFunctions:SyncViewModel.kt$SyncViewModel : ViewModel</ID>
     <ID>TooManyFunctions:UserProfileStore.kt$UserProfileStore : IUserProfileRepositoryIPersonCacheRepository</ID>
   </CurrentIssues>
