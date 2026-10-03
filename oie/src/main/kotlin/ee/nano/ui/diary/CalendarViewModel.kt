@@ -29,6 +29,7 @@ import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
+import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import ee.nano.ui.analysis.SyncedSymptomCatalogue
 
@@ -59,6 +60,7 @@ class CalendarViewModel(
     private val reminderScheduler: IMedicationReminderScheduler,
     private val saveDiaryEntry: SaveDiaryEntryUseCase,
     private val toggleDayMark: ToggleDayMarkUseCase,
+    private val saveMedicationCourse: SaveMedicationCourseUseCase,
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = 60_000L,
     private val profileStore: IUserProfileRepository
@@ -305,31 +307,14 @@ class CalendarViewModel(
     }
 
     private suspend fun saveNewMedicationEntry(requested: MedicationEntry, record: MedicationRecord?) {
-        val medicationId = record
-            ?.takeIf { medications.getMedicationRecord(it.id) == null }
-            ?.let { medications.adoptMedicationRecord(it, _activeTargetUid) }
-            ?: requested.medicationId
-        val entry = requested.copy(medicationId = medicationId)
-        val existing = medications.getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
-        val entryWithId: MedicationEntry
-        if (existing != null) {
-            entryWithId = entry.copy(id = existing.id, remoteId = existing.remoteId)
-            medications.updateMedicationEntry(entryWithId)
-            if (existing.reminderEnabled) reminderScheduler.cancelReminder(existing)
-            onMedicationEntryUpdated?.invoke(entryWithId)
-        } else {
-            val newEntry = if (entry.id == 0L) entry.copy(id = newRecordId()) else entry
-            entryWithId = medications.insertMedicationEntryWithFreshId(newEntry)
-            onMedicationEntryInserted?.invoke(entryWithId)
-        }
-        
-        if (entryWithId.reminderEnabled) {
-            val record = medications.getAllMedicationsOnce(_activeTargetUid).find { it.id == entryWithId.medicationId }
-            val personName = _activeTargetName ?: profileStore.get().nickname
-            reminderScheduler.scheduleReminder(
-                entryWithId, record?.name ?: "", personName, isCustom = record?.isCustom == true
-            )
-        }
+        saveMedicationCourse(
+            requested,
+            record,
+            _activeTargetUid,
+            personName = { _activeTargetName ?: profileStore.get().nickname },
+            onUpdated = { onMedicationEntryUpdated?.invoke(it) },
+            onInserted = { onMedicationEntryInserted?.invoke(it) }
+        )
         loadCalendar()
         refreshActiveMedicationEntries()
         refreshAllMedicationEntries()
