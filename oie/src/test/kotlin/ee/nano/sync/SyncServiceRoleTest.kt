@@ -66,6 +66,7 @@ class SyncServiceRoleTest {
     @After
     fun tearDown() {
         unmockkStatic(Log::class)
+        unmockkStatic(FieldValue::class)
     }
 
     @Test
