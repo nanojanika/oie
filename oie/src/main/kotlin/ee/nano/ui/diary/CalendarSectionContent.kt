@@ -840,7 +840,7 @@ fun CalendarSyncOrchestration(
     DisposableEffect(viewModel, syncViewModel) {
         viewModel.onRemoteSymptomMarkDelete = { markId ->
             syncViewModel.currentUid.value?.let { uid ->
-                syncViewModel.syncService.deleteSymptomMarkRemote(uid, markId)
+                syncViewModel.deleteSymptomMarkRemoteUngated(uid, markId)
             }
         }
         onDispose { viewModel.onRemoteSymptomMarkDelete = null }

@@ -30,7 +30,7 @@ val viewModelModule = module {
 
     factory { ExportCsvUseCase() }
     
-    viewModel { SyncViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { SyncViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     
     viewModel { EffectivenessTimelineViewModel(get(), get()) }
 }

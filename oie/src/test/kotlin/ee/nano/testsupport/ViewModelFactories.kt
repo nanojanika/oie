@@ -14,6 +14,17 @@ import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.sync.AccountCommands
+import ee.nano.domain.sync.DependentsData
+import ee.nano.domain.sync.DiaryRemoteWrites
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.LinkedParentsData
+import ee.nano.domain.sync.ListenerSettlement
+import ee.nano.domain.sync.MedicationRemoteWrites
+import ee.nano.domain.sync.OwnRemoteData
+import ee.nano.domain.sync.RelationCommands
+import ee.nano.domain.sync.RelationsState
+import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
@@ -114,7 +125,7 @@ internal fun analysisDataViewModel(
     exportCsvUseCase = exportCsvUseCase,
 )
 
-internal fun syncViewModel(
+internal fun <R> syncViewModel(
     profileStore: IUserProfileRepository,
     personCache: IPersonCacheRepository,
     diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
@@ -123,8 +134,10 @@ internal fun syncViewModel(
     medications: IMedicationRepository = FakeMedicationRepository(),
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     contextRepo: ISelectedContextRepository,
-    syncService: SyncService,
-) = SyncViewModel(
+    sync: R,
+) where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData, R : LinkedParentsData,
+        R : ListenerSettlement, R : RelationsState, R : RelationCommands, R : DiaryRemoteWrites,
+        R : MedicationRemoteWrites, R : AccountCommands = SyncViewModel(
     profileStore = profileStore,
     personCache = personCache,
     diaryEntries = diaryEntries,
@@ -133,7 +146,17 @@ internal fun syncViewModel(
     medications = medications,
     pendingCleanups = pendingCleanups,
     contextRepo = contextRepo,
-    syncService = syncService,
+    syncAuth = sync,
+    ownRemoteData = sync,
+    linkedChildrenData = sync,
+    dependentsData = sync,
+    linkedParentsData = sync,
+    listenerSettlement = sync,
+    relationsState = sync,
+    relationCommands = sync,
+    diaryWrites = sync,
+    medicationWrites = sync,
+    accountCommands = sync,
 )
 
 internal fun syncService(

@@ -39,6 +39,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -48,6 +49,7 @@ import org.junit.Test
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.syncViewModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -187,6 +189,66 @@ class SyncViewModelTest {
         verify(exactly = 0) { syncService.uploadDependentSymptomMark(any(), any(), any()) }
         verify(exactly = 0) { syncService.deleteSymptomMarkRemote(any(), any()) }
         verify(exactly = 0) { syncService.deleteDependentSymptomMark(any(), any(), any()) }
+    }
+
+    @Test
+    fun `the 37 pass-through flows are the roles' own state flows`() {
+        val roles = FakeSyncRoles()
+        val viewModel = syncViewModel(profileStore = profileStore, personCache = profileStore, contextRepo = contextRepository, sync = roles)
+
+        val pairs = listOf(
+            "isFirebaseAvailable" to (viewModel.isFirebaseAvailable to roles.isAvailable),
+            "currentUid" to (viewModel.currentUid to roles.currentUid),
+            "linkedChildren" to (viewModel.linkedChildren to roles.linkedChildren),
+            "linkedChildrenLoaded" to (viewModel.linkedChildrenLoaded to roles.linkedChildrenLoaded),
+            "childrenQuickMarks" to (viewModel.childrenQuickMarks to roles.childrenQuickMarks),
+            "childrenDiaryEntries" to (viewModel.childrenDiaryEntries to roles.childrenDiaryEntries),
+            "childrenDiaryDetails" to (viewModel.childrenDiaryDetails to roles.childrenDiaryDetails),
+            "childrenSymptomMarks" to (viewModel.childrenSymptomMarks to roles.childrenSymptomMarks),
+            "dependents" to (viewModel.dependents to roles.dependents),
+            "linkedParentsSettled" to (viewModel.linkedParentsSettled to roles.linkedParentsSettled),
+            "dependentsSettled" to (viewModel.dependentsSettled to roles.dependentsSettled),
+            "settledListenerKeys" to (viewModel.settledListenerKeys to roles.settledListenerKeys),
+            "dependentSymptomMarks" to (viewModel.dependentSymptomMarks to roles.dependentSymptomMarks),
+            "dependentQuickMarks" to (viewModel.dependentQuickMarks to roles.dependentQuickMarks),
+            "dependentDiaryDetails" to (viewModel.dependentDiaryDetails to roles.dependentDiaryDetails),
+            "lastError" to (viewModel.lastError to roles.lastError),
+            "writeRejected" to (viewModel.writeRejected to roles.writeRejected),
+            "hasLinkedParents" to (viewModel.hasLinkedParents to roles.hasLinkedParents),
+            "linkedParentsLoaded" to (viewModel.linkedParentsLoaded to roles.linkedParentsLoaded),
+            "linkedParentsList" to (viewModel.linkedParentsList to roles.linkedParentsList),
+            "remoteOwnSymptomMarks" to (viewModel.remoteOwnSymptomMarks to roles.remoteOwnSymptomMarks),
+            "remoteOwnMedicationEntries" to (viewModel.remoteOwnMedicationEntries to roles.remoteOwnMedicationEntries),
+            "remoteOwnMedicationRecords" to (viewModel.remoteOwnMedicationRecords to roles.remoteOwnMedicationRecords),
+            "remoteOwnMedicationTakenLogs" to (viewModel.remoteOwnMedicationTakenLogs to roles.remoteOwnMedicationTakenLogs),
+            "remoteOwnQuickMarks" to (viewModel.remoteOwnQuickMarks to roles.remoteOwnQuickMarks),
+            "remoteOwnDiaryEntries" to (viewModel.remoteOwnDiaryEntries to roles.remoteOwnDiaryEntries),
+            "remoteOwnDiaryDetails" to (viewModel.remoteOwnDiaryDetails to roles.remoteOwnDiaryDetails),
+            "childrenMedicationEntries" to (viewModel.childrenMedicationEntries to roles.childrenMedicationEntries),
+            "childrenMedicationRecords" to (viewModel.childrenMedicationRecords to roles.childrenMedicationRecords),
+            "childrenMedicationTakenLogs" to (viewModel.childrenMedicationTakenLogs to roles.childrenMedicationTakenLogs),
+            "roleChangeRequests" to (viewModel.roleChangeRequests to roles.roleChangeRequests),
+            "accountDeletionRequests" to (viewModel.accountDeletionRequests to roles.accountDeletionRequests),
+            "systemMessages" to (viewModel.systemMessages to roles.systemMessages),
+            "roleChangePending" to (viewModel.roleChangePending to roles.roleChangePending),
+            "dependentMedicationEntries" to (viewModel.dependentMedicationEntries to roles.dependentMedicationEntries),
+            "dependentMedicationRecords" to (viewModel.dependentMedicationRecords to roles.dependentMedicationRecords),
+            "dependentMedicationTakenLogs" to (viewModel.dependentMedicationTakenLogs to roles.dependentMedicationTakenLogs),
+        )
+
+        assertEquals(37, pairs.size)
+        pairs.forEach { (name, flows) -> assertSame(name, flows.second, flows.first) }
+    }
+
+    @Test
+    fun `the ungated remote symptom-mark delete still deletes for an inactive profile and reports nothing`() {
+        storedProfile.value = UserProfile(isInactive = true)
+        val viewModel = createViewModel()
+
+        viewModel.deleteSymptomMarkRemoteUngated("own-uid", 7L)
+
+        verify(exactly = 1) { syncService.deleteSymptomMarkRemote("own-uid", 7L) }
+        verify(exactly = 0) { syncService.reportWriteRejected() }
     }
 
     @Test
@@ -596,7 +658,7 @@ class SyncViewModelTest {
         verify(exactly = 0) { syncService.dispose() }
     }
 
-    private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, contextRepo = contextRepository, syncService = syncService)
+    private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, contextRepo = contextRepository, sync = syncService)
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> privateFlow(target: Any, name: String): MutableStateFlow<T> =
