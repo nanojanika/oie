@@ -370,7 +370,7 @@ class AnalysisDataViewModelTest {
         vm.setShowOwnData(false)
         vm.setExternalSymptomData(
             marks = listOf(SymptomMark(id = 80, date = D5), SymptomMark(id = 81, date = OUT_AFTER)),
-            diaryEntries = listOf(DiaryEntry(id = 70, date = D3, createdAt = 0)),
+            entries = listOf(DiaryEntry(id = 70, date = D3, createdAt = 0)),
             allergensByDate = mapOf(D3 to listOf(AllergenEvent("Lepp", 4)), OUT_AFTER to listOf(AllergenEvent("X", 1))),
             symptomIdsByDate = mapOf(D3 to listOf(1L), OUT_AFTER to listOf(9L)),
             diarySymptomsByDate = mapOf(D3 to listOf(DiarySymptom(70, 1, 5)), OUT_AFTER to listOf(DiarySymptom(71, 1, 1)))

@@ -1,5 +1,6 @@
 package ee.nano.data.repository.contract
 
+import android.database.sqlite.SQLiteConstraintException
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.AdoptedMedicationEntry
 import ee.nano.domain.model.MedicationEntry
@@ -11,6 +12,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 abstract class MedicationContract : RepositoryContract<IMedicationRepository>() {
@@ -88,8 +91,11 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
         assertEquals(own, repository.getMedicationByName("Minu", null)?.id)
         assertNull(repository.getMedicationByName("Lapse", null))
 
-        val added = repository.insertMedication(record("Avamys", isCustom = true))
-        repository.getAllMedications(null).map { list -> list.map { it.id } }.awaitValue(listOf(aerius, zyrtec, added, own))
+        repository.getAllMedications(null).map { list -> list.map { it.id } }.collectLive {
+            awaitValue(listOf(aerius, zyrtec, own))
+            val added = repository.insertMedication(record("Avamys", isCustom = true))
+            awaitValue(listOf(aerius, zyrtec, added, own))
+        }
     }
 
     @Test
@@ -302,6 +308,23 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
         assertEquals(listOf(keptCourse), repository.getAllMedicationEntriesOwn().map { it.id })
         assertEquals(listOf(keptCourse), repository.getMedicationTakenLogsForDate(DAY, null).map { it.medicationEntryId })
         listOf(goneCourse, byEntry, byId).forEach { assertEquals(emptyList<MedicationTakenLog>(), repository.getMedicationTakenLogsForEntry(it)) }
+    }
+
+    @Test
+    fun `a course for an absent record and a log for an absent course abort on the foreign key`() = runBlocking<Unit> {
+        val record = repository.insertMedication(record("Zyrtec"))
+        val stored = storedCourse(record, DAY).id
+
+        assertAborts("FOREIGN KEY constraint failed") { repository.insertMedicationEntry(course(record + 100, DAY)) }
+        assertAborts("FOREIGN KEY constraint failed") { repository.insertMedicationTakenLog(log(stored + 100, DAY)) }
+
+        assertEquals(listOf(stored), repository.getAllMedicationEntriesOwn().map { it.id })
+        assertEquals(emptyList<MedicationTakenLog>(), repository.getMedicationTakenLogsForDate(DAY, null))
+    }
+
+    private fun assertAborts(message: String, write: suspend () -> Unit) {
+        val thrown = assertThrows(SQLiteConstraintException::class.java) { runBlocking { write() } }
+        assertTrue(thrown.message.orEmpty(), thrown.message.orEmpty().contains(message))
     }
 
     private companion object {

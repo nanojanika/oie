@@ -65,6 +65,9 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
         assertEquals(2L, second)
         assertEquals(whole.copy(id = first), repository.getEntryById(first))
         assertEquals(entry("2026-06-16", targetUid = "child", id = second), repository.getEntryById(second))
+
+        repository.deleteEntry(entry("2026-06-16", targetUid = "child", id = second))
+        assertEquals(3L, repository.insertEntry(entry("2026-06-17")))
     }
 
     @Test
@@ -292,6 +295,20 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
         assertEquals(setOf(whole.copy(id = first), allergen(id, "muna").copy(id = second)), repository.getAllergensForEntryOnce(id).toSet())
         assertThrows(SQLiteConstraintException::class.java) { runBlocking { repository.insertAllergen(allergen(id, "kass").copy(id = first)) } }
         assertEquals(setOf("piim", "muna"), repository.getAllergensForEntryOnce(id).map { it.name }.toSet())
+
+        repository.deleteAllergensByEntry(id)
+        assertEquals(3L, repository.insertAllergen(allergen(id, "kala")))
+    }
+
+    @Test
+    fun `a symptom or allergen for an absent entry aborts on the foreign key`() = runBlocking<Unit> {
+        seedSymptomRecord(1)
+
+        assertAborts("FOREIGN KEY constraint failed") { repository.insertDiarySymptom(DiarySymptom(42, 1, severity = 2)) }
+        assertAborts("FOREIGN KEY constraint failed") { repository.insertAllergen(allergen(42, "piim")) }
+
+        assertEquals(emptyList<DiarySymptom>(), repository.getDiarySymptomsForEntry(42))
+        assertEquals(emptyList<AllergenEntry>(), repository.getAllergensForEntryOnce(42))
     }
 
     private companion object {
