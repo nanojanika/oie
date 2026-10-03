@@ -94,7 +94,7 @@ class SyncService(
     private val resumedDependentDeletions = mutableSetOf<String>()
     private val dependentCleanupsRunning = mutableSetOf<String>()
 
-    private val reminderSyncManager = ReminderSyncManager(context, this, medications, scope)
+    private val reminderSyncManager = ReminderSyncManager(context, this, this, this, this, ::getOwnerNickname, medications, scope)
 
     init {
         tryInit()

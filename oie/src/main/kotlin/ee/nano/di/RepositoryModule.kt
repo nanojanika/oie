@@ -62,7 +62,7 @@ val repositoryModule = module {
     )
 
     single<IEffectivenessEvidenceRepository> {
-        EffectivenessEvidenceRepositoryImpl(get(), get(), get(), get(), get())
+        EffectivenessEvidenceRepositoryImpl(get(), get(), get(), get(), get(), get())
     }
 
     single { UserProfileStore(androidContext()) } binds arrayOf(IUserProfileRepository::class, IPersonCacheRepository::class)

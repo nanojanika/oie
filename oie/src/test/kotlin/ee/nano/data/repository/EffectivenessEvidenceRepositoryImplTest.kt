@@ -6,7 +6,8 @@ import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
-import ee.nano.sync.SyncService
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.SyncAuthState
 import io.mockk.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CancellationException
@@ -29,7 +30,8 @@ class EffectivenessEvidenceRepositoryImplTest {
     private val dayMarks = mockk<IDayMarkRepository>()
     private val symptomCatalog = mockk<ISymptomCatalogRepository>()
     private val medicationRepo = mockk<IMedicationRepository>()
-    private val syncService = mockk<SyncService>()
+    private val syncAuth = mockk<SyncAuthState>()
+    private val linkedChildrenData = mockk<LinkedChildrenData>()
 
     private lateinit var diaryDetails: MutableStateFlow<Map<String, List<ee.nano.domain.model.DiaryEntryWithDetails>>>
     private lateinit var symptomMarks: MutableStateFlow<Map<String, List<SymptomMark>>>
@@ -48,7 +50,7 @@ class EffectivenessEvidenceRepositoryImplTest {
         every { Log.w(any(), any<String>()) } returns 0
         every { Log.e(any(), any<String>()) } returns 0
 
-        repository = EffectivenessEvidenceRepositoryImpl(diaryEntries, dayMarks, symptomCatalog, medicationRepo, syncService)
+        repository = EffectivenessEvidenceRepositoryImpl(diaryEntries, dayMarks, symptomCatalog, medicationRepo, syncAuth, linkedChildrenData)
         
         diaryDetails = MutableStateFlow(emptyMap())
         symptomMarks = MutableStateFlow(emptyMap())
@@ -59,14 +61,14 @@ class EffectivenessEvidenceRepositoryImplTest {
         availableFlow = MutableStateFlow(true)
         currentUidFlow = MutableStateFlow("user_123")
         
-        every { syncService.childrenDiaryDetails } returns diaryDetails
-        every { syncService.childrenSymptomMarks } returns symptomMarks
-        every { syncService.childrenMedicationTakenLogs } returns medicationLogs
-        every { syncService.childrenMedicationEntries } returns medicationEntries
-        every { syncService.childrenMedicationRecords } returns medicationRecords
-        every { syncService.childrenEvidenceErrors } returns evidenceErrors
-        every { syncService.isAvailable } returns availableFlow
-        every { syncService.currentUid } returns currentUidFlow
+        every { linkedChildrenData.childrenDiaryDetails } returns diaryDetails
+        every { linkedChildrenData.childrenSymptomMarks } returns symptomMarks
+        every { linkedChildrenData.childrenMedicationTakenLogs } returns medicationLogs
+        every { linkedChildrenData.childrenMedicationEntries } returns medicationEntries
+        every { linkedChildrenData.childrenMedicationRecords } returns medicationRecords
+        every { linkedChildrenData.childrenEvidenceErrors } returns evidenceErrors
+        every { syncAuth.isAvailable } returns availableFlow
+        every { syncAuth.currentUid } returns currentUidFlow
 
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns emptyList()
         coEvery { medicationRepo.getAllMedicationsUnfilteredOnce() } returns emptyList()
@@ -149,7 +151,7 @@ class EffectivenessEvidenceRepositoryImplTest {
 
     @Test
     fun `reports error when sync is not available`() = runTest {
-        every { syncService.isAvailable } returns MutableStateFlow(false)
+        every { syncAuth.isAvailable } returns MutableStateFlow(false)
 
         val result = repository.getEvidenceInRange("2026-06-01", "2026-06-10", PersonTarget.LinkedChild("child_1"))
 

@@ -6,7 +6,8 @@ import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
-import ee.nano.sync.SyncService
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.model.Result
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -22,19 +23,20 @@ class EffectivenessEvidenceRepositoryImpl(
     private val dayMarks:             IDayMarkRepository,
     private val symptomCatalog:       ISymptomCatalogRepository,
     private val medicationRepository: IMedicationRepository,
-    private val syncService:          SyncService
+    private val syncAuth:             SyncAuthState,
+    private val linkedChildrenData:   LinkedChildrenData
 ) : IEffectivenessEvidenceRepository {
 
     override fun observeEvidenceChanges(target: PersonTarget): Flow<Unit> = when (target) {
         is PersonTarget.LinkedChild -> merge(
-            syncService.isAvailable.drop(1).map { Unit },
-            syncService.currentUid.drop(1).map { Unit },
-            syncService.childrenDiaryDetails.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
-            syncService.childrenSymptomMarks.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
-            syncService.childrenMedicationTakenLogs.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
-            syncService.childrenMedicationEntries.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
-            syncService.childrenMedicationRecords.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
-            syncService.childrenEvidenceErrors.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit }
+            syncAuth.isAvailable.drop(1).map { Unit },
+            syncAuth.currentUid.drop(1).map { Unit },
+            linkedChildrenData.childrenDiaryDetails.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
+            linkedChildrenData.childrenSymptomMarks.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
+            linkedChildrenData.childrenMedicationTakenLogs.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
+            linkedChildrenData.childrenMedicationEntries.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
+            linkedChildrenData.childrenMedicationRecords.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit },
+            linkedChildrenData.childrenEvidenceErrors.map { it[target.uid] }.distinctUntilChanged().drop(1).map { Unit }
         )
         else -> emptyFlow()
     }
@@ -97,10 +99,10 @@ class EffectivenessEvidenceRepositoryImpl(
         end:   String,
         uid:   String
     ): Result<EffectivenessEvidence> {
-        if (!syncService.isAvailable.value) {
+        if (!syncAuth.isAvailable.value) {
             return Result.Error("Synchronized evidence is unavailable")
         }
-        val errors = syncService.childrenEvidenceErrors.value[uid] ?: emptyMap()
+        val errors = linkedChildrenData.childrenEvidenceErrors.value[uid] ?: emptyMap()
         val criticalError = errors["symptomMarks"] ?: errors["diaryEntries"]
         if (criticalError != null) {
             return Result.Error("Linked-person evidence sync failed: $criticalError")
@@ -112,13 +114,13 @@ class EffectivenessEvidenceRepositoryImpl(
             }
         }
 
-        val diaryDetailsByChild = syncService.childrenDiaryDetails.value
-        val symptomMarksByChild = syncService.childrenSymptomMarks.value
-        val medicationLogsByChild = syncService.childrenMedicationTakenLogs.value
-        val medicationEntriesByChild = syncService.childrenMedicationEntries.value
-        val medicationRecordsByChild = syncService.childrenMedicationRecords.value
+        val diaryDetailsByChild = linkedChildrenData.childrenDiaryDetails.value
+        val symptomMarksByChild = linkedChildrenData.childrenSymptomMarks.value
+        val medicationLogsByChild = linkedChildrenData.childrenMedicationTakenLogs.value
+        val medicationEntriesByChild = linkedChildrenData.childrenMedicationEntries.value
+        val medicationRecordsByChild = linkedChildrenData.childrenMedicationRecords.value
         
-        val hasCompleteSnapshot = (syncService.currentUid.value != null) &&
+        val hasCompleteSnapshot = (syncAuth.currentUid.value != null) &&
             diaryDetailsByChild.containsKey(uid) &&
             symptomMarksByChild.containsKey(uid)
             
