@@ -1,7 +1,9 @@
 package ee.nano.testsupport
 
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IPersonCacheRepository
+import ee.nano.util.AppLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,6 +28,32 @@ class FakeProfileRepositoriesTest {
 
         assertEquals(profile.get(), profile.profileFlow.value)
         assertEquals("Mari", profile.get().nickname)
+    }
+
+    @Test
+    fun `the station and show-symptoms writes read back the way the store reads them`() {
+        val profile = FakeUserProfileRepository(OieStation.TARTU)
+        assertEquals(OieStation.TARTU, profile.getSelectedStation())
+
+        profile.setSelectedStation(OieStation.TALLINN.id)
+        assertEquals(OieStation.TALLINN, profile.getSelectedStation())
+        assertEquals(OieStation.TALLINN.id, profile.profileFlow.value.selectedStation)
+        assertEquals(1, profile.stationWrites)
+
+        profile.save(UserProfile(selectedStation = OieStation.TARTU.id, showSymptoms = false))
+        assertEquals(OieStation.TARTU, profile.getSelectedStation())
+        assertFalse(profile.showSymptomsFlow.value)
+        assertFalse(profile.getShowSymptoms())
+    }
+
+    @Test
+    fun `the language round-trips and starts in estonian`() {
+        val profile = FakeUserProfileRepository()
+        assertEquals(AppLanguage.ET, profile.getLanguage())
+
+        profile.setLanguage(AppLanguage.EN)
+
+        assertEquals(AppLanguage.EN, profile.getLanguage())
     }
 
     @Test

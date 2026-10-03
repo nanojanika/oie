@@ -16,6 +16,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
@@ -945,6 +946,24 @@ class CalendarViewModelTest {
         assertNotEquals(1L, scheduled.id)
         assertEquals(inserted.captured.id, scheduled.id)
         assertEquals(uploaded?.id, scheduled.id)
+    }
+
+    @Test
+    fun `a new course is scheduled with its record's name, the owner's nickname and the custom flag`() {
+        coEvery { medications.insertMedicationEntryWithFreshId(any()) } coAnswers { firstArg<MedicationEntry>().copy(id = 7L) }
+        coEvery { medications.getMedicationEntryByMatch(any(), any(), any()) } returns null
+        coEvery { medications.getAllMedicationsOnce(null) } returns listOf(MedicationRecord(id = 3L, name = "Minu rohi", isCustom = true))
+        every { profileStore.get() } returns UserProfile(nickname = "Mari")
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.insertMedicationEntry(MedicationEntry(medicationId = 3L, startDate = TEST_DATE, reminderEnabled = true))
+        testDispatcher.scheduler.runCurrent()
+
+        val call = reminderScheduler.calls.filterIsInstance<Call.Schedule>().single()
+        assertEquals("Minu rohi", call.medicationName)
+        assertEquals("Mari", call.personName)
+        assertTrue(call.isCustom)
     }
 
     @Test

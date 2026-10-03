@@ -12,6 +12,7 @@ import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.sync.SyncViewModel
+import ee.nano.testsupport.kotlinWithoutComments
 import ee.nano.testsupport.repoFile
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -21,6 +22,8 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -80,12 +83,19 @@ class SharedProfileStoreTest {
     }
 
     @Test
-    fun `no composable or activity constructs a profile store`() {
-        val construction = Regex("""(?<![A-Za-z.])UserProfileStore\(""")
-        val constructing = listOf("ui", "app")
-            .flatMap { repoFile("oie/src/main/kotlin/ee/nano/$it").walkTopDown().filter { f -> f.extension == "kt" }.toList() }
-            .filter { construction.containsMatchIn(it.readText()) }
+    fun `nothing outside the koin module constructs a profile store`() {
+        val construction = Regex("""(?<!class )\bUserProfileStore\s*\(|::UserProfileStore\b""")
+        listOf("UserProfileStore(context)", "ee.nano.data.local.UserProfileStore(appContext)", "val make = ::UserProfileStore")
+            .forEach { assertTrue("the check misses: $it", construction.containsMatchIn(it)) }
+        listOf("class UserProfileStore(context: Context)", "koinInject<UserProfileStore>()", "lateinit var s: UserProfileStore")
+            .forEach { assertFalse("the check flags: $it", construction.containsMatchIn(it)) }
+
+        val main = repoFile("oie/src/main/kotlin")
+        val constructing = main.walkTopDown().filter { it.isFile && it.extension == "kt" }
+            .filterNot { it.relativeTo(main).invariantSeparatorsPath.startsWith("ee/nano/di/") }
+            .filter { construction.containsMatchIn(kotlinWithoutComments(it.readText())) }
             .map { it.name }
+            .toList()
         assertEquals("These build their own UserProfileStore instead of taking the Koin one: $constructing", emptyList<String>(), constructing)
     }
 
