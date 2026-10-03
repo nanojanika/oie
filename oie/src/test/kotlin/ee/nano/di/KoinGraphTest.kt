@@ -24,6 +24,7 @@ import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
+import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.sync.SyncService
 import ee.nano.sync.SyncViewModel
 import ee.nano.testsupport.AppLogRule
@@ -204,6 +205,7 @@ class KoinGraphTest {
             ExportCsvUseCase::class,
             GetEffectivenessTimelineUseCase::class,
             GetMergedOieDataUseCase::class,
+            SaveDiaryEntryUseCase::class,
         )
 
         val allModules = listOf(dataModule, repositoryModule, viewModelModule)

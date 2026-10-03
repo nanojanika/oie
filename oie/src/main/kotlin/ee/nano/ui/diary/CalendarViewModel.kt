@@ -26,10 +26,10 @@ import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IMedicationReminderScheduler
-import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.ui.analysis.SyncedSymptomCatalogue
 
 import android.database.sqlite.SQLiteConstraintException
@@ -58,7 +58,7 @@ class CalendarViewModel(
     private val medications: IMedicationRepository,
     private val oieRepo: IOieRepository,
     private val reminderScheduler: IMedicationReminderScheduler,
-    private val pendingCleanups: IPendingCleanupRepository,
+    private val saveDiaryEntry: SaveDiaryEntryUseCase,
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = 60_000L,
     private val profileStore: IUserProfileRepository
@@ -717,7 +717,7 @@ class CalendarViewModel(
         val entryId = try {
             diaryEntries.insertEntry(entry)
         } catch (e: SQLiteConstraintException) {
-            if (!isOneEntryPerDateViolation(e)) throw e
+            if (!DayRecordConstraints.isOneEntryPerDateViolation(e)) throw e
             val existing = diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull() ?: throw e
             val symptoms = diaryEntries.getDiarySymptomsForEntry(existing.id)
             if (symptoms.none { it.symptomId == symptomId }) addDiarySymptom(existing, symptoms, symptomId)
@@ -825,128 +825,25 @@ class CalendarViewModel(
         viewModelScope.launch {
             val targetUid = _activeTargetUid
             dayLock(dateStr, targetUid).withLock {
-                val form = EntryForm(dateStr, existingEntry, timeSlot, hour, overallSeverity, notes,
-                    resolveSyncedSymptoms(selectedSymptoms, syncedSymptomRecords), allergens, stationId, targetUid)
-                try {
-                    persistEntryForm(form, diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull())
-                } catch (e: SQLiteConstraintException) {
-                    if (!isOneEntryPerDateViolation(e)) throw e
-                    persistEntryForm(form, diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull() ?: throw e)
-                }
+                val form = SaveDiaryEntryUseCase.EntryForm(dateStr, existingEntry, timeSlot, hour, overallSeverity, notes,
+                    selectedSymptoms, allergens, stationId, targetUid)
+                saveDiaryEntry(
+                    form,
+                    syncedSymptomRecords,
+                    onSymptomCreated = { createdSymptomRecords[it.id] = it },
+                    onSaved = { entry, symptoms, allergenRows -> onDiaryEntrySaved?.invoke(entry, symptoms, allergenRows) },
+                    onCleanupQueued = { onPendingRemoteCleanup?.invoke() }
+                )
                 _selectedDay.value = null
                 loadCalendar()
             }
         }
     }
 
-    private data class EntryForm(
-        val dateStr: String,
-        val existingEntry: DiaryEntry?,
-        val timeSlot: TimeSlot,
-        val hour: Int?,
-        val overallSeverity: Int,
-        val notes: String,
-        val symptoms: Map<Long, Int?>,
-        val allergens: List<AllergenEntry>,
-        val stationId: Int,
-        val targetUid: String?
-    )
-
-    private suspend fun persistEntryForm(form: EntryForm, local: DiaryEntry?) {
-        val entryToSync: DiaryEntry
-        val symptomRows: List<DiarySymptom>
-        val allergenRows: List<AllergenEntry>
-        var replacedRemoteId: Long? = null
-        when {
-            local != null && form.existingEntry?.id == local.id -> {
-                entryToSync = local.copy(
-                    timeSlot        = form.timeSlot,
-                    hour            = form.hour,
-                    overallSeverity = form.overallSeverity,
-                    notes           = form.notes,
-                    stationId       = form.stationId
-                )
-                symptomRows = form.symptoms.map { (sid, sev) -> DiarySymptom(local.id, sid, sev) }
-                allergenRows = form.allergens.map { it.copy(diaryEntryId = local.id, id = 0) }
-            }
-            local != null -> {
-                entryToSync = local.copy(
-                    overallSeverity = maxOf(local.overallSeverity, form.overallSeverity),
-                    notes           = DayRecordMerge.notes(listOf(local.notes, form.notes))
-                )
-                symptomRows = DayRecordMerge.symptoms(
-                    diaryEntries.getDiarySymptomsForEntry(local.id) + form.symptoms.map { (sid, sev) -> DiarySymptom(local.id, sid, sev) },
-                    local.id
-                )
-                allergenRows = DayRecordMerge.allergens(
-                    diaryEntries.getAllergensForEntryOnce(local.id) + form.allergens.map { it.copy(diaryEntryId = local.id) },
-                    local.id
-                ).map { it.copy(id = 0) }
-                replacedRemoteId = form.existingEntry?.id?.takeIf { it != 0L && it != local.id }
-            }
-            else -> {
-                val newEntry = (form.existingEntry ?: DiaryEntry(id = newRecordId(), date = form.dateStr, stationId = form.stationId)).copy(
-                    date            = form.dateStr,
-                    timeSlot        = form.timeSlot,
-                    hour            = form.hour,
-                    overallSeverity = form.overallSeverity,
-                    notes           = form.notes,
-                    targetUid       = form.targetUid,
-                    stationId       = form.stationId
-                )
-                val entryId = diaryEntries.insertEntry(newEntry)
-                entryToSync = newEntry.copy(id = entryId)
-                symptomRows = form.symptoms.map { (sid, sev) -> DiarySymptom(entryId, sid, sev) }
-                allergenRows = form.allergens.map { it.copy(diaryEntryId = entryId, id = 0) }
-            }
-        }
-        if (local != null) {
-            diaryEntries.updateEntry(entryToSync)
-            diaryEntries.deleteDiarySymptomsByEntry(local.id)
-            diaryEntries.deleteAllergensByEntry(local.id)
-        }
-        symptomRows.forEach { diaryEntries.insertDiarySymptom(it) }
-        allergenRows.forEach { diaryEntries.insertAllergen(it) }
-        onDiaryEntrySaved?.invoke(entryToSync, symptomRows, allergenRows)
-        replacedRemoteId?.let { loser ->
-            pendingCleanups.insertPendingRemoteCleanup(
-                PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = loser, survivorId = entryToSync.id, targetUid = form.targetUid)
-            )
-            onPendingRemoteCleanup?.invoke()
-        }
-    }
-
-    private fun isOneEntryPerDateViolation(e: SQLiteConstraintException): Boolean {
-        val message = e.message.orEmpty()
-        return DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE in message || "UNIQUE constraint failed: diary_entries" in message
-    }
-
     private val createdSymptomRecords = mutableMapOf<Long, SymptomRecord>()
 
     fun symptomRecordsFor(ids: Set<Long>): List<SymptomRecord> =
         (allSymptoms.value + createdSymptomRecords.values).filter { it.id in ids }.distinctBy { it.id }
-
-    private suspend fun resolveSyncedSymptoms(
-        selected: Map<Long, Int?>,
-        syncedRecords: List<SymptomRecord>
-    ): Map<Long, Int?> {
-        if (selected.keys.none { it < 0 }) return selected
-        val local = symptomCatalog.getAllSymptomsOnce()
-        val resolved = LinkedHashMap<Long, Int?>()
-        selected.forEach { (id, severity) ->
-            val localId = if (id >= 0) id else {
-                val record = syncedRecords.find { it.id == id } ?: return@forEach
-                val name = record.nameEt.trim()
-                local.find { it.nameEt.trim() == name && it.isCustom == record.isCustom }?.id
-                    ?: local.find { it.nameEt.trim() == name }?.id
-                    ?: SymptomRecord(nameEt = name, icon = record.icon, isCustom = true).let { created ->
-                        symptomCatalog.insertSymptom(created).also { createdSymptomRecords[it] = created.copy(id = it) }
-                    }
-            }
-            resolved[localId] = DayRecordMerge.severity(resolved[localId], severity)
-        }
-        return resolved
-    }
 
     fun deleteEntry(entry: DiaryEntry) {
         viewModelScope.launch {
