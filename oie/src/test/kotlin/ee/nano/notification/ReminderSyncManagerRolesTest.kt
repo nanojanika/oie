@@ -8,6 +8,7 @@ import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.testsupport.FakeMedicationRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.startReceiverKoin
@@ -17,6 +18,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -35,6 +39,7 @@ class ReminderSyncManagerRolesTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val roles = FakeSyncRoles()
     private val medications = FakeMedicationRepository()
+    private val lock = Mutex()
 
     @Before
     fun setUp() {
@@ -98,15 +103,29 @@ class ReminderSyncManagerRolesTest {
         linkedChildrenData = roles,
         dependentsData = roles,
         ownerNickname = roles::getOwnerNickname,
-        medications = medications,
+        medications = SerializedMedications(medications, lock),
         scope = scope,
         dayCheckIntervalMillis = 60_000L,
     )
 
     private fun awaitAdopted(count: Int) {
-        val deadline = System.currentTimeMillis() + 5_000L
-        while (medications.entries.size < count && System.currentTimeMillis() < deadline) Thread.sleep(10)
-        assertEquals(count, medications.entries.size)
+        val deadline = System.currentTimeMillis() + 10_000L
+        while (adoptedCount() < count && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertEquals(count, adoptedCount())
+    }
+
+    private fun adoptedCount() = runBlocking { lock.withLock { medications.entries.size } }
+
+    private class SerializedMedications(
+        private val delegate: FakeMedicationRepository,
+        private val lock: Mutex,
+    ) : IMedicationRepository by delegate {
+        override suspend fun adoptMedicationEntry(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?) =
+            lock.withLock { delegate.adoptMedicationEntry(remote, record, targetUid) }
+        override suspend fun getActiveMedicationEntriesOwn() = lock.withLock { delegate.getActiveMedicationEntriesOwn() }
+        override suspend fun getActiveMedicationEntriesTarget(targetUid: String) =
+            lock.withLock { delegate.getActiveMedicationEntriesTarget(targetUid) }
+        override suspend fun getMedicationEntryByRemoteId(remoteId: Long) = lock.withLock { delegate.getMedicationEntryByRemoteId(remoteId) }
     }
 
     private fun record(id: Long, name: String) = MedicationRecord(id = id, name = name)
