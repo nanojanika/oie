@@ -1,0 +1,197 @@
+package ee.nano.ui.settings
+
+import ee.nano.domain.model.AccountDeletionRequest
+import ee.nano.domain.model.RoleChangeRequest
+import ee.nano.domain.model.UserProfile
+import ee.nano.ui.diary.SectionLabel
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+internal fun SettingsAccountSection(
+    profile: UserProfile,
+    isFirebase: Boolean,
+    lang: AppLanguage,
+    onEditProfile: () -> Unit
+) {
+    if (profile.nickname.isBlank()) {
+        SetupProfileCard(lang, onEditProfile)
+    } else {
+        ProfileCard(profile, lang, onEditProfile)
+    }
+
+    if (!isFirebase) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors   = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer
+            )
+        ) {
+            Text(
+                text    = AppStrings.get("settings.firebase_warning", lang),
+                style   = MaterialTheme.typography.bodySmall,
+                color   = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.padding(12.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SetupProfileCard(lang: AppLanguage, onEditProfile: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape    = MaterialTheme.shapes.large,
+        colors   = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
+        )
+    ) {
+        Column(
+            modifier              = Modifier.padding(16.dp),
+            verticalArrangement   = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text       = AppStrings.get("settings.setup_profile", lang),
+                style      = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color      = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Text(
+                text  = AppStrings.get("settings.setup_profile_desc", lang),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f)
+            )
+            Button(
+                onClick  = onEditProfile,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(AppStrings.get("settings.setup_btn", lang))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileCard(profile: UserProfile, lang: AppLanguage, onEditProfile: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape    = MaterialTheme.shapes.large,
+        colors   = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer
+        )
+    ) {
+        Row(
+            modifier              = Modifier.padding(16.dp),
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(profile.avatar, fontSize = 48.sp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text       = profile.nickname,
+                    style      = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color      = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    text  = if (profile.isParent) AppStrings.get("settings.role.parent", lang)
+                            else AppStrings.get("settings.role.child", lang),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.70f)
+                )
+            }
+            IconButton(onClick = onEditProfile) {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = AppStrings.get("settings.edit_profile_cd", lang),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SettingsRelationRequests(
+    roleChangeRequests: List<RoleChangeRequest>,
+    accountDeletionRequests: List<AccountDeletionRequest>,
+    lang: AppLanguage,
+    onApproveRoleChange: (String) -> Unit,
+    onDenyRoleChange: (String) -> Unit,
+    onApproveAccountDeletion: (String) -> Unit,
+    onDenyAccountDeletion: (String) -> Unit
+) {
+    if (roleChangeRequests.isNotEmpty() || accountDeletionRequests.isNotEmpty()) {
+        if (roleChangeRequests.isNotEmpty()) {
+            SectionLabel(AppStrings.get("settings.role.request_title", lang))
+            roleChangeRequests.forEach { req ->
+                RoleChangeRequestCard(
+                    request = req,
+                    onApprove = { onApproveRoleChange(req.uid) },
+                    onDeny = { onDenyRoleChange(req.uid) }
+                )
+            }
+        }
+        if (accountDeletionRequests.isNotEmpty()) {
+            SectionLabel(AppStrings.get("settings.account.delete_title", lang))
+            accountDeletionRequests.forEach { req ->
+                AccountDeletionRequestCard(
+                    request = req,
+                    onApprove = { onApproveAccountDeletion(req.uid) },
+                    onDeny = { onDenyAccountDeletion(req.uid) }
+                )
+            }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+    }
+}
+
+@Composable
+internal fun SettingsErrorCard(lastError: String?, lang: AppLanguage, onDismiss: () -> Unit) {
+    lastError?.let { err ->
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors   = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer
+            )
+        ) {
+            Row(
+                modifier              = Modifier.padding(12.dp),
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text     = AppStrings.get(err, lang),
+                    style    = MaterialTheme.typography.bodySmall,
+                    color    = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { onDismiss() }) {
+                    Text(AppStrings.get("action.ok", lang))
+                }
+            }
+        }
+    }
+}

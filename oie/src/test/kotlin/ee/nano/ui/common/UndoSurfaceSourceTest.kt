@@ -116,11 +116,12 @@ class UndoSurfaceSourceTest {
             Regex("""onDelete\s*=\s*\{\s*mark -> confirmingQuickMarkId = mark.id\s*\}""").containsMatchIn(sheet)
         )
 
-        val settings = sourceFile("src/main/kotlin/ee/nano/ui/settings/SettingsSectionContent.kt").readText()
+        val settings = sourceFile("src/main/kotlin/ee/nano/ui/settings/SettingsDependentsSection.kt").readText()
         assertTrue(settings.contains("\"settings.delete_managed_title\""))
         assertTrue(
             "The managed-person delete must open the confirmation, not delete.",
-            Regex("""onDelete\s*=\s*\{\s*dependentToDeleteId = dep.id\s*\}""").containsMatchIn(settings)
+            Regex("""onDelete\s*=\s*\{\s*dependentToDeleteId = it\s*\}""").containsMatchIn(settings) &&
+                Regex("""onDelete\s*=\s*\{\s*onDelete\(dep.id\)\s*\}""").containsMatchIn(settings)
         )
     }
 
