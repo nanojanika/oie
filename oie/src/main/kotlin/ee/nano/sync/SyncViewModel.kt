@@ -29,9 +29,7 @@ import ee.nano.util.DateUtils
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.ui.analysis.SyncedSymptomCatalogue
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,7 +38,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import ee.nano.util.AppLog
 
 class SyncViewModel(
     private val profileStore: IUserProfileRepository,
@@ -425,85 +422,38 @@ class SyncViewModel(
         relationCommands.deleteMessage(messageId)
     }
 
-    private val _accountDeletionInProgress = MutableStateFlow(false)
-    val accountDeletionInProgress: StateFlow<Boolean> = _accountDeletionInProgress.asStateFlow()
+    private val accountDeletion = AccountDeletionController(
+        viewModelScope, accountCommands, profileStore, linkedParentsData, hasOwnRemoteData, contextRepo, selection,
+        snapshotFacadeState = ::snapshotDeletionResetState,
+        resetFacadeState = ::resetDeletionResetState,
+        forecastHorizonDays = FORECAST_HORIZON_DAYS
+    )
 
-    suspend fun deleteAccount(): Boolean {
-        val currentProfile = profile.value
-        val hasData = hasOwnRemoteData.value
+    val accountDeletionInProgress: StateFlow<Boolean> = accountDeletion.accountDeletionInProgress
 
-        if (currentProfile.isChild && hasLinkedParents.value && !currentProfile.isInactive && hasData) {
-            return false
-        }
-        if (_accountDeletionInProgress.value) return false
-        _accountDeletionInProgress.value = true
+    suspend fun deleteAccount(): Boolean = accountDeletion.deleteAccount()
 
-        val snapshot = UiResetSnapshot(
-            monitoredSymptomIds = _monitoredSymptomIds.value,
-            selection = selection.snapshot(),
-            sharedStartDate = _sharedStartDate.value,
-            sharedEndDate = _sharedEndDate.value,
-            forecastTrendMarkedDates = _forecastTrendMarkedDates.value,
-            forecastMarkIconsByDate = _forecastMarkIconsByDate.value,
-            context = contextRepo.selectedContext.value
-        )
-        val emptyProfile = UserProfile()
-        _monitoredSymptomIds.value = emptySet()
-        selection.reset()
-        _sharedStartDate.value = null
-        _sharedEndDate.value = null
-        _forecastTrendMarkedDates.value = emptySet()
-        _forecastMarkIconsByDate.value = emptyMap()
-
-        contextRepo.updateContext(SelectedAppContext(
-            activePerson = PersonTarget.Self,
-            station = OieStation.fromIdOrDefault(emptyProfile.selectedStation),
-            dateRange = DateRange(),
-            dateRangePreset = DateRangePreset.DAYS_30,
-            useCustomRange = false,
-            monitoredSymptomIds = emptySet(),
-            forecastDateRange = DateRange.of(DateUtils.today(), DateUtils.daysAhead(FORECAST_HORIZON_DAYS - 1))
-        ))
-
-        return viewModelScope.async {
-            var deleted = false
-            try {
-                deleted = accountCommands.deleteAccount()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                AppLog.w("SyncViewModel", "deleteAccount failed", e)
-            } finally {
-                try {
-                    if (!deleted) snapshot.restore()
-                } catch (e: Exception) {
-                    AppLog.w("SyncViewModel", "Restoring after a failed account deletion failed", e)
-                } finally {
-                    _accountDeletionInProgress.value = false
-                }
-            }
-            deleted
-        }.await()
-    }
-
-    private inner class UiResetSnapshot(
-        val monitoredSymptomIds: Set<Long>,
-        val selection: PersonSelectionState.Snapshot,
-        val sharedStartDate: String?,
-        val sharedEndDate: String?,
-        val forecastTrendMarkedDates: Set<String>,
-        val forecastMarkIconsByDate: Map<String, List<String>>,
-        val context: SelectedAppContext
-    ) {
-        fun restore() {
+    private fun snapshotDeletionResetState(): () -> Unit {
+        val monitoredSymptomIds = _monitoredSymptomIds.value
+        val sharedStartDate = _sharedStartDate.value
+        val sharedEndDate = _sharedEndDate.value
+        val forecastTrendMarkedDates = _forecastTrendMarkedDates.value
+        val forecastMarkIconsByDate = _forecastMarkIconsByDate.value
+        return {
             _monitoredSymptomIds.value = monitoredSymptomIds
-            this@SyncViewModel.selection.restore(selection)
             _sharedStartDate.value = sharedStartDate
             _sharedEndDate.value = sharedEndDate
             _forecastTrendMarkedDates.value = forecastTrendMarkedDates
             _forecastMarkIconsByDate.value = forecastMarkIconsByDate
-            contextRepo.updateContext(context)
         }
+    }
+
+    private fun resetDeletionResetState() {
+        _monitoredSymptomIds.value = emptySet()
+        _sharedStartDate.value = null
+        _sharedEndDate.value = null
+        _forecastTrendMarkedDates.value = emptySet()
+        _forecastMarkIconsByDate.value = emptyMap()
     }
 
     fun clearLastError() = syncAuth.clearLastError()
