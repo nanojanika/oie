@@ -21,6 +21,7 @@ import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RelationCommands
 import ee.nano.domain.sync.RelationsState
 import ee.nano.domain.sync.SyncAuthState
+import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
@@ -206,6 +207,7 @@ class KoinGraphTest {
         )
 
         val EXPECTED_USE_CASES: Set<KClass<*>> = setOf(
+            BuildPersonExportBlockUseCase::class,
             ExportCsvUseCase::class,
             GetEffectivenessTimelineUseCase::class,
             GetMergedOieDataUseCase::class,

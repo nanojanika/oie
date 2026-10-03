@@ -26,7 +26,7 @@ import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
-import ee.nano.ui.analysis.SyncedSymptomCatalogue
+import ee.nano.domain.model.SyncedSymptomCatalogue
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

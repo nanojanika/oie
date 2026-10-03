@@ -25,6 +25,7 @@ import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RelationCommands
 import ee.nano.domain.sync.RelationsState
 import ee.nano.domain.sync.SyncAuthState
+import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
@@ -128,15 +129,13 @@ internal fun analysisDataViewModel(
     symptomCatalog = symptomCatalog,
     dayMarks = dayMarks,
     medications = medications,
-    pendingCleanups = pendingCleanups,
     profileStore = profileStore,
-    personCache = personCache,
-    ownRemoteData = sync,
-    linkedChildrenData = sync,
-    dependentsData = sync,
     clock = clock,
     getMergedOieData = getMergedOieData,
     exportCsvUseCase = exportCsvUseCase,
+    buildPersonExportBlock = BuildPersonExportBlockUseCase(
+        diaryEntries, symptomCatalog, dayMarks, medications, pendingCleanups, profileStore, personCache, sync, sync, sync,
+    ),
 )
 
 internal fun <R> syncViewModel(

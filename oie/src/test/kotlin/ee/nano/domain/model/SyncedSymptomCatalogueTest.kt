@@ -1,9 +1,5 @@
-package ee.nano.ui.analysis
+package ee.nano.domain.model
 
-import ee.nano.domain.model.DiaryEntryWithDetails
-import ee.nano.domain.model.DiaryEntry
-import ee.nano.domain.model.DiarySymptom
-import ee.nano.domain.model.SymptomRecord
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

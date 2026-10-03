@@ -1,8 +1,5 @@
-package ee.nano.ui.analysis
+package ee.nano.domain.model
 
-import ee.nano.domain.model.DiaryEntryWithDetails
-import ee.nano.domain.model.DiarySymptom
-import ee.nano.domain.model.SymptomRecord
 
 internal class SyncedSymptomCatalogue(
     localCatalogue: List<SymptomRecord>,

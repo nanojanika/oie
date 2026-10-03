@@ -1,5 +1,6 @@
 package ee.nano.ui.analysis
 
+import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.sync.SyncViewModel
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.enum.AnalysisViewMode

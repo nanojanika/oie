@@ -1,5 +1,6 @@
 package ee.nano.di
 
+import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
@@ -33,7 +34,9 @@ val viewModelModule = module {
 
     factory { MarkMedicationTakenUseCase(get()) }
     
-    viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+
+    factory { BuildPersonExportBlockUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     
     viewModel { CorrelationViewModel(get(), get(), get(), get(), get()) }
 

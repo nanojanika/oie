@@ -1,4 +1,4 @@
-package ee.nano.ui.analysis
+package ee.nano.domain.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
