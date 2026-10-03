@@ -18,7 +18,6 @@ import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.enum.MedicationCategory
-import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.repository.IDayMarkRepository
@@ -28,6 +27,7 @@ import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
@@ -61,6 +61,7 @@ class CalendarViewModel(
     private val saveDiaryEntry: SaveDiaryEntryUseCase,
     private val toggleDayMark: ToggleDayMarkUseCase,
     private val saveMedicationCourse: SaveMedicationCourseUseCase,
+    private val markTaken: MarkMedicationTakenUseCase,
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = 60_000L,
     private val profileStore: IUserProfileRepository
@@ -418,27 +419,14 @@ class CalendarViewModel(
     fun markMedicationTaken(entryId: Long, date: String = currentDay.value) {
         viewModelScope.launch {
             if (date == currentDay.value) updateCurrentDayIfNeeded()
-            val existing = medications.getMedicationTakenLogForDate(entryId, date, _activeTargetUid)
-            if (existing == null) {
-                val entry = medications.getMedicationEntry(entryId)
-                val medicationEntryIdForUpload = entry?.remoteId ?: entryId
-                val log = MedicationTakenLog(
-                    medicationEntryId = medicationEntryIdForUpload,
-                    date = date,
-                    takenByUid = profileStore.get().firebaseUid
-                )
-                
-                val roomLog = log.copy(medicationEntryId = entryId)
-                medications.insertMedicationTakenLog(roomLog)
-                
-                val syncLog = log.copy(id = medicationTakenFactId(medicationEntryIdForUpload, date))
-                onMedicationTakenToggled?.invoke(syncLog, null)
-
-                if (entry != null && entry.startDate == entry.endDate) {
-                    medications.updateMedicationStatus(entryId, MedicationStatus.COMPLETED)
-                    loadCalendar()
-                }
-            }
+            markTaken(
+                entryId,
+                date,
+                _activeTargetUid,
+                takenByUid = { profileStore.get().firebaseUid },
+                onTaken = { log -> onMedicationTakenToggled?.invoke(log, null) },
+                onCourseCompleted = { loadCalendar() }
+            )
             if (date == currentDay.value) refreshTakenToday()
         }
     }
@@ -490,13 +478,7 @@ class CalendarViewModel(
 
     fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String? = null, date: String = currentDay.value) {
         if (date == currentDay.value) updateCurrentDayIfNeeded()
-        val log = MedicationTakenLog(
-            id                = medicationTakenFactId(remoteEntryId, date),
-            medicationEntryId = remoteEntryId,
-            date              = date,
-            takenByUid        = takenByUid
-        )
-        onMedicationTakenToggled?.invoke(log, null)
+        onMedicationTakenToggled?.invoke(MarkMedicationTakenUseCase.takenFact(remoteEntryId, date, takenByUid), null)
         if (date == currentDay.value) {
             _takenEntryIdsToday.value = _takenEntryIdsToday.value + remoteEntryId
         }
