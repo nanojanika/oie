@@ -14,6 +14,11 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.sync.AccountCommands
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.MedicationRemoteWrites
+import ee.nano.domain.sync.SyncAuthState
+import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.startReceiverKoin
 import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.util.DateUtils
@@ -29,6 +34,9 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.loadKoinModules
+import org.koin.dsl.binds
+import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -473,6 +481,32 @@ class MedicationReminderAlarmTest {
         assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
 
         assertNotNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, null) })
+    }
+
+    @Test
+    fun `with the sync roles in koin, the taken action also uploads today's fact through them`() {
+        val roles = FakeSyncRoles().apply { currentUid.value = "own-uid" }
+        loadKoinModules(module {
+            single { roles } binds arrayOf(SyncAuthState::class, LinkedChildrenData::class, MedicationRemoteWrites::class, AccountCommands::class)
+        })
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        val stored = entry(id = 0L, medicationId = medId).copy(remoteId = 905L)
+        val entryId = insertEntry(stored)
+        receive(MedicationReminderReceiver(), fireableAlarmFor(stored.copy(id = entryId)).intent)
+        val posted = shadowOf(notificationManager).getNotification(
+            requestCode(null, 905L, MedicationReminderIdentity.Purpose.NOTIFICATION)
+        )
+        assertNotNull(posted)
+
+        val today = DateUtils.today()
+        receive(MedicationReminderReceiver(), shadowOf(posted.actions.single().actionIntent).savedIntent)
+        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
+
+        assertEquals("own-uid", runBlocking { dao().getMedicationTakenLogForDate(entryId, today, null) }?.takenByUid)
+        val upload = roles.calls.single { it.name == "uploadMedicationTakenLogAwait" }
+        assertEquals("own-uid", upload.args[0])
+        assertEquals(905L, (upload.args[1] as MedicationTakenLog).medicationEntryId)
+        assertFalse(roles.writeRejected.value)
     }
 
     @Test

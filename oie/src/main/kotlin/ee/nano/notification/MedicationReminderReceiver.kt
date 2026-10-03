@@ -1,15 +1,16 @@
 package ee.nano.notification
 
-import ee.nano.app.OieApp
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.repository.IPersonCacheRepository
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.MedicationRemoteWrites
+import ee.nano.domain.sync.SyncAuthState
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
-import ee.nano.sync.SyncService
 import ee.nano.sync.isPermissionDenied
 
 import android.app.NotificationManager
@@ -235,7 +236,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                         entryId     = entryId,
                         targetUid   = targetUid,
                         remoteId    = remoteId,
-                        syncService = (context.applicationContext as? OieApp)?.syncService
+                        sync        = TakenActionSync(ReminderSyncRoles.auth, ReminderSyncRoles.linkedChildren, ReminderSyncRoles.medicationWrites)
                     )
                 },
                 onFailure = { AppLog.w(TAG, "handleTaken failed", it) },
@@ -301,12 +302,13 @@ internal suspend fun recordReminderTaken(
     entryId: Long,
     targetUid: String?,
     remoteId: Long?,
-    syncService: SyncService?
+    sync: TakenActionSync
 ) {
+    val (syncAuth, linkedChildren, medicationWrites) = sync
     val profileStore = ReminderProfiles.profile
-    if (profileStore.get().isInactive || (targetUid != null && isClosedChild(targetUid, syncService, ReminderProfiles.personCache))) {
+    if (profileStore.get().isInactive || (targetUid != null && isClosedChild(targetUid, linkedChildren, ReminderProfiles.personCache))) {
         AppLog.w(REMINDER_TAKEN_TAG, "Taken action skipped: the account is closed")
-        syncService?.reportWriteRejected()
+        medicationWrites?.reportWriteRejected()
         return
     }
     DatabaseUpdateNotice.openOrNotify(context) ?: return
@@ -326,7 +328,7 @@ internal suspend fun recordReminderTaken(
         val log = MedicationTakenLog(
             medicationEntryId = trustedEntry.id,
             date = today,
-            takenByUid = syncService?.currentUid?.value
+            takenByUid = syncAuth?.currentUid?.value
                 ?: profileStore.get().firebaseUid
         )
         medications.insertMedicationTakenLog(log)
@@ -339,10 +341,10 @@ internal suspend fun recordReminderTaken(
     }
 
     try {
-        if (syncService != null) {
+        if (syncAuth != null && medicationWrites != null) {
             val canonicalEntryId = trustedEntry?.remoteId ?: remoteId ?: entryId
             withTimeout(6_000L) {
-                val currentUid = syncService.awaitCurrentUid()
+                val currentUid = syncAuth.awaitCurrentUid()
                     ?: error("Initialized user session unavailable")
                 val log = MedicationTakenLog(
                     id                = medicationTakenFactId(canonicalEntryId, today),
@@ -350,21 +352,27 @@ internal suspend fun recordReminderTaken(
                     date              = today,
                     takenByUid        = currentUid
                 )
-                syncService.uploadMedicationTakenLogAwait(targetUid ?: currentUid, log)
+                medicationWrites.uploadMedicationTakenLogAwait(targetUid ?: currentUid, log)
             }
         } else {
             AppLog.w(REMINDER_TAKEN_TAG, "Firestore sync skipped: initialized sync service unavailable")
         }
     } catch (e: Exception) {
         AppLog.w(REMINDER_TAKEN_TAG, "Firestore sync after notification failed", e)
-        if (e.isPermissionDenied()) syncService?.reportWriteRejected()
+        if (e.isPermissionDenied()) medicationWrites?.reportWriteRejected()
     }
 }
 
 private const val REMINDER_TAKEN_TAG = "MedReminderReceiver"
 
-private suspend fun isClosedChild(targetUid: String, syncService: SyncService?, personCache: IPersonCacheRepository): Boolean =
-    syncService?.isInactiveLinkedChild(targetUid) ?: personCache.isPersonInactive(targetUid)
+internal data class TakenActionSync(
+    val auth: SyncAuthState? = null,
+    val linkedChildren: LinkedChildrenData? = null,
+    val medicationWrites: MedicationRemoteWrites? = null
+)
+
+private suspend fun isClosedChild(targetUid: String, linkedChildren: LinkedChildrenData?, personCache: IPersonCacheRepository): Boolean =
+    linkedChildren?.isInactiveLinkedChild(targetUid) ?: personCache.isPersonInactive(targetUid)
 
 private fun sameTarget(first: String?, second: String?): Boolean =
     first.orEmpty() == second.orEmpty()

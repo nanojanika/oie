@@ -1,7 +1,6 @@
 package ee.nano.notification
 
 import android.content.BroadcastReceiver
-import ee.nano.app.OieApp
 import android.content.Context
 import android.content.Intent
 import ee.nano.util.AppLog
@@ -30,7 +29,7 @@ internal suspend fun rescheduleAfterBoot(appContext: Context) {
     if (DatabaseUpdateNotice.openOrNotify(appContext) != null) {
         MedicationReminderScheduler.rescheduleAllRemindersAndAwait(appContext)
     }
-    (appContext as? OieApp)?.syncService?.rescheduleSyncedReminders()
+    ReminderSyncRoles.account?.rescheduleSyncedReminders()
 }
 
 internal val RESCHEDULE_ACTIONS: Set<String> = setOf(
