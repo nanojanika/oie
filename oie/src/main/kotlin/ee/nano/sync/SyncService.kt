@@ -18,6 +18,7 @@ import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.*
 import ee.nano.domain.enum.*
 import ee.nano.domain.model.*
+import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.notification.ReminderSyncManager
 import ee.nano.util.AppStrings
@@ -36,7 +37,8 @@ class SyncService(
     private val context: Context,
     private val scope: CoroutineScope,
     private val profileStore: UserProfileStore,
-    private val dao: DiaryDao
+    private val dao: DiaryDao,
+    private val localDataWipe: ILocalDataWipe
 ) {
     private val authManager = AuthSyncManager(scope)
     private val profileManager = ProfileSyncManager(scope, profileStore)
@@ -356,7 +358,7 @@ class SyncService(
         scope.launch {
             try {
                 cancelPersonReminders(childUid, syncedEntries)
-                dao.deleteMedicationForTarget(childUid)
+                localDataWipe.deleteMedicationForTarget(childUid)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -434,7 +436,7 @@ class SyncService(
         } catch (e: Exception) {
             AppLog.w(TAG, "Cancelling reminders before the account wipe failed", e)
         }
-        dao.clearAllUserData()
+        localDataWipe.clearAllUserData()
         profileStore.clearProfile()
         signOutAndRestore()
         return true
@@ -452,7 +454,7 @@ class SyncService(
         var cleaned = true
         try {
             cancelDependentReminders(depId)
-            dao.deleteAllForTarget(depId)
+            localDataWipe.deleteAllForTarget(depId)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

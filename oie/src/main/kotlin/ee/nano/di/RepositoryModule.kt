@@ -4,6 +4,7 @@ import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
 import ee.nano.data.repository.DiaryRepositoryImpl
 import ee.nano.data.repository.EffectivenessEvidenceRepositoryImpl
+import ee.nano.data.repository.LocalDataWipeImpl
 import ee.nano.data.repository.MedicationRepositoryImpl
 import ee.nano.data.repository.PendingCleanupRepositoryImpl
 import ee.nano.data.repository.OieForecastRepository
@@ -33,7 +34,9 @@ val repositoryModule = module {
 
     single<IPendingCleanupRepository> { PendingCleanupRepositoryImpl(get()) }
 
-    single { SyncService(androidContext(), get(), get(), get()) }
+    single<ILocalDataWipe> { LocalDataWipeImpl(get()) }
+
+    single { SyncService(androidContext(), get(), get(), get(), get()) }
 
     single<IEffectivenessEvidenceRepository> {
         EffectivenessEvidenceRepositoryImpl(get(), get(), get())
