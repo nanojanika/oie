@@ -2,7 +2,7 @@ package ee.nano.ui.diary
 
 import ee.nano.data.local.DiaryDao
 import ee.nano.domain.model.DiaryEntryWithDetails
-import ee.nano.data.remote.OieRepository
+import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
@@ -39,7 +39,7 @@ import ee.nano.testsupport.calendarViewModel
 class DayMarkEdgeCasesTest {
 
     private val dao = mockk<DiaryDao>(relaxed = true)
-    private val oieRepo = mockk<OieRepository>(relaxed = true)
+    private val oieRepo = mockk<IOieRepository>(relaxed = true)
     private val profileStore = mockk<IUserProfileRepository>(relaxed = true)
     private val dispatcher = StandardTestDispatcher()
 

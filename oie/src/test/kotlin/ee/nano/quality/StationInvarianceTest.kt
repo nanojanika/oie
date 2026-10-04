@@ -686,7 +686,6 @@ class StationInvarianceTest {
 
             val viewModel = analysisDataViewModel(
                 dao = dao,
-                repo = mockk(relaxed = true),
                 profileStore = profileStore,
                 clock = fixedClock,
                 getMergedOieData = GetMergedOieDataUseCase(

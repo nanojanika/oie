@@ -170,7 +170,7 @@ class AnalysisDataViewModelTest {
     private fun realUseCase() = GetMergedOieDataUseCase(oieRepo, NoForecastRepository, fixedClock)
 
     private fun viewModel(useCase: GetMergedOieDataUseCase = realUseCase()) =
-        analysisDataViewModel(dao = dao, repo = mockk(relaxed = true), profileStore = profileStore, clock = fixedClock, getMergedOieData = useCase)
+        analysisDataViewModel(dao = dao, profileStore = profileStore, clock = fixedClock, getMergedOieData = useCase)
 
     private fun TestScope.loaded(
         useCase: GetMergedOieDataUseCase = realUseCase(),
@@ -781,7 +781,7 @@ class AnalysisDataViewModelTest {
     @Test
     fun `an export nobody collected for longer than the event lifetime is dropped, a newer one still arrives`() = runTest {
         val clock = TestClock("2026-08-14T00:00:00Z")
-        val vm = analysisDataViewModel(dao = dao, repo = mockk(relaxed = true), profileStore = profileStore, clock = clock, getMergedOieData = realUseCase())
+        val vm = analysisDataViewModel(dao = dao, profileStore = profileStore, clock = clock, getMergedOieData = realUseCase())
         advanceUntilIdle()
         vm.exportCsv(CsvExportAction.SHARE, AppLanguage.EN, setOf("self"), syncViewModel())
         advanceUntilIdle()

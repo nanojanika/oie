@@ -3,7 +3,6 @@ package ee.nano.testsupport
 import android.content.Context
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
-import ee.nano.data.remote.OieRepository
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IOieForecastRepository
@@ -37,7 +36,7 @@ internal fun effectivenessTimelineViewModel(
 
 internal fun calendarViewModel(
     dao: DiaryDao,
-    oieRepo: OieRepository,
+    oieRepo: IOieRepository,
     reminderScheduler: IMedicationReminderScheduler,
     todayProvider: () -> String = DateUtils::today,
     dayCheckIntervalMillis: Long = 60_000L,
@@ -56,11 +55,10 @@ internal fun oieViewModel(repository: IOieRepository, dao: DiaryDao, profileStor
 
 internal fun analysisDataViewModel(
     dao: DiaryDao,
-    repo: OieRepository,
     profileStore: IUserProfileRepository,
     clock: IClock,
     getMergedOieData: GetMergedOieDataUseCase,
-) = AnalysisDataViewModel(dao = dao, repo = repo, profileStore = profileStore, clock = clock, getMergedOieData = getMergedOieData)
+) = AnalysisDataViewModel(dao = dao, profileStore = profileStore, clock = clock, getMergedOieData = getMergedOieData)
 
 internal fun syncViewModel(
     profileStore: IUserProfileRepository,
