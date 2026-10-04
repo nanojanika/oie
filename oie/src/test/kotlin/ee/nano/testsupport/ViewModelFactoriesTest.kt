@@ -1,5 +1,7 @@
 package ee.nano.testsupport
 
+import ee.nano.quality.prepare
+import ee.nano.quality.viewModelClasses
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,6 +11,10 @@ class ViewModelFactoriesTest {
     private val guarded = listOf(
         "CorrelationViewModel", "OieForecastViewModel", "EffectivenessTimelineViewModel", "CalendarViewModel",
         "OieViewModel", "AnalysisDataViewModel", "SyncViewModel", "SyncService",
+    )
+
+    private val unguarded = mapOf(
+        "UndoViewModel" to "no constructor parameters, so nothing changes how it is built",
     )
 
     private val directConstruction = guarded.joinToString("|").let { names -> Regex("""\b(?:$names)\s*\(|::(?:$names)\b""") }
@@ -71,6 +77,18 @@ class ViewModelFactoriesTest {
         val factories = kotlinWithoutComments(repoFile("oie/src/test/kotlin/ee/nano/testsupport/ViewModelFactories.kt").readText())
         val unconstructed = guarded.filterNot { Regex("""\b$it\s*\(""").containsMatchIn(factories) }
         assertTrue("ViewModelFactories.kt constructs none of: $unconstructed", unconstructed.isEmpty())
+    }
+
+    @Test
+    fun `every view model in src main is guarded or listed as unguarded with a reason`() {
+        val viewModels = repoFile("oie/src/main/kotlin").walkTopDown().filter { it.isFile && it.extension == "kt" }
+            .flatMap { file -> viewModelClasses(prepare(file.readText())).map { it.name } }
+            .toSet()
+        assertTrue("found only $viewModels - the check would be vacuous", viewModels.size >= 8)
+
+        val uncovered = viewModels - guarded.toSet() - unguarded.keys
+        assertEquals("add a factory and a guard entry, or an unguarded entry with its reason, for", emptySet<String>(), uncovered)
+        assertEquals("unguarded entries that are no longer view models in src/main", emptySet<String>(), unguarded.keys - viewModels)
     }
 
     private fun lineOf(code: String, offset: Int): Int = code.substring(0, offset).count { it == '\n' } + 1

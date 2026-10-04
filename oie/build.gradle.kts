@@ -107,6 +107,7 @@ tasks.register<JavaExec>("detektBaseline") {
     javaLauncher.set(detektLauncher)
     args(detektArgs + "--create-baseline")
 }
+tasks.named("check") { dependsOn("detekt") }
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.3")

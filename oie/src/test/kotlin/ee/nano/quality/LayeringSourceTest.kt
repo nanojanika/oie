@@ -23,8 +23,11 @@ class LayeringSourceTest {
 
     @Test
     fun `the allowlist is well formed`() {
-        val duplicates = layeringAllowlist.groupBy { it }.filterValues { it.size > 1 }.keys
-        assertEquals("duplicate allowlist entries", emptySet<Allowed>(), duplicates)
+        val duplicates = layeringAllowlist.groupBy { it.file to it.ref }.filterValues { it.size > 1 }.keys
+        assertEquals("more than one allowlist entry for the same file and ref", emptySet<Pair<String, String>>(), duplicates)
+
+        val badRules = layeringAllowlist.filter { it.rules.isEmpty() || !RULES.containsAll(it.rules) }
+        assertEquals("rules must be a non-empty subset of $RULES", emptyList<Allowed>(), badRules)
 
         val badIds = layeringAllowlist.filterNot { it.removedBy == "kept" || storyId(it.removedBy) in 5..44 }
         assertEquals("removedBy must be \"kept\" or a recorded id", emptyList<Allowed>(), badIds)
@@ -109,13 +112,22 @@ class LayeringSourceTest {
     }
 
     @Test
-    fun `L3 keeps domain free of android, firebase, outer layers and compose`() {
+    fun `L3 lets domain reference only domain, util, room and the standard libraries`() {
         assertRefs(DOMAIN, "import android.content.Context", "L3" to "android.content.Context")
         assertRefs(DOMAIN, "import ee.nano.ui.theme.*", "L3" to "ee.nano.ui.theme.*")
         assertRefs(DOMAIN, "val c = androidx.compose.ui.graphics.Color(0xFF000000)", "L3" to "androidx.compose.ui.graphics.Color")
         assertRefs(DOMAIN, "import com.google.firebase.firestore.FirebaseFirestore", "L3" to "com.google.firebase.firestore.FirebaseFirestore")
         assertRefs(DOMAIN, "import ee.nano.sync.SyncService", "L3" to "ee.nano.sync.SyncService")
+        assertRefs(DOMAIN, "import ee.nano.analysis.AnalysisOrchestrator", "L3" to "ee.nano.analysis.AnalysisOrchestrator")
+        assertRefs(DOMAIN, "import androidx.lifecycle.ViewModel", "L3" to "androidx.lifecycle.ViewModel")
+        assertRefs(DOMAIN, "import retrofit2.http.GET", "L3" to "retrofit2.http.GET")
         assertRefs(DOMAIN, "import androidx.room.Entity\nimport ee.nano.util.AppLanguage\nimport ee.nano.domain.model.Symptom")
+        assertRefs(DOMAIN, "import kotlinx.coroutines.flow.Flow\nimport java.time.LocalDate\nimport kotlin.math.abs\nimport ee.nano.domain.model.*")
+    }
+
+    @Test
+    fun `an import ending in a semicolon still counts`() {
+        assertRefs(UI, "import ee.nano.data.local.UserProfileStore;", "L1" to "ee.nano.data.local.UserProfileStore")
     }
 
     @Test
@@ -149,11 +161,21 @@ class LayeringSourceTest {
     fun `the ratchet reports unlisted violations and stale entries`() {
         val (unlisted, stale) = ratchet(
             listOf(Violation("A", "r", "L1", 3), Violation("C", "s", "L4", 7)),
-            listOf(Allowed("A", "r", "11.9"), Allowed("B", "q", "11.5")),
+            listOf(Allowed("A", "r", setOf("L1"), "11.9"), Allowed("B", "q", setOf("L3"), "11.5")),
         )
         assertEquals(1, unlisted.size)
         assertTrue(unlisted.single(), listOf("C:7", "s", "L4").all { it in unlisted.single() })
-        assertEquals(listOf("B → q (removedBy=11.5)"), stale)
+        assertEquals(listOf("B → q (L3; removedBy=11.5)"), stale)
+    }
+
+    @Test
+    fun `the ratchet reports a new rule on a listed pair and a rule that is gone`() {
+        val (unlisted, stale) = ratchet(
+            listOf(Violation("A", "r", "L1", 3), Violation("A", "r", "L2", 5), Violation("B", "q", "L1", 2)),
+            listOf(Allowed("A", "r", setOf("L1"), "11.9"), Allowed("B", "q", setOf("L1", "L4"), "11.17")),
+        )
+        assertEquals(listOf("A:5 → r (L2)"), unlisted)
+        assertEquals(listOf("B → q (L4; removedBy=11.17)"), stale)
     }
 
     private fun assertRefs(path: String, code: String, vararg expected: Pair<String, String>, declared: Map<String, Set<String>> = emptyMap()) {
@@ -166,6 +188,7 @@ class LayeringSourceTest {
         const val UI = "$MAIN/ui/x/S.kt"
         const val DOMAIN = "$MAIN/domain/x/S.kt"
         const val NOTIFICATION = "$MAIN/notification/S.kt"
+        val RULES = setOf("L1", "L2", "L3", "L4")
 
         fun storyId(id: String): Int? = Regex("""11\.(\d+)""").matchEntire(id)?.groupValues?.get(1)?.toInt()
 
@@ -193,12 +216,17 @@ internal fun scan(sources: List<Source>): List<Violation> {
 }
 
 internal fun ratchet(violations: List<Violation>, allowed: List<Allowed>): Pair<List<String>, List<String>> {
-    val pairs = violations.groupBy { it.file to it.ref }
-    val listed = allowed.map { it.file to it.ref }.toSet()
-    val unlisted = pairs.filterKeys { it !in listed }.map { (key, found) ->
-        "${key.first}:${found.minOf { it.line }} → ${key.second} (${found.map { it.rule }.distinct().sorted().joinToString(", ")})"
+    val found = violations.groupBy { it.file to it.ref }
+    val listed = allowed.associateBy { it.file to it.ref }
+    val unlisted = found.mapNotNull { (key, hits) ->
+        val extra = hits.filter { it.rule !in listed[key]?.rules.orEmpty() }
+        if (extra.isEmpty()) null
+        else "${key.first}:${extra.minOf { it.line }} → ${key.second} (${extra.map { it.rule }.distinct().sorted().joinToString(", ")})"
     }
-    val stale = allowed.filter { (it.file to it.ref) !in pairs }.map { "${it.file} → ${it.ref} (removedBy=${it.removedBy})" }
+    val stale = allowed.mapNotNull { entry ->
+        val gone = entry.rules - found[entry.file to entry.ref].orEmpty().map { it.rule }.toSet()
+        if (gone.isEmpty()) null else "${entry.file} → ${entry.ref} (${gone.sorted().joinToString(", ")}; removedBy=${entry.removedBy})"
+    }
     return unlisted to stale
 }
 
@@ -234,7 +262,7 @@ internal fun violationsIn(path: String, text: String, declared: Map<String, Set<
 
 private data class Ref(val ref: String, val line: Int)
 
-private val IMPORT = Regex("""^[ \t]*import[ \t]+([\w.]+?)(\.\*)?([ \t]+as[ \t]+(\w+))?[ \t]*$""", RegexOption.MULTILINE)
+private val IMPORT = Regex("""^[ \t]*import[ \t]+([\w.]+?)(\.\*)?([ \t]+as[ \t]+(\w+))?[ \t]*;?[ \t]*$""", RegexOption.MULTILINE)
 private val PACKAGE = Regex("""^[ \t]*package[ \t]+([\w.]+)""", RegexOption.MULTILINE)
 private val HEADER_LINE = Regex("""^[ \t]*(package|import)\b.*$""", RegexOption.MULTILINE)
 private val QUALIFIED = Regex("""(?<![\w.])((?:ee\.nano|com\.google\.firebase|androidx|android)(?:\.\w+)+)""")
@@ -284,13 +312,9 @@ private fun isForbiddenInUi(ref: String): Boolean =
         ref == "android.app.Application" || ref == "android.app.*" ||
         (!ref.endsWith("()") && classSegment(ref).endsWith("Impl"))
 
-private val OUTER_LAYER = Regex("""^ee\.nano\.(data|sync|ui|notification|app|di)(\.|$)""")
+private val DOMAIN_MAY_REFERENCE = listOf("ee.nano.domain.", "ee.nano.util.", "androidx.room.", "kotlin.", "kotlinx.", "java.")
 
-private fun isForbiddenInDomain(ref: String): Boolean =
-    ref.startsWith("android.") ||
-        ref.startsWith("com.google.firebase") ||
-        OUTER_LAYER.containsMatchIn(ref) ||
-        ref.startsWith("androidx.compose.")
+private fun isForbiddenInDomain(ref: String): Boolean = DOMAIN_MAY_REFERENCE.none { ref.startsWith(it) }
 
 private val PRIMITIVES = setOf("Int", "Long", "Short", "Byte", "Double", "Float", "Boolean", "Char", "String")
 
