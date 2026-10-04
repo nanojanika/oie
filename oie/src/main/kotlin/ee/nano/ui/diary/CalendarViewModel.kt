@@ -94,7 +94,6 @@ class CalendarViewModel(
 
     val currentDay: StateFlow<String> = medicationState.currentDay
 
-
     var onMedicationTakenToggled: ((MedicationTakenLog?, Long?) -> Unit)? = null
 
     var onMedicationEntryInserted: ((MedicationEntry) -> Unit)? = null
@@ -112,9 +111,9 @@ class CalendarViewModel(
 
     var onPendingRemoteCleanup: (() -> Unit)? = null
 
-    fun setActiveTargetUid(uid: String?, name: String? = null) = session.setActiveTarget(uid, name) { _selectedDay.value = null }
+    fun setActiveTargetUid(uid: String?, name: String? = null): Unit = session.setActiveTarget(uid, name) { _selectedDay.value = null }
 
-    fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>) =
+    fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>): Unit =
         medicationState.setExternalMedicationData(entries, records)
 
     private fun dayLock(date: String, targetUid: String?): Mutex = Companion.dayLock(date, targetUid)
@@ -180,9 +179,9 @@ class CalendarViewModel(
         }
     }
 
-    fun navigateMonth(delta: Int) = session.navigateMonth(delta)
+    fun navigateMonth(delta: Int): Unit = session.navigateMonth(delta)
 
-    fun navigateToMonth(year: Int, month: Int) = session.navigateToMonth(year, month)
+    fun navigateToMonth(year: Int, month: Int): Unit = session.navigateToMonth(year, month)
 
     fun selectDay(
         dateStr: String,
@@ -272,26 +271,26 @@ class CalendarViewModel(
         }
     }
 
-    fun insertMedicationEntry(entry: MedicationEntry, record: MedicationRecord? = null) =
+    fun insertMedicationEntry(entry: MedicationEntry, record: MedicationRecord? = null): Unit =
         medicationState.insertMedicationEntry(entry, record)
 
-    fun updateMedicationEntry(edited: MedicationEntry) = medicationState.updateMedicationEntry(edited)
+    fun updateMedicationEntry(edited: MedicationEntry): Unit = medicationState.updateMedicationEntry(edited)
 
-    fun deleteMedicationEntry(entry: MedicationEntry) = medicationState.deleteMedicationEntry(entry)
+    fun deleteMedicationEntry(entry: MedicationEntry): Unit = medicationState.deleteMedicationEntry(entry)
 
-    fun deleteMedicationEntryLocal(id: Long) = medicationState.deleteMedicationEntryLocal(id)
+    fun deleteMedicationEntryLocal(id: Long): Unit = medicationState.deleteMedicationEntryLocal(id)
 
-    fun insertMedicationRecord(medication: MedicationRecord) = medicationState.insertMedicationRecord(medication)
+    fun insertMedicationRecord(medication: MedicationRecord): Unit = medicationState.insertMedicationRecord(medication)
 
-    fun updateMedicationRecord(record: MedicationRecord) = medicationState.updateMedicationRecord(record)
+    fun updateMedicationRecord(record: MedicationRecord): Unit = medicationState.updateMedicationRecord(record)
 
-    fun deleteMedicationRecord(record: MedicationRecord) = medicationState.deleteMedicationRecord(record)
+    fun deleteMedicationRecord(record: MedicationRecord): Unit = medicationState.deleteMedicationRecord(record)
 
-    fun markMedicationTaken(entryId: Long, date: String = currentDay.value) = medicationState.markMedicationTaken(entryId, date)
+    fun markMedicationTaken(entryId: Long, date: String = currentDay.value): Unit = medicationState.markMedicationTaken(entryId, date)
 
-    fun unmarkMedicationTaken(entryId: Long, date: String = currentDay.value) = medicationState.unmarkMedicationTaken(entryId, date)
+    fun unmarkMedicationTaken(entryId: Long, date: String = currentDay.value): Unit = medicationState.unmarkMedicationTaken(entryId, date)
 
-    fun deleteAllTakenLogsInRange(entryId: Long, startDate: String, endDate: String) =
+    fun deleteAllTakenLogsInRange(entryId: Long, startDate: String, endDate: String): Unit =
         medicationState.deleteAllTakenLogsInRange(entryId, startDate, endDate)
 
     suspend fun loadTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String): List<MedicationTakenLog> =
@@ -302,10 +301,10 @@ class CalendarViewModel(
     suspend fun loadTakenLogsInRange(startDate: String, endDate: String): List<MedicationTakenLog> =
         medicationState.loadTakenLogsInRange(startDate, endDate)
 
-    fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String? = null, date: String = currentDay.value) =
+    fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String? = null, date: String = currentDay.value): Unit =
         medicationState.markRemoteEntryTakenToday(remoteEntryId, takenByUid, date)
 
-    fun unmarkRemoteEntryTakenToday(remoteEntryId: Long, remoteLogId: Long, date: String = currentDay.value) =
+    fun unmarkRemoteEntryTakenToday(remoteEntryId: Long, remoteLogId: Long, date: String = currentDay.value): Unit =
         medicationState.unmarkRemoteEntryTakenToday(remoteEntryId, remoteLogId, date)
 
     internal fun updateCurrentDayIfNeeded(): Boolean = medicationState.updateCurrentDayIfNeeded()
@@ -322,21 +321,21 @@ class CalendarViewModel(
         }
     }
 
-    fun insertQuickMark(date: String, timeSlot: TimeSlot, hour: Int?, icon: String, stationId: Int) =
+    fun insertQuickMark(date: String, timeSlot: TimeSlot, hour: Int?, icon: String, stationId: Int): Unit =
         dayMarkState.insertQuickMark(date, timeSlot, hour, icon, stationId)
 
-    fun updateQuickMark(mark: QuickMark) = dayMarkState.updateQuickMark(mark)
+    fun updateQuickMark(mark: QuickMark): Unit = dayMarkState.updateQuickMark(mark)
 
-    fun deleteQuickMark(mark: QuickMark) = dayMarkState.deleteQuickMark(mark)
+    fun deleteQuickMark(mark: QuickMark): Unit = dayMarkState.deleteQuickMark(mark)
 
-    fun toggleSymptomMark(dateStr: String, note: String = "", targetUid: String? = null) =
+    fun toggleSymptomMark(dateStr: String, note: String = "", targetUid: String? = null): Unit =
         dayMarkState.toggleSymptomMark(dateStr, note, targetUid)
 
-    fun markDay(dateStr: String, note: String = "") = dayMarkState.markDay(dateStr, note)
+    fun markDay(dateStr: String, note: String = ""): Unit = dayMarkState.markDay(dateStr, note)
 
-    fun removeSymptomMark(dateStr: String, markId: Long) = dayMarkState.removeSymptomMark(dateStr, markId)
+    fun removeSymptomMark(dateStr: String, markId: Long): Unit = dayMarkState.removeSymptomMark(dateStr, markId)
 
-    fun removeEntryDayMark(dateStr: String, entryId: Long) = dayMarkState.removeEntryDayMark(dateStr, entryId)
+    fun removeEntryDayMark(dateStr: String, entryId: Long): Unit = dayMarkState.removeEntryDayMark(dateStr, entryId)
 
     fun updateSymptomMarkNote(
         dateStr: String,
@@ -344,7 +343,7 @@ class CalendarViewModel(
         stationId: Int,
         ref: DayMarkRef? = null,
         onApplied: (Boolean) -> Unit = {}
-    ) = dayMarkState.updateSymptomMarkNote(dateStr, note, stationId, ref, onApplied)
+    ): Unit = dayMarkState.updateSymptomMarkNote(dateStr, note, stationId, ref, onApplied)
 
     fun saveEntry(
         dateStr:          String,

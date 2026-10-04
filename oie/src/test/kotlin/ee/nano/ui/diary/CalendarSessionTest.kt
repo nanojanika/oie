@@ -2,6 +2,7 @@ package ee.nano.ui.diary
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -12,10 +13,13 @@ class CalendarSessionTest {
 
     @Test
     fun `it starts on self and the current month without loading`() {
-        val now = LocalDate.now()
+        val before = LocalDate.now()
+        val fresh = CalendarSession(reloadCalendar = { reloads++ })
+        val after = LocalDate.now()
 
-        assertNull(session.activeTargetUid)
-        assertEquals(now.year to now.monthValue, session.currentYear to session.currentMonth)
+        assertNull(fresh.activeTargetUid)
+        val months = setOf(before.year to before.monthValue, after.year to after.monthValue)
+        assertTrue(months.contains(fresh.currentYear to fresh.currentMonth))
         assertEquals(0, reloads)
     }
 
@@ -53,5 +57,16 @@ class CalendarSessionTest {
         assertEquals(listOf("person changed from null", "reload for child", "reload for child"), order)
         assertEquals("child" to "Mia L.", tracked.activeTargetUid to tracked.activeTargetName)
         assertEquals("child", tracked.activeTargetUidFlow.value)
+    }
+
+    @Test
+    fun `switching to another person with the same name runs the person hook`() {
+        var hooks = 0
+        session.setActiveTarget("a", "Mia") { hooks++ }
+        session.setActiveTarget("b", "Mia") { hooks++ }
+
+        assertEquals(2, hooks)
+        assertEquals("b", session.activeTargetUid)
+        assertEquals(2, reloads)
     }
 }
