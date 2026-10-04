@@ -1,6 +1,5 @@
 package ee.nano.domain.usecase
 
-import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
@@ -11,9 +10,9 @@ import ee.nano.domain.model.MedicationTakenFact
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.PersonExportBlock
-import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SyncedSymptomCatalogue
-import ee.nano.domain.model.label
+import ee.nano.domain.model.quickMarkLabelsByDate
+import ee.nano.domain.model.symptomFeelingByDate
 import ee.nano.domain.model.mergeLocalAndMirror
 import ee.nano.domain.model.mergeLocalAndMirrorMedication
 import ee.nano.domain.repository.IDayMarkRepository
@@ -249,21 +248,6 @@ class BuildPersonExportBlockUseCase(
     }
 }
 
-internal fun quickMarkLabelsByDate(marks: List<QuickMark>, lang: AppLanguage): Map<String, List<String>> =
-    marks.groupBy { it.date }.mapValues { (_, day) ->
-        day.sortedWith(compareBy<QuickMark>({ it.clockHour() }, { it.timeSlot == TimeSlot.HOURLY }, { it.createdAt }))
-            .map { it.label(lang) }
-    }
-
-private fun QuickMark.clockHour(): Int = when (timeSlot) {
-    TimeSlot.FULL_DAY -> -1
-    TimeSlot.MORNING -> 6
-    TimeSlot.DAY -> 12
-    TimeSlot.EVENING -> 18
-    TimeSlot.NIGHT -> 22
-    TimeSlot.HOURLY -> hour?.takeIf { it in 0..23 } ?: 24
-}
-
 private fun allergensByDate(details: List<DiaryEntryWithDetails>): Map<String, List<AllergenEvent>> =
     details.groupBy { it.entry.date }
         .mapValues { (_, ds) -> ds.flatMap { d -> d.allergens.map { AllergenEvent(it.name, it.severity) } } }
@@ -307,18 +291,6 @@ private fun medicationExport(
         }
     return periods to taken
 }
-
-internal fun symptomFeelingByDate(
-    sources: List<Map<String, List<DiarySymptom>>>,
-    monitoredIds: Set<Long>
-): Map<String, Int> =
-    sources
-        .flatMap { it.entries }
-        .flatMap { (date, symptoms) -> symptoms.map { date to it } }
-        .filter { (_, s) -> monitoredIds.isEmpty() || s.symptomId in monitoredIds }
-        .mapNotNull { (date, s) -> s.severity?.takeIf { it in 1..5 }?.let { date to it } }
-        .groupBy({ it.first }, { it.second })
-        .mapValues { (_, feelings) -> feelings.max() }
 
 private fun symptomLabelsByDate(
     sources: List<Map<String, List<DiarySymptom>>>,

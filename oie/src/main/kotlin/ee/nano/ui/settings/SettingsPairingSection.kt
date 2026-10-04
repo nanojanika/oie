@@ -224,7 +224,7 @@ private fun UnlinkChildDialog(
     lang: AppLanguage,
     onUnlinkChild: (String) -> Unit
 ) {
-        AlertDialog(
+    AlertDialog(
         onDismissRequest = { state.childToUnlink = null },
         title = {
             Text(
@@ -370,7 +370,6 @@ private fun LinkedParentsList(linkedParents: List<LinkedParent>, lang: AppLangua
             )
         }
     }
-
 
     Spacer(Modifier.height(8.dp))
 }

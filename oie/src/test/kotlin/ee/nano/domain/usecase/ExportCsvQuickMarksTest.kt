@@ -1,5 +1,6 @@
 package ee.nano.domain.usecase
 
+import ee.nano.domain.model.quickMarkLabelsByDate
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.DateRange

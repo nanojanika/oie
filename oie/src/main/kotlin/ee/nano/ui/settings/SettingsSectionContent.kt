@@ -86,6 +86,9 @@ fun SettingsSectionContent(
 
     var currentDefaultTab by remember { mutableStateOf(profile.resolvedDefaultTab) }
 
+    val dependentDialogs = rememberDependentDialogState()
+    DependentDialogsOf(syncViewModel, dependentDialogs, lang)
+
     Column(modifier = Modifier.fillMaxSize()) {
 
         AdaptiveTopBar(
@@ -117,7 +120,7 @@ fun SettingsSectionContent(
 
             PairingSectionOf(syncViewModel, profile, isFirebase, lastError, lang)
 
-            if (profile.isParent) DependentsSectionOf(syncViewModel, isFirebase, lang)
+            if (profile.isParent) DependentsSectionOf(syncViewModel, dependentDialogs, isFirebase, lang)
 
             SettingsErrorCard(lastError, lang, onDismiss = { syncViewModel.clearLastError() })
 
@@ -162,15 +165,22 @@ private fun PairingSectionOf(syncViewModel: SyncViewModel, profile: UserProfile,
 }
 
 @Composable
-private fun DependentsSectionOf(syncViewModel: SyncViewModel, isFirebase: Boolean, lang: AppLanguage) {
+private fun DependentDialogsOf(syncViewModel: SyncViewModel, state: DependentDialogState, lang: AppLanguage) {
     val dependents        by syncViewModel.dependents.collectAsState()
     val deletingDependentIds by syncViewModel.deletingDependentIds.collectAsState()
-    SettingsDependentsSection(
-        dependents, deletingDependentIds, isFirebase, lang,
+    SettingsDependentDialogs(
+        state, dependents, deletingDependentIds, lang,
         onCreateDependent = { nickname, avatar -> syncViewModel.createDependent(nickname, avatar) },
         onUpdateDependent = { id, nickname, avatar -> syncViewModel.updateDependent(id, nickname, avatar) },
         onDeleteDependent = { syncViewModel.deleteDependent(it) }
     )
+}
+
+@Composable
+private fun DependentsSectionOf(syncViewModel: SyncViewModel, state: DependentDialogState, isFirebase: Boolean, lang: AppLanguage) {
+    val dependents        by syncViewModel.dependents.collectAsState()
+    val deletingDependentIds by syncViewModel.deletingDependentIds.collectAsState()
+    SettingsDependentsSection(state, dependents, deletingDependentIds, isFirebase, lang)
 }
 
 @Composable
