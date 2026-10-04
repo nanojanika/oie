@@ -2,6 +2,7 @@ package ee.nano.ui.diary
 
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.ui.theme.color
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.ui.common.ChipWithTrailingAction

@@ -22,6 +22,7 @@ import ee.nano.ui.theme.SymptomFeelingColors
 import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.ui.theme.symptomFeelingColor
 import ee.nano.ui.theme.symptomFeelingTextColor
+import ee.nano.ui.theme.color
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 

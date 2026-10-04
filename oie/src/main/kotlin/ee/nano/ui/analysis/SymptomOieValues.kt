@@ -39,6 +39,7 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.theme.subtleDivider
+import ee.nano.ui.theme.color
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage

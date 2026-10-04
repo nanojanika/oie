@@ -30,6 +30,7 @@ import ee.nano.ui.common.MarkedDayMark
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationRowAlpha
+import ee.nano.ui.theme.color
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage

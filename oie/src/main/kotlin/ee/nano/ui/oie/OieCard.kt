@@ -47,6 +47,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.theme.SeverityHigh
 import ee.nano.ui.theme.SeverityLow
 import ee.nano.ui.theme.SeverityNone
+import ee.nano.ui.theme.color
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils

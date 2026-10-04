@@ -35,6 +35,7 @@ import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationStripAlpha
 import ee.nano.ui.theme.SymptomMarkColor
+import ee.nano.ui.theme.color
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils

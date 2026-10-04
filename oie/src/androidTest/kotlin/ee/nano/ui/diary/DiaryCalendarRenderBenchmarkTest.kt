@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.theme.SymptomMarkColor
+import ee.nano.ui.theme.color
 import java.util.Locale.ROOT
 import org.junit.Assert.assertTrue
 import org.junit.Rule

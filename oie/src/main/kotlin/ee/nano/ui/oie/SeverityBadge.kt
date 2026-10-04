@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ThumbDown
-import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,9 +24,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.OieSeverity
-import ee.nano.ui.theme.OhuseireGreen
-import ee.nano.ui.theme.OhuseireRed
-import ee.nano.ui.theme.OhuseireYellow
+import ee.nano.ui.theme.color
+import ee.nano.ui.theme.style
 import ee.nano.util.LocalAppLanguage
 
 @Composable
@@ -38,12 +34,8 @@ fun OhuseireOieLevelBadge(
     modifier: Modifier = Modifier,
     sizeDp:   Int      = 22
 ) {
-    val (bgColor, icon) = when (severity) {
-        OieSeverity.NONE,
-        OieSeverity.LOW       -> OhuseireGreen  to Icons.Filled.ThumbUp
-        OieSeverity.MODERATE  -> OhuseireYellow to null
-        OieSeverity.HIGH      -> OhuseireRed    to Icons.Filled.ThumbDown
-    }
+    val bgColor = severity.style.badgeColor
+    val icon = severity.style.badgeIcon
     Box(
         modifier         = modifier
             .size(sizeDp.dp)
