@@ -5,5 +5,5 @@ interface ILocalDataWipe {
 
     suspend fun deleteAllForTarget(targetUid: String)
 
-    suspend fun deleteMedicationForTarget(targetUid: String)
+    suspend fun deleteUnlinkedChildData(targetUid: String)
 }

@@ -55,12 +55,12 @@ abstract class LocalDataWipeContract : RepositoryContract<ILocalDataWipe>() {
     }
 
     @Test
-    fun `deleting a person's medication removes only their courses and taken logs`() {
+    fun `wiping an unlinked child removes only their courses, taken logs and pending cleanups`() {
         seedEveryone()
 
-        runBlocking { repository.deleteMedicationForTarget(CHILD) }
+        runBlocking { repository.deleteUnlinkedChildData(CHILD) }
 
-        val childKept = personRows(CHILD).filterNot { it.table == MEDICATION_COURSES || it.table == TAKEN_LOGS }
+        val childKept = personRows(CHILD).filterNot { it.table in setOf(MEDICATION_COURSES, TAKEN_LOGS, PENDING_CLEANUPS) }
         assertRows(personRows(null) + personRows(DEP) + childKept + catalogRows)
     }
 
@@ -70,7 +70,7 @@ abstract class LocalDataWipeContract : RepositoryContract<ILocalDataWipe>() {
 
         runBlocking {
             repository.deleteAllForTarget("nobody")
-            repository.deleteMedicationForTarget("nobody")
+            repository.deleteUnlinkedChildData("nobody")
         }
 
         assertRows(personRows(null) + personRows(DEP) + personRows(CHILD) + catalogRows)

@@ -171,9 +171,10 @@ interface DiaryDao : SymptomDao, MedicationDao {
     }
 
     @Transaction
-    suspend fun deleteMedicationForTarget(targetUid: String) {
+    suspend fun deleteUnlinkedChildData(targetUid: String) {
         deleteMedicationTakenLogsForTarget(targetUid)
         deleteMedicationEntriesForTarget(targetUid)
+        deletePendingRemoteCleanupsForTarget(targetUid)
     }
 
     @Query("DELETE FROM medication_taken_log WHERE medication_entry_id IN (SELECT id FROM medication_entries WHERE target_uid = :targetUid)")

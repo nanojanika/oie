@@ -100,6 +100,10 @@ internal val SettingsStrings = mapOf(
         AppLanguage.ET to "Konto kustutamine ebaõnnestus. Proovi uuesti.",
         AppLanguage.EN to "Could not delete the account. Please try again."
     ),
+    "sync.error.account_deleted_local_data_left" to mapOf(
+        AppLanguage.ET to "Konto kustutati, kuid osa andmeid jäi sellesse seadmesse. Kustuta need rakenduse andmete tühjendamisega.",
+        AppLanguage.EN to "The account was deleted, but some data was left on this device. Clear the app's data to remove it."
+    ),
     "sync.error.dependent_create_failed" to mapOf(
         AppLanguage.ET to "Isiku loomine ebaõnnestus. Proovi uuesti.",
         AppLanguage.EN to "Could not add the person. Please try again."

@@ -289,6 +289,42 @@ class SyncServiceDeletionTest {
     }
 
     @Test
+    fun `a local wipe that fails once after the remote deletion is tried again and reports nothing`() = runTest {
+        seedAccount()
+        coEvery { localDataWipe.clearAllUserData() } throws IllegalStateException("disk busy") andThen Unit
+
+        assertTrue(syncService.deleteAccount())
+
+        coVerify(exactly = 2) { localDataWipe.clearAllUserData() }
+        verify(exactly = 1) { profileStore.clearProfile() }
+        verify { auth.signOut() }
+        assertNull(syncService.lastError.value)
+    }
+
+    @Test
+    fun `a local wipe that fails twice still signs out and reports the data left on the device`() = runTest {
+        seedAccount()
+        coEvery { localDataWipe.clearAllUserData() } throws IllegalStateException("disk full")
+
+        assertTrue(syncService.deleteAccount())
+
+        coVerify(exactly = 2) { localDataWipe.clearAllUserData() }
+        verify(exactly = 1) { profileStore.clearProfile() }
+        verify { auth.signOut() }
+        assertNull(syncService.currentUid.value)
+        assertEquals("sync.error.account_deleted_local_data_left", syncService.lastError.value)
+    }
+
+    @Test
+    fun `linking a child without a signed-in user returns null and reports the failure`() = runTest {
+        setCurrentUid(null)
+
+        assertNull(syncService.linkChildByCode("ABCD1234", allowExistingUpdate = false))
+
+        assertEquals("sync.error.link_failed", syncService.lastError.value)
+    }
+
+    @Test
     fun `account deletion withdraws the account's requests from every parent's inbox before the links`() = runTest {
         val fake = useFakeFirestore()
         fake.seed("users/$UID/profile/data")
@@ -675,7 +711,7 @@ class SyncServiceDeletionTest {
         listOf(50L, 7L, 70L).forEach { verify { reminders.cancelReminder(it, "kid") } }
         coVerifyOrder {
             reminders.cancelReminder(5L, "kid")
-            localDataWipe.deleteMedicationForTarget("kid")
+            localDataWipe.deleteUnlinkedChildData("kid")
         }
         coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }
         verify { profileStore.clearPerson("kid") }
@@ -690,7 +726,7 @@ class SyncServiceDeletionTest {
         return fake
     }
 
-    private fun setCurrentUid(uid: String) {
+    private fun setCurrentUid(uid: String?) {
         val authManager = getPrivateField(syncService, "authManager")
         @Suppress("UNCHECKED_CAST")
         (getPrivateField(authManager, "_currentUid") as MutableStateFlow<String?>).value = uid

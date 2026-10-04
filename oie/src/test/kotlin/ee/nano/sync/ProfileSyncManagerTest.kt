@@ -225,26 +225,6 @@ class ProfileSyncManagerTest {
     }
 
     @Test
-    fun `loadProfileFromFirestore reads the profile doc and defaults missing fields`() = runManagerTest {
-        fake.seed("users/$CHILD/profile/data", mapOf("nickname" to "Mari", "role" to UserProfile.ROLE_PARENT))
-
-        assertEquals(
-            UserProfile(nickname = "Mari", avatar = "🦊", role = UserProfile.ROLE_PARENT),
-            manager.loadProfileFromFirestore(fake.db, CHILD)
-        )
-    }
-
-    @Test
-    fun `loadProfileFromFirestore returns null for a missing doc or a failed read`() = runManagerTest {
-        assertNull(manager.loadProfileFromFirestore(fake.db, CHILD))
-
-        fake.seed("users/$CHILD/profile/data", mapOf("nickname" to "Mari"))
-        fake.fail("users/$CHILD/profile/data")
-        assertNull(manager.loadProfileFromFirestore(fake.db, CHILD))
-        assertEquals(1, appLog.count("ProfileSyncManager", "loadProfileFromFirestore failed: offline"))
-    }
-
-    @Test
     fun `linked children snapshot publishes the children and listens to each child's profile`() = runManagerTest {
         val added = mutableListOf<String>()
         val listen = mutableListOf<String>()

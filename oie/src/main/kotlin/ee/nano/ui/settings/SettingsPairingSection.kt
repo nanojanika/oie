@@ -58,20 +58,23 @@ internal class ChildLinkDialogState {
     var linkingInProgress by mutableStateOf(false)
     var pendingExistingChildLink by mutableStateOf<ChildLinkPreview?>(null)
     var childToUnlink by mutableStateOf<LinkedChild?>(null)
+    var linkFailed by mutableStateOf(false)
 
     suspend fun submitLinkCode(
         previewChildLink: suspend (String) -> ChildLinkPreview?,
         linkChildAndWait: suspend (String, Boolean) -> LinkedChild?
     ) {
         linkingInProgress = true
+        linkFailed = false
         val requestedCode = linkCodeInput
         try {
-            val preview = fallbackOnError(null) { previewChildLink(requestedCode) } ?: return
+            val preview = fallbackOnError(null) { previewChildLink(requestedCode) }
+            if (preview == null) { linkFailed = true; return }
             if (preview.isAlreadyLinked) {
                 pendingExistingChildLink = preview
                 showLinkDialog = false
             } else {
-                if (!fallbackOnError(false) { linkChildAndWait(requestedCode, true); true }) return
+                if (fallbackOnError(null) { linkChildAndWait(requestedCode, true) } == null) { linkFailed = true; return }
                 showLinkDialog = false
                 linkCodeInput = ""
             }
@@ -85,13 +88,30 @@ internal class ChildLinkDialogState {
         linkChildAndWait: suspend (String, Boolean) -> LinkedChild?
     ) {
         linkingInProgress = true
+        linkFailed = false
         try {
-            if (!fallbackOnError(false) { linkChildAndWait(pendingLink.code, true); true }) return
+            if (fallbackOnError(null) { linkChildAndWait(pendingLink.code, true) } == null) { linkFailed = true; return }
             pendingExistingChildLink = null
             linkCodeInput = ""
         } finally {
             linkingInProgress = false
         }
+    }
+
+    fun closeLinkDialog() {
+        showLinkDialog = false
+        linkFailed = false
+    }
+
+    fun closeUpdateDialog() {
+        pendingExistingChildLink = null
+        linkFailed = false
+    }
+
+    fun linkError(lastError: String?): String? = lastError ?: if (linkFailed) LINK_FAILED_ERROR else null
+
+    private companion object {
+        const val LINK_FAILED_ERROR = "sync.error.link_failed"
     }
 }
 
@@ -117,7 +137,9 @@ internal fun SettingsPairingSection(
     val coroutineScope = rememberCoroutineScope()
 
     if (state.showLinkDialog) LinkChildDialog(state, lastError, lang, coroutineScope, previewChildLink, linkChildAndWait, onClearError)
-    state.pendingExistingChildLink?.let { pendingLink -> UpdateChildLinkDialog(state, pendingLink, lang, coroutineScope, linkChildAndWait) }
+    state.pendingExistingChildLink?.let { pendingLink ->
+        UpdateChildLinkDialog(state, pendingLink, lastError, lang, coroutineScope, linkChildAndWait, onClearError)
+    }
     state.childToUnlink?.let { child -> UnlinkChildDialog(state, child, hasChildData(child.uid), lang, onUnlinkChild) }
 
     if (profile.isChild) {
@@ -134,7 +156,7 @@ internal fun SettingsPairingSection(
     }
 
     if (profile.isParent) {
-        LinkedChildrenList(linkedChildren, isFirebase, lang, onAddChild = { state.showLinkDialog = true }, onUnlink = { state.childToUnlink = it })
+        LinkedChildrenList(linkedChildren, isFirebase, lang, onAddChild = { state.linkFailed = false; state.showLinkDialog = true }, onUnlink = { state.childToUnlink = it })
     }
 }
 
@@ -149,13 +171,14 @@ private fun LinkChildDialog(
     onClearError: () -> Unit
 ) {
     AlertDialog(
-        onDismissRequest = { state.showLinkDialog = false },
+        onDismissRequest = { state.closeLinkDialog(); onClearError() },
         title  = { Text(AppStrings.get("settings.link_child_title", lang)) },
         text   = { LinkCodeField(state, lastError, lang) },
         confirmButton = {
             Button(
                 onClick = {
                     state.linkingInProgress = true
+                    onClearError()
                     coroutineScope.launch { state.submitLinkCode(previewChildLink, linkChildAndWait) }
                 },
                 enabled = state.linkCodeInput.length == 8 && !state.linkingInProgress
@@ -165,7 +188,7 @@ private fun LinkChildDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = { state.showLinkDialog = false; onClearError() }) {
+            TextButton(onClick = { state.closeLinkDialog(); onClearError() }) {
                 Text(AppStrings.get("action.cancel", lang))
             }
         }
@@ -187,37 +210,46 @@ private fun LinkCodeField(state: ChildLinkDialogState, lastError: String?, lang:
             singleLine    = true,
             modifier      = Modifier.fillMaxWidth()
         )
-        if (lastError != null) {
-            Text(
-                AppStrings.get(lastError, lang),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
+        state.linkError(lastError)?.let { LinkErrorText(it, lang) }
     }
+}
+
+@Composable
+private fun LinkErrorText(error: String, lang: AppLanguage) {
+    Text(
+        AppStrings.get(error, lang),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error
+    )
 }
 
 @Composable
 private fun UpdateChildLinkDialog(
     state: ChildLinkDialogState,
     pendingLink: ChildLinkPreview,
+    lastError: String?,
     lang: AppLanguage,
     coroutineScope: CoroutineScope,
-    linkChildAndWait: suspend (String, Boolean) -> LinkedChild?
+    linkChildAndWait: suspend (String, Boolean) -> LinkedChild?,
+    onClearError: () -> Unit
 ) {
     AlertDialog(
-        onDismissRequest = { state.pendingExistingChildLink = null },
+        onDismissRequest = { state.closeUpdateDialog(); onClearError() },
         title = { Text(AppStrings.get("settings.update_child_link_title", lang)) },
         text = {
-            Text(
-                AppStrings.get("settings.update_child_link_body", lang)
-                    .replace("{child}", "${pendingLink.avatar} ${pendingLink.nickname}")
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    AppStrings.get("settings.update_child_link_body", lang)
+                        .replace("{child}", "${pendingLink.avatar} ${pendingLink.nickname}")
+                )
+                if (state.linkFailed) state.linkError(lastError)?.let { LinkErrorText(it, lang) }
+            }
         },
         confirmButton = {
             Button(
                 onClick = {
                     state.linkingInProgress = true
+                    onClearError()
                     coroutineScope.launch { state.confirmExistingLink(pendingLink, linkChildAndWait) }
                 },
                 enabled = !state.linkingInProgress
@@ -226,7 +258,7 @@ private fun UpdateChildLinkDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = { state.pendingExistingChildLink = null }) {
+            TextButton(onClick = { state.closeUpdateDialog(); onClearError() }) {
                 Text(AppStrings.get("action.cancel", lang))
             }
         }

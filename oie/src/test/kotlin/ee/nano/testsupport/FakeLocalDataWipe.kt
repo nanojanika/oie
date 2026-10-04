@@ -27,13 +27,14 @@ internal class FakeLocalDataWipe : ILocalDataWipe {
         stored.removeAll { it.targetUid == targetUid && it.table in PERSON_TABLES }
     }
 
-    override suspend fun deleteMedicationForTarget(targetUid: String) {
-        stored.removeAll { it.targetUid == targetUid && it.table in COURSE_TABLES }
+    override suspend fun deleteUnlinkedChildData(targetUid: String) {
+        stored.removeAll { it.targetUid == targetUid && it.table in UNLINKED_CHILD_TABLES }
     }
 
     private companion object {
         val PREDEFINED_CATALOG = setOf(LocalTable.PREDEFINED_MEDICATIONS, LocalTable.PREDEFINED_SYMPTOMS)
         val COURSE_TABLES = setOf(LocalTable.MEDICATION_COURSES, LocalTable.TAKEN_LOGS)
+        val UNLINKED_CHILD_TABLES = COURSE_TABLES + LocalTable.PENDING_CLEANUPS
         val PERSON_TABLES = COURSE_TABLES + setOf(
             LocalTable.CUSTOM_MEDICATIONS, LocalTable.DIARY_ENTRIES, LocalTable.QUICK_MARKS,
             LocalTable.SYMPTOM_MARKS, LocalTable.PENDING_CLEANUPS,
