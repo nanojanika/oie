@@ -10,11 +10,12 @@ class HealthEventSourceTest {
     @Test
     fun `analysis state exposes shared health events to graph table and csv`() {
         val viewModel = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisDataViewModel.kt").readText()
+        val loader = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisDataLoader.kt").readText()
         val screen = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisDataScreen.kt").readText()
 
         assertTrue(viewModel.contains("val healthEventsByDate: Map<String, HealthEvent>"))
-        assertTrue(viewModel.contains("HealthEventAggregator.build("))
-        assertTrue(viewModel.contains("allergensByDate ="))
+        assertTrue(loader.contains("HealthEventAggregator.build("))
+        assertTrue(loader.contains("allergensByDate ="))
         assertTrue(viewModel.contains("exportCsvUseCase(input, lang)"))
         assertTrue(screen.contains("healthEventsByDate    = if (uiState.showSymptoms) uiState.healthEventsByDate else emptyMap()"))
         assertTrue(screen.contains("if (uiState.showSymptoms) uiState.healthEventsByDate.keys else emptySet()"))
