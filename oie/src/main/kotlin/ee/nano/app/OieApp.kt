@@ -17,9 +17,6 @@ class OieApp : Application() {
     var firebaseAvailable = false
         private set
 
-    lateinit var syncService: SyncService
-        private set
-
     override fun onCreate() {
         super.onCreate()
         val koinApplication = startKoin {
@@ -27,7 +24,7 @@ class OieApp : Application() {
             modules(dataModule, repositoryModule, viewModelModule)
         }
         firebaseAvailable = checkFirebase()
-        syncService = koinApplication.koin.get()
+        koinApplication.koin.get<SyncService>()
         NotificationChannels.refresh(this, koinApplication.koin.get<IUserProfileRepository>().getLanguage())
     }
 

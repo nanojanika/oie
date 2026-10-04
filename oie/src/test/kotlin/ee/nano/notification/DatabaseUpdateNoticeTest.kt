@@ -116,7 +116,7 @@ class DatabaseUpdateNoticeTest {
         downgradeDatabaseFile()
         val medications = watchedMedications()
 
-        runBlocking { recordReminderTaken(app, entryId = 7L, targetUid = null, remoteId = null, syncService = null) }
+        runBlocking { recordReminderTaken(app, entryId = 7L, targetUid = null, remoteId = null, sync = TakenActionSync()) }
 
         assertNotNull(notice())
         verify { medications wasNot Called }
