@@ -206,7 +206,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             targetUid,
             targetName,
             remoteId,
-            minutes = 20,
+            minutes = SNOOZE_MINUTES,
             isCustom = isCustom
         )
     }
@@ -255,6 +255,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "MedReminderReceiver"
+        private const val SNOOZE_MINUTES = 20
 
         const val CHANNEL_ID      = "medication_reminders"
         const val ACTION_TAKEN    = "ee.nano.MEDICATION_TAKEN"
@@ -335,9 +336,10 @@ internal suspend fun recordReminderTaken(
         AppLog.d(REMINDER_TAKEN_TAG) { "Marked entry ${trustedEntry.id} as taken for $today (local)" }
     }
 
-    if (trustedEntry != null && trustedEntry.startDate == trustedEntry.endDate) {
-        medications.updateMedicationStatus(trustedEntry.id, MedicationStatus.COMPLETED)
-        AppLog.d(REMINDER_TAKEN_TAG) { "Single-day medication ${trustedEntry.id} marked as COMPLETED" }
+    val singleDayCourse = trustedEntry?.takeIf { it.startDate == it.endDate }
+    if (singleDayCourse != null) {
+        medications.updateMedicationStatus(singleDayCourse.id, MedicationStatus.COMPLETED)
+        AppLog.d(REMINDER_TAKEN_TAG) { "Single-day medication ${singleDayCourse.id} marked as COMPLETED" }
     }
 
     try {

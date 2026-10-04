@@ -66,7 +66,7 @@ class SyncViewModel(
     val profile: StateFlow<UserProfile> = profileStore.profileFlow
     
     private val selection = PersonSelectionState(contextRepo, personCache, syncAuth, linkedChildrenData, dependentsData) {
-        forecastMarkOverlayRange?.let { (start, end) -> loadForecastMarkOverlays(start, end) }
+        reloadForecastMarkOverlays()
     }
 
     val selectedContext: StateFlow<SelectedAppContext> = selection.selectedContext
@@ -227,13 +227,17 @@ class SyncViewModel(
         _monitoredSymptomIds.value = next
         profileStore.setMonitoredSymptomIds(next)
         contextRepo.updateContext(selectedContext.value.copy(monitoredSymptomIds = next))
-        forecastMarkOverlayRange?.let { (start, end) -> loadForecastMarkOverlays(start, end) }
+        reloadForecastMarkOverlays()
     }
 
     fun clearMonitoredSymptoms() {
         _monitoredSymptomIds.value = emptySet()
         profileStore.setMonitoredSymptomIds(emptySet())
         contextRepo.updateContext(selectedContext.value.copy(monitoredSymptomIds = emptySet()))
+        reloadForecastMarkOverlays()
+    }
+
+    private fun reloadForecastMarkOverlays() {
         forecastMarkOverlayRange?.let { (start, end) -> loadForecastMarkOverlays(start, end) }
     }
 
@@ -298,11 +302,10 @@ class SyncViewModel(
         if (selectedContext.value.station != station) return false
         if (selectedContext.value.lastMeasuredDate == date) return true
         contextRepo.updateContext(selectedContext.value.copy(lastMeasuredDate = date))
-        
+
         if (date != null) {
             val nextDay = DateUtils.nextDay(date)
             val currentRange = selectedContext.value.forecastDateRange
-            
             val start = currentRange.startIso
             if (start != nextDay) {
                 val end = currentRange.endIso ?: DateUtils.daysAhead(FORECAST_HORIZON_DAYS - 1)
