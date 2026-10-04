@@ -36,6 +36,8 @@ interface IDiaryEntryRepository {
 
     suspend fun deleteAllergensByEntry(entryId: Long)
 
+    suspend fun replaceEntryRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>)
+
     suspend fun getDiarySymptomsInRange(start: String, end: String, targetUid: String?): List<DiarySymptom>
 
     suspend fun getAllergensInRange(start: String, end: String, targetUid: String?): List<AllergenEntry>

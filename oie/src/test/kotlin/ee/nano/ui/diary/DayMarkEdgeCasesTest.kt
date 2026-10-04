@@ -200,11 +200,9 @@ class DayMarkEdgeCasesTest {
         coEvery { diaryEntries.getDiarySymptomsForEntry(10) } returns listOf(DiarySymptom(10, 1, 2))
         coEvery { diaryEntries.getAllergensForEntryOnce(10) } returns listOf(AllergenEntry(id = 5, diaryEntryId = 10, name = "Kask", category = AllergenCategory.FOOD, severity = 2))
         val updated = slot<DiaryEntry>()
-        coEvery { diaryEntries.updateEntry(capture(updated)) } returns Unit
-        val insertedSymptoms = mutableListOf<DiarySymptom>()
-        coEvery { diaryEntries.insertDiarySymptom(any()) } coAnswers { insertedSymptoms += firstArg<DiarySymptom>() }
-        val insertedAllergens = mutableListOf<AllergenEntry>()
-        coEvery { diaryEntries.insertAllergen(any()) } coAnswers { insertedAllergens += firstArg<AllergenEntry>(); 1L }
+        val insertedSymptoms = slot<List<DiarySymptom>>()
+        val insertedAllergens = slot<List<AllergenEntry>>()
+        coEvery { diaryEntries.replaceEntryRows(capture(updated), capture(insertedSymptoms), capture(insertedAllergens)) } returns Unit
         val deletedRemote = mutableListOf<Long>()
         val saved = mutableListOf<DiaryEntry>()
         var flushes = 0
@@ -228,8 +226,8 @@ class DayMarkEdgeCasesTest {
         assertEquals("kohalik\nsünkroonitud", updated.captured.notes)
         assertEquals(6, updated.captured.overallSeverity)
         assertEquals("the day's entry keeps its own city", OieStation.TARTU.id, updated.captured.stationId)
-        assertEquals(setOf(DiarySymptom(10, 1, 4), DiarySymptom(10, 2, null)), insertedSymptoms.toSet())
-        assertEquals(listOf(5), insertedAllergens.map { it.severity })
+        assertEquals(setOf(DiarySymptom(10, 1, 4), DiarySymptom(10, 2, null)), insertedSymptoms.captured.toSet())
+        assertEquals(listOf(5), insertedAllergens.captured.map { it.severity })
         assertEquals("the survivor is uploaded", listOf(10L), saved.map { it.id })
         assertEquals(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77, survivorId = 10, targetUid = null), queued.captured)
         assertEquals(1, flushes)

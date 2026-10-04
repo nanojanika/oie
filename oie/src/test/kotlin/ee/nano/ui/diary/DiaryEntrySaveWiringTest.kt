@@ -257,12 +257,9 @@ class DiaryEntrySaveWiringTest {
         testDispatcher.scheduler.runCurrent()
         val local = DiaryEntry(id = 42, date = DATE, notes = "vana", targetUid = "child-1")
         val updated = slot<DiaryEntry>()
-        val insertedSymptom = slot<DiarySymptom>()
+        val insertedSymptoms = slot<List<DiarySymptom>>()
         coEvery { diaryEntries.getEntriesForDate(DATE, "child-1") } returns listOf(local)
-        coEvery { diaryEntries.updateEntry(capture(updated)) } returns Unit
-        coEvery { diaryEntries.deleteDiarySymptomsByEntry(any()) } returns Unit
-        coEvery { diaryEntries.deleteAllergensByEntry(any()) } returns Unit
-        coEvery { diaryEntries.insertDiarySymptom(capture(insertedSymptom)) } returns Unit
+        coEvery { diaryEntries.replaceEntryRows(capture(updated), capture(insertedSymptoms), any()) } returns Unit
 
         viewModel.saveEntry(
             dateStr = DATE,
@@ -280,7 +277,7 @@ class DiaryEntrySaveWiringTest {
         assertEquals(42L, updated.captured.id)
         assertEquals("uus", updated.captured.notes)
         assertEquals("child-1", updated.captured.targetUid)
-        assertEquals(DiarySymptom(42L, 8L, 4), insertedSymptom.captured)
+        assertEquals(listOf(DiarySymptom(42L, 8L, 4)), insertedSymptoms.captured)
     }
 
     @Test
@@ -401,9 +398,7 @@ class DiaryEntrySaveWiringTest {
         testDispatcher.scheduler.runCurrent()
         val updated = slot<DiaryEntry>()
         coEvery { diaryEntries.getEntriesForDate(DATE, null) } returns listOf(existing)
-        coEvery { diaryEntries.updateEntry(capture(updated)) } returns Unit
-        coEvery { diaryEntries.deleteDiarySymptomsByEntry(42) } returns Unit
-        coEvery { diaryEntries.deleteAllergensByEntry(42) } returns Unit
+        coEvery { diaryEntries.replaceEntryRows(capture(updated), emptyList(), emptyList()) } returns Unit
 
         viewModel.saveEntry(
             dateStr = DATE,

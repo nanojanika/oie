@@ -874,9 +874,7 @@ class CalendarViewModelTest {
         every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
         val updated = slot<DiaryEntry>()
         coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns listOf(existing)
-        coEvery { diaryEntries.updateEntry(capture(updated)) } returns Unit
-        coEvery { diaryEntries.deleteDiarySymptomsByEntry(42) } returns Unit
-        coEvery { diaryEntries.deleteAllergensByEntry(42) } returns Unit
+        coEvery { diaryEntries.replaceEntryRows(capture(updated), emptyList(), emptyList()) } returns Unit
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 

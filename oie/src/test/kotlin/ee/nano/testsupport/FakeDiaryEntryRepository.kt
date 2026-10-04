@@ -90,6 +90,27 @@ internal class FakeDiaryEntryRepository(
         allergenRows.values.removeAll { it.diaryEntryId == entryId }
     }
 
+    override suspend fun replaceEntryRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>) {
+        val entriesBefore = TreeMap(entryRows)
+        val symptomsBefore = LinkedHashMap(symptomRows)
+        val allergensBefore = TreeMap(allergenRows)
+        DayRecordConstraints.requireOwnRows(entry, symptoms, allergens)
+        val lastAllergenIdBefore = lastAllergenId
+        try {
+            updateEntry(entry)
+            deleteDiarySymptomsByEntry(entry.id)
+            deleteAllergensByEntry(entry.id)
+            symptoms.forEach { insertDiarySymptom(it) }
+            allergens.forEach { insertAllergen(it) }
+        } catch (e: Throwable) {
+            entryRows.clear(); entryRows.putAll(entriesBefore)
+            symptomRows.clear(); symptomRows.putAll(symptomsBefore)
+            allergenRows.clear(); allergenRows.putAll(allergensBefore)
+            lastAllergenId = lastAllergenIdBefore
+            throw e
+        }
+    }
+
     override suspend fun getEntryById(id: Long): DiaryEntry? = entryRows[id]
 
     override suspend fun getEntriesInRange(startDate: String, endDate: String, targetUid: String?): List<DiaryEntry> =

@@ -68,12 +68,11 @@ class SaveDiaryEntryUseCase(
             else -> insertNewEntry(form)
         }
         if (local != null) {
-            diaryEntries.updateEntry(rows.entry)
-            diaryEntries.deleteDiarySymptomsByEntry(local.id)
-            diaryEntries.deleteAllergensByEntry(local.id)
+            diaryEntries.replaceEntryRows(rows.entry, rows.symptoms, rows.allergens)
+        } else {
+            rows.symptoms.forEach { diaryEntries.insertDiarySymptom(it) }
+            rows.allergens.forEach { diaryEntries.insertAllergen(it) }
         }
-        rows.symptoms.forEach { diaryEntries.insertDiarySymptom(it) }
-        rows.allergens.forEach { diaryEntries.insertAllergen(it) }
         onSaved(rows.entry, rows.symptoms, rows.allergens)
         rows.replacedRemoteId?.let { loser ->
             pendingCleanups.insertPendingRemoteCleanup(

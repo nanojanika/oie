@@ -59,6 +59,16 @@ interface DiaryDao : SymptomDao, MedicationDao {
     suspend fun deleteAllergensByEntry(entryId: Long)
 
     @Transaction
+    suspend fun replaceEntryRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>) {
+        DayRecordConstraints.requireOwnRows(entry, symptoms, allergens)
+        updateEntry(entry)
+        deleteDiarySymptomsByEntry(entry.id)
+        deleteAllergensByEntry(entry.id)
+        symptoms.forEach { insertDiarySymptom(it) }
+        allergens.forEach { insertAllergen(it) }
+    }
+
+    @Transaction
     @Query("""
         SELECT ae.* FROM allergen_entries ae
         INNER JOIN diary_entries de ON ae.diary_entry_id = de.id
