@@ -3,8 +3,9 @@ package ee.nano.ui.diary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDate
+import java.time.YearMonth
 
-internal class CalendarSession(private val reloadCalendar: () -> Unit) {
+internal class CalendarSession(today: () -> String, private val reloadCalendar: () -> Unit) {
 
     var activeTargetUid: String? = null
         private set
@@ -15,19 +16,13 @@ internal class CalendarSession(private val reloadCalendar: () -> Unit) {
     private val _activeTargetUidFlow = MutableStateFlow<String?>(null)
     val activeTargetUidFlow: StateFlow<String?> = _activeTargetUidFlow
 
-    var currentYear: Int
-        private set
+    private var month: YearMonth = YearMonth.from(LocalDate.parse(today()))
 
-    var currentMonth: Int
-        private set
+    val currentYear: Int get() = month.year
 
-    init {
-        val now = LocalDate.now()
-        currentYear  = now.year
-        currentMonth = now.monthValue
-    }
+    val currentMonth: Int get() = month.monthValue
 
-    val monthKey: String get() = "$currentYear-${currentMonth.toString().padStart(2, '0')}"
+    fun shownMonth(): ShownMonth = ShownMonth(month, activeTargetUid)
 
     fun reload() = reloadCalendar()
 
@@ -42,17 +37,18 @@ internal class CalendarSession(private val reloadCalendar: () -> Unit) {
     }
 
     fun navigateMonth(delta: Int) {
-        currentMonth += delta
-        when {
-            currentMonth > 12 -> { currentMonth = 1;  currentYear++ }
-            currentMonth < 1  -> { currentMonth = 12; currentYear-- }
-        }
+        month = month.plusMonths(delta.toLong())
         reload()
     }
 
     fun navigateToMonth(year: Int, month: Int) {
-        currentYear  = year
-        currentMonth = month.coerceIn(1, 12)
+        this.month = YearMonth.of(year, month.coerceIn(1, 12))
         reload()
     }
+}
+
+internal data class ShownMonth(val month: YearMonth, val targetUid: String?) {
+    val key: String get() = month.toString()
+    val start: String get() = month.atDay(1).toString()
+    val end: String get() = month.atEndOfMonth().toString()
 }

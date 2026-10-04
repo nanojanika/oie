@@ -11,10 +11,10 @@ import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
-import java.time.LocalDate
+import ee.nano.util.fallbackOnError
 
 internal class CalendarMonthGrid(
-    private val session: CalendarSession,
+    private val today: () -> String,
     private val diaryEntries: IDiaryEntryRepository,
     private val symptomCatalog: ISymptomCatalogRepository,
     private val dayMarks: IDayMarkRepository,
@@ -38,27 +38,29 @@ internal class CalendarMonthGrid(
     fun oieForDay(dateStr: String): List<OieMeasurement> =
         (oieCache[dateStr.take(7)] ?: emptyList()).filter { it.measured.startsWith(dateStr) }
 
-    suspend fun loadOieForMonth(cacheKey: String): List<OieMeasurement> {
+    suspend fun loadOieForMonth(shown: ShownMonth): List<OieMeasurement> {
+        val cacheKey = shown.key
         if (!oieCache.containsKey(cacheKey)) {
-            oieCache[cacheKey] = try {
-                oieRepo.getOieDataForMonth(session.currentYear, session.currentMonth)
-            } catch (_: Exception) { emptyList() }
+            oieCache[cacheKey] = fallbackOnError(emptyList()) {
+                oieRepo.getOieDataForMonth(shown.month.year, shown.month.monthValue)
+            }
         }
         return oieCache[cacheKey] ?: emptyList()
     }
 
-    suspend fun loadSymptomMarksForMonth(cacheKey: String): SymptomMarksResult {
-        val monthStart = "$cacheKey-01"
-        val monthEnd   = "$cacheKey-31"
+    suspend fun loadSymptomMarksForMonth(shown: ShownMonth): SymptomMarksResult {
+        val monthStart = shown.start
+        val monthEnd   = shown.end
+        val targetUid  = shown.targetUid
         val symptomIds = monitoredSymptomIds()
         return if (symptomIds.isNotEmpty()) {
             val specificIds = symptomIds.filter { it > 0 }
             val plainMarks = if (-1L in symptomIds) {
-                try { dayMarks.getSymptomMarksInRange(monthStart, monthEnd, session.activeTargetUid) } catch (_: Exception) { emptyList() }
+                fallbackOnError(emptyList()) { dayMarks.getSymptomMarksInRange(monthStart, monthEnd, targetUid) }
             } else emptyList()
 
             val deEntries = if (specificIds.isNotEmpty()) {
-                try { diaryEntries.getEntriesWithSymptomsInRange(specificIds, monthStart, monthEnd, session.activeTargetUid) } catch (_: Exception) { emptyList() }
+                fallbackOnError(emptyList()) { diaryEntries.getEntriesWithSymptomsInRange(specificIds, monthStart, monthEnd, targetUid) }
             } else emptyList()
 
             val entryMarks = deEntries.map { entry ->
@@ -71,18 +73,16 @@ internal class CalendarMonthGrid(
                 entryDates = entryDates
             )
         } else {
-            val rawSymptomMarks = try { dayMarks.getSymptomMarksInRange(monthStart, monthEnd, session.activeTargetUid) } catch (_: Exception) { emptyList() }
+            val rawSymptomMarks = fallbackOnError(emptyList()) { dayMarks.getSymptomMarksInRange(monthStart, monthEnd, targetUid) }
             SymptomMarksResult(dates = rawSymptomMarks.map { it.date }.toSet(), marks = rawSymptomMarks)
         }
     }
 
-    suspend fun loadSymptomIconsByDate(cacheKey: String): Map<String, List<String>> {
-        val monthStart = "$cacheKey-01"
-        val monthEnd   = "$cacheKey-31"
-        return try {
-            val entriesById = diaryEntries.getEntriesInRange(monthStart, monthEnd, session.activeTargetUid).associateBy { it.id }
+    suspend fun loadSymptomIconsByDate(shown: ShownMonth): Map<String, List<String>> =
+        fallbackOnError(emptyMap()) {
+            val entriesById = diaryEntries.getEntriesInRange(shown.start, shown.end, shown.targetUid).associateBy { it.id }
             val symptomsById = symptomCatalog.getAllSymptomsOnce().associateBy { it.id }
-            diaryEntries.getDiarySymptomsInRange(monthStart, monthEnd, session.activeTargetUid)
+            diaryEntries.getDiarySymptomsInRange(shown.start, shown.end, shown.targetUid)
                 .mapNotNull { symptom ->
                     val date = entriesById[symptom.diaryEntryId]?.date ?: return@mapNotNull null
                     val icon = symptomsById[symptom.symptomId]?.icon ?: return@mapNotNull null
@@ -90,16 +90,16 @@ internal class CalendarMonthGrid(
                 }
                 .groupBy({ it.first }, { it.second })
                 .mapValues { (_, icons) -> icons.distinct() }
-        } catch (_: Exception) { emptyMap() }
-    }
+        }
 
-    suspend fun loadMedicationDataForMonth(cacheKey: String): MedicationDataResult {
-        val monthStart = "$cacheKey-01"
-        val monthEnd   = "$cacheKey-31"
+    suspend fun loadMedicationDataForMonth(shown: ShownMonth): MedicationDataResult {
+        val monthStart = shown.start
+        val monthEnd   = shown.end
+        val targetUid  = shown.targetUid
 
-        val entries = try {
-            val local = if (session.activeTargetUid != null) {
-                medications.getMedicationEntriesForMonthTarget(monthStart, monthEnd, session.activeTargetUid!!)
+        val entries = fallbackOnError(emptyList()) {
+            val local = if (targetUid != null) {
+                medications.getMedicationEntriesForMonthTarget(monthStart, monthEnd, targetUid)
             } else {
                 medications.getMedicationEntriesForMonthOwn(monthStart, monthEnd)
             }
@@ -107,18 +107,19 @@ internal class CalendarMonthGrid(
                 entry.startDate <= monthEnd && (entry.endDate == null || entry.endDate >= monthStart)
             }
             (local + external).distinctBy { it.id }
-        } catch (_: Exception) { emptyList() }
+        }
 
-        val records = try {
-            val local = medications.getAllMedicationsOnce(session.activeTargetUid).associateBy { it.id }
+        val records = fallbackOnError(emptyMap()) {
+            val local = medications.getAllMedicationsOnce(targetUid).associateBy { it.id }
             val external = externalMedicationRecords().associateBy { it.id }
             local + external
-        } catch (_: Exception) { emptyMap() }
+        }
 
         return MedicationDataResult(entries, records)
     }
 
     fun buildCalendarDays(
+        shown:              ShownMonth,
         oieData:         List<OieMeasurement>,
         datesWithEntries:   Set<String>,
         quickMarksByDate:   Map<String, List<String>> = emptyMap(),
@@ -126,14 +127,11 @@ internal class CalendarMonthGrid(
         medicationEntries:  List<MedicationEntry>     = emptyList(),
         medicationRecords:  Map<Long, MedicationRecord> = emptyMap()
     ): List<CalendarDay> {
-        val todayStr = LocalDate.now().toString()
-        val currentYear = session.currentYear
-        val currentMonth = session.currentMonth
+        val todayStr = today()
 
-        val firstOfMonth = LocalDate.of(currentYear, currentMonth, 1)
-        val isoDayOfWeek = firstOfMonth.dayOfWeek.value
+        val isoDayOfWeek = shown.month.atDay(1).dayOfWeek.value
         val startOffset = (isoDayOfWeek - 1) % 7
-        val daysInMonth = firstOfMonth.lengthOfMonth()
+        val daysInMonth = shown.month.lengthOfMonth()
 
         val maxOieSeverityByDate = oieData
             .groupBy { it.measured.take(10) }
@@ -149,9 +147,7 @@ internal class CalendarMonthGrid(
         repeat(startOffset) { cells += CalendarDay(isPadding = true) }
 
         for (day in 1..daysInMonth) {
-            val dateStr = "$currentYear-" +
-                          "${currentMonth.toString().padStart(2,'0')}-" +
-                          "${day.toString().padStart(2,'0')}"
+            val dateStr = shown.month.atDay(day).toString()
 
             val activeMeds = medicationEntries
                 .filter { it.isActiveOnDate(dateStr) }

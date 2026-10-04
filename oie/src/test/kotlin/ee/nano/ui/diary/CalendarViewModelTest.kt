@@ -16,6 +16,7 @@ import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
@@ -32,6 +33,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import ee.nano.ui.common.UndoController
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -122,6 +124,61 @@ class CalendarViewModelTest {
 
         coVerify(exactly = 1) { oieRepo.getOieDataForMonth(2026, 5, OieStation.DEFAULT) }
         coVerify(exactly = 1) { oieRepo.getOieDataForMonth(2026, 6, OieStation.DEFAULT) }
+    }
+
+    @Test(timeout = 30_000)
+    fun `the calendar opens on the injected day's month and marks that day as today`() {
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+            oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { "1999-02-28" })
+        testDispatcher.scheduler.runCurrent()
+
+        val ready = viewModel.calendarState.value as CalendarUiState.Ready
+        assertEquals(1999 to 2, ready.year to ready.month)
+        assertEquals(listOf("1999-02-28"), ready.days.filter { it.isToday }.map { it.dateStr })
+        coVerify { dayMarks.getSymptomMarksInRange("1999-02-01", "1999-02-28", null) }
+    }
+
+    @Test(timeout = 30_000)
+    fun `a month switch while a load is suspended cancels it, so only the new month is read and shown`() {
+        val mayOie = CompletableDeferred<List<OieMeasurement>>()
+        coEvery { oieRepo.getOieDataForMonth(2026, 5, any()) } coAnswers { mayOie.await() }
+        coEvery { oieRepo.getOieDataForMonth(2026, 6, any()) } returns emptyList()
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+            oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { "2026-05-10" })
+        testDispatcher.scheduler.runCurrent()
+        assertEquals("the May load waits on its pollen", CalendarUiState.Loading, viewModel.calendarState.value)
+
+        viewModel.navigateToMonth(2026, 6)
+        testDispatcher.scheduler.runCurrent()
+        mayOie.complete(emptyList())
+        testDispatcher.scheduler.runCurrent()
+
+        val ready = viewModel.calendarState.value as CalendarUiState.Ready
+        assertEquals(2026 to 6, ready.year to ready.month)
+        assertTrue(ready.days.filterNot { it.isPadding }.all { it.dateStr.startsWith("2026-06") })
+        coVerify(exactly = 0) { diaryEntries.getDatesWithEntries("2026-05", any()) }
+        coVerify(exactly = 0) { dayMarks.getSymptomMarksInRange("2026-05-01", any(), any()) }
+        coVerify(exactly = 1) { diaryEntries.getDatesWithEntries("2026-06", null) }
+        coVerify(exactly = 1) { dayMarks.getSymptomMarksInRange("2026-06-01", "2026-06-30", null) }
+    }
+
+    @Test(timeout = 30_000)
+    fun `a month switch during the status sync still cancels every finished course's reminder`() {
+        val firstLookup = CompletableDeferred<MedicationEntry?>()
+        coEvery { medications.syncMedicationStatuses(any()) } returns listOf(7L, 8L) andThen emptyList()
+        coEvery { medications.getMedicationEntry(7L) } coAnswers { firstLookup.await() }
+        coEvery { medications.getMedicationEntry(8L) } returns null
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+            oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { "2026-05-10" })
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.navigateToMonth(2026, 6)
+        testDispatcher.scheduler.runCurrent()
+        firstLookup.complete(null)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(listOf(Call.CancelId(7L, null), Call.CancelId(8L, null)), reminderScheduler.calls)
+        assertEquals(2026 to 6, (viewModel.calendarState.value as CalendarUiState.Ready).let { it.year to it.month })
     }
 
     @Test(timeout = 30_000)

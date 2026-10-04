@@ -2,52 +2,82 @@ package ee.nano.ui.diary
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
+import java.time.YearMonth
 
 class CalendarSessionTest {
 
     private var reloads = 0
-    private val session = CalendarSession(reloadCalendar = { reloads++ })
+    private val session = CalendarSession(today = { "2026-05-15" }, reloadCalendar = { reloads++ })
 
     @Test
-    fun `it starts on self and the current month without loading`() {
-        val before = LocalDate.now()
-        val fresh = CalendarSession(reloadCalendar = { reloads++ })
-        val after = LocalDate.now()
+    fun `it starts on self and the month of the injected day without loading`() {
+        val fresh = CalendarSession(today = { "1999-02-28" }, reloadCalendar = { reloads++ })
 
         assertNull(fresh.activeTargetUid)
-        val months = setOf(before.year to before.monthValue, after.year to after.monthValue)
-        assertTrue(months.contains(fresh.currentYear to fresh.currentMonth))
+        assertEquals(1999 to 2, fresh.currentYear to fresh.currentMonth)
         assertEquals(0, reloads)
+    }
+
+    @Test
+    fun `navigating more than a year away lands in the right year both ways`() {
+        session.navigateMonth(13)
+        assertEquals("2027-06", session.shownMonth().key)
+
+        session.navigateMonth(-26)
+        assertEquals("2025-04", session.shownMonth().key)
+        assertEquals(2, reloads)
+    }
+
+    @Test
+    fun `the shown month spans its real first and last day`() {
+        session.navigateToMonth(2026, 2)
+        assertEquals("2026-02-01" to "2026-02-28", session.shownMonth().let { it.start to it.end })
+        session.navigateToMonth(2028, 2)
+        assertEquals("2028-02-29", session.shownMonth().end)
+        session.navigateToMonth(2026, 4)
+        assertEquals("2026-04-30", session.shownMonth().end)
+        session.navigateToMonth(2026, 12)
+        assertEquals("2026-12-31", session.shownMonth().end)
+    }
+
+    @Test
+    fun `the shown month is a snapshot that a later switch does not change`() {
+        session.setActiveTarget("child", "Mia") {}
+        val shown = session.shownMonth()
+
+        session.navigateMonth(1)
+        session.setActiveTarget(null, null) {}
+
+        assertEquals(ShownMonth(YearMonth.of(2026, 5), "child"), shown)
+        assertEquals(ShownMonth(YearMonth.of(2026, 6), null), session.shownMonth())
     }
 
     @Test
     fun `navigating wraps the year both ways and reloads each time`() {
         session.navigateToMonth(2026, 12)
         session.navigateMonth(1)
-        assertEquals("2027-01", session.monthKey)
+        assertEquals("2027-01", session.shownMonth().key)
 
         session.navigateMonth(-1)
         session.navigateMonth(-12)
-        assertEquals("2025-12", session.monthKey)
+        assertEquals("2025-12", session.shownMonth().key)
         assertEquals(4, reloads)
     }
 
     @Test
     fun `a month outside 1 to 12 is clamped`() {
         session.navigateToMonth(2026, 0)
-        assertEquals("2026-01", session.monthKey)
+        assertEquals("2026-01", session.shownMonth().key)
         session.navigateToMonth(2026, 13)
-        assertEquals("2026-12", session.monthKey)
+        assertEquals("2026-12", session.shownMonth().key)
     }
 
     @Test
     fun `switching the person runs the person hook first, a renamed person reloads without it, and no change does nothing`() {
         val order = mutableListOf<String>()
         lateinit var tracked: CalendarSession
-        tracked = CalendarSession(reloadCalendar = { order += "reload for ${tracked.activeTargetUid}" })
+        tracked = CalendarSession(today = { "2026-05-15" }, reloadCalendar = { order += "reload for ${tracked.activeTargetUid}" })
         val hook = { order += "person changed from ${tracked.activeTargetUid}" }
 
         tracked.setActiveTarget("child", "Mia", hook)
