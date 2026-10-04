@@ -312,18 +312,18 @@ class AnalysisDataViewModel(
 
     fun setExternalSymptomData(
         marks: List<SymptomMark>,
-        diaryEntries: List<DiaryEntry>,
+        entries: List<DiaryEntry>,
         allergensByDate: Map<String, List<AllergenEvent>> = emptyMap(),
         symptomIdsByDate: Map<String, List<Long>> = emptyMap(),
         diarySymptomsByDate: Map<String, List<DiarySymptom>> = emptyMap()
     ) {
         if (marks == externalSymptomMarks &&
-            diaryEntries == externalDiaryEntries &&
+            entries == externalDiaryEntries &&
             allergensByDate == externalAllergensByDate &&
             symptomIdsByDate == externalSymptomIdsByDate &&
             diarySymptomsByDate == externalDiarySymptomsByDate) return
         externalSymptomMarks = marks
-        externalDiaryEntries = diaryEntries
+        externalDiaryEntries = entries
         externalAllergensByDate = allergensByDate
         externalSymptomIdsByDate = symptomIdsByDate
         externalDiarySymptomsByDate = diarySymptomsByDate
@@ -575,7 +575,7 @@ class AnalysisDataViewModel(
                     withoutPendingCleanups(syncViewModel?.remoteOwnDiaryDetails?.value.orEmpty(), null),
                     id = { it.entry.id }
                 ).filter { it.entry.date in state.startDate..state.endDate }
-                val diaryEntries = diaryDetails.map { it.entry }
+                val ownEntries = diaryDetails.map { it.entry }
 
                 val diarySymptomSources = listOf(catalogue.symptomsByDate(diaryDetails))
                 val severityByDate = symptomFeelingByDate(diarySymptomSources, activeSymptomIds)
@@ -602,7 +602,7 @@ class AnalysisDataViewModel(
                 ).filter { it.date in state.startDate..state.endDate }
 
                 val stationIds = groupStationIdsByDate(
-                    diaryEntries.map { it.date to it.stationId } +
+                    ownEntries.map { it.date to it.stationId } +
                         symptomMarkRecords.map { it.date to it.stationId } +
                         quickMarks.map { it.date to it.stationId }
                 )

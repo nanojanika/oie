@@ -59,6 +59,7 @@ internal class FakeDiaryEntryRepository(
         entryRows.values.filter { it.targetUid == targetUid && it.date.startsWith(yearMonth) }.map { it.date }.distinct()
 
     override suspend fun insertDiarySymptom(ds: DiarySymptom) {
+        requireEntry(ds.diaryEntryId)
         symptomRows[ds.diaryEntryId to ds.symptomId] = ds
     }
 
@@ -74,6 +75,7 @@ internal class FakeDiaryEntryRepository(
     }
 
     override suspend fun insertAllergen(allergen: AllergenEntry): Long {
+        requireEntry(allergen.diaryEntryId)
         val id = if (allergen.id == 0L) lastAllergenId + 1 else allergen.id
         if (id in allergenRows) throw SQLiteConstraintException("UNIQUE constraint failed: allergen_entries.id")
         allergenRows[id] = allergen.copy(id = id)
@@ -121,6 +123,10 @@ internal class FakeDiaryEntryRepository(
         endDate: String,
         targetUid: String?,
     ): List<String> = getEntriesWithSymptomsInRange(symptomIds, startDate, endDate, targetUid).map { it.date }.distinct()
+
+    private fun requireEntry(entryId: Long) {
+        if (entryId !in entryRows) throw SQLiteConstraintException("FOREIGN KEY constraint failed")
+    }
 
     private fun DiaryEntry.isSelfOn(day: String) = targetUid == null && date == day
 

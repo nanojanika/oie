@@ -1,6 +1,7 @@
 package ee.nano.ui.diary
 
 import android.app.Application
+import android.database.sqlite.SQLiteConstraintException
 import ee.nano.testsupport.recordingAppLog
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.repository.IMedicationRepository
@@ -9,6 +10,7 @@ import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.DayRecordConstraints
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.MedicationEntry
@@ -273,6 +275,27 @@ class CalendarViewModelTest {
         assertEquals(entry, savedEntry)
         assertEquals(listOf(existing, inserted.captured), savedSymptoms)
         assertEquals(listOf(allergen), savedAllergens)
+    }
+
+    @Test
+    fun `when the one-entry guard aborts the insert, the day's existing entry takes the monitored symptom`() {
+        val existing = DiaryEntry(id = 22L, date = TEST_DATE)
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returnsMany listOf(emptyList(), listOf(existing))
+        val abort = mockk<SQLiteConstraintException> { every { message } returns DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE }
+        coEvery { diaryEntries.insertEntry(any()) } throws abort
+        coEvery { diaryEntries.getDiarySymptomsForEntry(22L) } returns emptyList()
+        coEvery { diaryEntries.getAllergensForEntryOnce(22L) } returns emptyList()
+        val inserted = slot<DiarySymptom>()
+        coEvery { diaryEntries.insertDiarySymptom(capture(inserted)) } returns Unit
+        val viewModel = createViewModel().apply { setMonitoredSymptomIds(setOf(8L)) }
+        var savedEntry: DiaryEntry? = null
+        viewModel.onDiaryEntrySaved = { saved, _, _ -> savedEntry = saved }
+
+        viewModel.toggleSymptomMark(TEST_DATE)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(DiarySymptom(22L, 8L, null), inserted.captured)
+        assertEquals(existing, savedEntry)
     }
 
     @Test

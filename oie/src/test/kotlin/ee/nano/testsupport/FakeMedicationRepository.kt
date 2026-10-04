@@ -1,5 +1,6 @@
 package ee.nano.testsupport
 
+import android.database.sqlite.SQLiteConstraintException
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.AdoptedMedicationEntry
 import ee.nano.domain.model.MedicationEntry
@@ -84,6 +85,7 @@ internal class FakeMedicationRepository(
     override suspend fun insertMedicationEntry(entry: MedicationEntry): Long {
         val id = if (entry.id == 0L) lastEntryId + 1 else entry.id
         if (id in entryRows) return SKIPPED
+        if (entry.medicationId !in recordRows.value) throw SQLiteConstraintException(FOREIGN_KEY_FAILED)
         entryRows[id] = entry.copy(id = id)
         lastEntryId = maxOf(lastEntryId, id)
         return id
@@ -188,6 +190,7 @@ internal class FakeMedicationRepository(
         val id = if (log.id == 0L) lastLogId + 1 else log.id
         if (id in logRows) return SKIPPED
         if (logRows.values.any { it.medicationEntryId == log.medicationEntryId && it.date == log.date }) return SKIPPED
+        if (log.medicationEntryId !in entryRows) throw SQLiteConstraintException(FOREIGN_KEY_FAILED)
         logRows[id] = log.copy(id = id)
         lastLogId = maxOf(lastLogId, id)
         return id
@@ -228,6 +231,7 @@ internal class FakeMedicationRepository(
 
     private companion object {
         const val SKIPPED = -1L
+        const val FOREIGN_KEY_FAILED = "FOREIGN KEY constraint failed"
 
         const val FRESH_ID_ATTEMPTS = 5
 
