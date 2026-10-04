@@ -1,15 +1,9 @@
 package ee.nano.sync
 
-import android.Manifest
-import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.PackageManager
-import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Source
 import ee.nano.data.local.UserProfileStore
@@ -21,7 +15,6 @@ import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.sync.*
 import ee.nano.notification.ReminderSyncManager
-import ee.nano.util.AppStrings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,8 +84,22 @@ class SyncService(
 
     private val listenerManager = FirestoreListenerManager()
 
-    private val resumedDependentDeletions = mutableSetOf<String>()
-    private val dependentCleanupsRunning = mutableSetOf<String>()
+    private val systemNotifier = SystemMessageNotifier(context, profileStore)
+
+    private val dependentCleanup = DependentLocalCleanup(
+        scope, profileManager, localDataWipe,
+        DependentLocalCleanup.Hooks(
+            removeListeners = listenerManager::removeDependentListeners,
+            cancelReminders = ::cancelDependentReminders,
+            forgetSyncedData = { depId ->
+                diaryManager.onDependentRemoved(depId)
+                medicationManager.onDependentRemoved(depId)
+                profileStore.clearPerson(depId)
+            },
+            db = ::dbOrThrow,
+            setLastError = { authManager.setLastError(it) }
+        )
+    )
 
     private val reminderSyncManager = ReminderSyncManager(context, this, this, this, this, ::getOwnerNickname, medications, scope)
 
@@ -145,7 +152,7 @@ class SyncService(
     private suspend fun onSignedIn(uid: String) {
         resetListeners()
         clearRemoteDataFlows()
-        synchronized(resumedDependentDeletions) { resumedDependentDeletions.clear() }
+        dependentCleanup.onSignedIn()
         authManager.setCurrentUid(uid)
         profileStore.setFirebaseUid(uid)
         listenToLinkedChildren(uid)
@@ -176,20 +183,14 @@ class SyncService(
 
     internal class DependentBeingDeletedException : IllegalStateException("The dependent is being deleted")
 
-    private fun skipDeletingDependent(uid: String): Boolean {
-        if (uid !in profileManager.deletingDependentIds.value) return false
-        AppLog.i(TAG) { "Write skipped: the dependent is being deleted" }
-        return true
-    }
-
     override fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean) {
-        if (skipDeletingDependent(uid)) return
+        if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         diaryManager.uploadQuickMark(dbOrThrow(), current, uid, mark, isDep, isCorrection)
     }
     override fun deleteQuickMarkRemote(uid: String, markId: Long) {
-        if (skipDeletingDependent(uid)) return
+        if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         diaryManager.deleteQuickMarkRemote(dbOrThrow(), current, uid, markId, isDep)
@@ -199,43 +200,43 @@ class SyncService(
     override suspend fun fetchSymptomMarks(uid: String): List<SymptomMark> = diaryManager.fetchSymptomMarks(dbOrThrow(), uid)
 
     override suspend fun uploadDiaryEntryFullAwait(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) {
-        if (skipDeletingDependent(uid)) throw DependentBeingDeletedException()
+        if (dependentCleanup.skipDeletingDependent(uid)) throw DependentBeingDeletedException()
         val current = currentUid.value ?: error("No user")
         diaryManager.uploadDiaryEntryFullAwait(dbOrThrow(), current, uid, entry, s, a, sr, dependents.value.any { it.id == uid })
     }
     override suspend fun deleteDiaryEntryRemoteAwait(uid: String, entryId: Long) {
-        if (skipDeletingDependent(uid)) throw DependentBeingDeletedException()
+        if (dependentCleanup.skipDeletingDependent(uid)) throw DependentBeingDeletedException()
         val current = currentUid.value ?: error("No user")
         diaryManager.deleteDiaryEntryRemoteAwait(dbOrThrow(), current, uid, entryId, dependents.value.any { it.id == uid })
     }
     override suspend fun uploadSymptomMarkAwait(uid: String, mark: SymptomMark) = diaryManager.uploadSymptomMarkAwait(dbOrThrow(), uid, mark)
     override suspend fun deleteSymptomMarkRemoteAwait(uid: String, markId: Long) = diaryManager.deleteSymptomMarkRemoteAwait(dbOrThrow(), uid, markId)
     override fun uploadMedicationRecord(uid: String, record: MedicationRecord) {
-        if (skipDeletingDependent(uid)) return
+        if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         medicationManager.uploadMedicationRecord(dbOrThrow(), current, uid, record, isDep)
     }
     override fun deleteMedicationRecordRemote(uid: String, recordId: Long) {
-        if (skipDeletingDependent(uid)) return
+        if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         medicationManager.deleteMedicationRecordRemote(dbOrThrow(), current, uid, recordId, isDep)
     }
     override fun uploadMedicationEntry(uid: String, entry: MedicationEntry, record: MedicationRecord?) {
-        if (skipDeletingDependent(uid)) return
+        if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         medicationManager.uploadMedicationEntry(dbOrThrow(), current, uid, entry, record, isDep)
     }
     override fun deleteMedicationEntryRemote(uid: String, entryId: Long) {
-        if (skipDeletingDependent(uid)) return
+        if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         medicationManager.deleteMedicationEntryRemote(dbOrThrow(), current, uid, entryId, isDep)
     }
     override fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog) {
-        if (skipDeletingDependent(uid)) return
+        if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         scope.launch {
             try {
@@ -247,12 +248,12 @@ class SyncService(
         }
     }
     override suspend fun uploadMedicationTakenLogAwait(uid: String, log: MedicationTakenLog) {
-        if (skipDeletingDependent(uid)) throw DependentBeingDeletedException()
+        if (dependentCleanup.skipDeletingDependent(uid)) throw DependentBeingDeletedException()
         val current = currentUid.value ?: error("No user")
         medicationManager.uploadMedicationTakenLogAwait(dbOrThrow(), current, uid, log) { u, c -> resolveDependentTarget(u, c) }
     }
     override fun deleteMedicationTakenLogRemote(uid: String, logId: Long) {
-        if (skipDeletingDependent(uid)) return
+        if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         medicationManager.deleteMedicationTakenLogRemote(dbOrThrow(), current, uid, logId, isDep)
@@ -261,14 +262,14 @@ class SyncService(
         uploadDiaryEntryFull(uid, entry, emptyList(), emptyList(), emptyList())
 
     override fun uploadDiaryEntryFull(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) {
-        if (skipDeletingDependent(uid)) return
+        if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         diaryManager.uploadDiaryEntryFull(dbOrThrow(), current, uid, entry, s, a, sr, isDep)
     }
 
     override fun deleteDiaryEntryRemote(uid: String, entryId: Long) {
-        if (skipDeletingDependent(uid)) return
+        if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         diaryManager.deleteDiaryEntryRemote(dbOrThrow(), current, uid, entryId, isDep)
@@ -448,49 +449,8 @@ class SyncService(
     override fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String) = profileManager.updateDependent(dbOrThrow(), parentUid, depId, nickname, avatar, { authManager.setLastError(it) })
     override suspend fun deleteDependent(parentUid: String, depId: String): Boolean =
         profileManager.deleteDependent(dbOrThrow(), parentUid, depId, { authManager.setLastError(it) }) {
-            if (!cleanUpDependentLocally(it)) profileManager.rememberRemovedDependent(parentUid, it)
+            dependentCleanup.cleanUpOrRememberRemoved(parentUid, it)
         }
-
-    private suspend fun cleanUpDependentLocally(depId: String): Boolean {
-        listenerManager.removeDependentListeners(depId)
-        var cleaned = true
-        try {
-            cancelDependentReminders(depId)
-            localDataWipe.deleteAllForTarget(depId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w(TAG, "Dependent local cleanup failed", e)
-            authManager.setLastError("sync.error.dependent_local_delete_failed")
-            cleaned = false
-        }
-        diaryManager.onDependentRemoved(depId)
-        medicationManager.onDependentRemoved(depId)
-        profileStore.clearPerson(depId)
-        return cleaned
-    }
-
-    private fun onDependentRemovedRemotely(parentUid: String, depId: String) {
-        if (!synchronized(dependentCleanupsRunning) { dependentCleanupsRunning.add(depId) }) return
-        scope.launch {
-            try {
-                if (cleanUpDependentLocally(depId)) profileManager.forgetKnownDependent(parentUid, depId)
-            } finally {
-                synchronized(dependentCleanupsRunning) { dependentCleanupsRunning.remove(depId) }
-            }
-        }
-    }
-
-    private fun resumeDependentDeletion(parentUid: String, depId: String) {
-        if (profileManager.isDeletingHere(depId)) return
-        if (!synchronized(resumedDependentDeletions) { resumedDependentDeletions.add(depId) }) return
-        val db = dbOrThrow()
-        scope.launch {
-            profileManager.resumeDependentDeletion(db, parentUid, depId) {
-                if (!cleanUpDependentLocally(it)) profileManager.rememberRemovedDependent(parentUid, it)
-            }
-        }
-    }
 
     override fun rescheduleSyncedReminders() = reminderSyncManager.resyncAll()
 
@@ -509,11 +469,11 @@ class SyncService(
         dependentMedicationEntries.value.forEach { (id, entries) -> cancelPersonReminders(id, entries) }
     }
     override fun uploadDependentSymptomMark(pUid: String, dId: String, mark: SymptomMark) {
-        if (skipDeletingDependent(dId)) return
+        if (dependentCleanup.skipDeletingDependent(dId)) return
         diaryManager.uploadDependentSymptomMark(dbOrThrow(), pUid, dId, mark)
     }
     override fun deleteDependentSymptomMark(pUid: String, dId: String, mId: Long) {
-        if (skipDeletingDependent(dId)) return
+        if (dependentCleanup.skipDeletingDependent(dId)) return
         diaryManager.deleteDependentSymptomMark(dbOrThrow(), pUid, dId, mId)
     }
     override fun uploadCurrentProfile() { currentUid.value?.let { scope.launch { profileManager.uploadProfile(dbOrThrow(), it) } } }
@@ -534,10 +494,10 @@ class SyncService(
     }
 
     private fun listenToDependents(parentUid: String) = profileManager.listenToDependents(dbOrThrow(), parentUid,
-        onDependentRemoved = { depId -> onDependentRemovedRemotely(parentUid, depId) },
+        onDependentRemoved = { depId -> dependentCleanup.onDependentRemovedRemotely(parentUid, depId) },
         onDependentDeleting = { depId ->
             listenerManager.removeDependentListeners(depId)
-            resumeDependentDeletion(parentUid, depId)
+            dependentCleanup.resumeDependentDeletion(parentUid, depId)
         }
     ) { p, d -> listenToDependentMarks(p, d) }
 
@@ -618,7 +578,7 @@ class SyncService(
             val idx = current.indexOfFirst { it.uid == childUid }
             if (doc.exists()) {
                 val req = AccountDeletionRequest(doc.id, doc.getString("nickname") ?: "Laps", doc.getString("avatar") ?: "🦊", doc.getSafeTimestamp("timestamp"))
-                if (idx >= 0) current[idx] = req else { current.add(req); showSystemNotification("delete_request", req.nickname, childUid) }
+                if (idx >= 0) current[idx] = req else { current.add(req); systemNotifier.showSystemNotification("delete_request", req.nickname, childUid) }
             } else if (idx >= 0) current.removeAt(idx)
             relationManager.setAccountDeletionRequests(current)
         }
@@ -654,33 +614,12 @@ class SyncService(
                     (doc.get("timestamp") as? com.google.firebase.Timestamp)?.toDate()?.time
                 )
             }
-            val shown = profileStore.getShownMessageIds(uid)
-            val handled = newMessageNotifications(messages, shown)
-                .filter { (msg, name) -> showSystemNotification(msg.type, name, msg.notificationTag) }
-                .map { it.first.shownKey }
-            profileStore.setShownMessageIds(
-                uid,
-                nextShownMessageIds(shown, handled, messages.map { it.shownKey }, complete = !snap.metadata.isFromCache)
-            )
+            systemNotifier.notifyNewMessages(uid, messages, complete = !snap.metadata.isFromCache)
             expiredNotificationMessageIds(messages, System.currentTimeMillis()).forEach { deleteMessage(it) }
             relationManager.setSystemMessages(messages)
         }
         thisReg[0] = reg
         listenerManager.setMessagesListener(reg)
-    }
-
-    private fun showSystemNotification(type: String, name: String = "", childUid: String? = null): Boolean {
-        val kind = systemNotificationKind(type) ?: return true
-        if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
-        val lang = profileStore.getLanguage()
-        val title = AppStrings.get(kind.titleKey, lang)
-        val body = AppStrings.get(kind.bodyKey, lang).replace("{name}", name)
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = ee.nano.notification.NotificationChannels.SYSTEM_CHANNEL_ID
-        ee.nano.notification.NotificationChannels.ensureSystem(context, lang, renameExisting = false)
-        val builder = NotificationCompat.Builder(context, channelId).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(body).setPriority(NotificationCompat.PRIORITY_DEFAULT).setAutoCancel(true)
-        manager.notify(childUid, kind.id, builder.build())
-        return true
     }
 
     private suspend fun resolveDependentTarget(uid: String, currentUid: String): Boolean {
@@ -729,36 +668,7 @@ internal val DIALOG_MESSAGE_TYPES = setOf("removal", "delete_approved", "role_de
 
 internal const val NOTIFICATION_MESSAGE_RETENTION_MILLIS = 14L * 24 * 60 * 60 * 1000
 
-internal data class SystemNotificationKind(val id: Int, val titleKey: String, val bodyKey: String)
-
-internal fun systemNotificationKind(type: String): SystemNotificationKind? = when (type) {
-    "role_request" -> SystemNotificationKind(1001, "notif.role_request_title", "notif.role_request_body")
-    "delete_request" -> SystemNotificationKind(1002, "notif.delete_request_title", "notif.delete_request_body")
-    "delete_approved" -> SystemNotificationKind(1003, "notif.delete_approved_title", "notif.delete_approved_body")
-    "child_deletion_approved" -> SystemNotificationKind(1004, "notif.child_deletion_title", "notif.child_deletion_body")
-    "removal" -> SystemNotificationKind(1005, "notif.removal_title", "notif.removal_body")
-    "role_denied" -> SystemNotificationKind(1006, "notif.role_denied_title", "notif.role_denied_body")
-    else -> null
-}
-
-internal val SystemMessage.notificationTag: String? get() = payload["childUid"] as? String
-
-internal val SystemMessage.shownKey: String get() = "$id@${timestamp ?: 0L}"
-
-internal fun nextShownMessageIds(previous: Set<String>, shown: List<String>, presentKeys: List<String>, complete: Boolean): Set<String> {
-    val all = previous + shown
-    return if (complete) all.intersect(presentKeys.toSet()) else all
-}
-
 internal fun expiredNotificationMessageIds(messages: List<SystemMessage>, nowMillis: Long): List<String> =
     messages.filter { msg ->
         msg.type !in DIALOG_MESSAGE_TYPES && msg.timestamp != null && nowMillis - msg.timestamp > NOTIFICATION_MESSAGE_RETENTION_MILLIS
     }.map { it.id }
-
-internal fun newMessageNotifications(messages: List<SystemMessage>, seenKeys: Set<String>): List<Pair<SystemMessage, String>> =
-    messages.filter { it.shownKey !in seenKeys }.map { msg ->
-        msg to when (msg.type) {
-            "delete_request", "child_deletion_approved", "role_request" -> msg.payload["childNickname"] as? String ?: ""
-            else -> ""
-        }
-    }
