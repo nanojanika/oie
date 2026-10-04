@@ -3,7 +3,6 @@ package ee.nano.ui.diary
 import ee.nano.util.DateUtils
 import ee.nano.util.fallbackOnError
 import ee.nano.domain.model.DayRecordMerge
-import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.DiaryEntry
@@ -194,15 +193,14 @@ class CalendarViewModel(
 
     fun navigateToMonth(year: Int, month: Int): Unit = session.navigateToMonth(year, month)
 
-    fun selectDay(
-        dateStr: String,
-        remoteDiaryDetails: List<DiaryEntryWithDetails> = emptyList(),
-        remoteQuickMarks: List<QuickMark> = emptyList(),
-        remoteMedicationEntries: List<MedicationEntry> = emptyList(),
-        remoteMedicationRecords: List<MedicationRecord> = emptyList()
-    ) {
+    fun selectDay(dateStr: String, synced: SyncedDayRows? = null) {
         dayJob?.cancel()
         val targetUid = session.activeTargetUid
+        val rows = synced?.takeIf { it.ownerUid == targetUid }
+        val remoteDiaryDetails = rows?.diaryDetails.orEmpty()
+        val remoteQuickMarks = rows?.quickMarks.orEmpty()
+        val remoteMedicationEntries = rows?.medicationEntries.orEmpty()
+        val remoteMedicationRecords = rows?.medicationRecords.orEmpty()
         dayJob = viewModelScope.launch {
             val remoteDetail = remoteDiaryDetails.firstOrNull { it.entry.date == dateStr }
             val localEntry = diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull()

@@ -313,7 +313,7 @@ class DayMarkEdgeCasesTest {
         )
         val viewModel = createViewModel()
 
-        viewModel.selectDay(DATE, remoteDiaryDetails = listOf(remote))
+        viewModel.selectDay(DATE, SyncedDayRows(ownerUid = null, diaryDetails = listOf(remote)))
         dispatcher.scheduler.runCurrent()
 
         val day = viewModel.selectedDay.value!!
@@ -338,7 +338,7 @@ class DayMarkEdgeCasesTest {
         )
         val viewModel = createViewModel()
 
-        viewModel.selectDay(DATE, remoteDiaryDetails = listOf(remote))
+        viewModel.selectDay(DATE, SyncedDayRows(ownerUid = null, diaryDetails = listOf(remote)))
         dispatcher.scheduler.runCurrent()
         val day = viewModel.selectedDay.value!!
         assertEquals(mapOf(-2L to 4, 1L to null), day.initialSelectedSymptoms)
