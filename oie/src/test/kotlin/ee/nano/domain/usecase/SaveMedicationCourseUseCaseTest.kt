@@ -2,6 +2,8 @@ package ee.nano.domain.usecase
 
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.repository.IMedicationReminderScheduler
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.testsupport.FakeMedicationReminderScheduler
 import ee.nano.testsupport.FakeMedicationReminderScheduler.Call
 import ee.nano.testsupport.FakeMedicationRepository
@@ -15,16 +17,39 @@ class SaveMedicationCourseUseCaseTest {
 
     private val cetirizine = MedicationRecord(id = 3L, name = "Tsetirisiin")
     private val reminders = FakeMedicationReminderScheduler()
+
     private val events = mutableListOf<String>()
     private var personNameReads = 0
+
+    private fun recording(medications: FakeMedicationRepository) = object : IMedicationRepository by medications {
+        override suspend fun updateMedicationEntry(entry: MedicationEntry) {
+            events += "update ${entry.id}"
+            medications.updateMedicationEntry(entry)
+        }
+
+        override suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry =
+            medications.insertMedicationEntryWithFreshId(entry).also { events += "insert ${it.id}" }
+    }
+
+    private val recordingReminders = object : IMedicationReminderScheduler by reminders {
+        override fun scheduleReminder(entry: MedicationEntry, medicationName: String, personName: String?, isCustom: Boolean) {
+            events += "schedule ${entry.id}"
+            reminders.scheduleReminder(entry, medicationName, personName, isCustom)
+        }
+
+        override fun cancelReminder(entry: MedicationEntry) {
+            events += "cancel ${entry.id}"
+            reminders.cancelReminder(entry)
+        }
+    }
 
     private fun save(
         medications: FakeMedicationRepository,
         requested: MedicationEntry,
         record: MedicationRecord? = null,
-        targetUid: String? = null,
+        targetUid: () -> String? = { null },
     ) = runBlocking {
-        SaveMedicationCourseUseCase(medications, reminders)(
+        SaveMedicationCourseUseCase(recording(medications), recordingReminders)(
             requested,
             record,
             targetUid,
@@ -42,9 +67,18 @@ class SaveMedicationCourseUseCaseTest {
 
         val stored = medications.entries.single()
         assertNotEquals(0L, stored.id)
-        assertEquals(listOf("inserted ${stored.id}"), events)
+        assertEquals(listOf("insert ${stored.id}", "inserted ${stored.id}"), events)
         assertTrue(reminders.calls.isEmpty())
         assertEquals(0, personNameReads)
+    }
+
+    @Test
+    fun `a requested course that carries an id keeps it`() {
+        val medications = FakeMedicationRepository(records = listOf(cetirizine))
+
+        save(medications, MedicationEntry(id = 77L, medicationId = 3L, startDate = DAY))
+
+        assertEquals(77L, medications.entries.single().id)
     }
 
     @Test
@@ -55,6 +89,7 @@ class SaveMedicationCourseUseCaseTest {
         save(medications, MedicationEntry(medicationId = 4L, startDate = DAY, reminderEnabled = true))
 
         val stored = medications.entries.single()
+        assertEquals(listOf("insert ${stored.id}", "inserted ${stored.id}", "schedule ${stored.id}"), events)
         assertEquals(listOf(Call.Schedule(stored, "Oma tilgad", "Mari", isCustom = true)), reminders.calls)
         assertEquals(1, personNameReads)
     }
@@ -69,8 +104,19 @@ class SaveMedicationCourseUseCaseTest {
         val updated = medications.entries.single()
         assertEquals(9L to 900L, updated.id to updated.remoteId)
         assertEquals("new", updated.notes)
-        assertEquals(listOf("updated 9"), events)
-        assertEquals("the old alarm is dropped and none is planned", listOf<Call>(Call.CancelEntry(stored)), reminders.calls)
+        assertEquals("the old alarm is dropped after the update and none is planned", listOf("update 9", "cancel 9", "updated 9"), events)
+        assertEquals(listOf<Call>(Call.CancelEntry(stored)), reminders.calls)
+    }
+
+    @Test
+    fun `an update with reminders on before and after cancels the old alarm, then plans the new one`() {
+        val stored = MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, reminderEnabled = true, reminderTime = "08:00")
+        val medications = FakeMedicationRepository(records = listOf(cetirizine), entries = listOf(stored))
+
+        save(medications, MedicationEntry(medicationId = 3L, startDate = DAY, reminderEnabled = true, reminderTime = "20:00"))
+
+        assertEquals(listOf("update 9", "cancel 9", "updated 9", "schedule 9"), events)
+        assertEquals("20:00", (reminders.calls.last() as Call.Schedule).entry.reminderTime)
     }
 
     @Test
@@ -88,7 +134,7 @@ class SaveMedicationCourseUseCaseTest {
         val remoteCustom = MedicationRecord(id = 50L, name = "Lapse siirup", isCustom = true, targetUid = "child")
         val medications = FakeMedicationRepository()
 
-        save(medications, MedicationEntry(medicationId = 50L, startDate = DAY, targetUid = "child", reminderEnabled = true), record = remoteCustom, targetUid = "child")
+        save(medications, MedicationEntry(medicationId = 50L, startDate = DAY, targetUid = "child", reminderEnabled = true), record = remoteCustom, targetUid = { "child" })
 
         val adopted = medications.records.single()
         assertEquals("Lapse siirup" to "child", adopted.name to adopted.targetUid)
@@ -111,11 +157,30 @@ class SaveMedicationCourseUseCaseTest {
     @Test
     fun `the reminder looks the record up among the target person's records`() {
         val childsOwn = MedicationRecord(id = 6L, name = "Lapse oma", isCustom = true, targetUid = "child")
-        val medications = FakeMedicationRepository(records = listOf(childsOwn))
 
-        save(medications, MedicationEntry(medicationId = 6L, startDate = DAY, reminderEnabled = true), targetUid = null)
+        save(FakeMedicationRepository(records = listOf(childsOwn)), MedicationEntry(medicationId = 6L, startDate = DAY, targetUid = "child", reminderEnabled = true), targetUid = { "child" })
+        assertEquals("Lapse oma", (reminders.calls.single() as Call.Schedule).medicationName)
 
+        reminders.calls.clear()
+        save(FakeMedicationRepository(records = listOf(childsOwn)), MedicationEntry(medicationId = 6L, startDate = DAY, reminderEnabled = true))
         assertEquals("the owner's view has no such record", "", (reminders.calls.single() as Call.Schedule).medicationName)
+    }
+
+    @Test
+    fun `the person is read at the adoption and again at the reminder's record lookup`() {
+        val remoteCustom = MedicationRecord(id = 50L, name = "Siirup", isCustom = true, targetUid = "child")
+        val medications = FakeMedicationRepository()
+        val reads = mutableListOf<String?>()
+        var person: String? = "child"
+
+        save(
+            medications,
+            MedicationEntry(medicationId = 50L, startDate = DAY, targetUid = "child", reminderEnabled = true),
+            record = remoteCustom,
+            targetUid = { person.also { reads += it; person = null } },
+        )
+
+        assertEquals("one read per step, so a switch mid-save is seen as before", listOf("child", null), reads)
     }
 
     private companion object {

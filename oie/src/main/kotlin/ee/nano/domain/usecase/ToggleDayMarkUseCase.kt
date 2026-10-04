@@ -39,18 +39,31 @@ class ToggleDayMarkUseCase(
         targetUid: String?,
         monitoredSymptomIds: () -> Set<Long>,
         writes: Writes
-    ): Stored {
-        if (change is Change.RemoveFromEntry) {
+    ): Stored = when (change) {
+        Change.Toggle -> {
+            val primarySymptomId = primaryMonitoredSymptomId(monitoredSymptomIds())
+            if (primarySymptomId == null) {
+                toggleLocalSymptomMark(dateStr, note, targetUid, writes)
+                Stored.SYMPTOM_MARK
+            } else {
+                toggleDiarySymptom(dateStr, note, targetUid, primarySymptomId, writes)
+                Stored.DIARY_ENTRY
+            }
+        }
+        Change.Mark -> {
+            val primarySymptomId = primaryMonitoredSymptomId(monitoredSymptomIds())
+            if (primarySymptomId == null) {
+                markWithLocalSymptomMark(dateStr, note, targetUid, writes)
+                Stored.SYMPTOM_MARK
+            } else {
+                markWithDiarySymptom(dateStr, note, targetUid, primarySymptomId, writes)
+                Stored.DIARY_ENTRY
+            }
+        }
+        is Change.RemoveFromEntry -> {
             removeMonitoredSymptoms(dateStr, targetUid, change.entryId, monitoredSymptomIds, writes)
-            return Stored.DIARY_ENTRY
+            Stored.DIARY_ENTRY
         }
-        val primarySymptomId = primaryMonitoredSymptomId(monitoredSymptomIds())
-        if (primarySymptomId == null) {
-            if (change == Change.Toggle) toggleLocalSymptomMark(dateStr, note, targetUid, writes) else markWithLocalSymptomMark(dateStr, note, targetUid, writes)
-            return Stored.SYMPTOM_MARK
-        }
-        if (change == Change.Toggle) toggleDiarySymptom(dateStr, note, targetUid, primarySymptomId, writes) else markWithDiarySymptom(dateStr, note, targetUid, primarySymptomId, writes)
-        return Stored.DIARY_ENTRY
     }
 
     private suspend fun toggleDiarySymptom(dateStr: String, note: String, targetUid: String?, symptomId: Long, writes: Writes) {

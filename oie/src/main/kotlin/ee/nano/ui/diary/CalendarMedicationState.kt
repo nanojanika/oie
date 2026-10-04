@@ -90,7 +90,7 @@ internal class CalendarMedicationState(
         saveMedicationCourse(
             requested,
             record,
-            session.activeTargetUid,
+            targetUid = { session.activeTargetUid },
             personName = { session.activeTargetName ?: profileStore.get().nickname },
             onUpdated = sync.onEntryUpdated,
             onInserted = sync.onEntryInserted

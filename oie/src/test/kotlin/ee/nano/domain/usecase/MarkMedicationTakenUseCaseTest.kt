@@ -15,6 +15,7 @@ class MarkMedicationTakenUseCaseTest {
 
     private val record = MedicationRecord(id = 3L, name = "Tsetirisiin")
     private val uploaded = mutableListOf<MedicationTakenLog>()
+    private val order = mutableListOf<String>()
     private var completions = 0
     private var uidReads = 0
 
@@ -24,8 +25,8 @@ class MarkMedicationTakenUseCaseTest {
             DAY,
             targetUid,
             takenByUid = { uidReads++; "me" },
-            onTaken = { uploaded += it },
-            onCourseCompleted = { completions++ },
+            onTaken = { uploaded += it; order += "taken" },
+            onCourseCompleted = { completions++; order += "completed" },
         )
     }
 
@@ -74,7 +75,24 @@ class MarkMedicationTakenUseCaseTest {
 
         assertEquals(MedicationStatus.COMPLETED, medications.entries.single().status)
         assertEquals(1, completions)
-        assertEquals("the fact is uploaded before the course completes", 1, uploaded.size)
+        assertEquals("the fact is uploaded before the course completes", listOf("taken", "completed"), order)
+    }
+
+    @Test
+    fun `a course id with no stored course is logged and uploaded under that id and completes nothing`() {
+        val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, endDate = DAY)))
+        val missing = object : ee.nano.domain.repository.IMedicationRepository by medications {
+            override suspend fun getMedicationEntry(id: Long): MedicationEntry? = null
+        }
+
+        runBlocking {
+            MarkMedicationTakenUseCase(missing)(9L, DAY, null, { "me" }, onTaken = { uploaded += it }, onCourseCompleted = { completions++ })
+        }
+
+        assertEquals(medicationTakenFactId(9L, DAY) to 9L, uploaded.single().id to uploaded.single().medicationEntryId)
+        assertEquals(9L, medications.takenLogs.single().medicationEntryId)
+        assertEquals(0, completions)
+        assertEquals(MedicationStatus.ACTIVE, medications.entries.single().status)
     }
 
     @Test
