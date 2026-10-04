@@ -1,11 +1,11 @@
 package ee.nano.ui.settings
 
-import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.AVATAR_OPTIONS
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.model.ChildLinkPreview
+import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.rememberIsActualTablet
@@ -95,6 +95,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -105,7 +106,7 @@ fun SettingsSectionContent(
     onDefaultTabChanged: ((String) -> Unit)? = null
 ) {
     val context        = LocalContext.current
-    val profileStore   = remember { UserProfileStore(context) }
+    val profileStore   = koinInject<IUserProfileRepository>()
     val lang           = LocalAppLanguage.current
     val uriHandler     = LocalUriHandler.current
     val profile        by syncViewModel.profile.collectAsState()

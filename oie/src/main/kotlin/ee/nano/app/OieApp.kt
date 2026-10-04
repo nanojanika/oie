@@ -1,9 +1,9 @@
 package ee.nano.app
 
-import ee.nano.data.local.UserProfileStore
 import ee.nano.di.dataModule
 import ee.nano.di.repositoryModule
 import ee.nano.di.viewModelModule
+import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.notification.NotificationChannels
 import ee.nano.sync.SyncService
 
@@ -28,7 +28,7 @@ class OieApp : Application() {
         }
         firebaseAvailable = checkFirebase()
         syncService = koinApplication.koin.get()
-        NotificationChannels.refresh(this, koinApplication.koin.get<UserProfileStore>().getLanguage())
+        NotificationChannels.refresh(this, koinApplication.koin.get<IUserProfileRepository>().getLanguage())
     }
 
     private fun checkFirebase(): Boolean = try {
