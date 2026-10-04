@@ -110,7 +110,8 @@ class AnalysisDataViewModel(
     private val pendingCleanups: IPendingCleanupRepository,
     private val profileStore: IUserProfileRepository,
     private val clock:        IClock,
-    private val getMergedOieData: GetMergedOieDataUseCase
+    private val getMergedOieData: GetMergedOieDataUseCase,
+    private val exportCsvUseCase: ExportCsvUseCase
 ) : ViewModel() {
 
     private var lastMeasuredDate: String? = null
@@ -138,7 +139,6 @@ class AnalysisDataViewModel(
 
     private var externalMedicationEntries: List<MedicationEntry>  = emptyList()
     private var externalMedicationRecords: List<MedicationRecord> = emptyList()
-    private val exportCsvUseCase = ExportCsvUseCase()
 
     private var showOwnData: Boolean = true
 

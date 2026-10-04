@@ -14,6 +14,7 @@ import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.sync.IFirebaseProvider
@@ -100,6 +101,7 @@ internal fun analysisDataViewModel(
     profileStore: IUserProfileRepository,
     clock: IClock,
     getMergedOieData: GetMergedOieDataUseCase,
+    exportCsvUseCase: ExportCsvUseCase = ExportCsvUseCase(),
 ) = AnalysisDataViewModel(
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
@@ -109,6 +111,7 @@ internal fun analysisDataViewModel(
     profileStore = profileStore,
     clock = clock,
     getMergedOieData = getMergedOieData,
+    exportCsvUseCase = exportCsvUseCase,
 )
 
 internal fun syncViewModel(

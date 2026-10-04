@@ -1,6 +1,7 @@
 package ee.nano.export
 
 import ee.nano.testsupport.repoFile
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -28,7 +29,8 @@ class ExportFlowSourceTest {
     fun `analysis viewmodel delegates csv generation to export use case`() {
         val viewModel = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisDataViewModel.kt").readText()
 
-        assertTrue(viewModel.contains("ExportCsvUseCase"))
+        assertTrue(viewModel.contains("private val exportCsvUseCase: ExportCsvUseCase"))
+        assertFalse(viewModel.contains("ExportCsvUseCase()"))
         assertTrue(viewModel.contains("PersonExportBlock"))
         assertTrue(viewModel.contains("MedicationTakenFact"))
         assertTrue(viewModel.contains("CsvExportAction.SAVE"))

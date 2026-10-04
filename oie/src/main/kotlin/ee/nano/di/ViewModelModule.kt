@@ -1,5 +1,6 @@
 package ee.nano.di
 
+import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.sync.SyncViewModel
@@ -19,13 +20,15 @@ val viewModelModule = module {
     
     viewModel { CalendarViewModel(get(), get(), get(), get(), get(), get(), get(), profileStore = get()) }
     
-    viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     
     viewModel { CorrelationViewModel(get(), get(), get(), get(), get()) }
 
     single { GetEffectivenessTimelineUseCase(get(), get()) }
 
     single { GetMergedOieDataUseCase(get(), get(), get()) }
+
+    factory { ExportCsvUseCase() }
     
     viewModel { SyncViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     
