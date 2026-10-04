@@ -2,7 +2,13 @@ package ee.nano.testsupport
 
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.sync.SyncService
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -10,6 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class FakeSyncRolesTest {
 
     @Test
@@ -43,6 +50,33 @@ class FakeSyncRolesTest {
         roles.linkedChildrenLoaded.value = true
         assertEquals(true, roles.isInactiveLinkedChild("u2"))
         assertEquals(false, roles.isInactiveLinkedChild("u3"))
+    }
+
+    @Test
+    fun `an available fake waits for the first children snapshot and answers once it lands`() = runTest {
+        val roles = FakeSyncRoles().apply {
+            isAvailable.value = true
+            linkedChildren.value = listOf(LinkedChild("u2", "Laps", "🦊", 0, isInactive = true))
+        }
+        launch {
+            delay(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT_MS - 1)
+            roles.linkedChildrenLoaded.value = true
+        }
+
+        assertEquals(true, roles.isInactiveLinkedChild("u2"))
+        assertEquals(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT_MS - 1, currentTime)
+    }
+
+    @Test
+    fun `an available fake gives up after the wait and an unavailable one does not wait`() = runTest {
+        val roles = FakeSyncRoles().apply { isAvailable.value = true }
+
+        assertNull(roles.isInactiveLinkedChild("u2"))
+        assertEquals(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT_MS, currentTime)
+
+        roles.isAvailable.value = false
+        assertNull(roles.isInactiveLinkedChild("u2"))
+        assertEquals(SyncService.FIRST_CHILDREN_SNAPSHOT_WAIT_MS, currentTime)
     }
 
     @Test

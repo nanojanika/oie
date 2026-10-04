@@ -10,6 +10,10 @@ import org.junit.Test
 
 abstract class SymptomCatalogContract : RepositoryContract<ISymptomCatalogRepository>() {
 
+    protected abstract suspend fun seedDiaryUse(date: String, vararg symptomIds: Long)
+
+    protected abstract suspend fun diaryUses(): List<Long>
+
     private fun predefined(nameEt: String, id: Long = 0) = SymptomRecord(id = id, nameEt = nameEt, icon = "🤧")
     private fun custom(nameEt: String, id: Long = 0) = SymptomRecord(id = id, nameEt = nameEt, icon = "✨", isCustom = true)
 
@@ -73,6 +77,44 @@ abstract class SymptomCatalogContract : RepositoryContract<ISymptomCatalogReposi
         repository.deleteSymptomWithJunctions(custom("Puudub", id = 99))
 
         assertEquals(listOf(predefined("Nohu", id = kept)), repository.getAllSymptomsOnce())
+    }
+
+    @Test
+    fun `a delete also drops the diary entries' use of the symptom and keeps the others`() = runBlocking {
+        val deleted = repository.insertSymptom(custom("Peavalu"))
+        val kept = repository.insertSymptom(predefined("Nohu"))
+        seedDiaryUse("2026-09-01", deleted, kept)
+        seedDiaryUse("2026-09-02", deleted)
+
+        repository.deleteSymptomWithJunctions(custom("Peavalu", id = deleted))
+
+        assertEquals(listOf(kept), diaryUses())
+    }
+
+    @Test
+    fun `inserting an id already stored drops the diary entries' use of the old row`() = runBlocking {
+        val replaced = repository.insertSymptom(predefined("Nohu"))
+        val kept = repository.insertSymptom(custom("Peavalu"))
+        seedDiaryUse("2026-09-01", replaced, kept)
+
+        repository.insertSymptom(predefined("Nohu ja köha", id = replaced))
+
+        assertEquals(listOf(kept), diaryUses())
+    }
+
+    @Test
+    fun `the symptom flow emits again after an update or a replace that leaves the row equal`() = runBlocking {
+        val id = repository.insertSymptom(custom("Peavalu"))
+
+        repository.getAllSymptoms().collectLive {
+            awaitValue(listOf(custom("Peavalu", id = id)))
+
+            repository.updateSymptom(custom("Peavalu", id = id))
+            awaitValue(listOf(custom("Peavalu", id = id)))
+
+            repository.insertSymptom(custom("Peavalu", id = id))
+            awaitValue(listOf(custom("Peavalu", id = id)))
+        }
     }
 
     @Test

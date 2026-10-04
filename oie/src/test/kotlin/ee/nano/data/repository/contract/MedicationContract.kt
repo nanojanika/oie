@@ -232,6 +232,49 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
     }
 
     @Test
+    fun `a course spanning the whole month is read for the month and on its first, middle and last day`() = runBlocking {
+        val med = insertRecord(record("Zyrtec"))
+        val spanning = storedCourse(med, "2026-05-20", "2026-07-10")
+        val childs = storedCourse(med, "2026-05-01", "2026-07-31", targetUid = "child")
+
+        assertEquals(listOf(spanning), repository.getMedicationEntriesForMonthOwn(MONTH_START, MONTH_END))
+        assertEquals(listOf(childs), repository.getMedicationEntriesForMonthTarget(MONTH_START, MONTH_END, "child"))
+        assertEquals(listOf(spanning), repository.getMedicationEntriesInRange(MONTH_START, MONTH_END, null))
+        listOf(MONTH_START, DAY, MONTH_END).forEach { assertEquals(listOf(spanning), repository.getMedicationEntriesForDate(it, null)) }
+    }
+
+    @Test
+    fun `an active course past its end date stays active until a status sync, and date reads stop at its end`() = runBlocking {
+        val med = insertRecord(record("Zyrtec"))
+        val overdue = insertCourse(course(med, MONTH_START, "2026-06-10"))
+
+        assertEquals(listOf(overdue), repository.getActiveMedicationEntriesOwn().map { it.id })
+        assertEquals(listOf(overdue), repository.getActiveMedicationEntries().map { it.id })
+        assertEquals(emptyList<MedicationEntry>(), repository.getMedicationEntriesForDate(DAY, null))
+        assertEquals(listOf(overdue), repository.getMedicationEntriesForDate("2026-06-10", null).map { it.id })
+
+        assertEquals(listOf(overdue), repository.syncMedicationStatuses(DAY))
+        assertEquals(emptyList<MedicationEntry>(), repository.getActiveMedicationEntriesOwn())
+        assertEquals(MedicationStatus.COMPLETED, repository.getMedicationEntry(overdue)?.status)
+    }
+
+    @Test
+    fun `a name lookup finds the asked person's record only, built-ins for self`() = runBlocking {
+        val builtIn = insertRecord(record("Zyrtec"))
+        val own = insertRecord(record("Kreem", isCustom = true))
+        val childs = insertRecord(record("Kreem", isCustom = true, targetUid = "child"))
+        val deps = insertRecord(record("Sprei", isCustom = true, targetUid = "dep"))
+
+        assertEquals(own, repository.getMedicationByName("Kreem", null)?.id)
+        assertEquals(childs, repository.getMedicationByName("Kreem", "child")?.id)
+        assertEquals(deps, repository.getMedicationByName("Sprei", "dep")?.id)
+        assertNull(repository.getMedicationByName("Sprei", "child"))
+        assertNull(repository.getMedicationByName("Sprei", null))
+        assertEquals(builtIn, repository.getMedicationByName("Zyrtec", null)?.id)
+        assertNull(repository.getMedicationByName("Zyrtec", "child"))
+    }
+
+    @Test
     fun `all and active courses read by start date, the active ones without completed courses`() = runBlocking {
         val med = insertRecord(record("Zyrtec"))
         val late = insertCourse(course(med, "2026-06-20", status = MedicationStatus.PLANNED))

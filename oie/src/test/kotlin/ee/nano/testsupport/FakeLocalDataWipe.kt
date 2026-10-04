@@ -9,7 +9,9 @@ enum class LocalTable {
 
 data class LocalRow(val table: LocalTable, val targetUid: String?)
 
-internal class FakeLocalDataWipe : ILocalDataWipe {
+internal class FakeLocalDataWipe(
+    private val pendingCleanups: FakePendingCleanupRepository? = null,
+) : ILocalDataWipe {
 
     private val stored = mutableListOf<LocalRow>()
 
@@ -21,14 +23,17 @@ internal class FakeLocalDataWipe : ILocalDataWipe {
 
     override suspend fun clearAllUserData() {
         stored.retainAll { it.table in PREDEFINED_CATALOG }
+        pendingCleanups?.wipeWhere { true }
     }
 
     override suspend fun deleteAllForTarget(targetUid: String) {
         stored.removeAll { it.targetUid == targetUid && it.table in PERSON_TABLES }
+        pendingCleanups?.wipeWhere { it.targetUid == targetUid }
     }
 
     override suspend fun deleteUnlinkedChildData(targetUid: String) {
         stored.removeAll { it.targetUid == targetUid && it.table in UNLINKED_CHILD_TABLES }
+        pendingCleanups?.wipeWhere { it.targetUid == targetUid }
     }
 
     private companion object {
