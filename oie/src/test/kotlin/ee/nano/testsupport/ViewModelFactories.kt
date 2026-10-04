@@ -1,7 +1,6 @@
 package ee.nano.testsupport
 
 import android.content.Context
-import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
@@ -137,6 +136,10 @@ internal fun syncService(
     context: Context,
     scope: CoroutineScope,
     profileStore: UserProfileStore,
-    dao: DiaryDao,
+    medications: IMedicationRepository = FakeMedicationRepository(),
     localDataWipe: ILocalDataWipe = FakeLocalDataWipe(),
-) = SyncService(context = context, scope = scope, profileStore = profileStore, dao = dao, localDataWipe = localDataWipe)
+    reminders: IMedicationReminderScheduler = FakeMedicationReminderScheduler(),
+) = SyncService(
+    context = context, scope = scope, profileStore = profileStore, medications = medications,
+    localDataWipe = localDataWipe, reminders = reminders,
+)

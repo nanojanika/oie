@@ -11,9 +11,13 @@ import androidx.test.core.app.ApplicationProvider
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.enum.ReminderType
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.testsupport.startReceiverKoin
 import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.util.AppLanguage
+import io.mockk.Called
+import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -23,6 +27,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.loadKoinModules
+import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -108,15 +114,18 @@ class DatabaseUpdateNoticeTest {
     @Test
     fun `the taken action on a downgraded database posts the notice instead of recording`() {
         downgradeDatabaseFile()
+        val medications = watchedMedications()
 
         runBlocking { recordReminderTaken(app, entryId = 7L, targetUid = null, remoteId = null, syncService = null) }
 
         assertNotNull(notice())
+        verify { medications wasNot Called }
     }
 
     @Test
     fun `an alarm on a downgraded database posts the notice and still delivers the reminder`() {
         downgradeDatabaseFile()
+        val medications = watchedMedications()
         val payload = ReminderPayload(
             entryId = 7L, medicationId = 1L, medicationName = "Zyrtec", notes = "", triggerMillis = 0L,
             targetUid = null, targetName = null, isSnooze = false, reminderType = ReminderType.entries.first(),
@@ -127,11 +136,13 @@ class DatabaseUpdateNoticeTest {
 
         assertEquals(ReminderValidation.Unavailable, validation)
         assertNotNull(notice())
+        verify { medications wasNot Called }
     }
 
     @Test
     fun `boot rescheduling on a downgraded database posts the notice and finishes`() {
         downgradeDatabaseFile()
+        val medications = watchedMedications()
         var finished = false
         var failure: Throwable? = null
 
@@ -146,7 +157,11 @@ class DatabaseUpdateNoticeTest {
         assertTrue(finished)
         assertNull(failure)
         assertNotNull(notice())
+        verify { medications wasNot Called }
     }
+
+    private fun watchedMedications(): IMedicationRepository =
+        mockk<IMedicationRepository>(relaxed = true).also { mock -> loadKoinModules(module { single { mock } }) }
 
     private fun downgradeDatabaseFile() {
         val file = app.getDatabasePath("pollen_diary.db")

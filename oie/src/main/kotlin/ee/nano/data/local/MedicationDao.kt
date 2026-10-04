@@ -2,6 +2,7 @@ package ee.nano.data.local
 
 import androidx.room.*
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.model.AdoptedMedicationEntry
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -222,7 +223,5 @@ interface MedicationDao {
     @Query("DELETE FROM medication_records WHERE is_custom = 1")
     suspend fun deleteCustomMedicationRecords()
 }
-
-data class AdoptedMedicationEntry(val entry: MedicationEntry, val inserted: Boolean)
 
 private const val FRESH_ID_ATTEMPTS = 5

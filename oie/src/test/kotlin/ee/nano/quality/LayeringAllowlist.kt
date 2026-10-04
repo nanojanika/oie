@@ -8,11 +8,6 @@ private fun allowed(file: String, ref: String, rules: String, removedBy: String)
     Allowed("$MAIN/$file", ref, rules.split(' ').toSet(), removedBy)
 
 internal val layeringAllowlist: List<Allowed> = listOf(
-    allowed("notification/ReminderSyncManager.kt", "ee.nano.data.local.DiaryDao", "L4", "11.18"),
-    allowed("sync/SyncService.kt", "ee.nano.data.local.DiaryDao", "L4", "11.18"),
-    allowed("notification/MedicationReminderReceiver.kt", "diaryDao()", "L4", "11.18"),
-    allowed("notification/MedicationReminderScheduler.kt", "diaryDao()", "L4", "11.18"),
-
     allowed("sync/SyncViewModel.kt", "ee.nano.sync.SyncService", "L1 L2", "11.24"),
 
     allowed("domain/enum/OieSeverity.kt", "ee.nano.ui.theme.*", "L3", "11.43"),

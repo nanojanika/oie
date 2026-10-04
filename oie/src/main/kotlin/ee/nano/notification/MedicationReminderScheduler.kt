@@ -1,6 +1,5 @@
 package ee.nano.notification
 
-import ee.nano.data.local.DiaryDatabase
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationReminderTime
 
@@ -363,10 +362,10 @@ object MedicationReminderScheduler {
 
     suspend fun rescheduleAllRemindersAndAwait(context: Context) {
         val appContext = context.applicationContext
-        val dao = DiaryDatabase.getInstance(appContext).diaryDao()
+        val medications = ReminderMedications.repository
         val personCache = ReminderProfiles.personCache
-        val entries = dao.getActiveMedicationEntries()
-        val records = dao.getAllMedicationsUnfilteredOnce().associateBy { it.id }
+        val entries = medications.getActiveMedicationEntries()
+        val records = medications.getAllMedicationsUnfilteredOnce().associateBy { it.id }
         val enabledEntries = entries.filter { it.reminderEnabled }
 
         AppLog.d(TAG) { "Boot/Update: found ${entries.size} entries total, ${enabledEntries.size} with reminders" }

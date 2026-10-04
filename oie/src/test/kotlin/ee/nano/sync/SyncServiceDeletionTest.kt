@@ -13,7 +13,6 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.WriteBatch
-import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DependentPerson
@@ -23,6 +22,8 @@ import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.ILocalDataWipe
+import ee.nano.domain.repository.IMedicationReminderScheduler
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.notification.MedicationReminderScheduler
 import ee.nano.testsupport.FakeFirestore
 import io.mockk.*
@@ -45,7 +46,8 @@ class SyncServiceDeletionTest {
 
     private val context = mockk<Context>(relaxed = true)
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
-    private val dao = mockk<DiaryDao>(relaxed = true)
+    private val medications = mockk<IMedicationRepository>(relaxed = true)
+    private val reminders = mockk<IMedicationReminderScheduler>(relaxed = true)
     private val localDataWipe = mockk<ILocalDataWipe>(relaxed = true)
     private val testScope = TestScope(UnconfinedTestDispatcher())
     private val auth = mockk<FirebaseAuth>(relaxed = true)
@@ -67,7 +69,7 @@ class SyncServiceDeletionTest {
         every { MedicationReminderScheduler.cancelReminder(any(), any(), any()) } just Runs
         every { profileStore.get() } returns UserProfile()
 
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, dao = dao, localDataWipe = localDataWipe)
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders)
         store = FakeStore(db)
     }
 
@@ -144,16 +146,16 @@ class SyncServiceDeletionTest {
     fun `dependent reminders are cancelled before the Room rows are deleted`() = runTest {
         setCurrentUid(PARENT)
         seedDependentState()
-        coEvery { dao.getAllMedicationEntriesTarget(DEP) } returns
+        coEvery { medications.getAllMedicationEntriesTarget(DEP) } returns
             listOf(MedicationEntry(id = 5L, medicationId = 1L, startDate = "2026-09-01", targetUid = DEP, remoteId = 50L))
 
         assertTrue(syncService.deleteDependent(PARENT, DEP))
 
         coVerifyOrder {
-            MedicationReminderScheduler.cancelReminder(any(), 5L, DEP)
+            reminders.cancelReminder(5L, DEP)
             localDataWipe.deleteAllForTarget(DEP)
         }
-        verify { MedicationReminderScheduler.cancelReminder(any(), 50L, DEP) }
+        verify { reminders.cancelReminder(50L, DEP) }
     }
 
     @Test
@@ -433,8 +435,8 @@ class SyncServiceDeletionTest {
     @Test
     fun `account deletion cancels every reminder before the local wipe`() = runTest {
         seedAccount()
-        coEvery { dao.getActiveMedicationEntries() } returns
-            listOf(MedicationEntry(id = 3L, medicationId = 1L, startDate = "2026-09-01", remoteId = 30L))
+        val own = MedicationEntry(id = 3L, medicationId = 1L, startDate = "2026-09-01", remoteId = 30L)
+        coEvery { medications.getActiveMedicationEntries() } returns listOf(own)
         seedChildCourses()
         val meds = getPrivateField(syncService, "medicationManager") as MedicationSyncManager
         meds.setDependentMedicationEntries(DEP, listOf(MedicationEntry(id = 8L, medicationId = 1L, startDate = "2026-09-01", targetUid = DEP)))
@@ -442,12 +444,11 @@ class SyncServiceDeletionTest {
         assertTrue(syncService.deleteAccount())
 
         coVerifyOrder {
-            MedicationReminderScheduler.cancelReminder(any(), 30L, null)
-            MedicationReminderScheduler.cancelReminder(any(), 3L, null)
+            reminders.cancelReminder(own)
             localDataWipe.clearAllUserData()
         }
-        listOf(5L, 50L, 7L, 70L).forEach { verify { MedicationReminderScheduler.cancelReminder(any(), it, "kid") } }
-        verify { MedicationReminderScheduler.cancelReminder(any(), 8L, DEP) }
+        listOf(5L, 50L, 7L, 70L).forEach { verify { reminders.cancelReminder(it, "kid") } }
+        verify { reminders.cancelReminder(8L, DEP) }
     }
 
     @Test
@@ -667,16 +668,16 @@ class SyncServiceDeletionTest {
     }
 
     private fun seedChildCourses() {
-        coEvery { dao.getAllMedicationEntriesTarget("kid") } returns
+        coEvery { medications.getAllMedicationEntriesTarget("kid") } returns
             listOf(MedicationEntry(id = 5L, medicationId = 1L, startDate = "2026-09-01", targetUid = "kid", remoteId = 50L))
         val meds = getPrivateField(syncService, "medicationManager") as MedicationSyncManager
         meds.setChildrenMedicationEntries("kid", listOf(MedicationEntry(id = 7L, medicationId = 1L, startDate = "2026-09-01", remoteId = 70L)))
     }
 
     private fun assertChildForgotten() {
-        listOf(50L, 7L, 70L).forEach { verify { MedicationReminderScheduler.cancelReminder(any(), it, "kid") } }
+        listOf(50L, 7L, 70L).forEach { verify { reminders.cancelReminder(it, "kid") } }
         coVerifyOrder {
-            MedicationReminderScheduler.cancelReminder(any(), 5L, "kid")
+            reminders.cancelReminder(5L, "kid")
             localDataWipe.deleteMedicationForTarget("kid")
         }
         coVerify(exactly = 0) { localDataWipe.deleteAllForTarget(any()) }

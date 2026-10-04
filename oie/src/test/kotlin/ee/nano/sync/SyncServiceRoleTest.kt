@@ -44,7 +44,7 @@ class SyncServiceRoleTest {
 
     private val context = mockk<Context>(relaxed = true)
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
-    private val dao = mockk<ee.nano.data.local.DiaryDao>(relaxed = true)
+    private val medications = mockk<ee.nano.domain.repository.IMedicationRepository>(relaxed = true)
     private val testScope = TestScope(UnconfinedTestDispatcher())
     
     private lateinit var syncService: SyncService
@@ -63,7 +63,7 @@ class SyncServiceRoleTest {
         mockkStatic(Log::class)
         every { Log.w(any(), any<String>()) } returns 0
         
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, dao = dao)
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications)
     }
 
     @After
@@ -79,7 +79,7 @@ class SyncServiceRoleTest {
         val noFirebase = mockk<Context>(relaxed = true)
         every { noFirebase.applicationContext } returns app
 
-        val service = syncService(context = noFirebase, scope = testScope, profileStore = profileStore, dao = dao)
+        val service = syncService(context = noFirebase, scope = testScope, profileStore = profileStore, medications = medications)
 
         assertFalse(service.isAvailable.value)
         verify(exactly = 1) { profileStore.restoreLegacyGuestBackup() }
@@ -91,7 +91,7 @@ class SyncServiceRoleTest {
         clearMocks(profileStore, answers = false)
         every { FirebaseAuth.getInstance() } throws IllegalStateException("no default app")
 
-        val service = syncService(context = context, scope = testScope, profileStore = profileStore, dao = dao)
+        val service = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications)
 
         assertFalse(service.isAvailable.value)
         verify(exactly = 1) { profileStore.restoreLegacyGuestBackup() }

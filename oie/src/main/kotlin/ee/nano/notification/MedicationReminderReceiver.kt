@@ -93,14 +93,14 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         payload: ReminderPayload,
         today: String
     ): ReminderValidation = try {
-        val db = DatabaseUpdateNotice.openOrNotify(context) ?: return ReminderValidation.Unavailable
-        val dao = db.diaryDao()
-        val localEntry = dao.getMedicationEntryByFlexibleId(
+        val medications = DatabaseUpdateNotice.openOrNotify(context)?.let { ReminderMedications.repository }
+            ?: return ReminderValidation.Unavailable
+        val localEntry = medications.getMedicationEntryByFlexibleId(
             payload.remoteId ?: payload.entryId,
             payload.targetUid
         )
         val taken = localEntry?.let {
-            dao.getMedicationTakenLogForDate(it.id, today, payload.targetUid) != null
+            medications.getMedicationTakenLogForDate(it.id, today, payload.targetUid) != null
         } ?: false
         val personRemoved = localEntry == null && payload.targetUid != null &&
             ReminderProfiles.personCache.getPersonType(payload.targetUid) == null
@@ -309,18 +309,18 @@ internal suspend fun recordReminderTaken(
         syncService?.reportWriteRejected()
         return
     }
-    val db    = DatabaseUpdateNotice.openOrNotify(context) ?: return
-    val dao   = db.diaryDao()
+    DatabaseUpdateNotice.openOrNotify(context) ?: return
+    val medications = ReminderMedications.repository
     val today = ee.nano.util.DateUtils.today()
 
     val trustedEntry = if (remoteId != null) {
-        dao.getMedicationEntryByRemoteIdAndTarget(remoteId, targetUid)
+        medications.getMedicationEntryByRemoteIdAndTarget(remoteId, targetUid)
     } else {
-        dao.getMedicationEntryByFlexibleId(entryId, targetUid)
+        medications.getMedicationEntryByFlexibleId(entryId, targetUid)
             ?.takeIf { sameTarget(it.targetUid, targetUid) }
     }
     val existing = trustedEntry?.let {
-        dao.getMedicationTakenLogForDate(it.id, today, targetUid)
+        medications.getMedicationTakenLogForDate(it.id, today, targetUid)
     }
     if (existing == null && trustedEntry != null) {
         val log = MedicationTakenLog(
@@ -329,12 +329,12 @@ internal suspend fun recordReminderTaken(
             takenByUid = syncService?.currentUid?.value
                 ?: profileStore.get().firebaseUid
         )
-        dao.insertMedicationTakenLog(log)
+        medications.insertMedicationTakenLog(log)
         AppLog.d(REMINDER_TAKEN_TAG) { "Marked entry ${trustedEntry.id} as taken for $today (local)" }
     }
 
     if (trustedEntry != null && trustedEntry.startDate == trustedEntry.endDate) {
-        dao.updateMedicationStatus(trustedEntry.id, MedicationStatus.COMPLETED)
+        medications.updateMedicationStatus(trustedEntry.id, MedicationStatus.COMPLETED)
         AppLog.d(REMINDER_TAKEN_TAG) { "Single-day medication ${trustedEntry.id} marked as COMPLETED" }
     }
 

@@ -1,6 +1,7 @@
 package ee.nano.domain.repository
 
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.model.AdoptedMedicationEntry
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -25,6 +26,8 @@ interface IMedicationRepository {
     suspend fun insertMedicationEntry(entry: MedicationEntry): Long
 
     suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry
+
+    suspend fun adoptMedicationEntry(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?): AdoptedMedicationEntry?
     suspend fun updateMedicationEntry(entry: MedicationEntry)
     suspend fun updateMedicationStatus(id: Long, status: MedicationStatus)
 
@@ -34,6 +37,9 @@ interface IMedicationRepository {
     suspend fun getMedicationEntry(id: Long): MedicationEntry?
 
     suspend fun getMedicationEntryByRemoteId(remoteId: Long): MedicationEntry?
+    suspend fun getMedicationEntryByRemoteIdAndTarget(remoteId: Long, targetUid: String?): MedicationEntry?
+
+    suspend fun getMedicationEntryByFlexibleId(id: Long, targetUid: String?): MedicationEntry?
     suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?): MedicationEntry?
     suspend fun getMedicationEntriesInRange(startDate: String, endDate: String, targetUid: String?): List<MedicationEntry>
     suspend fun getMedicationEntriesForDate(date: String, targetUid: String?): List<MedicationEntry>

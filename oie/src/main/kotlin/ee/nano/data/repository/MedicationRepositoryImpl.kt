@@ -2,6 +2,7 @@ package ee.nano.data.repository
 
 import ee.nano.data.local.MedicationDao
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.model.AdoptedMedicationEntry
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -23,6 +24,7 @@ class MedicationRepositoryImpl(private val dao: MedicationDao) : IMedicationRepo
 
     override suspend fun insertMedicationEntry(entry: MedicationEntry): Long = dao.insertMedicationEntry(entry)
     override suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry = dao.insertMedicationEntryWithFreshId(entry)
+    override suspend fun adoptMedicationEntry(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?): AdoptedMedicationEntry? = dao.adoptMedicationEntry(remote, record, targetUid)
     override suspend fun updateMedicationEntry(entry: MedicationEntry) = dao.updateMedicationEntry(entry)
     override suspend fun updateMedicationStatus(id: Long, status: MedicationStatus) = dao.updateMedicationStatus(id, status)
     override suspend fun syncMedicationStatuses(today: String): List<Long> = dao.syncMedicationStatuses(today)
@@ -30,6 +32,8 @@ class MedicationRepositoryImpl(private val dao: MedicationDao) : IMedicationRepo
     override suspend fun deleteMedicationEntryById(id: Long) = dao.deleteMedicationEntryById(id)
     override suspend fun getMedicationEntry(id: Long): MedicationEntry? = dao.getMedicationEntry(id)
     override suspend fun getMedicationEntryByRemoteId(remoteId: Long): MedicationEntry? = dao.getMedicationEntryByRemoteId(remoteId)
+    override suspend fun getMedicationEntryByRemoteIdAndTarget(remoteId: Long, targetUid: String?): MedicationEntry? = dao.getMedicationEntryByRemoteIdAndTarget(remoteId, targetUid)
+    override suspend fun getMedicationEntryByFlexibleId(id: Long, targetUid: String?): MedicationEntry? = dao.getMedicationEntryByFlexibleId(id, targetUid)
     override suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?): MedicationEntry? = dao.getMedicationEntryByMatch(medicationId, startDate, targetUid)
     override suspend fun getMedicationEntriesInRange(startDate: String, endDate: String, targetUid: String?) = dao.getMedicationEntriesInRange(startDate, endDate, targetUid)
     override suspend fun getMedicationEntriesForDate(date: String, targetUid: String?) = dao.getMedicationEntriesForDate(date, targetUid)
