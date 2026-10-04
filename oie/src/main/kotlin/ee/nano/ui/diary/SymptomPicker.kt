@@ -70,6 +70,8 @@ private val SYMPTOM_EMOJIS = listOf(
     "🔥", "🩸", "🌡️", "💊", "🌿", "🤢", "🤮", "🥵", "🥶", "🫠", "🥴", "😵", "🩹", "🩺"
 )
 
+private const val MID_SCALE_SEVERITY = 3
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SymptomPicker(
@@ -124,7 +126,7 @@ fun SymptomPicker(
                             } else if (isSelected) {
                                 onToggle(symptom.id, null)
                             } else {
-                                onToggle(symptom.id, 3)
+                                onToggle(symptom.id, MID_SCALE_SEVERITY)
                             }
                         },
                         label = {
@@ -237,7 +239,7 @@ fun SymptomPicker(
                 val sliderName = "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}"
                 val feelingText = sev?.let { "$it/5" } ?: AppStrings.get("symptom.not_rated", lang)
                 Slider(
-                    value         = (sev ?: 3).toFloat(),
+                    value         = (sev ?: MID_SCALE_SEVERITY).toFloat(),
                     onValueChange = { onToggle(sid, it.toInt().coerceIn(1, 5)) },
                     enabled       = enabled,
                     valueRange    = 1f..5f,

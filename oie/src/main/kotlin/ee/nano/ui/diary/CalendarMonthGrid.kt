@@ -131,8 +131,8 @@ internal class CalendarMonthGrid(
         val currentMonth = session.currentMonth
 
         val firstOfMonth = LocalDate.of(currentYear, currentMonth, 1)
-        val firstDow = firstOfMonth.dayOfWeek.value
-        val startOffset = (firstDow - 1) % 7
+        val isoDayOfWeek = firstOfMonth.dayOfWeek.value
+        val startOffset = (isoDayOfWeek - 1) % 7
         val daysInMonth = firstOfMonth.lengthOfMonth()
 
         val maxOieSeverityByDate = oieData
