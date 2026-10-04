@@ -8,6 +8,7 @@ import ee.nano.data.repository.MedicationRepositoryImpl
 import ee.nano.data.repository.OieForecastRepository
 import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.repository.*
+import ee.nano.notification.MedicationReminderSchedulerImpl
 import ee.nano.sync.SyncService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,4 +39,6 @@ val repositoryModule = module {
     single { UserProfileStore(androidContext()) } binds arrayOf(IUserProfileRepository::class, IPersonCacheRepository::class)
 
     single<ISelectedContextRepository> { SelectedContextRepositoryImpl(get()) }
+
+    single<IMedicationReminderScheduler> { MedicationReminderSchedulerImpl(androidContext()) }
 }

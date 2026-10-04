@@ -1,10 +1,10 @@
 package ee.nano.testsupport
 
-import android.app.Application
 import android.content.Context
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
+import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
@@ -38,14 +38,14 @@ internal fun effectivenessTimelineViewModel(
 internal fun calendarViewModel(
     dao: DiaryDao,
     oieRepo: OieRepository,
-    application: Application,
+    reminderScheduler: IMedicationReminderScheduler,
     todayProvider: () -> String = DateUtils::today,
     dayCheckIntervalMillis: Long = 60_000L,
     profileStore: IUserProfileRepository,
 ) = CalendarViewModel(
     dao = dao,
     oieRepo = oieRepo,
-    application = application,
+    reminderScheduler = reminderScheduler,
     todayProvider = todayProvider,
     dayCheckIntervalMillis = dayCheckIntervalMillis,
     profileStore = profileStore,
