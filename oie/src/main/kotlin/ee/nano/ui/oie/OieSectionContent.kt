@@ -71,6 +71,7 @@ import ee.nano.ui.common.LoadingState
 import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.targetUid
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -152,11 +153,7 @@ fun OieSectionContent(
     val headerExpanded by syncViewModel.oieHeaderExpanded.collectAsState()
 
     LaunchedEffect(selectedContext.activePerson) {
-        val uid = when (val target = selectedContext.activePerson) {
-            is ee.nano.domain.model.PersonTarget.LinkedChild -> target.uid
-            is ee.nano.domain.model.PersonTarget.ManagedDependent -> target.id
-            ee.nano.domain.model.PersonTarget.Self -> null
-        }
+        val uid = selectedContext.activePerson.targetUid()
         viewModel.setActiveTargetUid(uid)
     }
 
