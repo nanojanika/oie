@@ -171,15 +171,19 @@ internal class CalendarMedicationState(
 
     fun deleteMedicationRecord(record: MedicationRecord) {
         scope.launch {
-            val entries = try { medications.getActiveMedicationEntries() } catch (_: Exception) { emptyList() }
-            entries.filter { it.medicationId == record.id }.forEach { entry ->
-                reminderScheduler.cancelReminder(entry)
-            }
+            cancelRemindersReferencing(record)
             medications.deleteMedication(record)
             sync.onRecordDeleted(record.id)
             session.reload()
             refreshActiveMedicationEntries()
             refreshAllMedicationEntries()
+        }
+    }
+
+    private suspend fun cancelRemindersReferencing(record: MedicationRecord) {
+        val entries = try { medications.getActiveMedicationEntries() } catch (_: Exception) { emptyList() }
+        entries.filter { it.medicationId == record.id }.forEach { entry ->
+            reminderScheduler.cancelReminder(entry)
         }
     }
 
