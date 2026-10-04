@@ -11,7 +11,7 @@ class SettingsSectionContentSourceTest {
 
     @Test
     fun `settings source does not expose google or guest account ui keys`() {
-        val source = settingsSourceFile().readText()
+        val source = settingsSource()
         val forbiddenVisibleKeys = listOf(
             "settings.google_account",
             "settings.signed_in_google",
@@ -145,7 +145,7 @@ class SettingsSectionContentSourceTest {
 
     @Test
     fun `non google sharing settings controls remain reachable`() {
-        val source = settingsSourceFile().readText()
+        val source = settingsSource()
         val requiredKeys = listOf(
             "settings.share_with_parent",
             "settings.generate_code",
@@ -188,12 +188,12 @@ class SettingsSectionContentSourceTest {
 
     @Test
     fun `managed dependents can be edited from settings`() {
-        val settingsSource = settingsSourceFile().readText()
+        val settingsSource = settingsSource()
         val syncVmSource = sourceFile("src/main/kotlin/ee/nano/sync/SyncViewModel.kt").readText()
         val syncServiceSource = sourceFile("src/main/kotlin/ee/nano/sync/SyncService.kt").readText()
 
         assertTrue(settingsSource.contains("settings.edit_managed_title"))
-        assertTrue(settingsSource.contains("onEdit    = { editingDependent = dep }"))
+        assertTrue(settingsSource.contains("onEdit    = { state.editingDependent = dep }"))
         assertTrue(settingsSource.contains("syncViewModel.updateDependent("))
         assertTrue(syncVmSource.contains("fun updateDependent(id: String, nickname: String, avatar: String)"))
         assertTrue(syncServiceSource.contains("fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String)"))
@@ -212,7 +212,7 @@ class SettingsSectionContentSourceTest {
 
     @Test
     fun `settings renders firebase warning only when isFirebase is false`() {
-        val source = settingsSourceFile().readText()
+        val source = settingsSource()
 
         assertTrue(
             "Settings must render the Firebase warning based on isFirebase availability flag",
@@ -243,9 +243,9 @@ class SettingsSectionContentSourceTest {
         }
     }
 
-    private fun settingsSourceFile(): File {
-        return sourceFile("src/main/kotlin/ee/nano/ui/settings/SettingsSectionContent.kt")
-    }
+    private fun settingsSource(): String =
+        listOf("SettingsSectionContent", "SettingsAccountSection", "SettingsPairingSection", "SettingsDependentsSection", "SettingsSourcesSection")
+            .joinToString("\n") { sourceFile("src/main/kotlin/ee/nano/ui/settings/$it.kt").readText() }
 
     private fun sourceFile(relativePath: String): File = repoFile("oie/$relativePath")
 }

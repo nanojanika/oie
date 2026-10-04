@@ -1,0 +1,246 @@
+package ee.nano.ui.settings
+
+import ee.nano.domain.model.AVATAR_OPTIONS
+import ee.nano.domain.model.DependentPerson
+import ee.nano.ui.diary.SectionLabel
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+@Stable
+private class DependentDialogState {
+    var showAddDependentDialog by mutableStateOf(false)
+    var depNicknameInput by mutableStateOf("")
+    var depAvatarInput by mutableStateOf(AVATAR_OPTIONS.first())
+    var editingDependent by mutableStateOf<DependentPerson?>(null)
+}
+
+@Composable
+internal fun SettingsDependentsSection(
+    dependents: List<DependentPerson>,
+    deletingDependentIds: Set<String>,
+    isFirebase: Boolean,
+    lang: AppLanguage,
+    onCreateDependent: (String, String) -> Unit,
+    onUpdateDependent: (String, String, String) -> Unit,
+    onDeleteDependent: (String) -> Unit
+) {
+    val state = remember { DependentDialogState() }
+    var dependentToDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val dependentToDelete = dependentToDeleteId?.let { id -> dependents.find { it.id == id } }
+    dependentToDelete?.let { dep ->
+        DeleteDependentDialog(dep, deletingDependentIds, lang, isPending = { dependentToDeleteId == dep.id }, onClose = { dependentToDeleteId = null }, onDeleteDependent)
+    }
+    if (state.showAddDependentDialog) AddDependentDialog(state, lang, onCreateDependent)
+    state.editingDependent?.let { dependent -> EditDependentDialog(state, dependent, lang, onUpdateDependent) }
+
+    DependentsList(state, dependents, deletingDependentIds, isFirebase, lang, onDelete = { dependentToDeleteId = it })
+}
+
+@Composable
+private fun DeleteDependentDialog(
+    dep: DependentPerson,
+    deletingDependentIds: Set<String>,
+    lang: AppLanguage,
+    isPending: () -> Boolean,
+    onClose: () -> Unit,
+    onDeleteDependent: (String) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { onClose() },
+        title = { Text(AppStrings.get("settings.delete_managed_title", lang)) },
+        text = {
+            Text(
+                AppStrings.get("settings.delete_managed_body", lang)
+                    .replace("{name}", "${dep.avatar} ${dep.nickname}")
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (isPending() && dep.id !in deletingDependentIds) {
+                        onClose()
+                        onDeleteDependent(dep.id)
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+            ) { Text(AppStrings.get("action.delete", lang)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { onClose() }) {
+                Text(AppStrings.get("action.cancel", lang))
+            }
+        }
+    )
+}
+
+@Composable
+private fun AddDependentDialog(state: DependentDialogState, lang: AppLanguage, onCreateDependent: (String, String) -> Unit) {
+    AlertDialog(
+        onDismissRequest = {
+            state.showAddDependentDialog = false
+            state.depNicknameInput = ""
+            state.depAvatarInput   = AVATAR_OPTIONS.first()
+        },
+        title = { Text(AppStrings.get("settings.add_managed_title", lang)) },
+        text  = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value         = state.depNicknameInput,
+                    onValueChange = { state.depNicknameInput = it.take(30) },
+                    label         = { Text(AppStrings.get("settings.name_label", lang)) },
+                    placeholder   = { Text(AppStrings.get("settings.name_placeholder", lang)) },
+                    singleLine    = true,
+                    modifier      = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text  = AppStrings.get("settings.choose_avatar", lang),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                )
+                DependentAvatarPicker(selected = state.depAvatarInput, onSelect = { state.depAvatarInput = it })
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick  = {
+                    onCreateDependent(state.depNicknameInput.trim(), state.depAvatarInput)
+                    state.showAddDependentDialog = false
+                    state.depNicknameInput = ""
+                    state.depAvatarInput   = AVATAR_OPTIONS.first()
+                },
+                enabled  = state.depNicknameInput.isNotBlank()
+            ) { Text(AppStrings.get("action.add", lang)) }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                state.showAddDependentDialog = false
+                state.depNicknameInput = ""
+                state.depAvatarInput   = AVATAR_OPTIONS.first()
+            }) { Text(AppStrings.get("action.cancel", lang)) }
+        }
+    )
+}
+
+@Composable
+private fun EditDependentDialog(
+    state: DependentDialogState,
+    dependent: DependentPerson,
+    lang: AppLanguage,
+    onUpdateDependent: (String, String, String) -> Unit
+) {
+    var editNicknameInput by remember(dependent.id) { mutableStateOf(dependent.nickname) }
+    var editAvatarInput   by remember(dependent.id) { mutableStateOf(dependent.avatar) }
+    AlertDialog(
+        onDismissRequest = { state.editingDependent = null },
+        title = { Text(AppStrings.get("settings.edit_managed_title", lang)) },
+        text  = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value         = editNicknameInput,
+                    onValueChange = { editNicknameInput = it.take(30) },
+                    label         = { Text(AppStrings.get("settings.name_label", lang)) },
+                    placeholder   = { Text(AppStrings.get("settings.name_placeholder", lang)) },
+                    singleLine    = true,
+                    modifier      = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text  = AppStrings.get("settings.choose_avatar", lang),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                )
+                DependentAvatarPicker(selected = editAvatarInput, onSelect = { editAvatarInput = it })
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onUpdateDependent(dependent.id, editNicknameInput.trim(), editAvatarInput)
+                    state.editingDependent = null
+                },
+                enabled = editNicknameInput.isNotBlank()
+            ) { Text(AppStrings.get("action.save", lang)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { state.editingDependent = null }) {
+                Text(AppStrings.get("action.cancel", lang))
+            }
+        }
+    )
+}
+
+@Composable
+private fun DependentsList(
+    state: DependentDialogState,
+    dependents: List<DependentPerson>,
+    deletingDependentIds: Set<String>,
+    isFirebase: Boolean,
+    lang: AppLanguage,
+    onDelete: (String) -> Unit
+) {
+    HorizontalDivider()
+    SectionLabel(AppStrings.get("settings.managed_persons", lang))
+
+    Text(
+        text  = AppStrings.get("settings.managed_persons_desc", lang),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f),
+        modifier = Modifier.padding(bottom = 4.dp)
+    )
+
+    OutlinedButton(
+        onClick  = { state.showAddDependentDialog = true },
+        modifier = Modifier.fillMaxWidth(),
+        enabled  = isFirebase
+    ) {
+        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(AppStrings.get("settings.add_person", lang))
+    }
+
+    if (dependents.isEmpty()) {
+        Text(
+            text  = AppStrings.get("settings.no_managed", lang),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f),
+            modifier = Modifier.padding(vertical = 4.dp)
+        )
+    } else {
+        dependents.forEach { dep ->
+            DependentPersonRow(
+                person    = dep,
+                onEdit    = { state.editingDependent = dep },
+                onDelete  = { onDelete(dep.id) },
+                deleteEnabled = dep.id !in deletingDependentIds
+            )
+        }
+    }
+}
