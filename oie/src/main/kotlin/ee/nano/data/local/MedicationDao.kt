@@ -28,14 +28,17 @@ interface MedicationDao {
     }
 
     @Transaction
-    suspend fun adoptMedicationRecord(record: MedicationRecord, targetUid: String?): Long {
+    suspend fun adoptMedicationRecord(record: MedicationRecord, targetUid: String?): Long =
+        resolveMedicationRecordId(record, targetUid)
+            ?: insertMedicationWithFreshId(record.copy(targetUid = if (record.isCustom) targetUid else null)).id
+
+    @Transaction
+    suspend fun resolveMedicationRecordId(record: MedicationRecord, targetUid: String?): Long? {
         val recordTarget = if (record.isCustom) targetUid else null
         getMedicationRecord(record.id)
             ?.takeIf { !it.isCustom || it.targetUid == recordTarget }
             ?.let { return it.id }
-        getMedicationByName(record.name, recordTarget)?.let { return it.id }
-        val tagged = record.copy(targetUid = recordTarget)
-        return insertMedicationWithFreshId(tagged).id
+        return record.name.takeIf { it.isNotBlank() }?.let { getMedicationByName(it, recordTarget)?.id }
     }
 
     @Update

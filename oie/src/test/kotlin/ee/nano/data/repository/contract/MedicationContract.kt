@@ -134,6 +134,21 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
     }
 
     @Test
+    fun `resolving a record follows the adoption rule but never inserts, and a blank name matches nothing`() = runBlocking {
+        val builtIn = repository.insertMedication(record("Zyrtec"))
+        val childs = repository.insertMedication(record("Lapse", isCustom = true, targetUid = "child"))
+
+        assertEquals(builtIn, repository.resolveMedicationRecordId(record("Zyrtec", id = builtIn), "child"))
+        assertEquals(builtIn, repository.resolveMedicationRecordId(record("Zyrtec", id = 555), null))
+        assertEquals(childs, repository.resolveMedicationRecordId(record("Lapse", isCustom = true, id = 999), "child"))
+        assertNull(repository.resolveMedicationRecordId(record("Lapse", isCustom = true, id = childs), null))
+        assertNull(repository.resolveMedicationRecordId(record("Aerius", id = 42), "child"))
+        assertNull(repository.resolveMedicationRecordId(record("", id = 43), null))
+        assertNull(repository.getMedicationRecord(42))
+        assertEquals(2, repository.getAllMedicationsUnfilteredOnce().size)
+    }
+
+    @Test
     fun `a stored course id is skipped, and a course is read back by id, remote id and match`() = runBlocking {
         val med = repository.insertMedication(record("Zyrtec"))
         val own = repository.insertMedicationEntry(course(med, DAY, remoteId = 900))

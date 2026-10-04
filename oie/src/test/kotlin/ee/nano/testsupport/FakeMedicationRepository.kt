@@ -50,13 +50,16 @@ internal class FakeMedicationRepository(
         error("no free medication record id after $FRESH_ID_ATTEMPTS attempts")
     }
 
-    override suspend fun adoptMedicationRecord(record: MedicationRecord, targetUid: String?): Long {
+    override suspend fun adoptMedicationRecord(record: MedicationRecord, targetUid: String?): Long =
+        resolveMedicationRecordId(record, targetUid)
+            ?: insertMedicationWithFreshId(record.copy(targetUid = if (record.isCustom) targetUid else null)).id
+
+    override suspend fun resolveMedicationRecordId(record: MedicationRecord, targetUid: String?): Long? {
         val recordTarget = if (record.isCustom) targetUid else null
         recordRows.value[record.id]
             ?.takeIf { !it.isCustom || it.targetUid == recordTarget }
             ?.let { return it.id }
-        getMedicationByName(record.name, recordTarget)?.let { return it.id }
-        return insertMedicationWithFreshId(record.copy(targetUid = recordTarget)).id
+        return record.name.takeIf { it.isNotBlank() }?.let { getMedicationByName(it, recordTarget)?.id }
     }
 
     override suspend fun updateMedication(medication: MedicationRecord) {
