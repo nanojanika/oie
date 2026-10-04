@@ -2,6 +2,7 @@ package ee.nano.app
 
 import android.content.Intent
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -18,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import ee.nano.R
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.notification.MedicationReminderReceiver
 import ee.nano.ui.navigation.AppShell
@@ -53,6 +55,9 @@ class MainActivity : ComponentActivity() {
     private fun applySystemBars(darkTheme: Boolean) {
         val background = if (darkTheme) DarkColors.background else LightColors.background
         window.setBackgroundDrawable(ColorDrawable(background.toArgb()))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            splashScreen.setSplashScreenTheme(startingWindowTheme(darkTheme))
+        }
         val transparent = android.graphics.Color.TRANSPARENT
         if (darkTheme) {
             enableEdgeToEdge(
@@ -69,6 +74,9 @@ class MainActivity : ComponentActivity() {
         navigationIntent = intent
     }
 }
+
+internal fun startingWindowTheme(darkTheme: Boolean): Int =
+    if (darkTheme) R.style.Theme_Oie_Starting_Dark else R.style.Theme_Oie_Starting_Light
 
 @Composable
 fun AppRoot(intent: Intent? = null) {
