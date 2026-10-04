@@ -454,10 +454,13 @@ internal fun buildCalendarSectionActions(
             if (!state.isInactive) {
                 viewModel.selectDay(
                     dateStr = dateStr,
-                    remoteDiaryDetails = state.activeRemoteDiaryDetails,
-                    remoteQuickMarks = state.activeRemoteQuickMarks,
-                    remoteMedicationEntries = state.activeRemoteMedicationEntries,
-                    remoteMedicationRecords = state.activeRemoteMedicationRecords
+                    synced = SyncedDayRows(
+                        ownerUid = state.activeTargetUid,
+                        diaryDetails = state.activeRemoteDiaryDetails,
+                        quickMarks = state.activeRemoteQuickMarks,
+                        medicationEntries = state.activeRemoteMedicationEntries,
+                        medicationRecords = state.activeRemoteMedicationRecords
+                    )
                 )
             }
         },

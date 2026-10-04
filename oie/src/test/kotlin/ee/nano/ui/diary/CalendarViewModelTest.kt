@@ -12,6 +12,7 @@ import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DayRecordConstraints
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
@@ -336,6 +337,84 @@ class CalendarViewModelTest {
 
         assertNull(viewModel.selectedDay.value)
     }
+
+    @Test
+    fun `a day sheet drops synced rows tagged with another person`() {
+        stubKidDay()
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+        viewModel.setActiveTargetUid("kid", "Mari")
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.selectDay(TEST_DATE, syncedRowsOf("previous-kid"))
+        testDispatcher.scheduler.runCurrent()
+
+        val day = viewModel.selectedDay.value!!
+        assertNull(day.existingEntry)
+        assertTrue(day.initialSelectedSymptoms.isEmpty())
+        assertTrue(day.quickMarks.isEmpty())
+        assertTrue(day.activeMedications.isEmpty())
+    }
+
+    @Test
+    fun `a child's day sheet drops the own synced rows and keeps the child's local rows`() {
+        stubKidDay()
+        val localMark = QuickMark(id = 950, date = TEST_DATE, icon = "💊", targetUid = "kid")
+        coEvery { dayMarks.getQuickMarksForDate(TEST_DATE, "kid") } returns listOf(localMark)
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+        viewModel.setActiveTargetUid("kid", "Mari")
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.selectDay(TEST_DATE, syncedRowsOf(null))
+        testDispatcher.scheduler.runCurrent()
+
+        val day = viewModel.selectedDay.value!!
+        assertNull(day.existingEntry)
+        assertEquals(listOf(950L), day.quickMarks.map { it.id })
+        assertTrue(day.activeMedications.isEmpty())
+    }
+
+    @Test
+    fun `a day sheet merges synced rows tagged with the person it shows`() {
+        stubKidDay()
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+        viewModel.setActiveTargetUid("kid", "Mari")
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.selectDay(TEST_DATE, syncedRowsOf("kid"))
+        testDispatcher.scheduler.runCurrent()
+
+        val day = viewModel.selectedDay.value!!
+        assertEquals(901L, day.existingEntry?.id)
+        assertEquals(listOf(902L), day.quickMarks.map { it.id })
+        assertEquals(listOf(903L), day.activeMedications.map { it.entryId })
+    }
+
+    private fun stubKidDay() {
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, "kid") } returns emptyList()
+        coEvery { dayMarks.getQuickMarksForDate(TEST_DATE, "kid") } returns emptyList()
+        coEvery { medications.getMedicationEntriesForDate(TEST_DATE, "kid") } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
+    }
+
+    private fun syncedRowsOf(ownerUid: String?) = SyncedDayRows(
+        ownerUid = ownerUid,
+        diaryDetails = listOf(
+            DiaryEntryWithDetails(
+                entry = DiaryEntry(id = 901, date = TEST_DATE),
+                symptoms = listOf(DiarySymptom(901, 1, 3)),
+                allergens = emptyList(),
+                symptomRecords = emptyList()
+            )
+        ),
+        quickMarks = listOf(QuickMark(id = 902, date = TEST_DATE, icon = "🤧")),
+        medicationEntries = listOf(MedicationEntry(id = 903, medicationId = 904, startDate = TEST_DATE)),
+        medicationRecords = listOf(MedicationRecord(id = 904, name = "Zyrtec"))
+    )
 
     @Test(timeout = 30_000)
     fun `a person switch while a day sheet loads drops that load`() {
