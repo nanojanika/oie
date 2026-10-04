@@ -37,7 +37,7 @@ class GetEffectivenessTimelineUseCase(
                 return Result.Error("Invalid date range")
             }
 
-            if (DateUtils.daysBetween(start, end) > 366) {
+            if (DateUtils.daysBetween(start, end) > MAX_RANGE_DAYS) {
                 return Result.Error("Date range too large (max 1 year)")
             }
 
@@ -311,5 +311,7 @@ class GetEffectivenessTimelineUseCase(
 
     companion object {
         private const val MIN_EXPOSURE_DAYS = 1
+
+        private const val MAX_RANGE_DAYS = 366
     }
 }
