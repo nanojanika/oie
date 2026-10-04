@@ -3,7 +3,6 @@
   <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>LargeClass:SyncService.kt$SyncService : SyncAuthStateOwnRemoteDataLinkedChildrenDataDependentsDataLinkedParentsDataListenerSettlementRelationsStateRelationCommandsDiaryRemoteWritesMedicationRemoteWritesAccountCommands</ID>
-    <ID>LargeClass:SyncViewModel.kt$SyncViewModel : ViewModel</ID>
     <ID>LongMethod:AdaptiveLayout.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun AdaptiveTopBar( title: String, isLandscape: Boolean, onLanguageChanged: ((AppLanguage) -&gt; Unit)? = null, centerContent: @Composable () -&gt; Unit = {}, actions: @Composable () -&gt; Unit = {}, scrollBehavior: TopAppBarScrollBehavior? = null )</ID>
     <ID>LongMethod:AddCustomMedicationDialog.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun AddCustomMedicationDialog( onSave: (MedicationRecord) -&gt; Unit, onDismiss: () -&gt; Unit )</ID>
     <ID>LongMethod:AnalysisChartControls.kt$@Composable fun ActionBar( modifier: Modifier = Modifier, onExport: (() -&gt; Unit)? = null, zoomLevel: Float = 1.0f, onZoomIn: () -&gt; Unit = {}, onZoomOut: () -&gt; Unit = {}, onZoomReset: () -&gt; Unit = {}, showZoomControls: Boolean = true, isLandscape: Boolean = false )</ID>
