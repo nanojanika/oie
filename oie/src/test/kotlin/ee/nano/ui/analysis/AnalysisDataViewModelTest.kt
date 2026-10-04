@@ -355,7 +355,7 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `a throwing DAO range query empties only that record type without flagging loadFailed`() = runTest {
+    fun `a throwing repository range query empties only that record type without flagging loadFailed`() = runTest {
         seedOwnRecords()
         coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), any()) } throws IllegalStateException("db")
         val state = loaded().uiState.value
@@ -370,7 +370,7 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `a linked child shows only the child's injected records and reads no own data from the DAO`() = runTest {
+    fun `a linked child shows only the child's injected records and reads no own data from the repositories`() = runTest {
         seedOwnRecords()
         val vm = loaded()
         vm.setShowOwnData(false)
@@ -400,7 +400,7 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `an active target uid routes all six fetch DAO reads to that uid, even with own data off`() = runTest {
+    fun `an active target uid routes all six fetch repository reads to that uid, even with own data off`() = runTest {
         seedOwnRecords()
         records.medicationRecords += MedicationRecord(id = 5, name = "Sõltlaseravim", targetUid = DEP, createdAt = 0)
         records.medicationEntries += MedicationEntry(id = 5, medicationId = 5, startDate = D3, targetUid = DEP, createdAt = 0)
@@ -768,7 +768,7 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `a failing DAO read during export emits a failure event and logs it`() = runTest { recordingAppLog { lines ->
+    fun `a failing repository read during export emits a failure event and logs it`() = runTest { recordingAppLog { lines ->
         val vm = loaded()
         coEvery { medications.getMedicationTakenLogsInRange(any(), any(), any()) } throws IllegalStateException("db closed")
 
