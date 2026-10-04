@@ -120,8 +120,8 @@ fun MedicationTakenLogManagementOverlay(
     val todayStr = LocalDate.now().toString()
     val overlayDays = remember(overlayYear, overlayMonth) {
         val firstOfMonth = LocalDate.of(overlayYear, overlayMonth, 1)
-        val firstDow = firstOfMonth.dayOfWeek.value
-        val startOffset = (firstDow - 1) % 7
+        val isoDayOfWeek = firstOfMonth.dayOfWeek.value
+        val startOffset = (isoDayOfWeek - 1) % 7
         val daysInMonth = firstOfMonth.lengthOfMonth()
         val cells = mutableListOf<CalendarDay>()
         repeat(startOffset) { cells += CalendarDay(isPadding = true) }
