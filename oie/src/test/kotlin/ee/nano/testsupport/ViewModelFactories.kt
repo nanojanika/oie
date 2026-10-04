@@ -28,6 +28,7 @@ import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
+import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.SyncService
 import ee.nano.sync.SyncViewModel
@@ -81,7 +82,7 @@ internal fun calendarViewModel(
     medications = medications,
     oieRepo = oieRepo,
     reminderScheduler = reminderScheduler,
-    pendingCleanups = pendingCleanups,
+    saveDiaryEntry = SaveDiaryEntryUseCase(diaryEntries, symptomCatalog, pendingCleanups),
     todayProvider = todayProvider,
     dayCheckIntervalMillis = dayCheckIntervalMillis,
     profileStore = profileStore,

@@ -3,6 +3,7 @@ package ee.nano.di
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
+import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.analysis.CorrelationViewModel
@@ -19,6 +20,8 @@ val viewModelModule = module {
     viewModel { OieForecastViewModel(get(), get()) }
     
     viewModel { CalendarViewModel(get(), get(), get(), get(), get(), get(), get(), profileStore = get()) }
+
+    factory { SaveDiaryEntryUseCase(get(), get(), get()) }
     
     viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     
