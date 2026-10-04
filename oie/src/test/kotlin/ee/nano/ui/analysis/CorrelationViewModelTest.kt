@@ -10,7 +10,6 @@ import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieForecastSpecies
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
-import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
@@ -51,6 +50,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import ee.nano.testsupport.FakeMedicationRepository
 import ee.nano.testsupport.correlationViewModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -58,7 +58,7 @@ class CorrelationViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val diaryEntries = mockk<IDiaryEntryRepository>()
-    private val medications = mockk<IMedicationRepository>()
+    private val medications = FakeMedicationRepository()
     private val symptomCatalog = mockk<ISymptomCatalogRepository>()
     private val dayMarks = mockk<IDayMarkRepository>()
     private val getMergedOieData = mockk<GetMergedOieDataUseCase>()
@@ -76,8 +76,6 @@ class CorrelationViewModelTest {
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns emptyList()
         coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), null) } returns emptyList()
         coEvery { diaryEntries.getAllergensInRange(any(), any(), null) } returns emptyList()
-        coEvery { medications.getMedicationEntriesInRange(any(), any(), null) } returns emptyList()
-        coEvery { medications.getAllMedicationsOnce(null) } returns emptyList()
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns emptyList()
         coEvery { dayMarks.getQuickMarksInRange(any(), any(), null) } returns emptyList()
         coEvery { diaryEntries.hasAnyDiaryData(null) } returns false
@@ -493,8 +491,6 @@ class CorrelationViewModelTest {
         )
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), dependentUid) } returns emptyList()
         coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), dependentUid) } returns emptyList()
-        coEvery { medications.getMedicationEntriesInRange(any(), any(), dependentUid) } returns emptyList()
-        coEvery { medications.getAllMedicationsOnce(dependentUid) } returns emptyList()
     }
 
     private fun allergenNames(viewModel: CorrelationViewModel): List<String> {
@@ -574,8 +570,6 @@ class CorrelationViewModelTest {
         coEvery { diaryEntries.getAllergensInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), linkedChildUid) } returns emptyList()
-        coEvery { medications.getMedicationEntriesInRange(any(), any(), linkedChildUid) } returns emptyList()
-        coEvery { medications.getAllMedicationsOnce(linkedChildUid) } returns emptyList()
 
         val viewModel = correlationViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(allergenDay, allergenDay)
@@ -604,8 +598,6 @@ class CorrelationViewModelTest {
         coEvery { diaryEntries.getAllergensInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), linkedChildUid) } returns emptyList()
-        coEvery { medications.getMedicationEntriesInRange(any(), any(), linkedChildUid) } returns emptyList()
-        coEvery { medications.getAllMedicationsOnce(linkedChildUid) } returns emptyList()
         coEvery { dayMarks.getQuickMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { diaryEntries.hasAnyDiaryData(linkedChildUid) } returns false
         val stations = mutableListOf<Collection<OieStation>>()
@@ -642,8 +634,6 @@ class CorrelationViewModelTest {
         coEvery { diaryEntries.getAllergensInRange(any(), any(), linkedChildUid) } returns allergens
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), linkedChildUid) } returns emptyList()
-        coEvery { medications.getMedicationEntriesInRange(any(), any(), linkedChildUid) } returns emptyList()
-        coEvery { medications.getAllMedicationsOnce(linkedChildUid) } returns emptyList()
         coEvery { diaryEntries.hasAnyDiaryData(linkedChildUid) } returns false
     }
 
@@ -736,7 +726,7 @@ class CorrelationViewModelTest {
         assertTrue(viewModel.symptomMarkedDates.value.isEmpty())
         assertEquals(CorrelationUiState.Empty(false), viewModel.uiState.value)
 
-        clearMocks(diaryEntries, medications, dayMarks, answers = false)
+        clearMocks(diaryEntries, dayMarks, answers = false)
         viewModel.clearOwnRemoteData()
         advanceUntilIdle()
         coVerify(exactly = 0) { dayMarks.getSymptomMarksInRange(any(), any(), any()) }

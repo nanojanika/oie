@@ -1,11 +1,8 @@
 package ee.nano.sync
 
 import ee.nano.data.local.UserProfileStore
-import ee.nano.domain.model.DiaryEntryWithDetails
-import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.LinkedChild
-import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -16,7 +13,6 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
-import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
@@ -56,63 +52,27 @@ import ee.nano.testsupport.syncViewModel
 class SyncViewModelTest {
 
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
-    private val medications = mockk<IMedicationRepository>()
     private val diaryEntries = mockk<IDiaryEntryRepository>()
     private val symptomCatalog = mockk<ISymptomCatalogRepository>()
     private val dayMarks = mockk<IDayMarkRepository>()
     private val pendingCleanups = mockk<IPendingCleanupRepository>()
     private val contextRepository = mockk<ISelectedContextRepository>(relaxed = true)
-    private val syncService = mockk<SyncService>(relaxed = true)
     private val dispatcher = StandardTestDispatcher()
-    private val childMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
-    private val dependentMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
-    private val currentUid = MutableStateFlow<String?>("parent")
     private val storedProfile = MutableStateFlow(UserProfile())
-    private val linkedChildren = MutableStateFlow<List<LinkedChild>>(emptyList())
+    private val sync = FakeSyncRoles().apply {
+        isAvailable.value = true
+        currentUid.value = "parent"
+        linkedChildrenLoaded.value = true
+    }
 
     @Before
     fun setup() {
         Dispatchers.setMain(dispatcher)
-        currentUid.value = "parent"
-        childMarks.value = emptyMap()
-        dependentMarks.value = emptyMap()
-        storedProfile.value = UserProfile()
         every { profileStore.get() } answers { storedProfile.value }
         every { profileStore.profileFlow } returns storedProfile
         every { symptomCatalog.getAllSymptoms() } returns flowOf(emptyList())
         coEvery { pendingCleanups.getPendingRemoteCleanups() } returns emptyList()
         every { contextRepository.selectedContext } returns MutableStateFlow(SelectedAppContext())
-        every { syncService.currentUid } returns currentUid
-        every { syncService.childrenSymptomMarks } returns childMarks
-        every { syncService.dependentSymptomMarks } returns dependentMarks
-        every { syncService.isAvailable } returns MutableStateFlow(true)
-        linkedChildren.value = emptyList()
-        every { syncService.linkedChildren } returns linkedChildren
-        every { syncService.linkedChildrenLoaded } returns MutableStateFlow(true)
-        every { syncService.childrenQuickMarks } returns MutableStateFlow(emptyMap())
-        every { syncService.childrenDiaryEntries } returns MutableStateFlow(emptyMap())
-        every { syncService.childrenDiaryDetails } returns MutableStateFlow<Map<String, List<DiaryEntryWithDetails>>>(emptyMap())
-        every { syncService.dependents } returns MutableStateFlow(emptyList())
-        every { syncService.lastError } returns MutableStateFlow(null)
-        every { syncService.hasLinkedParents } returns MutableStateFlow(false)
-        every { syncService.linkedParentsList } returns MutableStateFlow(emptyList())
-        every { syncService.remoteOwnSymptomMarks } returns MutableStateFlow(emptyList())
-        every { syncService.remoteOwnMedicationEntries } returns MutableStateFlow(emptyList())
-        every { syncService.remoteOwnMedicationRecords } returns MutableStateFlow(emptyList())
-        every { syncService.remoteOwnMedicationTakenLogs } returns MutableStateFlow(emptyList())
-        every { syncService.remoteOwnQuickMarks } returns MutableStateFlow(emptyList())
-        every { syncService.remoteOwnDiaryEntries } returns MutableStateFlow(emptyList())
-        every { syncService.remoteOwnDiaryDetails } returns MutableStateFlow(emptyList())
-        every { syncService.childrenMedicationEntries } returns MutableStateFlow(emptyMap())
-        every { syncService.childrenMedicationRecords } returns MutableStateFlow(emptyMap())
-        every { syncService.childrenMedicationTakenLogs } returns MutableStateFlow(emptyMap())
-        every { syncService.roleChangeRequests } returns MutableStateFlow(emptyList())
-        every { syncService.accountDeletionRequests } returns MutableStateFlow(emptyList())
-        every { syncService.systemMessages } returns MutableStateFlow(emptyList())
-        every { syncService.roleChangePending } returns MutableStateFlow(false)
-        every { syncService.dependentMedicationEntries } returns MutableStateFlow(emptyMap())
-        every { syncService.dependentMedicationRecords } returns MutableStateFlow(emptyMap())
-        every { syncService.dependentMedicationTakenLogs } returns MutableStateFlow(emptyMap())
     }
 
     @After
@@ -122,73 +82,66 @@ class SyncViewModelTest {
 
     @Test
     fun `linked child toggle deletes existing mark through child route`() {
-        childMarks.value = mapOf("child" to listOf(SymptomMark(id = 7L, date = TEST_DATE)))
+        sync.childrenSymptomMarks.value = mapOf("child" to listOf(SymptomMark(id = 7L, date = TEST_DATE)))
 
         createViewModel().toggleChildSymptomMark("child", TEST_DATE)
 
-        verify { syncService.deleteSymptomMarkRemote("child", 7L) }
-        verify(exactly = 0) { syncService.uploadSymptomMark(any(), any()) }
-        verify(exactly = 0) { syncService.deleteDependentSymptomMark(any(), any(), any()) }
-        verify(exactly = 0) { syncService.uploadDependentSymptomMark(any(), any(), any()) }
+        assertCalled("deleteSymptomMarkRemote", "child", 7L)
+        assertNoCall("uploadSymptomMark")
+        assertNoCall("deleteDependentSymptomMark")
+        assertNoCall("uploadDependentSymptomMark")
     }
 
     @Test
     fun `linked child toggle creates dated mark through child route`() {
         createViewModel().toggleChildSymptomMark("child", TEST_DATE)
 
-        verify {
-            syncService.uploadSymptomMark(
-                "child",
-                match { it.id > 0L && it.date == TEST_DATE && it.createdAt > 0L }
-            )
-        }
-        verify(exactly = 0) { syncService.deleteSymptomMarkRemote(any(), any()) }
-        verify(exactly = 0) { syncService.deleteDependentSymptomMark(any(), any(), any()) }
-        verify(exactly = 0) { syncService.uploadDependentSymptomMark(any(), any(), any()) }
+        val (uid, mark) = calls("uploadSymptomMark").single()
+        assertEquals("child", uid)
+        assertTrue((mark as SymptomMark).let { it.id > 0L && it.date == TEST_DATE && it.createdAt > 0L })
+        assertNoCall("deleteSymptomMarkRemote")
+        assertNoCall("deleteDependentSymptomMark")
+        assertNoCall("uploadDependentSymptomMark")
     }
 
     @Test
     fun `dependent toggle deletes existing mark through dependent route`() {
-        dependentMarks.value = mapOf("dependent" to listOf(SymptomMark(id = 9L, date = TEST_DATE)))
+        sync.dependentSymptomMarks.value = mapOf("dependent" to listOf(SymptomMark(id = 9L, date = TEST_DATE)))
 
         createViewModel().toggleDependentSymptomMark("dependent", TEST_DATE)
 
-        verify { syncService.deleteDependentSymptomMark("parent", "dependent", 9L) }
-        verify(exactly = 0) { syncService.uploadDependentSymptomMark(any(), any(), any()) }
-        verify(exactly = 0) { syncService.deleteSymptomMarkRemote(any(), any()) }
-        verify(exactly = 0) { syncService.uploadSymptomMark(any(), any()) }
+        assertCalled("deleteDependentSymptomMark", "parent", "dependent", 9L)
+        assertNoCall("uploadDependentSymptomMark")
+        assertNoCall("deleteSymptomMarkRemote")
+        assertNoCall("uploadSymptomMark")
     }
 
     @Test
     fun `dependent toggle creates dated mark through dependent route`() {
         createViewModel().toggleDependentSymptomMark("dependent", TEST_DATE)
 
-        verify {
-            syncService.uploadDependentSymptomMark(
-                "parent",
-                "dependent",
-                match { it.id > 0L && it.date == TEST_DATE && it.createdAt > 0L }
-            )
-        }
-        verify(exactly = 0) { syncService.deleteDependentSymptomMark(any(), any(), any()) }
-        verify(exactly = 0) { syncService.deleteSymptomMarkRemote(any(), any()) }
-        verify(exactly = 0) { syncService.uploadSymptomMark(any(), any()) }
+        val (parentUid, dependentId, mark) = calls("uploadDependentSymptomMark").single()
+        assertEquals(listOf("parent", "dependent"), listOf(parentUid, dependentId))
+        assertTrue((mark as SymptomMark).let { it.id > 0L && it.date == TEST_DATE && it.createdAt > 0L })
+        assertNoCall("deleteDependentSymptomMark")
+        assertNoCall("deleteSymptomMarkRemote")
+        assertNoCall("uploadSymptomMark")
     }
 
     @Test
     fun `inactive profile blocks linked-person toggles`() {
         storedProfile.value = UserProfile(isInactive = true)
-        childMarks.value = mapOf("child" to listOf(SymptomMark(id = 7L, date = TEST_DATE)))
-        dependentMarks.value = mapOf("dependent" to listOf(SymptomMark(id = 9L, date = TEST_DATE)))
+        sync.childrenSymptomMarks.value = mapOf("child" to listOf(SymptomMark(id = 7L, date = TEST_DATE)))
+        sync.dependentSymptomMarks.value = mapOf("dependent" to listOf(SymptomMark(id = 9L, date = TEST_DATE)))
         val viewModel = createViewModel()
 
         viewModel.toggleChildSymptomMark("child", TEST_DATE)
         viewModel.toggleDependentSymptomMark("dependent", TEST_DATE)
 
-        verify(exactly = 0) { syncService.uploadSymptomMark(any(), any()) }
-        verify(exactly = 0) { syncService.uploadDependentSymptomMark(any(), any(), any()) }
-        verify(exactly = 0) { syncService.deleteSymptomMarkRemote(any(), any()) }
-        verify(exactly = 0) { syncService.deleteDependentSymptomMark(any(), any(), any()) }
+        assertNoCall("uploadSymptomMark")
+        assertNoCall("uploadDependentSymptomMark")
+        assertNoCall("deleteSymptomMarkRemote")
+        assertNoCall("deleteDependentSymptomMark")
     }
 
     @Test
@@ -243,24 +196,24 @@ class SyncViewModelTest {
     @Test
     fun `a closed own account deletes and edits no remote own symptom mark`() {
         storedProfile.value = UserProfile(isInactive = true)
-        every { syncService.remoteOwnSymptomMarks } returns MutableStateFlow(listOf(SymptomMark(id = 7L, date = TEST_DATE)))
+        sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 7L, date = TEST_DATE))
         val viewModel = createViewModel()
 
         viewModel.deleteOwnRemoteSymptomMarkByDate(TEST_DATE)
         val edited = viewModel.onSymptomMarkToggled("own-uid", SymptomMark(id = 7L, date = TEST_DATE), null)
 
         assertFalse(edited)
-        verify(exactly = 0) { syncService.deleteSymptomMarkRemote(any(), any()) }
-        verify(exactly = 0) { syncService.uploadSymptomMark(any(), any()) }
+        assertNoCall("deleteSymptomMarkRemote")
+        assertNoCall("uploadSymptomMark")
     }
 
     @Test
     fun `every write for a closed linked child is dropped while other people still write`() {
-        linkedChildren.value = listOf(
+        sync.linkedChildren.value = listOf(
             LinkedChild(uid = "closed", nickname = "Jaan", avatar = "🦊", colorIndex = 0, isInactive = true),
             LinkedChild(uid = "open", nickname = "Mari", avatar = "🦊", colorIndex = 0)
         )
-        childMarks.value = mapOf("closed" to listOf(SymptomMark(id = 7L, date = TEST_DATE)))
+        sync.childrenSymptomMarks.value = mapOf("closed" to listOf(SymptomMark(id = 7L, date = TEST_DATE)))
         val viewModel = createViewModel()
         val mark = SymptomMark(id = 8L, date = TEST_DATE)
         val quickMark = QuickMark(id = 3L, date = TEST_DATE, icon = "🤧")
@@ -283,27 +236,26 @@ class SyncViewModelTest {
         viewModel.uploadMedicationTakenLog(log, "closed")
         viewModel.deleteMedicationTakenLogRemote(6L, "closed")
 
-        verify(exactly = 0) { syncService.uploadSymptomMark(any(), any()) }
-        verify(exactly = 0) { syncService.deleteSymptomMarkRemote(any(), any()) }
-        verify(exactly = 0) { syncService.uploadQuickMark(any(), any(), any()) }
-        verify(exactly = 0) { syncService.deleteQuickMarkRemote(any(), any()) }
-        verify(exactly = 0) { syncService.uploadDiaryEntryFull(any(), any(), any(), any(), any()) }
-        coVerify(exactly = 0) { syncService.deleteDiaryEntryRemoteAwait(any(), any()) }
-        verify(exactly = 0) { syncService.uploadMedicationEntry(any(), any(), any()) }
-        verify(exactly = 0) { syncService.deleteMedicationEntryRemote(any(), any()) }
-        verify(exactly = 0) { syncService.uploadMedicationRecord(any(), any()) }
-        verify(exactly = 0) { syncService.deleteMedicationRecordRemote(any(), any()) }
-        verify(exactly = 0) { syncService.uploadMedicationTakenLog(any(), any()) }
-        verify(exactly = 0) { syncService.deleteMedicationTakenLogRemote(any(), any()) }
+        assertNoCall("uploadSymptomMark")
+        assertNoCall("deleteSymptomMarkRemote")
+        assertNoCall("uploadQuickMark")
+        assertNoCall("deleteQuickMarkRemote")
+        assertNoCall("uploadDiaryEntryFull")
+        assertNoCall("deleteDiaryEntryRemoteAwait")
+        assertNoCall("uploadMedicationEntry")
+        assertNoCall("deleteMedicationEntryRemote")
+        assertNoCall("uploadMedicationRecord")
+        assertNoCall("deleteMedicationRecordRemote")
+        assertNoCall("uploadMedicationTakenLog")
+        assertNoCall("deleteMedicationTakenLogRemote")
 
         viewModel.uploadQuickMark(quickMark, "open")
         viewModel.uploadMedicationTakenLog(log, "open")
         viewModel.uploadQuickMark(quickMark, null)
 
-        verify { syncService.uploadQuickMark("open", quickMark, false) }
-        verify { syncService.uploadMedicationTakenLog("open", log) }
-        verify { syncService.uploadQuickMark("parent", quickMark, false) }
-        verify(atLeast = 1) { syncService.reportWriteRejected() }
+        assertEquals(listOf(listOf("open", quickMark, false), listOf("parent", quickMark, false)), calls("uploadQuickMark"))
+        assertCalled("uploadMedicationTakenLog", "open", log)
+        assertTrue(calls("reportWriteRejected").isNotEmpty())
     }
 
     @Test
@@ -316,19 +268,18 @@ class SyncViewModelTest {
         viewModel.uploadQuickMark(quickMark, "kid")
         viewModel.uploadQuickMark(quickMark, "dep")
 
-        verify(exactly = 0) { syncService.uploadQuickMark("kid", any(), any()) }
-        verify(exactly = 1) { syncService.reportWriteRejected() }
-        verify { syncService.uploadQuickMark("dep", quickMark, false) }
+        assertCalled("reportWriteRejected")
+        assertCalled("uploadQuickMark", "dep", quickMark, false)
     }
 
     @Test
     fun `missing parent uid blocks dependent toggle`() {
-        currentUid.value = null
+        sync.currentUid.value = null
 
         createViewModel().toggleDependentSymptomMark("dependent", TEST_DATE)
 
-        verify(exactly = 0) { syncService.uploadDependentSymptomMark(any(), any(), any()) }
-        verify(exactly = 0) { syncService.deleteDependentSymptomMark(any(), any(), any()) }
+        assertNoCall("uploadDependentSymptomMark")
+        assertNoCall("deleteDependentSymptomMark")
     }
 
     @Test
@@ -338,12 +289,9 @@ class SyncViewModelTest {
 
         createViewModel().toggleChildSymptomMark("child", TEST_DATE)
 
-        verify {
-            syncService.uploadSymptomMark(
-                "child",
-                match { it.stationId == OieStation.TARTU.id }
-            )
-        }
+        val (uid, mark) = calls("uploadSymptomMark").single()
+        assertEquals("child", uid)
+        assertEquals(OieStation.TARTU.id, (mark as SymptomMark).stationId)
     }
 
     @Test
@@ -353,13 +301,9 @@ class SyncViewModelTest {
 
         createViewModel().toggleDependentSymptomMark("dependent", TEST_DATE)
 
-        verify {
-            syncService.uploadDependentSymptomMark(
-                "parent",
-                "dependent",
-                match { it.stationId == OieStation.JOHVI.id }
-            )
-        }
+        val (parentUid, dependentId, mark) = calls("uploadDependentSymptomMark").single()
+        assertEquals(listOf("parent", "dependent"), listOf(parentUid, dependentId))
+        assertEquals(OieStation.JOHVI.id, (mark as SymptomMark).stationId)
     }
 
     @Test
@@ -375,7 +319,7 @@ class SyncViewModelTest {
         assertTrue(viewModel.profile.value.pendingDeletion)
 
         viewModel.toggleChildSymptomMark("child", TEST_DATE)
-        verify(exactly = 0) { syncService.uploadSymptomMark(any(), any()) }
+        assertNoCall("uploadSymptomMark")
     }
 
     @Test
@@ -413,7 +357,7 @@ class SyncViewModelTest {
         every { contextRepository.selectedContext } returns context
         every { contextRepository.updateContext(any()) } answers { context.value = firstArg() }
         val remote = CompletableDeferred<Boolean>()
-        coEvery { syncService.deleteAccount() } coAnswers { remote.await() }
+        sync.deleteAccountAnswer = { remote.await() }
         val viewModel = createViewModel()
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.toggleChildSelection("kid")
@@ -461,7 +405,7 @@ class SyncViewModelTest {
     @Test
     fun `a successful account deletion returns true`() {
         storedProfile.value = UserProfile(nickname = "Mari")
-        coEvery { syncService.deleteAccount() } coAnswers { storedProfile.value = UserProfile(); true }
+        sync.deleteAccountAnswer = { storedProfile.value = UserProfile(); true }
         val viewModel = createViewModel()
 
         var result: Boolean? = null
@@ -476,7 +420,7 @@ class SyncViewModelTest {
     @Test
     fun `a second account deletion while one runs is refused and deletes once`() {
         val remote = CompletableDeferred<Boolean>()
-        coEvery { syncService.deleteAccount() } coAnswers { remote.await() }
+        sync.deleteAccountAnswer = { remote.await() }
         val viewModel = createViewModel()
         val scope = TestScope(dispatcher)
 
@@ -489,13 +433,13 @@ class SyncViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(listOf(false, true), results)
-        coVerify(exactly = 1) { syncService.deleteAccount() }
+        assertCalled("deleteAccount")
     }
 
     @Test
     fun `a second dependent deletion while one runs is skipped and the row is marked pending`() {
         val remote = CompletableDeferred<Boolean>()
-        coEvery { syncService.deleteDependent(any(), any()) } coAnswers { remote.await() }
+        sync.deleteDependentAnswer = { _, _ -> remote.await() }
         val viewModel = createViewModel()
 
         viewModel.deleteDependent("dependent")
@@ -506,13 +450,13 @@ class SyncViewModelTest {
         remote.complete(true)
         dispatcher.scheduler.advanceUntilIdle()
 
-        coVerify(exactly = 1) { syncService.deleteDependent("parent", "dependent") }
+        assertCalled("deleteDependent", "parent", "dependent")
         assertTrue(viewModel.deletingDependentIds.value.isEmpty())
     }
 
     @Test
     fun `a failed dependent deletion can be retried`() {
-        coEvery { syncService.deleteDependent(any(), any()) } returns false
+        sync.deleteDependentResult = false
         val viewModel = createViewModel()
 
         viewModel.deleteDependent("dependent")
@@ -521,12 +465,12 @@ class SyncViewModelTest {
         viewModel.deleteDependent("dependent")
         dispatcher.scheduler.advanceUntilIdle()
 
-        coVerify(exactly = 2) { syncService.deleteDependent("parent", "dependent") }
+        assertEquals(List(2) { listOf("parent", "dependent") }, calls("deleteDependent"))
     }
 
     @Test
     fun `a failed dependent deletion keeps the dependent selected`() {
-        coEvery { syncService.deleteDependent(any(), any()) } returns false
+        sync.deleteDependentResult = false
         val viewModel = createViewModel()
         viewModel.setActivePerson(PersonTarget.ManagedDependent("dependent"))
 
@@ -538,7 +482,7 @@ class SyncViewModelTest {
 
     @Test
     fun `a successful dependent deletion clears the selection`() {
-        coEvery { syncService.deleteDependent(any(), any()) } returns true
+        sync.deleteDependentResult = true
         val viewModel = createViewModel()
         viewModel.setActivePerson(PersonTarget.ManagedDependent("dependent"))
 
@@ -569,27 +513,27 @@ class SyncViewModelTest {
         viewModel.flushPendingRemoteCleanups()
         dispatcher.scheduler.runCurrent()
 
-        coVerify(exactly = 1) { syncService.uploadDiaryEntryFullAwait("parent", survivor, listOf(DiarySymptom(1, 5, 3)), emptyList(), listOf(record)) }
-        coVerify(exactly = 1) { syncService.deleteDiaryEntryRemoteAwait("parent", 2) }
+        assertCalled("uploadDiaryEntryFullAwait", "parent", survivor, listOf(DiarySymptom(1, 5, 3)), emptyList<Any>(), listOf(record))
+        assertCalled("deleteDiaryEntryRemoteAwait", "parent", 2L)
         coVerify(exactly = 1) { pendingCleanups.deletePendingRemoteCleanup(1) }
     }
 
     @Test
     fun `a cleanup for a child this device cannot write for yet stays queued`() {
         stubCleanupQueue(listOf(PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 2, survivorId = 1, targetUid = "child")))
-        linkedChildren.value = listOf(LinkedChild(uid = "child", nickname = "Mari", avatar = "🦊", colorIndex = 0, isInactive = true))
+        sync.linkedChildren.value = listOf(LinkedChild(uid = "child", nickname = "Mari", avatar = "🦊", colorIndex = 0, isInactive = true))
 
         createViewModel()
         dispatcher.scheduler.runCurrent()
 
-        coVerify(exactly = 0) { syncService.deleteDiaryEntryRemoteAwait(any(), any()) }
+        assertNoCall("deleteDiaryEntryRemoteAwait")
         coVerify(exactly = 0) { pendingCleanups.deletePendingRemoteCleanup(any()) }
 
-        linkedChildren.value = listOf(LinkedChild(uid = "child", nickname = "Mari", avatar = "🦊", colorIndex = 0, isInactive = false))
+        sync.linkedChildren.value = listOf(LinkedChild(uid = "child", nickname = "Mari", avatar = "🦊", colorIndex = 0, isInactive = false))
         coEvery { diaryEntries.getEntryById(1) } returns null
         dispatcher.scheduler.runCurrent()
 
-        coVerify(exactly = 1) { syncService.deleteDiaryEntryRemoteAwait("child", 2) }
+        assertCalled("deleteDiaryEntryRemoteAwait", "child", 2L)
         coVerify(exactly = 1) { pendingCleanups.deletePendingRemoteCleanup(1) }
     }
 
@@ -600,15 +544,15 @@ class SyncViewModelTest {
         coEvery { dayMarks.getAllSelfSymptomMarks() } returns listOf(local)
         coEvery { dayMarks.getSymptomMarkById(1) } returns local
         coEvery { dayMarks.updateSymptomMark(any()) } returns Unit
-        coEvery { syncService.fetchSymptomMarks("parent") } returns listOf(local, SymptomMark(id = 9, date = TEST_DATE, notes = "õhtu"))
+        sync.fetchedSymptomMarks = mapOf("parent" to listOf(local, SymptomMark(id = 9, date = TEST_DATE, notes = "õhtu")))
 
         createViewModel()
         dispatcher.scheduler.runCurrent()
 
         val merged = local.copy(notes = "hommik\nõhtu")
         coVerify(exactly = 1) { dayMarks.updateSymptomMark(merged) }
-        coVerify(exactly = 1) { syncService.uploadSymptomMarkAwait("parent", merged) }
-        coVerify(exactly = 1) { syncService.deleteSymptomMarkRemoteAwait("parent", 9) }
+        assertCalled("uploadSymptomMarkAwait", "parent", merged)
+        assertCalled("deleteSymptomMarkRemoteAwait", "parent", 9L)
         coVerify(exactly = 1) { pendingCleanups.deletePendingRemoteCleanup(3) }
     }
 
@@ -616,10 +560,12 @@ class SyncViewModelTest {
     fun `a rejected remote write keeps the cleanup queued`() {
         stubCleanupQueue(listOf(PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 2, survivorId = 1)))
         coEvery { diaryEntries.getEntryById(1) } returns null
-        coEvery { syncService.deleteDiaryEntryRemoteAwait("parent", 2) } throws IllegalStateException("PERMISSION_DENIED")
+        sync.awaitFailure = IllegalStateException("PERMISSION_DENIED")
 
         createViewModel()
         dispatcher.scheduler.advanceUntilIdle()
+
+        assertCalled("deleteDiaryEntryRemoteAwait", "parent", 2L)
 
         coVerify(exactly = 0) { pendingCleanups.deletePendingRemoteCleanup(any()) }
     }
@@ -629,42 +575,47 @@ class SyncViewModelTest {
         stubCleanupQueue(listOf(PendingRemoteCleanup(id = 3, kind = PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS, loserId = 0, survivorId = 0)))
         coEvery { dayMarks.getAllSelfSymptomMarks() } returns listOf(SymptomMark(id = 1, date = TEST_DATE))
         coEvery { dayMarks.getSymptomMarkById(1) } returns null
-        coEvery { syncService.fetchSymptomMarks("parent") } returns listOf(SymptomMark(id = 9, date = TEST_DATE, notes = "õhtu"))
+        sync.fetchedSymptomMarks = mapOf("parent" to listOf(SymptomMark(id = 9, date = TEST_DATE, notes = "õhtu")))
 
         createViewModel()
         dispatcher.scheduler.advanceUntilIdle()
 
         coVerify(exactly = 0) { dayMarks.updateSymptomMark(any()) }
-        coVerify(exactly = 0) { syncService.uploadSymptomMarkAwait(any(), any()) }
+        assertNoCall("uploadSymptomMarkAwait")
     }
 
     @Test
     fun `a failed reconcile read keeps the job for the next sync`() {
         stubCleanupQueue(listOf(PendingRemoteCleanup(id = 3, kind = PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS, loserId = 0, survivorId = 0)))
         coEvery { dayMarks.getAllSelfSymptomMarks() } returns emptyList()
-        coEvery { syncService.fetchSymptomMarks(any()) } throws IllegalStateException("offline")
+        sync.fetchFailure = IllegalStateException("offline")
 
         createViewModel()
         dispatcher.scheduler.runCurrent()
+
+        assertCalled("fetchSymptomMarks", "parent")
 
         coVerify(exactly = 0) { pendingCleanups.deletePendingRemoteCleanup(any()) }
     }
 
     @Test
-    fun `clearing the view model leaves the shared sync service running`() {
+    fun `clearing the view model calls no sync role, so the shared service keeps running`() {
         val viewModel = createViewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+        val before = sync.calls.toList()
 
         androidx.lifecycle.ViewModel::class.java.getDeclaredMethod("onCleared")
             .apply { isAccessible = true }
             .invoke(viewModel)
+        dispatcher.scheduler.advanceUntilIdle()
 
-        verify(exactly = 0) { syncService.dispose() }
+        assertEquals(before, sync.calls)
     }
 
     @Test
     fun `a null or blank start or end clears the forecast overlays`() {
         every { contextRepository.selectedContext } returns MutableStateFlow(SelectedAppContext(activePerson = PersonTarget.LinkedChild("child")))
-        childMarks.value = mapOf("child" to listOf(SymptomMark(id = 1L, date = "2026-05-02")))
+        sync.childrenSymptomMarks.value = mapOf("child" to listOf(SymptomMark(id = 1L, date = "2026-05-02")))
         val vm = createViewModel()
         dispatcher.scheduler.advanceUntilIdle()
 
@@ -682,7 +633,13 @@ class SyncViewModelTest {
         }
     }
 
-    private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, contextRepo = contextRepository, sync = syncService)
+    private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, contextRepo = contextRepository, sync = sync)
+
+    private fun calls(name: String): List<List<Any?>> = sync.calls.filter { it.name == name }.map { it.args }
+
+    private fun assertCalled(name: String, vararg args: Any?) = assertEquals(listOf(args.toList()), calls(name))
+
+    private fun assertNoCall(name: String) = assertEquals(emptyList<List<Any?>>(), calls(name))
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> privateFlow(target: Any, name: String): MutableStateFlow<T> =

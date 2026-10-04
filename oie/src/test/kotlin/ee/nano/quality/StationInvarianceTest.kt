@@ -42,7 +42,7 @@ import ee.nano.ui.diary.resolveActiveRemoteRecords
 import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.oie.OieUiState
 import ee.nano.ui.oie.OieViewModel
-import ee.nano.sync.SyncService
+import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.sync.SyncViewModel
 import io.mockk.coEvery
 import io.mockk.every
@@ -606,45 +606,17 @@ class StationInvarianceTest {
             every { contextRepo.selectedContext } returns
                 MutableStateFlow(SelectedAppContext(activePerson = activePerson, station = selected))
 
-            val syncService = mockk<SyncService>(relaxed = true)
-            every { syncService.isAvailable } returns MutableStateFlow(true)
-            every { syncService.hasLinkedParents } returns MutableStateFlow(false)
-            every { syncService.currentUid } returns MutableStateFlow<String?>("owner")
-            every { syncService.linkedChildren } returns MutableStateFlow(emptyList())
-            every { syncService.linkedParentsList } returns MutableStateFlow(emptyList())
-            every { syncService.dependents } returns MutableStateFlow(emptyList())
-            every { syncService.lastError } returns MutableStateFlow(null)
-            every { syncService.childrenQuickMarks } returns MutableStateFlow(
-                mapOf(SECOND_PERSON_UID to fixture.quickMarks.filter { it.targetUid == SECOND_PERSON_UID })
-            )
-            every { syncService.childrenDiaryEntries } returns MutableStateFlow(emptyMap())
-            every { syncService.childrenDiaryDetails } returns
-                MutableStateFlow<Map<String, List<DiaryEntryWithDetails>>>(emptyMap())
-            every { syncService.childrenSymptomMarks } returns MutableStateFlow(
-                mapOf(SECOND_PERSON_UID to fixture.evidence.symptomMarks.filter { it.targetUid == SECOND_PERSON_UID })
-            )
-            every { syncService.childrenMedicationEntries } returns MutableStateFlow(emptyMap())
-            every { syncService.childrenMedicationRecords } returns MutableStateFlow(emptyMap())
-            every { syncService.childrenMedicationTakenLogs } returns MutableStateFlow(emptyMap())
-            every { syncService.dependentSymptomMarks } returns MutableStateFlow(emptyMap())
-            every { syncService.dependentQuickMarks } returns MutableStateFlow(emptyMap())
-            every { syncService.dependentDiaryDetails } returns MutableStateFlow(emptyMap())
-            every { syncService.dependentMedicationEntries } returns MutableStateFlow(emptyMap())
-            every { syncService.dependentMedicationRecords } returns MutableStateFlow(emptyMap())
-            every { syncService.dependentMedicationTakenLogs } returns MutableStateFlow(emptyMap())
-            every { syncService.remoteOwnSymptomMarks } returns MutableStateFlow(emptyList())
-            every { syncService.remoteOwnQuickMarks } returns MutableStateFlow(emptyList())
-            every { syncService.remoteOwnDiaryEntries } returns MutableStateFlow(emptyList())
-            every { syncService.remoteOwnDiaryDetails } returns MutableStateFlow(emptyList())
-            every { syncService.remoteOwnMedicationEntries } returns MutableStateFlow(emptyList())
-            every { syncService.remoteOwnMedicationRecords } returns MutableStateFlow(emptyList())
-            every { syncService.remoteOwnMedicationTakenLogs } returns MutableStateFlow(emptyList())
-            every { syncService.roleChangeRequests } returns MutableStateFlow(emptyList())
-            every { syncService.roleChangePending } returns MutableStateFlow(false)
-            every { syncService.accountDeletionRequests } returns MutableStateFlow(emptyList())
-            every { syncService.systemMessages } returns MutableStateFlow(emptyList())
+            val sync = FakeSyncRoles().apply {
+                isAvailable.value = true
+                currentUid.value = "owner"
+                hasLinkedParents.value = false
+                childrenQuickMarks.value =
+                    mapOf(SECOND_PERSON_UID to fixture.quickMarks.filter { it.targetUid == SECOND_PERSON_UID })
+                childrenSymptomMarks.value =
+                    mapOf(SECOND_PERSON_UID to fixture.evidence.symptomMarks.filter { it.targetUid == SECOND_PERSON_UID })
+            }
 
-            val viewModel = syncViewModel(profileStore = profileStore, personCache = profileStore, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, contextRepo = contextRepo, sync = syncService)
+            val viewModel = syncViewModel(profileStore = profileStore, personCache = profileStore, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, contextRepo = contextRepo, sync = sync)
             viewModel.loadForecastMarkOverlays(SEASON_START_DATE, SEASON_END_DATE)
             dispatcher.scheduler.advanceUntilIdle()
 
