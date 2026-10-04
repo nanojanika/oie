@@ -28,7 +28,6 @@ import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
 import ee.nano.util.DateUtils
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import ee.nano.ui.analysis.SyncedSymptomCatalogue
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted

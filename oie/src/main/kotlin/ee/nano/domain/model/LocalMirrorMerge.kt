@@ -1,9 +1,5 @@
-package ee.nano.ui.analysis
+package ee.nano.domain.model
 
-import ee.nano.domain.model.MedicationEntry
-import ee.nano.domain.model.MedicationLayer
-import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.mergeMedicationLayers
 
 internal fun <T, K> mergeLocalAndMirror(
     local: List<T>,

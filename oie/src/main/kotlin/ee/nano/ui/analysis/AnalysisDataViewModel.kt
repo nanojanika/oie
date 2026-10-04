@@ -1,5 +1,6 @@
 package ee.nano.ui.analysis
 
+import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -7,26 +8,19 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.AllergenEvent
-import ee.nano.domain.model.PersonExportBlock
-import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.HealthEvent
 import ee.nano.domain.model.HealthEventAggregator
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationLayer
 import ee.nano.domain.model.mergeMedicationLayers
-import ee.nano.domain.model.MedicationTakenFact
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
-import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.SymptomMark
-import ee.nano.domain.model.QuickMark
-import ee.nano.domain.model.label
-import ee.nano.domain.enum.TimeSlot
-import ee.nano.domain.model.DiaryEntryWithDetails
-import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.ExportInput
+import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
+import ee.nano.domain.usecase.symptomFeelingByDate
 import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
@@ -39,13 +33,8 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
-import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
-import ee.nano.domain.repository.IPersonCacheRepository
-import ee.nano.domain.sync.DependentsData
-import ee.nano.domain.sync.LinkedChildrenData
-import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.util.IClock
 import kotlinx.coroutines.channels.Channel
@@ -110,15 +99,11 @@ class AnalysisDataViewModel(
     private val symptomCatalog: ISymptomCatalogRepository,
     private val dayMarks: IDayMarkRepository,
     private val medications: IMedicationRepository,
-    private val pendingCleanups: IPendingCleanupRepository,
     private val profileStore: IUserProfileRepository,
-    private val personCache: IPersonCacheRepository,
-    private val ownRemoteData: OwnRemoteData,
-    private val linkedChildrenData: LinkedChildrenData,
-    private val dependentsData: DependentsData,
     private val clock:        IClock,
     private val getMergedOieData: GetMergedOieDataUseCase,
-    private val exportCsvUseCase: ExportCsvUseCase
+    private val exportCsvUseCase: ExportCsvUseCase,
+    private val buildPersonExportBlock: BuildPersonExportBlockUseCase
 ) : ViewModel() {
 
     private var lastMeasuredDate: String? = null
@@ -544,7 +529,7 @@ class AnalysisDataViewModel(
         selectedKeys: Set<String>
     ): ExportInput {
         val people = selectedKeys.map { key ->
-            buildPersonExportBlock(key, state, monitoredSymptomIds, lang)
+            buildPersonExportBlock(key, state.startDate, state.endDate, monitoredSymptomIds, lang)
         }
 
         return ExportInput(
@@ -557,262 +542,6 @@ class AnalysisDataViewModel(
         )
     }
 
-    private suspend fun buildPersonExportBlock(
-        key: String,
-        state: AnalysisDataUiState,
-        monitoredSymptomIds: Set<Long>,
-        lang: AppLanguage
-    ): PersonExportBlock = when {
-        key == "self" -> selfExportBlock(state, monitoredSymptomIds, lang)
-        key.startsWith("child:") -> childExportBlock(key.removePrefix("child:"), state, monitoredSymptomIds, lang)
-        key.startsWith("dependent:") -> dependentExportBlock(key.removePrefix("dependent:"), state, monitoredSymptomIds, lang)
-        else -> PersonExportBlock(displayName = key)
-    }
-
-    private suspend fun selfExportBlock(state: AnalysisDataUiState, activeSymptomIds: Set<Long>, lang: AppLanguage): PersonExportBlock {
-        val catalogue = SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
-        val symptomMarkRecords = mergeLocalAndMirror(
-            dayMarks.getSymptomMarksInRange(state.startDate, state.endDate, null),
-            ownRemoteData.remoteOwnSymptomMarks.value,
-            id = { it.id }
-        ).filter { it.date in state.startDate..state.endDate }
-        val combinedMarks = symptomMarkRecords.map { it.date }.toSet()
-
-        val diaryDetails = mergeLocalAndMirror(
-            localDiaryDetails(state.startDate, state.endDate, null),
-            withoutPendingCleanups(ownRemoteData.remoteOwnDiaryDetails.value, null),
-            id = { it.entry.id }
-        ).filter { it.entry.date in state.startDate..state.endDate }
-        val ownEntries = diaryDetails.map { it.entry }
-
-        val diarySymptomSources = listOf(catalogue.symptomsByDate(diaryDetails))
-        val severityByDate = symptomFeelingByDate(diarySymptomSources, activeSymptomIds)
-        val symptomsByDateLabel = symptomLabelsByDate(diarySymptomSources, activeSymptomIds, catalogue, lang)
-        val combinedAllergens = allergensByDate(diaryDetails)
-
-        val (medPeriods, medTaken) = medicationExport(
-            mergeLocalAndMirrorMedication(
-                MedicationLayer(medications.getAllMedicationEntriesOwn(), medications.getAllMedicationsOnce(null)),
-                medications.getMedicationTakenLogsInRange(state.startDate, state.endDate, null),
-                MedicationLayer(
-                    ownRemoteData.remoteOwnMedicationEntries.value,
-                    ownRemoteData.remoteOwnMedicationRecords.value
-                ),
-                ownRemoteData.remoteOwnMedicationTakenLogs.value
-            ),
-            state
-        )
-
-        val quickMarks = mergeLocalAndMirror(
-            dayMarks.getQuickMarksInRange(state.startDate, state.endDate, null),
-            ownRemoteData.remoteOwnQuickMarks.value,
-            id = { it.id }
-        ).filter { it.date in state.startDate..state.endDate }
-
-        val stationIds = groupStationIdsByDate(
-            ownEntries.map { it.date to it.stationId } +
-                symptomMarkRecords.map { it.date to it.stationId } +
-                quickMarks.map { it.date to it.stationId }
-        )
-
-        return PersonExportBlock(
-            displayName = profileStore.profileFlow.value
-                .let { "${it.avatar} ${it.nickname.ifBlank { AppStrings.get("oie.mine", lang) }}" },
-            symptomMarkedDates = combinedMarks,
-            symptomSeverityByDate = severityByDate,
-            markedDayDates = combinedMarks,
-            symptomsByDate = symptomsByDateLabel,
-            allergensByDate = combinedAllergens,
-            quickMarksByDate = quickMarkLabelsByDate(quickMarks, lang),
-            medicationPeriods = medPeriods,
-            medicationTakenLogs = medTaken,
-            stationIdsByDate = stationIds
-        )
-    }
-
-    private suspend fun childExportBlock(uid: String, state: AnalysisDataUiState, activeSymptomIds: Set<Long>, lang: AppLanguage): PersonExportBlock {
-        val catalogue = SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
-        val markRecords = linkedChildrenData.childrenSymptomMarks.value[uid]
-            ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
-        val marks = markRecords.map { it.date }.toSet()
-        
-        val details = linkedChildrenData.childrenDiaryDetails.value[uid]
-            ?.filter { it.entry.date in state.startDate..state.endDate } ?: emptyList()
-        
-        val diarySymptomSources = listOf(catalogue.symptomsByDate(details))
-        val severity = symptomFeelingByDate(diarySymptomSources, activeSymptomIds)
-        val symptomsByDate = symptomLabelsByDate(diarySymptomSources, activeSymptomIds, catalogue, lang)
-
-        val allergens = details
-            .flatMap { detail -> detail.allergens.map { detail.entry.date to AllergenEvent(it.name, it.severity) } }
-            .groupBy({ it.first }, { it.second })
-
-        val (medPeriods, medTaken) = medicationExport(
-            MedicationLayer(
-                linkedChildrenData.childrenMedicationEntries.value[uid].orEmpty(),
-                linkedChildrenData.childrenMedicationRecords.value[uid].orEmpty()
-            ) to linkedChildrenData.childrenMedicationTakenLogs.value[uid].orEmpty(),
-            state
-        )
-
-        val quickMarks = linkedChildrenData.childrenQuickMarks.value[uid]
-            ?.filter { it.date in state.startDate..state.endDate } ?: emptyList()
-
-        return PersonExportBlock(
-            displayName = personCache.getPersonName(uid)?.takeIf { it.isNotBlank() } ?: uid,
-            symptomMarkedDates = marks,
-            symptomSeverityByDate = severity,
-            markedDayDates = marks,
-            symptomsByDate = symptomsByDate,
-            allergensByDate = allergens,
-            quickMarksByDate = quickMarkLabelsByDate(quickMarks, lang),
-            medicationPeriods = medPeriods,
-            medicationTakenLogs = medTaken,
-            stationIdsByDate = groupStationIdsByDate(
-                details.map { it.entry.date to it.entry.stationId } +
-                    markRecords.map { it.date to it.stationId } +
-                    quickMarks.map { it.date to it.stationId }
-            )
-        )
-    }
-
-    private suspend fun dependentExportBlock(id: String, state: AnalysisDataUiState, activeSymptomIds: Set<Long>, lang: AppLanguage): PersonExportBlock {
-        val markRecords = mergeLocalAndMirror(
-            dayMarks.getSymptomMarksInRange(state.startDate, state.endDate, id),
-            dependentsData.dependentSymptomMarks.value[id].orEmpty(),
-            id = { it.id }
-        ).filter { it.date in state.startDate..state.endDate }
-        val marks = markRecords.map { it.date }.toSet()
-
-        val details = mergeLocalAndMirror(
-            localDiaryDetails(state.startDate, state.endDate, id),
-            withoutPendingCleanups(dependentsData.dependentDiaryDetails.value[id].orEmpty(), id),
-            id = { it.entry.id }
-        ).filter { it.entry.date in state.startDate..state.endDate }
-        val catalogue = SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
-        val diarySymptomSources = listOf(catalogue.symptomsByDate(details))
-        val severity = symptomFeelingByDate(diarySymptomSources, activeSymptomIds)
-        val symptomsByDate = symptomLabelsByDate(diarySymptomSources, activeSymptomIds, catalogue, lang)
-        val allergens = allergensByDate(details)
-        val quickMarks = mergeLocalAndMirror(
-            dayMarks.getQuickMarksInRange(state.startDate, state.endDate, id),
-            dependentsData.dependentQuickMarks.value[id].orEmpty(),
-            id = { it.id }
-        ).filter { it.date in state.startDate..state.endDate }
-        
-        val (medPeriods, medTaken) = medicationExport(
-            mergeLocalAndMirrorMedication(
-                MedicationLayer(medications.getAllMedicationEntriesTarget(id), medications.getAllMedicationsOnce(id)),
-                medications.getMedicationTakenLogsInRange(state.startDate, state.endDate, id),
-                MedicationLayer(
-                    dependentsData.dependentMedicationEntries.value[id].orEmpty(),
-                    dependentsData.dependentMedicationRecords.value[id].orEmpty()
-                ),
-                dependentsData.dependentMedicationTakenLogs.value[id].orEmpty()
-            ),
-            state
-        )
-
-        return PersonExportBlock(
-            displayName = personCache.getPersonName(id)?.takeIf { it.isNotBlank() } ?: id,
-            symptomMarkedDates = marks,
-            symptomSeverityByDate = severity,
-            markedDayDates = marks,
-            symptomsByDate = symptomsByDate,
-            allergensByDate = allergens,
-            quickMarksByDate = quickMarkLabelsByDate(quickMarks, lang),
-            medicationPeriods = medPeriods,
-            medicationTakenLogs = medTaken,
-            stationIdsByDate = groupStationIdsByDate(
-                details.map { it.entry.date to it.entry.stationId } +
-                    markRecords.map { it.date to it.stationId } +
-                    quickMarks.map { it.date to it.stationId }
-            )
-        )
-    }
-
-    private suspend fun localDiaryDetails(startDate: String, endDate: String, targetUid: String?): List<DiaryEntryWithDetails> {
-        val symptoms = diaryEntries.getDiarySymptomsInRange(startDate, endDate, targetUid).groupBy { it.diaryEntryId }
-        val allergens = diaryEntries.getAllergensInRange(startDate, endDate, targetUid).groupBy { it.diaryEntryId }
-        return diaryEntries.getEntriesInRange(startDate, endDate, targetUid).map { entry ->
-            DiaryEntryWithDetails(entry, symptoms[entry.id].orEmpty(), allergens[entry.id].orEmpty())
-        }
-    }
-
-    private suspend fun withoutPendingCleanups(mirror: List<DiaryEntryWithDetails>, targetUid: String?): List<DiaryEntryWithDetails> {
-        if (mirror.isEmpty()) return mirror
-        val pendingIds = try {
-            pendingCleanups.getPendingRemoteCleanups()
-                .filter { it.kind == PendingRemoteCleanup.KIND_DIARY_ENTRY && it.targetUid == targetUid }
-                .flatMap { listOf(it.loserId, it.survivorId) }
-                .toSet()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLog.w(TAG, "pending remote cleanups unreadable", e)
-            emptySet()
-        }
-        return if (pendingIds.isEmpty()) mirror else mirror.filterNot { it.entry.id in pendingIds }
-    }
-
-}
-
-internal fun quickMarkLabelsByDate(marks: List<QuickMark>, lang: AppLanguage): Map<String, List<String>> =
-    marks.groupBy { it.date }.mapValues { (_, day) ->
-        day.sortedWith(compareBy<QuickMark>({ it.clockHour() }, { it.timeSlot == TimeSlot.HOURLY }, { it.createdAt }))
-            .map { it.label(lang) }
-    }
-
-private fun QuickMark.clockHour(): Int = when (timeSlot) {
-    TimeSlot.FULL_DAY -> -1
-    TimeSlot.MORNING -> 6
-    TimeSlot.DAY -> 12
-    TimeSlot.EVENING -> 18
-    TimeSlot.NIGHT -> 22
-    TimeSlot.HOURLY -> hour?.takeIf { it in 0..23 } ?: 24
-}
-
-private fun allergensByDate(details: List<DiaryEntryWithDetails>): Map<String, List<AllergenEvent>> =
-    details.groupBy { it.entry.date }
-        .mapValues { (_, ds) -> ds.flatMap { d -> d.allergens.map { AllergenEvent(it.name, it.severity) } } }
-        .filterValues { it.isNotEmpty() }
-
-private fun groupStationIdsByDate(pairs: List<Pair<String, Int>>): Map<String, Set<Int>> =
-    pairs.groupBy({ it.first }, { it.second }).mapValues { (_, ids) -> ids.toSet() }
-
-private fun medicationExport(
-    medication: Pair<MedicationLayer, List<MedicationTakenLog>>,
-    state: AnalysisDataUiState
-): Pair<List<MedicationPeriodDisplay>, List<MedicationTakenFact>> {
-    val (layer, logs) = medication
-    val records = layer.records.associateBy { it.id }
-    val coursesById = HashMap<Long, MedicationEntry>()
-    layer.entries.forEach { coursesById.putIfAbsent(it.remoteId ?: it.id, it) }
-    layer.entries.forEach { coursesById.putIfAbsent(it.id, it) }
-    val periods = layer.entries
-        .filter { it.startDate <= state.endDate && (it.endDate == null || it.endDate >= state.startDate) }
-        .mapNotNull { entry ->
-            val record = records[entry.medicationId] ?: return@mapNotNull null
-            MedicationPeriodDisplay(
-                medicationName = record.name,
-                isCustom = record.isCustom,
-                category = record.category,
-                startDate = entry.startDate,
-                endDate = entry.endDate,
-                status = entry.status,
-                reminderType = entry.reminderType,
-                reminderIntervalDays = entry.reminderIntervalDays,
-                reminderWeekdays = entry.reminderWeekdays
-            )
-        }
-    val taken = logs
-        .filter { it.date in state.startDate..state.endDate }
-        .mapNotNull { log ->
-            val entry = coursesById[log.medicationEntryId] ?: return@mapNotNull null
-            val record = records[entry.medicationId] ?: return@mapNotNull null
-            MedicationTakenFact(date = log.date, medicationName = record.name, takenByUid = log.takenByUid, isCustom = record.isCustom)
-        }
-    return periods to taken
 }
 
 private fun mergeAllergensByDate(
@@ -822,37 +551,6 @@ private fun mergeAllergensByDate(
         .flatMap { it.entries }
         .groupBy({ it.key }, { it.value })
         .mapValues { (_, lists) -> lists.flatten() }
-
-internal fun symptomFeelingByDate(
-    sources: List<Map<String, List<DiarySymptom>>>,
-    monitoredIds: Set<Long>
-): Map<String, Int> =
-    sources
-        .flatMap { it.entries }
-        .flatMap { (date, symptoms) -> symptoms.map { date to it } }
-        .filter { (_, s) -> monitoredIds.isEmpty() || s.symptomId in monitoredIds }
-        .mapNotNull { (date, s) -> s.severity?.takeIf { it in 1..5 }?.let { date to it } }
-        .groupBy({ it.first }, { it.second })
-        .mapValues { (_, feelings) -> feelings.max() }
-
-private fun symptomLabelsByDate(
-    sources: List<Map<String, List<DiarySymptom>>>,
-    monitoredIds: Set<Long>,
-    catalogue: SyncedSymptomCatalogue,
-    lang: AppLanguage
-): Map<String, List<String>> {
-    val recordsById = catalogue.all.associateBy { it.id }
-    return sources
-        .flatMap { it.entries }
-        .groupBy({ it.key }, { it.value })
-        .mapValues { (_, lists) ->
-            lists.flatten()
-                .filter { monitoredIds.isEmpty() || it.symptomId in monitoredIds }
-                .mapNotNull { s -> recordsById[s.symptomId]?.let { "${it.icon} ${AppStrings.translateSymptomName(it.nameEt, lang)}" } }
-                .distinct()
-        }
-        .filterValues { it.isNotEmpty() }
-}
 
 private fun mergeSymptomIdsByDate(
     vararg sources: Map<String, List<Long>>

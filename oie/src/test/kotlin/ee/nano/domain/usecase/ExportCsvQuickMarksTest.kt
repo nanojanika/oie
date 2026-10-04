@@ -5,7 +5,6 @@ import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.PersonExportBlock
 import ee.nano.domain.model.QuickMark
-import ee.nano.ui.analysis.quickMarkLabelsByDate
 import ee.nano.util.AppLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Test
