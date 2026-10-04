@@ -7,19 +7,15 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Date
 import java.util.Locale
 
 object DateUtils {
 
-    private val isoFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    private val isoFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd")
     private val displayFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     private val shortDisplayFormatter = DateTimeFormatter.ofPattern("dd.MM")
     private val instantFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
     private val basisFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-
-    private const val MIN_ISO_EPOCH_MILLI = -31557014167219200L
-    private const val MAX_ISO_EPOCH_MILLI = 31556889864403199L
 
     val APP_ZONE: ZoneId = ZoneId.of("Europe/Tallinn")
 
@@ -75,14 +71,6 @@ object DateUtils {
         return try {
             val instant = Instant.parse(iso)
             instant.atZone(ZoneId.systemDefault()).format(basisFormatter)
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    fun parseIsoUtcInstant(iso: String): Date? {
-        return try {
-            Date.from(Instant.parse(iso))
         } catch (_: Exception) {
             null
         }
@@ -158,7 +146,6 @@ object DateUtils {
 
     fun utcMillisToIso(millis: Long): String {
         return try {
-            if (millis !in MIN_ISO_EPOCH_MILLI..MAX_ISO_EPOCH_MILLI) return ""
             Instant.ofEpochMilli(millis)
                 .atZone(ZoneOffset.UTC)
                 .toLocalDate()

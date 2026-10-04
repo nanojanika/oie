@@ -3,22 +3,11 @@ package ee.nano.util
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
-import java.text.SimpleDateFormat
-import java.util.Locale
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.TimeZone
 
 class DateUtilsTest {
-
-    @Test
-    fun `parseIsoUtcInstant accepts milliseconds from backend timestamps`() {
-        val parsed = DateUtils.parseIsoUtcInstant("2026-07-04T11:17:30.489Z")
-
-        assertNotNull(parsed)
-        val utcFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }
-        assertEquals("2026-07-04 11:17:30.489", utcFormat.format(parsed!!))
-    }
 
     @Test
     fun `formatIsoInstantToLocalDisplay uses Estonian card date-time shape`() {
@@ -75,4 +64,33 @@ class DateUtilsTest {
         assertNotNull(millis)
         assertEquals(iso, DateUtils.utcMillisToIso(millis!!))
     }
+
+    @Test
+    fun `utcMillisToIso formats a day before the epoch`() {
+        assertEquals("1969-12-31", DateUtils.utcMillisToIso(-86_400_000L))
+    }
+
+    @Test
+    fun `utcMillisToIso prints proleptic years before 1 and past 9999`() {
+        assertEquals("0000-01-01", DateUtils.utcMillisToIso(utcMidnightMillis(0)))
+        assertEquals("-0001-01-01", DateUtils.utcMillisToIso(utcMidnightMillis(-1)))
+        assertEquals("+10000-01-01", DateUtils.utcMillisToIso(utcMidnightMillis(10_000)))
+    }
+
+    @Test
+    fun `utcMillisToIso formats millis past the old epoch-seconds bounds up to the Long range`() {
+        assertEquals("+2000000-01-01", DateUtils.utcMillisToIso(utcMidnightMillis(2_000_000)))
+        assertEquals("+292278994-08-17", DateUtils.utcMillisToIso(Long.MAX_VALUE))
+        assertEquals("-292275055-05-16", DateUtils.utcMillisToIso(Long.MIN_VALUE))
+    }
+
+    @Test
+    fun `four-digit iso dates still parse and resolve as before`() {
+        assertEquals("2026-03-01", DateUtils.addDays("2026-02-28", 1))
+        assertEquals("2026-02-28", DateUtils.addDays("2026-02-30", 0))
+        assertEquals("2026-05-28", DateUtils.displayToIso("28.05.2026"))
+    }
+
+    private fun utcMidnightMillis(year: Int): Long =
+        LocalDate.of(year, 1, 1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 }
