@@ -85,6 +85,7 @@ fun SettingsSectionContent(
     val isActualTablet = rememberIsActualTablet()
 
     var currentDefaultTab by remember { mutableStateOf(profile.resolvedDefaultTab) }
+    val darkTheme by profileStore.darkThemeFlow.collectAsState()
 
     val dependentDialogs = rememberDependentDialogState()
     DependentDialogsOf(syncViewModel, dependentDialogs, lang)
@@ -113,6 +114,8 @@ fun SettingsSectionContent(
                 profileStore.setDefaultTab(tabKey)
                 onDefaultTabChanged?.invoke(tabKey)
             }
+
+            ThemePicker(darkTheme, lang) { dark -> profileStore.setDarkTheme(dark) }
 
             LanguagePicker(lang, onLanguageChanged)
 
@@ -187,50 +190,15 @@ private fun DependentsSectionOf(syncViewModel: SyncViewModel, state: DependentDi
 private fun DefaultViewPicker(currentDefaultTab: String, lang: AppLanguage, onSelect: (String) -> Unit) {
     HorizontalDivider()
     SectionLabel(AppStrings.get("settings.default_view", lang))
-
-    val tabOptions = listOf(
-        UserProfile.DEFAULT_TAB_SYMPTOM to AppStrings.get("settings.default_symptom", lang),
-        UserProfile.DEFAULT_TAB_ALLERGY to AppStrings.get("settings.default_allergy", lang),
-        UserProfile.DEFAULT_TAB_OIE  to AppStrings.get("settings.default_oie", lang)
+    RadioOptions(
+        options = listOf(
+            UserProfile.DEFAULT_TAB_SYMPTOM to AppStrings.get("settings.default_symptom", lang),
+            UserProfile.DEFAULT_TAB_ALLERGY to AppStrings.get("settings.default_allergy", lang),
+            UserProfile.DEFAULT_TAB_OIE  to AppStrings.get("settings.default_oie", lang)
+        ),
+        selected = currentDefaultTab,
+        onSelect = onSelect
     )
-    Column(
-        modifier            = Modifier.selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        tabOptions.forEach { (tabKey, tabLabel) ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectable(
-                        selected = currentDefaultTab == tabKey,
-                        role     = Role.RadioButton,
-                        onClick  = { onSelect(tabKey) }
-                    )
-                    .padding(vertical = 8.dp),
-                verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Icon(
-                    imageVector        = if (currentDefaultTab == tabKey)
-                        Icons.Default.RadioButtonChecked
-                    else
-                        Icons.Default.RadioButtonUnchecked,
-                    contentDescription = null,
-                    tint               = if (currentDefaultTab == tabKey)
-                        MaterialTheme.colorScheme.primary
-                    else
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                    modifier           = Modifier.size(20.dp)
-                )
-                Text(
-                    text  = tabLabel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-    }
-
     HorizontalDivider()
 }
 

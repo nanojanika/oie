@@ -1,0 +1,80 @@
+package ee.nano.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.RadioButtonChecked
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import ee.nano.ui.diary.SectionLabel
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
+
+@Composable
+internal fun ThemePicker(darkTheme: Boolean, lang: AppLanguage, onSelect: (Boolean) -> Unit) {
+    SectionLabel(AppStrings.get("settings.theme", lang))
+    RadioOptions(
+        options = listOf(
+            false to AppStrings.get("settings.theme_light", lang),
+            true  to AppStrings.get("settings.theme_dark", lang)
+        ),
+        selected = darkTheme,
+        onSelect = onSelect
+    )
+    HorizontalDivider()
+}
+
+@Composable
+internal fun <T> RadioOptions(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    Column(
+        modifier            = Modifier.selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        options.forEach { (key, label) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectable(
+                        selected = selected == key,
+                        role     = Role.RadioButton,
+                        onClick  = { onSelect(key) }
+                    )
+                    .padding(vertical = 8.dp),
+                verticalAlignment     = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector        = if (selected == key)
+                        Icons.Default.RadioButtonChecked
+                    else
+                        Icons.Default.RadioButtonUnchecked,
+                    contentDescription = null,
+                    tint               = if (selected == key)
+                        MaterialTheme.colorScheme.primary
+                    else
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    modifier           = Modifier.size(20.dp)
+                )
+                Text(
+                    text  = label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    }
+}

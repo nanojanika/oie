@@ -69,6 +69,19 @@ class UserProfileStoreTest {
     }
 
     @Test
+    fun `the theme is light until dark is picked, and dark survives a restart and clearProfile`() {
+        assertFalse(store.isDarkTheme())
+        assertFalse(store.darkThemeFlow.value)
+
+        store.setDarkTheme(true)
+
+        assertTrue(store.darkThemeFlow.value)
+        assertTrue(UserProfileStore(contextFor(prefs)).isDarkTheme())
+        store.clearProfile()
+        assertTrue(store.isDarkTheme())
+    }
+
+    @Test
     fun `profileFlow starts from the stored profile`() {
         store.save(UserProfile(nickname = "Mari", isInactive = true))
 

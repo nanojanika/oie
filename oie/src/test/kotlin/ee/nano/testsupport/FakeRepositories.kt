@@ -70,6 +70,11 @@ internal class FakeUserProfileRepository(
         write { it.copy(showSymptoms = show) }
     }
 
+    private val _darkThemeFlow = MutableStateFlow(false)
+    override val darkThemeFlow: StateFlow<Boolean> = _darkThemeFlow.asStateFlow()
+    override fun isDarkTheme(): Boolean = _darkThemeFlow.value
+    override fun setDarkTheme(dark: Boolean) { _darkThemeFlow.value = dark }
+
     private var monitoredSymptomIds: Set<Long> = emptySet()
     override fun getMonitoredSymptomIds(): Set<Long> = monitoredSymptomIds
     override fun setMonitoredSymptomIds(ids: Set<Long>) { monitoredSymptomIds = ids }

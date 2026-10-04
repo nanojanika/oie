@@ -24,6 +24,7 @@ import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBandAlpha
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationRowAlpha
+import ee.nano.ui.theme.isDark
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
@@ -567,7 +568,8 @@ private fun DataContentArea(
                 }
 
                 viewMode == AnalysisViewMode.GRAPH -> {
-                    val series = buildChartSeries(uiState, lang)
+                    val sumColor = if (MaterialTheme.colorScheme.isDark) SumSeriesColorDark else SumSeriesColor
+                    val series = buildChartSeries(uiState, lang, sumColor)
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         AnalysisLineChart(
                             series                = series,
@@ -598,9 +600,14 @@ private fun DataContentArea(
     }
 }
 
-private val SumSeriesColor = Color(0xFF424242)
+private val SumSeriesColor     = Color(0xFF424242)
+private val SumSeriesColorDark = Color(0xFFBDBDBD)
 
-private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.AppLanguage = ee.nano.util.AppLanguage.ET): List<ChartSeries> {
+private fun buildChartSeries(
+    uiState: AnalysisDataUiState,
+    lang: ee.nano.util.AppLanguage = ee.nano.util.AppLanguage.ET,
+    sumColor: Color = SumSeriesColor
+): List<ChartSeries> {
     val selectedIndicators = OieIndicator.entries
         .filter { it.id in uiState.selectedIndicatorIds }
         .sortedBy { it.id }
@@ -651,7 +658,7 @@ private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.Ap
             indicator = null,
             label     = AppStrings.get("analysis.sum_total", lang),
             points    = sumPoints,
-            color     = SumSeriesColor,
+            color     = sumColor,
             forecastDates = forecastDatesAll
         )
     } else {

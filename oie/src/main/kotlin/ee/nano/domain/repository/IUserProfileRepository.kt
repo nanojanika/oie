@@ -21,6 +21,10 @@ interface IUserProfileRepository {
     fun setShowSymptoms(show: Boolean)
     val showSymptomsFlow: kotlinx.coroutines.flow.StateFlow<Boolean>
 
+    fun isDarkTheme(): Boolean
+    fun setDarkTheme(dark: Boolean)
+    val darkThemeFlow: kotlinx.coroutines.flow.StateFlow<Boolean>
+
     fun getMonitoredSymptomIds(): Set<Long>
     fun setMonitoredSymptomIds(ids: Set<Long>)
 }
