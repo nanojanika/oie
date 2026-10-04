@@ -7,6 +7,7 @@ import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.enum.AllergenCategory
+import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
@@ -112,7 +113,8 @@ class CalendarViewModelTest {
     }
 
     @Test(timeout = 30_000)
-    fun `month pollen is fetched once per month through the pollen interface`() {
+    fun `month pollen is fetched once per city and month for the selected city`() {
+        every { profileStore.getSelectedStation() } returns OieStation.TARTU
         coEvery { oieRepo.getOieDataForMonth(any(), any(), any()) } returns emptyList()
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
@@ -124,8 +126,93 @@ class CalendarViewModelTest {
         viewModel.navigateToMonth(2026, 5)
         testDispatcher.scheduler.runCurrent()
 
-        coVerify(exactly = 1) { oieRepo.getOieDataForMonth(2026, 5, OieStation.DEFAULT) }
-        coVerify(exactly = 1) { oieRepo.getOieDataForMonth(2026, 6, OieStation.DEFAULT) }
+        coVerify(exactly = 1) { oieRepo.getOieDataForMonth(2026, 5, OieStation.TARTU) }
+        coVerify(exactly = 1) { oieRepo.getOieDataForMonth(2026, 6, OieStation.TARTU) }
+        coVerify(exactly = 0) { oieRepo.getOieDataForMonth(any(), any(), OieStation.TALLINN) }
+
+        viewModel.setSelectedStation(OieStation.TALLINN)
+        testDispatcher.scheduler.runCurrent()
+        viewModel.setSelectedStation(OieStation.TARTU)
+        testDispatcher.scheduler.runCurrent()
+        viewModel.setSelectedStation(OieStation.TARTU)
+        testDispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 1) { oieRepo.getOieDataForMonth(2026, 5, OieStation.TALLINN) }
+        coVerify(exactly = 1) { oieRepo.getOieDataForMonth(2026, 5, OieStation.TARTU) }
+        coVerify(exactly = 6) { diaryEntries.getDatesWithEntries(any(), any()) }
+    }
+
+    @Test(timeout = 30_000)
+    fun `a city change redraws the dots and the day sheet summary from that city's readings`() {
+        val tallinnDay = OieMeasurement(measured = "$TEST_DATE 12:00:00", value = "3", station = OieStation.TALLINN.id, indicator = 48)
+        val tartuDay = OieMeasurement(measured = "$TEST_DATE 12:00:00", value = "200", station = OieStation.TARTU.id, indicator = 48)
+        coEvery { oieRepo.getOieDataForMonth(2026, 8, OieStation.TALLINN) } returns listOf(tallinnDay)
+        coEvery { oieRepo.getOieDataForMonth(2026, 8, OieStation.TARTU) } returns listOf(tartuDay)
+        stubEmptyDay()
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+            oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { TEST_DATE })
+        testDispatcher.scheduler.runCurrent()
+        fun severityOfTheDay() = (viewModel.calendarState.value as CalendarUiState.Ready).days.single { it.dateStr == TEST_DATE }.oieMaxSeverity
+        val tallinnSeverity = severityOfTheDay()
+
+        viewModel.setSelectedStation(OieStation.TARTU)
+        testDispatcher.scheduler.runCurrent()
+        assertNotEquals("the dot follows the city", tallinnSeverity, severityOfTheDay())
+
+        viewModel.selectDay(TEST_DATE)
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(listOf("200"), viewModel.selectedDay.value?.oieSummary?.map { it.value })
+
+        viewModel.setSelectedStation(OieStation.TALLINN)
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(listOf("3"), viewModel.selectedDay.value?.oieSummary?.map { it.value })
+    }
+
+    @Test(timeout = 30_000)
+    fun `a day sheet opened before its city's month has loaded gets the summary when the month lands`() {
+        val tartuOie = CompletableDeferred<List<OieMeasurement>>()
+        val tartuDay = OieMeasurement(measured = "$TEST_DATE 12:00:00", value = "200", station = OieStation.TARTU.id, indicator = 48)
+        coEvery { oieRepo.getOieDataForMonth(2026, 8, OieStation.TALLINN) } returns emptyList()
+        coEvery { oieRepo.getOieDataForMonth(2026, 8, OieStation.TARTU) } coAnswers { tartuOie.await() }
+        stubEmptyDay()
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+            oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { TEST_DATE })
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.setSelectedStation(OieStation.TARTU)
+        testDispatcher.scheduler.runCurrent()
+        viewModel.selectDay(TEST_DATE)
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(emptyList<OieMeasurement>(), viewModel.selectedDay.value?.oieSummary)
+
+        tartuOie.complete(listOf(tartuDay))
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(listOf("200"), viewModel.selectedDay.value?.oieSummary?.map { it.value })
+    }
+
+    @Test(timeout = 30_000)
+    fun `a city change while a load is suspended cancels it, so only the new city is shown and the old one is fetched again later`() {
+        every { profileStore.getSelectedStation() } returns OieStation.TARTU
+        val tartuOie = CompletableDeferred<List<OieMeasurement>>()
+        val tallinnDay = OieMeasurement(measured = "$TEST_DATE 12:00:00", value = "200", station = OieStation.TALLINN.id, indicator = 48)
+        coEvery { oieRepo.getOieDataForMonth(2026, 8, OieStation.TARTU) } coAnswers { tartuOie.await() } andThen emptyList()
+        coEvery { oieRepo.getOieDataForMonth(2026, 8, OieStation.TALLINN) } returns listOf(tallinnDay)
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+            oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { TEST_DATE })
+        testDispatcher.scheduler.runCurrent()
+        assertEquals("the Tartu load waits on its pollen", CalendarUiState.Loading, viewModel.calendarState.value)
+
+        viewModel.setSelectedStation(OieStation.TALLINN)
+        testDispatcher.scheduler.runCurrent()
+        tartuOie.complete(emptyList())
+        testDispatcher.scheduler.runCurrent()
+
+        val ready = viewModel.calendarState.value as CalendarUiState.Ready
+        assertNotEquals(OieSeverity.NONE, ready.days.single { it.dateStr == TEST_DATE }.oieMaxSeverity)
+        coVerify(exactly = 1) { diaryEntries.getDatesWithEntries("2026-08", null) }
+        viewModel.setSelectedStation(OieStation.TARTU)
+        testDispatcher.scheduler.runCurrent()
+        coVerify(exactly = 2) { oieRepo.getOieDataForMonth(2026, 8, OieStation.TARTU) }
     }
 
     @Test(timeout = 30_000)

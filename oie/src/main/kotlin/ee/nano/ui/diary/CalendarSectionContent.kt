@@ -738,6 +738,10 @@ fun CalendarSyncOrchestration(
 ) {
     if (syncViewModel == null) return
 
+    LaunchedEffect(state.selectedContext.station) {
+        viewModel.setSelectedStation(state.selectedContext.station)
+    }
+
     val currentTargetUid by rememberUpdatedState(state.activeTargetUid)
     val selectedChildUid by rememberUpdatedState(state.selectedChildUid)
     val selectedDependentId by rememberUpdatedState(state.selectedDependentId)

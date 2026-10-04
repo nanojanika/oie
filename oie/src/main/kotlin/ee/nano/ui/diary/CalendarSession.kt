@@ -1,12 +1,17 @@
 package ee.nano.ui.diary
 
+import ee.nano.domain.enum.OieStation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.LocalDate
 import java.time.YearMonth
 
-internal class CalendarSession(today: () -> String, private val reloadCalendar: () -> Unit) {
+internal class CalendarSession(
+    today: () -> String,
+    station: OieStation,
+    private val reloadCalendar: () -> Unit
+) {
 
     var activeTargetUid: String? = null
         private set
@@ -19,11 +24,14 @@ internal class CalendarSession(today: () -> String, private val reloadCalendar: 
 
     private var month: YearMonth = YearMonth.from(LocalDate.parse(today()))
 
+    var station: OieStation = station
+        private set
+
     val currentYear: Int get() = month.year
 
     val currentMonth: Int get() = month.monthValue
 
-    fun shownMonth(): ShownMonth = ShownMonth(month, activeTargetUid)
+    fun shownMonth(): ShownMonth = ShownMonth(month, activeTargetUid, station)
 
     fun reload() = reloadCalendar()
 
@@ -35,6 +43,12 @@ internal class CalendarSession(today: () -> String, private val reloadCalendar: 
             _activeTargetUidFlow.value = uid
             reload()
         }
+    }
+
+    fun setStation(station: OieStation) {
+        if (this.station == station) return
+        this.station = station
+        reload()
     }
 
     fun navigateMonth(delta: Int) {
@@ -53,8 +67,13 @@ internal class CalendarSession(today: () -> String, private val reloadCalendar: 
     }
 }
 
-internal data class ShownMonth(val month: YearMonth, val targetUid: String?) {
+internal data class ShownMonth(
+    val month: YearMonth,
+    val targetUid: String?,
+    val station: OieStation
+) {
     val key: String get() = month.toString()
+    val oieKey: Pair<OieStation, String> get() = station to key
     val start: String get() = month.atDay(1).toString()
     val end: String get() = month.atEndOfMonth().toString()
 }

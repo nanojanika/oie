@@ -24,7 +24,7 @@ import java.time.YearMonth
 
 class CalendarMonthGridTest {
 
-    private val may = ShownMonth(YearMonth.of(2026, 5), targetUid = null)
+    private val may = ShownMonth(YearMonth.of(2026, 5), targetUid = null, station = OieStation.TALLINN)
     private var today = "2026-05-04"
     private val oie = FakeOieRepository(
         listOf(
@@ -67,7 +67,7 @@ class CalendarMonthGridTest {
     @Test
     fun `a month's pollen is fetched once and then served from the cache by day`() {
         val grid = grid()
-        assertTrue("nothing is cached before the month loads", grid.oieForDay("2026-05-04").isEmpty())
+        assertTrue("nothing is cached before the month loads", grid.oieForDay("2026-05-04", OieStation.TALLINN).isEmpty())
 
         runBlocking {
             grid.loadOieForMonth(may)
@@ -75,8 +75,33 @@ class CalendarMonthGridTest {
         }
 
         assertEquals(1, monthFetches)
-        assertEquals(listOf("10"), grid.oieForDay("2026-05-04").map { it.value })
-        assertTrue(grid.oieForDay("2026-06-04").isEmpty())
+        assertEquals(listOf("10"), grid.oieForDay("2026-05-04", OieStation.TALLINN).map { it.value })
+        assertTrue(grid.oieForDay("2026-06-04", OieStation.TALLINN).isEmpty())
+    }
+
+    @Test
+    fun `each city's month is fetched for that city and cached apart from the others`() {
+        val requested = mutableListOf<OieStation>()
+        val tartuReading = OieMeasurement(measured = "2026-05-04 12:00:00", value = "77", station = OieStation.TARTU.id, indicator = 48)
+        val perCity = object : IOieRepository by oie {
+            override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation): List<OieMeasurement> {
+                requested += station
+                return if (station == OieStation.TARTU) listOf(tartuReading) else oie.getOieDataForMonth(year, month, station)
+            }
+        }
+        val grid = grid(oieRepo = perCity)
+        val mayInTartu = may.copy(station = OieStation.TARTU)
+
+        val tartu = runBlocking { grid.loadOieForMonth(mayInTartu) }
+        runBlocking {
+            grid.loadOieForMonth(may)
+            grid.loadOieForMonth(mayInTartu)
+        }
+
+        assertEquals(listOf("77"), tartu.map { it.value })
+        assertEquals("one fetch per city, the second Tartu load is cached", listOf(OieStation.TARTU, OieStation.TALLINN), requested)
+        assertEquals(listOf("77"), grid.oieForDay("2026-05-04", OieStation.TARTU).map { it.value })
+        assertEquals(listOf("10"), grid.oieForDay("2026-05-04", OieStation.TALLINN).map { it.value })
     }
 
     @Test
@@ -119,9 +144,9 @@ class CalendarMonthGridTest {
     @Test
     fun `February and 30-day months have their real length in the grid and the queries`() {
         val grid = grid()
-        val february = ShownMonth(YearMonth.of(2026, 2), targetUid = null)
-        val leapFebruary = ShownMonth(YearMonth.of(2028, 2), targetUid = null)
-        val april = ShownMonth(YearMonth.of(2026, 4), targetUid = "child")
+        val february = ShownMonth(YearMonth.of(2026, 2), targetUid = null, station = OieStation.TALLINN)
+        val leapFebruary = ShownMonth(YearMonth.of(2028, 2), targetUid = null, station = OieStation.TALLINN)
+        val april = ShownMonth(YearMonth.of(2026, 4), targetUid = "child", station = OieStation.TALLINN)
 
         assertEquals(28, grid.buildCalendarDays(february, emptyList(), emptySet()).count { !it.isPadding })
         assertEquals(29, grid.buildCalendarDays(leapFebruary, emptyList(), emptySet()).count { !it.isPadding })
@@ -151,7 +176,10 @@ class CalendarMonthGridTest {
             override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation): List<OieMeasurement> =
                 oieAnswer()
         }
-        assertTrue(runBlocking { grid(oieRepo = flakyOie).loadOieForMonth(may) }.isEmpty())
+        val failedOnce = grid(oieRepo = flakyOie)
+        assertTrue(runBlocking { failedOnce.loadOieForMonth(may) }.isEmpty())
+        oieAnswer = { oie.getOieDataForMonth(2026, 5, OieStation.DEFAULT) }
+        assertEquals("a failure is not cached, so the next load tries again", 2, runBlocking { failedOnce.loadOieForMonth(may) }.size)
 
         val grid = grid(oieRepo = flakyOie)
         oieAnswer = { awaitCancellation() }
