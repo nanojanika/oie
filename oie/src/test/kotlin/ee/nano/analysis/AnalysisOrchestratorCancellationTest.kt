@@ -12,7 +12,7 @@ import org.junit.Test
 class AnalysisOrchestratorCancellationTest {
 
     @Test
-    fun `cancelForContext emits LoadCancelled`() = runTest {
+    fun `cancel emits LoadCancelled`() = runTest {
         val orchestrator = AnalysisOrchestrator(this)
         val events = mutableListOf<AnalysisOrchestratorEvent>()
         val collector = launch { orchestrator.events.collect { events.add(it) } }
@@ -25,7 +25,7 @@ class AnalysisOrchestratorCancellationTest {
             while (events.none { it is AnalysisOrchestratorEvent.LoadStarted }) delay(10)
         }
 
-        orchestrator.cancelForContext()
+        orchestrator.cancel()
 
         kotlinx.coroutines.withTimeout(1_000) {
             while (events.none { it is AnalysisOrchestratorEvent.LoadCancelled }) delay(10)

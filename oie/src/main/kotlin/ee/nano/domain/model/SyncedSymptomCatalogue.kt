@@ -56,7 +56,7 @@ internal class SyncedSymptomCatalogue(
             .groupBy({ it.first }, { it.second })
 
     companion object {
-        const val ANALYSIS_FIRST_SYNTHETIC_ID = -2L
+        const val ANALYSIS_FIRST_SYNTHETIC_ID = MARKED_DAY_SYMPTOM_ID - 1
 
         const val UNKNOWN_SYMPTOM_NAME_ET = "Tundmatu sümptom"
         private const val UNKNOWN_SYMPTOM_ICON = "❔"

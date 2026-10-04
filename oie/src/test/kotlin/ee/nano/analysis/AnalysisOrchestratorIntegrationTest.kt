@@ -57,7 +57,7 @@ class AnalysisOrchestratorIntegrationTest {
     }
 
     @Test
-    fun `cancelForContext cancels running load`() = runTest {
+    fun `cancel cancels running load`() = runTest {
         val orchestrator = AnalysisOrchestrator(this)
         var ran = false
         val events = mutableListOf<AnalysisOrchestratorEvent>()
@@ -70,7 +70,7 @@ class AnalysisOrchestratorIntegrationTest {
         }
 
         delay(50)
-        orchestrator.cancelForContext()
+        orchestrator.cancel()
 
         kotlinx.coroutines.withTimeout(1_000) {
             while (!events.any { it is AnalysisOrchestratorEvent.LoadCancelled }) delay(10)

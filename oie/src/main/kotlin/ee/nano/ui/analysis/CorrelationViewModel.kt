@@ -325,10 +325,10 @@ internal fun mergeSyncedDiary(
     val entries   = localEntries.toMutableList()
     val symptoms  = localSymptoms.toMutableList()
     val allergens = localAllergens.toMutableList()
-    val catalogue = SyncedSymptomCatalogue(localCatalogue, firstSyntheticId = -1L)
+    val catalogue = SyncedSymptomCatalogue(localCatalogue, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
     val localById = localEntries.associateBy { it.id }
     val takenIds  = localEntries.mapTo(mutableSetOf()) { it.id }
-    var nextSyntheticId = -1L
+    var nextSyntheticId = SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID
 
     for (group in synced) {
         for (detail in group.details) {

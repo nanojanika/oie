@@ -26,6 +26,7 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.usecase.MultiStationOie
@@ -892,8 +893,8 @@ class CorrelationViewModelTest {
                 )
             )
         )
-        assertEquals(listOf(1L, -1L), merged.entries.map { it.id })
-        assertEquals(listOf(DiarySymptom(diaryEntryId = -1L, symptomId = 7)), merged.symptoms)
+        assertEquals(listOf(1L, -2L), merged.entries.map { it.id })
+        assertEquals(listOf(DiarySymptom(diaryEntryId = -2L, symptomId = 7)), merged.symptoms)
     }
 
     @Test
@@ -917,8 +918,8 @@ class CorrelationViewModelTest {
                 )
             )
         )
-        assertEquals(listOf(1L, -1L), merged.entries.map { it.id })
-        assertEquals(listOf(1L to "Kass", -1L to "Kask"), merged.allergens.map { it.diaryEntryId to it.name })
+        assertEquals(listOf(1L, -2L), merged.entries.map { it.id })
+        assertEquals(listOf(1L to "Kass", -2L to "Kask"), merged.allergens.map { it.diaryEntryId to it.name })
     }
 
     @Test
@@ -945,9 +946,11 @@ class CorrelationViewModelTest {
             emptyList(), emptyList(), emptyList(), localCatalogue,
             listOf(SyncedDiaryGroup(listOf(detail), sharesLocalRows = false))
         )
-        assertEquals(listOf(5L, -1L, 2L), merged.symptoms.map { it.symptomId })
-        assertEquals("Lapse oma", merged.symptomCatalogue.single { it.id == -1L }.nameEt)
+        assertEquals(listOf(5L, -2L, 2L), merged.symptoms.map { it.symptomId })
+        assertEquals("Lapse oma", merged.symptomCatalogue.single { it.id == -2L }.nameEt)
         assertEquals(4, merged.symptomCatalogue.size)
+        assertTrue(merged.symptomCatalogue.none { it.id == MARKED_DAY_SYMPTOM_ID })
+        assertTrue(merged.symptoms.none { it.symptomId == MARKED_DAY_SYMPTOM_ID })
     }
 
     private class FailingForTartuRepository(private val day: String) : IOieRepository {

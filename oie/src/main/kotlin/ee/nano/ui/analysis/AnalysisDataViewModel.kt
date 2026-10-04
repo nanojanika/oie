@@ -236,6 +236,14 @@ class AnalysisDataViewModel(
         _uiState.value = _uiState.value.copy(zoomLevel = zoom.coerceIn(1f, 4f))
     }
 
+    private var startZoomApplied = false
+
+    fun applyStartZoom(isTablet: Boolean) {
+        if (startZoomApplied) return
+        startZoomApplied = true
+        setZoom(startZoom(_uiState.value.zoomLevel, isTablet))
+    }
+
     fun exportCsv(
         action: CsvExportAction,
         lang: AppLanguage = AppLanguage.ET,
@@ -327,3 +335,8 @@ class AnalysisDataViewModel(
     }
 
 }
+
+private const val TABLET_START_ZOOM = 1.5f
+
+internal fun startZoom(zoomLevel: Float, isTablet: Boolean): Float =
+    if (isTablet) zoomLevel.coerceAtLeast(TABLET_START_ZOOM) else zoomLevel

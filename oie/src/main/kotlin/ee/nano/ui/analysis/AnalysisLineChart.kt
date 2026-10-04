@@ -4,6 +4,7 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.model.HealthEvent
 import ee.nano.domain.model.MedicationPeriodDisplay
+import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.analysisChartDescription
@@ -148,7 +149,7 @@ fun AnalysisLineChart(
     val yAxisWidth     = if (isActualTablet) 52.dp else 44.dp
     val vPadding       = 0.08f
 
-    var localZoom by remember { mutableFloatStateOf(if (isActualTablet) zoomLevel.coerceAtLeast(1.5f) else zoomLevel) }
+    var localZoom by remember { mutableFloatStateOf(zoomLevel) }
     LaunchedEffect(zoomLevel) {
         if (localZoom != zoomLevel) localZoom = zoomLevel
     }
@@ -392,7 +393,7 @@ fun AnalysisLineChart(
                             typeface    = android.graphics.Typeface.DEFAULT_BOLD
                         }
                         val markedDayIcon = monitoredSymptomIds.firstOrNull()
-                            ?.let { id -> if (id == -1L) null else allSymptoms.find { it.id == id }?.icon }
+                            ?.let { id -> if (id == MARKED_DAY_SYMPTOM_ID) null else allSymptoms.find { it.id == id }?.icon }
                             ?: MARKED_DAY_ICON
 
                         fun drawSymptomDayTop(x: Float, isMarkedDay: Boolean, badgeFeeling: Int?, event: HealthEvent?) {
@@ -557,7 +558,7 @@ private fun ChartLegend(
     val monitoredIcon: String?
     if (monitoredSymptomIds.size == 1) {
         val id = monitoredSymptomIds.first()
-        if (id == -1L) {
+        if (id == MARKED_DAY_SYMPTOM_ID) {
             monitoredLabel = AppStrings.get("oie.marked_day_default", lang)
             monitoredIcon = null
         } else {
@@ -775,4 +776,3 @@ private fun formatChartDate(iso: String): String {
     if (parts.size != 3) return iso
     return "${parts[2].trimStart('0')}.${parts[1].trimStart('0')}"
 }
-

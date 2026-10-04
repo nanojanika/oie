@@ -2,6 +2,7 @@ package ee.nano.ui.diary
 
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.OieMeasurement
@@ -55,7 +56,7 @@ internal class CalendarMonthGrid(
         val symptomIds = monitoredSymptomIds()
         return if (symptomIds.isNotEmpty()) {
             val specificIds = symptomIds.filter { it > 0 }
-            val plainMarks = if (-1L in symptomIds) {
+            val plainMarks = if (MARKED_DAY_SYMPTOM_ID in symptomIds) {
                 fallbackOnError(emptyList()) { dayMarks.getSymptomMarksInRange(monthStart, monthEnd, targetUid) }
             } else emptyList()
 

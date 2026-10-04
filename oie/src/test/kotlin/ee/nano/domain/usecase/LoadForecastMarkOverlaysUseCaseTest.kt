@@ -4,6 +4,7 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.MedicationRecord
@@ -75,7 +76,7 @@ class LoadForecastMarkOverlaysUseCaseTest {
         assertEquals(emptyMap<String, List<String>>(), coughOnly.markIconsByDate)
         assertEquals(emptyMap<String, List<String>>(), coughOnly.symptomsByDate)
 
-        val anyMark = load(PersonTarget.Self, symptomIds = setOf(-1L), medications = medications)
+        val anyMark = load(PersonTarget.Self, symptomIds = setOf(MARKED_DAY_SYMPTOM_ID), medications = medications)
         assertEquals(setOf("2026-05-02"), anyMark.trendMarkedDates)
         assertEquals(setOf("2026-05-04"), load(PersonTarget.Self, symptomIds = setOf(1L), medications = medications).trendMarkedDates)
         assertEquals(mapOf("2026-05-03" to listOf("🌧")), anyMark.markIconsByDate)
@@ -198,6 +199,23 @@ class LoadForecastMarkOverlaysUseCaseTest {
         )
 
         assertEquals(mapOf("2026-05-04" to listOf("❓ Tundmatu")), overlays.symptomsByDate)
+    }
+
+    @Test
+    fun `the own synced entries are placed only when the own synced overlays are shown`() {
+        sync.remoteOwnDiaryDetails.value = listOf(detail(5L, "2026-05-04", 2L))
+        sync.childrenDiaryDetails.value = mapOf("child" to listOf(detail(6L, "2026-05-05", 1L)))
+        val placed = mutableListOf<Long>()
+        val recordingResolver: (DiaryEntryWithDetails) -> List<DiarySymptom> = { d -> placed += d.entry.id; d.symptoms }
+
+        load(PersonTarget.LinkedChild("child"), symptomsOf = recordingResolver)
+        load(PersonTarget.ManagedDependent("dep"), symptomsOf = recordingResolver)
+        load(PersonTarget.Self, symptomsOf = recordingResolver)
+        assertEquals("only the child's entry was placed", listOf(6L), placed)
+
+        sync.hasLinkedParents.value = true
+        load(PersonTarget.Self, symptomsOf = recordingResolver)
+        assertEquals(listOf(6L, 5L), placed)
     }
 
     private companion object {

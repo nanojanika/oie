@@ -6,6 +6,7 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.HealthEvent
 import ee.nano.domain.model.HealthEventAggregator
+import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationLayer
 import ee.nano.domain.model.MedicationPeriodDisplay
@@ -19,6 +20,7 @@ import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.domain.model.symptomFeelingByDate
 import ee.nano.util.AppLog
+import ee.nano.util.fallbackOnError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -167,7 +169,7 @@ internal class AnalysisDataLoader(
     }
 
     private class LoadInputs(val state: AnalysisDataUiState, val shouldLoadLocalData: Boolean, val symptomIds: Set<Long>) {
-        val showQuickMarks = symptomIds.isEmpty() || -1L in symptomIds
+        val showQuickMarks = symptomIds.isEmpty() || MARKED_DAY_SYMPTOM_ID in symptomIds
         val range = state.startDate..state.endDate
     }
 
@@ -184,10 +186,8 @@ internal class AnalysisDataLoader(
 
     private suspend fun loadMarkedDates(load: LoadInputs): Set<String> {
         val state = load.state
-        val ownMarkedDates: Set<String> = if (load.shouldLoadLocalData && load.showQuickMarks) try {
+        val ownMarkedDates: Set<String> = if (load.shouldLoadLocalData && load.showQuickMarks) fallbackOnError(emptySet()) {
             dayMarks.getMarkedDatesInRange(state.startDate, state.endDate, activeTargetUid()).toSet()
-        } catch (_: Exception) {
-            emptySet()
         } else emptySet()
 
         val childMarkDates = if (load.showQuickMarks) {
@@ -208,13 +208,11 @@ internal class AnalysisDataLoader(
 
     private suspend fun loadLocalDiary(load: LoadInputs): LocalDiary {
         val state = load.state
-        val ownDiaryEntries: List<DiaryEntry> = if (load.shouldLoadLocalData) try {
+        val ownDiaryEntries: List<DiaryEntry> = if (load.shouldLoadLocalData) fallbackOnError(emptyList()) {
             diaryEntries.getEntriesInRange(state.startDate, state.endDate, activeTargetUid())
-        } catch (_: Exception) {
-            emptyList()
         } else emptyList()
 
-        val localAllergensByDate: Map<String, List<AllergenEvent>> = if (load.shouldLoadLocalData && load.showQuickMarks) try {
+        val localAllergensByDate: Map<String, List<AllergenEvent>> = if (load.shouldLoadLocalData && load.showQuickMarks) fallbackOnError(emptyMap()) {
             val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
             diaryEntries.getAllergensInRange(state.startDate, state.endDate, activeTargetUid())
                 .mapNotNull { allergen ->
@@ -223,17 +221,13 @@ internal class AnalysisDataLoader(
                     }
                 }
                 .groupBy({ it.first }, { it.second })
-        } catch (_: Exception) {
-            emptyMap()
         } else emptyMap()
 
-        val localDiarySymptomsByDate: Map<String, List<DiarySymptom>> = if (load.shouldLoadLocalData) try {
+        val localDiarySymptomsByDate: Map<String, List<DiarySymptom>> = if (load.shouldLoadLocalData) fallbackOnError(emptyMap()) {
             val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
             diaryEntries.getDiarySymptomsInRange(state.startDate, state.endDate, activeTargetUid())
                 .mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { date -> date to ds } }
                 .groupBy({ it.first }, { it.second })
-        } catch (_: Exception) {
-            emptyMap()
         } else emptyMap()
         return LocalDiary(localAllergensByDate, localDiarySymptomsByDate)
     }
@@ -277,15 +271,11 @@ internal class AnalysisDataLoader(
 
     private suspend fun loadMedicationPeriods(load: LoadInputs): List<MedicationPeriodDisplay> {
         val state = load.state
-        val localMedicationEntries = if (load.shouldLoadLocalData) {
-            try {
-                medications.getMedicationEntriesInRange(state.startDate, state.endDate, activeTargetUid())
-            } catch (_: Exception) { emptyList() }
+        val localMedicationEntries = if (load.shouldLoadLocalData) fallbackOnError(emptyList()) {
+            medications.getMedicationEntriesInRange(state.startDate, state.endDate, activeTargetUid())
         } else emptyList()
-        val localMedicationRecords = if (load.shouldLoadLocalData) {
-            try {
-                medications.getAllMedicationsOnce(activeTargetUid()).associateBy { it.id }
-            } catch (_: Exception) { emptyMap() }
+        val localMedicationRecords = if (load.shouldLoadLocalData) fallbackOnError(emptyMap()) {
+            medications.getAllMedicationsOnce(activeTargetUid()).associateBy { it.id }
         } else emptyMap()
         fun inRange(entries: List<MedicationEntry>) = entries.filter {
             it.startDate <= state.endDate && (it.endDate == null || it.endDate >= state.startDate)
