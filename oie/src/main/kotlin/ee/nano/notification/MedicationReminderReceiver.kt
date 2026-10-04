@@ -100,7 +100,10 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             payload.remoteId ?: payload.entryId,
             payload.targetUid
         ) ?: medications.findCourseByMatch(
-            ReminderCourseRef(payload.entryId, payload.remoteId, payload.medicationId, payload.startDate),
+            ReminderCourseRef(
+                payload.entryId, payload.remoteId, payload.medicationId, payload.startDate,
+                medicationName = payload.medicationName, isCustom = payload.isCustom
+            ),
             payload.targetUid
         )
         val taken = localEntry?.let {
@@ -131,6 +134,8 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 payload.remoteId?.let { putExtra(EXTRA_REMOTE_ID, it) }
                 putExtra(EXTRA_MEDICATION_ID, payload.medicationId)
                 payload.startDate?.let { putExtra(EXTRA_START_DATE, it) }
+                putExtra(EXTRA_MED_NAME, payload.medicationName)
+                putExtra(EXTRA_IS_CUSTOM, payload.isCustom)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -226,7 +231,9 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             entryId,
             remoteId,
             intent.getLongExtra(EXTRA_MEDICATION_ID, -1L),
-            intent.getStringExtra(EXTRA_START_DATE)
+            intent.getStringExtra(EXTRA_START_DATE),
+            medicationName = intent.getStringExtra(EXTRA_MED_NAME).orEmpty(),
+            isCustom = intent.getBooleanExtra(EXTRA_IS_CUSTOM, false)
         )
 
         val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

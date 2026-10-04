@@ -14,6 +14,7 @@ class MedicationRepositoryImpl(private val dao: MedicationDao) : IMedicationRepo
     override suspend fun insertMedication(medication: MedicationRecord): Long = dao.insertMedication(medication)
     override suspend fun insertMedicationWithFreshId(medication: MedicationRecord): MedicationRecord = dao.insertMedicationWithFreshId(medication)
     override suspend fun adoptMedicationRecord(record: MedicationRecord, targetUid: String?): Long = dao.adoptMedicationRecord(record, targetUid)
+    override suspend fun resolveMedicationRecordId(record: MedicationRecord, targetUid: String?): Long? = dao.resolveMedicationRecordId(record, targetUid)
     override suspend fun updateMedication(medication: MedicationRecord) = dao.updateMedication(medication)
     override suspend fun deleteMedication(medication: MedicationRecord) = dao.deleteMedication(medication)
     override fun getAllMedications(targetUid: String?): Flow<List<MedicationRecord>> = dao.getAllMedications(targetUid)

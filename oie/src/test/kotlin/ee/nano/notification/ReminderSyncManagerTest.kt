@@ -140,6 +140,56 @@ class ReminderSyncManagerTest {
         assertNull(medications.findCourseByMatch(ReminderCourseRef(1L, 900L, 3L, START), "child"))
     }
 
+    @Test
+    fun `a custom medication adopted by name is resolved to its room id before the medication and start match`() = runBlocking {
+        val localMixed = MedicationRecord(id = 42L, name = "Mixed", isCustom = true, targetUid = "child")
+        val adopted = MedicationEntry(id = 5L, medicationId = 42L, startDate = START, remoteId = 77L, targetUid = "child")
+        val medications = FakeMedicationRepository(records = listOf(localMixed), entries = listOf(adopted))
+        val synced = MedicationRecord(id = 5000L, name = "Mixed", isCustom = true)
+        val key = ScopedMedicationEntryId(MedicationSubjectKind.CHILD, "child", 900L)
+
+        val bySync = medications.localReminderCourse(key, MedicationEntry(id = 900L, medicationId = 5000L, startDate = START), synced)
+        val byAlarm = medications.findCourseByMatch(
+            ReminderCourseRef(900L, 900L, 5000L, START, medicationName = "Mixed", isCustom = true),
+            "child"
+        )
+
+        assertEquals(adopted.copy(remoteId = 900L), bySync)
+        assertEquals(adopted.copy(remoteId = 900L), byAlarm)
+        assertNull("without the synced name the raw id resolves nothing", medications.findCourseByMatch(ReminderCourseRef(900L, 900L, 5000L, START, isCustom = true), "child"))
+    }
+
+    @Test
+    fun `without the synced record a custom medication stored under its synced id is still matched`() = runBlocking {
+        val childsCustom = MedicationRecord(id = 5000L, name = "Mixed", isCustom = true, targetUid = "child")
+        val adopted = MedicationEntry(id = 5L, medicationId = 5000L, startDate = START, remoteId = 77L, targetUid = "child")
+        val medications = FakeMedicationRepository(records = listOf(childsCustom), entries = listOf(adopted))
+        val remote = MedicationEntry(id = 900L, medicationId = 5000L, startDate = START)
+
+        val forChild = medications.localReminderCourse(ScopedMedicationEntryId(MedicationSubjectKind.CHILD, "child", 900L), remote)
+        val forOwner = medications.localReminderCourse(ScopedMedicationEntryId(MedicationSubjectKind.OWN, "parent", 900L), remote)
+
+        assertEquals(adopted.copy(remoteId = 900L), forChild)
+        assertNull(forOwner)
+    }
+
+    @Test
+    fun `an unrelated medication sharing the raw id is skipped`() = runBlocking {
+        val othersCustom = MedicationRecord(id = 5000L, name = "Other", isCustom = true, targetUid = "dep")
+        val othersCourse = MedicationEntry(id = 6L, medicationId = 5000L, startDate = START, remoteId = 78L, targetUid = "child")
+        val medications = FakeMedicationRepository(records = listOf(othersCustom), entries = listOf(othersCourse))
+        val ref = ReminderCourseRef(900L, 900L, 5000L, START, medicationName = "Mixed", isCustom = true)
+
+        assertNull(medications.findCourseByMatch(ref, "child"))
+        assertNull(
+            medications.localReminderCourse(
+                ScopedMedicationEntryId(MedicationSubjectKind.CHILD, "child", 900L),
+                MedicationEntry(id = 900L, medicationId = 5000L, startDate = START),
+                MedicationRecord(id = 5000L, name = "Mixed", isCustom = true)
+            )
+        )
+    }
+
     private companion object {
         const val START = "2026-08-01"
     }

@@ -552,6 +552,44 @@ class MedicationReminderAlarmTest {
     }
 
     @Test
+    fun `a taken action from a synced alarm of a custom medication adopted by name logs the adopted course`() {
+        val roles = FakeSyncRoles().apply { currentUid.value = "own-uid" }
+        loadKoinModules(module {
+            single { roles } binds arrayOf(SyncAuthState::class, LinkedChildrenData::class, MedicationRemoteWrites::class, AccountCommands::class)
+        })
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Mixed", isCustom = true)) }
+        val entryId = insertEntry(entry(id = 0L, medicationId = medId).copy(remoteId = 77L))
+        val synced = entry(id = 907L, medicationId = 5_000_000L).copy(remoteId = 907L)
+        receive(MedicationReminderReceiver(), fireableAlarmFor(synced, "Mixed", isCustom = true).intent)
+        val posted = shadowOf(notificationManager).getNotification(
+            requestCode(null, 907L, MedicationReminderIdentity.Purpose.NOTIFICATION)
+        )
+        assertNotNull(posted)
+
+        val today = DateUtils.today()
+        receive(MedicationReminderReceiver(), shadowOf(posted.actions.single().actionIntent).savedIntent)
+        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
+
+        assertNotNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, null) })
+        val upload = roles.calls.single { it.name == "uploadMedicationTakenLogAwait" }
+        assertEquals(907L, (upload.args[1] as MedicationTakenLog).medicationEntryId)
+    }
+
+    @Test
+    fun `a synced alarm of a custom medication adopted by name and taken today stays silent`() {
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Mixed", isCustom = true)) }
+        val entryId = insertEntry(entry(id = 0L, medicationId = medId).copy(remoteId = 77L))
+        val today = DateUtils.today()
+        runBlocking { dao().insertMedicationTakenLog(MedicationTakenLog(medicationEntryId = entryId, date = today)) }
+
+        val synced = entry(id = 908L, medicationId = 5_000_000L).copy(remoteId = 908L)
+        receive(MedicationReminderReceiver(), fireableAlarmFor(synced, "Mixed", isCustom = true).intent)
+        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
+
+        assertTrue(shadowOf(notificationManager).allNotifications.isEmpty())
+    }
+
+    @Test
     fun `a synced alarm for a course adopted by medication and start and taken today stays silent`() {
         val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
         val entryId = insertEntry(entry(id = 0L, medicationId = medId).copy(remoteId = 77L))
@@ -602,8 +640,8 @@ class MedicationReminderAlarmTest {
 
     private class FiredAlarm(val intent: Intent, val triggerMs: Long)
 
-    private fun fireableAlarmFor(entry: MedicationEntry): FiredAlarm {
-        MedicationReminderScheduler.scheduleReminder(app, entry, "Zyrtec", isCustom = false)
+    private fun fireableAlarmFor(entry: MedicationEntry, medicationName: String = "Zyrtec", isCustom: Boolean = false): FiredAlarm {
+        MedicationReminderScheduler.scheduleReminder(app, entry, medicationName, isCustom = isCustom)
         val alarm = alarms().single()
         val intent = shadowOf(alarm.operation).savedIntent
         alarmManager.cancel(alarm.operation!!)

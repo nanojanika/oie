@@ -14,6 +14,8 @@ interface IMedicationRepository {
     suspend fun insertMedicationWithFreshId(medication: MedicationRecord): MedicationRecord
 
     suspend fun adoptMedicationRecord(record: MedicationRecord, targetUid: String?): Long
+
+    suspend fun resolveMedicationRecordId(record: MedicationRecord, targetUid: String?): Long?
     suspend fun updateMedication(medication: MedicationRecord)
     suspend fun deleteMedication(medication: MedicationRecord)
 
