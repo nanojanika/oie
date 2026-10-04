@@ -30,7 +30,6 @@ import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
-import ee.nano.sync.SyncViewModel
 import ee.nano.testsupport.SeasonFixture
 import ee.nano.testsupport.stubAndroidLog
 import ee.nano.testsupport.unstubAndroidLog
@@ -62,11 +61,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import ee.nano.testsupport.ExportCsv
+import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.testsupport.repoFile
 import ee.nano.testsupport.FakePendingCleanupRepository
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import ee.nano.testsupport.analysisDataViewModel
+import java.nio.file.Files
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalysisDataViewModelTest {
@@ -109,6 +111,8 @@ class AnalysisDataViewModelTest {
     private val dayMarks = mockk<IDayMarkRepository>()
     private val pendingCleanups = FakePendingCleanupRepository()
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
+    private val roles = FakeSyncRoles()
+    private val personNames = mutableMapOf<String, String>()
     private val fixture = SeasonFixture.create()
     private val oieRepo = RecordingOieRepository(fixture)
 
@@ -122,6 +126,8 @@ class AnalysisDataViewModelTest {
         every { profileStore.getSelectedStation() } returns OieStation.TALLINN
         every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
         every { profileStore.getMonitoredSymptomIds() } returns emptySet()
+        every { profileStore.profileFlow } returns MutableStateFlow(UserProfile(nickname = "Ann", avatar = "🦊"))
+        every { profileStore.getPersonName(any()) } answers { personNames[firstArg<String?>()] }
 
         coEvery { symptomCatalog.getAllSymptomsOnce() } answers { records.symptomRecords.toList() }
         coEvery { dayMarks.getMarkedDatesInRange(any(), any(), any()) } answers {
@@ -178,7 +184,7 @@ class AnalysisDataViewModelTest {
     private fun realUseCase() = GetMergedOieDataUseCase(oieRepo, NoForecastRepository, fixedClock)
 
     private fun viewModel(useCase: GetMergedOieDataUseCase = realUseCase()) =
-        analysisDataViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = fixedClock, getMergedOieData = useCase)
+        analysisDataViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, pendingCleanups = pendingCleanups, profileStore = profileStore, personCache = profileStore, sync = roles, clock = fixedClock, getMergedOieData = useCase)
 
     private fun TestScope.loaded(
         useCase: GetMergedOieDataUseCase = realUseCase(),
@@ -605,7 +611,7 @@ class AnalysisDataViewModelTest {
             medicationEntries += MedicationEntry(id = 5, medicationId = 5, startDate = D1, targetUid = DEP, createdAt = 0)
             takenLogs += MedicationTakenLog(id = 5, medicationEntryId = 5, date = D3, takenAt = 0)
         }
-        val sync = syncViewModel(
+        val sync = syncState(
             remoteOwnQuickMarks = listOf(
                 QuickMark(id = 10, date = D4, icon = "😷", createdAt = 1, stationId = PARNU),
                 QuickMark(id = 11, date = D5, timeSlot = TimeSlot.HOURLY, hour = 14, icon = "😴", createdAt = 2, stationId = PARNU),
@@ -646,7 +652,7 @@ class AnalysisDataViewModelTest {
             entries += DiaryEntry(id = 2, date = D5, createdAt = 2, stationId = TARTU)
             allergens += AllergenEntry(id = 2, diaryEntryId = 2, name = "Tolm", category = AllergenCategory.DUST, severity = 1)
         }
-        val sync = syncViewModel(
+        val sync = syncState(
             remoteOwnSymptomMarks = listOf(SymptomMark(id = 1, date = D2, stationId = PARNU)),
             remoteOwnDiaryDetails = listOf(
                 DiaryEntryWithDetails(
@@ -674,10 +680,10 @@ class AnalysisDataViewModelTest {
             quickMarks += QuickMark(id = 10, date = D4, icon = "🤧", createdAt = 1, stationId = TARTU)
             symptomMarks += SymptomMark(id = 5, date = OUT_AFTER, stationId = TARTU, targetUid = DEP)
         }
-        val self = syncViewModel(
+        val self = syncState(
             remoteOwnQuickMarks = listOf(QuickMark(id = 10, date = OUT_AFTER, icon = "🤧", createdAt = 1, stationId = TARTU))
         )
-        val dependent = syncViewModel(
+        val dependent = syncState(
             names = mapOf(DEP to "Dep"),
             dependentSymptomMarks = mapOf(DEP to listOf(SymptomMark(id = 5, date = D6, stationId = PARNU, targetUid = DEP)))
         )
@@ -699,7 +705,7 @@ class AnalysisDataViewModelTest {
         }
         pendingCleanups.insertPendingRemoteCleanup(PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 9, survivorId = 1))
         pendingCleanups.insertPendingRemoteCleanup(PendingRemoteCleanup(id = 2, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 7, survivorId = 8, targetUid = DEP))
-        val sync = syncViewModel(
+        val sync = syncState(
             remoteOwnDiaryDetails = listOf(
                 DiaryEntryWithDetails(DiaryEntry(id = 1, date = D3, createdAt = 1, stationId = JOHVI), emptyList(),
                     listOf(AllergenEntry(id = 1, diaryEntryId = 1, name = "Kask", category = AllergenCategory.OTHER, severity = 1))),
@@ -724,7 +730,7 @@ class AnalysisDataViewModelTest {
             medicationEntries += MedicationEntry(id = 1, medicationId = 1, startDate = D1, endDate = D3, createdAt = 0)
             takenLogs += MedicationTakenLog(id = 1, medicationEntryId = 1, date = D2, takenAt = 0)
         }
-        val sync = syncViewModel(
+        val sync = syncState(
             remoteOwnMedicationEntries = records.medicationEntries.toList(),
             remoteOwnMedicationRecords = records.medicationRecords.toList(),
             remoteOwnMedicationTakenLogs = records.takenLogs.toList()
@@ -743,7 +749,7 @@ class AnalysisDataViewModelTest {
             medicationEntries += MedicationEntry(id = 5, medicationId = 1, startDate = D1, endDate = D3, remoteId = 100, createdAt = 0)
             takenLogs += MedicationTakenLog(id = 7, medicationEntryId = 5, date = D2, takenAt = 0)
         }
-        val sync = syncViewModel(
+        val sync = syncState(
             remoteOwnMedicationEntries = listOf(MedicationEntry(id = 100, medicationId = 9, startDate = D1, endDate = D4, createdAt = 0)),
             remoteOwnMedicationRecords = listOf(MedicationRecord(id = 9, name = "Testravim", createdAt = 0)),
             remoteOwnMedicationTakenLogs = listOf(
@@ -766,7 +772,7 @@ class AnalysisDataViewModelTest {
         val vm = loaded()
         coEvery { medications.getMedicationTakenLogsInRange(any(), any(), any()) } throws IllegalStateException("db closed")
 
-        val event = exportEvent(vm, setOf("self"), syncViewModel())
+        val event = exportEvent(vm, setOf("self"), syncState())
 
         assertEquals(CsvExportEvent.Failed, event)
         assertTrue(lines.any { it.message == "csv export failed" && it.error is IllegalStateException })
@@ -775,7 +781,7 @@ class AnalysisDataViewModelTest {
     @Test
     fun `an export finished while nobody collects reaches the next collector once`() = runTest {
         val vm = loaded()
-        vm.exportCsv(CsvExportAction.SHARE, AppLanguage.EN, setOf("self"), syncViewModel())
+        vm.exportCsv(CsvExportAction.SHARE, AppLanguage.EN, setOf("self"))
         advanceUntilIdle()
 
         val event = withTimeout(5_000) { vm.csvExportEvent.first() }
@@ -789,9 +795,9 @@ class AnalysisDataViewModelTest {
     @Test
     fun `an export nobody collected for longer than the event lifetime is dropped, a newer one still arrives`() = runTest {
         val clock = TestClock("2026-08-14T00:00:00Z")
-        val vm = analysisDataViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = clock, getMergedOieData = realUseCase())
+        val vm = analysisDataViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, pendingCleanups = pendingCleanups, profileStore = profileStore, personCache = profileStore, sync = roles, clock = clock, getMergedOieData = realUseCase())
         advanceUntilIdle()
-        vm.exportCsv(CsvExportAction.SHARE, AppLanguage.EN, setOf("self"), syncViewModel())
+        vm.exportCsv(CsvExportAction.SHARE, AppLanguage.EN, setOf("self"))
         advanceUntilIdle()
 
         clock.now = clock.now.plusMillis(EXPORT_EVENT_TTL_MS + 1)
@@ -800,7 +806,7 @@ class AnalysisDataViewModelTest {
         assertFalse(stale.isCompleted)
         stale.cancel()
 
-        vm.exportCsv(CsvExportAction.SAVE, AppLanguage.EN, setOf("self"), syncViewModel())
+        vm.exportCsv(CsvExportAction.SAVE, AppLanguage.EN, setOf("self"))
         advanceUntilIdle()
         assertTrue(withTimeout(5_000) { vm.csvExportEvent.first() } is CsvExportEvent.Save)
     }
@@ -809,10 +815,10 @@ class AnalysisDataViewModelTest {
     fun `the export renders through the injected use case in the requested language`() = runTest {
         val exportCsvUseCase = mockk<ExportCsvUseCase>()
         every { exportCsvUseCase.invoke(any(), any()) } returns "stub\n"
-        val vm = analysisDataViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = fixedClock, getMergedOieData = realUseCase(), exportCsvUseCase = exportCsvUseCase)
+        val vm = analysisDataViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, pendingCleanups = pendingCleanups, profileStore = profileStore, personCache = profileStore, sync = roles, clock = fixedClock, getMergedOieData = realUseCase(), exportCsvUseCase = exportCsvUseCase)
         advanceUntilIdle()
 
-        val payload = export(vm, setOf("self"), syncViewModel()).payload
+        val payload = export(vm, setOf("self"), syncState()).payload
 
         assertEquals("stub\n", payload.csv)
         verify(exactly = 1) { exportCsvUseCase.invoke(any(), AppLanguage.EN) }
@@ -824,7 +830,7 @@ class AnalysisDataViewModelTest {
             medicationRecords += MedicationRecord(id = 1, name = "Testravim", createdAt = 0)
             medicationEntries += MedicationEntry(id = 1, medicationId = 1, startDate = D1, endDate = D2, createdAt = 0)
         }
-        val sync = syncViewModel(
+        val sync = syncState(
             remoteOwnMedicationEntries = listOf(MedicationEntry(id = 1, medicationId = 9, startDate = D1, endDate = D3, createdAt = 0))
         )
         val vm = loaded()
@@ -835,7 +841,7 @@ class AnalysisDataViewModelTest {
 
     @Test
     fun `self export reads every remote diary entry of a day`() = runTest {
-        val sync = syncViewModel(
+        val sync = syncState(
             remoteOwnDiaryDetails = listOf(
                 DiaryEntryWithDetails(
                     DiaryEntry(id = 1, date = D3, createdAt = 1),
@@ -888,7 +894,7 @@ class AnalysisDataViewModelTest {
 
     @Test
     fun `child export reads every diary entry of a day`() = runTest {
-        val sync = syncViewModel(
+        val sync = syncState(
             names = mapOf("kid" to "Kid"),
             childrenDiaryDetails = mapOf("kid" to listOf(
                 DiaryEntryWithDetails(
@@ -914,7 +920,7 @@ class AnalysisDataViewModelTest {
     fun `child export names the child's symptoms by their synced record and prints the highest rated feeling`() = runTest {
         val custom = SymptomRecord(id = 77, nameEt = "Omasümptom", icon = "🧪", isCustom = true)
         val childsOwnTest = SymptomRecord(id = 42, nameEt = "Testsümptom", icon = "🤒")
-        val sync = syncViewModel(
+        val sync = syncState(
             names = mapOf("kid" to "Kid"),
             childrenSymptomMarks = mapOf("kid" to listOf(SymptomMark(id = 1, date = D3), SymptomMark(id = 2, date = D4))),
             childrenDiaryDetails = mapOf("kid" to listOf(
@@ -952,7 +958,7 @@ class AnalysisDataViewModelTest {
             quickMarks += QuickMark(id = 20, date = D5, icon = "🤧", createdAt = 1, targetUid = DEP, stationId = TARTU)
             quickMarks += QuickMark(id = 30, date = D7, icon = "🤧", createdAt = 1)
         }
-        val sync = syncViewModel(
+        val sync = syncState(
             names = mapOf(DEP to "Dep"),
             dependentSymptomMarks = mapOf(DEP to listOf(
                 SymptomMark(id = 5, date = D2, targetUid = DEP, stationId = PARNU),
@@ -1001,12 +1007,12 @@ class AnalysisDataViewModelTest {
         }
         val vm = loaded()
 
-        val roomOnly = ExportCsv.parse(export(vm, setOf("dependent:$DEP"), syncViewModel(names = mapOf(DEP to "Dep"))).payload.csv)
+        val roomOnly = ExportCsv.parse(export(vm, setOf("dependent:$DEP"), syncState(names = mapOf(DEP to "Dep"))).payload.csv)
         assertEquals("Sõltlaseravim 02.06.2026–04.06.2026 Active", roomOnly.cell(D3, "Dep - Medication periods"))
         assertEquals("Sõltlaseravim", roomOnly.cell(D3, "Dep - Medication taken"))
         assertEquals("", roomOnly.cell(D1, "Dep - Medication periods"))
 
-        val sync = syncViewModel(
+        val sync = syncState(
             names = mapOf(DEP to "Dep"),
             dependentMedicationEntries = mapOf(DEP to listOf(
                 MedicationEntry(id = 5, medicationId = 5, startDate = D2, endDate = D3, targetUid = DEP, createdAt = 0),
@@ -1046,7 +1052,7 @@ class AnalysisDataViewModelTest {
     @Test
     fun `an unknown key exports an empty block titled with the key`() = runTest {
         val vm = loaded()
-        val event = export(vm, setOf("nobody"), syncViewModel())
+        val event = export(vm, setOf("nobody"), syncState())
 
         val csv = ExportCsv.parse(event.payload.csv)
         assertEquals(listOf("nobody"), csv.people())
@@ -1059,15 +1065,61 @@ class AnalysisDataViewModelTest {
         }
     }
 
+    @Test
+    fun `the csv for self, a linked child and a dependent is unchanged byte for byte`() = runTest {
+        seedOwnRecords()
+        val sync = syncState(
+            names = mapOf("kid" to "Kid", DEP to "Dep"),
+            remoteOwnQuickMarks = listOf(QuickMark(id = 10, date = D4, icon = "😷", createdAt = 1, stationId = PARNU)),
+            remoteOwnSymptomMarks = listOf(SymptomMark(id = 11, date = D6, stationId = JOHVI)),
+            remoteOwnMedicationRecords = listOf(MedicationRecord(id = 60, name = "Peegelravim", createdAt = 0)),
+            remoteOwnMedicationEntries = listOf(MedicationEntry(id = 61, medicationId = 60, startDate = D2, endDate = D4, createdAt = 0)),
+            remoteOwnMedicationTakenLogs = listOf(MedicationTakenLog(id = 62, medicationEntryId = 61, date = D3, takenAt = 0)),
+            childrenSymptomMarks = mapOf("kid" to listOf(SymptomMark(id = 1, date = D2, stationId = JOHVI))),
+            childrenDiaryDetails = mapOf("kid" to listOf(
+                DiaryEntryWithDetails(
+                    DiaryEntry(id = 50, date = D3, createdAt = 1, stationId = TARTU),
+                    listOf(DiarySymptom(50, 1, 3)),
+                    listOf(AllergenEntry(id = 1, diaryEntryId = 50, name = "Lepp", category = AllergenCategory.OTHER, severity = 2))
+                )
+            )),
+            childrenQuickMarks = mapOf("kid" to listOf(QuickMark(id = 30, date = D4, timeSlot = TimeSlot.MORNING, icon = "🤧", createdAt = 1, stationId = PARNU))),
+            childrenMedicationEntries = mapOf("kid" to listOf(MedicationEntry(id = 40, medicationId = 41, startDate = D1, endDate = D3, createdAt = 0))),
+            childrenMedicationRecords = mapOf("kid" to listOf(MedicationRecord(id = 41, name = "Lapseravim", createdAt = 0))),
+            childrenMedicationTakenLogs = mapOf("kid" to listOf(MedicationTakenLog(id = 1, medicationEntryId = 40, date = D2, takenAt = 0))),
+            dependentSymptomMarks = mapOf(DEP to listOf(SymptomMark(id = 5, date = D5, targetUid = DEP, stationId = PARNU))),
+            dependentQuickMarks = mapOf(DEP to listOf(QuickMark(id = 20, date = D6, icon = "😴", createdAt = 1, targetUid = DEP, stationId = TARTU))),
+            dependentMedicationRecords = mapOf(DEP to listOf(MedicationRecord(id = 70, name = "Sõltlase peegel", targetUid = DEP, createdAt = 0))),
+            dependentMedicationEntries = mapOf(DEP to listOf(MedicationEntry(id = 71, medicationId = 70, startDate = D3, endDate = D5, targetUid = DEP, createdAt = 0))),
+            dependentMedicationTakenLogs = mapOf(DEP to listOf(MedicationTakenLog(id = 72, medicationEntryId = 71, date = D4, takenAt = 0)))
+        )
+        val vm = loaded()
+
+        val csv = export(vm, linkedSetOf("self", "child:kid", "dependent:$DEP"), sync).payload.csv
+
+        assertMatchesGolden("analysis_export_self_child_dependent.csv", csv)
+    }
+
+    private fun assertMatchesGolden(name: String, actual: String) {
+        val outDir = repoFile("oie").toPath().resolve("build/generated_test_baselines")
+        Files.createDirectories(outDir)
+        val written = outDir.resolve(name)
+        Files.write(written, actual.toByteArray(Charsets.UTF_8))
+        val golden = javaClass.getResource("/expected_exports/$name")?.readText(Charsets.UTF_8)
+            ?: error("No golden file src/test/resources/expected_exports/$name; review $written and copy it there")
+        assertEquals("Export changed; compare $written with src/test/resources/expected_exports/$name", golden, actual)
+    }
+
     private suspend fun TestScope.exportEvent(
         vm: AnalysisDataViewModel,
         keys: Set<String>,
-        sync: SyncViewModel,
+        sync: SyncState,
         action: CsvExportAction = CsvExportAction.SAVE
     ): CsvExportEvent {
         val event = async { vm.csvExportEvent.first() }
         runCurrent()
-        vm.exportCsv(action, AppLanguage.EN, keys, sync)
+        sync.applyTo(roles)
+        vm.exportCsv(action, AppLanguage.EN, keys)
         advanceUntilIdle()
         return withTimeout(5_000) { event.await() }
     }
@@ -1075,11 +1127,11 @@ class AnalysisDataViewModelTest {
     private suspend fun TestScope.export(
         vm: AnalysisDataViewModel,
         keys: Set<String>,
-        sync: SyncViewModel,
+        sync: SyncState,
         action: CsvExportAction = CsvExportAction.SAVE
     ): CsvExportEvent.Ready = exportEvent(vm, keys, sync, action) as CsvExportEvent.Ready
 
-    private fun childSync() = syncViewModel(
+    private fun childSync() = syncState(
         names = mapOf("kid" to "Kid"),
         childrenSymptomMarks = mapOf(
             "kid" to listOf(SymptomMark(id = 1, date = D2, stationId = JOHVI), SymptomMark(id = 2, date = OUT_AFTER)),
@@ -1102,7 +1154,11 @@ class AnalysisDataViewModelTest {
         childrenMedicationTakenLogs = mapOf("kid" to listOf(MedicationTakenLog(id = 1, medicationEntryId = 40, date = D2, takenAt = 0)))
     )
 
-    private fun syncViewModel(
+    private fun interface SyncState {
+        fun applyTo(roles: FakeSyncRoles)
+    }
+
+    private fun syncState(
         names: Map<String, String> = emptyMap(),
         remoteOwnQuickMarks: List<QuickMark> = emptyList(),
         remoteOwnSymptomMarks: List<SymptomMark> = emptyList(),
@@ -1122,28 +1178,27 @@ class AnalysisDataViewModelTest {
         dependentMedicationEntries: Map<String, List<MedicationEntry>> = emptyMap(),
         dependentMedicationRecords: Map<String, List<MedicationRecord>> = emptyMap(),
         dependentMedicationTakenLogs: Map<String, List<MedicationTakenLog>> = emptyMap()
-    ): SyncViewModel = mockk<SyncViewModel>(relaxed = true).also { s ->
-        every { s.profile } returns MutableStateFlow(UserProfile(nickname = "Ann", avatar = "🦊"))
-        every { s.getPersonName(any()) } answers { names[firstArg<String?>()] }
-        every { s.remoteOwnSymptomMarks } returns MutableStateFlow(remoteOwnSymptomMarks)
-        every { s.remoteOwnDiaryEntries } returns MutableStateFlow(emptyList())
-        every { s.remoteOwnDiaryDetails } returns MutableStateFlow(remoteOwnDiaryDetails)
-        every { s.remoteOwnMedicationEntries } returns MutableStateFlow(remoteOwnMedicationEntries)
-        every { s.remoteOwnMedicationRecords } returns MutableStateFlow(remoteOwnMedicationRecords)
-        every { s.remoteOwnMedicationTakenLogs } returns MutableStateFlow(remoteOwnMedicationTakenLogs)
-        every { s.remoteOwnQuickMarks } returns MutableStateFlow(remoteOwnQuickMarks)
-        every { s.childrenSymptomMarks } returns MutableStateFlow(childrenSymptomMarks)
-        every { s.childrenDiaryDetails } returns MutableStateFlow(childrenDiaryDetails)
-        every { s.childrenQuickMarks } returns MutableStateFlow(childrenQuickMarks)
-        every { s.childrenMedicationEntries } returns MutableStateFlow(childrenMedicationEntries)
-        every { s.childrenMedicationRecords } returns MutableStateFlow(childrenMedicationRecords)
-        every { s.childrenMedicationTakenLogs } returns MutableStateFlow(childrenMedicationTakenLogs)
-        every { s.dependentSymptomMarks } returns MutableStateFlow(dependentSymptomMarks)
-        every { s.dependentDiaryDetails } returns MutableStateFlow(dependentDiaryDetails)
-        every { s.dependentQuickMarks } returns MutableStateFlow(dependentQuickMarks)
-        every { s.dependentMedicationEntries } returns MutableStateFlow(dependentMedicationEntries)
-        every { s.dependentMedicationRecords } returns MutableStateFlow(dependentMedicationRecords)
-        every { s.dependentMedicationTakenLogs } returns MutableStateFlow(dependentMedicationTakenLogs)
+    ): SyncState = SyncState { r ->
+        personNames.clear()
+        personNames.putAll(names)
+        r.remoteOwnSymptomMarks.value = remoteOwnSymptomMarks
+        r.remoteOwnDiaryDetails.value = remoteOwnDiaryDetails
+        r.remoteOwnMedicationEntries.value = remoteOwnMedicationEntries
+        r.remoteOwnMedicationRecords.value = remoteOwnMedicationRecords
+        r.remoteOwnMedicationTakenLogs.value = remoteOwnMedicationTakenLogs
+        r.remoteOwnQuickMarks.value = remoteOwnQuickMarks
+        r.childrenSymptomMarks.value = childrenSymptomMarks
+        r.childrenDiaryDetails.value = childrenDiaryDetails
+        r.childrenQuickMarks.value = childrenQuickMarks
+        r.childrenMedicationEntries.value = childrenMedicationEntries
+        r.childrenMedicationRecords.value = childrenMedicationRecords
+        r.childrenMedicationTakenLogs.value = childrenMedicationTakenLogs
+        r.dependentSymptomMarks.value = dependentSymptomMarks
+        r.dependentDiaryDetails.value = dependentDiaryDetails
+        r.dependentQuickMarks.value = dependentQuickMarks
+        r.dependentMedicationEntries.value = dependentMedicationEntries
+        r.dependentMedicationRecords.value = dependentMedicationRecords
+        r.dependentMedicationTakenLogs.value = dependentMedicationTakenLogs
     }
 
     private companion object {
