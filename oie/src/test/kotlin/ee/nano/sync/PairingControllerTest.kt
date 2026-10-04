@@ -1,0 +1,117 @@
+package ee.nano.sync
+
+import ee.nano.domain.model.LinkedParent
+import ee.nano.domain.sync.RelationCommands
+import ee.nano.sync.SyncViewModel.PairingStatus
+import ee.nano.testsupport.FakeSyncRoles
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PairingControllerTest {
+
+    private val roles = FakeSyncRoles().apply { pairingCode = "ABC123" }
+    private var onCodeDeleted: (() -> Unit)? = null
+    private val relations = object : RelationCommands by roles {
+        override fun listenToPairingCodeDeletion(code: String, onDeleted: () -> Unit) {
+            onCodeDeleted = onDeleted
+        }
+    }
+    private val unlinked = mutableListOf<String>()
+
+    private fun TestScope.controller() = PairingController(this, relations) { unlinked += it }
+
+    @Test
+    fun `a generated code expires after ten minutes`() = runTest {
+        val pairing = controller()
+
+        pairing.generatePairingCode()
+        runCurrent()
+        assertEquals("ABC123", pairing.pairingCode.value)
+        assertEquals(PairingStatus.GENERATED, pairing.pairingStatus.value)
+
+        advanceTimeBy(10 * 60 * 1000L - 1)
+        runCurrent()
+        assertEquals(PairingStatus.GENERATED, pairing.pairingStatus.value)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(PairingStatus.EXPIRED, pairing.pairingStatus.value)
+    }
+
+    @Test
+    fun `a parent appearing succeeds and cancels the expiry`() = runTest {
+        val pairing = controller()
+        pairing.generatePairingCode()
+        runCurrent()
+
+        pairing.onLinkedParents(emptyList())
+        assertEquals(PairingStatus.GENERATED, pairing.pairingStatus.value)
+        pairing.onLinkedParents(listOf(LinkedParent("p", "Ema", "🦊")))
+        assertEquals(PairingStatus.SUCCESS, pairing.pairingStatus.value)
+
+        advanceTimeBy(11 * 60 * 1000L)
+        runCurrent()
+        assertEquals(PairingStatus.SUCCESS, pairing.pairingStatus.value)
+    }
+
+    @Test
+    fun `a deleted code fails, and only while it is still waiting`() = runTest {
+        val pairing = controller()
+        pairing.generatePairingCode()
+        runCurrent()
+
+        onCodeDeleted!!.invoke()
+        assertEquals(PairingStatus.FAILED, pairing.pairingStatus.value)
+
+        pairing.generatePairingCode()
+        runCurrent()
+        pairing.onLinkedParents(listOf(LinkedParent("p", "Ema", "🦊")))
+        onCodeDeleted!!.invoke()
+        assertEquals(PairingStatus.SUCCESS, pairing.pairingStatus.value)
+    }
+
+    @Test
+    fun `a regenerated code restarts the expiry`() = runTest {
+        val pairing = controller()
+        pairing.generatePairingCode()
+        runCurrent()
+        advanceTimeBy(6 * 60 * 1000L)
+
+        pairing.generatePairingCode()
+        runCurrent()
+        advanceTimeBy(6 * 60 * 1000L)
+        runCurrent()
+
+        assertEquals(PairingStatus.GENERATED, pairing.pairingStatus.value)
+    }
+
+    @Test
+    fun `no code leaves the status idle`() = runTest {
+        roles.pairingCode = null
+        val pairing = controller()
+
+        pairing.generatePairingCode()
+        runCurrent()
+
+        assertNull(pairing.pairingCode.value)
+        assertEquals(PairingStatus.IDLE, pairing.pairingStatus.value)
+    }
+
+    @Test
+    fun `codes are linked upper-cased and an unlink reports the child`() = runTest {
+        val pairing = controller()
+
+        pairing.linkChildByCode("abc", allowExistingUpdate = true)
+        runCurrent()
+        pairing.unlinkChild("child")
+
+        assertEquals(listOf(FakeSyncRoles.Call("linkChildByCode", listOf("ABC", true)), FakeSyncRoles.Call("unlinkChild", listOf("child"))), roles.calls)
+        assertEquals(listOf("child"), unlinked)
+    }
+}
