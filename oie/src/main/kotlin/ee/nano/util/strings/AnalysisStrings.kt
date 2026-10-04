@@ -144,11 +144,11 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.EN to "Slide horizontally"
     ),
     "analysis.overlaps.title" to mapOf(
-        AppLanguage.ET to "Mis mõjutab sinu päevamärke?",
+        AppLanguage.ET to "Millega sinu päevamärked kattuvad?",
         AppLanguage.EN to "What affects your marked days?"
     ),
     "analysis.overlaps.description" to mapOf(
-        AppLanguage.ET to "Kattuvuste alt leiad peamised õietolmu liigid ja muud tegurid, mis võivad mõjutada sinu päevamärke. Märgi päevikusse oma sümptomeid ja allergeene, et näha personaliseeritud analüüsi.",
+        AppLanguage.ET to "Kattuvuste alt leiad peamised õietolmu liigid ja muud tegurid, mis võivad mõjutada sinu päevamärkeid. Märgi päevikusse oma sümptomeid ja allergeene, et näha personaliseeritud analüüsi.",
         AppLanguage.EN to "Under Overlaps, you'll find the main types of pollen and other factors that may affect your marked days. Mark your symptoms and allergens in the diary to see a personalized analysis."
     ),
     "analysis.overlaps.no_data_period.title" to mapOf(
@@ -156,7 +156,7 @@ internal val AnalysisStrings = mapOf(
         AppLanguage.EN to "No data in period"
     ),
     "analysis.overlaps.no_data_period.description" to mapOf(
-        AppLanguage.ET to "Sellel ajavahemikul ei ole sümptomeid ega päevamärke lisatud. Vali teine periood või lisa andmeid päevikusse.",
+        AppLanguage.ET to "Sellel ajavahemikul ei ole sümptomeid ega päevamärkeid lisatud. Vali teine periood või lisa andmeid päevikusse.",
         AppLanguage.EN to "No symptoms or marked days have been added for this time interval. Choose another period or add data to the diary."
     ),
     "analysis.overlaps.button.diary" to mapOf(
