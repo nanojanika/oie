@@ -99,6 +99,9 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         val localEntry = medications.getMedicationEntryByFlexibleId(
             payload.remoteId ?: payload.entryId,
             payload.targetUid
+        ) ?: medications.findCourseByMatch(
+            ReminderCourseRef(payload.entryId, payload.remoteId, payload.medicationId, payload.startDate),
+            payload.targetUid
         )
         val taken = localEntry?.let {
             medications.getMedicationTakenLogForDate(it.id, today, payload.targetUid) != null
@@ -126,6 +129,8 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 putExtra(EXTRA_ENTRY_ID, payload.entryId)
                 putExtra(EXTRA_TARGET_UID, payload.targetUid)
                 payload.remoteId?.let { putExtra(EXTRA_REMOTE_ID, it) }
+                putExtra(EXTRA_MEDICATION_ID, payload.medicationId)
+                payload.startDate?.let { putExtra(EXTRA_START_DATE, it) }
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -217,6 +222,12 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             ?.getLongExtra(EXTRA_REMOTE_ID, -1L)
             ?.takeIf { it >= 0L }
         if (entryId < 0) return
+        val course = ReminderCourseRef(
+            entryId,
+            remoteId,
+            intent.getLongExtra(EXTRA_MEDICATION_ID, -1L),
+            intent.getStringExtra(EXTRA_START_DATE)
+        )
 
         val notifManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notifManager.cancel(
@@ -232,9 +243,8 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 work = {
                     recordReminderTaken(
                         context     = context,
-                        entryId     = entryId,
+                        course      = course,
                         targetUid   = targetUid,
-                        remoteId    = remoteId,
                         sync        = TakenActionSync(ReminderSyncRoles.auth, ReminderSyncRoles.linkedChildren, ReminderSyncRoles.medicationWrites)
                     )
                 },
@@ -298,11 +308,11 @@ internal fun reminderLanguage(): AppLanguage = ReminderProfiles.profile.getLangu
 
 internal suspend fun recordReminderTaken(
     context: Context,
-    entryId: Long,
+    course: ReminderCourseRef,
     targetUid: String?,
-    remoteId: Long?,
     sync: TakenActionSync
 ) {
+    val (entryId, remoteId) = course
     val (syncAuth, linkedChildren, medicationWrites) = sync
     val profileStore = ReminderProfiles.profile
     if (profileStore.get().isInactive || (targetUid != null && isClosedChild(targetUid, linkedChildren, ReminderProfiles.personCache))) {
@@ -314,12 +324,13 @@ internal suspend fun recordReminderTaken(
     val medications = ReminderMedications.repository
     val today = ee.nano.util.DateUtils.today()
 
-    val trustedEntry = if (remoteId != null) {
+    val byId = if (remoteId != null) {
         medications.getMedicationEntryByRemoteIdAndTarget(remoteId, targetUid)
     } else {
         medications.getMedicationEntryByFlexibleId(entryId, targetUid)
             ?.takeIf { sameTarget(it.targetUid, targetUid) }
     }
+    val trustedEntry = byId ?: medications.findCourseByMatch(course, targetUid)
     val existing = trustedEntry?.let {
         medications.getMedicationTakenLogForDate(it.id, today, targetUid)
     }

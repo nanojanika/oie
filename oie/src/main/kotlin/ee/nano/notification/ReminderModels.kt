@@ -5,6 +5,7 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationReminderTime
+import ee.nano.domain.repository.IMedicationRepository
 
 internal sealed interface ReminderValidation {
     data object Unavailable : ReminderValidation
@@ -113,4 +114,23 @@ internal data class ReminderPayload(
             )
         }
     }
+}
+
+internal data class ReminderCourseRef(
+    val entryId: Long,
+    val remoteId: Long? = null,
+    val medicationId: Long? = null,
+    val startDate: String? = null
+) {
+    val canonicalId: Long get() = remoteId ?: entryId
+}
+
+internal suspend fun IMedicationRepository.findCourseByMatch(
+    ref: ReminderCourseRef,
+    targetUid: String?
+): MedicationEntry? {
+    val remoteId = ref.remoteId ?: return null
+    val medicationId = ref.medicationId?.takeIf { it >= 0L } ?: return null
+    val startDate = ref.startDate?.takeIf { it.isNotBlank() } ?: return null
+    return getMedicationEntryByMatch(medicationId, startDate, targetUid)?.copy(remoteId = remoteId)
 }

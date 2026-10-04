@@ -26,9 +26,7 @@ internal suspend fun completeBootRescheduling(
 }
 
 internal suspend fun rescheduleAfterBoot(appContext: Context) {
-    if (DatabaseUpdateNotice.openOrNotify(appContext) != null) {
-        MedicationReminderScheduler.rescheduleAllRemindersAndAwait(appContext)
-    }
+    MedicationReminderScheduler.rescheduleAllRemindersGated(appContext)
     ReminderSyncRoles.account?.rescheduleSyncedReminders()
 }
 

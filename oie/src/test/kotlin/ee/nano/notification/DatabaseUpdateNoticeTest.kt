@@ -16,11 +16,13 @@ import ee.nano.testsupport.startReceiverKoin
 import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.util.AppLanguage
 import io.mockk.Called
+import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -116,7 +118,7 @@ class DatabaseUpdateNoticeTest {
         downgradeDatabaseFile()
         val medications = watchedMedications()
 
-        runBlocking { recordReminderTaken(app, entryId = 7L, targetUid = null, remoteId = null, sync = TakenActionSync()) }
+        runBlocking { recordReminderTaken(app, course = ReminderCourseRef(7L), targetUid = null, sync = TakenActionSync()) }
 
         assertNotNull(notice())
         verify { medications wasNot Called }
@@ -158,6 +160,29 @@ class DatabaseUpdateNoticeTest {
         assertNull(failure)
         assertNotNull(notice())
         verify { medications wasNot Called }
+    }
+
+    @Test
+    fun `reschedule-all on a downgraded database posts the notice and queries nothing`() {
+        downgradeDatabaseFile()
+        val medications = watchedMedications()
+
+        val rescheduled = runBlocking { MedicationReminderScheduler.rescheduleAllRemindersGated(app) }
+
+        assertFalse(rescheduled)
+        assertNotNull(notice())
+        verify { medications wasNot Called }
+    }
+
+    @Test
+    fun `reschedule-all on a database that opens reads the courses from room`() {
+        val medications = watchedMedications()
+
+        val rescheduled = runBlocking { MedicationReminderScheduler.rescheduleAllRemindersGated(app) }
+
+        assertTrue(rescheduled)
+        assertNull(notice())
+        coVerify { medications.getActiveMedicationEntries() }
     }
 
     private fun watchedMedications(): IMedicationRepository =

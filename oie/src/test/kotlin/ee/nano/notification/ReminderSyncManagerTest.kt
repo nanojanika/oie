@@ -2,8 +2,12 @@ package ee.nano.notification
 
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.testsupport.FakeMedicationRepository
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -93,5 +97,50 @@ class ReminderSyncManagerTest {
         assertTrue(active.isReminderCandidate())
         assertFalse(disabled.isReminderCandidate())
         assertFalse(completed.isReminderCandidate())
+    }
+
+    @Test
+    fun `the reminder's room course is the subject's own when two persons share a remote id`() = runBlocking {
+        val own = MedicationEntry(id = 1L, medicationId = 3L, startDate = START, remoteId = 900L)
+        val childs = MedicationEntry(id = 2L, medicationId = 3L, startDate = START, remoteId = 900L, targetUid = "child")
+        val medications = FakeMedicationRepository(records = listOf(MedicationRecord(id = 3L, name = "Zyrtec")), entries = listOf(childs, own))
+        val remote = MedicationEntry(id = 900L, medicationId = 3L, startDate = START)
+
+        val forChild = medications.localReminderCourse(ScopedMedicationEntryId(MedicationSubjectKind.CHILD, "child", 900L), remote)
+        val forOwner = medications.localReminderCourse(ScopedMedicationEntryId(MedicationSubjectKind.OWN, "parent", 900L), remote)
+        val forOther = medications.localReminderCourse(ScopedMedicationEntryId(MedicationSubjectKind.DEPENDENT, "dep", 900L), remote)
+
+        assertEquals(2L, forChild?.id)
+        assertEquals(1L, forOwner?.id)
+        assertNull(forOther)
+    }
+
+    @Test
+    fun `a course adopted by medication and start is found and keeps the synced alarm identity`() = runBlocking {
+        val adopted = MedicationEntry(id = 5L, medicationId = 3L, startDate = START, remoteId = 77L, targetUid = "child", reminderTime = "07:30")
+        val medications = FakeMedicationRepository(records = listOf(MedicationRecord(id = 3L, name = "Zyrtec")), entries = listOf(adopted))
+        val key = ScopedMedicationEntryId(MedicationSubjectKind.CHILD, "child", 900L)
+
+        val found = medications.localReminderCourse(key, MedicationEntry(id = 900L, medicationId = 3L, startDate = START))
+        val otherStart = medications.localReminderCourse(key, MedicationEntry(id = 900L, medicationId = 3L, startDate = "2026-08-02"))
+
+        assertEquals(adopted.copy(remoteId = 900L), found)
+        assertNull(otherStart)
+    }
+
+    @Test
+    fun `the medication and start fallback is for synced alarms only, needs both and re-keys to the remote id`() = runBlocking {
+        val adopted = MedicationEntry(id = 5L, medicationId = 3L, startDate = START, remoteId = 77L)
+        val medications = FakeMedicationRepository(records = listOf(MedicationRecord(id = 3L, name = "Zyrtec")), entries = listOf(adopted))
+
+        assertEquals(adopted.copy(remoteId = 900L), medications.findCourseByMatch(ReminderCourseRef(1L, 900L, 3L, START), null))
+        assertNull("a local alarm whose course is gone borrows no other course", medications.findCourseByMatch(ReminderCourseRef(906L, null, 3L, START), null))
+        assertNull(medications.findCourseByMatch(ReminderCourseRef(1L, 900L, -1L, START), null))
+        assertNull(medications.findCourseByMatch(ReminderCourseRef(1L, 900L, 3L, null), null))
+        assertNull(medications.findCourseByMatch(ReminderCourseRef(1L, 900L, 3L, START), "child"))
+    }
+
+    private companion object {
+        const val START = "2026-08-01"
     }
 }

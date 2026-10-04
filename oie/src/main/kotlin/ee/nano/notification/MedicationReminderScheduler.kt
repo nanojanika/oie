@@ -18,7 +18,6 @@ import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import ee.nano.util.AppLog
 import ee.nano.util.DateUtils
 
@@ -109,11 +108,6 @@ object MedicationReminderScheduler {
 
     internal fun isValidOccurrenceDate(entry: MedicationEntry, dateIso: String): Boolean =
         entry.isActiveOnDate(dateIso)
-
-    private fun calendarDaysBetween(startDate: String, endDate: String): Long {
-        if (startDate.isBlank()) return 0L
-        return ChronoUnit.DAYS.between(LocalDate.parse(startDate), LocalDate.parse(endDate))
-    }
 
     private fun setAlarm(
         context:          Context,
@@ -357,11 +351,20 @@ object MedicationReminderScheduler {
     fun rescheduleAllReminders(context: Context) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                rescheduleAllRemindersAndAwait(context.applicationContext)
+                rescheduleAllRemindersGated(context.applicationContext)
             } catch (e: Exception) {
                 AppLog.w(TAG, "rescheduleAllReminders failed", e)
             }
         }
+    }
+
+    internal suspend fun rescheduleAllRemindersGated(
+        appContext: Context,
+        open: (Context) -> Any? = { DatabaseUpdateNotice.openOrNotify(it) }
+    ): Boolean {
+        if (open(appContext) == null) return false
+        rescheduleAllRemindersAndAwait(appContext)
+        return true
     }
 
     suspend fun rescheduleAllRemindersAndAwait(context: Context) {

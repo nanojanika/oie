@@ -17,6 +17,7 @@ class MarkMedicationTakenUseCaseTest {
     private val uploaded = mutableListOf<MedicationTakenLog>()
     private val order = mutableListOf<String>()
     private var completions = 0
+    private val completed = mutableListOf<MedicationEntry>()
     private var uidReads = 0
 
     private fun mark(medications: FakeMedicationRepository, entryId: Long, targetUid: String? = null) = runBlocking {
@@ -26,7 +27,7 @@ class MarkMedicationTakenUseCaseTest {
             targetUid,
             takenByUid = { uidReads++; "me" },
             onTaken = { uploaded += it; order += "taken" },
-            onCourseCompleted = { completions++; order += "completed" },
+            onCourseCompleted = { completions++; completed += it; order += "completed" },
         )
     }
 
@@ -75,6 +76,7 @@ class MarkMedicationTakenUseCaseTest {
 
         assertEquals(MedicationStatus.COMPLETED, medications.entries.single().status)
         assertEquals(1, completions)
+        assertEquals("the completed course is handed over, so its reminder can be cancelled", oneDay, completed.single())
         assertEquals("the fact is uploaded before the course completes", listOf("taken", "completed"), order)
     }
 
