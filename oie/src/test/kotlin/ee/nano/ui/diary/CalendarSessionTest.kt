@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.domain.enum.OieStation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -8,11 +9,11 @@ import java.time.YearMonth
 class CalendarSessionTest {
 
     private var reloads = 0
-    private val session = CalendarSession(today = { "2026-05-15" }, reloadCalendar = { reloads++ })
+    private val session = CalendarSession(today = { "2026-05-15" }, station = OieStation.TARTU, reloadCalendar = { reloads++ })
 
     @Test
     fun `it starts on self and the month of the injected day without loading`() {
-        val fresh = CalendarSession(today = { "1999-02-28" }, reloadCalendar = { reloads++ })
+        val fresh = CalendarSession(today = { "1999-02-28" }, station = OieStation.TARTU, reloadCalendar = { reloads++ })
 
         assertNull(fresh.activeTargetUid)
         assertEquals(1999 to 2, fresh.currentYear to fresh.currentMonth)
@@ -49,8 +50,22 @@ class CalendarSessionTest {
         session.navigateMonth(1)
         session.setActiveTarget(null, null) {}
 
-        assertEquals(ShownMonth(YearMonth.of(2026, 5), "child"), shown)
-        assertEquals(ShownMonth(YearMonth.of(2026, 6), null), session.shownMonth())
+        assertEquals(ShownMonth(YearMonth.of(2026, 5), "child", OieStation.TARTU), shown)
+        assertEquals(ShownMonth(YearMonth.of(2026, 6), null, OieStation.TARTU), session.shownMonth())
+    }
+
+    @Test
+    fun `a city change reloads and is part of the shown month, the same city again does nothing`() {
+        val before = session.shownMonth()
+
+        session.setStation(OieStation.TARTU)
+        assertEquals("the same city does not reload", 0, reloads)
+
+        session.setStation(OieStation.TALLINN)
+        assertEquals(1, reloads)
+        assertEquals(OieStation.TARTU, before.station)
+        assertEquals(OieStation.TALLINN to "2026-05", session.shownMonth().oieKey)
+        assertEquals("the month queries keep the bare month key", "2026-05", session.shownMonth().key)
     }
 
     @Test
@@ -101,7 +116,7 @@ class CalendarSessionTest {
     fun `switching the person runs the person hook first, a renamed person reloads without it, and no change does nothing`() {
         val order = mutableListOf<String>()
         lateinit var tracked: CalendarSession
-        tracked = CalendarSession(today = { "2026-05-15" }, reloadCalendar = { order += "reload for ${tracked.activeTargetUid}" })
+        tracked = CalendarSession(today = { "2026-05-15" }, station = OieStation.TARTU, reloadCalendar = { order += "reload for ${tracked.activeTargetUid}" })
         val hook = { order += "person changed from ${tracked.activeTargetUid}" }
 
         tracked.setActiveTarget("child", "Mia", hook)

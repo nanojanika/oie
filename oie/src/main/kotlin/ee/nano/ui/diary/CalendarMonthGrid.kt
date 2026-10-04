@@ -2,6 +2,7 @@ package ee.nano.ui.diary
 
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
@@ -26,7 +27,7 @@ internal class CalendarMonthGrid(
     private val externalMedicationRecords: () -> List<MedicationRecord>
 ) {
 
-    private val oieCache = mutableMapOf<String, List<OieMeasurement>>()
+    private val oieCache = mutableMapOf<Pair<OieStation, String>, List<OieMeasurement>>()
 
     data class SymptomMarksResult(
         val dates: Set<String>,
@@ -36,17 +37,16 @@ internal class CalendarMonthGrid(
 
     data class MedicationDataResult(val entries: List<MedicationEntry>, val records: Map<Long, MedicationRecord>)
 
-    fun oieForDay(dateStr: String): List<OieMeasurement> =
-        (oieCache[dateStr.take(7)] ?: emptyList()).filter { it.measured.startsWith(dateStr) }
+    fun oieForDay(dateStr: String, station: OieStation): List<OieMeasurement> =
+        (oieCache[station to dateStr.take(7)] ?: emptyList()).filter { it.measured.startsWith(dateStr) }
 
     suspend fun loadOieForMonth(shown: ShownMonth): List<OieMeasurement> {
-        val cacheKey = shown.key
-        if (!oieCache.containsKey(cacheKey)) {
-            oieCache[cacheKey] = fallbackOnError(emptyList()) {
-                oieRepo.getOieDataForMonth(shown.month.year, shown.month.monthValue)
-            }
-        }
-        return oieCache[cacheKey] ?: emptyList()
+        oieCache[shown.oieKey]?.let { return it }
+        val fetched = fallbackOnError(null) {
+            oieRepo.getOieDataForMonth(shown.month.year, shown.month.monthValue, shown.station)
+        } ?: return emptyList()
+        oieCache[shown.oieKey] = fetched
+        return fetched
     }
 
     suspend fun loadSymptomMarksForMonth(shown: ShownMonth): SymptomMarksResult {

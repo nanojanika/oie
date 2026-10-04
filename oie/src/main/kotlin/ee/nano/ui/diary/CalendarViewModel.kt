@@ -14,6 +14,7 @@ import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
@@ -76,7 +77,11 @@ class CalendarViewModel(
     val allCustomIcons: StateFlow<List<CustomIcon>> = symptomCatalog.getAllCustomIcons()
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    private val session = CalendarSession(today = todayProvider, reloadCalendar = ::loadCalendar)
+    private val session = CalendarSession(
+        today = todayProvider,
+        station = profileStore.getSelectedStation(),
+        reloadCalendar = ::loadCalendar
+    )
 
     private val medicationState = CalendarMedicationState(
         viewModelScope, session, medications, reminderScheduler, saveMedicationCourse, markTaken, profileStore, todayProvider,
@@ -123,6 +128,8 @@ class CalendarViewModel(
         dayJob?.cancel()
         _selectedDay.value = null
     }
+
+    fun setSelectedStation(station: OieStation): Unit = session.setStation(station)
 
     fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>): Unit =
         medicationState.setExternalMedicationData(entries, records)
@@ -227,8 +234,6 @@ class CalendarViewModel(
                 else -> emptyList()
             }
 
-            val oieForDay = monthGrid.oieForDay(dateStr)
-
             val localQuickMarks = dayMarks.getQuickMarksForDate(dateStr, targetUid)
             val quickMarks = (localQuickMarks + remoteQuickMarks.filter { it.date == dateStr })
                 .distinctBy { it.id }
@@ -259,7 +264,7 @@ class CalendarViewModel(
                 existingEntry          = existingEntry,
                 initialSelectedSymptoms = selectedSymptoms,
                 initialAllergens       = allergens,
-                oieSummary          = oieForDay,
+                oieSummary          = monthGrid.oieForDay(dateStr, session.station),
                 quickMarks             = quickMarks,
                 activeMedications      = activeMedications,
                 stationId              = existingEntry?.stationId ?: currentStationId(),
@@ -410,6 +415,7 @@ class CalendarViewModel(
             _calendarState.value = CalendarUiState.Loading
 
             val oieForMonth = monthGrid.loadOieForMonth(shown)
+            refreshOpenDayOie(shown)
             medicationState.syncMedicationStatuses()
 
             val datesWithEntries = fallbackOnError(emptyList()) { diaryEntries.getDatesWithEntries(shown.key, shown.targetUid) }.toSet()
@@ -441,6 +447,13 @@ class CalendarViewModel(
                 days       = days
             )
         }
+    }
+
+    private fun refreshOpenDayOie(shown: ShownMonth) {
+        val open = _selectedDay.value ?: return
+        if (open.dateStr.take(7) != shown.key) return
+        val summary = monthGrid.oieForDay(open.dateStr, shown.station)
+        if (summary != open.oieSummary) _selectedDay.value = open.copy(oieSummary = summary)
     }
 
     companion object {
