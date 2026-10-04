@@ -22,7 +22,7 @@ import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
-import ee.nano.ui.common.MARKED_DAY_SYMPTOM_ID
+import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.util.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

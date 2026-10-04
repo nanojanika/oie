@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage

@@ -127,6 +127,7 @@ fun AnalysisDataContent(
     val lang = LocalAppLanguage.current
     val isLandscape = rememberIsLandscape()
     val isTablet = rememberIsActualTablet()
+    LaunchedEffect(isTablet) { viewModel.applyStartZoom(isTablet) }
     val allSymptoms by (syncViewModel?.allSymptoms?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
     val selectedContext    by syncViewModel?.selectedContext?.collectAsState()
         ?: remember { mutableStateOf(null) }

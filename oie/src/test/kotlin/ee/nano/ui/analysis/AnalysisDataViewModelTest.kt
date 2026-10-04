@@ -355,6 +355,64 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
+    fun `a tablet opens at the 1_5x start zoom once and later keeps the user's zoom`() = runTest {
+        val vm = loaded()
+        vm.applyStartZoom(isTablet = true)
+        assertEquals(1.5f, vm.uiState.value.zoomLevel)
+
+        vm.resetZoom()
+        vm.applyStartZoom(isTablet = true)
+        assertEquals("a later visit keeps the user's 1.0", 1f, vm.uiState.value.zoomLevel)
+    }
+
+    @Test
+    fun `a phone keeps the zoom it has`() = runTest {
+        val vm = loaded()
+        vm.applyStartZoom(isTablet = false)
+        assertEquals(1f, vm.uiState.value.zoomLevel)
+        assertEquals(2f, startZoom(2f, isTablet = true))
+    }
+
+    @Test
+    fun `a load superseded during a room read stops there and makes no further reads`() = runTest {
+        seedOwnRecords()
+        val vm = loaded()
+        val gate = CompletableDeferred<List<String>>()
+        var firstCancelled = false
+        var blockMarks = true
+        var entryReads = 0
+        coEvery { dayMarks.getMarkedDatesInRange(any(), any(), any()) } coAnswers {
+            if (blockMarks) {
+                blockMarks = false
+                try {
+                    gate.await()
+                } catch (e: CancellationException) {
+                    firstCancelled = true
+                    throw e
+                }
+            } else listOf(D2)
+        }
+        coEvery { diaryEntries.getEntriesInRange(any(), any(), any()) } answers {
+            entryReads++
+            records.entries.filter { it.targetUid == thirdArg<String?>() && it.date in firstArg<String>()..secondArg<String>() }
+        }
+
+        vm.fetchData()
+        advanceUntilIdle()
+        assertEquals("the first load is suspended in the day-mark read", 0, entryReads)
+
+        vm.fetchData()
+        advanceUntilIdle()
+
+        assertTrue(firstCancelled)
+        assertEquals("only the second load read the diary", 1, entryReads)
+        val state = vm.uiState.value
+        assertEquals(setOf(D2), state.symptomMarkedDates)
+        assertFalse(state.isLoading)
+        assertFalse(state.loadFailed)
+    }
+
+    @Test
     fun `a throwing repository range query empties only that record type without flagging loadFailed`() = runTest {
         seedOwnRecords()
         coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), any()) } throws IllegalStateException("db")

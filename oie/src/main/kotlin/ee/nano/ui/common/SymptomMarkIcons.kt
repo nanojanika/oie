@@ -10,14 +10,13 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
+import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.theme.SymptomMarkColor
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
 const val MARKED_DAY_ICON = "❌"
-
-internal const val MARKED_DAY_SYMPTOM_ID = -1L
 
 @Composable
 fun MarkedDayMark(
@@ -86,13 +85,16 @@ fun DynamicSymptomMarkIcon(
                         fontSize = fontSize,
                         modifier = modifier
                     )
-                    Text(
-                        text = "+${symptoms.size - 1}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = (fontSize.value * 0.8f).sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 2.dp)
-                    )
+                    val more = moreSymptomCount(symptoms)
+                    if (more > 0) {
+                        Text(
+                            text = "+$more",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = (fontSize.value * 0.8f).sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 2.dp)
+                        )
+                    }
                 }
             } else {
                  SymptomMarkAll(modifier = modifier, fontSize = fontSize)
@@ -107,3 +109,5 @@ fun symptomDisplayName(symptom: SymptomRecord?): String {
     return symptom?.let { AppStrings.translateSymptomName(it.nameEt, lang) }
         ?: AppStrings.get("oie.marked_day_default", lang)
 }
+
+internal fun moreSymptomCount(symptoms: Set<Long>): Int = (symptoms.count { it > 0 } - 1).coerceAtLeast(0)

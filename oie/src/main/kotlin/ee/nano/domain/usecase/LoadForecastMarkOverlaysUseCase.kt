@@ -9,6 +9,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
@@ -46,23 +47,28 @@ class LoadForecastMarkOverlaysUseCase(
         symptomRecords: () -> List<SymptomRecord>
     ): ForecastMarkOverlays {
         fun List<DiaryEntryWithDetails>.resolved() = map { it.copy(symptoms = symptomsOf(it)) }
-        val childDetails = (activePerson as? PersonTarget.LinkedChild)
-            ?.let { linkedChildrenData.childrenDiaryDetails.value[it.uid]?.resolved() }
-        val ownRemoteDetails = ownRemoteData.remoteOwnDiaryDetails.value.resolved()
-        val filter = OverlayFilter(start, end, symptomIds, symptomRecords())
-
+        fun filter() = OverlayFilter(start, end, symptomIds, symptomRecords())
         return when (activePerson) {
-            is PersonTarget.LinkedChild -> linkedChildOverlays(activePerson.uid, childDetails, filter)
-            is PersonTarget.ManagedDependent -> dependentOverlays(activePerson.id, filter)
+            is PersonTarget.LinkedChild -> {
+                val childDetails = linkedChildrenData.childrenDiaryDetails.value[activePerson.uid]?.resolved()
+                linkedChildOverlays(activePerson.uid, childDetails, filter())
+            }
+            is PersonTarget.ManagedDependent ->
+                dependentOverlays(activePerson.id, filter())
             PersonTarget.Self ->
-                if (linkedParentsData.hasLinkedParents.value) remoteSelfOverlays(ownRemoteDetails, filter) else localSelfOverlays(filter)
+                if (linkedParentsData.hasLinkedParents.value) {
+                    val ownRemoteDetails = ownRemoteData.remoteOwnDiaryDetails.value.resolved()
+                    remoteSelfOverlays(ownRemoteDetails, filter())
+                } else {
+                    localSelfOverlays(filter())
+                }
         }
     }
 
     private class OverlayFilter(val start: String, val end: String, val symptomIds: Set<Long>, val symptomRecords: List<SymptomRecord>) {
         val range = start..end
         val showsAll get() = symptomIds.isEmpty()
-        val showsPlainMarks get() = symptomIds.isEmpty() || -1L in symptomIds
+        val showsPlainMarks get() = symptomIds.isEmpty() || MARKED_DAY_SYMPTOM_ID in symptomIds
         val specificIds get() = symptomIds.filter { it > 0 }
 
         fun syncedTrendDates(
@@ -75,7 +81,7 @@ class LoadForecastMarkOverlaysUseCase(
                 val deDates = entries?.filter { it.date in range }?.map { it.date }?.toSet() ?: emptySet()
                 return smDates + deDates
             }
-            val smDates = if (-1L in symptomIds) {
+            val smDates = if (MARKED_DAY_SYMPTOM_ID in symptomIds) {
                 marks?.filter { it.date in range }?.map { it.date }?.toSet() ?: emptySet()
             } else emptySet()
 
@@ -200,7 +206,7 @@ class LoadForecastMarkOverlaysUseCase(
         val trendDates = when {
             filter.showsAll -> dayMarks.getMarkedDatesInRange(start, end, null).toSet()
             else -> {
-                val smDates = if (-1L in symptomIds) {
+                val smDates = if (MARKED_DAY_SYMPTOM_ID in symptomIds) {
                     dayMarks.getMarkedDatesInRange(start, end, null).toSet()
                 } else emptySet()
 

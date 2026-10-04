@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.analysis.AnalysisDataUiState
+import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.theme.SymptomMarkColor
@@ -150,7 +151,7 @@ fun AnalysisDataTable(
                         )
                     } else {
                         monitoredSymptomIdsList.forEach { id ->
-                            if (id == -1L) {
+                            if (id == MARKED_DAY_SYMPTOM_ID) {
                                 Row(
                                     modifier          = Modifier
                                         .padding(horizontal = cellPadding, vertical = cellPadding / 2)
@@ -332,7 +333,7 @@ fun AnalysisDataTable(
                     } else {
                         val presentIds = uiState.symptomIdsByDate[date].orEmpty()
                         monitoredSymptomIdsList.forEach { id ->
-                            if (id == -1L) {
+                            if (id == MARKED_DAY_SYMPTOM_ID) {
                                 val isMarked = date in uiState.symptomMarkedDates
                                 val symptomText = if (isMarked) MARKED_DAY_ICON else "–"
                                 StickyCell(
