@@ -18,6 +18,7 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
 import ee.nano.data.local.DiaryDao
 import ee.nano.domain.repository.IOieRepository
+import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.util.AppLog
 import androidx.lifecycle.ViewModel
@@ -46,6 +47,7 @@ sealed class OieUiState {
 class OieViewModel(
     private val repository:         IOieRepository,
     private val dao:                DiaryDao,
+    private val symptomCatalog:     ISymptomCatalogRepository,
     private val profileStore:       IUserProfileRepository
 ) : ViewModel() {
 
@@ -126,7 +128,7 @@ class OieViewModel(
 
     private fun loadAllSymptoms() {
         viewModelScope.launch {
-            try { _allSymptoms.value = dao.getAllSymptomsOnce() } catch (_: Exception) {}
+            try { _allSymptoms.value = symptomCatalog.getAllSymptomsOnce() } catch (_: Exception) {}
         }
     }
 
@@ -279,7 +281,7 @@ class OieViewModel(
                 
                 _symptomMarkedDates.value = localMarkedDates + externalMarkedDates
 
-                val symptomRecords = dao.getAllSymptomsOnce().associateBy { it.id }
+                val symptomRecords = symptomCatalog.getAllSymptomsOnce().associateBy { it.id }
                 val diarySymptoms = dao.getDiarySymptomsInRange(startIso, endIso, _activeTargetUid)
                 val entries = dao.getEntriesInRange(startIso, endIso, _activeTargetUid)
                 val entryIdToDate = entries.associate { it.id to it.date }

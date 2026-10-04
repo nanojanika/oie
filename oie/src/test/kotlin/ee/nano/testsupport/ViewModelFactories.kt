@@ -10,6 +10,7 @@ import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
@@ -25,8 +26,11 @@ import ee.nano.util.DateUtils
 import ee.nano.util.IClock
 import kotlinx.coroutines.CoroutineScope
 
-internal fun correlationViewModel(dao: DiaryDao, getMergedOieData: GetMergedOieDataUseCase) =
-    CorrelationViewModel(dao = dao, getMergedOieData = getMergedOieData)
+internal fun correlationViewModel(
+    dao: DiaryDao,
+    symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
+    getMergedOieData: GetMergedOieDataUseCase,
+) = CorrelationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
 
 internal fun oieForecastViewModel(repository: IOieForecastRepository, profileRepository: IUserProfileRepository) =
     OieForecastViewModel(repository = repository, profileRepository = profileRepository)
@@ -38,6 +42,7 @@ internal fun effectivenessTimelineViewModel(
 
 internal fun calendarViewModel(
     dao: DiaryDao,
+    symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     oieRepo: IOieRepository,
     reminderScheduler: IMedicationReminderScheduler,
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
@@ -46,6 +51,7 @@ internal fun calendarViewModel(
     profileStore: IUserProfileRepository,
 ) = CalendarViewModel(
     dao = dao,
+    symptomCatalog = symptomCatalog,
     oieRepo = oieRepo,
     reminderScheduler = reminderScheduler,
     pendingCleanups = pendingCleanups,
@@ -54,17 +60,23 @@ internal fun calendarViewModel(
     profileStore = profileStore,
 )
 
-internal fun oieViewModel(repository: IOieRepository, dao: DiaryDao, profileStore: IUserProfileRepository) =
-    OieViewModel(repository = repository, dao = dao, profileStore = profileStore)
+internal fun oieViewModel(
+    repository: IOieRepository,
+    dao: DiaryDao,
+    symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
+    profileStore: IUserProfileRepository,
+) = OieViewModel(repository = repository, dao = dao, symptomCatalog = symptomCatalog, profileStore = profileStore)
 
 internal fun analysisDataViewModel(
     dao: DiaryDao,
+    symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     profileStore: IUserProfileRepository,
     clock: IClock,
     getMergedOieData: GetMergedOieDataUseCase,
 ) = AnalysisDataViewModel(
     dao = dao,
+    symptomCatalog = symptomCatalog,
     pendingCleanups = pendingCleanups,
     profileStore = profileStore,
     clock = clock,
@@ -75,6 +87,7 @@ internal fun syncViewModel(
     profileStore: IUserProfileRepository,
     personCache: IPersonCacheRepository,
     dao: DiaryDao,
+    symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     contextRepo: ISelectedContextRepository,
     syncService: SyncService,
@@ -82,6 +95,7 @@ internal fun syncViewModel(
     profileStore = profileStore,
     personCache = personCache,
     dao = dao,
+    symptomCatalog = symptomCatalog,
     pendingCleanups = pendingCleanups,
     contextRepo = contextRepo,
     syncService = syncService,

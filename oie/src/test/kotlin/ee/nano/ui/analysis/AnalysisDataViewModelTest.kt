@@ -25,6 +25,7 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IOieRepository
+import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.sync.SyncViewModel
 import ee.nano.testsupport.SeasonFixture
@@ -99,6 +100,7 @@ class AnalysisDataViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val records = Records()
     private val dao = mockk<DiaryDao>()
+    private val symptomCatalog = mockk<ISymptomCatalogRepository>()
     private val pendingCleanups = FakePendingCleanupRepository()
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
     private val fixture = SeasonFixture.create()
@@ -115,7 +117,7 @@ class AnalysisDataViewModelTest {
         every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
         every { profileStore.getMonitoredSymptomIds() } returns emptySet()
 
-        coEvery { dao.getAllSymptomsOnce() } answers { records.symptomRecords.toList() }
+        coEvery { symptomCatalog.getAllSymptomsOnce() } answers { records.symptomRecords.toList() }
         coEvery { dao.getMarkedDatesInRange(any(), any(), any()) } answers {
             val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
             records.symptomMarks.filter { it.targetUid == uid && it.date in start..end }.map { it.date }
@@ -170,7 +172,7 @@ class AnalysisDataViewModelTest {
     private fun realUseCase() = GetMergedOieDataUseCase(oieRepo, NoForecastRepository, fixedClock)
 
     private fun viewModel(useCase: GetMergedOieDataUseCase = realUseCase()) =
-        analysisDataViewModel(dao = dao, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = fixedClock, getMergedOieData = useCase)
+        analysisDataViewModel(dao = dao, symptomCatalog = symptomCatalog, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = fixedClock, getMergedOieData = useCase)
 
     private fun TestScope.loaded(
         useCase: GetMergedOieDataUseCase = realUseCase(),
@@ -781,7 +783,7 @@ class AnalysisDataViewModelTest {
     @Test
     fun `an export nobody collected for longer than the event lifetime is dropped, a newer one still arrives`() = runTest {
         val clock = TestClock("2026-08-14T00:00:00Z")
-        val vm = analysisDataViewModel(dao = dao, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = clock, getMergedOieData = realUseCase())
+        val vm = analysisDataViewModel(dao = dao, symptomCatalog = symptomCatalog, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = clock, getMergedOieData = realUseCase())
         advanceUntilIdle()
         vm.exportCsv(CsvExportAction.SHARE, AppLanguage.EN, setOf("self"), syncViewModel())
         advanceUntilIdle()

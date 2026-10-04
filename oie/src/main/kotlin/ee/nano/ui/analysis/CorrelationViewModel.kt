@@ -19,6 +19,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.repository.ISymptomCatalogRepository
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -50,6 +51,7 @@ sealed class CorrelationUiState {
 
 class CorrelationViewModel(
     private val dao:          DiaryDao,
+    private val symptomCatalog: ISymptomCatalogRepository,
     private val getMergedOieData: GetMergedOieDataUseCase
 ) : ViewModel() {
 
@@ -175,7 +177,7 @@ class CorrelationViewModel(
                     if (includeOwnRemote) add(SyncedDiaryGroup(ownRemoteDiaryDetails, sharesLocalRows = true))
                 }.map { group -> group.copy(details = group.details.filter { it.entry.date in startIso..endIso }) }
                 val merged = mergeSyncedDiary(
-                    localEntries, localDiarySymptoms, localAllergens, dao.getAllSymptomsOnce(), syncedGroups
+                    localEntries, localDiarySymptoms, localAllergens, symptomCatalog.getAllSymptomsOnce(), syncedGroups
                 )
                 val entries = merged.entries
 

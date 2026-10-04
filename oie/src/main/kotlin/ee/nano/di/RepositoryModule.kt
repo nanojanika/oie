@@ -9,6 +9,7 @@ import ee.nano.data.repository.MedicationRepositoryImpl
 import ee.nano.data.repository.PendingCleanupRepositoryImpl
 import ee.nano.data.repository.OieForecastRepository
 import ee.nano.data.repository.SelectedContextRepositoryImpl
+import ee.nano.data.repository.SymptomCatalogRepositoryImpl
 import ee.nano.domain.repository.*
 import ee.nano.notification.MedicationReminderSchedulerImpl
 import ee.nano.sync.SyncService
@@ -29,6 +30,8 @@ val repositoryModule = module {
     single { OieForecastRepository(get<ee.nano.data.remote.OpenMeteoRemoteDataSource>(), get()) } bind IOieForecastRepository::class
 
     single<IDiaryRepository> { DiaryRepositoryImpl(get<ee.nano.data.local.DiaryDao>(), get<ee.nano.data.local.SymptomDao>()) }
+
+    single<ISymptomCatalogRepository> { SymptomCatalogRepositoryImpl(get()) }
 
     single<IMedicationRepository> { MedicationRepositoryImpl(get<ee.nano.data.local.MedicationDao>()) }
 
