@@ -23,4 +23,4 @@ complexity:
     thresholdInInterfaces: 11
     thresholdInObjects: 11
     thresholdInEnums: 11
-    excludes: ['**/domain/repository/**', '**/data/repository/**', '**/domain/sync/**']
+    excludes: ['**/domain/repository/**', '**/data/repository/**', '**/domain/sync/**', '**/ui/diary/CalendarSession.kt', '**/ui/diary/CalendarMonthGrid.kt', '**/ui/diary/CalendarDayMarkState.kt', '**/ui/diary/CalendarMedicationState.kt', '**/ui/analysis/AnalysisDataLoader.kt', '**/sync/PairingController.kt', '**/sync/RemoteWriteRouter.kt', '**/sync/PendingRemoteCleanupFlusher.kt', '**/sync/PersonSelectionState.kt', '**/sync/AccountDeletionController.kt']

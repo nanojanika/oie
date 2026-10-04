@@ -124,18 +124,6 @@ class CalendarViewModel(
         loadCalendar()
     }
 
-    private val _localQuickMarkIds = MutableStateFlow<Set<Long>>(emptySet())
-    val localQuickMarkIds: StateFlow<Set<Long>> = _localQuickMarkIds
-
-    private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
-    val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates
-
-    private val _localSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
-    val localSymptomMarks: StateFlow<List<SymptomMark>> = _localSymptomMarks
-
-    private val _localEntryMarkDates = MutableStateFlow<Set<String>>(emptySet())
-    val localEntryMarkDates: StateFlow<Set<String>> = _localEntryMarkDates
-
     private fun dayLock(date: String, targetUid: String?): Mutex = Companion.dayLock(date, targetUid)
 
     private val _monitoredSymptomIds = MutableStateFlow<Set<Long>>(emptySet())
@@ -157,6 +145,32 @@ class CalendarViewModel(
         externalMedicationEntries = { _externalMedicationEntries.value },
         externalMedicationRecords = { _externalMedicationRecords.value }
     )
+
+    private val dayMarkWrites = ToggleDayMarkUseCase.Writes(
+        currentStationId = ::currentStationId,
+        onDiaryEntrySaved = { entry, symptoms, allergens -> onDiaryEntrySaved?.invoke(entry, symptoms, allergens) },
+        onDiaryEntryDeleted = { id -> onDiaryEntryDeleted?.invoke(id) },
+        onSymptomMarkToggled = { mark, deletedId -> onSymptomMarkToggled?.invoke(mark, deletedId) }
+    )
+
+    private val dayMarkState = CalendarDayMarkState(
+        viewModelScope, session, monthGrid, diaryEntries, dayMarks, toggleDayMark, ::dayLock, _selectedDay,
+        monitoredSymptomIds = { _monitoredSymptomIds.value },
+        writes = dayMarkWrites,
+        quickMarkSync = QuickMarkSync(
+            onInserted = { mark -> onQuickMarkInserted?.invoke(mark) },
+            onCorrected = { mark -> onQuickMarkCorrected?.invoke(mark) },
+            onDeleted = { id -> onQuickMarkDeleted?.invoke(id) }
+        )
+    )
+
+    val localQuickMarkIds: StateFlow<Set<Long>> = dayMarkState.localQuickMarkIds
+
+    val symptomMarkedDates: StateFlow<Set<String>> = dayMarkState.symptomMarkedDates
+
+    val localSymptomMarks: StateFlow<List<SymptomMark>> = dayMarkState.localSymptomMarks
+
+    val localEntryMarkDates: StateFlow<Set<String>> = dayMarkState.localEntryMarkDates
 
     init {
         loadCalendar()
@@ -502,100 +516,21 @@ class CalendarViewModel(
         } catch (_: Exception) { emptyList() }
     }
 
-    fun insertQuickMark(date: String, timeSlot: TimeSlot, hour: Int?, icon: String, stationId: Int) {
-        viewModelScope.launch {
-            val mark = QuickMark(id = newRecordId(), date = date, timeSlot = timeSlot, hour = hour, icon = icon, targetUid = session.activeTargetUid, stationId = stationId)
-            val rowId = dayMarks.insertQuickMark(mark)
-            onQuickMarkInserted?.invoke(mark.copy(id = rowId))
-            loadCalendar()
-            refreshSelectedDayQuickMarks(date)
-        }
-    }
+    fun insertQuickMark(date: String, timeSlot: TimeSlot, hour: Int?, icon: String, stationId: Int) =
+        dayMarkState.insertQuickMark(date, timeSlot, hour, icon, stationId)
 
-    fun updateQuickMark(mark: QuickMark) {
-        viewModelScope.launch {
-            val rowsUpdated = dayMarks.updateQuickMark(mark)
-            if (rowsUpdated == 0) {
-                loadCalendar()
-                refreshSelectedDayQuickMarks(mark.date)
-                return@launch
-            }
-            onQuickMarkCorrected?.invoke(mark)
-            loadCalendar()
-            refreshSelectedDayQuickMarks(mark.date)
-        }
-    }
+    fun updateQuickMark(mark: QuickMark) = dayMarkState.updateQuickMark(mark)
 
-    fun deleteQuickMark(mark: QuickMark) {
-        viewModelScope.launch {
-            dayMarks.deleteQuickMark(mark)
-            onQuickMarkDeleted?.invoke(mark.id)
-            loadCalendar()
-            refreshSelectedDayQuickMarks(mark.date)
-        }
-    }
+    fun deleteQuickMark(mark: QuickMark) = dayMarkState.deleteQuickMark(mark)
 
-    private fun primaryMonitoredSymptomId(): Long? = ToggleDayMarkUseCase.primaryMonitoredSymptomId(_monitoredSymptomIds.value)
+    fun toggleSymptomMark(dateStr: String, note: String = "", targetUid: String? = null) =
+        dayMarkState.toggleSymptomMark(dateStr, note, targetUid)
 
-    private val dayMarkWrites = ToggleDayMarkUseCase.Writes(
-        currentStationId = ::currentStationId,
-        onDiaryEntrySaved = { entry, symptoms, allergens -> onDiaryEntrySaved?.invoke(entry, symptoms, allergens) },
-        onDiaryEntryDeleted = { id -> onDiaryEntryDeleted?.invoke(id) },
-        onSymptomMarkToggled = { mark, deletedId -> onSymptomMarkToggled?.invoke(mark, deletedId) }
-    )
+    fun markDay(dateStr: String, note: String = "") = dayMarkState.markDay(dateStr, note)
 
-    private suspend fun changeDayMark(change: ToggleDayMarkUseCase.Change, dateStr: String, note: String, targetUid: String?) {
-        when (toggleDayMark(change, dateStr, note, targetUid, { _monitoredSymptomIds.value }, dayMarkWrites)) {
-            ToggleDayMarkUseCase.Stored.DIARY_ENTRY -> refreshAfterDiarySymptomToggle()
-            ToggleDayMarkUseCase.Stored.SYMPTOM_MARK -> refreshSymptomMarks()
-        }
-    }
+    fun removeSymptomMark(dateStr: String, markId: Long) = dayMarkState.removeSymptomMark(dateStr, markId)
 
-    fun toggleSymptomMark(dateStr: String, note: String = "", targetUid: String? = null) {
-        viewModelScope.launch {
-            val effectiveTargetUid = targetUid ?: session.activeTargetUid
-            dayLock(dateStr, effectiveTargetUid).withLock {
-                changeDayMark(ToggleDayMarkUseCase.Change.Toggle, dateStr, note, effectiveTargetUid)
-            }
-        }
-    }
-
-    fun markDay(dateStr: String, note: String = "") {
-        viewModelScope.launch {
-            val targetUid = session.activeTargetUid
-            dayLock(dateStr, targetUid).withLock {
-                changeDayMark(ToggleDayMarkUseCase.Change.Mark, dateStr, note, targetUid)
-            }
-        }
-    }
-
-    fun removeSymptomMark(dateStr: String, markId: Long) {
-        viewModelScope.launch {
-            val targetUid = session.activeTargetUid
-            dayLock(dateStr, targetUid).withLock {
-                val existing = dayMarks.getSymptomMarkForDate(dateStr, targetUid)?.takeIf { it.id == markId }
-                if (existing != null) {
-                    dayMarks.deleteSymptomMark(existing)
-                    onSymptomMarkToggled?.invoke(null, existing.id)
-                }
-                refreshSymptomMarks()
-            }
-        }
-    }
-
-    fun removeEntryDayMark(dateStr: String, entryId: Long) {
-        viewModelScope.launch {
-            val targetUid = session.activeTargetUid
-            dayLock(dateStr, targetUid).withLock {
-                changeDayMark(ToggleDayMarkUseCase.Change.RemoveFromEntry(entryId), dateStr, "", targetUid)
-            }
-        }
-    }
-
-    private suspend fun refreshAfterDiarySymptomToggle() {
-        refreshSymptomMarks()
-        loadCalendar()
-    }
+    fun removeEntryDayMark(dateStr: String, entryId: Long) = dayMarkState.removeEntryDayMark(dateStr, entryId)
 
     fun updateSymptomMarkNote(
         dateStr: String,
@@ -603,37 +538,7 @@ class CalendarViewModel(
         stationId: Int,
         ref: DayMarkRef? = null,
         onApplied: (Boolean) -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            val targetUid = session.activeTargetUid
-            dayLock(dateStr, targetUid).withLock {
-                val fromDiaryEntry = ref?.fromDiaryEntry ?: (primaryMonitoredSymptomId() != null)
-                if (fromDiaryEntry) {
-                    val entry = diaryEntries.getEntriesForDate(dateStr, targetUid)
-                        .firstOrNull { ref == null || it.id == ref.id }
-                    if (entry == null) {
-                        onApplied(false)
-                        return@withLock
-                    }
-                    val updated = entry.copy(notes = note, stationId = stationId)
-                    diaryEntries.updateEntry(updated)
-                    onDiaryEntrySaved?.invoke(updated, diaryEntries.getDiarySymptomsForEntry(entry.id), diaryEntries.getAllergensForEntryOnce(entry.id))
-                } else {
-                    val existing = dayMarks.getSymptomMarkForDate(dateStr, targetUid)
-                        ?.takeIf { ref == null || it.id == ref.id }
-                    if (existing == null) {
-                        onApplied(false)
-                        return@withLock
-                    }
-                    val updated = existing.copy(notes = note, stationId = stationId)
-                    dayMarks.updateSymptomMark(updated)
-                    onSymptomMarkToggled?.invoke(updated, null)
-                }
-                refreshSymptomMarks()
-                onApplied(true)
-            }
-        }
-    }
+    ) = dayMarkState.updateSymptomMarkNote(dateStr, note, stationId, ref, onApplied)
 
     fun saveEntry(
         dateStr:          String,
@@ -679,23 +584,6 @@ class CalendarViewModel(
         }
     }
 
-    private suspend fun refreshSelectedDayQuickMarks(date: String) {
-        val current = _selectedDay.value ?: return
-        if (current.dateStr != date) return
-        val updatedMarks = dayMarks.getQuickMarksForDate(date, session.activeTargetUid)
-        _selectedDay.value = current.copy(quickMarks = updatedMarks)
-    }
-
-    private suspend fun refreshSymptomMarks() {
-        publishSymptomMarks(monthGrid.loadSymptomMarksForMonth(session.monthKey))
-    }
-
-    private fun publishSymptomMarks(result: CalendarMonthGrid.SymptomMarksResult) {
-        _symptomMarkedDates.value  = result.dates
-        _localSymptomMarks.value   = result.marks
-        _localEntryMarkDates.value = result.entryDates
-    }
-
     private fun loadCalendar() {
         viewModelScope.launch {
             _calendarState.value = CalendarUiState.Loading
@@ -706,7 +594,7 @@ class CalendarViewModel(
 
             val datesWithEntries = diaryEntries.getDatesWithEntries(cacheKey, session.activeTargetUid).toSet()
             val monthQuickMarks = dayMarks.getQuickMarksForMonth(cacheKey, session.activeTargetUid)
-            _localQuickMarkIds.value = monthQuickMarks.map { it.id }.toSet()
+            dayMarkState.publishLocalQuickMarks(monthQuickMarks)
             val quickMarksByDate = monthQuickMarks
                 .groupBy { it.date }
                 .mapValues { (_, marks) -> marks.map { it.icon } }
@@ -715,7 +603,7 @@ class CalendarViewModel(
             val medicationData = monthGrid.loadMedicationDataForMonth(cacheKey)
             refreshMedicationLists()
 
-            publishSymptomMarks(symptomMarks)
+            dayMarkState.publishSymptomMarks(symptomMarks)
 
             val days = monthGrid.buildCalendarDays(
                 oieForMonth,
