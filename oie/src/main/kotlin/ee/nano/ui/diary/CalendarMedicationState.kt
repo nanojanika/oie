@@ -11,6 +11,7 @@ import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.util.AppLog
+import ee.nano.util.fallbackOnError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,7 +21,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal class MedicationSync(
     val onTakenToggled: (MedicationTakenLog?, Long?) -> Unit,
@@ -181,7 +186,7 @@ internal class CalendarMedicationState(
     }
 
     private suspend fun cancelRemindersReferencing(record: MedicationRecord) {
-        val entries = try { medications.getActiveMedicationEntries() } catch (_: Exception) { emptyList() }
+        val entries = fallbackOnError(emptyList()) { medications.getActiveMedicationEntries() }
         entries.filter { it.medicationId == record.id }.forEach { entry ->
             reminderScheduler.cancelReminder(entry)
         }
@@ -233,19 +238,19 @@ internal class CalendarMedicationState(
         startDate: String,
         endDate:   String
     ): List<MedicationTakenLog> =
-        try {
+        fallbackOnError(emptyList()) {
             medications.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, session.activeTargetUid)
-        } catch (_: Exception) { emptyList() }
+        }
 
     suspend fun loadTakenLogsForDate(date: String): List<MedicationTakenLog> =
-        try {
+        fallbackOnError(emptyList()) {
             medications.getMedicationTakenLogsForDate(date, session.activeTargetUid)
-        } catch (_: Exception) { emptyList() }
+        }
 
     suspend fun loadTakenLogsInRange(startDate: String, endDate: String): List<MedicationTakenLog> =
-        try {
+        fallbackOnError(emptyList()) {
             medications.getMedicationTakenLogsInRange(startDate, endDate, session.activeTargetUid)
-        } catch (_: Exception) { emptyList() }
+        }
 
     fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String?, date: String) {
         if (date == currentDay.value) updateCurrentDayIfNeeded()
@@ -283,47 +288,52 @@ internal class CalendarMedicationState(
     }
 
     private suspend fun refreshActiveMedicationEntries() {
-        _activeMedicationEntries.value = try {
+        _activeMedicationEntries.value = fallbackOnError(emptyList()) {
             if (session.activeTargetUid != null) {
                 medications.getActiveMedicationEntriesTarget(session.activeTargetUid!!)
             } else {
                 medications.getActiveMedicationEntriesOwn()
             }
-        } catch (_: Exception) { emptyList() }
+        }
         refreshTakenToday()
     }
 
     private suspend fun refreshAllMedicationEntries() {
-        _allMedicationEntries.value = try {
+        _allMedicationEntries.value = fallbackOnError(emptyList()) {
             if (session.activeTargetUid != null) {
                 medications.getAllMedicationEntriesTarget(session.activeTargetUid!!)
             } else {
                 medications.getAllMedicationEntriesOwn()
             }
-        } catch (_: Exception) { emptyList() }
+        }
     }
 
     suspend fun syncMedicationStatuses() {
-        try {
+        withContext(NonCancellable) { syncMedicationStatusesNow() }
+        currentCoroutineContext().ensureActive()
+    }
+
+    private suspend fun syncMedicationStatusesNow() {
+        fallbackOnError(Unit) {
             val newlyCompletedIds = medications.syncMedicationStatuses(currentDay.value)
             newlyCompletedIds.forEach { id ->
-                val stored = try { medications.getMedicationEntry(id) } catch (_: Exception) { null }
+                val stored = fallbackOnError(null) { medications.getMedicationEntry(id) }
                 if (stored != null) {
                     reminderScheduler.cancelReminder(stored)
                 } else {
                     reminderScheduler.cancelReminder(id, null)
                 }
             }
-        } catch (_: Exception) {}
+        }
     }
 
     suspend fun refreshMedicationLists() {
-        _activeMedicationEntries.value = try {
+        _activeMedicationEntries.value = fallbackOnError(emptyList()) {
             if (session.activeTargetUid != null) medications.getActiveMedicationEntriesTarget(session.activeTargetUid!!) else medications.getActiveMedicationEntriesOwn()
-        } catch (_: Exception) { emptyList() }
+        }
 
-        _allMedicationEntries.value = try {
+        _allMedicationEntries.value = fallbackOnError(emptyList()) {
             if (session.activeTargetUid != null) medications.getAllMedicationEntriesTarget(session.activeTargetUid!!) else medications.getAllMedicationEntriesOwn()
-        } catch (_: Exception) { emptyList() }
+        }
     }
 }

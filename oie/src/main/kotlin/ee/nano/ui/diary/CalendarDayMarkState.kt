@@ -180,7 +180,9 @@ internal class CalendarDayMarkState(
     }
 
     private suspend fun refreshSymptomMarks() {
-        publishSymptomMarks(monthGrid.loadSymptomMarksForMonth(session.monthKey))
+        val shown = session.shownMonth()
+        val marks = monthGrid.loadSymptomMarksForMonth(shown)
+        if (shown == session.shownMonth()) publishSymptomMarks(marks)
     }
 
     fun publishLocalQuickMarks(monthQuickMarks: List<QuickMark>) {
