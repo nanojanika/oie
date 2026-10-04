@@ -4,6 +4,7 @@ import ee.nano.data.local.DiaryDao
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.DateRangePreset
+import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
@@ -33,6 +34,7 @@ class SyncViewModel(
     private val profileStore: IUserProfileRepository,
     private val personCache:  IPersonCacheRepository,
     private val dao:          DiaryDao,
+    private val pendingCleanups: IPendingCleanupRepository,
     private val contextRepo:  ISelectedContextRepository,
     val syncService:          SyncService
 ) : ViewModel() {
@@ -1068,14 +1070,14 @@ class SyncViewModel(
     private suspend fun runPendingRemoteCleanups() {
         val ownUid = syncService.currentUid.value ?: return
         if (profile.value.isInactive) return
-        val pending = try { dao.getPendingRemoteCleanups() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        val pending = try { pendingCleanups.getPendingRemoteCleanups() } catch (e: CancellationException) { throw e } catch (e: Exception) {
             logCleanupFailure("pending remote cleanups unreadable", e)
             return
         }
         for (cleanup in pending) {
             val uid = cleanupUid(cleanup.targetUid, ownUid) ?: continue
             try {
-                if (runRemoteCleanup(cleanup, uid)) dao.deletePendingRemoteCleanup(cleanup.id)
+                if (runRemoteCleanup(cleanup, uid)) pendingCleanups.deletePendingRemoteCleanup(cleanup.id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

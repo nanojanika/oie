@@ -24,6 +24,7 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.repository.IMedicationReminderScheduler
+import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.ui.analysis.SyncedSymptomCatalogue
@@ -51,6 +52,7 @@ class CalendarViewModel(
     private val dao:        DiaryDao,
     private val oieRepo: IOieRepository,
     private val reminderScheduler: IMedicationReminderScheduler,
+    private val pendingCleanups: IPendingCleanupRepository,
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = 60_000L,
     private val profileStore: IUserProfileRepository
@@ -901,7 +903,7 @@ class CalendarViewModel(
         allergenRows.forEach { dao.insertAllergen(it) }
         onDiaryEntrySaved?.invoke(entryToSync, symptomRows, allergenRows)
         replacedRemoteId?.let { loser ->
-            dao.insertPendingRemoteCleanup(
+            pendingCleanups.insertPendingRemoteCleanup(
                 PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = loser, survivorId = entryToSync.id, targetUid = form.targetUid)
             )
             onPendingRemoteCleanup?.invoke()

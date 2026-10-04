@@ -2,6 +2,7 @@ package ee.nano.ui.diary
 
 import ee.nano.data.local.DiaryDao
 import ee.nano.domain.model.DiaryEntryWithDetails
+import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieStation
@@ -40,6 +41,7 @@ class DayMarkEdgeCasesTest {
 
     private val dao = mockk<DiaryDao>(relaxed = true)
     private val oieRepo = mockk<IOieRepository>(relaxed = true)
+    private val pendingCleanups = mockk<IPendingCleanupRepository>(relaxed = true)
     private val profileStore = mockk<IUserProfileRepository>(relaxed = true)
     private val dispatcher = StandardTestDispatcher()
 
@@ -55,7 +57,7 @@ class DayMarkEdgeCasesTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun createViewModel() = calendarViewModel(dao = dao, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = profileStore)
+    private fun createViewModel() = calendarViewModel(dao = dao, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), pendingCleanups = pendingCleanups, profileStore = profileStore)
         .also { dispatcher.scheduler.runCurrent() }
 
     @Test
@@ -200,7 +202,7 @@ class DayMarkEdgeCasesTest {
         val saved = mutableListOf<DiaryEntry>()
         var flushes = 0
         val queued = slot<PendingRemoteCleanup>()
-        coEvery { dao.insertPendingRemoteCleanup(capture(queued)) } returns 1L
+        coEvery { pendingCleanups.insertPendingRemoteCleanup(capture(queued)) } returns 1L
         val viewModel = createViewModel()
         viewModel.onDiaryEntryDeleted = { deletedRemote += it }
         viewModel.onDiaryEntrySaved = { entry, _, _ -> saved += entry }

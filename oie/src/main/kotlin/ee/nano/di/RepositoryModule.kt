@@ -5,6 +5,7 @@ import ee.nano.data.remote.OieRepository
 import ee.nano.data.repository.DiaryRepositoryImpl
 import ee.nano.data.repository.EffectivenessEvidenceRepositoryImpl
 import ee.nano.data.repository.MedicationRepositoryImpl
+import ee.nano.data.repository.PendingCleanupRepositoryImpl
 import ee.nano.data.repository.OieForecastRepository
 import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.domain.repository.*
@@ -29,6 +30,8 @@ val repositoryModule = module {
     single<IDiaryRepository> { DiaryRepositoryImpl(get<ee.nano.data.local.DiaryDao>(), get<ee.nano.data.local.SymptomDao>()) }
 
     single<IMedicationRepository> { MedicationRepositoryImpl(get<ee.nano.data.local.MedicationDao>()) }
+
+    single<IPendingCleanupRepository> { PendingCleanupRepositoryImpl(get()) }
 
     single { SyncService(androidContext(), get(), get(), get()) }
 

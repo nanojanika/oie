@@ -1,0 +1,22 @@
+package ee.nano.data.repository.contract
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import ee.nano.data.local.DiaryDao
+import ee.nano.data.local.DiaryDatabase
+import org.junit.rules.ExternalResource
+
+class InMemoryDiaryDatabase : ExternalResource() {
+
+    private lateinit var db: DiaryDatabase
+
+    val dao: DiaryDao get() = db.diaryDao()
+
+    override fun before() {
+        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), DiaryDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+    }
+
+    override fun after() = db.close()
+}
