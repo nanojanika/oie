@@ -1,0 +1,100 @@
+package ee.nano.domain.usecase
+
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.medicationTakenFactId
+import ee.nano.testsupport.FakeMedicationRepository
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MarkMedicationTakenUseCaseTest {
+
+    private val record = MedicationRecord(id = 3L, name = "Tsetirisiin")
+    private val uploaded = mutableListOf<MedicationTakenLog>()
+    private var completions = 0
+    private var uidReads = 0
+
+    private fun mark(medications: FakeMedicationRepository, entryId: Long, targetUid: String? = null) = runBlocking {
+        MarkMedicationTakenUseCase(medications)(
+            entryId,
+            DAY,
+            targetUid,
+            takenByUid = { uidReads++; "me" },
+            onTaken = { uploaded += it },
+            onCourseCompleted = { completions++ },
+        )
+    }
+
+    @Test
+    fun `a local course is logged under its own id and uploaded as the shared fact`() {
+        val course = MedicationEntry(id = 9L, medicationId = 3L, startDate = "2026-05-01")
+        val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(course))
+
+        mark(medications, 9L)
+
+        val stored = medications.takenLogs.single()
+        assertEquals(9L to DAY, stored.medicationEntryId to stored.date)
+        assertEquals("me", stored.takenByUid)
+        val fact = uploaded.single()
+        assertEquals(MedicationTakenLog(id = medicationTakenFactId(9L, DAY), medicationEntryId = 9L, date = DAY, takenAt = stored.takenAt, takenByUid = "me"), fact)
+        assertEquals(0, completions)
+        assertEquals(MedicationStatus.ACTIVE, medications.entries.single().status)
+    }
+
+    @Test
+    fun `an adopted course's fact carries its remote id, its room log the local id`() {
+        val adopted = MedicationEntry(id = 9L, medicationId = 3L, startDate = "2026-05-01", remoteId = 900L, targetUid = "child")
+        val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(adopted))
+
+        mark(medications, 9L, targetUid = "child")
+
+        assertEquals(9L, medications.takenLogs.single().medicationEntryId)
+        assertEquals(medicationTakenFactId(900L, DAY) to 900L, uploaded.single().id to uploaded.single().medicationEntryId)
+    }
+
+    @Test
+    fun `a remote course's fact is the same shared fact a local mark would upload`() {
+        val fact = MarkMedicationTakenUseCase.takenFact(900L, DAY, "parent")
+
+        assertEquals(medicationTakenFactId(900L, DAY), fact.id)
+        assertEquals(900L to DAY, fact.medicationEntryId to fact.date)
+        assertEquals("parent", fact.takenByUid)
+    }
+
+    @Test
+    fun `the only dose of a one-day course completes it`() {
+        val oneDay = MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, endDate = DAY, reminderEnabled = true)
+        val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(oneDay))
+
+        mark(medications, 9L)
+
+        assertEquals(MedicationStatus.COMPLETED, medications.entries.single().status)
+        assertEquals(1, completions)
+        assertEquals("the fact is uploaded before the course completes", 1, uploaded.size)
+    }
+
+    @Test
+    fun `a repeated mark on the same date changes nothing`() {
+        val course = MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, endDate = DAY)
+        val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(course))
+        mark(medications, 9L)
+        uploaded.clear()
+        completions = 0
+        uidReads = 0
+
+        mark(medications, 9L)
+
+        assertEquals(1, medications.takenLogs.size)
+        assertTrue(uploaded.isEmpty())
+        assertEquals(0, completions)
+        assertEquals("the profile is not read for a day already marked", 0, uidReads)
+    }
+
+    private companion object {
+        const val DAY = "2026-05-04"
+    }
+}

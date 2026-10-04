@@ -24,6 +24,7 @@ import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
+import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
@@ -207,6 +208,7 @@ class KoinGraphTest {
             ExportCsvUseCase::class,
             GetEffectivenessTimelineUseCase::class,
             GetMergedOieDataUseCase::class,
+            MarkMedicationTakenUseCase::class,
             SaveDiaryEntryUseCase::class,
             SaveMedicationCourseUseCase::class,
             ToggleDayMarkUseCase::class,

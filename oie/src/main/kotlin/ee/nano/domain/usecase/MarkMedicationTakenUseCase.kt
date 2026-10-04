@@ -1,0 +1,42 @@
+package ee.nano.domain.usecase
+
+import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.medicationTakenFactId
+import ee.nano.domain.repository.IMedicationRepository
+
+class MarkMedicationTakenUseCase(
+    private val medications: IMedicationRepository,
+) {
+
+    suspend operator fun invoke(
+        entryId: Long,
+        date: String,
+        targetUid: String?,
+        takenByUid: () -> String?,
+        onTaken: (MedicationTakenLog) -> Unit,
+        onCourseCompleted: () -> Unit
+    ) {
+        if (medications.getMedicationTakenLogForDate(entryId, date, targetUid) != null) return
+        val entry = medications.getMedicationEntry(entryId)
+        val fact = takenFact(entry?.remoteId ?: entryId, date, takenByUid())
+
+        medications.insertMedicationTakenLog(fact.copy(id = 0, medicationEntryId = entryId))
+
+        onTaken(fact)
+
+        if (entry != null && entry.startDate == entry.endDate) {
+            medications.updateMedicationStatus(entryId, MedicationStatus.COMPLETED)
+            onCourseCompleted()
+        }
+    }
+
+    companion object {
+        fun takenFact(canonicalEntryId: Long, date: String, takenByUid: String?) = MedicationTakenLog(
+            id                = medicationTakenFactId(canonicalEntryId, date),
+            medicationEntryId = canonicalEntryId,
+            date              = date,
+            takenByUid        = takenByUid
+        )
+    }
+}
