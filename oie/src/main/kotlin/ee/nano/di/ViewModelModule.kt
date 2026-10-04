@@ -21,9 +21,9 @@ import org.koin.dsl.module
 
 val viewModelModule = module {
     viewModel { OieViewModel(get(), get(), get(), get(), get(), get()) }
-    
+
     viewModel { OieForecastViewModel(get(), get()) }
-    
+
     viewModel { CalendarViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), profileStore = get()) }
 
     factory { SaveDiaryEntryUseCase(get(), get(), get()) }
@@ -33,11 +33,11 @@ val viewModelModule = module {
     factory { SaveMedicationCourseUseCase(get(), get()) }
 
     factory { MarkMedicationTakenUseCase(get()) }
-    
+
     viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 
     factory { BuildPersonExportBlockUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-    
+
     viewModel { CorrelationViewModel(get(), get(), get(), get(), get()) }
 
     single { GetEffectivenessTimelineUseCase(get(), get()) }
@@ -45,10 +45,10 @@ val viewModelModule = module {
     single { GetMergedOieDataUseCase(get(), get(), get()) }
 
     factory { ExportCsvUseCase() }
-    
+
     viewModel { SyncViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 
     factory { LoadForecastMarkOverlaysUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
-    
+
     viewModel { EffectivenessTimelineViewModel(get(), get()) }
 }

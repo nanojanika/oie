@@ -33,6 +33,13 @@ import kotlinx.coroutines.flow.asStateFlow
 
 private const val TAG = "OieViewModel"
 
+private const val LAGGING_STATION_BUFFER_DAYS = 14
+
+private const val MARKED_DAY_SYMPTOM_ID = -1L
+
+private const val TREND_UP_FACTOR = 1.15
+private const val TREND_DOWN_FACTOR = 0.85
+
 sealed class OieUiState {
     object Loading : OieUiState()
     data class Success(
@@ -220,7 +227,7 @@ class OieViewModel(
                     "${DateUtils.isoToApiFormat(_customStartDate.value!!)}," +
                     DateUtils.isoToApiFormat(_customEndDate.value!!)
                 } else {
-                    _selectedPreset.value.toRange(extraDays = 14)
+                    _selectedPreset.value.toRange(extraDays = LAGGING_STATION_BUFFER_DAYS)
                 }
                 val station = _selectedStation.value
                 val rawData = repository.getOieData(rangeStr, station).filterNot { it.isForecast }
@@ -271,7 +278,8 @@ class OieViewModel(
                 val (startIso, endIso) = effectiveDateRange()
                 val symptomIds = _monitoredSymptomIds.value
                 
-                val showQuickMarks = symptomIds.isEmpty() || -1L in symptomIds
+                val monitorsAllSymptoms = symptomIds.isEmpty()
+                val showQuickMarks = monitorsAllSymptoms || MARKED_DAY_SYMPTOM_ID in symptomIds
                 val localMarkedDates = if (showQuickMarks) {
                     dayMarks.getMarkedDatesInRange(startIso, endIso, _activeTargetUid).toSet()
                 } else emptySet()
@@ -292,7 +300,7 @@ class OieViewModel(
                 
                 val specificIds = symptomIds.filter { it > 0 }
                 val filteredDiarySymptoms = when {
-                    symptomIds.isEmpty() -> diarySymptoms
+                    monitorsAllSymptoms -> diarySymptoms
                     specificIds.isNotEmpty() -> diarySymptoms.filter { it.symptomId in specificIds }
                     else -> emptyList()
                 }
@@ -383,8 +391,8 @@ class OieViewModel(
                 val firstAvg  = if (mid > 0) floatValues.take(mid).average() else 0.0
                 val secondAvg = if (floatValues.size - mid > 0) floatValues.drop(mid).average() else 0.0
                 val trend = when {
-                    secondAvg > firstAvg * 1.15 -> OieTrend.UP
-                    secondAvg < firstAvg * 0.85 -> OieTrend.DOWN
+                    secondAvg > firstAvg * TREND_UP_FACTOR -> OieTrend.UP
+                    secondAvg < firstAvg * TREND_DOWN_FACTOR -> OieTrend.DOWN
                     else                         -> OieTrend.STABLE
                 }
 
@@ -402,5 +410,4 @@ class OieViewModel(
 
     private fun sortIndicators(stats: Map<Int, OieStats>): List<Int> =
         stats.keys.sortedByDescending { stats[it]?.maxValue ?: 0f }
-
 }

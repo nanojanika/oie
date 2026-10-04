@@ -24,6 +24,8 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
+private const val MARKED_DAY_SYMPTOM_ID = -1L
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MonitoredSymptomSelector(
@@ -55,7 +57,7 @@ fun MonitoredSymptomSelector(
                         Text(
                             text = when {
                                 monitoredSymptomIds.isEmpty() -> AppStrings.get("oie.all_symptoms", lang)
-                                monitoredSymptomIds.size == 1 && monitoredSymptomIds.contains(-1L) -> AppStrings.get("oie.marked_day_default", lang)
+                                monitoredSymptomIds.size == 1 && monitoredSymptomIds.contains(MARKED_DAY_SYMPTOM_ID) -> AppStrings.get("oie.marked_day_default", lang)
                                 monitoredSymptomIds.size == 1 -> {
                                     val id = monitoredSymptomIds.first()
                                     allSymptoms.find { it.id == id }?.let { AppStrings.translateSymptomName(it.nameEt, lang) } ?: ""
@@ -99,13 +101,13 @@ fun MonitoredSymptomSelector(
                 DropdownMenuItem(
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            androidx.compose.material3.Checkbox(checked = -1L in monitoredSymptomIds, onCheckedChange = null)
+                            androidx.compose.material3.Checkbox(checked = MARKED_DAY_SYMPTOM_ID in monitoredSymptomIds, onCheckedChange = null)
                             MarkedDayMark()
                             Text(AppStrings.get("oie.marked_day_default", lang), style = MaterialTheme.typography.labelSmall)
                         }
                     },
                     onClick = {
-                        onToggleSymptom(-1L)
+                        onToggleSymptom(MARKED_DAY_SYMPTOM_ID)
                     }
                 )
                 HorizontalDivider()

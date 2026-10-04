@@ -220,8 +220,8 @@ class OieForecastViewModel(
 
             val trend = when {
                 dataPoints.size < 2 -> OieTrend.STABLE
-                dataPoints.last().value > dataPoints.first().value + 0.1f -> OieTrend.UP
-                dataPoints.last().value < dataPoints.first().value - 0.1f -> OieTrend.DOWN
+                dataPoints.last().value > dataPoints.first().value + FORECAST_TREND_TOLERANCE -> OieTrend.UP
+                dataPoints.last().value < dataPoints.first().value - FORECAST_TREND_TOLERANCE -> OieTrend.DOWN
                 else -> OieTrend.STABLE
             }
 
@@ -306,6 +306,8 @@ class OieForecastViewModel(
     companion object {
         private const val PAST_FORECAST_DAYS = 8
         private const val MAX_FORECAST_DAYS = 15
+
+        private const val FORECAST_TREND_TOLERANCE = 0.1f
         private val EXPECTED_VISIBLE_SPECIES_ORDER = listOf("ALDER", "BIRCH", "GRASS", "MUGWORT")
         private val EXPECTED_VISIBLE_SPECIES = EXPECTED_VISIBLE_SPECIES_ORDER.toSet()
     }

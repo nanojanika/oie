@@ -39,11 +39,11 @@ fun PeriodStatsCard(
         preset.label(lang)
     }
 
-    val dominant  = stats.maxByOrNull { it.value.maxValue }
-    val dominantInfo = dominant?.key?.let { OieIndicator.fromId(it) }
-    val dominantStat = dominant?.value
+    val highestPeak  = stats.maxByOrNull { it.value.maxValue }
+    val dominantInfo = highestPeak?.key?.let { OieIndicator.fromId(it) }
+    val dominantStat = highestPeak?.value
 
-    val activeCount = stats.values.count { it.maxValue > 0 }
+    val speciesWithOieCount = stats.values.count { it.maxValue > 0 }
 
     val risingCount = stats.values.count { it.trend == OieTrend.UP }
 
@@ -79,7 +79,7 @@ fun PeriodStatsCard(
                     label = AppStrings.get("stats.peak_value", lang)
                 )
                 StatCell(
-                    value = "$activeCount / ${stats.size}",
+                    value = "$speciesWithOieCount / ${stats.size}",
                     label = AppStrings.get("stats.active_count", lang)
                 )
             }
