@@ -39,6 +39,7 @@ import androidx.lifecycle.viewModelScope
 import ee.nano.analysis.AnalysisOrchestrator
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
@@ -103,6 +104,7 @@ sealed interface CsvExportEvent {
 
 class AnalysisDataViewModel(
     private val dao:          DiaryDao,
+    private val diaryEntries: IDiaryEntryRepository,
     private val symptomCatalog: ISymptomCatalogRepository,
     private val dayMarks: IDayMarkRepository,
     private val pendingCleanups: IPendingCleanupRepository,
@@ -412,14 +414,14 @@ class AnalysisDataViewModel(
                 val markedDates = ownMarkedDates + childMarkDates + ownRemoteMarkDates
 
                 val ownDiaryEntries: List<DiaryEntry> = if (shouldLoadLocalData) try {
-                    dao.getEntriesInRange(state.startDate, state.endDate, activeTargetUid)
+                    diaryEntries.getEntriesInRange(state.startDate, state.endDate, activeTargetUid)
                 } catch (_: Exception) {
                     emptyList()
                 } else emptyList()
 
                 val localAllergensByDate: Map<String, List<AllergenEvent>> = if (shouldLoadLocalData && showQuickMarks) try {
                     val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
-                    dao.getAllergensInRange(state.startDate, state.endDate, activeTargetUid)
+                    diaryEntries.getAllergensInRange(state.startDate, state.endDate, activeTargetUid)
                         .mapNotNull { allergen ->
                             entryIdToDate[allergen.diaryEntryId]?.let { date ->
                                 date to AllergenEvent(allergen.name, allergen.severity)
@@ -432,7 +434,7 @@ class AnalysisDataViewModel(
 
                 val localDiarySymptomsByDate: Map<String, List<DiarySymptom>> = if (shouldLoadLocalData) try {
                     val entryIdToDate = ownDiaryEntries.associate { it.id to it.date }
-                    dao.getDiarySymptomsInRange(state.startDate, state.endDate, activeTargetUid)
+                    diaryEntries.getDiarySymptomsInRange(state.startDate, state.endDate, activeTargetUid)
                         .mapNotNull { ds -> entryIdToDate[ds.diaryEntryId]?.let { date -> date to ds } }
                         .groupBy({ it.first }, { it.second })
                 } catch (_: Exception) {
@@ -726,9 +728,9 @@ class AnalysisDataViewModel(
     }
 
     private suspend fun localDiaryDetails(startDate: String, endDate: String, targetUid: String?): List<DiaryEntryWithDetails> {
-        val symptoms = dao.getDiarySymptomsInRange(startDate, endDate, targetUid).groupBy { it.diaryEntryId }
-        val allergens = dao.getAllergensInRange(startDate, endDate, targetUid).groupBy { it.diaryEntryId }
-        return dao.getEntriesInRange(startDate, endDate, targetUid).map { entry ->
+        val symptoms = diaryEntries.getDiarySymptomsInRange(startDate, endDate, targetUid).groupBy { it.diaryEntryId }
+        val allergens = diaryEntries.getAllergensInRange(startDate, endDate, targetUid).groupBy { it.diaryEntryId }
+        return diaryEntries.getEntriesInRange(startDate, endDate, targetUid).map { entry ->
             DiaryEntryWithDetails(entry, symptoms[entry.id].orEmpty(), allergens[entry.id].orEmpty())
         }
     }

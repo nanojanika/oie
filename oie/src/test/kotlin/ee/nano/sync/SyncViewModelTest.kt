@@ -16,6 +16,7 @@ import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
@@ -54,6 +55,7 @@ class SyncViewModelTest {
 
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
     private val dao = mockk<DiaryDao>()
+    private val diaryEntries = mockk<IDiaryEntryRepository>()
     private val symptomCatalog = mockk<ISymptomCatalogRepository>()
     private val dayMarks = mockk<IDayMarkRepository>()
     private val pendingCleanups = mockk<IPendingCleanupRepository>()
@@ -491,9 +493,9 @@ class SyncViewModelTest {
     fun `a collapsed diary entry's document is deleted and its survivor uploaded, once`() {
         val survivor = DiaryEntry(id = 1, date = TEST_DATE, notes = "a\nb")
         stubCleanupQueue(listOf(PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 2, survivorId = 1)))
-        coEvery { dao.getEntryById(1) } returns survivor
-        coEvery { dao.getDiarySymptomsForEntry(1) } returns listOf(DiarySymptom(1, 5, 3))
-        coEvery { dao.getAllergensForEntryOnce(1) } returns emptyList()
+        coEvery { diaryEntries.getEntryById(1) } returns survivor
+        coEvery { diaryEntries.getDiarySymptomsForEntry(1) } returns listOf(DiarySymptom(1, 5, 3))
+        coEvery { diaryEntries.getAllergensForEntryOnce(1) } returns emptyList()
         val record = SymptomRecord(id = 5, nameEt = "Nohu", icon = "🤒")
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns listOf(record, SymptomRecord(id = 6, nameEt = "Köha", icon = "🗣"))
 
@@ -519,7 +521,7 @@ class SyncViewModelTest {
         coVerify(exactly = 0) { pendingCleanups.deletePendingRemoteCleanup(any()) }
 
         linkedChildren.value = listOf(LinkedChild(uid = "child", nickname = "Mari", avatar = "🦊", colorIndex = 0, isInactive = false))
-        coEvery { dao.getEntryById(1) } returns null
+        coEvery { diaryEntries.getEntryById(1) } returns null
         dispatcher.scheduler.runCurrent()
 
         coVerify(exactly = 1) { syncService.deleteDiaryEntryRemoteAwait("child", 2) }
@@ -548,7 +550,7 @@ class SyncViewModelTest {
     @Test
     fun `a rejected remote write keeps the cleanup queued`() {
         stubCleanupQueue(listOf(PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 2, survivorId = 1)))
-        coEvery { dao.getEntryById(1) } returns null
+        coEvery { diaryEntries.getEntryById(1) } returns null
         coEvery { syncService.deleteDiaryEntryRemoteAwait("parent", 2) } throws IllegalStateException("PERMISSION_DENIED")
 
         createViewModel()
@@ -594,7 +596,7 @@ class SyncViewModelTest {
         verify(exactly = 0) { syncService.dispose() }
     }
 
-    private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, contextRepo = contextRepository, syncService = syncService)
+    private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, contextRepo = contextRepository, syncService = syncService)
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> privateFlow(target: Any, name: String): MutableStateFlow<T> =

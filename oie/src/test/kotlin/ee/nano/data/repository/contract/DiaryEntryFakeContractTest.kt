@@ -1,7 +1,5 @@
 package ee.nano.data.repository.contract
 
-import ee.nano.domain.model.AllergenEntry
-import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.IDiaryEntryRepository
@@ -15,11 +13,7 @@ class DiaryEntryFakeContractTest : DiaryEntryContract() {
 
     override fun createRepository(): IDiaryEntryRepository = fake
 
-    override suspend fun seedDiarySymptom(symptom: DiarySymptom) = fake.insertDiarySymptom(symptom)
-
-    override suspend fun seedAllergen(allergen: AllergenEntry) {
-        fake.insertAllergen(allergen)
-    }
+    override suspend fun seedSymptomRecord(symptomId: Long) = Unit
 
     override suspend fun seedSymptomMark(mark: SymptomMark) {
         dayMarks.insertSymptomMark(mark)

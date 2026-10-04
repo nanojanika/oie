@@ -14,6 +14,7 @@ import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import io.mockk.coEvery
@@ -42,6 +43,8 @@ import ee.nano.testsupport.calendarViewModel
 class DayMarkEdgeCasesTest {
 
     private val dao = mockk<DiaryDao>(relaxed = true)
+
+    private val diaryEntries = mockk<IDiaryEntryRepository>(relaxed = true)
     private val symptomCatalog = mockk<ISymptomCatalogRepository>(relaxed = true)
     private val dayMarks = mockk<IDayMarkRepository>(relaxed = true)
     private val oieRepo = mockk<IOieRepository>(relaxed = true)
@@ -61,7 +64,7 @@ class DayMarkEdgeCasesTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun createViewModel() = calendarViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), pendingCleanups = pendingCleanups, profileStore = profileStore)
+    private fun createViewModel() = calendarViewModel(dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), pendingCleanups = pendingCleanups, profileStore = profileStore)
         .also { dispatcher.scheduler.runCurrent() }
 
     @Test
@@ -88,12 +91,12 @@ class DayMarkEdgeCasesTest {
     fun `a racing second tap on a monitored day removes the symptom the first added`() {
         var entry: DiaryEntry? = null
         val symptoms = mutableListOf<DiarySymptom>()
-        coEvery { dao.getEntriesForDate(DATE, null) } coAnswers { yield(); listOfNotNull(entry) }
-        coEvery { dao.insertEntry(any()) } coAnswers { firstArg<DiaryEntry>().also { entry = it }.id }
-        coEvery { dao.insertDiarySymptom(any()) } coAnswers { symptoms += firstArg<DiarySymptom>() }
-        coEvery { dao.getDiarySymptomsForEntry(any()) } coAnswers { symptoms.toList() }
-        coEvery { dao.deleteDiarySymptom(any(), any()) } coAnswers { symptoms.clear() }
-        coEvery { dao.deleteEntry(any()) } coAnswers { entry = null }
+        coEvery { diaryEntries.getEntriesForDate(DATE, null) } coAnswers { yield(); listOfNotNull(entry) }
+        coEvery { diaryEntries.insertEntry(any()) } coAnswers { firstArg<DiaryEntry>().also { entry = it }.id }
+        coEvery { diaryEntries.insertDiarySymptom(any()) } coAnswers { symptoms += firstArg<DiarySymptom>() }
+        coEvery { diaryEntries.getDiarySymptomsForEntry(any()) } coAnswers { symptoms.toList() }
+        coEvery { diaryEntries.deleteDiarySymptom(any(), any()) } coAnswers { symptoms.clear() }
+        coEvery { diaryEntries.deleteEntry(any()) } coAnswers { entry = null }
         val viewModel = createViewModel()
         viewModel.setMonitoredSymptomIds(setOf(7L))
         dispatcher.scheduler.runCurrent()
@@ -102,7 +105,7 @@ class DayMarkEdgeCasesTest {
         viewModel.toggleSymptomMark(DATE)
         dispatcher.scheduler.runCurrent()
 
-        coVerify(exactly = 1) { dao.insertEntry(any()) }
+        coVerify(exactly = 1) { diaryEntries.insertEntry(any()) }
         assertNull("the second tap un-marked the day", entry)
     }
 
@@ -112,7 +115,7 @@ class DayMarkEdgeCasesTest {
         val shadowed = SymptomMark(id = 4, date = OTHER_DATE, notes = "shadowed")
         val entry = DiaryEntry(id = 9, date = OTHER_DATE, notes = "entry")
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(plain, shadowed)
-        coEvery { dao.getEntriesWithSymptomsInRange(listOf(7L), any(), any(), null) } returns listOf(entry)
+        coEvery { diaryEntries.getEntriesWithSymptomsInRange(listOf(7L), any(), any(), null) } returns listOf(entry)
         val viewModel = createViewModel()
 
         viewModel.setMonitoredSymptomIds(setOf(-1L, 7L))
@@ -142,12 +145,12 @@ class DayMarkEdgeCasesTest {
         assertEquals(OieStation.PARNU.id, updated.captured.stationId)
         assertEquals("uus", updated.captured.notes)
         coVerify(exactly = 0) { dayMarks.deleteSymptomMark(any()) }
-        coVerify(exactly = 0) { dao.updateEntry(any()) }
+        coVerify(exactly = 0) { diaryEntries.updateEntry(any()) }
     }
 
     @Test
     fun `a card whose entry was replaced reports nothing written instead of correcting another entry`() {
-        coEvery { dao.getEntriesForDate(DATE, null) } returns listOf(DiaryEntry(id = 99, date = DATE))
+        coEvery { diaryEntries.getEntriesForDate(DATE, null) } returns listOf(DiaryEntry(id = 99, date = DATE))
         val viewModel = createViewModel()
         var applied: Boolean? = null
 
@@ -155,7 +158,7 @@ class DayMarkEdgeCasesTest {
         dispatcher.scheduler.runCurrent()
 
         assertEquals(false, applied)
-        coVerify(exactly = 0) { dao.updateEntry(any()) }
+        coVerify(exactly = 0) { diaryEntries.updateEntry(any()) }
     }
 
     @Test
@@ -186,22 +189,22 @@ class DayMarkEdgeCasesTest {
         dispatcher.scheduler.runCurrent()
 
         coVerify(exactly = 1) { dayMarks.deleteSymptomMark(plain) }
-        coVerify(exactly = 0) { dao.insertDiarySymptom(any()) }
+        coVerify(exactly = 0) { diaryEntries.insertDiarySymptom(any()) }
     }
 
     @Test
     fun `saving a synced entry's form on a day that now has a local entry merges into it`() {
         val local = DiaryEntry(id = 10, date = DATE, notes = "kohalik", overallSeverity = 4, stationId = OieStation.TARTU.id)
         val synced = DiaryEntry(id = 77, date = DATE, notes = "sünkroonitud", overallSeverity = 6)
-        coEvery { dao.getEntriesForDate(DATE, null) } returns listOf(local)
-        coEvery { dao.getDiarySymptomsForEntry(10) } returns listOf(DiarySymptom(10, 1, 2))
-        coEvery { dao.getAllergensForEntryOnce(10) } returns listOf(AllergenEntry(id = 5, diaryEntryId = 10, name = "Kask", category = AllergenCategory.FOOD, severity = 2))
+        coEvery { diaryEntries.getEntriesForDate(DATE, null) } returns listOf(local)
+        coEvery { diaryEntries.getDiarySymptomsForEntry(10) } returns listOf(DiarySymptom(10, 1, 2))
+        coEvery { diaryEntries.getAllergensForEntryOnce(10) } returns listOf(AllergenEntry(id = 5, diaryEntryId = 10, name = "Kask", category = AllergenCategory.FOOD, severity = 2))
         val updated = slot<DiaryEntry>()
-        coEvery { dao.updateEntry(capture(updated)) } returns Unit
+        coEvery { diaryEntries.updateEntry(capture(updated)) } returns Unit
         val insertedSymptoms = mutableListOf<DiarySymptom>()
-        coEvery { dao.insertDiarySymptom(any()) } coAnswers { insertedSymptoms += firstArg<DiarySymptom>() }
+        coEvery { diaryEntries.insertDiarySymptom(any()) } coAnswers { insertedSymptoms += firstArg<DiarySymptom>() }
         val insertedAllergens = mutableListOf<AllergenEntry>()
-        coEvery { dao.insertAllergen(any()) } coAnswers { insertedAllergens += firstArg<AllergenEntry>(); 1L }
+        coEvery { diaryEntries.insertAllergen(any()) } coAnswers { insertedAllergens += firstArg<AllergenEntry>(); 1L }
         val deletedRemote = mutableListOf<Long>()
         val saved = mutableListOf<DiaryEntry>()
         var flushes = 0
@@ -220,7 +223,7 @@ class DayMarkEdgeCasesTest {
         )
         dispatcher.scheduler.runCurrent()
 
-        coVerify(exactly = 0) { dao.insertEntry(any()) }
+        coVerify(exactly = 0) { diaryEntries.insertEntry(any()) }
         assertEquals(10L, updated.captured.id)
         assertEquals("kohalik\nsünkroonitud", updated.captured.notes)
         assertEquals(6, updated.captured.overallSeverity)
@@ -250,9 +253,9 @@ class DayMarkEdgeCasesTest {
     fun `deleting a monitored entry's card removes its symptom and never creates a mark`() {
         val entry = DiaryEntry(id = 9, date = DATE)
         val symptoms = mutableListOf(DiarySymptom(9, 7, null))
-        coEvery { dao.getEntriesForDate(DATE, null) } returns listOf(entry)
-        coEvery { dao.getDiarySymptomsForEntry(9) } coAnswers { symptoms.toList() }
-        coEvery { dao.deleteDiarySymptom(9, 7) } coAnswers { symptoms.clear() }
+        coEvery { diaryEntries.getEntriesForDate(DATE, null) } returns listOf(entry)
+        coEvery { diaryEntries.getDiarySymptomsForEntry(9) } coAnswers { symptoms.toList() }
+        coEvery { diaryEntries.deleteDiarySymptom(9, 7) } coAnswers { symptoms.clear() }
         val viewModel = createViewModel()
         viewModel.setMonitoredSymptomIds(setOf(7L))
         dispatcher.scheduler.runCurrent()
@@ -263,20 +266,20 @@ class DayMarkEdgeCasesTest {
         viewModel.removeEntryDayMark(DATE, 9)
         dispatcher.scheduler.runCurrent()
 
-        coVerify(exactly = 1) { dao.deleteDiarySymptom(9, 7) }
-        coVerify(exactly = 1) { dao.deleteEntry(entry) }
+        coVerify(exactly = 1) { diaryEntries.deleteDiarySymptom(9, 7) }
+        coVerify(exactly = 1) { diaryEntries.deleteEntry(entry) }
         coVerify(exactly = 0) { dayMarks.insertSymptomMark(any()) }
-        coVerify(exactly = 0) { dao.insertDiarySymptom(any()) }
+        coVerify(exactly = 0) { diaryEntries.insertDiarySymptom(any()) }
     }
 
     @Test
     fun `a synced symptom this phone lacks is matched by name or created on save`() {
-        coEvery { dao.getEntriesForDate(DATE, null) } returns emptyList()
+        coEvery { diaryEntries.getEntriesForDate(DATE, null) } returns emptyList()
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns listOf(SymptomRecord(id = 17, nameEt = "Kõhuvalu", icon = "🤢", isCustom = true))
         coEvery { symptomCatalog.insertSymptom(any()) } returns 40L
         val inserted = mutableListOf<DiarySymptom>()
-        coEvery { dao.insertDiarySymptom(any()) } coAnswers { inserted += firstArg<DiarySymptom>() }
-        coEvery { dao.insertEntry(any()) } coAnswers { firstArg<DiaryEntry>().id }
+        coEvery { diaryEntries.insertDiarySymptom(any()) } coAnswers { inserted += firstArg<DiarySymptom>() }
+        coEvery { diaryEntries.insertEntry(any()) } coAnswers { firstArg<DiaryEntry>().id }
         val viewModel = createViewModel()
 
         viewModel.saveEntry(
@@ -297,7 +300,7 @@ class DayMarkEdgeCasesTest {
 
     @Test
     fun `the sheet places a synced entry's symptoms on this phone's catalogue by record`() {
-        coEvery { dao.getEntriesForDate(DATE, null) } returns emptyList()
+        coEvery { diaryEntries.getEntriesForDate(DATE, null) } returns emptyList()
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns listOf(SymptomRecord(id = 17, nameEt = "Kõhuvalu", icon = "🤢", isCustom = true))
         val remote = DiaryEntryWithDetails(
             entry = DiaryEntry(id = 77, date = DATE),
@@ -321,12 +324,12 @@ class DayMarkEdgeCasesTest {
 
     @Test
     fun `a legacy synced symptom this phone cannot name is shown as unknown and kept on re-save`() {
-        coEvery { dao.getEntriesForDate(DATE, null) } returns emptyList()
+        coEvery { diaryEntries.getEntriesForDate(DATE, null) } returns emptyList()
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns listOf(SymptomRecord(id = 1, nameEt = "Aevastamine", icon = "🤧"))
         coEvery { symptomCatalog.insertSymptom(any()) } returns 60L
         val inserted = mutableListOf<DiarySymptom>()
-        coEvery { dao.insertDiarySymptom(any()) } coAnswers { inserted += firstArg<DiarySymptom>() }
-        coEvery { dao.insertEntry(any()) } coAnswers { firstArg<DiaryEntry>().id }
+        coEvery { diaryEntries.insertDiarySymptom(any()) } coAnswers { inserted += firstArg<DiarySymptom>() }
+        coEvery { diaryEntries.insertEntry(any()) } coAnswers { firstArg<DiaryEntry>().id }
         val remote = DiaryEntryWithDetails(
             entry = DiaryEntry(id = 77, date = DATE),
             symptoms = listOf(DiarySymptom(77, 42, 4), DiarySymptom(77, 1, null)),

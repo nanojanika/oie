@@ -17,6 +17,7 @@ import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.util.DateUtils
@@ -52,6 +53,8 @@ import ee.nano.testsupport.calendarViewModel
 class CalendarViewModelTest {
 
     private val dao = mockk<DiaryDao>()
+
+    private val diaryEntries = mockk<IDiaryEntryRepository>()
     private val symptomCatalog = mockk<ISymptomCatalogRepository>()
     private val dayMarks = mockk<IDayMarkRepository>()
     private val oieRepo = mockk<IOieRepository>(relaxed = true)
@@ -72,18 +75,18 @@ class CalendarViewModelTest {
         coEvery { dao.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
         coEvery { dao.syncMedicationStatuses(any()) } returns emptyList()
         
-        coEvery { dao.getDatesWithEntries(any(), any()) } returns emptyList()
+        coEvery { diaryEntries.getDatesWithEntries(any(), any()) } returns emptyList()
         coEvery { dayMarks.getQuickMarksForMonth(any(), any()) } returns emptyList()
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
-        coEvery { dao.getEntriesInRange(any(), any(), any()) } returns emptyList()
+        coEvery { diaryEntries.getEntriesInRange(any(), any(), any()) } returns emptyList()
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns emptyList()
-        coEvery { dao.getDiarySymptomsInRange(any(), any(), any()) } returns emptyList()
+        coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), any()) } returns emptyList()
         coEvery { dao.getMedicationEntriesForMonthOwn(any(), any()) } returns emptyList()
         coEvery { dao.getAllMedicationsOnce(any()) } returns emptyList()
         coEvery { dao.getActiveMedicationEntriesOwn() } returns emptyList()
         coEvery { dao.getAllMedicationEntriesOwn() } returns emptyList()
-        coEvery { dao.deleteDiarySymptom(any(), any()) } returns Unit
-        coEvery { dao.deleteEntry(any()) } returns Unit
+        coEvery { diaryEntries.deleteDiarySymptom(any(), any()) } returns Unit
+        coEvery { diaryEntries.deleteEntry(any()) } returns Unit
         coEvery { dayMarks.deleteSymptomMark(any()) } returns Unit
     }
 
@@ -94,7 +97,7 @@ class CalendarViewModelTest {
 
     @Test(timeout = 30_000)
     fun `loadCalendar triggers medication status sync`() {
-        val viewModel = calendarViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = UserProfileStore(application))
+        val viewModel = calendarViewModel(dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = UserProfileStore(application))
 
         testDispatcher.scheduler.runCurrent()
 
@@ -127,6 +130,7 @@ class CalendarViewModelTest {
 
         val viewModel = calendarViewModel(
             dao = dao,
+            diaryEntries = diaryEntries,
             symptomCatalog = symptomCatalog,
             dayMarks = dayMarks,
             oieRepo = oieRepo,
@@ -154,13 +158,13 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
         val events = mutableListOf<String>()
         val insertedEntry = slot<DiaryEntry>()
-        coEvery { dao.getEntriesForDate(TEST_DATE, "explicit-target") } returns emptyList()
-        coEvery { dao.insertEntry(capture(insertedEntry)) } answers {
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, "explicit-target") } returns emptyList()
+        coEvery { diaryEntries.insertEntry(capture(insertedEntry)) } answers {
             events += "insert-entry"
             41L
         }
-        coEvery { dao.insertDiarySymptom(any()) } answers { events += "insert-symptom" }
-        coEvery { dao.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } answers {
+        coEvery { diaryEntries.insertDiarySymptom(any()) } answers { events += "insert-symptom" }
+        coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } answers {
             events += "refresh"
             emptyList()
         }
@@ -189,14 +193,14 @@ class CalendarViewModelTest {
     @Test
     fun `existing monitored symptom deletes otherwise empty entry`() {
         val entry = DiaryEntry(id = 22L, date = TEST_DATE)
-        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns listOf(entry)
-        coEvery { dao.getDiarySymptomsForEntry(22L) } returns listOf(DiarySymptom(22L, 8L, null))
-        coEvery { dao.getAllergensForEntryOnce(22L) } returns emptyList()
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns listOf(entry)
+        coEvery { diaryEntries.getDiarySymptomsForEntry(22L) } returns listOf(DiarySymptom(22L, 8L, null))
+        coEvery { diaryEntries.getAllergensForEntryOnce(22L) } returns emptyList()
         val viewModel = createViewModel().apply { setMonitoredSymptomIds(setOf(8L)) }
         testDispatcher.scheduler.runCurrent()
         val events = mutableListOf<String>()
-        coEvery { dao.deleteDiarySymptom(22L, 8L) } answers { events += "delete-symptom" }
-        coEvery { dao.deleteEntry(entry) } answers { events += "delete-entry" }
+        coEvery { diaryEntries.deleteDiarySymptom(22L, 8L) } answers { events += "delete-symptom" }
+        coEvery { diaryEntries.deleteEntry(entry) } answers { events += "delete-entry" }
         var deletedId: Long? = null
         var savedCount = 0
         viewModel.onDiaryEntryDeleted = {
@@ -211,8 +215,8 @@ class CalendarViewModelTest {
         assertEquals(22L, deletedId)
         assertEquals(0, savedCount)
         assertEquals(listOf("delete-symptom", "delete-entry", "callback-delete"), events.take(3))
-        coVerify { dao.deleteDiarySymptom(22L, 8L) }
-        coVerify { dao.deleteEntry(entry) }
+        coVerify { diaryEntries.deleteDiarySymptom(22L, 8L) }
+        coVerify { diaryEntries.deleteEntry(entry) }
     }
 
     @Test
@@ -221,9 +225,9 @@ class CalendarViewModelTest {
         val removed = DiarySymptom(22L, 8L, null)
         val retained = DiarySymptom(22L, 9L, 4)
         val allergen = AllergenEntry(diaryEntryId = 22L, name = "Dust", category = AllergenCategory.OTHER)
-        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns listOf(entry)
-        coEvery { dao.getDiarySymptomsForEntry(22L) } returns listOf(removed, retained)
-        coEvery { dao.getAllergensForEntryOnce(22L) } returns listOf(allergen)
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns listOf(entry)
+        coEvery { diaryEntries.getDiarySymptomsForEntry(22L) } returns listOf(removed, retained)
+        coEvery { diaryEntries.getAllergensForEntryOnce(22L) } returns listOf(allergen)
         val viewModel = createViewModel().apply { setMonitoredSymptomIds(setOf(8L)) }
         var savedSymptoms: List<DiarySymptom>? = null
         var savedAllergens: List<AllergenEntry>? = null
@@ -237,8 +241,8 @@ class CalendarViewModelTest {
 
         assertEquals(listOf(retained), savedSymptoms)
         assertEquals(listOf(allergen), savedAllergens)
-        coVerify { dao.deleteDiarySymptom(22L, 8L) }
-        coVerify(exactly = 0) { dao.deleteEntry(any()) }
+        coVerify { diaryEntries.deleteDiarySymptom(22L, 8L) }
+        coVerify(exactly = 0) { diaryEntries.deleteEntry(any()) }
     }
 
     @Test
@@ -246,11 +250,11 @@ class CalendarViewModelTest {
         val entry = DiaryEntry(id = 22L, date = TEST_DATE)
         val existing = DiarySymptom(22L, 9L, 4)
         val allergen = AllergenEntry(diaryEntryId = 22L, name = "Dust", category = AllergenCategory.OTHER)
-        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns listOf(entry)
-        coEvery { dao.getDiarySymptomsForEntry(22L) } returns listOf(existing)
-        coEvery { dao.getAllergensForEntryOnce(22L) } returns listOf(allergen)
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns listOf(entry)
+        coEvery { diaryEntries.getDiarySymptomsForEntry(22L) } returns listOf(existing)
+        coEvery { diaryEntries.getAllergensForEntryOnce(22L) } returns listOf(allergen)
         val inserted = slot<DiarySymptom>()
-        coEvery { dao.insertDiarySymptom(capture(inserted)) } returns Unit
+        coEvery { diaryEntries.insertDiarySymptom(capture(inserted)) } returns Unit
         val viewModel = createViewModel().apply { setMonitoredSymptomIds(setOf(8L)) }
         var savedEntry: DiaryEntry? = null
         var savedSymptoms: List<DiarySymptom>? = null
@@ -439,10 +443,10 @@ class CalendarViewModelTest {
     fun `a day mark stored as a diary entry takes the preselected station`() {
         every { profileStore.getSelectedStation() } returns OieStation.JOHVI
         val inserted = slot<DiaryEntry>()
-        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns emptyList()
-        coEvery { dao.insertEntry(capture(inserted)) } returns 5L
-        coEvery { dao.insertDiarySymptom(any()) } returns Unit
-        coEvery { dao.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns emptyList()
+        coEvery { diaryEntries.insertEntry(capture(inserted)) } returns 5L
+        coEvery { diaryEntries.insertDiarySymptom(any()) } returns Unit
+        coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
         coEvery { dayMarks.getSymptomMarkForDate(TEST_DATE, null) } returns null
         val viewModel = createViewModel()
         viewModel.setMonitoredSymptomIds(setOf(7L))
@@ -488,9 +492,9 @@ class CalendarViewModelTest {
         every { profileStore.getSelectedStation() } returns OieStation.TALLINN
         stubEmptyDay()
         val existing = DiaryEntry(id = 42, date = TEST_DATE, stationId = OieStation.TARTU.id)
-        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns listOf(existing)
-        coEvery { dao.getDiarySymptomsForEntry(42) } returns emptyList()
-        coEvery { dao.getAllergensForEntryOnce(42) } returns emptyList()
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns listOf(existing)
+        coEvery { diaryEntries.getDiarySymptomsForEntry(42) } returns emptyList()
+        coEvery { diaryEntries.getAllergensForEntryOnce(42) } returns emptyList()
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -504,9 +508,9 @@ class CalendarViewModelTest {
     fun `saveEntry persists the station chosen in the form and leaves the preselection alone`() {
         every { profileStore.getSelectedStation() } returns OieStation.TALLINN
         val inserted = slot<DiaryEntry>()
-        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns emptyList()
-        coEvery { dao.insertEntry(capture(inserted)) } answers { inserted.captured.id }
-        coEvery { dao.insertDiarySymptom(any()) } returns Unit
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns emptyList()
+        coEvery { diaryEntries.insertEntry(capture(inserted)) } answers { inserted.captured.id }
+        coEvery { diaryEntries.insertDiarySymptom(any()) } returns Unit
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -537,10 +541,10 @@ class CalendarViewModelTest {
         )
         every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
         val updated = slot<DiaryEntry>()
-        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns listOf(existing)
-        coEvery { dao.updateEntry(capture(updated)) } returns Unit
-        coEvery { dao.deleteDiarySymptomsByEntry(42) } returns Unit
-        coEvery { dao.deleteAllergensByEntry(42) } returns Unit
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns listOf(existing)
+        coEvery { diaryEntries.updateEntry(capture(updated)) } returns Unit
+        coEvery { diaryEntries.deleteDiarySymptomsByEntry(42) } returns Unit
+        coEvery { diaryEntries.deleteAllergensByEntry(42) } returns Unit
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -614,11 +618,11 @@ class CalendarViewModelTest {
         )
         every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
         val updated = slot<DiaryEntry>()
-        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns listOf(entry)
-        coEvery { dao.updateEntry(capture(updated)) } returns Unit
-        coEvery { dao.getDiarySymptomsForEntry(42) } returns emptyList()
-        coEvery { dao.getAllergensForEntryOnce(42) } returns emptyList()
-        coEvery { dao.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns listOf(entry)
+        coEvery { diaryEntries.updateEntry(capture(updated)) } returns Unit
+        coEvery { diaryEntries.getDiarySymptomsForEntry(42) } returns emptyList()
+        coEvery { diaryEntries.getAllergensForEntryOnce(42) } returns emptyList()
+        coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
         val viewModel = createViewModel()
         viewModel.setMonitoredSymptomIds(setOf(7L))
         testDispatcher.scheduler.runCurrent()
@@ -712,7 +716,7 @@ class CalendarViewModelTest {
 
     @Test(timeout = 30_000)
     fun `a day-mark correction reports failure when the monitored branch cannot write`() {
-        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns emptyList()
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns emptyList()
         val viewModel = createViewModel().apply {
             setMonitoredSymptomIds(setOf(7L))
         }
@@ -723,7 +727,7 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
 
         assertEquals(false, applied)
-        coVerify(exactly = 0) { dao.updateEntry(any()) }
+        coVerify(exactly = 0) { diaryEntries.updateEntry(any()) }
     }
 
     @Test(timeout = 30_000)
@@ -787,17 +791,17 @@ class CalendarViewModelTest {
         viewModel.updateQuickMark(mark.copy(stationId = OieStation.PARNU.id))
         testDispatcher.scheduler.runCurrent()
 
-        coVerify(exactly = 0) { dao.updateEntry(any()) }
-        coVerify(exactly = 0) { dao.insertEntry(any()) }
+        coVerify(exactly = 0) { diaryEntries.updateEntry(any()) }
+        coVerify(exactly = 0) { diaryEntries.insertEntry(any()) }
     }
 
     @Test(timeout = 30_000)
     fun `an entry saved for a linked child carries both the child uid and the form station`() {
         every { profileStore.getSelectedStation() } returns OieStation.TALLINN
         val inserted = slot<DiaryEntry>()
-        coEvery { dao.getEntriesForDate(TEST_DATE, "child-1") } returns emptyList()
-        coEvery { dao.insertEntry(capture(inserted)) } answers { inserted.captured.id }
-        coEvery { dao.insertDiarySymptom(any()) } returns Unit
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, "child-1") } returns emptyList()
+        coEvery { diaryEntries.insertEntry(capture(inserted)) } answers { inserted.captured.id }
+        coEvery { diaryEntries.insertDiarySymptom(any()) } returns Unit
         val viewModel = createViewModel().apply { setActiveTargetUid("child-1") }
         testDispatcher.scheduler.runCurrent()
 
@@ -821,12 +825,12 @@ class CalendarViewModelTest {
     @Test(timeout = 30_000)
     fun `the entry form produces the same station for owner and child alike`() {
         listOf(null, "child-1", "dependent-7").forEach { targetUid ->
-            clearMocks(dao, dayMarks, answers = false, recordedCalls = true, verificationMarks = true)
+            clearMocks(dao, diaryEntries, dayMarks, answers = false, recordedCalls = true, verificationMarks = true)
             every { profileStore.getSelectedStation() } returns OieStation.TALLINN
             val inserted = slot<DiaryEntry>()
-            coEvery { dao.getEntriesForDate(TEST_DATE, targetUid) } returns emptyList()
-            coEvery { dao.insertEntry(capture(inserted)) } answers { inserted.captured.id }
-            coEvery { dao.insertDiarySymptom(any()) } returns Unit
+            coEvery { diaryEntries.getEntriesForDate(TEST_DATE, targetUid) } returns emptyList()
+            coEvery { diaryEntries.insertEntry(capture(inserted)) } answers { inserted.captured.id }
+            coEvery { diaryEntries.insertDiarySymptom(any()) } returns Unit
             val viewModel = createViewModel().apply { setActiveTargetUid(targetUid) }
             testDispatcher.scheduler.runCurrent()
 
@@ -882,7 +886,7 @@ class CalendarViewModelTest {
         val inserted = slot<SymptomMark>()
         coEvery { dayMarks.getSymptomMarkForDate(TEST_DATE, "child-1") } returns null
         coEvery { dayMarks.insertSymptomMark(capture(inserted)) } returns 1L
-        coEvery { dao.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
+        coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
         val viewModel = createViewModel().apply { setActiveTargetUid("child-1") }
         testDispatcher.scheduler.runCurrent()
 
@@ -893,7 +897,7 @@ class CalendarViewModelTest {
     }
 
     private fun stubEmptyDay() {
-        coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns emptyList()
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } returns emptyList()
         coEvery { dayMarks.getQuickMarksForDate(TEST_DATE, null) } returns emptyList()
         coEvery { dao.getMedicationEntriesForDate(TEST_DATE, null) } returns emptyList()
     }
@@ -1154,7 +1158,7 @@ class CalendarViewModelTest {
     }
 
     private fun createViewModel() =
-        calendarViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore)
+        calendarViewModel(dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore)
 
     private companion object {
         const val TEST_DATE = "2026-08-20"

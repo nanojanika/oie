@@ -8,11 +8,23 @@ import ee.nano.domain.repository.IDiaryEntryRepository
 
 class DiaryEntryRepositoryImpl(private val dao: DiaryDao) : IDiaryEntryRepository {
     override suspend fun insertEntry(entry: DiaryEntry): Long = dao.insertEntry(entry)
+    override suspend fun updateEntry(entry: DiaryEntry) = dao.updateEntry(entry)
+    override suspend fun deleteEntry(entry: DiaryEntry) = dao.deleteEntry(entry)
+    override suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry> = dao.getEntriesForDate(date, targetUid)
     override suspend fun getEntryById(id: Long): DiaryEntry? = dao.getEntryById(id)
+    override suspend fun getDatesWithEntries(yearMonth: String, targetUid: String?): List<String> =
+        dao.getDatesWithEntries(yearMonth, targetUid)
     override suspend fun getEntriesInRange(startDate: String, endDate: String, targetUid: String?): List<DiaryEntry> =
         dao.getEntriesInRange(startDate, endDate, targetUid)
     override suspend fun hasAnyDiaryData(targetUid: String?): Boolean = dao.hasAnyDiaryData(targetUid)
 
+    override suspend fun insertDiarySymptom(ds: DiarySymptom) = dao.insertDiarySymptom(ds)
+    override suspend fun getDiarySymptomsForEntry(entryId: Long): List<DiarySymptom> = dao.getDiarySymptomsForEntry(entryId)
+    override suspend fun deleteDiarySymptom(entryId: Long, symptomId: Long) = dao.deleteDiarySymptom(entryId, symptomId)
+    override suspend fun deleteDiarySymptomsByEntry(entryId: Long) = dao.deleteDiarySymptomsByEntry(entryId)
+    override suspend fun insertAllergen(allergen: AllergenEntry): Long = dao.insertAllergen(allergen)
+    override suspend fun getAllergensForEntryOnce(entryId: Long): List<AllergenEntry> = dao.getAllergensForEntryOnce(entryId)
+    override suspend fun deleteAllergensByEntry(entryId: Long) = dao.deleteAllergensByEntry(entryId)
     override suspend fun getDiarySymptomsInRange(start: String, end: String, targetUid: String?): List<DiarySymptom> =
         dao.getDiarySymptomsInRange(start, end, targetUid)
     override suspend fun getAllergensInRange(start: String, end: String, targetUid: String?): List<AllergenEntry> =
