@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+internal const val SYNC_VIEW_MODEL_LOG_TAG = "SyncViewModel"
+
 class SyncViewModel(
     private val profileStore: IUserProfileRepository,
     private val personCache:  IPersonCacheRepository,
@@ -319,19 +321,19 @@ class SyncViewModel(
         ))
     }
 
-    fun toggleOwnData() = selection.toggleOwnData()
+    fun toggleOwnData(): Unit = selection.toggleOwnData()
 
-    fun toggleChildSelection(uid: String) = selection.toggleChildSelection(uid)
+    fun toggleChildSelection(uid: String): Unit = selection.toggleChildSelection(uid)
 
-    fun selectAllChildren() = selection.selectAllChildren()
+    fun selectAllChildren(): Unit = selection.selectAllChildren()
 
-    fun deselectAllChildren() = selection.deselectAllChildren()
+    fun deselectAllChildren(): Unit = selection.deselectAllChildren()
 
-    fun toggleDependentSelection(id: String) = selection.toggleDependentSelection(id)
+    fun toggleDependentSelection(id: String): Unit = selection.toggleDependentSelection(id)
 
-    fun setActivePerson(target: PersonTarget) = selection.setActivePerson(target)
+    fun setActivePerson(target: PersonTarget): Unit = selection.setActivePerson(target)
 
-    fun selectExclusivePerson(uid: String?) = selection.selectExclusivePerson(uid)
+    fun selectExclusivePerson(uid: String?): Unit = selection.selectExclusivePerson(uid)
 
     fun createDependent(nickname: String, avatar: String) {
         val parentUid = syncAuth.currentUid.value ?: return
@@ -361,18 +363,13 @@ class SyncViewModel(
         }
     }
 
-    fun toggleDependentSymptomMark(dependentId: String, dateStr: String) = writes.toggleDependentSymptomMark(dependentId, dateStr)
+    fun toggleDependentSymptomMark(dependentId: String, dateStr: String): Unit = writes.toggleDependentSymptomMark(dependentId, dateStr)
 
-    fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark) = writes.uploadDependentSymptomMark(dependentId, mark)
+    fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark): Unit = writes.uploadDependentSymptomMark(dependentId, mark)
 
-    fun deleteDependentSymptomMark(dependentId: String, markId: Long) = writes.deleteDependentSymptomMark(dependentId, markId)
+    fun deleteDependentSymptomMark(dependentId: String, markId: Long): Unit = writes.deleteDependentSymptomMark(dependentId, markId)
 
     enum class PairingStatus { IDLE, GENERATED, SUCCESS, FAILED, EXPIRED }
-
-    private val writes = RemoteWriteRouter(
-        syncAuth, diaryWrites, medicationWrites, profileStore, personCache, ownRemoteData, linkedChildrenData, dependentsData,
-        currentStationId = { selectedContext.value.station.id }
-    )
 
     private val pairing = PairingController(viewModelScope, relationCommands) { uid ->
         selection.leaveIfActive(PersonTarget.LinkedChild(uid))
@@ -382,16 +379,16 @@ class SyncViewModel(
 
     val pairingCode: StateFlow<String?> = pairing.pairingCode
 
-    fun generatePairingCode() = pairing.generatePairingCode()
+    fun generatePairingCode(): Unit = pairing.generatePairingCode()
 
     suspend fun previewChildLinkByCode(code: String): ChildLinkPreview? = pairing.previewChildLinkByCode(code)
 
     suspend fun linkChildByCodeAndWait(code: String, allowExistingUpdate: Boolean = false): LinkedChild? =
         pairing.linkChildByCodeAndWait(code, allowExistingUpdate)
 
-    fun linkChildByCode(code: String, allowExistingUpdate: Boolean = false) = pairing.linkChildByCode(code, allowExistingUpdate)
+    fun linkChildByCode(code: String, allowExistingUpdate: Boolean = false): Unit = pairing.linkChildByCode(code, allowExistingUpdate)
 
-    fun unlinkChild(uid: String) = pairing.unlinkChild(uid)
+    fun unlinkChild(uid: String): Unit = pairing.unlinkChild(uid)
 
     fun requestRoleChange() {
         relationCommands.requestRoleChange()
@@ -423,8 +420,31 @@ class SyncViewModel(
 
     private val accountDeletion = AccountDeletionController(
         viewModelScope, accountCommands, profileStore, linkedParentsData, hasOwnRemoteData, contextRepo, selection,
-        snapshotFacadeState = ::snapshotDeletionResetState,
-        resetFacadeState = ::resetDeletionResetState,
+        monitoredSymptoms = ResettableState(
+            snapshot = { _monitoredSymptomIds.value.let { ids -> { _monitoredSymptomIds.value = ids } } },
+            reset = { _monitoredSymptomIds.value = emptySet() }
+        ),
+        rangeAndOverlays = ResettableState(
+            snapshot = {
+                val sharedStartDate = _sharedStartDate.value
+                val sharedEndDate = _sharedEndDate.value
+                val forecastTrendMarkedDates = _forecastTrendMarkedDates.value
+                val forecastMarkIconsByDate = _forecastMarkIconsByDate.value
+                val restore: () -> Unit = {
+                    _sharedStartDate.value = sharedStartDate
+                    _sharedEndDate.value = sharedEndDate
+                    _forecastTrendMarkedDates.value = forecastTrendMarkedDates
+                    _forecastMarkIconsByDate.value = forecastMarkIconsByDate
+                }
+                restore
+            },
+            reset = {
+                _sharedStartDate.value = null
+                _sharedEndDate.value = null
+                _forecastTrendMarkedDates.value = emptySet()
+                _forecastMarkIconsByDate.value = emptyMap()
+            }
+        ),
         forecastHorizonDays = FORECAST_HORIZON_DAYS
     )
 
@@ -432,31 +452,8 @@ class SyncViewModel(
 
     suspend fun deleteAccount(): Boolean = accountDeletion.deleteAccount()
 
-    private fun snapshotDeletionResetState(): () -> Unit {
-        val monitoredSymptomIds = _monitoredSymptomIds.value
-        val sharedStartDate = _sharedStartDate.value
-        val sharedEndDate = _sharedEndDate.value
-        val forecastTrendMarkedDates = _forecastTrendMarkedDates.value
-        val forecastMarkIconsByDate = _forecastMarkIconsByDate.value
-        return {
-            _monitoredSymptomIds.value = monitoredSymptomIds
-            _sharedStartDate.value = sharedStartDate
-            _sharedEndDate.value = sharedEndDate
-            _forecastTrendMarkedDates.value = forecastTrendMarkedDates
-            _forecastMarkIconsByDate.value = forecastMarkIconsByDate
-        }
-    }
-
-    private fun resetDeletionResetState() {
-        _monitoredSymptomIds.value = emptySet()
-        _sharedStartDate.value = null
-        _sharedEndDate.value = null
-        _forecastTrendMarkedDates.value = emptySet()
-        _forecastMarkIconsByDate.value = emptyMap()
-    }
-
-    fun clearLastError() = syncAuth.clearLastError()
-    fun dismissWriteRejected() = diaryWrites.dismissWriteRejected()
+    fun clearLastError(): Unit = syncAuth.clearLastError()
+    fun dismissWriteRejected(): Unit = diaryWrites.dismissWriteRejected()
 
     fun saveProfile(profile: UserProfile) {
         val stored = profileStore.get()
@@ -478,14 +475,19 @@ class SyncViewModel(
         return hasDiary || hasMarks || hasQuick || hasMeds
     }
 
-    fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?) =
+    private val writes = RemoteWriteRouter(
+        syncAuth, diaryWrites, medicationWrites, profileStore, personCache, ownRemoteData, linkedChildrenData, dependentsData,
+        currentStationId = { selectedContext.value.station.id }
+    )
+
+    fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?): Unit =
         writes.onSymptomMarkToggled(uid, insertedMark, deletedMarkId)
 
-    fun uploadQuickMark(mark: QuickMark, targetUid: String? = null) = writes.uploadQuickMark(mark, targetUid)
+    fun uploadQuickMark(mark: QuickMark, targetUid: String? = null): Unit = writes.uploadQuickMark(mark, targetUid)
 
-    fun uploadQuickMarkCorrection(mark: QuickMark, targetUid: String? = null) = writes.uploadQuickMarkCorrection(mark, targetUid)
+    fun uploadQuickMarkCorrection(mark: QuickMark, targetUid: String? = null): Unit = writes.uploadQuickMarkCorrection(mark, targetUid)
 
-    fun deleteQuickMarkRemote(markId: Long, targetUid: String? = null) = writes.deleteQuickMarkRemote(markId, targetUid)
+    fun deleteQuickMarkRemote(markId: Long, targetUid: String? = null): Unit = writes.deleteQuickMarkRemote(markId, targetUid)
 
     fun uploadDiaryEntryFull(
         entry: DiaryEntry,
@@ -493,30 +495,30 @@ class SyncViewModel(
         allergens: List<AllergenEntry>,
         symptomRecords: List<SymptomRecord>,
         targetUid: String? = null
-    ) = writes.uploadDiaryEntryFull(entry, symptoms, allergens, symptomRecords, targetUid)
+    ): Unit = writes.uploadDiaryEntryFull(entry, symptoms, allergens, symptomRecords, targetUid)
 
-    fun deleteDiaryEntryRemote(entryId: Long, targetUid: String? = null) = writes.deleteDiaryEntryRemote(entryId, targetUid)
+    fun deleteDiaryEntryRemote(entryId: Long, targetUid: String? = null): Unit = writes.deleteDiaryEntryRemote(entryId, targetUid)
 
-    fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String? = null, record: MedicationRecord? = null) =
+    fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String? = null, record: MedicationRecord? = null): Unit =
         writes.uploadMedicationEntry(entry, targetUid, record)
 
-    fun deleteMedicationEntryRemote(entryId: Long, targetUid: String? = null) = writes.deleteMedicationEntryRemote(entryId, targetUid)
+    fun deleteMedicationEntryRemote(entryId: Long, targetUid: String? = null): Unit = writes.deleteMedicationEntryRemote(entryId, targetUid)
 
-    fun uploadMedicationRecord(record: MedicationRecord, targetUid: String? = null) = writes.uploadMedicationRecord(record, targetUid)
+    fun uploadMedicationRecord(record: MedicationRecord, targetUid: String? = null): Unit = writes.uploadMedicationRecord(record, targetUid)
 
-    fun deleteMedicationRecordRemote(recordId: Long, targetUid: String? = null) = writes.deleteMedicationRecordRemote(recordId, targetUid)
+    fun deleteMedicationRecordRemote(recordId: Long, targetUid: String? = null): Unit = writes.deleteMedicationRecordRemote(recordId, targetUid)
 
-    fun uploadMedicationTakenLog(log: MedicationTakenLog, targetUid: String? = null) = writes.uploadMedicationTakenLog(log, targetUid)
+    fun uploadMedicationTakenLog(log: MedicationTakenLog, targetUid: String? = null): Unit = writes.uploadMedicationTakenLog(log, targetUid)
 
-    fun deleteMedicationTakenLogRemote(logId: Long, targetUid: String? = null) = writes.deleteMedicationTakenLogRemote(logId, targetUid)
+    fun deleteMedicationTakenLogRemote(logId: Long, targetUid: String? = null): Unit = writes.deleteMedicationTakenLogRemote(logId, targetUid)
 
-    fun deleteOwnRemoteSymptomMarkByDate(dateStr: String) = writes.deleteOwnRemoteSymptomMarkByDate(dateStr)
+    fun deleteOwnRemoteSymptomMarkByDate(dateStr: String): Unit = writes.deleteOwnRemoteSymptomMarkByDate(dateStr)
 
-    fun deleteSymptomMarkRemoteUngated(uid: String, markId: Long) = writes.deleteSymptomMarkRemoteUngated(uid, markId)
+    fun deleteSymptomMarkRemoteUngated(uid: String, markId: Long): Unit = writes.deleteSymptomMarkRemoteUngated(uid, markId)
 
-    fun updateChildSymptomMark(childUid: String, mark: SymptomMark) = writes.updateChildSymptomMark(childUid, mark)
+    fun updateChildSymptomMark(childUid: String, mark: SymptomMark): Unit = writes.updateChildSymptomMark(childUid, mark)
 
-    fun toggleChildSymptomMark(childUid: String, dateStr: String) = writes.toggleChildSymptomMark(childUid, dateStr)
+    fun toggleChildSymptomMark(childUid: String, dateStr: String): Unit = writes.toggleChildSymptomMark(childUid, dateStr)
 
     private val remoteCleanups = PendingRemoteCleanupFlusher(
         viewModelScope, pendingCleanups, diaryEntries, symptomCatalog, dayMarks, diaryWrites, syncAuth, profileStore,

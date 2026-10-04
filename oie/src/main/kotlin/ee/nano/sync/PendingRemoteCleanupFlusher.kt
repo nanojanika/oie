@@ -62,7 +62,7 @@ internal class PendingRemoteCleanupFlusher(
     }
 
     private fun logCleanupFailure(what: String, e: Exception, detail: (() -> String)? = null) {
-        AppLog.w(TAG, what, e, detail)
+        AppLog.w(SYNC_VIEW_MODEL_LOG_TAG, what, e, detail)
     }
 
     private fun cleanupUid(targetUid: String?, ownUid: String): String? = when {
@@ -99,9 +99,5 @@ internal class PendingRemoteCleanupFlusher(
             else -> return false
         }
         return true
-    }
-
-    private companion object {
-        const val TAG = "SyncViewModel"
     }
 }

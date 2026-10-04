@@ -97,10 +97,10 @@ internal class PersonSelectionState(
 
     fun selectExclusivePerson(uid: String?) {
         val currentUidVal = syncAuth.currentUid.value
-        AppLog.d("SyncViewModel") { "selectExclusivePerson: targetUid=$uid, currentUid=$currentUidVal" }
-        
+        AppLog.d(SYNC_VIEW_MODEL_LOG_TAG) { "selectExclusivePerson: targetUid=$uid, currentUid=$currentUidVal" }
+
         if (uid.isNullOrBlank() || (currentUidVal != null && uid == currentUidVal)) {
-            AppLog.d("SyncViewModel") { "Selecting Self" }
+            AppLog.d(SYNC_VIEW_MODEL_LOG_TAG) { "Selecting Self" }
             setActivePerson(PersonTarget.Self)
             return
         }

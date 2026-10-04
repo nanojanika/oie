@@ -37,9 +37,10 @@ class LoadForecastMarkOverlaysUseCaseTest {
         end: String = END,
         medications: FakeMedicationRepository = FakeMedicationRepository(),
         symptomsOf: (DiaryEntryWithDetails) -> List<DiarySymptom> = { it.symptoms },
+        symptomRecords: () -> List<SymptomRecord> = { listOf(sneeze, cough) },
     ) = runBlocking {
         LoadForecastMarkOverlaysUseCase(diaryEntries, catalog, dayMarks, medications, sync, sync, sync, sync)(
-            start, end, symptomIds, person, symptomsOf, symptomRecords = { listOf(sneeze, cough) }
+            start, end, symptomIds, person, symptomsOf, symptomRecords
         )
     }
 
@@ -146,6 +147,57 @@ class LoadForecastMarkOverlaysUseCaseTest {
         assertEquals(empty, load(PersonTarget.LinkedChild("child"), start = "2026-07-01", end = "2026-07-31"))
         assertEquals(empty, load(PersonTarget.LinkedChild("unknown")))
         assertEquals(empty, load(PersonTarget.ManagedDependent("unknown")))
+    }
+
+    @Test
+    fun `a linked child's show-all overlays join day marks, entries, entry icons and quick marks in range`() {
+        sync.childrenSymptomMarks.value = mapOf("child" to listOf(SymptomMark(id = 1L, date = "2026-05-02")))
+        sync.childrenDiaryEntries.value = mapOf("child" to listOf(DiaryEntry(id = 5L, date = "2026-05-04")))
+        sync.childrenDiaryDetails.value = mapOf("child" to listOf(detail(5L, "2026-05-04", 2L)))
+        sync.childrenQuickMarks.value = mapOf("child" to listOf(QuickMark(id = 1L, date = "2026-05-04", icon = "🌧")))
+
+        val overlays = load(PersonTarget.LinkedChild("child"))
+
+        assertEquals(setOf("2026-05-02", "2026-05-04"), overlays.trendMarkedDates)
+        assertEquals(mapOf("2026-05-04" to listOf("😮‍💨", "🌧")), overlays.markIconsByDate)
+        assertEquals(mapOf("2026-05-04" to listOf("😮‍💨 Köha")), overlays.symptomsByDate)
+    }
+
+    @Test
+    fun `under any-mark monitoring synced data shows the day marks and quick marks, not the entries' symptoms`() {
+        sync.childrenSymptomMarks.value = mapOf("child" to listOf(SymptomMark(id = 1L, date = "2026-05-02")))
+        sync.childrenDiaryEntries.value = mapOf("child" to listOf(DiaryEntry(id = 5L, date = "2026-05-04")))
+        sync.childrenDiaryDetails.value = mapOf("child" to listOf(detail(5L, "2026-05-04", 2L)))
+        sync.childrenQuickMarks.value = mapOf("child" to listOf(QuickMark(id = 1L, date = "2026-05-06", icon = "🌧")))
+        val child = load(PersonTarget.LinkedChild("child"), symptomIds = setOf(-1L))
+        assertEquals(setOf("2026-05-02"), child.trendMarkedDates)
+        assertEquals(mapOf("2026-05-06" to listOf("🌧")), child.markIconsByDate)
+        assertEquals(emptyMap<String, List<String>>(), child.symptomsByDate)
+
+        sync.hasLinkedParents.value = true
+        sync.remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 1L, date = "2026-05-03"))
+        sync.remoteOwnDiaryDetails.value = listOf(detail(5L, "2026-05-04", 2L))
+        sync.remoteOwnQuickMarks.value = listOf(QuickMark(id = 1L, date = "2026-05-07", icon = "☀"))
+        val self = load(PersonTarget.Self, symptomIds = setOf(-1L))
+        assertEquals(setOf("2026-05-03"), self.trendMarkedDates)
+        assertEquals(mapOf("2026-05-07" to listOf("☀")), self.markIconsByDate)
+    }
+
+    @Test
+    fun `the symptom records are read after the synced entries are placed, so records placing them added are named`() {
+        val records = mutableListOf(sneeze)
+        sync.childrenDiaryDetails.value = mapOf("child" to listOf(detail(5L, "2026-05-04", 99L)))
+
+        val overlays = load(
+            PersonTarget.LinkedChild("child"),
+            symptomsOf = { d ->
+                records += SymptomRecord(id = -2L, nameEt = "Tundmatu", icon = "❓")
+                d.symptoms.map { it.copy(symptomId = -2L) }
+            },
+            symptomRecords = { records.toList() },
+        )
+
+        assertEquals(mapOf("2026-05-04" to listOf("❓ Tundmatu")), overlays.symptomsByDate)
     }
 
     private companion object {

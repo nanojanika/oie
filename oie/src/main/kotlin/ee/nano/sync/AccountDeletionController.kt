@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+internal class ResettableState(val snapshot: () -> (() -> Unit), val reset: () -> Unit)
+
 internal class AccountDeletionController(
     private val scope: CoroutineScope,
     private val accountCommands: AccountCommands,
@@ -27,8 +29,8 @@ internal class AccountDeletionController(
     private val hasOwnRemoteData: StateFlow<Boolean>,
     private val contextRepo: ISelectedContextRepository,
     private val selection: PersonSelectionState,
-    private val snapshotFacadeState: () -> (() -> Unit),
-    private val resetFacadeState: () -> Unit,
+    private val monitoredSymptoms: ResettableState,
+    private val rangeAndOverlays: ResettableState,
     private val forecastHorizonDays: Int
 ) {
 
@@ -46,13 +48,15 @@ internal class AccountDeletionController(
         _accountDeletionInProgress.value = true
 
         val snapshot = UiResetSnapshot(
-            restoreFacadeState = snapshotFacadeState(),
+            restoreMonitoredSymptoms = monitoredSymptoms.snapshot(),
             selection = selection.snapshot(),
+            restoreRangeAndOverlays = rangeAndOverlays.snapshot(),
             context = contextRepo.selectedContext.value
         )
         val emptyProfile = UserProfile()
-        resetFacadeState()
+        monitoredSymptoms.reset()
         selection.reset()
+        rangeAndOverlays.reset()
 
         contextRepo.updateContext(SelectedAppContext(
             activePerson = PersonTarget.Self,
@@ -71,12 +75,12 @@ internal class AccountDeletionController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                AppLog.w(TAG, "deleteAccount failed", e)
+                AppLog.w(SYNC_VIEW_MODEL_LOG_TAG, "deleteAccount failed", e)
             } finally {
                 try {
                     if (!deleted) snapshot.restore()
                 } catch (e: Exception) {
-                    AppLog.w(TAG, "Restoring after a failed account deletion failed", e)
+                    AppLog.w(SYNC_VIEW_MODEL_LOG_TAG, "Restoring after a failed account deletion failed", e)
                 } finally {
                     _accountDeletionInProgress.value = false
                 }
@@ -86,18 +90,16 @@ internal class AccountDeletionController(
     }
 
     private inner class UiResetSnapshot(
-        val restoreFacadeState: () -> Unit,
+        val restoreMonitoredSymptoms: () -> Unit,
         val selection: PersonSelectionState.Snapshot,
+        val restoreRangeAndOverlays: () -> Unit,
         val context: SelectedAppContext
     ) {
         fun restore() {
-            restoreFacadeState()
+            restoreMonitoredSymptoms()
             this@AccountDeletionController.selection.restore(selection)
+            restoreRangeAndOverlays()
             contextRepo.updateContext(context)
         }
-    }
-
-    private companion object {
-        const val TAG = "SyncViewModel"
     }
 }

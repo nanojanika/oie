@@ -658,6 +658,27 @@ class SyncViewModelTest {
         verify(exactly = 0) { syncService.dispose() }
     }
 
+    @Test
+    fun `a null or blank start or end clears the forecast overlays`() {
+        every { contextRepository.selectedContext } returns MutableStateFlow(SelectedAppContext(activePerson = PersonTarget.LinkedChild("child")))
+        childMarks.value = mapOf("child" to listOf(SymptomMark(id = 1L, date = "2026-05-02")))
+        val vm = createViewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        for ((start, end) in listOf(null to "2026-05-31", "2026-05-01" to null, " " to "2026-05-31", "2026-05-01" to "")) {
+            vm.loadForecastMarkOverlays("2026-05-01", "2026-05-31")
+            dispatcher.scheduler.advanceUntilIdle()
+            assertEquals(setOf("2026-05-02"), vm.forecastTrendMarkedDates.value)
+
+            vm.loadForecastMarkOverlays(start, end)
+
+            assertTrue("$start..$end must clear the overlays at once", vm.forecastTrendMarkedDates.value.isEmpty())
+            assertTrue(vm.forecastMarkIconsByDate.value.isEmpty())
+            assertTrue(vm.forecastSymptomsByDate.value.isEmpty())
+            assertTrue(vm.forecastMedicationPeriods.value.isEmpty())
+        }
+    }
+
     private fun createViewModel() = syncViewModel(profileStore = profileStore, personCache = profileStore, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, contextRepo = contextRepository, sync = syncService)
 
     @Suppress("UNCHECKED_CAST")

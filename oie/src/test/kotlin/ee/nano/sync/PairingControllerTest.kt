@@ -5,6 +5,7 @@ import ee.nano.domain.sync.RelationCommands
 import ee.nano.sync.SyncViewModel.PairingStatus
 import ee.nano.testsupport.FakeSyncRoles
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -25,7 +26,7 @@ class PairingControllerTest {
     }
     private val unlinked = mutableListOf<String>()
 
-    private fun TestScope.controller() = PairingController(this, relations) { unlinked += it }
+    private fun TestScope.controller() = PairingController(backgroundScope, relations) { unlinked += it }
 
     @Test
     fun `a generated code expires after ten minutes`() = runTest {
@@ -52,12 +53,11 @@ class PairingControllerTest {
 
         pairing.onLinkedParents(emptyList())
         assertEquals(PairingStatus.GENERATED, pairing.pairingStatus.value)
+        assertEquals("the expiry is pending", 1, pendingJobs())
         pairing.onLinkedParents(listOf(LinkedParent("p", "Ema", "🦊")))
         assertEquals(PairingStatus.SUCCESS, pairing.pairingStatus.value)
-
-        advanceTimeBy(11 * 60 * 1000L)
         runCurrent()
-        assertEquals(PairingStatus.SUCCESS, pairing.pairingStatus.value)
+        assertEquals("the expiry is cancelled, not merely ignored", 0, pendingJobs())
     }
 
     @Test
@@ -87,9 +87,15 @@ class PairingControllerTest {
         runCurrent()
         advanceTimeBy(6 * 60 * 1000L)
         runCurrent()
+        assertEquals("the first code's deadline has passed", PairingStatus.GENERATED, pairing.pairingStatus.value)
+        assertEquals("only the new expiry is pending", 1, pendingJobs())
 
-        assertEquals(PairingStatus.GENERATED, pairing.pairingStatus.value)
+        advanceTimeBy(4 * 60 * 1000L)
+        runCurrent()
+        assertEquals("expired ten minutes after the new code", PairingStatus.EXPIRED, pairing.pairingStatus.value)
     }
+
+    private fun TestScope.pendingJobs() = backgroundScope.coroutineContext[Job]!!.children.count { it.isActive }
 
     @Test
     fun `no code leaves the status idle`() = runTest {
