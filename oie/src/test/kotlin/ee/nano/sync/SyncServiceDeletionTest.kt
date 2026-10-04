@@ -25,6 +25,7 @@ import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.notification.MedicationReminderScheduler
+import ee.nano.testsupport.FakeFirebaseProvider
 import ee.nano.testsupport.FakeFirestore
 import io.mockk.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -57,11 +58,7 @@ class SyncServiceDeletionTest {
 
     @Before
     fun setup() {
-        mockkStatic(FirebaseAuth::class)
-        mockkStatic(FirebaseFirestore::class)
         mockkStatic(FieldValue::class)
-        every { FirebaseAuth.getInstance() } returns auth
-        every { FirebaseFirestore.getInstance() } returns db
         every { FieldValue.serverTimestamp() } returns mockk()
         mockkStatic(Log::class)
         every { Log.w(any(), any<String>()) } returns 0
@@ -69,14 +66,14 @@ class SyncServiceDeletionTest {
         every { MedicationReminderScheduler.cancelReminder(any(), any(), any()) } just Runs
         every { profileStore.get() } returns UserProfile()
 
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders)
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db))
         store = FakeStore(db)
     }
 
     @After
     fun tearDown() {
         unmockkObject(MedicationReminderScheduler)
-        unmockkStatic(Log::class, FieldValue::class, FirebaseFirestore::class, FirebaseAuth::class)
+        unmockkStatic(Log::class, FieldValue::class)
     }
 
     @Test

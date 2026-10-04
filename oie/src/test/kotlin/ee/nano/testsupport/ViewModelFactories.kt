@@ -16,6 +16,7 @@ import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
+import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.SyncService
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.analysis.AnalysisDataViewModel
@@ -139,7 +140,8 @@ internal fun syncService(
     medications: IMedicationRepository = FakeMedicationRepository(),
     localDataWipe: ILocalDataWipe = FakeLocalDataWipe(),
     reminders: IMedicationReminderScheduler = FakeMedicationReminderScheduler(),
+    firebase: IFirebaseProvider = FakeFirebaseProvider(),
 ) = SyncService(
     context = context, scope = scope, profileStore = profileStore, medications = medications,
-    localDataWipe = localDataWipe, reminders = reminders,
+    localDataWipe = localDataWipe, reminders = reminders, firebase = firebase,
 )
