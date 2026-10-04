@@ -10,8 +10,6 @@ import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.newRecordId
-import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
@@ -32,19 +30,14 @@ import ee.nano.ui.analysis.SyncedSymptomCatalogue
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import ee.nano.util.AppLog
 
 class CalendarViewModel(
     private val diaryEntries: IDiaryEntryRepository,
@@ -78,22 +71,29 @@ class CalendarViewModel(
 
     private val session = CalendarSession(reloadCalendar = ::loadCalendar)
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val allMedications: StateFlow<List<MedicationRecord>> = session.activeTargetUidFlow
-        .flatMapLatest { uid -> medications.getAllMedications(uid) }
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    private val medicationState = CalendarMedicationState(
+        viewModelScope, session, medications, reminderScheduler, saveMedicationCourse, markTaken, profileStore, todayProvider,
+        MedicationSync(
+            onTakenToggled = { log, deletedId -> onMedicationTakenToggled?.invoke(log, deletedId) },
+            onEntryInserted = { entry -> onMedicationEntryInserted?.invoke(entry) },
+            onEntryUpdated = { entry -> onMedicationEntryUpdated?.invoke(entry) },
+            onEntryDeleted = { id, targetUid -> onMedicationEntryDeleted?.invoke(id, targetUid) },
+            onRecordInserted = { record -> onMedicationRecordInserted?.invoke(record) },
+            onRecordUpdated = { record -> onMedicationRecordUpdated?.invoke(record) },
+            onRecordDeleted = { id -> onMedicationRecordDeleted?.invoke(id) }
+        )
+    )
 
-    private val _activeMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
-    val activeMedicationEntries: StateFlow<List<MedicationEntry>> = _activeMedicationEntries
+    val allMedications: StateFlow<List<MedicationRecord>> = medicationState.allMedications
 
-    private val _allMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
-    val allMedicationEntries: StateFlow<List<MedicationEntry>> = _allMedicationEntries
+    val activeMedicationEntries: StateFlow<List<MedicationEntry>> = medicationState.activeMedicationEntries
 
-    private val _takenEntryIdsToday = MutableStateFlow<Set<Long>>(emptySet())
-    val takenEntryIdsToday: StateFlow<Set<Long>> = _takenEntryIdsToday
+    val allMedicationEntries: StateFlow<List<MedicationEntry>> = medicationState.allMedicationEntries
 
-    private val _currentDay = MutableStateFlow(todayProvider())
-    val currentDay: StateFlow<String> = _currentDay.asStateFlow()
+    val takenEntryIdsToday: StateFlow<Set<Long>> = medicationState.takenEntryIdsToday
+
+    val currentDay: StateFlow<String> = medicationState.currentDay
+
 
     var onMedicationTakenToggled: ((MedicationTakenLog?, Long?) -> Unit)? = null
 
@@ -114,15 +114,8 @@ class CalendarViewModel(
 
     fun setActiveTargetUid(uid: String?, name: String? = null) = session.setActiveTarget(uid, name) { _selectedDay.value = null }
 
-    private val _externalMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
-    private val _externalMedicationRecords = MutableStateFlow<List<MedicationRecord>>(emptyList())
-
-    fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>) {
-        if (_externalMedicationEntries.value == entries && _externalMedicationRecords.value == records) return
-        _externalMedicationEntries.value = entries
-        _externalMedicationRecords.value = records
-        loadCalendar()
-    }
+    fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>) =
+        medicationState.setExternalMedicationData(entries, records)
 
     private fun dayLock(date: String, targetUid: String?): Mutex = Companion.dayLock(date, targetUid)
 
@@ -142,8 +135,8 @@ class CalendarViewModel(
     private val monthGrid = CalendarMonthGrid(
         session, diaryEntries, symptomCatalog, dayMarks, medications, oieRepo,
         monitoredSymptomIds = { _monitoredSymptomIds.value },
-        externalMedicationEntries = { _externalMedicationEntries.value },
-        externalMedicationRecords = { _externalMedicationRecords.value }
+        externalMedicationEntries = { medicationState.externalMedicationEntries },
+        externalMedicationRecords = { medicationState.externalMedicationRecords }
     )
 
     private val dayMarkWrites = ToggleDayMarkUseCase.Writes(
@@ -174,14 +167,14 @@ class CalendarViewModel(
 
     init {
         loadCalendar()
-        viewModelScope.launch { refreshTakenToday() }
+        viewModelScope.launch { medicationState.refreshTakenToday() }
 
         viewModelScope.launch {
             while (true) {
                 delay(dayCheckIntervalMillis)
                 if (updateCurrentDayIfNeeded()) {
                     loadCalendar()
-                    refreshTakenToday()
+                    medicationState.refreshTakenToday()
                 }
             }
         }
@@ -279,114 +272,43 @@ class CalendarViewModel(
         }
     }
 
-    fun insertMedicationEntry(entry: MedicationEntry, record: MedicationRecord? = null) {
-        viewModelScope.launch {
-            try {
-                saveNewMedicationEntry(entry, record)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                AppLog.w("CalendarViewModel", "insertMedicationEntry failed", e)
-            }
-        }
-    }
+    fun insertMedicationEntry(entry: MedicationEntry, record: MedicationRecord? = null) =
+        medicationState.insertMedicationEntry(entry, record)
 
-    private suspend fun saveNewMedicationEntry(requested: MedicationEntry, record: MedicationRecord?) {
-        saveMedicationCourse(
-            requested,
-            record,
-            session.activeTargetUid,
-            personName = { session.activeTargetName ?: profileStore.get().nickname },
-            onUpdated = { onMedicationEntryUpdated?.invoke(it) },
-            onInserted = { onMedicationEntryInserted?.invoke(it) }
-        )
-        loadCalendar()
-        refreshActiveMedicationEntries()
-        refreshAllMedicationEntries()
-    }
+    fun updateMedicationEntry(edited: MedicationEntry) = medicationState.updateMedicationEntry(edited)
 
-    fun updateMedicationEntry(edited: MedicationEntry) {
-        viewModelScope.launch {
-            val stored = medications.getMedicationEntry(edited.id)
-            val entry = edited.copy(remoteId = edited.remoteId ?: stored?.remoteId)
-            medications.updateMedicationEntry(entry)
-            reminderScheduler.cancelReminder(stored ?: entry)
-            if (entry.reminderEnabled) {
-                val record = medications.getAllMedicationsOnce(session.activeTargetUid).find { it.id == entry.medicationId }
-                val personName = session.activeTargetName ?: profileStore.get().nickname
-                reminderScheduler.scheduleReminder(
-                    entry, record?.name ?: "", personName, isCustom = record?.isCustom == true
-                )
-            }
-            onMedicationEntryUpdated?.invoke(entry)
-            loadCalendar()
-            refreshActiveMedicationEntries()
-            refreshAllMedicationEntries()
-        }
-    }
+    fun deleteMedicationEntry(entry: MedicationEntry) = medicationState.deleteMedicationEntry(entry)
 
-    fun deleteMedicationEntry(entry: MedicationEntry) {
-        viewModelScope.launch {
-            medications.deleteMedicationEntry(entry)
-            reminderScheduler.cancelReminder(entry)
-            onMedicationEntryDeleted?.invoke(entry.remoteId ?: entry.id, entry.targetUid)
-            loadCalendar()
-            refreshActiveMedicationEntries()
-            refreshAllMedicationEntries()
-        }
-    }
+    fun deleteMedicationEntryLocal(id: Long) = medicationState.deleteMedicationEntryLocal(id)
 
-    fun deleteMedicationEntryLocal(id: Long) {
-        viewModelScope.launch {
-            val stored = medications.getMedicationEntry(id)
-            medications.deleteMedicationEntryById(id)
-            if (stored != null) {
-                reminderScheduler.cancelReminder(stored)
-            } else {
-                reminderScheduler.cancelReminder(id, null)
-            }
-            loadCalendar()
-            refreshActiveMedicationEntries()
-            refreshAllMedicationEntries()
-        }
-    }
+    fun insertMedicationRecord(medication: MedicationRecord) = medicationState.insertMedicationRecord(medication)
 
-    fun insertMedicationRecord(medication: MedicationRecord) {
-        viewModelScope.launch {
-            val tagged = medication.copy(targetUid = session.activeTargetUid)
-            val existing = medications.getMedicationByName(tagged.name, tagged.targetUid)
-            if (existing != null) {
-                val updated = tagged.copy(id = existing.id)
-                medications.updateMedication(updated)
-                onMedicationRecordInserted?.invoke(updated)
-            } else {
-                val newRecord = if (tagged.id == 0L) tagged.copy(id = newRecordId()) else tagged
-                onMedicationRecordInserted?.invoke(medications.insertMedicationWithFreshId(newRecord))
-            }
-        }
-    }
+    fun updateMedicationRecord(record: MedicationRecord) = medicationState.updateMedicationRecord(record)
 
-    fun updateMedicationRecord(record: MedicationRecord) {
-        viewModelScope.launch {
-            val tagged = record.copy(targetUid = session.activeTargetUid)
-            medications.updateMedication(tagged)
-            onMedicationRecordUpdated?.invoke(tagged)
-        }
-    }
+    fun deleteMedicationRecord(record: MedicationRecord) = medicationState.deleteMedicationRecord(record)
 
-    fun deleteMedicationRecord(record: MedicationRecord) {
-        viewModelScope.launch {
-            val entries = try { medications.getActiveMedicationEntries() } catch (_: Exception) { emptyList() }
-            entries.filter { it.medicationId == record.id }.forEach { entry ->
-                reminderScheduler.cancelReminder(entry)
-            }
-            medications.deleteMedication(record)
-            onMedicationRecordDeleted?.invoke(record.id)
-            loadCalendar()
-            refreshActiveMedicationEntries()
-            refreshAllMedicationEntries()
-        }
-    }
+    fun markMedicationTaken(entryId: Long, date: String = currentDay.value) = medicationState.markMedicationTaken(entryId, date)
+
+    fun unmarkMedicationTaken(entryId: Long, date: String = currentDay.value) = medicationState.unmarkMedicationTaken(entryId, date)
+
+    fun deleteAllTakenLogsInRange(entryId: Long, startDate: String, endDate: String) =
+        medicationState.deleteAllTakenLogsInRange(entryId, startDate, endDate)
+
+    suspend fun loadTakenLogsForEntryInRange(entryId: Long, startDate: String, endDate: String): List<MedicationTakenLog> =
+        medicationState.loadTakenLogsForEntryInRange(entryId, startDate, endDate)
+
+    suspend fun loadTakenLogsForDate(date: String): List<MedicationTakenLog> = medicationState.loadTakenLogsForDate(date)
+
+    suspend fun loadTakenLogsInRange(startDate: String, endDate: String): List<MedicationTakenLog> =
+        medicationState.loadTakenLogsInRange(startDate, endDate)
+
+    fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String? = null, date: String = currentDay.value) =
+        medicationState.markRemoteEntryTakenToday(remoteEntryId, takenByUid, date)
+
+    fun unmarkRemoteEntryTakenToday(remoteEntryId: Long, remoteLogId: Long, date: String = currentDay.value) =
+        medicationState.unmarkRemoteEntryTakenToday(remoteEntryId, remoteLogId, date)
+
+    internal fun updateCurrentDayIfNeeded(): Boolean = medicationState.updateCurrentDayIfNeeded()
 
     fun updateSymptomRecord(record: SymptomRecord) {
         viewModelScope.launch {
@@ -398,122 +320,6 @@ class CalendarViewModel(
         viewModelScope.launch {
             symptomCatalog.deleteSymptomWithJunctions(record)
         }
-    }
-
-    fun markMedicationTaken(entryId: Long, date: String = currentDay.value) {
-        viewModelScope.launch {
-            if (date == currentDay.value) updateCurrentDayIfNeeded()
-            markTaken(
-                entryId,
-                date,
-                session.activeTargetUid,
-                takenByUid = { profileStore.get().firebaseUid },
-                onTaken = { log -> onMedicationTakenToggled?.invoke(log, null) },
-                onCourseCompleted = { loadCalendar() }
-            )
-            if (date == currentDay.value) refreshTakenToday()
-        }
-    }
-
-    fun unmarkMedicationTaken(entryId: Long, date: String = currentDay.value) {
-        viewModelScope.launch {
-            if (date == currentDay.value) updateCurrentDayIfNeeded()
-            val existing = medications.getMedicationTakenLogForDate(entryId, date, session.activeTargetUid)
-            if (existing != null) {
-                medications.deleteMedicationTakenLog(existing)
-                val entry = medications.getMedicationEntry(entryId)
-                emitRemoteTakenDeletes(entry?.remoteId ?: entryId, date, existing.id)
-            }
-            if (date == currentDay.value) refreshTakenToday()
-        }
-    }
-
-    fun deleteAllTakenLogsInRange(entryId: Long, startDate: String, endDate: String) {
-        viewModelScope.launch {
-            val entry = medications.getMedicationEntry(entryId)
-            val canonicalEntryId = entry?.remoteId ?: entryId
-            val logs = medications.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, session.activeTargetUid)
-            logs.forEach { log ->
-                medications.deleteMedicationTakenLog(log)
-                emitRemoteTakenDeletes(canonicalEntryId, log.date, log.id)
-            }
-            refreshTakenToday()
-        }
-    }
-
-    suspend fun loadTakenLogsForEntryInRange(
-        entryId:   Long,
-        startDate: String,
-        endDate:   String
-    ): List<MedicationTakenLog> =
-        try {
-            medications.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, session.activeTargetUid)
-        } catch (_: Exception) { emptyList() }
-
-    suspend fun loadTakenLogsForDate(date: String): List<MedicationTakenLog> =
-        try {
-            medications.getMedicationTakenLogsForDate(date, session.activeTargetUid)
-        } catch (_: Exception) { emptyList() }
-
-    suspend fun loadTakenLogsInRange(startDate: String, endDate: String): List<MedicationTakenLog> =
-        try {
-            medications.getMedicationTakenLogsInRange(startDate, endDate, session.activeTargetUid)
-        } catch (_: Exception) { emptyList() }
-
-    fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String? = null, date: String = currentDay.value) {
-        if (date == currentDay.value) updateCurrentDayIfNeeded()
-        onMedicationTakenToggled?.invoke(MarkMedicationTakenUseCase.takenFact(remoteEntryId, date, takenByUid), null)
-        if (date == currentDay.value) {
-            _takenEntryIdsToday.value = _takenEntryIdsToday.value + remoteEntryId
-        }
-    }
-
-    fun unmarkRemoteEntryTakenToday(remoteEntryId: Long, remoteLogId: Long, date: String = currentDay.value) {
-        onMedicationTakenToggled?.invoke(null, remoteLogId)
-        if (date == currentDay.value) {
-            _takenEntryIdsToday.value = _takenEntryIdsToday.value - remoteEntryId
-        }
-    }
-
-    private fun emitRemoteTakenDeletes(canonicalEntryId: Long, date: String, legacyId: Long) {
-        val factId = medicationTakenFactId(canonicalEntryId, date)
-        onMedicationTakenToggled?.invoke(null, factId)
-        if (legacyId != factId) onMedicationTakenToggled?.invoke(null, legacyId)
-    }
-
-    private suspend fun refreshTakenToday() {
-        updateCurrentDayIfNeeded()
-        val logs = medications.getMedicationTakenLogsForDate(currentDay.value, session.activeTargetUid)
-        _takenEntryIdsToday.value = logs.map { it.medicationEntryId }.toSet()
-    }
-
-    internal fun updateCurrentDayIfNeeded(): Boolean {
-        val today = todayProvider()
-        if (today == _currentDay.value) return false
-        _takenEntryIdsToday.value = emptySet()
-        _currentDay.value = today
-        return true
-    }
-
-    private suspend fun refreshActiveMedicationEntries() {
-        _activeMedicationEntries.value = try {
-            if (session.activeTargetUid != null) {
-                medications.getActiveMedicationEntriesTarget(session.activeTargetUid!!)
-            } else {
-                medications.getActiveMedicationEntriesOwn()
-            }
-        } catch (_: Exception) { emptyList() }
-        refreshTakenToday()
-    }
-
-    private suspend fun refreshAllMedicationEntries() {
-        _allMedicationEntries.value = try {
-            if (session.activeTargetUid != null) {
-                medications.getAllMedicationEntriesTarget(session.activeTargetUid!!)
-            } else {
-                medications.getAllMedicationEntriesOwn()
-            }
-        } catch (_: Exception) { emptyList() }
     }
 
     fun insertQuickMark(date: String, timeSlot: TimeSlot, hour: Int?, icon: String, stationId: Int) =
@@ -590,7 +396,7 @@ class CalendarViewModel(
             val cacheKey = session.monthKey
 
             val oieForMonth = monthGrid.loadOieForMonth(cacheKey)
-            syncMedicationStatuses()
+            medicationState.syncMedicationStatuses()
 
             val datesWithEntries = diaryEntries.getDatesWithEntries(cacheKey, session.activeTargetUid).toSet()
             val monthQuickMarks = dayMarks.getQuickMarksForMonth(cacheKey, session.activeTargetUid)
@@ -601,7 +407,7 @@ class CalendarViewModel(
             val symptomMarks = monthGrid.loadSymptomMarksForMonth(cacheKey)
             val symptomIconsByDate = monthGrid.loadSymptomIconsByDate(cacheKey)
             val medicationData = monthGrid.loadMedicationDataForMonth(cacheKey)
-            refreshMedicationLists()
+            medicationState.refreshMedicationLists()
 
             dayMarkState.publishSymptomMarks(symptomMarks)
 
@@ -620,30 +426,6 @@ class CalendarViewModel(
                 days       = days
             )
         }
-    }
-
-    private suspend fun syncMedicationStatuses() {
-        try {
-            val newlyCompletedIds = medications.syncMedicationStatuses(currentDay.value)
-            newlyCompletedIds.forEach { id ->
-                val stored = try { medications.getMedicationEntry(id) } catch (_: Exception) { null }
-                if (stored != null) {
-                    reminderScheduler.cancelReminder(stored)
-                } else {
-                    reminderScheduler.cancelReminder(id, null)
-                }
-            }
-        } catch (_: Exception) {}
-    }
-
-    private suspend fun refreshMedicationLists() {
-        _activeMedicationEntries.value = try {
-            if (session.activeTargetUid != null) medications.getActiveMedicationEntriesTarget(session.activeTargetUid!!) else medications.getActiveMedicationEntriesOwn()
-        } catch (_: Exception) { emptyList() }
-
-        _allMedicationEntries.value = try {
-            if (session.activeTargetUid != null) medications.getAllMedicationEntriesTarget(session.activeTargetUid!!) else medications.getAllMedicationEntriesOwn()
-        } catch (_: Exception) { emptyList() }
     }
 
     companion object {
