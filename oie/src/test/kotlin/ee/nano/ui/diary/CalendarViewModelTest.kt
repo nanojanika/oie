@@ -209,6 +209,159 @@ class CalendarViewModelTest {
         coVerify(exactly = 0) { medications.deleteMedicationTakenLog(any()) }
     }
 
+    @Test(timeout = 30_000)
+    fun `a day change first seen by a taken toggle still redraws the grid with the new today`() {
+        var day = "2026-08-14"
+        coEvery { medications.getMedicationTakenLogForDate(any(), any(), any()) } returns null
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+            oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day })
+        testDispatcher.scheduler.runCurrent()
+        assertEquals(listOf("2026-08-14"), (viewModel.calendarState.value as CalendarUiState.Ready).days.filter { it.isToday }.map { it.dateStr })
+
+        day = "2026-08-15"
+        viewModel.unmarkMedicationTaken(42L, "2026-08-14")
+        testDispatcher.scheduler.runCurrent()
+
+        assertFalse("the periodic check finds the change already taken", viewModel.updateCurrentDayIfNeeded())
+        val ready = viewModel.calendarState.value as CalendarUiState.Ready
+        assertEquals(listOf("2026-08-15"), ready.days.filter { it.isToday }.map { it.dateStr })
+    }
+
+    @Test(timeout = 30_000)
+    fun `a day change first seen by refreshing taken-today still redraws the grid`() {
+        var day = "2026-08-14"
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+            oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day })
+        testDispatcher.scheduler.runCurrent()
+        coEvery { medications.getMedicationEntry(42L) } returns null
+        coEvery { medications.getMedicationTakenLogsForEntryInRange(42L, any(), any(), any()) } returns emptyList()
+
+        day = "2026-08-15"
+        viewModel.deleteAllTakenLogsInRange(42L, "2026-08-01", "2026-08-14")
+        testDispatcher.scheduler.runCurrent()
+
+        assertFalse("the periodic check finds the change already taken", viewModel.updateCurrentDayIfNeeded())
+
+        val ready = viewModel.calendarState.value as CalendarUiState.Ready
+        assertEquals(listOf("2026-08-15"), ready.days.filter { it.isToday }.map { it.dateStr })
+    }
+
+    @Test(timeout = 30_000)
+    fun `a month-end midnight moves a user on the current month into the new month`() {
+        var day = "2026-05-31"
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+            oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day },
+            dayCheckIntervalMillis = 1_000L)
+        testDispatcher.scheduler.runCurrent()
+
+        day = "2026-06-01"
+        testDispatcher.scheduler.advanceTimeBy(1_500L)
+        testDispatcher.scheduler.runCurrent()
+
+        val ready = viewModel.calendarState.value as CalendarUiState.Ready
+        assertEquals(2026 to 6, ready.year to ready.month)
+        assertEquals(listOf("2026-06-01"), ready.days.filter { it.isToday }.map { it.dateStr })
+    }
+
+    @Test(timeout = 30_000)
+    fun `the periodic check reloads the grid exactly once per midnight`() {
+        var day = "2026-08-14"
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+            oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day },
+            dayCheckIntervalMillis = 1_000L)
+        testDispatcher.scheduler.runCurrent()
+        clearMocks(diaryEntries, answers = false)
+
+        day = "2026-08-15"
+        testDispatcher.scheduler.advanceTimeBy(2_500L)
+        testDispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 1) { diaryEntries.getDatesWithEntries("2026-08", null) }
+        coVerify { medications.getMedicationTakenLogsForDate("2026-08-15", null) }
+    }
+
+    @Test(timeout = 30_000)
+    fun `a person switch after an unseen month-end midnight opens the new month`() {
+        var day = "2026-05-31"
+        coEvery { medications.getActiveMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+            oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day })
+        testDispatcher.scheduler.runCurrent()
+
+        day = "2026-06-01"
+        viewModel.setActiveTargetUid("kid", "Mari")
+        testDispatcher.scheduler.runCurrent()
+
+        val ready = viewModel.calendarState.value as CalendarUiState.Ready
+        assertEquals(2026 to 6, ready.year to ready.month)
+        coVerify { medications.syncMedicationStatuses("2026-06-01") }
+        coVerify(exactly = 0) { diaryEntries.getDatesWithEntries("2026-05", "kid") }
+    }
+
+    @Test(timeout = 30_000)
+    fun `dismissing a day sheet that is still loading keeps it closed`() {
+        val entries = CompletableDeferred<List<DiaryEntry>>()
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } coAnswers { entries.await() }
+        coEvery { dayMarks.getQuickMarksForDate(TEST_DATE, null) } returns emptyList()
+        coEvery { medications.getMedicationEntriesForDate(TEST_DATE, null) } returns emptyList()
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.selectDay(TEST_DATE)
+        testDispatcher.scheduler.runCurrent()
+        viewModel.dismissDay()
+        entries.complete(emptyList())
+        testDispatcher.scheduler.runCurrent()
+
+        assertNull(viewModel.selectedDay.value)
+    }
+
+    @Test(timeout = 30_000)
+    fun `a person switch while a day sheet loads drops that load`() {
+        val selfEntries = CompletableDeferred<List<DiaryEntry>>()
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, null) } coAnswers { selfEntries.await() }
+        coEvery { dayMarks.getQuickMarksForDate(TEST_DATE, any()) } returns emptyList()
+        coEvery { medications.getMedicationEntriesForDate(TEST_DATE, any()) } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.selectDay(TEST_DATE)
+        testDispatcher.scheduler.runCurrent()
+        viewModel.setActiveTargetUid("kid", "Mari")
+        selfEntries.complete(emptyList())
+        testDispatcher.scheduler.runCurrent()
+
+        assertNull(viewModel.selectedDay.value)
+        coVerify(exactly = 0) { dayMarks.getQuickMarksForDate(TEST_DATE, any()) }
+        coVerify(exactly = 0) { medications.getMedicationEntriesForDate(TEST_DATE, "kid") }
+    }
+
+    @Test(timeout = 30_000)
+    fun `a newer day sheet replaces one still loading`() {
+        val firstEntries = CompletableDeferred<List<DiaryEntry>>()
+        coEvery { diaryEntries.getEntriesForDate("2026-08-19", null) } coAnswers { firstEntries.await() }
+        coEvery { dayMarks.getQuickMarksForDate("2026-08-19", null) } returns emptyList()
+        coEvery { medications.getMedicationEntriesForDate("2026-08-19", null) } returns emptyList()
+        stubEmptyDay()
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.selectDay("2026-08-19")
+        testDispatcher.scheduler.runCurrent()
+        viewModel.selectDay(TEST_DATE)
+        testDispatcher.scheduler.runCurrent()
+        firstEntries.complete(emptyList())
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(TEST_DATE, viewModel.selectedDay.value?.dateStr)
+        coVerify(exactly = 0) { dayMarks.getQuickMarksForDate("2026-08-19", any()) }
+    }
+
     @Test
     fun `new monitored symptom creates an unrated entry and emits complete save`() {
         val viewModel = createViewModel().apply {

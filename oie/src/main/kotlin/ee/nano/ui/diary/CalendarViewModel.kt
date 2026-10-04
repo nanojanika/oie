@@ -33,6 +33,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -61,6 +62,8 @@ class CalendarViewModel(
 
     private var loadJob: Job? = null
 
+    private var dayJob: Job? = null
+
     private val _calendarState = MutableStateFlow<CalendarUiState>(CalendarUiState.Loading)
     val calendarState: StateFlow<CalendarUiState> = _calendarState
 
@@ -85,7 +88,8 @@ class CalendarViewModel(
             onRecordInserted = { record -> onMedicationRecordInserted?.invoke(record) },
             onRecordUpdated = { record -> onMedicationRecordUpdated?.invoke(record) },
             onRecordDeleted = { id -> onMedicationRecordDeleted?.invoke(id) }
-        )
+        ),
+        onDayChanged = ::onDayChanged
     )
 
     val allMedications: StateFlow<List<MedicationRecord>> = medicationState.allMedications
@@ -115,7 +119,10 @@ class CalendarViewModel(
 
     var onPendingRemoteCleanup: (() -> Unit)? = null
 
-    fun setActiveTargetUid(uid: String?, name: String? = null): Unit = session.setActiveTarget(uid, name) { _selectedDay.value = null }
+    fun setActiveTargetUid(uid: String?, name: String? = null): Unit = session.setActiveTarget(uid, name) {
+        dayJob?.cancel()
+        _selectedDay.value = null
+    }
 
     fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>): Unit =
         medicationState.setExternalMedicationData(entries, records)
@@ -173,12 +180,14 @@ class CalendarViewModel(
         viewModelScope.launch {
             while (true) {
                 delay(dayCheckIntervalMillis)
-                if (updateCurrentDayIfNeeded()) {
-                    loadCalendar()
-                    medicationState.refreshTakenToday()
-                }
+                updateCurrentDayIfNeeded()
             }
         }
+    }
+
+    private fun onDayChanged(previous: String, today: String) {
+        session.dayChanged(previous, today)
+        viewModelScope.launch { medicationState.refreshTakenToday() }
     }
 
     fun navigateMonth(delta: Int): Unit = session.navigateMonth(delta)
@@ -192,9 +201,11 @@ class CalendarViewModel(
         remoteMedicationEntries: List<MedicationEntry> = emptyList(),
         remoteMedicationRecords: List<MedicationRecord> = emptyList()
     ) {
-        viewModelScope.launch {
+        dayJob?.cancel()
+        val targetUid = session.activeTargetUid
+        dayJob = viewModelScope.launch {
             val remoteDetail = remoteDiaryDetails.firstOrNull { it.entry.date == dateStr }
-            val localEntry = diaryEntries.getEntriesForDate(dateStr, session.activeTargetUid).firstOrNull()
+            val localEntry = diaryEntries.getEntriesForDate(dateStr, targetUid).firstOrNull()
             val existingEntry = localEntry ?: remoteDetail?.entry
 
             val showsRemote = remoteDetail != null && (localEntry == null || localEntry.id == remoteDetail.entry.id)
@@ -219,17 +230,17 @@ class CalendarViewModel(
 
             val oieForDay = monthGrid.oieForDay(dateStr)
 
-            val localQuickMarks = dayMarks.getQuickMarksForDate(dateStr, session.activeTargetUid)
+            val localQuickMarks = dayMarks.getQuickMarksForDate(dateStr, targetUid)
             val quickMarks = (localQuickMarks + remoteQuickMarks.filter { it.date == dateStr })
                 .distinctBy { it.id }
 
             val localMedicationEntries =
-                fallbackOnError(emptyList()) { medications.getMedicationEntriesForDate(dateStr, session.activeTargetUid) }
+                fallbackOnError(emptyList()) { medications.getMedicationEntriesForDate(dateStr, targetUid) }
             val medicationEntries = (localMedicationEntries + remoteMedicationEntries)
                 .filter { it.isActiveOnDate(dateStr) }
                 .distinctBy { it.id }
             val medicationRecords =
-                fallbackOnError(emptyMap()) { medications.getAllMedicationsOnce(session.activeTargetUid).associateBy { it.id } } +
+                fallbackOnError(emptyMap()) { medications.getAllMedicationsOnce(targetUid).associateBy { it.id } } +
                     remoteMedicationRecords.associateBy { it.id }
             val activeMedications = medicationEntries.mapNotNull { entry ->
                 val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
@@ -242,6 +253,7 @@ class CalendarViewModel(
                 )
             }
 
+            ensureActive()
             _selectedDay.value = DiaryInitialData(
                 dateStr                = dateStr,
                 displayDate            = DateUtils.formatDisplayDate(dateStr),
@@ -258,6 +270,7 @@ class CalendarViewModel(
     }
 
     fun dismissDay() {
+        dayJob?.cancel()
         _selectedDay.value = null
     }
 
@@ -391,6 +404,7 @@ class CalendarViewModel(
     }
 
     private fun loadCalendar() {
+        if (updateCurrentDayIfNeeded()) return
         loadJob?.cancel()
         val shown = session.shownMonth()
         loadJob = viewModelScope.launch {
