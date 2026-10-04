@@ -12,6 +12,7 @@ import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MarkedDayBadgeTintAlpha
 import ee.nano.ui.theme.MedicationGrey
 import ee.nano.ui.theme.SymptomMarkColor
+import ee.nano.ui.theme.color
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage

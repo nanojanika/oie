@@ -92,6 +92,7 @@ import ee.nano.ui.oie.MarkedDayBadge
 import ee.nano.ui.oie.TrendArrow
 import ee.nano.ui.oie.severityRangeLabel
 import ee.nano.ui.theme.MedicationBlue
+import ee.nano.ui.theme.color
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils

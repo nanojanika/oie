@@ -8,6 +8,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.MARKED_DAY_ICON
 import ee.nano.ui.common.sparklineDescription
 import ee.nano.ui.theme.SymptomMarkColor
+import ee.nano.ui.theme.color
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.diary.medicationCategoryColor
 

@@ -6,6 +6,7 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.OieDataPoint
 import ee.nano.ui.analysis.ChartSeries
 import ee.nano.ui.diary.CalendarDay
+import ee.nano.ui.theme.style
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -40,12 +41,8 @@ fun calendarDayDescription(
     return parts.joinToString(", ")
 }
 
-internal fun oieLevelLabel(severity: OieSeverity, lang: AppLanguage): String? = when (severity) {
-    OieSeverity.NONE     -> null
-    OieSeverity.LOW      -> AppStrings.get("calendar.legend.oie_low", lang)
-    OieSeverity.MODERATE -> AppStrings.get("calendar.legend.oie_mod", lang)
-    OieSeverity.HIGH     -> AppStrings.get("calendar.legend.oie_high", lang)
-}
+internal fun oieLevelLabel(severity: OieSeverity, lang: AppLanguage): String? =
+    severity.style.a11yKey?.let { AppStrings.get(it, lang) }
 
 fun sparklineDescription(
     dataPoints: List<OieDataPoint>,

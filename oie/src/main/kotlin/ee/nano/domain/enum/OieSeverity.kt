@@ -1,20 +1,16 @@
 package ee.nano.domain.enum
 
 import ee.nano.util.AppLanguage
-import ee.nano.ui.theme.*
-
-import androidx.compose.ui.graphics.Color
 
 enum class OieSeverity(
     val labelEt: String,
     val labelEn: String,
-    val color: Color,
     val fraction: Float
 ) {
-    NONE("Ei tuvastatud", "Not detected", SeverityNone, 0.02f),
-    LOW("Madal",          "Low",          SeverityLow, 0.25f),
-    MODERATE("Mõõdukas",  "Moderate",     SeverityModerate, 0.50f),
-    HIGH("Kõrge",         "High",         SeverityHigh, 0.75f);
+    NONE("Ei tuvastatud", "Not detected", 0.02f),
+    LOW("Madal",          "Low",          0.25f),
+    MODERATE("Mõõdukas",  "Moderate",     0.50f),
+    HIGH("Kõrge",         "High",         0.75f);
 
     fun label(lang: AppLanguage): String = if (lang == AppLanguage.EN) labelEn else labelEt
 

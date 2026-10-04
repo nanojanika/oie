@@ -8,9 +8,6 @@ private fun allowed(file: String, ref: String, rules: String, removedBy: String)
     Allowed("$MAIN/$file", ref, rules.split(' ').toSet(), removedBy)
 
 internal val layeringAllowlist: List<Allowed> = listOf(
-    allowed("domain/enum/OieSeverity.kt", "ee.nano.ui.theme.*", "L3", "11.43"),
-    allowed("domain/enum/OieSeverity.kt", "androidx.compose.ui.graphics.Color", "L3", "11.43"),
-
     allowed("domain/model/DependentPerson.kt", "androidx.compose.ui.graphics.Color", "L3", "kept"),
     allowed("domain/model/LinkedChild.kt", "androidx.compose.ui.graphics.Color", "L3", "kept"),
     allowed("domain/enum/NavSection.kt", "androidx.compose.material.icons.Icons", "L3", "kept"),
