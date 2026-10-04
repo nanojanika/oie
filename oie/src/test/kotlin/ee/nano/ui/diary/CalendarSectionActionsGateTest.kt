@@ -11,8 +11,10 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.SyncViewModel
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -54,9 +56,28 @@ class CalendarSectionActionsGateTest {
         var applied: Boolean? = null
 
         assertFalse(actions.onSymptomDayLongPress(DATE, "note", 1, null))
+        assertFalse(actions.onUpdateRemoteOwnMark(SymptomMark(id = 1L, date = DATE)))
         actions.onUpdateSymptomMarkNote(DATE, "note", 1, null) { applied = it }
 
         assertEquals(false, applied)
+    }
+
+    @Test
+    fun `a remote-own mark edit reports whether the upload went out`() {
+        val mark = SymptomMark(id = 1L, date = DATE)
+        val actions = actionsFor(listOf(openChild), loaded = true)
+        val uid = MutableStateFlow<String?>(null)
+        every { syncViewModel.currentUid } returns uid
+        every { syncViewModel.onSymptomMarkToggled("", mark, null) } returns true
+
+        assertFalse("signed out", actions.onUpdateRemoteOwnMark(mark))
+        verify(exactly = 0) { syncViewModel.onSymptomMarkToggled(any(), any(), any()) }
+
+        uid.value = "me"
+        assertTrue(actions.onUpdateRemoteOwnMark(mark))
+
+        every { syncViewModel.onSymptomMarkToggled("", mark, null) } returns false
+        assertFalse("the gate dropped it", actions.onUpdateRemoteOwnMark(mark))
     }
 
     @Test

@@ -133,8 +133,6 @@ class CalendarViewModel(
 
     var onSymptomMarkToggled: ((SymptomMark?, Long?) -> Unit)? = null
 
-    var onRemoteSymptomMarkDelete: ((Long) -> Unit)? = null
-
     private val monthGrid = CalendarMonthGrid(
         today = { currentDay.value }, diaryEntries, symptomCatalog, dayMarks, medications, oieRepo,
         monitoredSymptomIds = { _monitoredSymptomIds.value },
@@ -332,8 +330,7 @@ class CalendarViewModel(
 
     fun deleteQuickMark(mark: QuickMark): Unit = dayMarkState.deleteQuickMark(mark)
 
-    fun toggleSymptomMark(dateStr: String, note: String = "", targetUid: String? = null): Unit =
-        dayMarkState.toggleSymptomMark(dateStr, note, targetUid)
+    fun toggleSymptomMark(dateStr: String, note: String = ""): Unit = dayMarkState.toggleSymptomMark(dateStr, note)
 
     fun markDay(dateStr: String, note: String = ""): Unit = dayMarkState.markDay(dateStr, note)
 

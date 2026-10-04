@@ -241,14 +241,17 @@ class SyncViewModelTest {
     }
 
     @Test
-    fun `the ungated remote symptom-mark delete still deletes for an inactive profile and reports nothing`() {
+    fun `a closed own account deletes and edits no remote own symptom mark`() {
         storedProfile.value = UserProfile(isInactive = true)
+        every { syncService.remoteOwnSymptomMarks } returns MutableStateFlow(listOf(SymptomMark(id = 7L, date = TEST_DATE)))
         val viewModel = createViewModel()
 
-        viewModel.deleteSymptomMarkRemoteUngated("own-uid", 7L)
+        viewModel.deleteOwnRemoteSymptomMarkByDate(TEST_DATE)
+        val edited = viewModel.onSymptomMarkToggled("own-uid", SymptomMark(id = 7L, date = TEST_DATE), null)
 
-        verify(exactly = 1) { syncService.deleteSymptomMarkRemote("own-uid", 7L) }
-        verify(exactly = 0) { syncService.reportWriteRejected() }
+        assertFalse(edited)
+        verify(exactly = 0) { syncService.deleteSymptomMarkRemote(any(), any()) }
+        verify(exactly = 0) { syncService.uploadSymptomMark(any(), any()) }
     }
 
     @Test

@@ -88,11 +88,11 @@ internal class CalendarDayMarkState(
         }
     }
 
-    fun toggleSymptomMark(dateStr: String, note: String, targetUid: String?) {
+    fun toggleSymptomMark(dateStr: String, note: String) {
         scope.launch {
-            val effectiveTargetUid = targetUid ?: session.activeTargetUid
-            dayLock(dateStr, effectiveTargetUid).withLock {
-                changeDayMark(ToggleDayMarkUseCase.Change.Toggle, dateStr, note, effectiveTargetUid)
+            val targetUid = session.activeTargetUid
+            dayLock(dateStr, targetUid).withLock {
+                changeDayMark(ToggleDayMarkUseCase.Change.Toggle, dateStr, note, targetUid)
             }
         }
     }

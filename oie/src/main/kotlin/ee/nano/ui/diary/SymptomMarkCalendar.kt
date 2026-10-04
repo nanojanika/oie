@@ -107,12 +107,12 @@ fun SymptomMarkCalendar(
                         DayMarkRef(markIdAtOpen, fromDiaryEntry = origin == SymptomNoteOrigin.LOCAL_ENTRY),
                         onApplied
                     )
-                SymptomNoteOrigin.REMOTE_OWN -> {
-                    actions.onUpdateRemoteOwnMark(
-                        requireNotNull(existingRemoteMark).copy(notes = note, stationId = stationId)
+                SymptomNoteOrigin.REMOTE_OWN ->
+                    onApplied(
+                        actions.onUpdateRemoteOwnMark(
+                            requireNotNull(existingRemoteMark).copy(notes = note, stationId = stationId)
+                        )
                     )
-                    onApplied(true)
-                }
                 SymptomNoteOrigin.NEW_LOCAL -> {
                     actions.onMarkDay(date, note)
                     onApplied(true)

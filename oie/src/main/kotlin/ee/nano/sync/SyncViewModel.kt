@@ -483,7 +483,7 @@ class SyncViewModel(
         currentStationId = { selectedContext.value.station.id }
     )
 
-    fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?): Unit =
+    fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?): Boolean =
         writes.onSymptomMarkToggled(uid, insertedMark, deletedMarkId)
 
     fun uploadQuickMark(mark: QuickMark, targetUid: String? = null): Unit = writes.uploadQuickMark(mark, targetUid)
@@ -516,8 +516,6 @@ class SyncViewModel(
     fun deleteMedicationTakenLogRemote(logId: Long, targetUid: String? = null): Unit = writes.deleteMedicationTakenLogRemote(logId, targetUid)
 
     fun deleteOwnRemoteSymptomMarkByDate(dateStr: String): Unit = writes.deleteOwnRemoteSymptomMarkByDate(dateStr)
-
-    fun deleteSymptomMarkRemoteUngated(uid: String, markId: Long): Unit = writes.deleteSymptomMarkRemoteUngated(uid, markId)
 
     fun updateChildSymptomMark(childUid: String, mark: SymptomMark): Unit = writes.updateChildSymptomMark(childUid, mark)
 

@@ -218,7 +218,7 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
         val events = mutableListOf<String>()
         val insertedEntry = slot<DiaryEntry>()
-        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, "explicit-target") } returns emptyList()
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, "active-target") } returns emptyList()
         coEvery { diaryEntries.insertEntry(capture(insertedEntry)) } answers {
             events += "insert-entry"
             41L
@@ -234,14 +234,14 @@ class CalendarViewModelTest {
             saved = Triple(entry, symptoms, allergens)
         }
 
-        viewModel.toggleSymptomMark(TEST_DATE, "note", "explicit-target")
+        viewModel.toggleSymptomMark(TEST_DATE, "note")
         testDispatcher.scheduler.runCurrent()
 
         assertEquals(TEST_DATE, insertedEntry.captured.date)
         assertEquals("note", insertedEntry.captured.notes)
-        assertEquals("explicit-target", insertedEntry.captured.targetUid)
+        assertEquals("active-target", insertedEntry.captured.targetUid)
         assertEquals(7, insertedEntry.captured.overallSeverity)
-        assertEquals("explicit-target", saved?.first?.targetUid)
+        assertEquals("active-target", saved?.first?.targetUid)
         assertEquals(7, saved?.first?.overallSeverity)
         assertEquals(listOf(DiarySymptom(41L, 8L, null)), saved?.second)
         assertTrue(saved?.third.orEmpty().isEmpty())
@@ -356,18 +356,18 @@ class CalendarViewModelTest {
     }
 
     @Test
-    fun `legacy local toggle preserves explicit target and callback payloads`() {
+    fun `a local toggle writes for the person shown and reports the callback payloads`() {
         val existing = SymptomMark(id = 31L, date = TEST_DATE, targetUid = "child")
         coEvery { dayMarks.getSymptomMarkForDate(TEST_DATE, "child") } returnsMany listOf(null, existing)
         val inserted = slot<SymptomMark>()
         coEvery { dayMarks.insertSymptomMark(capture(inserted)) } returns 30L
-        val viewModel = createViewModel().apply { setActiveTargetUid("active") }
+        val viewModel = createViewModel().apply { setActiveTargetUid("child") }
         val callbacks = mutableListOf<Pair<SymptomMark?, Long?>>()
         viewModel.onSymptomMarkToggled = { mark, deletedId -> callbacks += mark to deletedId }
 
-        viewModel.toggleSymptomMark(TEST_DATE, "note", "child")
+        viewModel.toggleSymptomMark(TEST_DATE, "note")
         testDispatcher.scheduler.runCurrent()
-        viewModel.toggleSymptomMark(TEST_DATE, targetUid = "child")
+        viewModel.toggleSymptomMark(TEST_DATE)
         testDispatcher.scheduler.runCurrent()
 
         assertEquals("child", callbacks[0].first?.targetUid)

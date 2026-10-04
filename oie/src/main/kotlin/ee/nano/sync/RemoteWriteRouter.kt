@@ -57,15 +57,16 @@ internal class RemoteWriteRouter(
         diaryWrites.deleteDependentSymptomMark(parentUid, dependentId, markId)
     }
 
-    fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?) {
-        if (!canWriteFor(uid.ifBlank { null })) return
-        val currentUid = syncAuth.currentUid.value ?: return
+    fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?): Boolean {
+        if (!canWriteFor(uid.ifBlank { null })) return false
+        val currentUid = syncAuth.currentUid.value ?: return false
         val targetUid  = uid.ifBlank { currentUid }
-        if (insertedMark != null) {
-            diaryWrites.uploadSymptomMark(targetUid, insertedMark)
-        } else if (deletedMarkId != null) {
-            diaryWrites.deleteSymptomMarkRemote(targetUid, deletedMarkId)
+        when {
+            insertedMark != null -> diaryWrites.uploadSymptomMark(targetUid, insertedMark)
+            deletedMarkId != null -> diaryWrites.deleteSymptomMarkRemote(targetUid, deletedMarkId)
+            else -> return false
         }
+        return true
     }
 
     fun uploadQuickMark(mark: QuickMark, targetUid: String?) {
@@ -146,8 +147,6 @@ internal class RemoteWriteRouter(
         val uid  = syncAuth.currentUid.value ?: return
         diaryWrites.deleteSymptomMarkRemote(uid, mark.id)
     }
-
-    fun deleteSymptomMarkRemoteUngated(uid: String, markId: Long) = diaryWrites.deleteSymptomMarkRemote(uid, markId)
 
     fun updateChildSymptomMark(childUid: String, mark: SymptomMark) {
         if (!canWriteFor(childUid)) return

@@ -13,6 +13,7 @@ import ee.nano.testsupport.FakePersonCacheRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -113,12 +114,18 @@ class RemoteWriteRouterTest {
     }
 
     @Test
-    fun `the ungated delete goes out even for a closed account`() {
+    fun `a symptom-mark write reports whether it went out`() {
+        assertTrue(router.onSymptomMarkToggled("", mark, null))
+        assertTrue(router.onSymptomMarkToggled("me", null, 9L))
+        assertFalse("nothing to write", router.onSymptomMarkToggled("", null, null))
+
+        sync.currentUid.value = null
+        assertFalse("signed out", router.onSymptomMarkToggled("", mark, null))
+
+        sync.currentUid.value = "me"
         profile.save(profile.get().copy(isInactive = true))
-
-        router.deleteSymptomMarkRemoteUngated("me", 4L)
-
-        assertTrue(FakeSyncRoles.Call("deleteSymptomMarkRemote", listOf("me", 4L)) in sync.calls)
+        assertFalse("closed account", router.onSymptomMarkToggled("", mark, null))
+        assertEquals(2, sync.calls.size)
     }
 
     private companion object {
