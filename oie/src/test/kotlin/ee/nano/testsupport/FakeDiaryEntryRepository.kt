@@ -11,17 +11,25 @@ import java.util.TreeMap
 internal class FakeDiaryEntryRepository(
     entries: List<DiaryEntry> = emptyList(),
     private val dayMarks: FakeDayMarkRepository = FakeDayMarkRepository(),
+    private val catalog: FakeSymptomCatalogRepository? = null,
 ) : IDiaryEntryRepository {
 
-    private val entryRows = TreeMap(entries.associateBy { it.id })
-    private var lastEntryId = entries.maxOfOrNull { it.id } ?: 0L
+    private val entryRows = TreeMap<Long, DiaryEntry>()
+    private var lastEntryId = 0L
     private val symptomRows = LinkedHashMap<Pair<Long, Long>, DiarySymptom>()
     private val allergenRows = TreeMap<Long, AllergenEntry>()
     private var lastAllergenId = 0L
 
+    init {
+        entries.forEach { insertEntryRow(it) }
+        catalog?.onSymptomRemoved { symptomId -> symptomRows.keys.removeAll { it.second == symptomId } }
+    }
+
     val entries: List<DiaryEntry> get() = entryRows.values.toList()
 
-    override suspend fun insertEntry(entry: DiaryEntry): Long {
+    override suspend fun insertEntry(entry: DiaryEntry): Long = insertEntryRow(entry)
+
+    private fun insertEntryRow(entry: DiaryEntry): Long {
         if (entry.targetUid == null && entryRows.values.any { it.isSelfOn(entry.date) && (entry.id == 0L || it.id != entry.id) }) {
             throw SQLiteConstraintException(DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE)
         }
@@ -60,6 +68,7 @@ internal class FakeDiaryEntryRepository(
 
     override suspend fun insertDiarySymptom(ds: DiarySymptom) {
         requireEntry(ds.diaryEntryId)
+        if (catalog != null && !catalog.hasSymptom(ds.symptomId)) throw SQLiteConstraintException(FOREIGN_KEY_FAILED)
         symptomRows[ds.diaryEntryId to ds.symptomId] = ds
     }
 
@@ -146,7 +155,7 @@ internal class FakeDiaryEntryRepository(
     ): List<String> = getEntriesWithSymptomsInRange(symptomIds, startDate, endDate, targetUid).map { it.date }.distinct()
 
     private fun requireEntry(entryId: Long) {
-        if (entryId !in entryRows) throw SQLiteConstraintException("FOREIGN KEY constraint failed")
+        if (entryId !in entryRows) throw SQLiteConstraintException(FOREIGN_KEY_FAILED)
     }
 
     private fun DiaryEntry.isSelfOn(day: String) = targetUid == null && date == day
@@ -156,4 +165,8 @@ internal class FakeDiaryEntryRepository(
 
     private fun entriesIn(startDate: String, endDate: String, targetUid: String?): List<DiaryEntry> =
         entryRows.values.filter { it.targetUid == targetUid && it.date in startDate..endDate }.sortedBy { it.date }
+
+    private companion object {
+        const val FOREIGN_KEY_FAILED = "FOREIGN KEY constraint failed"
+    }
 }

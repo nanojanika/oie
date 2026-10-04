@@ -662,7 +662,7 @@ class SyncService(
 
     override suspend fun isInactiveLinkedChild(uid: String): Boolean? {
         if (!linkedChildrenLoaded.value && isAvailable.value) {
-            withTimeoutOrNull(2000L) { linkedChildrenLoaded.first { it } }
+            withTimeoutOrNull(FIRST_CHILDREN_SNAPSHOT_WAIT_MS) { linkedChildrenLoaded.first { it } }
         }
         if (!linkedChildrenLoaded.value) return null
         return linkedChildren.value.any { it.uid == uid && it.isInactive }
@@ -671,6 +671,7 @@ class SyncService(
 
     companion object {
         private const val TAG = "SyncService"
+        internal const val FIRST_CHILDREN_SNAPSHOT_WAIT_MS = 2_000L
         private const val LOCAL_WIPE_ATTEMPTS = 2
         private const val LOCAL_WIPE_RETRY_DELAY_MS = 500L
     }

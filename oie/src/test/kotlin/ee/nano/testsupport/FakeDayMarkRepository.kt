@@ -12,16 +12,23 @@ internal class FakeDayMarkRepository(
     symptomMarks: List<SymptomMark> = emptyList(),
 ) : IDayMarkRepository {
 
-    private val quickRows = TreeMap(quickMarks.associateBy { it.id })
-    private val markRows = TreeMap(symptomMarks.associateBy { it.id })
-    private var lastQuickId = quickMarks.maxOfOrNull { it.id } ?: 0L
-    private var lastMarkId = symptomMarks.maxOfOrNull { it.id } ?: 0L
+    private val quickRows = TreeMap<Long, QuickMark>()
+    private val markRows = TreeMap<Long, SymptomMark>()
+    private var lastQuickId = 0L
+    private var lastMarkId = 0L
+
+    init {
+        quickMarks.forEach { insertQuickRow(it) }
+        symptomMarks.forEach { insertMarkRow(it) }
+    }
 
     val quickMarks: List<QuickMark> get() = quickRows.values.toList()
 
     val symptomMarks: List<SymptomMark> get() = markRows.values.toList()
 
-    override suspend fun insertQuickMark(mark: QuickMark): Long {
+    override suspend fun insertQuickMark(mark: QuickMark): Long = insertQuickRow(mark)
+
+    private fun insertQuickRow(mark: QuickMark): Long {
         val id = if (mark.id == 0L) lastQuickId + 1 else mark.id
         if (id in quickRows) throw SQLiteConstraintException("UNIQUE constraint failed: quick_marks.id")
         quickRows[id] = mark.copy(id = id)
@@ -48,7 +55,9 @@ internal class FakeDayMarkRepository(
     override suspend fun getQuickMarksInRange(startDate: String, endDate: String, targetUid: String?): List<QuickMark> =
         quickFor(targetUid) { it.date in startDate..endDate }
 
-    override suspend fun insertSymptomMark(mark: SymptomMark): Long {
+    override suspend fun insertSymptomMark(mark: SymptomMark): Long = insertMarkRow(mark)
+
+    private fun insertMarkRow(mark: SymptomMark): Long {
         if (mark.targetUid == null && markRows.values.any { it.isSelfOn(mark.date) && (mark.id == 0L || it.id != mark.id) }) {
             throw SQLiteConstraintException(DayRecordConstraints.ONE_SELF_MARK_PER_DATE)
         }

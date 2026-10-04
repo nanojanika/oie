@@ -312,6 +312,16 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
     }
 
     @Test
+    fun `a symptom missing from the catalog aborts on the foreign key`() = runBlocking<Unit> {
+        val id = repository.insertEntry(entry(DAY))
+        seedSymptomRecord(1)
+
+        assertAborts("FOREIGN KEY constraint failed") { repository.insertDiarySymptom(DiarySymptom(id, 9, severity = 2)) }
+
+        assertEquals(emptyList<DiarySymptom>(), repository.getDiarySymptomsForEntry(id))
+    }
+
+    @Test
     fun `replacing an entry's rows rewrites the entry and swaps only its own symptoms and allergens`() = runBlocking<Unit> {
         val id = repository.insertEntry(entry(DAY, notes = "vana"))
         val other = repository.insertEntry(entry("2026-06-16"))

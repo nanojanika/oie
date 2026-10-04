@@ -19,14 +19,29 @@ internal class FakeMedicationRepository(
     takenLogs: List<MedicationTakenLog> = emptyList(),
 ) : IMedicationRepository {
 
-    private val recordRows = MutableStateFlow(records.associateBy { it.id })
-    private val entryRows = entries.associateBy { it.id }.toSortedMap()
-    private val logRows = takenLogs.associateBy { it.id }.toSortedMap()
-    private var lastRecordId = records.maxOfOrNull { it.id } ?: 0L
-    private var lastEntryId = entries.maxOfOrNull { it.id } ?: 0L
-    private var lastLogId = takenLogs.maxOfOrNull { it.id } ?: 0L
+    private val recordFlow = MutableStateFlow<Map<Long, MedicationRecord>>(emptyMap())
+    private var inTransaction = false
 
-    val records: List<MedicationRecord> get() = recordRows.value.values.sortedBy { it.id }
+    private var recordRows: Map<Long, MedicationRecord> = emptyMap()
+        set(value) {
+            field = value
+            if (!inTransaction) recordFlow.value = value
+        }
+    private val entryRows = sortedMapOf<Long, MedicationEntry>()
+    private val logRows = sortedMapOf<Long, MedicationTakenLog>()
+    private var lastRecordId = 0L
+    private var lastEntryId = 0L
+    private var lastLogId = 0L
+
+    var nextCourseInsertFailure: Exception? = null
+
+    init {
+        records.forEach { check(insertMedication(it) != SKIPPED) { "seed record ${it.id} is skipped" } }
+        entries.forEach { check(insertMedicationEntry(it) != SKIPPED) { "seed course ${it.id} is skipped" } }
+        takenLogs.forEach { check(insertTakenLogRow(it) != SKIPPED) { "seed taken log ${it.id} is skipped" } }
+    }
+
+    val records: List<MedicationRecord> get() = recordRows.values.sortedBy { it.id }
 
     val entries: List<MedicationEntry> get() = entryRows.values.toList()
 
@@ -34,8 +49,8 @@ internal class FakeMedicationRepository(
 
     private fun insertMedication(medication: MedicationRecord): Long {
         val id = if (medication.id == 0L) lastRecordId + 1 else medication.id
-        if (id in recordRows.value) return SKIPPED
-        recordRows.value += id to medication.copy(id = id)
+        if (id in recordRows) return SKIPPED
+        recordRows += id to medication.copy(id = id)
         lastRecordId = maxOf(lastRecordId, id)
         return id
     }
@@ -56,39 +71,39 @@ internal class FakeMedicationRepository(
 
     override suspend fun resolveMedicationRecordId(record: MedicationRecord, targetUid: String?): Long? {
         val recordTarget = if (record.isCustom) targetUid else null
-        recordRows.value[record.id]
+        recordRows[record.id]
             ?.takeIf { !it.isCustom || it.targetUid == recordTarget }
             ?.let { return it.id }
         return record.name.takeIf { it.isNotBlank() }?.let { getMedicationByName(it, recordTarget)?.id }
     }
 
     override suspend fun updateMedication(medication: MedicationRecord) {
-        if (medication.id in recordRows.value) recordRows.value += medication.id to medication
+        if (medication.id in recordRows) recordRows += medication.id to medication
     }
 
     override suspend fun deleteMedication(medication: MedicationRecord) {
-        if (medication.id !in recordRows.value) return
-        recordRows.value -= medication.id
+        if (medication.id !in recordRows) return
+        recordRows -= medication.id
         entryRows.values.filter { it.medicationId == medication.id }.forEach { deleteMedicationEntryById(it.id) }
     }
 
     override fun getAllMedications(targetUid: String?): Flow<List<MedicationRecord>> =
-        recordRows.map { visibleTo(it, targetUid) }
+        recordFlow.map { visibleTo(it, targetUid) }
 
     override suspend fun getAllMedicationsOnce(targetUid: String?): List<MedicationRecord> =
-        visibleTo(recordRows.value, targetUid)
+        visibleTo(recordRows, targetUid)
 
     override suspend fun getAllMedicationsUnfilteredOnce(): List<MedicationRecord> = records
 
     override suspend fun getMedicationByName(name: String, targetUid: String?): MedicationRecord? =
         records.firstOrNull { it.name == name && it.targetUid == targetUid }
 
-    override suspend fun getMedicationRecord(id: Long): MedicationRecord? = recordRows.value[id]
+    override suspend fun getMedicationRecord(id: Long): MedicationRecord? = recordRows[id]
 
     private fun insertMedicationEntry(entry: MedicationEntry): Long {
         val id = if (entry.id == 0L) lastEntryId + 1 else entry.id
         if (id in entryRows) return SKIPPED
-        if (entry.medicationId !in recordRows.value) throw SQLiteConstraintException(FOREIGN_KEY_FAILED)
+        if (entry.medicationId !in recordRows) throw SQLiteConstraintException(FOREIGN_KEY_FAILED)
         entryRows[id] = entry.copy(id = id)
         lastEntryId = maxOf(lastEntryId, id)
         return id
@@ -105,6 +120,25 @@ internal class FakeMedicationRepository(
     }
 
     override suspend fun adoptMedicationEntry(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?): AdoptedMedicationEntry? {
+        val recordsBefore = recordRows
+        val entriesBefore = entryRows.toMap()
+        val lastIdsBefore = lastRecordId to lastEntryId
+        inTransaction = true
+        try {
+            val adopted = adoptInTransaction(remote, record, targetUid)
+            inTransaction = false
+            recordFlow.value = recordRows
+            return adopted
+        } catch (e: Throwable) {
+            recordRows = recordsBefore
+            entryRows.clear(); entryRows.putAll(entriesBefore)
+            lastRecordId = lastIdsBefore.first; lastEntryId = lastIdsBefore.second
+            inTransaction = false
+            throw e
+        }
+    }
+
+    private suspend fun adoptInTransaction(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?): AdoptedMedicationEntry? {
         val medicationId = record?.let { adoptMedicationRecord(it, targetUid) }
             ?: getMedicationRecord(remote.medicationId)?.id
             ?: return null
@@ -118,7 +152,10 @@ internal class FakeMedicationRepository(
             targetUid = targetUid,
         )
         return when {
-            existing == null -> AdoptedMedicationEntry(insertMedicationEntryWithFreshId(toSave), inserted = true)
+            existing == null -> {
+                nextCourseInsertFailure?.let { nextCourseInsertFailure = null; throw it }
+                AdoptedMedicationEntry(insertMedicationEntryWithFreshId(toSave), inserted = true)
+            }
             existing != toSave -> { updateMedicationEntry(toSave); AdoptedMedicationEntry(toSave, inserted = false) }
             else -> AdoptedMedicationEntry(existing, inserted = false)
         }
@@ -189,7 +226,9 @@ internal class FakeMedicationRepository(
     override suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String): List<MedicationEntry> =
         overlapping(startDate, endDate, targetUid)
 
-    override suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long {
+    override suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long = insertTakenLogRow(log)
+
+    private fun insertTakenLogRow(log: MedicationTakenLog): Long {
         val id = if (log.id == 0L) lastLogId + 1 else log.id
         if (id in logRows) return SKIPPED
         if (logRows.values.any { it.medicationEntryId == log.medicationEntryId && it.date == log.date }) return SKIPPED

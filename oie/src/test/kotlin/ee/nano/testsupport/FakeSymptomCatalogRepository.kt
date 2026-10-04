@@ -13,41 +13,67 @@ internal class FakeSymptomCatalogRepository(
     icons: List<CustomIcon> = emptyList(),
 ) : ISymptomCatalogRepository {
 
-    private val symptomRows = MutableStateFlow(symptoms.associateBy { it.id })
-    private val iconRows = MutableStateFlow(icons.associateBy { it.id })
-    private var lastSymptomId = symptoms.maxOfOrNull { it.id } ?: 0L
-    private var lastIconId = icons.maxOfOrNull { it.id } ?: 0L
+    private data class Rows<T>(val byId: Map<Long, T> = emptyMap(), val writes: Long = 0) {
+        fun write(byId: Map<Long, T>) = Rows(byId, writes + 1)
+    }
 
-    val symptoms: List<SymptomRecord> get() = sorted(symptomRows.value)
+    private val symptomRows = MutableStateFlow(Rows<SymptomRecord>())
+    private val iconRows = MutableStateFlow(Rows<CustomIcon>())
+    private var lastSymptomId = 0L
+    private var lastIconId = 0L
+    private val symptomRemovedHooks = mutableListOf<(Long) -> Unit>()
 
-    val icons: List<CustomIcon> get() = iconRows.value.values.sortedBy { it.id }
+    init {
+        symptoms.forEach { insertSymptomRow(it) }
+        icons.forEach { check(insertIconRow(it) != SKIPPED) { "seed icon ${it.icon} is skipped" } }
+    }
 
-    override fun getAllSymptoms(): Flow<List<SymptomRecord>> = symptomRows.map(::sorted)
+    val symptoms: List<SymptomRecord> get() = sorted(symptomRows.value.byId)
+
+    val icons: List<CustomIcon> get() = iconRows.value.byId.values.sortedBy { it.id }
+
+    fun hasSymptom(id: Long): Boolean = id in symptomRows.value.byId
+
+    fun onSymptomRemoved(hook: (Long) -> Unit) {
+        symptomRemovedHooks += hook
+    }
+
+    override fun getAllSymptoms(): Flow<List<SymptomRecord>> = symptomRows.map { sorted(it.byId) }
 
     override suspend fun getAllSymptomsOnce(): List<SymptomRecord> = symptoms
 
-    override suspend fun insertSymptom(symptom: SymptomRecord): Long {
+    override suspend fun insertSymptom(symptom: SymptomRecord): Long = insertSymptomRow(symptom)
+
+    override suspend fun updateSymptom(record: SymptomRecord) {
+        val rows = symptomRows.value
+        if (record.id in rows.byId) symptomRows.value = rows.write(rows.byId + (record.id to record))
+    }
+
+    override suspend fun deleteSymptomWithJunctions(record: SymptomRecord) {
+        val rows = symptomRows.value
+        if (record.id !in rows.byId) return
+        symptomRemovedHooks.forEach { it(record.id) }
+        symptomRows.value = rows.write(rows.byId - record.id)
+    }
+
+    override fun getAllCustomIcons(): Flow<List<CustomIcon>> = iconRows.map { rows -> rows.byId.values.sortedBy { it.id } }
+
+    override suspend fun insertCustomIcon(icon: CustomIcon): Long = insertIconRow(icon)
+
+    private fun insertSymptomRow(symptom: SymptomRecord): Long {
         val id = if (symptom.id == 0L) lastSymptomId + 1 else symptom.id
-        symptomRows.value += id to symptom.copy(id = id)
+        val rows = symptomRows.value
+        if (id in rows.byId) symptomRemovedHooks.forEach { it(id) }
+        symptomRows.value = rows.write(rows.byId + (id to symptom.copy(id = id)))
         lastSymptomId = maxOf(lastSymptomId, id)
         return id
     }
 
-    override suspend fun updateSymptom(record: SymptomRecord) {
-        if (record.id in symptomRows.value) symptomRows.value += record.id to record
-    }
-
-    override suspend fun deleteSymptomWithJunctions(record: SymptomRecord) {
-        symptomRows.value -= record.id
-    }
-
-    override fun getAllCustomIcons(): Flow<List<CustomIcon>> = iconRows.map { rows -> rows.values.sortedBy { it.id } }
-
-    override suspend fun insertCustomIcon(icon: CustomIcon): Long {
+    private fun insertIconRow(icon: CustomIcon): Long {
         val rows = iconRows.value
-        if (icon.id in rows || rows.values.any { it.icon == icon.icon }) return SKIPPED
+        if (icon.id in rows.byId || rows.byId.values.any { it.icon == icon.icon }) return SKIPPED
         val id = if (icon.id == 0L) lastIconId + 1 else icon.id
-        iconRows.value = rows + (id to icon.copy(id = id))
+        iconRows.value = rows.write(rows.byId + (id to icon.copy(id = id)))
         lastIconId = maxOf(lastIconId, id)
         return id
     }
