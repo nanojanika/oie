@@ -12,6 +12,7 @@ import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.targetUid
 import ee.nano.ui.diary.ChildFilterBar
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -161,11 +162,7 @@ fun CorrelationSectionContent(
 
         val selectedContext by syncViewModel.selectedContext.collectAsState()
         LaunchedEffect(selectedContext.activePerson) {
-            val uid = when (val target = selectedContext.activePerson) {
-                is ee.nano.domain.model.PersonTarget.LinkedChild -> target.uid
-                is ee.nano.domain.model.PersonTarget.ManagedDependent -> target.id
-                ee.nano.domain.model.PersonTarget.Self -> null
-            }
+            val uid = selectedContext.activePerson.targetUid()
             dataViewModel?.setActiveTargetUid(uid)
             correlationViewModel?.setActiveTargetUid(uid)
         }
