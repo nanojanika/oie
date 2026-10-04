@@ -13,6 +13,7 @@ import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DayRecordConstraints
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -207,6 +208,24 @@ class CalendarViewModelTest {
         assertTrue(viewModel.takenEntryIdsToday.value.isEmpty())
         assertFalse(viewModel.updateCurrentDayIfNeeded())
         coVerify(exactly = 0) { medications.deleteMedicationTakenLog(any()) }
+    }
+
+    @Test(timeout = 30_000)
+    fun `marking the only dose of a one-day course taken cancels its reminder`() {
+        val oneDay = MedicationEntry(id = 42L, medicationId = 3L, startDate = "2026-08-15", endDate = "2026-08-15", reminderEnabled = true, remoteId = 900L)
+        coEvery { medications.getMedicationTakenLogForDate(42L, "2026-08-15", null) } returns null
+        coEvery { medications.getMedicationEntry(42L) } returns oneDay
+        coEvery { medications.insertMedicationTakenLog(any()) } returns 1L
+        coEvery { medications.updateMedicationStatus(42L, MedicationStatus.COMPLETED) } returns Unit
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+            oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { "2026-08-15" })
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.markMedicationTaken(42L, "2026-08-15")
+        testDispatcher.scheduler.runCurrent()
+
+        coVerify { medications.updateMedicationStatus(42L, MedicationStatus.COMPLETED) }
+        assertEquals(listOf(Call.CancelEntry(oneDay)), reminderScheduler.calls)
     }
 
     @Test(timeout = 30_000)

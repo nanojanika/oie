@@ -305,9 +305,8 @@ class ReminderSyncManager(
             ?: return null
         val remoteEntry = reminderContext.entries.firstOrNull { (it.remoteId ?: it.id) == key.canonicalEntryId }
             ?: return null
-        
-        val localEntry = medications.getMedicationEntryByRemoteId(key.canonicalEntryId)
-            ?.takeIf { it.targetUid == key.subjectUid || key.subjectUid == syncAuth.currentUid.value }
+
+        val localEntry = medications.localReminderCourse(key, remoteEntry)
         val entry = (localEntry ?: remoteEntry).withReminderTarget(reminderContext.reminderTargetUid)
         return Triple(entry, reminderContext.records[remoteEntry.medicationId], reminderContext.personName)
     }
@@ -346,6 +345,18 @@ class ReminderSyncManager(
         }
         return listOf(own) + children + dependents
     }
+}
+
+internal suspend fun IMedicationRepository.localReminderCourse(
+    key: ScopedMedicationEntryId,
+    remoteEntry: MedicationEntry
+): MedicationEntry? {
+    val roomTargetUid = if (key.subjectKind == MedicationSubjectKind.OWN) null else key.subjectUid
+    return getMedicationEntryByRemoteIdAndTarget(key.canonicalEntryId, roomTargetUid)
+        ?: findCourseByMatch(
+            ReminderCourseRef(key.canonicalEntryId, key.canonicalEntryId, remoteEntry.medicationId, remoteEntry.startDate),
+            roomTargetUid
+        )
 }
 
 private fun MedicationEntry.isReminderDueOn(date: String): Boolean =

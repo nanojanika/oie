@@ -66,7 +66,7 @@ class MedicationReminderTakenGateTest {
         coEvery { linkedChildren.isInactiveLinkedChild(CHILD) } returns true
         val today = DateUtils.today()
 
-        runBlocking { recordReminderTaken(app, entryId, CHILD, remoteId = null, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
+        runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId), CHILD, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
         assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
 
         assertNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, CHILD) })
@@ -81,7 +81,7 @@ class MedicationReminderTakenGateTest {
         coEvery { medicationWrites.uploadMedicationTakenLogAwait(CHILD, any()) } throws FakeFirestore.permissionDenied()
         val today = DateUtils.today()
 
-        runBlocking { recordReminderTaken(app, entryId, CHILD, remoteId = null, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
+        runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId), CHILD, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
         assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
 
         assertNotNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, CHILD) })
@@ -96,7 +96,7 @@ class MedicationReminderTakenGateTest {
         coEvery { linkedChildren.isInactiveLinkedChild(CHILD) } returns null
         val today = DateUtils.today()
 
-        runBlocking { recordReminderTaken(app, entryId, CHILD, remoteId = null, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
+        runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId), CHILD, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
         assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
 
         assertNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, CHILD) })
@@ -113,7 +113,7 @@ class MedicationReminderTakenGateTest {
         UserProfileStore(app).save(UserProfile(isInactive = true))
         val today = DateUtils.today()
 
-        runBlocking { recordReminderTaken(app, entryId, null, remoteId = null, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
+        runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId), null, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
         assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
 
         assertNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, null) })
@@ -127,7 +127,7 @@ class MedicationReminderTakenGateTest {
         coEvery { linkedChildren.isInactiveLinkedChild(CHILD) } returns false
         coEvery { medicationWrites.uploadMedicationTakenLogAwait(CHILD, any()) } throws RuntimeException("offline")
 
-        runBlocking { recordReminderTaken(app, entryId, CHILD, remoteId = null, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
+        runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId), CHILD, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
 
         verify(exactly = 0) { medicationWrites.reportWriteRejected() }
     }

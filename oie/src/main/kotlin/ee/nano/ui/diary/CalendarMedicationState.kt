@@ -202,7 +202,10 @@ internal class CalendarMedicationState(
                 session.activeTargetUid,
                 takenByUid = { profileStore.get().firebaseUid },
                 onTaken = { log -> sync.onTakenToggled(log, null) },
-                onCourseCompleted = { session.reload() }
+                onCourseCompleted = { completed ->
+                    reminderScheduler.cancelReminder(completed)
+                    session.reload()
+                }
             )
             if (date == currentDay.value) refreshTakenToday()
         }

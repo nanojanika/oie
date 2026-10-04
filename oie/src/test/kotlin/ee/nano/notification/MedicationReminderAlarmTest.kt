@@ -528,6 +528,43 @@ class MedicationReminderAlarmTest {
     }
 
     @Test
+    fun `a taken action from a synced alarm logs the course adopted by medication and start and uploads under the synced id`() {
+        val roles = FakeSyncRoles().apply { currentUid.value = "own-uid" }
+        loadKoinModules(module {
+            single { roles } binds arrayOf(SyncAuthState::class, LinkedChildrenData::class, MedicationRemoteWrites::class, AccountCommands::class)
+        })
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        val stored = entry(id = 0L, medicationId = medId).copy(remoteId = 77L)
+        val entryId = insertEntry(stored)
+        receive(MedicationReminderReceiver(), fireableAlarmFor(entry(id = 906L, medicationId = medId).copy(remoteId = 906L)).intent)
+        val posted = shadowOf(notificationManager).getNotification(
+            requestCode(null, 906L, MedicationReminderIdentity.Purpose.NOTIFICATION)
+        )
+        assertNotNull(posted)
+
+        val today = DateUtils.today()
+        receive(MedicationReminderReceiver(), shadowOf(posted.actions.single().actionIntent).savedIntent)
+        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
+
+        assertNotNull(runBlocking { dao().getMedicationTakenLogForDate(entryId, today, null) })
+        val upload = roles.calls.single { it.name == "uploadMedicationTakenLogAwait" }
+        assertEquals(906L, (upload.args[1] as MedicationTakenLog).medicationEntryId)
+    }
+
+    @Test
+    fun `a synced alarm for a course adopted by medication and start and taken today stays silent`() {
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        val entryId = insertEntry(entry(id = 0L, medicationId = medId).copy(remoteId = 77L))
+        val today = DateUtils.today()
+        runBlocking { dao().insertMedicationTakenLog(MedicationTakenLog(medicationEntryId = entryId, date = today)) }
+
+        receive(MedicationReminderReceiver(), fireableAlarmFor(entry(id = 906L, medicationId = medId).copy(remoteId = 906L)).intent)
+        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
+
+        assertTrue(shadowOf(notificationManager).allNotifications.isEmpty())
+    }
+
+    @Test
     fun `an alarm for a course whose reminder was turned off stays silent and stops`() {
         val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
         val stored = entry(id = 0L, medicationId = medId, reminderEnabled = false)

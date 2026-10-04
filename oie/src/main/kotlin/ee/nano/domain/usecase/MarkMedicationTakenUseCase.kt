@@ -1,6 +1,7 @@
 package ee.nano.domain.usecase
 
 import ee.nano.domain.enum.MedicationStatus
+import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.repository.IMedicationRepository
@@ -15,7 +16,7 @@ class MarkMedicationTakenUseCase(
         targetUid: String?,
         takenByUid: () -> String?,
         onTaken: (MedicationTakenLog) -> Unit,
-        onCourseCompleted: () -> Unit
+        onCourseCompleted: (MedicationEntry) -> Unit
     ) {
         if (medications.getMedicationTakenLogForDate(entryId, date, targetUid) != null) return
         val entry = medications.getMedicationEntry(entryId)
@@ -27,7 +28,7 @@ class MarkMedicationTakenUseCase(
 
         if (entry != null && entry.startDate == entry.endDate) {
             medications.updateMedicationStatus(entryId, MedicationStatus.COMPLETED)
-            onCourseCompleted()
+            onCourseCompleted(entry)
         }
     }
 

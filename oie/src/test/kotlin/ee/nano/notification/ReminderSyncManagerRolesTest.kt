@@ -125,7 +125,10 @@ class ReminderSyncManagerRolesTest {
         override suspend fun getActiveMedicationEntriesOwn() = lock.withLock { delegate.getActiveMedicationEntriesOwn() }
         override suspend fun getActiveMedicationEntriesTarget(targetUid: String) =
             lock.withLock { delegate.getActiveMedicationEntriesTarget(targetUid) }
-        override suspend fun getMedicationEntryByRemoteId(remoteId: Long) = lock.withLock { delegate.getMedicationEntryByRemoteId(remoteId) }
+        override suspend fun getMedicationEntryByRemoteIdAndTarget(remoteId: Long, targetUid: String?) =
+            lock.withLock { delegate.getMedicationEntryByRemoteIdAndTarget(remoteId, targetUid) }
+        override suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?) =
+            lock.withLock { delegate.getMedicationEntryByMatch(medicationId, startDate, targetUid) }
     }
 
     private fun record(id: Long, name: String) = MedicationRecord(id = id, name = name)
