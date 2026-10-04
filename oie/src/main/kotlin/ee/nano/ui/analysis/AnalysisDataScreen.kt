@@ -598,6 +598,8 @@ private fun DataContentArea(
     }
 }
 
+private val SumSeriesColor = Color(0xFF424242)
+
 private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.AppLanguage = ee.nano.util.AppLanguage.ET): List<ChartSeries> {
     val selectedIndicators = OieIndicator.entries
         .filter { it.id in uiState.selectedIndicatorIds }
@@ -649,7 +651,7 @@ private fun buildChartSeries(uiState: AnalysisDataUiState, lang: ee.nano.util.Ap
             indicator = null,
             label     = AppStrings.get("analysis.sum_total", lang),
             points    = sumPoints,
-            color     = Color(0xFF424242),
+            color     = SumSeriesColor,
             forecastDates = forecastDatesAll
         )
     } else {

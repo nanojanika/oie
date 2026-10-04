@@ -153,9 +153,9 @@ internal fun SymptomOieValueSections(
             val countComparison = right.totalCount.compareTo(left.totalCount)
             if (countComparison != 0) return@sortedWith countComparison
             
-            val leftTotalAvg = left.oieValues.sumOf { it.averageValue.toDouble() }
-            val rightTotalAvg = right.oieValues.sumOf { it.averageValue.toDouble() }
-            val avgComparison = rightTotalAvg.compareTo(leftTotalAvg)
+            val leftAverageSum = left.oieValues.sumOf { it.averageValue.toDouble() }
+            val rightAverageSum = right.oieValues.sumOf { it.averageValue.toDouble() }
+            val avgComparison = rightAverageSum.compareTo(leftAverageSum)
             if (avgComparison != 0) return@sortedWith avgComparison
             
             val nameComparison = symptomCollator.compare(
