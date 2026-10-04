@@ -77,9 +77,9 @@ object MedicationReminderScheduler {
         lastFiredMillis: Long? = null
     ): Long? {
         if (nowMillis == Long.MAX_VALUE) return null
-        val graceStart = nowMillis - GRACE_PERIOD_MS
+        val graceStart = nowMillis - MISSED_REMINDER_GRACE_MS
         val recentlyFired = lastFiredMillis
-            ?.takeIf { it in graceStart..(nowMillis + GRACE_PERIOD_MS) }
+            ?.takeIf { it in graceStart..(nowMillis + MISSED_REMINDER_GRACE_MS) }
         return nextValidOccurrence(entry, maxOf(graceStart, recentlyFired?.plus(1) ?: graceStart))
     }
 
@@ -127,18 +127,10 @@ object MedicationReminderScheduler {
         val alarmId = alarmEntryId(entry)
         if (alarmId != entry.id) cancelAlarmById(context, entry.id, entry.targetUid)
 
-        val endDateStr = entry.endDate
-        if (endDateStr != null) {
-            try {
-                val endDateTime = LocalDate.parse(endDateStr)
-                    .atTime(LocalTime.MAX)
-                    .atZone(DateUtils.APP_ZONE)
-                if (triggerAtMillis > endDateTime.toInstant().toEpochMilli()) {
-                    AppLog.d(TAG) { "Not scheduling reminder for entry ${entry.id}: past end date $endDateStr" }
-                    cancelAlarmById(context, alarmId, entry.targetUid)
-                    return
-                }
-            } catch (_: Exception) {}
+        if (isPastCourseEnd(entry, triggerAtMillis)) {
+            AppLog.d(TAG) { "Not scheduling reminder for entry ${entry.id}: past end date ${entry.endDate}" }
+            cancelAlarmById(context, alarmId, entry.targetUid)
+            return
         }
 
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -150,7 +142,7 @@ object MedicationReminderScheduler {
             putExtra(MedicationReminderReceiver.EXTRA_TRIGGER_MS, triggerAtMillis)
             putExtra(MedicationReminderReceiver.EXTRA_TARGET_UID, entry.targetUid)
             putExtra(MedicationReminderReceiver.EXTRA_TARGET_NAME, personName)
-            
+
             putExtra(MedicationReminderReceiver.EXTRA_REMINDER_TYPE, entry.reminderType.name)
             putExtra(
                 MedicationReminderReceiver.EXTRA_REMINDER_TIME,
@@ -192,6 +184,18 @@ object MedicationReminderScheduler {
         } catch (e: SecurityException) {
             AppLog.w(TAG, "Exact alarm denied, using inexact", e) { "entry ${entry.id}" }
             alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+        }
+    }
+
+    private fun isPastCourseEnd(entry: MedicationEntry, triggerAtMillis: Long): Boolean {
+        val endDate = entry.endDate ?: return false
+        return try {
+            val endOfLastDay = LocalDate.parse(endDate)
+                .atTime(LocalTime.MAX)
+                .atZone(DateUtils.APP_ZONE)
+            triggerAtMillis > endOfLastDay.toInstant().toEpochMilli()
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -340,13 +344,13 @@ object MedicationReminderScheduler {
         val reminderTime = MedicationReminderTime.parseOrNull(
             MedicationReminderTime.normalize(entry.reminderTime)
         ) ?: LocalTime.of(8, 0)
-        
+
         val todayTrigger = LocalDate.now(DateUtils.APP_ZONE)
             .atTime(reminderTime)
             .atZone(DateUtils.APP_ZONE)
             .toInstant()
             .toEpochMilli()
-        
+
         scheduleNextReminder(context, entry, medicationName, todayTrigger, personName, isCustom)
     }
 
@@ -379,5 +383,5 @@ object MedicationReminderScheduler {
     }
 
     private const val SCHEDULE_BUFFER_MS = 60_000L
-    private const val GRACE_PERIOD_MS = 60 * 60 * 1000L
+    private const val MISSED_REMINDER_GRACE_MS = 60 * 60 * 1000L
 }
