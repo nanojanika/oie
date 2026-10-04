@@ -1,0 +1,26 @@
+build:
+  maxIssues: 0
+config:
+  validation: true
+complexity:
+  active: true
+  LargeClass:
+    active: true
+    threshold: 600
+  LongMethod:
+    active: true
+    threshold: 60
+  LongParameterList:
+    active: true
+    functionThreshold: 6
+    constructorThreshold: 7
+    ignoreAnnotated: ['Composable']
+    excludes: ['**/*ViewModel.kt', '**/sync/SyncService.kt', '**/notification/ReminderSyncManager.kt', '**/domain/usecase/**', '**/ui/diary/CalendarSession.kt', '**/ui/diary/CalendarMonthGrid.kt', '**/ui/diary/CalendarDayMarkState.kt', '**/ui/diary/CalendarMedicationState.kt', '**/ui/analysis/AnalysisDataLoader.kt', '**/sync/PairingController.kt', '**/sync/RemoteWriteRouter.kt', '**/sync/PendingRemoteCleanupFlusher.kt', '**/sync/PersonSelectionState.kt', '**/sync/AccountDeletionController.kt']
+  TooManyFunctions:
+    active: true
+    thresholdInFiles: 11
+    thresholdInClasses: 11
+    thresholdInInterfaces: 11
+    thresholdInObjects: 11
+    thresholdInEnums: 11
+    excludes: ['**/domain/repository/**', '**/data/repository/**', '**/domain/sync/**']

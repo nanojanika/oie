@@ -82,6 +82,32 @@ kover {
     }
 }
 
+val detektCli = configurations.detachedConfiguration(
+    dependencies.create("io.gitlab.arturbosch.detekt:detekt-cli:1.23.8")
+)
+val detektLauncher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) }
+val detektArgs = listOf(
+    "--input", layout.projectDirectory.dir("src/main/kotlin").asFile.path,
+    "--config", layout.projectDirectory.file("detekt.yml").asFile.path,
+    "--baseline", layout.projectDirectory.file("detekt-baseline.xml").asFile.path,
+)
+tasks.register<JavaExec>("detekt") {
+    group = "verification"
+    description = "Runs the four detekt size rules against oie/detekt-baseline.xml."
+    classpath = detektCli
+    mainClass.set("io.gitlab.arturbosch.detekt.cli.Main")
+    javaLauncher.set(detektLauncher)
+    args(detektArgs + listOf("--report", "txt:" + layout.buildDirectory.file("reports/detekt/detekt.txt").get().asFile.path))
+}
+tasks.register<JavaExec>("detektBaseline") {
+    group = "verification"
+    description = "Regenerates oie/detekt-baseline.xml; a regenerated baseline may only lose entries."
+    classpath = detektCli
+    mainClass.set("io.gitlab.arturbosch.detekt.cli.Main")
+    javaLauncher.set(detektLauncher)
+    args(detektArgs + "--create-baseline")
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.3")
 
