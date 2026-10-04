@@ -13,6 +13,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.testsupport.LocalRow
 import ee.nano.testsupport.LocalTable
 import ee.nano.testsupport.LocalTable.*
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 
 class LocalDataWipeImplContractTest : LocalDataWipeContract() {
@@ -43,7 +44,10 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
         dao.insertCustomIcon(CustomIcon(icon = "🌼"))
     }
 
-    override suspend fun rows() = QUERIES.flatMap { (table, sql) -> database.firstColumn(sql).map { LocalRow(table, it) } }
+    override suspend fun rows(): List<LocalRow> {
+        assertEquals("tables with orphaned rows", emptyList<String?>(), database.firstColumn("PRAGMA foreign_key_check"))
+        return QUERIES.flatMap { (table, sql) -> database.firstColumn(sql).map { LocalRow(table, it) } }
+    }
 
     private companion object {
         const val DATE = "2026-09-01"
@@ -53,7 +57,7 @@ class LocalDataWipeImplContractTest : LocalDataWipeContract() {
             QUICK_MARKS to "SELECT target_uid FROM quick_marks",
             SYMPTOM_MARKS to "SELECT target_uid FROM symptom_marks",
             MEDICATION_COURSES to "SELECT target_uid FROM medication_entries",
-            TAKEN_LOGS to "SELECT e.target_uid FROM medication_taken_log l LEFT JOIN medication_entries e ON e.id = l.medication_entry_id",
+            TAKEN_LOGS to "SELECT e.target_uid FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id",
             CUSTOM_MEDICATIONS to "SELECT target_uid FROM medication_records WHERE is_custom = 1",
             PREDEFINED_MEDICATIONS to "SELECT target_uid FROM medication_records WHERE is_custom = 0",
             CUSTOM_SYMPTOMS to "SELECT NULL FROM symptom_records WHERE is_custom = 1",

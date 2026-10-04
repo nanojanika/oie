@@ -380,7 +380,7 @@ class AnalysisDataViewModelTest {
             records = listOf(MedicationRecord(id = 61, name = "Lapseravim", createdAt = 0))
         )
         advanceUntilIdle()
-        clearMocks(medications, diaryEntries, dayMarks, answers = false)
+        clearMocks(medications, diaryEntries, dayMarks, symptomCatalog, answers = false)
         vm.fetchData()
         advanceUntilIdle()
 
@@ -390,7 +390,7 @@ class AnalysisDataViewModelTest {
         assertEquals(mapOf(D3 to listOf(1L)), state.symptomIdsByDate)
         assertEquals(listOf(AllergenEvent("Lepp", 4)), state.healthEventsByDate.getValue(D3).allergens)
         assertEquals(listOf("Lapseravim"), state.medicationPeriods.map { it.medicationName })
-        confirmVerified(medications, diaryEntries, dayMarks)
+        confirmVerified(medications, diaryEntries, dayMarks, symptomCatalog)
     }
 
     @Test
@@ -402,7 +402,7 @@ class AnalysisDataViewModelTest {
         vm.setShowOwnData(false)
         vm.setActiveTargetUid(DEP)
         advanceUntilIdle()
-        clearMocks(medications, diaryEntries, dayMarks, answers = false)
+        clearMocks(medications, diaryEntries, dayMarks, symptomCatalog, answers = false)
         vm.fetchData()
         advanceUntilIdle()
 
@@ -416,7 +416,7 @@ class AnalysisDataViewModelTest {
         coVerify(exactly = 1) { diaryEntries.getDiarySymptomsInRange(START, END, DEP) }
         coVerify(exactly = 1) { medications.getMedicationEntriesInRange(START, END, DEP) }
         coVerify(exactly = 1) { medications.getAllMedicationsOnce(DEP) }
-        confirmVerified(medications, diaryEntries, dayMarks)
+        confirmVerified(medications, diaryEntries, dayMarks, symptomCatalog)
     }
 
     @Test

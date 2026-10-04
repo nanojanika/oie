@@ -168,6 +168,27 @@ abstract class DayMarkContract : RepositoryContract<IDayMarkRepository>() {
         assertEquals(mark(DAY, targetUid = "child", notes = "esimene", id = first), repository.getSymptomMarkForDate(DAY, "child"))
     }
 
+    @Test
+    fun `a self mark under the id of the self mark already on its date aborts on the key and keeps the stored one`() = runBlocking {
+        repository.insertSymptomMark(mark(DAY, notes = "esimene", id = 42))
+
+        assertAborts("UNIQUE constraint failed: symptom_marks.id") { repository.insertSymptomMark(mark(DAY, notes = "teine", id = 42)) }
+
+        assertEquals(listOf(mark(DAY, notes = "esimene", id = 42)), repository.getAllSelfSymptomMarks())
+    }
+
+    @Test
+    fun `moving a linked person's mark onto a date they already marked aborts on the unique index and changes nothing`() = runBlocking {
+        repository.insertSymptomMark(mark(DAY, targetUid = "child"))
+        val moved = repository.insertSymptomMark(mark(OTHER_DAY, targetUid = "child"))
+
+        assertAborts("UNIQUE constraint failed: symptom_marks.date, symptom_marks.target_uid") {
+            repository.updateSymptomMark(mark(DAY, targetUid = "child", id = moved))
+        }
+
+        assertEquals(listOf(DAY, OTHER_DAY), repository.getSymptomMarksInRange(MONTH_START, MONTH_END, "child").map { it.date })
+    }
+
     private companion object {
         const val DAY = "2026-06-15"
         const val OTHER_DAY = "2026-06-16"
