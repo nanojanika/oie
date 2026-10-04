@@ -10,6 +10,17 @@ import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.sync.AccountCommands
+import ee.nano.domain.sync.DependentsData
+import ee.nano.domain.sync.DiaryRemoteWrites
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.LinkedParentsData
+import ee.nano.domain.sync.ListenerSettlement
+import ee.nano.domain.sync.MedicationRemoteWrites
+import ee.nano.domain.sync.OwnRemoteData
+import ee.nano.domain.sync.RelationCommands
+import ee.nano.domain.sync.RelationsState
+import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
@@ -135,6 +146,25 @@ class KoinGraphTest {
 
         assertSame(store, koin.get<IUserProfileRepository>())
         assertSame(store, koin.get<IPersonCacheRepository>())
+    }
+
+    @Test
+    fun `every sync role is the one sync service single`() {
+        val roles: List<KClass<*>> = listOf(
+            SyncAuthState::class, OwnRemoteData::class, LinkedChildrenData::class, DependentsData::class,
+            LinkedParentsData::class, ListenerSettlement::class, RelationsState::class, RelationCommands::class,
+            DiaryRemoteWrites::class, MedicationRemoteWrites::class, AccountCommands::class,
+        )
+
+        roles.forEach { role -> assertSame("${role.simpleName} is not the SyncService single", syncService, koin.get<Any>(role)) }
+    }
+
+    @Test
+    fun `the settle flags reach the roles as the service's own flows`() {
+        assertSame(syncService.linkedChildrenLoaded, koin.get<LinkedChildrenData>().linkedChildrenLoaded)
+        assertSame(syncService.linkedParentsSettled, koin.get<LinkedParentsData>().linkedParentsSettled)
+        assertSame(syncService.dependentsSettled, koin.get<DependentsData>().dependentsSettled)
+        assertSame(syncService.settledListenerKeys, koin.get<ListenerSettlement>().settledListenerKeys)
     }
 
     @Test

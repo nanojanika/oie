@@ -12,6 +12,7 @@ import ee.nano.data.repository.OieForecastRepository
 import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.data.repository.SymptomCatalogRepositoryImpl
 import ee.nano.domain.repository.*
+import ee.nano.domain.sync.*
 import ee.nano.notification.MedicationReminderSchedulerImpl
 import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.IFirebaseProvider
@@ -46,7 +47,19 @@ val repositoryModule = module {
 
     single<IFirebaseProvider> { FirebaseProviderImpl(androidContext()) }
 
-    single { SyncService(androidContext(), get(), get(), get(), get(), get(), get()) }
+    single { SyncService(androidContext(), get(), get(), get(), get(), get(), get()) } binds arrayOf(
+        SyncAuthState::class,
+        OwnRemoteData::class,
+        LinkedChildrenData::class,
+        DependentsData::class,
+        LinkedParentsData::class,
+        ListenerSettlement::class,
+        RelationsState::class,
+        RelationCommands::class,
+        DiaryRemoteWrites::class,
+        MedicationRemoteWrites::class,
+        AccountCommands::class,
+    )
 
     single<IEffectivenessEvidenceRepository> {
         EffectivenessEvidenceRepositoryImpl(get(), get(), get(), get(), get())
