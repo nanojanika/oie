@@ -113,7 +113,7 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
-    fun `aggregates cohort evidence with three-day threshold`() = runBlocking {
+    fun `aggregates cohort evidence with the one-day exposure threshold`() = runBlocking {
         val start = "2026-06-01"
         val end = "2026-06-10"
         

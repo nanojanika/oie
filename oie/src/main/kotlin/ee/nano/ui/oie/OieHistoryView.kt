@@ -150,10 +150,7 @@ private fun DayCard(
         modifier = Modifier.fillMaxWidth(),
         shape    = MaterialTheme.shapes.medium,
         colors   = CardDefaults.cardColors(
-            containerColor = if (isMarked)
-                MaterialTheme.colorScheme.surface
-            else
-                MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.surface
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
