@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -81,7 +82,7 @@ class SyncService(
     override val systemMessages: StateFlow<List<SystemMessage>> = relationManager.systemMessages
     override val roleChangePending: StateFlow<Boolean> = relationManager.roleChangePending
     override val lastError: StateFlow<String?> = authManager.lastError
-    override val writeRejected: StateFlow<Boolean> = _writeRejected
+    override val writeRejected: StateFlow<Boolean> = _writeRejected.asStateFlow()
 
     private val listenerManager = FirestoreListenerManager()
 

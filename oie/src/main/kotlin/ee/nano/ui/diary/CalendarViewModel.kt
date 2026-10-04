@@ -36,6 +36,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -64,10 +65,10 @@ class CalendarViewModel(
     private var dayJob: Job? = null
 
     private val _calendarState = MutableStateFlow<CalendarUiState>(CalendarUiState.Loading)
-    val calendarState: StateFlow<CalendarUiState> = _calendarState
+    val calendarState: StateFlow<CalendarUiState> = _calendarState.asStateFlow()
 
     private val _selectedDay = MutableStateFlow<DiaryInitialData?>(null)
-    val selectedDay: StateFlow<DiaryInitialData?> = _selectedDay
+    val selectedDay: StateFlow<DiaryInitialData?> = _selectedDay.asStateFlow()
 
     val allSymptoms: StateFlow<List<SymptomRecord>> = symptomCatalog.getAllSymptoms()
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
@@ -129,7 +130,7 @@ class CalendarViewModel(
     private fun dayLock(date: String, targetUid: String?): Mutex = Companion.dayLock(date, targetUid)
 
     private val _monitoredSymptomIds = MutableStateFlow<Set<Long>>(emptySet())
-    val monitoredSymptomIds: StateFlow<Set<Long>> = _monitoredSymptomIds
+    val monitoredSymptomIds: StateFlow<Set<Long>> = _monitoredSymptomIds.asStateFlow()
 
     fun setMonitoredSymptomIds(ids: Set<Long>) {
         if (_monitoredSymptomIds.value == ids) return

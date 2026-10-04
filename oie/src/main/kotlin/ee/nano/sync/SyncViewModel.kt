@@ -147,10 +147,10 @@ class SyncViewModel(
     val showOwnData: StateFlow<Boolean> = selection.showOwnData
 
     private val _sharedStartDate = MutableStateFlow<String?>(DateUtils.daysAgo(29))
-    val sharedStartDate: StateFlow<String?> = _sharedStartDate
+    val sharedStartDate: StateFlow<String?> = _sharedStartDate.asStateFlow()
 
     private val _sharedEndDate = MutableStateFlow<String?>(DateUtils.today())
-    val sharedEndDate: StateFlow<String?> = _sharedEndDate
+    val sharedEndDate: StateFlow<String?> = _sharedEndDate.asStateFlow()
 
     fun setSharedDateRange(start: String, end: String, useCustom: Boolean = true) {
         val range = DateRange.of(start, end)
@@ -199,7 +199,7 @@ class SyncViewModel(
     }
 
     private val _monitoredSymptomIds = MutableStateFlow<Set<Long>>(profileStore.getMonitoredSymptomIds())
-    val monitoredSymptomIds: StateFlow<Set<Long>> = _monitoredSymptomIds
+    val monitoredSymptomIds: StateFlow<Set<Long>> = _monitoredSymptomIds.asStateFlow()
 
     private val _forecastTrendMarkedDates = MutableStateFlow<Set<String>>(emptySet())
     val forecastTrendMarkedDates: StateFlow<Set<String>> = _forecastTrendMarkedDates.asStateFlow()
@@ -273,16 +273,16 @@ class SyncViewModel(
     }
 
     private val _oieHeaderExpanded = MutableStateFlow(false)
-    val oieHeaderExpanded: StateFlow<Boolean> = _oieHeaderExpanded
+    val oieHeaderExpanded: StateFlow<Boolean> = _oieHeaderExpanded.asStateFlow()
 
     private val _diaryHeaderExpanded = MutableStateFlow(false)
-    val diaryHeaderExpanded: StateFlow<Boolean> = _diaryHeaderExpanded
+    val diaryHeaderExpanded: StateFlow<Boolean> = _diaryHeaderExpanded.asStateFlow()
 
     private val _analysisHeaderExpanded = MutableStateFlow(false)
-    val analysisHeaderExpanded: StateFlow<Boolean> = _analysisHeaderExpanded
+    val analysisHeaderExpanded: StateFlow<Boolean> = _analysisHeaderExpanded.asStateFlow()
 
     private val _forecastHeaderExpanded = MutableStateFlow(false)
-    val forecastHeaderExpanded: StateFlow<Boolean> = _forecastHeaderExpanded
+    val forecastHeaderExpanded: StateFlow<Boolean> = _forecastHeaderExpanded.asStateFlow()
 
     fun setOieHeaderExpanded(expanded: Boolean) { _oieHeaderExpanded.value = expanded }
     fun setDiaryHeaderExpanded(expanded: Boolean) { _diaryHeaderExpanded.value = expanded }

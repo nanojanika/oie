@@ -10,6 +10,7 @@ import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -35,16 +36,16 @@ internal class CalendarDayMarkState(
 ) {
 
     private val _localQuickMarkIds = MutableStateFlow<Set<Long>>(emptySet())
-    val localQuickMarkIds: StateFlow<Set<Long>> = _localQuickMarkIds
+    val localQuickMarkIds: StateFlow<Set<Long>> = _localQuickMarkIds.asStateFlow()
 
     private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
-    val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates
+    val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates.asStateFlow()
 
     private val _localSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
-    val localSymptomMarks: StateFlow<List<SymptomMark>> = _localSymptomMarks
+    val localSymptomMarks: StateFlow<List<SymptomMark>> = _localSymptomMarks.asStateFlow()
 
     private val _localEntryMarkDates = MutableStateFlow<Set<String>>(emptySet())
-    val localEntryMarkDates: StateFlow<Set<String>> = _localEntryMarkDates
+    val localEntryMarkDates: StateFlow<Set<String>> = _localEntryMarkDates.asStateFlow()
 
     fun insertQuickMark(date: String, timeSlot: TimeSlot, hour: Int?, icon: String, stationId: Int) {
         scope.launch {

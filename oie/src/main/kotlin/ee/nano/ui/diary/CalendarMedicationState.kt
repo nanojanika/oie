@@ -56,13 +56,13 @@ internal class CalendarMedicationState(
         .stateIn(scope, SharingStarted.Lazily, emptyList())
 
     private val _activeMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
-    val activeMedicationEntries: StateFlow<List<MedicationEntry>> = _activeMedicationEntries
+    val activeMedicationEntries: StateFlow<List<MedicationEntry>> = _activeMedicationEntries.asStateFlow()
 
     private val _allMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
-    val allMedicationEntries: StateFlow<List<MedicationEntry>> = _allMedicationEntries
+    val allMedicationEntries: StateFlow<List<MedicationEntry>> = _allMedicationEntries.asStateFlow()
 
     private val _takenEntryIdsToday = MutableStateFlow<Set<Long>>(emptySet())
-    val takenEntryIdsToday: StateFlow<Set<Long>> = _takenEntryIdsToday
+    val takenEntryIdsToday: StateFlow<Set<Long>> = _takenEntryIdsToday.asStateFlow()
 
     private val _currentDay = MutableStateFlow(todayProvider())
     val currentDay: StateFlow<String> = _currentDay.asStateFlow()

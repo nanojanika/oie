@@ -33,13 +33,13 @@ internal class PersonSelectionState(
     }
 
     private val _selectedChildUids = MutableStateFlow<Set<String>>(emptySet())
-    val selectedChildUids: StateFlow<Set<String>> = _selectedChildUids
+    val selectedChildUids: StateFlow<Set<String>> = _selectedChildUids.asStateFlow()
 
     private val _selectedDependentIds = MutableStateFlow<Set<String>>(emptySet())
-    val selectedDependentIds: StateFlow<Set<String>> = _selectedDependentIds
+    val selectedDependentIds: StateFlow<Set<String>> = _selectedDependentIds.asStateFlow()
 
     private val _showOwnData = MutableStateFlow(true)
-    val showOwnData: StateFlow<Boolean> = _showOwnData
+    val showOwnData: StateFlow<Boolean> = _showOwnData.asStateFlow()
 
     fun toggleOwnData() {
         if (_selectedContext.value.activePerson == PersonTarget.Self) {
