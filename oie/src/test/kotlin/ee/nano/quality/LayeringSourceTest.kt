@@ -29,8 +29,13 @@ class LayeringSourceTest {
         val badRules = layeringAllowlist.filter { it.rules.isEmpty() || !RULES.containsAll(it.rules) }
         assertEquals("rules must be a non-empty subset of $RULES", emptyList<Allowed>(), badRules)
 
-        val badIds = layeringAllowlist.filterNot { it.removedBy == "kept" || storyId(it.removedBy) in 5..44 }
-        assertEquals("removedBy must be \"kept\" or a recorded id", emptyList<Allowed>(), badIds)
+        val notKept = layeringAllowlist.filterNot { it.removedBy == "kept" }
+        assertEquals(
+            "Every entry must be a deliberate \"kept\" exception; fix the violation instead of adding one:\n" +
+                notKept.joinToString("\n") { "${it.file} → ${it.ref} (removedBy=${it.removedBy})" },
+            emptyList<Allowed>(),
+            notKept,
+        )
 
         val missing = layeringAllowlist.map { it.file }.distinct().filterNot { runCatching { repoFile(it) }.isSuccess }
         assertEquals("allowlist entries name files that do not exist", emptyList<String>(), missing)
@@ -189,8 +194,6 @@ class LayeringSourceTest {
         const val DOMAIN = "$MAIN/domain/x/S.kt"
         const val NOTIFICATION = "$MAIN/notification/S.kt"
         val RULES = setOf("L1", "L2", "L3", "L4")
-
-        fun storyId(id: String): Int? = Regex("""11\.(\d+)""").matchEntire(id)?.groupValues?.get(1)?.toInt()
 
         fun mainSources(): List<Source> {
             val root = repoFile("oie/src/main/kotlin")
