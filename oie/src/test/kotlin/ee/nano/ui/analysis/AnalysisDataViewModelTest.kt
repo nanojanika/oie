@@ -4,7 +4,6 @@ import ee.nano.testsupport.NoForecastRepository
 import ee.nano.testsupport.recordingAppLog
 import ee.nano.testsupport.TestClock
 import android.util.Log
-import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.enum.AllergenCategory
@@ -26,6 +25,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
@@ -101,7 +101,7 @@ class AnalysisDataViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val records = Records()
-    private val dao = mockk<DiaryDao>()
+    private val medications = mockk<IMedicationRepository>()
     private val diaryEntries = mockk<IDiaryEntryRepository>()
     private val symptomCatalog = mockk<ISymptomCatalogRepository>()
     private val dayMarks = mockk<IDayMarkRepository>()
@@ -147,20 +147,20 @@ class AnalysisDataViewModelTest {
             records.allergens.filter { it.diaryEntryId in ids }
         }
         coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
-        coEvery { dao.getMedicationEntriesInRange(any(), any(), any()) } answers {
+        coEvery { medications.getMedicationEntriesInRange(any(), any(), any()) } answers {
             val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
             records.medicationEntries.filter {
                 it.targetUid == uid && it.startDate <= end && (it.endDate == null || it.endDate >= start)
             }
         }
-        coEvery { dao.getAllMedicationEntriesOwn() } answers { records.medicationEntries.filter { it.targetUid == null } }
-        coEvery { dao.getAllMedicationEntriesTarget(any()) } answers {
+        coEvery { medications.getAllMedicationEntriesOwn() } answers { records.medicationEntries.filter { it.targetUid == null } }
+        coEvery { medications.getAllMedicationEntriesTarget(any()) } answers {
             records.medicationEntries.filter { it.targetUid == firstArg<String>() }
         }
-        coEvery { dao.getAllMedicationsOnce(any()) } answers {
+        coEvery { medications.getAllMedicationsOnce(any()) } answers {
             records.medicationRecords.filter { it.targetUid == firstArg<String?>() }
         }
-        coEvery { dao.getMedicationTakenLogsInRange(any(), any(), any()) } answers {
+        coEvery { medications.getMedicationTakenLogsInRange(any(), any(), any()) } answers {
             val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
             val entryIds = records.medicationEntries.filter { it.targetUid == uid }.map { it.id }.toSet()
             records.takenLogs.filter { it.date in start..end && it.medicationEntryId in entryIds }
@@ -176,7 +176,7 @@ class AnalysisDataViewModelTest {
     private fun realUseCase() = GetMergedOieDataUseCase(oieRepo, NoForecastRepository, fixedClock)
 
     private fun viewModel(useCase: GetMergedOieDataUseCase = realUseCase()) =
-        analysisDataViewModel(dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = fixedClock, getMergedOieData = useCase)
+        analysisDataViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = fixedClock, getMergedOieData = useCase)
 
     private fun TestScope.loaded(
         useCase: GetMergedOieDataUseCase = realUseCase(),
@@ -378,7 +378,7 @@ class AnalysisDataViewModelTest {
             records = listOf(MedicationRecord(id = 61, name = "Lapseravim", createdAt = 0))
         )
         advanceUntilIdle()
-        clearMocks(dao, diaryEntries, dayMarks, answers = false)
+        clearMocks(medications, diaryEntries, dayMarks, answers = false)
         vm.fetchData()
         advanceUntilIdle()
 
@@ -388,7 +388,7 @@ class AnalysisDataViewModelTest {
         assertEquals(mapOf(D3 to listOf(1L)), state.symptomIdsByDate)
         assertEquals(listOf(AllergenEvent("Lepp", 4)), state.healthEventsByDate.getValue(D3).allergens)
         assertEquals(listOf("Lapseravim"), state.medicationPeriods.map { it.medicationName })
-        confirmVerified(dao, diaryEntries, dayMarks)
+        confirmVerified(medications, diaryEntries, dayMarks)
     }
 
     @Test
@@ -400,7 +400,7 @@ class AnalysisDataViewModelTest {
         vm.setShowOwnData(false)
         vm.setActiveTargetUid(DEP)
         advanceUntilIdle()
-        clearMocks(dao, diaryEntries, dayMarks, answers = false)
+        clearMocks(medications, diaryEntries, dayMarks, answers = false)
         vm.fetchData()
         advanceUntilIdle()
 
@@ -412,9 +412,9 @@ class AnalysisDataViewModelTest {
         coVerify(exactly = 1) { diaryEntries.getEntriesInRange(START, END, DEP) }
         coVerify(exactly = 1) { diaryEntries.getAllergensInRange(START, END, DEP) }
         coVerify(exactly = 1) { diaryEntries.getDiarySymptomsInRange(START, END, DEP) }
-        coVerify(exactly = 1) { dao.getMedicationEntriesInRange(START, END, DEP) }
-        coVerify(exactly = 1) { dao.getAllMedicationsOnce(DEP) }
-        confirmVerified(dao, diaryEntries, dayMarks)
+        coVerify(exactly = 1) { medications.getMedicationEntriesInRange(START, END, DEP) }
+        coVerify(exactly = 1) { medications.getAllMedicationsOnce(DEP) }
+        confirmVerified(medications, diaryEntries, dayMarks)
     }
 
     @Test
@@ -469,7 +469,7 @@ class AnalysisDataViewModelTest {
         advanceUntilIdle()
         assertEquals(localOnly, vm.uiState.value.recordFields())
 
-        clearMocks(dao, diaryEntries, dayMarks, answers = false)
+        clearMocks(medications, diaryEntries, dayMarks, answers = false)
         vm.clearOwnRemoteData()
         advanceUntilIdle()
         coVerify(exactly = 0) { diaryEntries.getEntriesInRange(any(), any(), any()) }
@@ -516,7 +516,7 @@ class AnalysisDataViewModelTest {
         val vm = loaded()
         vm.setOwnRemoteData(listOf(SymptomMark(id = 10, date = D5)), emptyList(), emptyList())
         advanceUntilIdle()
-        clearMocks(dao, diaryEntries, dayMarks, answers = false)
+        clearMocks(medications, diaryEntries, dayMarks, answers = false)
 
         vm.updateMonitoredSymptomIds(setOf(1L))
         advanceUntilIdle()
@@ -762,7 +762,7 @@ class AnalysisDataViewModelTest {
     @Test
     fun `a failing DAO read during export emits a failure event and logs it`() = runTest { recordingAppLog { lines ->
         val vm = loaded()
-        coEvery { dao.getMedicationTakenLogsInRange(any(), any(), any()) } throws IllegalStateException("db closed")
+        coEvery { medications.getMedicationTakenLogsInRange(any(), any(), any()) } throws IllegalStateException("db closed")
 
         val event = exportEvent(vm, setOf("self"), syncViewModel())
 
@@ -787,7 +787,7 @@ class AnalysisDataViewModelTest {
     @Test
     fun `an export nobody collected for longer than the event lifetime is dropped, a newer one still arrives`() = runTest {
         val clock = TestClock("2026-08-14T00:00:00Z")
-        val vm = analysisDataViewModel(dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = clock, getMergedOieData = realUseCase())
+        val vm = analysisDataViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, pendingCleanups = pendingCleanups, profileStore = profileStore, clock = clock, getMergedOieData = realUseCase())
         advanceUntilIdle()
         vm.exportCsv(CsvExportAction.SHARE, AppLanguage.EN, setOf("self"), syncViewModel())
         advanceUntilIdle()

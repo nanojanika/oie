@@ -676,10 +676,10 @@ class StationInvarianceTest {
         val dispatcher = StandardTestDispatcher()
         Dispatchers.setMain(dispatcher)
         try {
-            val dao = mockk<DiaryDao>()
             val diaryEntries = mockk<IDiaryEntryRepository>()
             val symptomCatalog = mockk<ISymptomCatalogRepository>()
             val dayMarks = mockk<IDayMarkRepository>()
+            val medications = mockk<IMedicationRepository>()
             coEvery { symptomCatalog.getAllSymptomsOnce() } returns fixture.evidence.symptomRecords
             coEvery { dayMarks.getMarkedDatesInRange(any(), any(), any()) } answers {
                 val (start, end, uid) = Triple(firstArg<String>(), secondArg<String>(), thirdArg<String?>())
@@ -696,18 +696,18 @@ class StationInvarianceTest {
             }
             coEvery { diaryEntries.getAllergensInRange(any(), any(), any()) } returns fixture.allergens
             coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
-            coEvery { dao.getMedicationEntriesInRange(any(), any(), any()) } returns fixture.evidence.medicationEntries
-            coEvery { dao.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
+            coEvery { medications.getMedicationEntriesInRange(any(), any(), any()) } returns fixture.evidence.medicationEntries
+            coEvery { medications.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
 
             val profileStore = mockk<UserProfileStore>(relaxed = true)
             every { profileStore.getSelectedStation() } returns selected
             every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
 
             val viewModel = analysisDataViewModel(
-                dao = dao,
                 diaryEntries = diaryEntries,
                 symptomCatalog = symptomCatalog,
                 dayMarks = dayMarks,
+                medications = medications,
                 profileStore = profileStore,
                 clock = fixedClock,
                 getMergedOieData = GetMergedOieDataUseCase(

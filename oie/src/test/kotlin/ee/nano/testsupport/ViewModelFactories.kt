@@ -33,7 +33,7 @@ internal fun correlationViewModel(
     diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
-    medications: IMedicationRepository,
+    medications: IMedicationRepository = FakeMedicationRepository(),
     getMergedOieData: GetMergedOieDataUseCase,
 ) = CorrelationViewModel(
     diaryEntries = diaryEntries,
@@ -80,7 +80,7 @@ internal fun oieViewModel(
     diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
-    medications: IMedicationRepository,
+    medications: IMedicationRepository = FakeMedicationRepository(),
     profileStore: IUserProfileRepository,
 ) = OieViewModel(
     repository = repository,
@@ -92,19 +92,19 @@ internal fun oieViewModel(
 )
 
 internal fun analysisDataViewModel(
-    dao: DiaryDao,
     diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
+    medications: IMedicationRepository = FakeMedicationRepository(),
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     profileStore: IUserProfileRepository,
     clock: IClock,
     getMergedOieData: GetMergedOieDataUseCase,
 ) = AnalysisDataViewModel(
-    dao = dao,
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
     dayMarks = dayMarks,
+    medications = medications,
     pendingCleanups = pendingCleanups,
     profileStore = profileStore,
     clock = clock,

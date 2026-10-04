@@ -10,32 +10,36 @@ import kotlinx.coroutines.flow.Flow
 
 class MedicationRepositoryImpl(private val dao: MedicationDao) : IMedicationRepository {
 
-    override suspend fun insertMedication(medication: MedicationRecord): Long {
-        val existing = dao.getMedicationByName(medication.name, medication.targetUid)
-        return existing?.id ?: dao.insertMedicationWithFreshId(medication).id
-    }
+    override suspend fun insertMedication(medication: MedicationRecord): Long = dao.insertMedication(medication)
+    override suspend fun insertMedicationWithFreshId(medication: MedicationRecord): MedicationRecord = dao.insertMedicationWithFreshId(medication)
+    override suspend fun adoptMedicationRecord(record: MedicationRecord, targetUid: String?): Long = dao.adoptMedicationRecord(record, targetUid)
     override suspend fun updateMedication(medication: MedicationRecord) = dao.updateMedication(medication)
     override suspend fun deleteMedication(medication: MedicationRecord) = dao.deleteMedication(medication)
     override fun getAllMedications(targetUid: String?): Flow<List<MedicationRecord>> = dao.getAllMedications(targetUid)
     override suspend fun getAllMedicationsOnce(targetUid: String?): List<MedicationRecord> = dao.getAllMedicationsOnce(targetUid)
     override suspend fun getAllMedicationsUnfilteredOnce(): List<MedicationRecord> = dao.getAllMedicationsUnfilteredOnce()
     override suspend fun getMedicationByName(name: String, targetUid: String?): MedicationRecord? = dao.getMedicationByName(name, targetUid)
+    override suspend fun getMedicationRecord(id: Long): MedicationRecord? = dao.getMedicationRecord(id)
 
-    override suspend fun insertMedicationEntry(entry: MedicationEntry): Long {
-        val existing = dao.getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
-        return existing?.id ?: dao.insertMedicationEntryWithFreshId(entry).id
-    }
+    override suspend fun insertMedicationEntry(entry: MedicationEntry): Long = dao.insertMedicationEntry(entry)
+    override suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry = dao.insertMedicationEntryWithFreshId(entry)
     override suspend fun updateMedicationEntry(entry: MedicationEntry) = dao.updateMedicationEntry(entry)
+    override suspend fun updateMedicationStatus(id: Long, status: MedicationStatus) = dao.updateMedicationStatus(id, status)
+    override suspend fun syncMedicationStatuses(today: String): List<Long> = dao.syncMedicationStatuses(today)
     override suspend fun deleteMedicationEntry(entry: MedicationEntry) = dao.deleteMedicationEntry(entry)
     override suspend fun deleteMedicationEntryById(id: Long) = dao.deleteMedicationEntryById(id)
+    override suspend fun getMedicationEntry(id: Long): MedicationEntry? = dao.getMedicationEntry(id)
+    override suspend fun getMedicationEntryByRemoteId(remoteId: Long): MedicationEntry? = dao.getMedicationEntryByRemoteId(remoteId)
     override suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?): MedicationEntry? = dao.getMedicationEntryByMatch(medicationId, startDate, targetUid)
     override suspend fun getMedicationEntriesInRange(startDate: String, endDate: String, targetUid: String?) = dao.getMedicationEntriesInRange(startDate, endDate, targetUid)
     override suspend fun getMedicationEntriesForDate(date: String, targetUid: String?) = dao.getMedicationEntriesForDate(date, targetUid)
     override suspend fun getActiveMedicationEntries() = dao.getActiveMedicationEntries()
-    override suspend fun getActiveMedicationEntriesOwn() = dao.getAllMedicationEntriesOwn().filter { it.status != MedicationStatus.COMPLETED }
-    override suspend fun getActiveMedicationEntriesTarget(targetUid: String) = dao.getAllMedicationEntriesTarget(targetUid).filter { it.status != MedicationStatus.COMPLETED }
-    override suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String) = dao.getMedicationEntriesInRange(startDate, endDate, null)
-    override suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String) = dao.getMedicationEntriesInRange(startDate, endDate, targetUid)
+    override suspend fun getAllMedicationEntriesOwn() = dao.getAllMedicationEntriesOwn()
+    override suspend fun getAllMedicationEntriesTarget(targetUid: String) = dao.getAllMedicationEntriesTarget(targetUid)
+    override suspend fun getActiveMedicationEntriesOwn() = dao.getActiveMedicationEntriesOwn()
+    override suspend fun getActiveMedicationEntriesTarget(targetUid: String) = dao.getActiveMedicationEntriesTarget(targetUid)
+    override suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String) = dao.getMedicationEntriesForMonthOwn(startDate, endDate)
+    override suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String) = dao.getMedicationEntriesForMonthTarget(startDate, endDate, targetUid)
 
     override suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long = dao.insertMedicationTakenLog(log)
     override suspend fun deleteMedicationTakenLog(log: MedicationTakenLog) = dao.deleteMedicationTakenLog(log)

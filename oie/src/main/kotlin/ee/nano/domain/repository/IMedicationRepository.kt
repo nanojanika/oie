@@ -1,5 +1,6 @@
 package ee.nano.domain.repository
 
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -8,21 +9,37 @@ import kotlinx.coroutines.flow.Flow
 interface IMedicationRepository {
 
     suspend fun insertMedication(medication: MedicationRecord): Long
+
+    suspend fun insertMedicationWithFreshId(medication: MedicationRecord): MedicationRecord
+
+    suspend fun adoptMedicationRecord(record: MedicationRecord, targetUid: String?): Long
     suspend fun updateMedication(medication: MedicationRecord)
     suspend fun deleteMedication(medication: MedicationRecord)
+
     fun getAllMedications(targetUid: String?): Flow<List<MedicationRecord>>
     suspend fun getAllMedicationsOnce(targetUid: String?): List<MedicationRecord>
     suspend fun getAllMedicationsUnfilteredOnce(): List<MedicationRecord>
     suspend fun getMedicationByName(name: String, targetUid: String?): MedicationRecord?
+    suspend fun getMedicationRecord(id: Long): MedicationRecord?
 
     suspend fun insertMedicationEntry(entry: MedicationEntry): Long
+
+    suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry
     suspend fun updateMedicationEntry(entry: MedicationEntry)
+    suspend fun updateMedicationStatus(id: Long, status: MedicationStatus)
+
+    suspend fun syncMedicationStatuses(today: String): List<Long>
     suspend fun deleteMedicationEntry(entry: MedicationEntry)
     suspend fun deleteMedicationEntryById(id: Long)
+    suspend fun getMedicationEntry(id: Long): MedicationEntry?
+
+    suspend fun getMedicationEntryByRemoteId(remoteId: Long): MedicationEntry?
     suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?): MedicationEntry?
     suspend fun getMedicationEntriesInRange(startDate: String, endDate: String, targetUid: String?): List<MedicationEntry>
     suspend fun getMedicationEntriesForDate(date: String, targetUid: String?): List<MedicationEntry>
     suspend fun getActiveMedicationEntries(): List<MedicationEntry>
+    suspend fun getAllMedicationEntriesOwn(): List<MedicationEntry>
+    suspend fun getAllMedicationEntriesTarget(targetUid: String): List<MedicationEntry>
     suspend fun getActiveMedicationEntriesOwn(): List<MedicationEntry>
     suspend fun getActiveMedicationEntriesTarget(targetUid: String): List<MedicationEntry>
     suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String): List<MedicationEntry>
