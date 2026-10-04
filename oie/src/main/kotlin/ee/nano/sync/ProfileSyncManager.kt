@@ -10,6 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -22,30 +23,30 @@ class ProfileSyncManager(
     private val profileStore: UserProfileStore
 ) {
     private val _linkedChildren = MutableStateFlow<List<LinkedChild>>(emptyList())
-    val linkedChildren: StateFlow<List<LinkedChild>> = _linkedChildren
+    val linkedChildren: StateFlow<List<LinkedChild>> = _linkedChildren.asStateFlow()
 
     private val _linkedChildrenLoaded = MutableStateFlow(false)
-    val linkedChildrenLoaded: StateFlow<Boolean> = _linkedChildrenLoaded
+    val linkedChildrenLoaded: StateFlow<Boolean> = _linkedChildrenLoaded.asStateFlow()
 
     private val _linkedParentsList = MutableStateFlow<List<LinkedParent>>(emptyList())
-    val linkedParentsList: StateFlow<List<LinkedParent>> = _linkedParentsList
+    val linkedParentsList: StateFlow<List<LinkedParent>> = _linkedParentsList.asStateFlow()
 
     private val _hasLinkedParents = MutableStateFlow(false)
-    val hasLinkedParents: StateFlow<Boolean> = _hasLinkedParents
+    val hasLinkedParents: StateFlow<Boolean> = _hasLinkedParents.asStateFlow()
 
     private val _linkedParentsLoaded = MutableStateFlow(false)
-    val linkedParentsLoaded: StateFlow<Boolean> = _linkedParentsLoaded
+    val linkedParentsLoaded: StateFlow<Boolean> = _linkedParentsLoaded.asStateFlow()
 
     private val _dependents = MutableStateFlow<List<DependentPerson>>(emptyList())
-    val dependents: StateFlow<List<DependentPerson>> = _dependents
+    val dependents: StateFlow<List<DependentPerson>> = _dependents.asStateFlow()
 
     private val _dependentsLoaded = MutableStateFlow(false)
-    val dependentsLoaded: StateFlow<Boolean> = _dependentsLoaded
+    val dependentsLoaded: StateFlow<Boolean> = _dependentsLoaded.asStateFlow()
 
     private val _linkedParentsSettled = MutableStateFlow(false)
-    val linkedParentsSettled: StateFlow<Boolean> = _linkedParentsSettled
+    val linkedParentsSettled: StateFlow<Boolean> = _linkedParentsSettled.asStateFlow()
     private val _dependentsSettled = MutableStateFlow(false)
-    val dependentsSettled: StateFlow<Boolean> = _dependentsSettled
+    val dependentsSettled: StateFlow<Boolean> = _dependentsSettled.asStateFlow()
 
     fun setLinkedChildren(list: List<LinkedChild>) { _linkedChildren.value = list }
 
@@ -61,7 +62,7 @@ class ProfileSyncManager(
     private val sessionDependentIds = mutableSetOf<String>()
 
     private val _deletingDependentIds = MutableStateFlow<Set<String>>(emptySet())
-    val deletingDependentIds: StateFlow<Set<String>> = _deletingDependentIds
+    val deletingDependentIds: StateFlow<Set<String>> = _deletingDependentIds.asStateFlow()
 
     fun clear() {
         _linkedChildren.value = emptyList()

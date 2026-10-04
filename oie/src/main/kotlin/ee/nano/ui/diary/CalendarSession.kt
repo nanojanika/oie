@@ -2,6 +2,7 @@ package ee.nano.ui.diary
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -14,7 +15,7 @@ internal class CalendarSession(today: () -> String, private val reloadCalendar: 
         private set
 
     private val _activeTargetUidFlow = MutableStateFlow<String?>(null)
-    val activeTargetUidFlow: StateFlow<String?> = _activeTargetUidFlow
+    val activeTargetUidFlow: StateFlow<String?> = _activeTargetUidFlow.asStateFlow()
 
     private var month: YearMonth = YearMonth.from(LocalDate.parse(today()))
 

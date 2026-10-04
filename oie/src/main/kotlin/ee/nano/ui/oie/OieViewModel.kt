@@ -63,13 +63,13 @@ class OieViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<OieUiState>(OieUiState.Loading)
-    val uiState: StateFlow<OieUiState> = _uiState
+    val uiState: StateFlow<OieUiState> = _uiState.asStateFlow()
 
     private val _selectedPreset = MutableStateFlow(DateRangePreset.DAYS_30)
-    val selectedPreset: StateFlow<DateRangePreset> = _selectedPreset
+    val selectedPreset: StateFlow<DateRangePreset> = _selectedPreset.asStateFlow()
 
     private val _activeTab = MutableStateFlow(ActiveTab.CURRENT)
-    val activeTab: StateFlow<ActiveTab> = _activeTab
+    val activeTab: StateFlow<ActiveTab> = _activeTab.asStateFlow()
 
     private val _selectedStation = MutableStateFlow(profileStore.getSelectedStation())
     val selectedStation: StateFlow<OieStation> = _selectedStation.asStateFlow()
@@ -111,13 +111,13 @@ class OieViewModel(
     val showSymptoms: StateFlow<Boolean> = profileStore.showSymptomsFlow
 
     private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
-    val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates
+    val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates.asStateFlow()
 
     private val _symptomsByDate = MutableStateFlow<Map<String, List<String>>>(emptyMap())
-    val symptomsByDate: StateFlow<Map<String, List<String>>> = _symptomsByDate
+    val symptomsByDate: StateFlow<Map<String, List<String>>> = _symptomsByDate.asStateFlow()
 
     private val _showMedications = MutableStateFlow(false)
-    val showMedications: StateFlow<Boolean> = _showMedications
+    val showMedications: StateFlow<Boolean> = _showMedications.asStateFlow()
 
     private val _medicationPeriods = MutableStateFlow<List<MedicationPeriodDisplay>>(emptyList())
     val medicationPeriods: StateFlow<List<MedicationPeriodDisplay>> = _medicationPeriods.asStateFlow()

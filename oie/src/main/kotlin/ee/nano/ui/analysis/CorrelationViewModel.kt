@@ -61,10 +61,10 @@ class CorrelationViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<CorrelationUiState>(CorrelationUiState.Loading)
-    val uiState: StateFlow<CorrelationUiState> = _uiState
+    val uiState: StateFlow<CorrelationUiState> = _uiState.asStateFlow()
 
     private val _selectedPreset = MutableStateFlow(DateRangePreset.DAYS_30)
-    val selectedPreset: StateFlow<DateRangePreset> = _selectedPreset
+    val selectedPreset: StateFlow<DateRangePreset> = _selectedPreset.asStateFlow()
 
     private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
     val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates.asStateFlow()

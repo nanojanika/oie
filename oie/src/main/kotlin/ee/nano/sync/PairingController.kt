@@ -25,7 +25,7 @@ internal class PairingController(
     private var pairingTimeoutJob: Job? = null
 
     private val _pairingCode = MutableStateFlow<String?>(null)
-    val pairingCode: StateFlow<String?> = _pairingCode
+    val pairingCode: StateFlow<String?> = _pairingCode.asStateFlow()
 
     fun generatePairingCode() {
         scope.launch {

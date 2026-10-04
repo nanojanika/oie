@@ -5,6 +5,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -16,13 +17,13 @@ class AuthSyncManager(
     private val scope: CoroutineScope
 ) {
     private val _isAvailable = MutableStateFlow(false)
-    val isAvailable: StateFlow<Boolean> = _isAvailable
+    val isAvailable: StateFlow<Boolean> = _isAvailable.asStateFlow()
 
     private val _currentUid = MutableStateFlow<String?>(null)
-    val currentUid: StateFlow<String?> = _currentUid
+    val currentUid: StateFlow<String?> = _currentUid.asStateFlow()
 
     private val _lastError = MutableStateFlow<String?>(null)
-    val lastError: StateFlow<String?> = _lastError
+    val lastError: StateFlow<String?> = _lastError.asStateFlow()
 
     var auth: FirebaseAuth? = null
         private set

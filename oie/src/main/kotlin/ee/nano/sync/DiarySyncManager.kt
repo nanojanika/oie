@@ -10,6 +10,7 @@ import ee.nano.domain.model.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import ee.nano.util.AppLog
@@ -19,40 +20,40 @@ class DiarySyncManager(
     private val onWriteRejected: () -> Unit = {}
 ) {
     private val _childrenQuickMarks = MutableStateFlow<Map<String, List<QuickMark>>>(emptyMap())
-    val childrenQuickMarks: StateFlow<Map<String, List<QuickMark>>> = _childrenQuickMarks
+    val childrenQuickMarks: StateFlow<Map<String, List<QuickMark>>> = _childrenQuickMarks.asStateFlow()
 
     private val _childrenDiaryEntries = MutableStateFlow<Map<String, List<DiaryEntry>>>(emptyMap())
-    val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = _childrenDiaryEntries
+    val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = _childrenDiaryEntries.asStateFlow()
 
     private val _childrenDiaryDetails = MutableStateFlow<Map<String, List<DiaryEntryWithDetails>>>(emptyMap())
-    val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = _childrenDiaryDetails
+    val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = _childrenDiaryDetails.asStateFlow()
 
     private val _childrenSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
-    val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _childrenSymptomMarks
+    val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _childrenSymptomMarks.asStateFlow()
 
     private val _childrenEvidenceErrors = MutableStateFlow<Map<String, Map<String, String>>>(emptyMap())
-    val childrenEvidenceErrors: StateFlow<Map<String, Map<String, String>>> = _childrenEvidenceErrors
+    val childrenEvidenceErrors: StateFlow<Map<String, Map<String, String>>> = _childrenEvidenceErrors.asStateFlow()
 
     private val _remoteOwnSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
-    val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = _remoteOwnSymptomMarks
+    val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = _remoteOwnSymptomMarks.asStateFlow()
 
     private val _remoteOwnQuickMarks = MutableStateFlow<List<QuickMark>>(emptyList())
-    val remoteOwnQuickMarks: StateFlow<List<QuickMark>> = _remoteOwnQuickMarks
+    val remoteOwnQuickMarks: StateFlow<List<QuickMark>> = _remoteOwnQuickMarks.asStateFlow()
 
     private val _remoteOwnDiaryEntries = MutableStateFlow<List<DiaryEntry>>(emptyList())
-    val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = _remoteOwnDiaryEntries
+    val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = _remoteOwnDiaryEntries.asStateFlow()
 
     private val _remoteOwnDiaryDetails = MutableStateFlow<List<DiaryEntryWithDetails>>(emptyList())
-    val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>> = _remoteOwnDiaryDetails
+    val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>> = _remoteOwnDiaryDetails.asStateFlow()
 
     private val _dependentSymptomMarks = MutableStateFlow<Map<String, List<SymptomMark>>>(emptyMap())
-    val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _dependentSymptomMarks
+    val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = _dependentSymptomMarks.asStateFlow()
 
     private val _dependentQuickMarks = MutableStateFlow<Map<String, List<QuickMark>>>(emptyMap())
-    val dependentQuickMarks: StateFlow<Map<String, List<QuickMark>>> = _dependentQuickMarks
+    val dependentQuickMarks: StateFlow<Map<String, List<QuickMark>>> = _dependentQuickMarks.asStateFlow()
 
     private val _dependentDiaryDetails = MutableStateFlow<Map<String, List<DiaryEntryWithDetails>>>(emptyMap())
-    val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = _dependentDiaryDetails
+    val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = _dependentDiaryDetails.asStateFlow()
 
     fun setChildrenQuickMarks(childUid: String, items: List<QuickMark>) {
         _childrenQuickMarks.value = _childrenQuickMarks.value + (childUid to items)
