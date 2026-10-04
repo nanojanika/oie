@@ -1,13 +1,14 @@
 package ee.nano.sync
 
 import ee.nano.data.local.DiaryDao
-import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.repository.ISelectedContextRepository
-import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_CHILD
-import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_DEPENDENT
+import ee.nano.domain.repository.IPersonCacheRepository
+import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
+import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_DEPENDENT
+import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.util.DateUtils
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -29,7 +30,8 @@ import kotlinx.coroutines.sync.withLock
 import ee.nano.util.AppLog
 
 class SyncViewModel(
-    private val profileStore: UserProfileStore,
+    private val profileStore: IUserProfileRepository,
+    private val personCache:  IPersonCacheRepository,
     private val dao:          DiaryDao,
     private val contextRepo:  ISelectedContextRepository,
     val syncService:          SyncService
@@ -44,7 +46,7 @@ class SyncViewModel(
     suspend fun getLocalMedicationEntryByRemoteId(remoteId: Long): MedicationEntry? = dao.getMedicationEntryByRemoteId(remoteId)
     suspend fun getLocalMedicationRecord(id: Long): MedicationRecord? = dao.getMedicationRecord(id)
 
-    fun getPersonName(uid: String?): String? = profileStore.getPersonName(uid)
+    fun getPersonName(uid: String?): String? = personCache.getPersonName(uid)
 
     val isFirebaseAvailable:  StateFlow<Boolean>                        = syncService.isAvailable
     val currentUid:           StateFlow<String?>                        = syncService.currentUid
@@ -643,7 +645,7 @@ class SyncViewModel(
             return
         }
 
-        val cachedType = profileStore.getPersonType(uid)
+        val cachedType = personCache.getPersonType(uid)
         if (cachedType == TYPE_CHILD) {
             setActivePerson(PersonTarget.LinkedChild(uid))
             return
@@ -1045,7 +1047,7 @@ class SyncViewModel(
         val child = linkedChildren.value.find { it.uid == targetUid }
         val blocked = when {
             child != null -> child.isInactive
-            profileStore.getPersonType(targetUid) != TYPE_CHILD -> false
+            personCache.getPersonType(targetUid) != TYPE_CHILD -> false
             else -> true
         }
         if (blocked) syncService.reportWriteRejected()
@@ -1151,9 +1153,9 @@ class SyncViewModel(
         viewModelScope.launch {
             linkedChildren.collect { children ->
                 children.forEach { 
-                    profileStore.savePersonName(it.uid, it.nickname)
-                    profileStore.savePersonType(it.uid, TYPE_CHILD)
-                    profileStore.savePersonInactive(it.uid, it.isInactive)
+                    personCache.savePersonName(it.uid, it.nickname)
+                    personCache.savePersonType(it.uid, TYPE_CHILD)
+                    personCache.savePersonInactive(it.uid, it.isInactive)
                 }
             }
         }
@@ -1167,8 +1169,8 @@ class SyncViewModel(
         viewModelScope.launch {
             dependents.collect { deps ->
                 deps.forEach { 
-                    profileStore.savePersonName(it.id, it.nickname)
-                    profileStore.savePersonType(it.id, TYPE_DEPENDENT)
+                    personCache.savePersonName(it.id, it.nickname)
+                    personCache.savePersonType(it.id, TYPE_DEPENDENT)
                 }
             }
         }

@@ -9,6 +9,8 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.SyncService
 import ee.nano.testsupport.FakeFirestore
+import ee.nano.testsupport.startReceiverKoin
+import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.util.DateUtils
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -42,12 +44,14 @@ class MedicationReminderTakenGateTest {
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Tallinn"))
         DiaryDatabase.resetInstanceForTests()
         app = ApplicationProvider.getApplicationContext()
+        startReceiverKoin(app)
         every { syncService.currentUid } returns MutableStateFlow(PARENT)
         coEvery { syncService.awaitCurrentUid(any()) } returns PARENT
     }
 
     @After
     fun tearDown() {
+        stopReceiverKoin()
         DiaryDatabase.resetInstanceForTests()
         TimeZone.setDefault(originalZone)
     }

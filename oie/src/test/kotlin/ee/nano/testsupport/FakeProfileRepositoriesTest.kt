@@ -1,0 +1,57 @@
+package ee.nano.testsupport
+
+import ee.nano.domain.model.UserProfile
+import ee.nano.domain.repository.IPersonCacheRepository
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FakeProfileRepositoriesTest {
+
+    @Test
+    fun `every write that changes get is published on profileFlow afterwards`() {
+        val profile = FakeUserProfileRepository()
+
+        profile.save(UserProfile(nickname = "Mari"))
+        assertEquals(profile.get(), profile.profileFlow.value)
+        profile.setFirebaseUid("uid-1")
+        assertEquals("uid-1", profile.profileFlow.value.firebaseUid)
+        profile.setDefaultTab("diary")
+        assertEquals("diary", profile.profileFlow.value.defaultTab)
+        profile.setShowSymptoms(false)
+        assertFalse(profile.profileFlow.value.showSymptoms)
+        assertFalse(profile.showSymptomsFlow.value)
+
+        assertEquals(profile.get(), profile.profileFlow.value)
+        assertEquals("Mari", profile.get().nickname)
+    }
+
+    @Test
+    fun `monitored ids round-trip and start empty`() {
+        val profile = FakeUserProfileRepository()
+        assertEquals(emptySet<Long>(), profile.getMonitoredSymptomIds())
+
+        profile.setMonitoredSymptomIds(setOf(3L, 5L))
+
+        assertEquals(setOf(3L, 5L), profile.getMonitoredSymptomIds())
+    }
+
+    @Test
+    fun `the person cache round-trips and a null uid names the owner`() {
+        val profile = FakeUserProfileRepository().apply { save(UserProfile(nickname = "Mari")) }
+        val cache = FakePersonCacheRepository(profile)
+
+        cache.savePersonName("kid", "Kai")
+        cache.savePersonType("kid", IPersonCacheRepository.TYPE_CHILD)
+        cache.savePersonInactive("kid", true)
+
+        assertEquals("Kai", cache.getPersonName("kid"))
+        assertEquals("Mari", cache.getPersonName(null))
+        assertEquals(IPersonCacheRepository.TYPE_CHILD, cache.getPersonType("kid"))
+        assertTrue(cache.isPersonInactive("kid"))
+        assertNull(cache.getPersonType("gone"))
+        assertFalse(cache.isPersonInactive("gone"))
+    }
+}

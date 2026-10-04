@@ -1,12 +1,12 @@
 package ee.nano.notification
 
-import ee.nano.data.local.UserProfileStore
 import ee.nano.app.OieApp
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.medicationTakenFactId
+import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.sync.SyncService
@@ -103,7 +103,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             dao.getMedicationTakenLogForDate(it.id, today, payload.targetUid) != null
         } ?: false
         val personRemoved = localEntry == null && payload.targetUid != null &&
-            UserProfileStore(context).getPersonType(payload.targetUid) == null
+            ReminderProfiles.personCache.getPersonType(payload.targetUid) == null
         if (personRemoved) ReminderValidation.PersonRemoved else ReminderValidation.Available(localEntry, taken)
     } catch (e: Exception) {
         AppLog.w(TAG, "Local validation unavailable; delivering the payload", e) { "entry ${payload.entryId}" }
@@ -112,7 +112,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
     @androidx.annotation.VisibleForTesting(otherwise = androidx.annotation.VisibleForTesting.PRIVATE)
     internal fun showNotification(context: Context, payload: ReminderPayload) {
-        val lang = reminderLanguage(context)
+        val lang = reminderLanguage()
         val medName = payload.medicationName.ifBlank { AppStrings.get("notif.med_default_name", lang) }
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         NotificationChannels.ensureMedication(context, lang, renameExisting = false)
@@ -294,7 +294,7 @@ internal suspend fun completeTakenAction(
     }
 }
 
-internal fun reminderLanguage(context: Context): AppLanguage = UserProfileStore(context).getLanguage()
+internal fun reminderLanguage(): AppLanguage = ReminderProfiles.profile.getLanguage()
 
 internal suspend fun recordReminderTaken(
     context: Context,
@@ -303,8 +303,8 @@ internal suspend fun recordReminderTaken(
     remoteId: Long?,
     syncService: SyncService?
 ) {
-    val profileStore = UserProfileStore(context)
-    if (profileStore.get().isInactive || (targetUid != null && isClosedChild(targetUid, syncService, profileStore))) {
+    val profileStore = ReminderProfiles.profile
+    if (profileStore.get().isInactive || (targetUid != null && isClosedChild(targetUid, syncService, ReminderProfiles.personCache))) {
         AppLog.w(REMINDER_TAKEN_TAG, "Taken action skipped: the account is closed")
         syncService?.reportWriteRejected()
         return
@@ -363,8 +363,8 @@ internal suspend fun recordReminderTaken(
 
 private const val REMINDER_TAKEN_TAG = "MedReminderReceiver"
 
-private suspend fun isClosedChild(targetUid: String, syncService: SyncService?, profileStore: UserProfileStore): Boolean =
-    syncService?.isInactiveLinkedChild(targetUid) ?: profileStore.isPersonInactive(targetUid)
+private suspend fun isClosedChild(targetUid: String, syncService: SyncService?, personCache: IPersonCacheRepository): Boolean =
+    syncService?.isInactiveLinkedChild(targetUid) ?: personCache.isPersonInactive(targetUid)
 
 private fun sameTarget(first: String?, second: String?): Boolean =
     first.orEmpty() == second.orEmpty()

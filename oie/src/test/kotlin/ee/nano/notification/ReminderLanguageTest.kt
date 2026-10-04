@@ -5,9 +5,14 @@ import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.data.local.UserProfileStore
+import ee.nano.data.local.DiaryDatabase
 import ee.nano.domain.enum.ReminderType
+import ee.nano.testsupport.startReceiverKoin
+import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.util.AppLanguage
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,6 +24,18 @@ import org.robolectric.annotation.Config
 class ReminderLanguageTest {
 
     private val app: Application = ApplicationProvider.getApplicationContext()
+
+    @Before
+    fun setUp() {
+        DiaryDatabase.resetInstanceForTests()
+        startReceiverKoin(app)
+    }
+
+    @After
+    fun tearDown() {
+        stopReceiverKoin()
+        DiaryDatabase.resetInstanceForTests()
+    }
 
     private fun payload(name: String = "", isCustom: Boolean = false) = ReminderPayload(
         entryId = 7L, medicationId = 1L, medicationName = name, notes = "", triggerMillis = 0L,
@@ -55,7 +72,7 @@ class ReminderLanguageTest {
     @Config(qualifiers = "et")
     fun `english app language on an estonian device gives an english reminder and channel`() {
         UserProfileStore(app).setLanguage(AppLanguage.EN)
-        assertEquals(AppLanguage.EN, reminderLanguage(app))
+        assertEquals(AppLanguage.EN, reminderLanguage())
 
         MedicationReminderReceiver().showNotification(app, payload())
 
@@ -70,7 +87,7 @@ class ReminderLanguageTest {
     @Config(qualifiers = "en")
     fun `estonian app language on an english device gives an estonian reminder and channel`() {
         UserProfileStore(app).setLanguage(AppLanguage.ET)
-        assertEquals(AppLanguage.ET, reminderLanguage(app))
+        assertEquals(AppLanguage.ET, reminderLanguage())
 
         MedicationReminderReceiver().showNotification(app, payload())
 

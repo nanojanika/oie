@@ -4,7 +4,6 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.data.local.DiaryDao
-import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
@@ -40,6 +39,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.analysis.AnalysisOrchestrator
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
 import ee.nano.util.IClock
 import kotlinx.coroutines.channels.Channel
@@ -102,7 +102,7 @@ sealed interface CsvExportEvent {
 class AnalysisDataViewModel(
     private val dao:          DiaryDao,
     private val repo:         OieRepository,
-    private val profileStore: UserProfileStore,
+    private val profileStore: IUserProfileRepository,
     private val clock:        IClock,
     private val getMergedOieData: GetMergedOieDataUseCase
 ) : ViewModel() {

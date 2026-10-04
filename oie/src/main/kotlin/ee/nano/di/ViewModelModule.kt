@@ -18,7 +18,7 @@ val viewModelModule = module {
     
     viewModel { OieForecastViewModel(get(), get()) }
     
-    viewModel { CalendarViewModel(get(), get(), androidApplication()) }
+    viewModel { CalendarViewModel(get(), get(), androidApplication(), profileStore = get()) }
     
     viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get()) }
     
@@ -28,7 +28,7 @@ val viewModelModule = module {
 
     single { GetMergedOieDataUseCase(get(), get(), get()) }
     
-    viewModel { SyncViewModel(get(), get(), get(), get()) }
+    viewModel { SyncViewModel(get(), get(), get(), get(), get()) }
     
     viewModel { EffectivenessTimelineViewModel(get(), get()) }
 }

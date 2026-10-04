@@ -11,6 +11,8 @@ import androidx.test.core.app.ApplicationProvider
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.enum.ReminderType
+import ee.nano.testsupport.startReceiverKoin
+import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.util.AppLanguage
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -35,11 +37,13 @@ class DatabaseUpdateNoticeTest {
     @Before
     fun setUp() {
         DiaryDatabase.resetInstanceForTests()
+        startReceiverKoin(app)
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     @After
     fun tearDown() {
+        stopReceiverKoin()
         DiaryDatabase.resetInstanceForTests()
     }
 

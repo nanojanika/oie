@@ -4,13 +4,14 @@ import android.content.Context
 import android.content.SharedPreferences
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.UserProfile
+import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.util.AppLanguage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-class UserProfileStore(context: Context) : IUserProfileRepository {
+class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheRepository {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -21,7 +22,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
     private val lock = Any()
 
     private val _profileFlow = MutableStateFlow(get())
-    val profileFlow: StateFlow<UserProfile> = _profileFlow.asStateFlow()
+    override val profileFlow: StateFlow<UserProfile> = _profileFlow.asStateFlow()
 
     override fun get(): UserProfile = UserProfile(
         nickname         = prefs.getString(KEY_NICKNAME, "") ?: "",
@@ -86,21 +87,21 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         else              prefs.edit().remove(KEY_PAIRING_CODE).apply()
     }
 
-    fun setDefaultTab(tab: String) = write {
+    override fun setDefaultTab(tab: String) = write {
         prefs.edit().putString(KEY_DEFAULT_TAB, tab).apply()
     }
 
-    fun savePersonName(uid: String, name: String) {
+    override fun savePersonName(uid: String, name: String) {
         prefs.edit().putString("person_name_$uid", name).apply()
     }
 
-    fun savePersonInactive(uid: String, inactive: Boolean) {
+    override fun savePersonInactive(uid: String, inactive: Boolean) {
         prefs.edit().putBoolean("person_inactive_$uid", inactive).apply()
     }
 
-    fun isPersonInactive(uid: String): Boolean = prefs.getBoolean("person_inactive_$uid", false)
+    override fun isPersonInactive(uid: String): Boolean = prefs.getBoolean("person_inactive_$uid", false)
 
-    fun getPersonName(uid: String?): String? {
+    override fun getPersonName(uid: String?): String? {
         if (uid == null) return get().nickname
         return prefs.getString("person_name_$uid", null)
     }
@@ -141,12 +142,12 @@ class UserProfileStore(context: Context) : IUserProfileRepository {
         _showSymptomsFlow.value = true
     }
 
-    fun getMonitoredSymptomIds(): Set<Long> {
+    override fun getMonitoredSymptomIds(): Set<Long> {
         val s = prefs.getString(KEY_MONITORED_SYMPTOM_IDS, null) ?: return emptySet()
         return s.split(",").mapNotNull { it.toLongOrNull() }.toSet()
     }
 
-    fun setMonitoredSymptomIds(ids: Set<Long>) {
+    override fun setMonitoredSymptomIds(ids: Set<Long>) {
         if (ids.isEmpty()) {
             prefs.edit().remove(KEY_MONITORED_SYMPTOM_IDS).apply()
         } else {

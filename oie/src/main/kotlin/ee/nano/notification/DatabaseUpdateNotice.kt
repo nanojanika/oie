@@ -46,7 +46,7 @@ object DatabaseUpdateNotice {
             AppLog.w(TAG, "Database update notice not shown: notifications are turned off")
             return
         }
-        val lang = reminderLanguage(context)
+        val lang = reminderLanguage()
         NotificationChannels.ensureMedication(context, lang, renameExisting = false)
         val body = AppStrings.get("notif.db_update_body", lang)
         val notification = NotificationCompat.Builder(context, MedicationReminderReceiver.CHANNEL_ID)

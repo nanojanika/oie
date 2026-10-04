@@ -2,7 +2,10 @@ package ee.nano.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.UserProfile
+import ee.nano.domain.repository.IPersonCacheRepository
+import ee.nano.util.AppLanguage
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
@@ -183,6 +186,40 @@ class UserProfileStoreTest {
         threads.forEach { it.join() }
 
         assertEquals(store.get(), store.profileFlow.value)
+    }
+
+    @Test
+    fun `the singleton and a second store over the same prefs read the same values`() {
+        val singleton = store
+        val second = UserProfileStore(contextFor(prefs))
+
+        singleton.save(UserProfile(nickname = "Mari", firebaseUid = "own", isInactive = true))
+        singleton.setLanguage(AppLanguage.EN)
+        singleton.setSelectedStation(OieStation.TARTU.id)
+        singleton.savePersonName("kid", "Kai")
+        singleton.savePersonType("kid", IPersonCacheRepository.TYPE_CHILD)
+        singleton.savePersonInactive("kid", true)
+        assertSameReads(singleton, second)
+
+        second.save(UserProfile(nickname = "Jaan", role = UserProfile.ROLE_PARENT))
+        second.setLanguage(AppLanguage.ET)
+        second.setSelectedStation(OieStation.JOHVI.id)
+        second.savePersonName("dep", "Ann")
+        second.savePersonType("dep", IPersonCacheRepository.TYPE_DEPENDENT)
+        second.savePersonInactive("kid", false)
+        assertSameReads(singleton, second)
+    }
+
+    private fun assertSameReads(first: UserProfileStore, second: UserProfileStore) {
+        assertEquals(first.get(), second.get())
+        assertEquals(first.getLanguage(), second.getLanguage())
+        assertEquals(first.getSelectedStation(), second.getSelectedStation())
+        for (uid in listOf("kid", "dep", "unknown")) {
+            assertEquals(first.getPersonType(uid), second.getPersonType(uid))
+            assertEquals(first.isPersonInactive(uid), second.isPersonInactive(uid))
+            assertEquals(first.getPersonName(uid), second.getPersonName(uid))
+        }
+        assertEquals(first.getPersonName(null), second.getPersonName(null))
     }
 
     private fun contextFor(prefs: SharedPreferences): Context =

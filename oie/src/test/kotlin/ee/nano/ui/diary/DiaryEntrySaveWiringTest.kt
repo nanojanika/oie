@@ -2,6 +2,7 @@ package ee.nano.ui.diary
 
 import android.app.Application
 import ee.nano.data.local.DiaryDao
+import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
@@ -142,7 +143,7 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `saving a new entry inserts it and links symptoms to the room assigned id`() {
-        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application).apply {
+        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application, profileStore = UserProfileStore(application)).apply {
             setActiveTargetUid("child-1")
         }
         testDispatcher.scheduler.runCurrent()
@@ -181,7 +182,7 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `an unrated symptom is saved as not rated`() {
-        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application)
+        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application, profileStore = UserProfileStore(application))
         testDispatcher.scheduler.runCurrent()
         val insertedEntry = slot<DiaryEntry>()
         val insertedSymptoms = mutableListOf<DiarySymptom>()
@@ -208,7 +209,7 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `entry known only remotely is inserted rather than updated`() {
-        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application).apply {
+        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application, profileStore = UserProfileStore(application)).apply {
             setActiveTargetUid("child-1")
         }
         testDispatcher.scheduler.runCurrent()
@@ -242,7 +243,7 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `entry present locally is updated in place`() {
-        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application).apply {
+        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application, profileStore = UserProfileStore(application)).apply {
             setActiveTargetUid("child-1")
         }
         testDispatcher.scheduler.runCurrent()

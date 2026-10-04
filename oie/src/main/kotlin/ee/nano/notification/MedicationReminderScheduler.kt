@@ -364,7 +364,7 @@ object MedicationReminderScheduler {
     suspend fun rescheduleAllRemindersAndAwait(context: Context) {
         val appContext = context.applicationContext
         val dao = DiaryDatabase.getInstance(appContext).diaryDao()
-        val profileStore = ee.nano.data.local.UserProfileStore(appContext)
+        val personCache = ReminderProfiles.personCache
         val entries = dao.getActiveMedicationEntries()
         val records = dao.getAllMedicationsUnfilteredOnce().associateBy { it.id }
         val enabledEntries = entries.filter { it.reminderEnabled }
@@ -373,7 +373,7 @@ object MedicationReminderScheduler {
 
         enabledEntries.forEach { entry ->
             val record = records[entry.medicationId]
-            val personName = profileStore.getPersonName(entry.targetUid)
+            val personName = personCache.getPersonName(entry.targetUid)
             scheduleReminder(appContext, entry, record?.name ?: "", personName, isCustom = record?.isCustom == true)
         }
         AppLog.i(TAG) { "Re-scheduled ${enabledEntries.size} reminders after Room lookup" }
