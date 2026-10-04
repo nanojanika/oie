@@ -3,11 +3,12 @@ package ee.nano.ui.oie
 import ee.nano.testsupport.FakeOieRepository
 import ee.nano.testsupport.recordingAppLog
 import ee.nano.testsupport.FakeUserProfileRepository
-import ee.nano.testsupport.FakeDiaryDao
 import android.util.Log
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieRepository
+import io.mockk.mockk
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,6 +26,8 @@ import ee.nano.testsupport.oieViewModel
 class OieViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
+
+    private val medications = mockk<IMedicationRepository>(relaxed = true)
 
     @Before
     fun setup() {
@@ -44,7 +47,7 @@ class OieViewModelTest {
         )
 
         val repository = FakeOieRepository(rawData)
-        val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = FakeUserProfileRepository())
+        val viewModel = oieViewModel(repository = repository, medications = medications, profileStore = FakeUserProfileRepository())
 
         viewModel.fetchOieData()
         advanceUntilIdle()
@@ -67,7 +70,7 @@ class OieViewModelTest {
         )
         
         val repository = FakeOieRepository(rawData)
-        val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = FakeUserProfileRepository())
+        val viewModel = oieViewModel(repository = repository, medications = medications, profileStore = FakeUserProfileRepository())
         
         viewModel.fetchOieData()
         advanceUntilIdle()
@@ -86,7 +89,7 @@ class OieViewModelTest {
             override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation): List<OieMeasurement> = throw failure
         }
         recordingAppLog { lines ->
-            val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = FakeUserProfileRepository())
+            val viewModel = oieViewModel(repository = repository, medications = medications, profileStore = FakeUserProfileRepository())
 
             viewModel.fetchOieData()
             advanceUntilIdle()
@@ -107,7 +110,7 @@ class OieViewModelTest {
         )
         
         val repository = FakeOieRepository(rawData)
-        val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = FakeUserProfileRepository())
+        val viewModel = oieViewModel(repository = repository, medications = medications, profileStore = FakeUserProfileRepository())
         
         viewModel.fetchOieData()
         advanceUntilIdle()
@@ -130,7 +133,7 @@ class OieViewModelTest {
         )
 
         val repository = FakeOieRepository(rawData)
-        val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = FakeUserProfileRepository())
+        val viewModel = oieViewModel(repository = repository, medications = medications, profileStore = FakeUserProfileRepository())
 
         viewModel.fetchOieData()
         advanceUntilIdle()
@@ -153,7 +156,7 @@ class OieViewModelTest {
         }
         
         val repository = FakeOieRepository(rawData)
-        val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = FakeUserProfileRepository())
+        val viewModel = oieViewModel(repository = repository, medications = medications, profileStore = FakeUserProfileRepository())
         
         viewModel.selectPreset(ee.nano.domain.enum.DateRangePreset.DAYS_7)
         advanceUntilIdle()
@@ -172,7 +175,7 @@ class OieViewModelTest {
     fun `toggleShowSymptoms to false clears symptomsByDate`() = runTest {
         val repository = FakeOieRepository(emptyList())
         val userProfileRepository = FakeUserProfileRepository()
-        val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = userProfileRepository)
+        val viewModel = oieViewModel(repository = repository, medications = medications, profileStore = userProfileRepository)
 
         assertTrue(viewModel.showSymptoms.value)
 
@@ -188,7 +191,7 @@ class OieViewModelTest {
     fun `setStation updates selectedStation flow and triggers data fetch with correct station`() = runTest {
         val repository = FakeOieRepository(emptyList())
         val userProfileRepository = FakeUserProfileRepository()
-        val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = userProfileRepository)
+        val viewModel = oieViewModel(repository = repository, medications = medications, profileStore = userProfileRepository)
 
         assertEquals(OieStation.TALLINN, viewModel.selectedStation.value)
 
@@ -211,7 +214,7 @@ class OieViewModelTest {
             OieMeasurement(measured = "$yesterday 02:00:00", value = "99", station = 23, indicator = 45, isForecast = true)
         )
 
-        val viewModel = oieViewModel(repository = FakeOieRepository(blended), dao = FakeDiaryDao(), profileStore = FakeUserProfileRepository())
+        val viewModel = oieViewModel(repository = FakeOieRepository(blended), medications = medications, profileStore = FakeUserProfileRepository())
         viewModel.fetchOieData()
         advanceUntilIdle()
 
@@ -245,7 +248,7 @@ class OieViewModelTest {
                     OieMeasurement(measured = "$yesterday 02:00:00", value = "500", station = 23, indicator = 44, isForecast = true)
                 )
             ),
-            dao = FakeDiaryDao(),
+            medications = medications,
             profileStore = FakeUserProfileRepository()
         )
         viewModel.fetchOieData()

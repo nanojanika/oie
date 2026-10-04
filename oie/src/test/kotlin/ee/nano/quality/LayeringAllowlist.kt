@@ -8,8 +8,6 @@ private fun allowed(file: String, ref: String, rules: String, removedBy: String)
     Allowed("$MAIN/$file", ref, rules.split(' ').toSet(), removedBy)
 
 internal val layeringAllowlist: List<Allowed> = listOf(
-    allowed("ui/pollen/OieViewModel.kt", "ee.nano.data.local.DiaryDao", "L1 L2 L4", "11.14"),
-    allowed("ui/analysis/CorrelationViewModel.kt", "ee.nano.data.local.DiaryDao", "L1 L2 L4", "11.14"),
     allowed("ui/analysis/AnalysisDataViewModel.kt", "ee.nano.data.local.DiaryDao", "L1 L2 L4", "11.16"),
     allowed("ui/diary/CalendarViewModel.kt", "ee.nano.data.local.DiaryDao", "L1 L2 L4", "11.17"),
     allowed("sync/SyncViewModel.kt", "ee.nano.data.local.DiaryDao", "L1 L2 L4", "11.17"),

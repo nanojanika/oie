@@ -13,7 +13,7 @@ import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 
 val viewModelModule = module {
-    viewModel { OieViewModel(get(), get(), get(), get(), get()) }
+    viewModel { OieViewModel(get(), get(), get(), get(), get(), get()) }
     
     viewModel { OieForecastViewModel(get(), get()) }
     
@@ -21,7 +21,7 @@ val viewModelModule = module {
     
     viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get(), get(), get()) }
     
-    viewModel { CorrelationViewModel(get(), get(), get(), get()) }
+    viewModel { CorrelationViewModel(get(), get(), get(), get(), get()) }
 
     single { GetEffectivenessTimelineUseCase(get(), get()) }
 

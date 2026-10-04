@@ -1,7 +1,6 @@
 package ee.nano.ui.analysis
 
 import ee.nano.util.DateUtils
-import ee.nano.data.local.DiaryDao
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.analysis.CorrelationAnalyzer
 import ee.nano.domain.analysis.DatedStation
@@ -20,6 +19,8 @@ import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IDiaryEntryRepository
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 
 import androidx.lifecycle.ViewModel
@@ -51,9 +52,10 @@ sealed class CorrelationUiState {
 }
 
 class CorrelationViewModel(
-    private val dao:          DiaryDao,
+    private val diaryEntries: IDiaryEntryRepository,
     private val symptomCatalog: ISymptomCatalogRepository,
     private val dayMarks: IDayMarkRepository,
+    private val medications: IMedicationRepository,
     private val getMergedOieData: GetMergedOieDataUseCase
 ) : ViewModel() {
 
@@ -164,12 +166,12 @@ class CorrelationViewModel(
                 val loadLocal = showOwnData || targetUid != null
                 val includeOwnRemote = showOwnData && targetUid == null
 
-                val localEntries = if (loadLocal) dao.getEntriesInRange(startIso, endIso, targetUid) else emptyList()
+                val localEntries = if (loadLocal) diaryEntries.getEntriesInRange(startIso, endIso, targetUid) else emptyList()
                 val localDiarySymptoms = if (loadLocal) {
-                    dao.getDiarySymptomsInRange(startIso, endIso, targetUid)
+                    diaryEntries.getDiarySymptomsInRange(startIso, endIso, targetUid)
                 } else emptyList()
                 val localAllergens = if (loadLocal) {
-                    dao.getAllergensInRange(startIso, endIso, targetUid)
+                    diaryEntries.getAllergensInRange(startIso, endIso, targetUid)
                 } else emptyList()
 
                 val syncedGroups = buildList {
@@ -195,7 +197,7 @@ class CorrelationViewModel(
                 _symptomMarkedDates.value = allSymptomMarks.map { it.date }.toSet()
 
                 if (entries.isEmpty() && allSymptomMarks.isEmpty()) {
-                    val hasAny = dao.hasAnyDiaryData(targetUid)
+                    val hasAny = diaryEntries.hasAnyDiaryData(targetUid)
                     ensureActive()
                     _uiState.value = CorrelationUiState.Empty(hasAny)
                     return@launch
@@ -238,10 +240,10 @@ class CorrelationViewModel(
                 val oieByStation = multiStationOie.perStation
 
                 val localMedicationEntries = if (loadLocal) try {
-                    dao.getMedicationEntriesInRange(startIso, endIso, targetUid)
+                    medications.getMedicationEntriesInRange(startIso, endIso, targetUid)
                 } catch (_: Exception) { emptyList() } else emptyList()
                 val localMedicationRecords = if (loadLocal) try {
-                    dao.getAllMedicationsOnce(targetUid).associateBy { it.id }
+                    medications.getAllMedicationsOnce(targetUid).associateBy { it.id }
                 } catch (_: Exception) { emptyMap() } else emptyMap()
                 fun inRange(entries: List<MedicationEntry>) = entries.filter {
                     it.startDate <= endIso && (it.endDate == null || it.endDate >= startIso)

@@ -17,6 +17,8 @@ import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IDiaryEntryRepository
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.SymptomMark
@@ -437,22 +439,23 @@ class StationInvarianceTest {
         val dispatcher = StandardTestDispatcher()
         Dispatchers.setMain(dispatcher)
         try {
-        val dao = mockk<DiaryDao>()
+        val diaryEntries = mockk<IDiaryEntryRepository>()
+        val medications = mockk<IMedicationRepository>()
         val symptomCatalog = mockk<ISymptomCatalogRepository>()
         val dayMarks = mockk<IDayMarkRepository>()
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns fixture.evidence.symptomRecords
-        coEvery { dao.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
+        coEvery { medications.getAllMedicationsOnce(any()) } returns fixture.evidence.medicationRecords
         coEvery { dayMarks.getMarkedDatesInRange(any(), any(), any()) } returns
             fixture.evidence.symptomMarks.filter { it.targetUid == null }.map { it.date }
-        coEvery { dao.getDiarySymptomsInRange(any(), any(), any()) } returns fixture.evidence.diarySymptoms
-        coEvery { dao.getEntriesInRange(any(), any(), any()) } returns fixture.evidence.diaryEntries
-        coEvery { dao.getMedicationEntriesInRange(any(), any(), any()) } returns fixture.evidence.medicationEntries
+        coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), any()) } returns fixture.evidence.diarySymptoms
+        coEvery { diaryEntries.getEntriesInRange(any(), any(), any()) } returns fixture.evidence.diaryEntries
+        coEvery { medications.getMedicationEntriesInRange(any(), any(), any()) } returns fixture.evidence.medicationEntries
 
         val profileStore = mockk<IUserProfileRepository>(relaxed = true)
         every { profileStore.getSelectedStation() } returns selected
         every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
 
-        val viewModel = oieViewModel(repository = FixedOieRepository(fixture), dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, profileStore = profileStore)
+        val viewModel = oieViewModel(repository = FixedOieRepository(fixture), diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, profileStore = profileStore)
         if (wholeSeason) viewModel.setCustomDateRange(SEASON_START_DATE, SEASON_END_DATE)
         viewModel.setExternalSymptomData(externalMarks)
         viewModel.fetchOieData()

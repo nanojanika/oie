@@ -4,7 +4,9 @@ import android.content.Context
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.ILocalDataWipe
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.IPersonCacheRepository
@@ -28,11 +30,18 @@ import ee.nano.util.IClock
 import kotlinx.coroutines.CoroutineScope
 
 internal fun correlationViewModel(
-    dao: DiaryDao,
+    diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
+    medications: IMedicationRepository,
     getMergedOieData: GetMergedOieDataUseCase,
-) = CorrelationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
+) = CorrelationViewModel(
+    diaryEntries = diaryEntries,
+    symptomCatalog = symptomCatalog,
+    dayMarks = dayMarks,
+    medications = medications,
+    getMergedOieData = getMergedOieData,
+)
 
 internal fun oieForecastViewModel(repository: IOieForecastRepository, profileRepository: IUserProfileRepository) =
     OieForecastViewModel(repository = repository, profileRepository = profileRepository)
@@ -66,15 +75,17 @@ internal fun calendarViewModel(
 
 internal fun oieViewModel(
     repository: IOieRepository,
-    dao: DiaryDao,
+    diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
+    medications: IMedicationRepository,
     profileStore: IUserProfileRepository,
 ) = OieViewModel(
     repository = repository,
-    dao = dao,
+    diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
     dayMarks = dayMarks,
+    medications = medications,
     profileStore = profileStore,
 )
 

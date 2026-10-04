@@ -1,9 +1,11 @@
 package ee.nano.data.repository
 
 import ee.nano.domain.model.*
-import ee.nano.domain.repository.IDiaryRepository
+import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IEffectivenessEvidenceRepository
 import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.sync.SyncService
 import ee.nano.domain.model.Result
 import kotlinx.coroutines.CancellationException
@@ -16,7 +18,9 @@ import kotlinx.coroutines.flow.merge
 import ee.nano.util.AppLog
 
 class EffectivenessEvidenceRepositoryImpl(
-    private val diaryRepository:      IDiaryRepository,
+    private val diaryEntries:         IDiaryEntryRepository,
+    private val dayMarks:             IDayMarkRepository,
+    private val symptomCatalog:       ISymptomCatalogRepository,
     private val medicationRepository: IMedicationRepository,
     private val syncService:          SyncService
 ) : IEffectivenessEvidenceRepository {
@@ -64,14 +68,14 @@ class EffectivenessEvidenceRepositoryImpl(
         end:   String,
         uid:   String?
     ): Result<EffectivenessEvidence> {
-        val entries = diaryRepository.getEntriesInRange(start, end, uid)
-        val marks = diaryRepository.getSymptomMarksInRange(start, end, uid)
+        val entries = diaryEntries.getEntriesInRange(start, end, uid)
+        val marks = dayMarks.getSymptomMarksInRange(start, end, uid)
         val logs = medicationRepository.getMedicationTakenLogsInRange(start, end, uid)
         
-        val diarySymptoms = diaryRepository.getDiarySymptomsInRange(start, end, uid)
+        val diarySymptoms = diaryEntries.getDiarySymptomsInRange(start, end, uid)
         val medicationEntries = medicationRepository.getMedicationEntriesInRange(start, end, uid)
         
-        val allSymptoms = diaryRepository.getAllSymptomsOnce()
+        val allSymptoms = symptomCatalog.getAllSymptomsOnce()
         val allMedications = medicationRepository.getAllMedicationsUnfilteredOnce()
         
         return Result.Success(
@@ -126,7 +130,7 @@ class EffectivenessEvidenceRepositoryImpl(
         val medicationEntries = medicationEntriesByChild[uid] ?: emptyList()
         val medicationRecords = medicationRecordsByChild[uid] ?: emptyList()
 
-        val localSymptoms = diaryRepository.getAllSymptomsOnce().associateBy { it.id }
+        val localSymptoms = symptomCatalog.getAllSymptomsOnce().associateBy { it.id }
         val localMedications = medicationRepository.getAllMedicationsUnfilteredOnce().associateBy { it.id }
 
         val filteredEntries = diaryDetails
