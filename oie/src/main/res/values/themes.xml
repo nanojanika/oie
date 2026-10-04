@@ -1,3 +1,10 @@
 <resources>
-    <style name="Theme.Oie" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Base.Theme.Oie" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+
+    <style name="Theme.Oie" parent="Base.Theme.Oie" />
+
+    <style name="Theme.Oie.Starting.Dark" parent="Theme.Oie" />
+    <style name="Theme.Oie.Starting.Light" parent="Theme.Oie" />
 </resources>
