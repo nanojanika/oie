@@ -1,5 +1,6 @@
 package ee.nano.sync
 
+import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.PersonTarget
@@ -93,5 +94,16 @@ class PersonSelectionStateTest {
 
         assertEquals(setOf("child"), selection.selectedChildUids.value)
         assertEquals(false, selection.showOwnData.value)
+    }
+
+    @Test
+    fun `a person change keeps a context write the mirror has not caught up with`() {
+        val newRange = DateRange.of("2026-01-01", "2026-01-31")
+        context.updateContext(context.flow.value.copy(dateRange = newRange))
+
+        selection.setActivePerson(PersonTarget.LinkedChild("child"))
+
+        assertEquals(newRange, context.flow.value.dateRange)
+        assertEquals(PersonTarget.LinkedChild("child"), active())
     }
 }

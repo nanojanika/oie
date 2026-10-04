@@ -31,12 +31,14 @@ fun BoxScope.UndoBar(modifier: Modifier = Modifier) {
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .padding(16.dp),
-        action = {
-            TextButton(
-                onClick = { scope.launch { controller.undo() } },
-                colors  = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor)
-            ) {
-                Text(pending.actionLabel)
+        action = pending.actionLabel?.let { label ->
+            {
+                TextButton(
+                    onClick = { scope.launch { controller.undo() } },
+                    colors  = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor)
+                ) {
+                    Text(label)
+                }
             }
         }
     ) {

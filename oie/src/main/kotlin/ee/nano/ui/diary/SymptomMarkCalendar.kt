@@ -137,16 +137,17 @@ fun SymptomMarkCalendar(
                 applySave(note, chosenStation) { applied ->
                     if (applied && origin.isExisting && chosenStation != previousStation) {
                         val cityName = OieStation.fromIdOrDefault(chosenStation).name(lang)
-                        undoController.request(
+                        undoController.requestReported(
                             message = String.format(
                                 Locale.ROOT,
                                 AppStrings.get("undo.location_changed", lang),
                                 cityName
                             ),
                             actionLabel = AppStrings.get("undo.action", lang),
+                            nothingRestoredMessage = AppStrings.get("undo.nothing_restored", lang),
                             guard = { actions.currentPersonKey() == personAtRequest }
-                        ) {
-                            applySave(note, previousStation)
+                        ) { report ->
+                            applySave(note, previousStation, report)
                         }
                     }
                 }

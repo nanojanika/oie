@@ -278,4 +278,72 @@ class UndoControllerTest {
         assertEquals(UNDO_MAX_TIMEOUT_MS, undoTimeoutMillis(manager(Long.MAX_VALUE)))
         assertEquals(UNDO_TIMEOUT_MS, undoTimeoutMillis(null))
     }
+
+    @Test
+    fun `a reported undo that writes nothing replaces the offer with a notice`() = runTest {
+        val controller = UndoController(backgroundScope)
+        controller.requestReported("Asukoht muudetud: Tartu", "Võta tagasi", "Ei saanud tagasi võtta") { report ->
+            report(false)
+        }
+
+        controller.undo()
+
+        val notice = controller.pending.value
+        assertEquals("Ei saanud tagasi võtta", notice?.message)
+        assertNull("a notice has nothing to take back", notice?.actionLabel)
+    }
+
+    @Test
+    fun `a reported undo that writes leaves nothing pending`() = runTest {
+        val controller = UndoController(backgroundScope)
+        var restored = false
+        controller.requestReported("m", "Undo", "nothing restored") { report ->
+            restored = true
+            report(true)
+        }
+
+        controller.undo()
+
+        assertTrue(restored)
+        assertNull(controller.pending.value)
+    }
+
+    @Test
+    fun `a notice times out like an offer and undo on it does nothing`() = runTest {
+        val controller = UndoController(backgroundScope) { 1_000L }
+        controller.notify("nothing restored")
+        controller.undo()
+        assertNull(controller.pending.value)
+
+        controller.notify("nothing restored")
+        advanceTimeBy(1_001L)
+        runCurrent()
+        assertNull(controller.pending.value)
+    }
+
+    @Test
+    fun `a late nothing-restored report keeps a newer offer`() = runTest {
+        val controller = UndoController(backgroundScope)
+        var report: ((Boolean) -> Unit)? = null
+        controller.requestReported("first", "Undo", "nothing restored") { report = it }
+        controller.undo()
+
+        controller.request("second", "Undo") { }
+        report!!(false)
+
+        assertEquals("second", controller.pending.value?.message)
+    }
+
+    @Test
+    fun `only the first report of a restore counts`() = runTest {
+        val controller = UndoController(backgroundScope)
+        var report: ((Boolean) -> Unit)? = null
+        controller.requestReported("first", "Undo", "nothing restored") { report = it }
+        controller.undo()
+
+        report!!(true)
+        report!!(false)
+
+        assertNull(controller.pending.value)
+    }
 }

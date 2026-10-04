@@ -43,6 +43,10 @@ internal val DiaryStrings = mapOf(
         AppLanguage.EN to "Location changed to %s"
     ),
     "undo.action"                  to mapOf(AppLanguage.ET to "Võta tagasi",            AppLanguage.EN to "Undo"),
+    "undo.nothing_restored"        to mapOf(
+        AppLanguage.ET to "Asukohta ei saanud tagasi võtta",
+        AppLanguage.EN to "The location could not be restored"
+    ),
     "calendar.no_entry"            to mapOf(AppLanguage.ET to "Selle päeva kohta pole päevikukannet.", AppLanguage.EN to "No diary entry for this day."),
     "calendar.delete_confirm"      to mapOf(AppLanguage.ET to "Kustuta päevikukanne", AppLanguage.EN to "Delete diary entry"),
     "calendar.delete_confirm_body" to mapOf(

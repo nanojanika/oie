@@ -5,6 +5,7 @@ import ee.nano.testsupport.recordingAppLog
 import ee.nano.testsupport.FakeUserProfileRepository
 import android.util.Log
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.DateUtils
@@ -255,4 +256,20 @@ class OieViewModelTest {
         assertEquals(10f, birch!!.maxValue, 0.001f)
     }
 
+    @Test
+    fun `a species with a single reading has no trend`() = runTest {
+        val yesterday = DateUtils.daysAgo(1)
+        val viewModel = oieViewModel(
+            repository = FakeOieRepository(
+                listOf(OieMeasurement(measured = "$yesterday 01:00:00", value = "10", station = 23, indicator = 44))
+            ),
+            profileStore = FakeUserProfileRepository()
+        )
+        viewModel.fetchOieData()
+        advanceUntilIdle()
+
+        val birch = (viewModel.uiState.value as OieUiState.Success).stats[44]
+        assertTrue("indicator 44 stats missing - the assertion would be vacuous", birch != null)
+        assertEquals(OieTrend.STABLE, birch!!.trend)
+    }
 }
