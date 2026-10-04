@@ -16,8 +16,8 @@ class CorrelationAnalyzerReproTest {
         val entries = mutableListOf<DiaryEntry>()
         val oie = mutableListOf<OieMeasurement>()
         
-        val dates = listOf("2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04", "2026-06-05")
-        dates.forEachIndexed { i, date ->
+        val symptomDates = listOf("2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04", "2026-06-05")
+        symptomDates.forEachIndexed { i, date ->
             entries.add(DiaryEntry(id = i.toLong(), date = date))
             
             oie.add(measured(date + "T10:00:00Z", "10", OieIndicator.GRASS.id))
@@ -27,10 +27,10 @@ class CorrelationAnalyzerReproTest {
             }
         }
         
-        val nsDate = "2026-06-06"
-        entries.add(DiaryEntry(id = 5, date = nsDate))
-        oie.add(measured(nsDate + "T10:00:00Z", "1", OieIndicator.GRASS.id))
-        oie.add(measured(nsDate + "T10:00:00Z", "1", OieIndicator.MUGWORT.id))
+        val nonSymptomDate = "2026-06-06"
+        entries.add(DiaryEntry(id = 5, date = nonSymptomDate))
+        oie.add(measured(nonSymptomDate + "T10:00:00Z", "1", OieIndicator.GRASS.id))
+        oie.add(measured(nonSymptomDate + "T10:00:00Z", "1", OieIndicator.MUGWORT.id))
 
         val result = analyzeAtTallinn(
             entries = entries,
