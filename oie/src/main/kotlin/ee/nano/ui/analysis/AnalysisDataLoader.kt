@@ -17,7 +17,7 @@ import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
-import ee.nano.domain.usecase.symptomFeelingByDate
+import ee.nano.domain.model.symptomFeelingByDate
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -138,7 +138,7 @@ internal class AnalysisDataLoader(
                     )
                 }
 
-                val load = LoadScope(state, shouldLoadLocalData = showOwnData() || activeTargetUid() != null, symptomIds = monitoredSymptomIds())
+                val load = LoadInputs(state, shouldLoadLocalData = showOwnData() || activeTargetUid() != null, symptomIds = monitoredSymptomIds())
                 val markedDates = loadMarkedDates(load)
                 val localDiary = loadLocalDiary(load)
                 val symptomDays = mergeSymptomDays(load, markedDates, localDiary)
@@ -166,7 +166,7 @@ internal class AnalysisDataLoader(
         }
     }
 
-    private class LoadScope(val state: AnalysisDataUiState, val shouldLoadLocalData: Boolean, val symptomIds: Set<Long>) {
+    private class LoadInputs(val state: AnalysisDataUiState, val shouldLoadLocalData: Boolean, val symptomIds: Set<Long>) {
         val showQuickMarks = symptomIds.isEmpty() || -1L in symptomIds
         val range = state.startDate..state.endDate
     }
@@ -182,7 +182,7 @@ internal class AnalysisDataLoader(
         val healthEventsByDate: Map<String, HealthEvent>
     )
 
-    private suspend fun loadMarkedDates(load: LoadScope): Set<String> {
+    private suspend fun loadMarkedDates(load: LoadInputs): Set<String> {
         val state = load.state
         val ownMarkedDates: Set<String> = if (load.shouldLoadLocalData && load.showQuickMarks) try {
             dayMarks.getMarkedDatesInRange(state.startDate, state.endDate, activeTargetUid()).toSet()
@@ -206,7 +206,7 @@ internal class AnalysisDataLoader(
         return ownMarkedDates + childMarkDates + ownRemoteMarkDates
     }
 
-    private suspend fun loadLocalDiary(load: LoadScope): LocalDiary {
+    private suspend fun loadLocalDiary(load: LoadInputs): LocalDiary {
         val state = load.state
         val ownDiaryEntries: List<DiaryEntry> = if (load.shouldLoadLocalData) try {
             diaryEntries.getEntriesInRange(state.startDate, state.endDate, activeTargetUid())
@@ -238,7 +238,7 @@ internal class AnalysisDataLoader(
         return LocalDiary(localAllergensByDate, localDiarySymptomsByDate)
     }
 
-    private fun mergeSymptomDays(load: LoadScope, markedDates: Set<String>, local: LocalDiary): SymptomDays {
+    private fun mergeSymptomDays(load: LoadInputs, markedDates: Set<String>, local: LocalDiary): SymptomDays {
         val symptomIds = load.symptomIds
         val localSymptomIdsByDate: Map<String, List<Long>> = local.diarySymptomsByDate
             .mapValues { (_, ds) -> ds.map { it.symptomId } }
@@ -275,7 +275,7 @@ internal class AnalysisDataLoader(
         return SymptomDays(severityByDate, combinedSymptomIdsByDate, healthEventsByDate)
     }
 
-    private suspend fun loadMedicationPeriods(load: LoadScope): List<MedicationPeriodDisplay> {
+    private suspend fun loadMedicationPeriods(load: LoadInputs): List<MedicationPeriodDisplay> {
         val state = load.state
         val localMedicationEntries = if (load.shouldLoadLocalData) {
             try {

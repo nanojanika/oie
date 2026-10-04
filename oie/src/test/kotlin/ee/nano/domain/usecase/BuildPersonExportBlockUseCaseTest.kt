@@ -16,6 +16,13 @@ import ee.nano.testsupport.FakeSymptomCatalogRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.util.AppLanguage
+import ee.nano.domain.model.MedicationEntry
+import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.MedicationTakenFact
+import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.PersonExportBlock
+import ee.nano.domain.repository.IPendingCleanupRepository
+import ee.nano.util.AppStrings
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -30,9 +37,13 @@ class BuildPersonExportBlockUseCaseTest {
     private val personCache = FakePersonCacheRepository(profile)
     private val sync = FakeSyncRoles()
 
-    private fun block(key: String) = runBlocking {
+    private fun block(
+        key: String,
+        medications: FakeMedicationRepository = FakeMedicationRepository(),
+        pending: IPendingCleanupRepository = cleanups,
+    ) = runBlocking {
         BuildPersonExportBlockUseCase(
-            diaryEntries, FakeSymptomCatalogRepository(listOf(sneeze)), dayMarks, FakeMedicationRepository(), cleanups,
+            diaryEntries, FakeSymptomCatalogRepository(listOf(sneeze)), dayMarks, medications, pending,
             profile, personCache, sync, sync, sync
         )(key, START, END, emptySet(), AppLanguage.ET)
     }
@@ -88,24 +99,77 @@ class BuildPersonExportBlockUseCaseTest {
     fun `a person without a cached name falls back to the uid, and an unknown key gives an empty block`() {
         assertEquals("child-uid", block("child:child-uid").displayName)
         assertEquals("dep-id", block("dependent:dep-id").displayName)
-        assertEquals(PersonExportBlockUnderTest.empty("mystery"), block("mystery"))
+        assertEquals(PersonExportBlock(displayName = "mystery"), block("mystery"))
     }
 
     @Test
     fun `a mirror entry still being rewritten by a pending cleanup is left out, the room copy stays`() {
         runBlocking {
             diaryEntries.insertEntry(DiaryEntry(id = 5L, date = "2026-05-03", notes = "merged"))
+            diaryEntries.insertDiarySymptom(DiarySymptom(5L, 1L, 2))
             cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 5L))
         }
         sync.remoteOwnDiaryDetails.value = listOf(detail(77L, "2026-05-04", "loser"), detail(5L, "2026-05-03", "stale"), detail(8L, "2026-05-07"))
 
         val self = block("self")
 
-        assertEquals("the loser is gone, the survivor is Room's, the unrelated entry stays", setOf("2026-05-07"), self.symptomSeverityByDate.keys)
+        assertEquals("the loser is gone and the unrelated entry stays", setOf("2026-05-03", "2026-05-07"), self.symptomSeverityByDate.keys)
+        assertEquals("the survivor is Room's copy (feeling 2), not the stale mirror's (3)", 2, self.symptomSeverityByDate["2026-05-03"])
     }
 
-    private object PersonExportBlockUnderTest {
-        fun empty(name: String) = ee.nano.domain.model.PersonExportBlock(displayName = name)
+    @Test
+    fun `a dependent's pending cleanups filter its own mirror, not the owner's`() {
+        runBlocking {
+            cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 78L, targetUid = "dep"))
+        }
+        sync.dependentDiaryDetails.value = mapOf("dep" to listOf(detail(77L, "2026-05-04"), detail(8L, "2026-05-07")))
+        sync.remoteOwnDiaryDetails.value = listOf(detail(77L, "2026-05-05"))
+
+        assertEquals(setOf("2026-05-07"), block("dependent:dep").symptomSeverityByDate.keys)
+        assertEquals("the owner's mirror is not filtered by the dependent's cleanup", setOf("2026-05-05"), block("self").symptomSeverityByDate.keys)
+    }
+
+    @Test
+    fun `unreadable pending cleanups leave the mirror unfiltered`() {
+        sync.remoteOwnDiaryDetails.value = listOf(detail(77L, "2026-05-04"))
+        val unreadable = object : IPendingCleanupRepository by cleanups {
+            override suspend fun getPendingRemoteCleanups(): List<PendingRemoteCleanup> = throw IllegalStateException("db closed")
+        }
+
+        assertEquals(setOf("2026-05-04"), block("self", pending = unreadable).symptomSeverityByDate.keys)
+    }
+
+    @Test
+    fun `a blank cached name falls back to the uid and a blank nickname to the default label`() {
+        personCache.savePersonName("child", "  ")
+        profile.save(profile.get().copy(nickname = ""))
+
+        assertEquals("child", block("child:child").displayName)
+        assertEquals("🦊 ${AppStrings.get("oie.mine", AppLanguage.ET)}", block("self").displayName)
+    }
+
+    @Test
+    fun `the medication columns hold the courses overlapping the range and the taken facts dated in it`() {
+        val drops = MedicationRecord(id = 3L, name = "Tilgad")
+        val inRange = MedicationEntry(id = 9L, medicationId = 3L, startDate = "2026-04-20", endDate = "2026-05-02", remoteId = 900L)
+        val outside = MedicationEntry(id = 10L, medicationId = 3L, startDate = "2026-06-01")
+        val medications = FakeMedicationRepository(
+            records = listOf(drops),
+            entries = listOf(inRange, outside),
+            takenLogs = listOf(
+                MedicationTakenLog(id = 1L, medicationEntryId = 9L, date = "2026-05-01"),
+                MedicationTakenLog(id = 2L, medicationEntryId = 9L, date = "2026-04-30"),
+            )
+        )
+        sync.remoteOwnMedicationTakenLogs.value = listOf(MedicationTakenLog(id = 3L, medicationEntryId = 900L, date = "2026-05-02", takenByUid = "parent"))
+
+        val self = block("self", medications = medications)
+
+        assertEquals(listOf("2026-04-20"), self.medicationPeriods.map { it.startDate })
+        assertEquals(
+            listOf(MedicationTakenFact("2026-05-01", "Tilgad", null, false), MedicationTakenFact("2026-05-02", "Tilgad", "parent", false)),
+            self.medicationTakenLogs.sortedBy { it.date }
+        )
     }
 
     private companion object {

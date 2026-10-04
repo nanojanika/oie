@@ -22,7 +22,7 @@ internal class SystemMessageNotifier(
             .map { it.first.shownKey }
         profileStore.setShownMessageIds(
             uid,
-            nextShownMessageIds(shown, handled, messages.map { it.shownKey }, complete = complete)
+            nextShownMessageIds(shown, handled, messages.map { it.shownKey }, complete)
         )
     }
 

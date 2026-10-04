@@ -48,3 +48,18 @@ val PREDEFINED_QUICK_MARK_ICONS = listOf(
     "🌻", "🍓", "🦄", "💤", "🎵",
     "❤️", "😢", "😊", "🌸", "🔥"
 )
+
+internal fun quickMarkLabelsByDate(marks: List<QuickMark>, lang: AppLanguage): Map<String, List<String>> =
+    marks.groupBy { it.date }.mapValues { (_, day) ->
+        day.sortedWith(compareBy<QuickMark>({ it.clockHour() }, { it.timeSlot == TimeSlot.HOURLY }, { it.createdAt }))
+            .map { it.label(lang) }
+    }
+
+private fun QuickMark.clockHour(): Int = when (timeSlot) {
+    TimeSlot.FULL_DAY -> -1
+    TimeSlot.MORNING -> 6
+    TimeSlot.DAY -> 12
+    TimeSlot.EVENING -> 18
+    TimeSlot.NIGHT -> 22
+    TimeSlot.HOURLY -> hour?.takeIf { it in 0..23 } ?: 24
+}

@@ -280,7 +280,7 @@ class AnalysisDataViewModel(
         }
     }
 
-    fun setSyncedSymptomRecords(records: List<SymptomRecord>) = loader.setSyncedSymptomRecords(records)
+    fun setSyncedSymptomRecords(records: List<SymptomRecord>): Unit = loader.setSyncedSymptomRecords(records)
 
     fun setExternalSymptomData(
         marks: List<SymptomMark>,
@@ -288,9 +288,9 @@ class AnalysisDataViewModel(
         allergensByDate: Map<String, List<AllergenEvent>> = emptyMap(),
         symptomIdsByDate: Map<String, List<Long>> = emptyMap(),
         diarySymptomsByDate: Map<String, List<DiarySymptom>> = emptyMap()
-    ) = loader.setExternalSymptomData(marks, entries, allergensByDate, symptomIdsByDate, diarySymptomsByDate)
+    ): Unit = loader.setExternalSymptomData(marks, entries, allergensByDate, symptomIdsByDate, diarySymptomsByDate)
 
-    fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>) =
+    fun setExternalMedicationData(entries: List<MedicationEntry>, records: List<MedicationRecord>): Unit =
         loader.setExternalMedicationData(entries, records)
 
     fun setOwnRemoteData(
@@ -300,11 +300,11 @@ class AnalysisDataViewModel(
         allergensByDate: Map<String, List<AllergenEvent>> = emptyMap(),
         symptomIdsByDate: Map<String, List<Long>> = emptyMap(),
         diarySymptomsByDate: Map<String, List<DiarySymptom>> = emptyMap()
-    ) = loader.setOwnRemoteData(marks, medicationEntries, medicationRecords, allergensByDate, symptomIdsByDate, diarySymptomsByDate)
+    ): Unit = loader.setOwnRemoteData(marks, medicationEntries, medicationRecords, allergensByDate, symptomIdsByDate, diarySymptomsByDate)
 
-    fun clearOwnRemoteData() = loader.clearOwnRemoteData()
+    fun clearOwnRemoteData(): Unit = loader.clearOwnRemoteData()
 
-    fun fetchData() = loader.fetchData()
+    fun fetchData(): Unit = loader.fetchData()
 
     private suspend fun buildExportInput(
         state: AnalysisDataUiState,

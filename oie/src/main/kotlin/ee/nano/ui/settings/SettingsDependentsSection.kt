@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,34 +36,51 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Stable
-private class DependentDialogState {
+internal class DependentDialogState(dependentToDeleteId: MutableState<String?>) {
     var showAddDependentDialog by mutableStateOf(false)
     var depNicknameInput by mutableStateOf("")
     var depAvatarInput by mutableStateOf(AVATAR_OPTIONS.first())
     var editingDependent by mutableStateOf<DependentPerson?>(null)
+
+    var dependentToDeleteId by dependentToDeleteId
 }
 
 @Composable
-internal fun SettingsDependentsSection(
+internal fun rememberDependentDialogState(): DependentDialogState {
+    val dependentToDeleteId = rememberSaveable { mutableStateOf<String?>(null) }
+    return remember { DependentDialogState(dependentToDeleteId) }
+}
+
+@Composable
+internal fun SettingsDependentDialogs(
+    state: DependentDialogState,
     dependents: List<DependentPerson>,
     deletingDependentIds: Set<String>,
-    isFirebase: Boolean,
     lang: AppLanguage,
     onCreateDependent: (String, String) -> Unit,
     onUpdateDependent: (String, String, String) -> Unit,
     onDeleteDependent: (String) -> Unit
 ) {
-    val state = remember { DependentDialogState() }
-    var dependentToDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
-
-    val dependentToDelete = dependentToDeleteId?.let { id -> dependents.find { it.id == id } }
+    val dependentToDelete = state.dependentToDeleteId?.let { id -> dependents.find { it.id == id } }
     dependentToDelete?.let { dep ->
-        DeleteDependentDialog(dep, deletingDependentIds, lang, isPending = { dependentToDeleteId == dep.id }, onClose = { dependentToDeleteId = null }, onDeleteDependent)
+        DeleteDependentDialog(
+            dep, deletingDependentIds, lang,
+            isPending = { state.dependentToDeleteId == dep.id }, onClose = { state.dependentToDeleteId = null }, onDeleteDependent
+        )
     }
     if (state.showAddDependentDialog) AddDependentDialog(state, lang, onCreateDependent)
     state.editingDependent?.let { dependent -> EditDependentDialog(state, dependent, lang, onUpdateDependent) }
+}
 
-    DependentsList(state, dependents, deletingDependentIds, isFirebase, lang, onDelete = { dependentToDeleteId = it })
+@Composable
+internal fun SettingsDependentsSection(
+    state: DependentDialogState,
+    dependents: List<DependentPerson>,
+    deletingDependentIds: Set<String>,
+    isFirebase: Boolean,
+    lang: AppLanguage
+) {
+    DependentsList(state, dependents, deletingDependentIds, isFirebase, lang, onDelete = { state.dependentToDeleteId = it })
 }
 
 @Composable

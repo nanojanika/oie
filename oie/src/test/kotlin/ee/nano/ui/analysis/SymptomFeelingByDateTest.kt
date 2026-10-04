@@ -1,6 +1,6 @@
 package ee.nano.ui.analysis
 
-import ee.nano.domain.usecase.symptomFeelingByDate
+import ee.nano.domain.model.symptomFeelingByDate
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.ui.theme.MedicationDistinctColors
 import ee.nano.ui.theme.SeverityHigh

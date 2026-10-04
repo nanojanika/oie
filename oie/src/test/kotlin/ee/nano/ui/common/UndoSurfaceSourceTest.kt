@@ -120,7 +120,7 @@ class UndoSurfaceSourceTest {
         assertTrue(settings.contains("\"settings.delete_managed_title\""))
         assertTrue(
             "The managed-person delete must open the confirmation, not delete.",
-            Regex("""onDelete\s*=\s*\{\s*dependentToDeleteId = it\s*\}""").containsMatchIn(settings) &&
+            Regex("""onDelete\s*=\s*\{\s*state.dependentToDeleteId = it\s*\}""").containsMatchIn(settings) &&
                 Regex("""onDelete\s*=\s*\{\s*onDelete\(dep.id\)\s*\}""").containsMatchIn(settings)
         )
     }
