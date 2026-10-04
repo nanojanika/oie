@@ -14,6 +14,10 @@ import ee.nano.domain.model.SymptomRecord
 
 data class DatedStation(val date: String, val station: OieStation)
 
+private class AllergyDayEntry(val entry: DiaryEntry, val record: DatedStation, val strength: Int)
+
+private class TriggerStats(val overlapCount: Int, val strengthOrdinal: Int, val ratio: Float)
+
 object CorrelationAnalyzer {
 
     fun analyze(
@@ -52,22 +56,22 @@ object CorrelationAnalyzer {
         val allergenSeverities = allergens.groupBy { it.diaryEntryId }
             .mapValues { (_, aList) -> aList.maxOfOrNull { it.severity } ?: 0 }
 
-        val allergyEntries: List<Triple<DiaryEntry, DatedStation, Int>> = entries.mapNotNull { entry ->
+        val allergyEntries: List<AllergyDayEntry> = entries.mapNotNull { entry ->
             val sSev = diarySymptomSeverities[entry.id]
             val aSev = allergenSeverities[entry.id]
             if (sSev == null && aSev == null) return@mapNotNull null
-            Triple(entry, DatedStation(entry.date, OieStation.fromIdOrDefault(entry.stationId)), maxOf(sSev ?: 0, aSev ?: 0))
+            AllergyDayEntry(entry, DatedStation(entry.date, OieStation.fromIdOrDefault(entry.stationId)), maxOf(sSev ?: 0, aSev ?: 0))
         }
 
         val allergyDays: Map<DatedStation, Int> = allergyEntries
-            .groupBy({ it.second }, { it.third })
+            .groupBy({ it.record }, { it.strength })
             .mapValues { (_, severities) -> severities.max() }
 
         val allergyRecords = allergyDays.keys
         val allergyDates = allergyRecords.map { it.date }.toSet()
 
         val symptomsByRecord: Map<DatedStation, List<DiarySymptom>> = allergyEntries
-            .groupBy({ it.second }, { it.first })
+            .groupBy({ it.record }, { it.entry })
             .mapValues { (_, sameRecordEntries) ->
                 sameRecordEntries
                     .flatMap { diarySymptomsByEntry[it.id].orEmpty() }
@@ -272,7 +276,6 @@ object CorrelationAnalyzer {
                 }
                 .sortedByDescending { it.second }
 
-
             IndicatorCorrelation(
                 indicatorId      = id,
                 indicator        = OieIndicator.fromId(id),
@@ -299,14 +302,14 @@ object CorrelationAnalyzer {
                 val maxStrength = correlations.maxOf { it.strength.ordinal }
                 val maxRatio = correlations.maxOf { it.ratio }
                 val indicator = correlations.first().indicator
-                Triple(maxOverlap, maxStrength, maxRatio) to indicator
+                TriggerStats(maxOverlap, maxStrength, maxRatio) to indicator
             }
 
         val bestStats = indicatorStats.values.map { it.first }
             .sortedWith(
-                compareByDescending<Triple<Int, Int, Float>> { it.first }
-                    .thenByDescending { it.second }
-                    .thenByDescending { it.third }
+                compareByDescending<TriggerStats> { it.overlapCount }
+                    .thenByDescending { it.strengthOrdinal }
+                    .thenByDescending { it.ratio }
             ).firstOrNull()
 
         val allergyDayOieValues by lazy { oieValuesFor(allergyRecords) }
@@ -315,8 +318,8 @@ object CorrelationAnalyzer {
             .thenBy { it.ratio }
         val dominantTriggers = if (bestStats == null) emptyList() else {
             indicatorStats.filter {
-                it.value.first.first == bestStats.first &&
-                it.value.first.second == bestStats.second
+                it.value.first.overlapCount == bestStats.overlapCount &&
+                it.value.first.strengthOrdinal == bestStats.strengthOrdinal
             }
                 .mapNotNull { (indicatorId, stats) ->
                     val indicator = stats.second ?: return@mapNotNull null
@@ -334,14 +337,14 @@ object CorrelationAnalyzer {
                         averageValue = cardValues.firstOrNull { it.indicator == indicator }?.averageValue
                             ?: strongest?.markedDayAvg
                             ?: 0f,
-                        totalCount = bestStats.first
+                        totalCount = bestStats.overlapCount
                     )
                 }
                 .sortedWith(OieValueOrdering)
                 .map { it.indicator }
         }
-        val dominantCount = bestStats?.first ?: 0
-        val dominantStrength = if (bestStats != null) CorrelationStrength.values()[bestStats.second] else CorrelationStrength.NONE
+        val dominantCount = bestStats?.overlapCount ?: 0
+        val dominantStrength = if (bestStats != null) CorrelationStrength.values()[bestStats.strengthOrdinal] else CorrelationStrength.NONE
 
         val symptomEntriesMap = allDiarySymptoms.groupBy { it.symptomId }
         val symptomFrequency = symptomEntriesMap.entries
