@@ -3,13 +3,13 @@ package ee.nano.notification
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationReminderTime
+import ee.nano.util.DateUtils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
-import java.time.ZoneId
 
 class MedicationReminderTimeTest {
 
@@ -43,7 +43,7 @@ class MedicationReminderTimeTest {
 
     @Test
     fun `scheduler normalizes malformed synced time without throwing`() {
-        val zone = ZoneId.systemDefault()
+        val zone = DateUtils.APP_ZONE
         val date = LocalDate.of(2030, 1, 15)
         val beforeEight = date.atTime(7, 0).atZone(zone).toInstant().toEpochMilli()
         val entry = MedicationEntry(
