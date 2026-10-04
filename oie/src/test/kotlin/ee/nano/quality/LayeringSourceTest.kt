@@ -16,7 +16,7 @@ class LayeringSourceTest {
 
         val report = buildString {
             if (unlisted.isNotEmpty()) append("layering violations with no allowlist entry; fix them, never add an entry to pass:\n", unlisted.joinToString("\n"), "\n")
-            if (stale.isNotEmpty()) append("allowlist entries whose violation is gone; delete them in the change that removed them:\n", stale.joinToString("\n"))
+            if (stale.isNotEmpty()) append("allowlist entries whose violation is gone; delete them:\n", stale.joinToString("\n"))
         }
         assertEquals(report, "", report)
     }

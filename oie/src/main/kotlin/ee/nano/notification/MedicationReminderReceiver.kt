@@ -206,7 +206,6 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             targetUid,
             targetName,
             remoteId,
-            minutes = SNOOZE_MINUTES,
             isCustom = isCustom
         )
     }
@@ -255,7 +254,6 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "MedReminderReceiver"
-        private const val SNOOZE_MINUTES = 20
 
         const val CHANNEL_ID      = "medication_reminders"
         const val ACTION_TAKEN    = "ee.nano.MEDICATION_TAKEN"

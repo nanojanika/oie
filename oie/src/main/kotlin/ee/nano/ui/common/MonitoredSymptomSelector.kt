@@ -24,8 +24,6 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
-private const val MARKED_DAY_SYMPTOM_ID = -1L
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MonitoredSymptomSelector(

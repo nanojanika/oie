@@ -14,6 +14,7 @@ import ee.nano.ui.common.oieLevelLabel
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class OieSeverityStyleTest {
@@ -50,10 +51,13 @@ class OieSeverityStyleTest {
 
     private val schemes = listOf(LightColors, darkColorScheme())
 
+    private fun expectedFor(level: OieSeverity): Expected =
+        requireNotNull(expected[level]) { "add $level to expected" }
+
     @Test
     fun `colour and badge colour match the base values`() {
         OieSeverity.entries.forEach { level ->
-            val want = expected.getValue(level)
+            val want = expectedFor(level)
             assertEquals("$level color", Color(want.color), level.color)
             assertEquals("$level style color", Color(want.color), level.style.color)
             assertEquals("$level badge", Color(want.badgeColor), level.style.badgeColor)
@@ -63,16 +67,16 @@ class OieSeverityStyleTest {
     @Test
     fun `badge icon matches the base icon`() {
         OieSeverity.entries.forEach { level ->
-            assertEquals("$level icon", expected.getValue(level).badgeIcon, level.style.badgeIcon)
+            assertEquals("$level icon", expectedFor(level).badgeIcon, level.style.badgeIcon)
         }
     }
 
     @Test
     fun `timeline colours are the base scheme roles in light and dark`() {
-        assertEquals(false, LightColors.primaryContainer == darkColorScheme().primaryContainer)
+        assertNotEquals(LightColors.primaryContainer, darkColorScheme().primaryContainer)
         schemes.forEach { scheme ->
             OieSeverity.entries.forEach { level ->
-                assertEquals("$level timeline", expected.getValue(level).timeline(scheme), timelineBadgeColors(level, scheme))
+                assertEquals("$level timeline", expectedFor(level).timeline(scheme), timelineBadgeColors(level, scheme))
             }
         }
     }
@@ -81,7 +85,7 @@ class OieSeverityStyleTest {
     fun `a11y label matches the base string in both languages`() {
         AppLanguage.entries.forEach { lang ->
             OieSeverity.entries.forEach { level ->
-                val want = expected.getValue(level).a11yKey?.let { AppStrings.get(it, lang) }
+                val want = expectedFor(level).a11yKey?.let { AppStrings.get(it, lang) }
                 assertEquals("$level $lang", want, oieLevelLabel(level, lang))
             }
         }

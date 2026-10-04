@@ -321,7 +321,7 @@ class GetEffectivenessTimelineUseCaseTest {
     }
 
     @Test
-    fun `sorts comparisons by comparable first then by non-medication rate descending`() = runBlocking {
+    fun `sorts comparisons by comparable first then by marked and symptom days then by indicator order`() = runBlocking {
         val start = "2026-06-01"
         val end = "2026-06-10"
 

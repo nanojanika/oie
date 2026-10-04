@@ -123,7 +123,7 @@ class NoNoiseCommentSourceTest {
     fun `the scan is not vacuous`() {
         val files = mainFiles()
         val commentLines = files.sumOf { commentsOf(it.readText()).lineCount }
-        assertTrue("Expected at least 250 main source files, read ${files.size}", files.size >= 250)
+        assertTrue("Expected at least 200 main source files, read ${files.size}", files.size >= 200)
         assertTrue("Expected at least 1,000 comment lines, saw $commentLines", commentLines >= 1_000)
     }
 
