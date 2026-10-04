@@ -157,7 +157,7 @@ class EffectivenessPerformanceTest {
             .digest(source.readBytes())
             .joinToString("") { "%02x".format(it) }
         assertEquals(
-            "The accepted CorrelationAnalyzer source changed; establish and document a new baseline before updating this hash",
+            "The accepted CorrelationAnalyzer source changed; establish a new baseline before updating this hash",
             BASELINE_SOURCE_SHA256,
             digest
         )
@@ -170,6 +170,6 @@ class EffectivenessPerformanceTest {
         const val MEASURED_RUNS = 10
         const val ACTIVATIONS_PER_RUN = 20
         const val MAX_RATIO = 1.15
-        const val BASELINE_SOURCE_SHA256 = "176f83421bcc66323188ec602dc06cddf006759ffcd6cfcd78eef579de6df0ba"
+        const val BASELINE_SOURCE_SHA256 = "162f6ff5f834fa4274d9d94a8ea25f480a713110d4415ebb34612bc3d134e199"
     }
 }

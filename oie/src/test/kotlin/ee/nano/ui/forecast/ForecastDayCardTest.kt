@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
-class ForecastDayCardBehaviourTest {
+class ForecastDayCardTest {
 
     @get:Rule
     val composeRule = createComposeRule()

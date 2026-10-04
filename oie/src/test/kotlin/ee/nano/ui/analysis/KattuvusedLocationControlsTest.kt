@@ -172,9 +172,8 @@ open class KattuvusedLocationControlsTest {
     }
 
     private companion object {
-        const val KEEP = "The location buttons stay on Analüüs on purpose, " +
-            "Kattuvused included: they still decide the pollen of days without records there. " +
-            "Removing them would break the overview and the timeline."
+        const val KEEP = "The location buttons stay on Analüüs, " +
+            "Kattuvused included: they still decide the pollen of days without records there."
     }
 }
 
