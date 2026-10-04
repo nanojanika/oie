@@ -144,22 +144,6 @@ class ProfileSyncManager(
         }
     }
 
-    suspend fun loadProfileFromFirestore(db: FirebaseFirestore, uid: String): UserProfile? {
-        return try {
-            val doc = db.collection("users").document(uid)
-                .collection("profile").document("data").get().await()
-            if (!doc.exists()) return null
-            UserProfile(
-                nickname = doc.getString("nickname") ?: "",
-                avatar = doc.getString("avatar") ?: "🦊",
-                role = doc.getString("role") ?: UserProfile.ROLE_CHILD
-            )
-        } catch (e: Exception) {
-            AppLog.w(TAG, "loadProfileFromFirestore failed", e)
-            null
-        }
-    }
-
     fun listenToLinkedChildren(
         db: FirebaseFirestore, parentUid: String, onChildAdded: (String) -> Unit, onChildRequestsListen: (String) -> Unit,
         onChildRequestsListenerRemove: (String) -> Unit, onSnapshot: () -> Unit = {}

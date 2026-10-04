@@ -21,4 +21,10 @@ class PersonTargetIdsTest {
     fun `managed dependent maps to its id`() {
         assertEquals("dep-1", PersonTarget.ManagedDependent("dep-1").targetUid())
     }
+
+    @Test
+    fun `a blank id maps to null, not to an empty uid`() {
+        assertNull(PersonTarget.LinkedChild("").targetUid())
+        assertNull(PersonTarget.ManagedDependent(" ").targetUid())
+    }
 }

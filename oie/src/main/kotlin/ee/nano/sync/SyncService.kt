@@ -17,6 +17,7 @@ import ee.nano.domain.sync.*
 import ee.nano.notification.ReminderSyncManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -295,7 +296,7 @@ class SyncService(
     override suspend fun previewChildByCode(code: String) = relationManager.previewChildByCode(dbOrThrow(), currentUid.value ?: "", code, linkedChildren.value, { authManager.setLastError(it) })
     override suspend fun linkChildByCode(code: String, allowExistingUpdate: Boolean): LinkedChild? {
         val db = dbOrThrow()
-        val parentUid = currentUid.value ?: return null
+        val parentUid = currentUid.value ?: run { authManager.setLastError("sync.error.link_failed"); return null }
         val preview = previewChildByCode(code) ?: return null
         if (preview.isAlreadyLinked && !allowExistingUpdate) { authManager.setLastError("sync.error.already_linked"); return null }
         return try {
@@ -358,7 +359,7 @@ class SyncService(
         scope.launch {
             try {
                 cancelPersonReminders(childUid, syncedEntries)
-                localDataWipe.deleteMedicationForTarget(childUid)
+                localDataWipe.deleteUnlinkedChildData(childUid)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -436,14 +437,27 @@ class SyncService(
         } catch (e: Exception) {
             AppLog.w(TAG, "Cancelling reminders before the account wipe failed", e)
         }
-        localDataWipe.clearAllUserData()
+        val wiped = clearLocalUserData()
         profileStore.clearProfile()
         signOutAndRestore()
+        if (!wiped) authManager.setLastError("sync.error.account_deleted_local_data_left")
         return true
     }
 
-    suspend fun loadProfileFromFirestore(uid: String): UserProfile? =
-        profileManager.loadProfileFromFirestore(dbOrThrow(), uid)
+    private suspend fun clearLocalUserData(): Boolean {
+        repeat(LOCAL_WIPE_ATTEMPTS) { attempt ->
+            if (attempt > 0) delay(LOCAL_WIPE_RETRY_DELAY_MS)
+            try {
+                localDataWipe.clearAllUserData()
+                return true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Local wipe after the account deletion failed (attempt ${attempt + 1})", e)
+            }
+        }
+        return false
+    }
 
     override fun createDependent(parentUid: String, nickname: String, avatar: String) = profileManager.createDependent(dbOrThrow(), parentUid, nickname, avatar, { authManager.setLastError(it) })
     override fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String) = profileManager.updateDependent(dbOrThrow(), parentUid, depId, nickname, avatar, { authManager.setLastError(it) })
@@ -654,7 +668,11 @@ class SyncService(
     }
     private fun dbOrThrow() = authManager.db ?: error("Firestore unavailable")
 
-    companion object { private const val TAG = "SyncService" }
+    companion object {
+        private const val TAG = "SyncService"
+        private const val LOCAL_WIPE_ATTEMPTS = 2
+        private const val LOCAL_WIPE_RETRY_DELAY_MS = 500L
+    }
 }
 
 internal fun upsertRoleChangeRequest(current: List<RoleChangeRequest>, childUid: String, request: RoleChangeRequest?): List<RoleChangeRequest> {
