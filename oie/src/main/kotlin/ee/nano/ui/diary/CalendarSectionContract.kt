@@ -89,7 +89,7 @@ data class CalendarSectionActions(
     val onSymptomDayLongPress: (String, String, Int, SymptomMark?) -> Boolean,
     val onToggleSymptomMark: (String, String?) -> Unit,
     val onUpdateSymptomMarkNote: (String, String, Int, DayMarkRef?, (Boolean) -> Unit) -> Unit,
-    val onUpdateRemoteOwnMark: (SymptomMark) -> Unit,
+    val onUpdateRemoteOwnMark: (SymptomMark) -> Boolean,
     val onMarkMedicationTaken: (Long) -> Unit,
     val onMarkMedicationTakenOnDate: (Long, String) -> Unit,
     val onUnmarkMedicationTaken: (Long) -> Unit,

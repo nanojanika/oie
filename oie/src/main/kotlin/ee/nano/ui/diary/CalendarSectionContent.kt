@@ -522,9 +522,8 @@ internal fun buildCalendarSectionActions(
             if (!state.isInactive) viewModel.removeEntryDayMark(date, entryId)
         },
         onUpdateRemoteOwnMark = { mark ->
-            if (!state.isInactive) syncViewModel?.currentUid?.value?.let { uid ->
-                syncViewModel.onSymptomMarkToggled(uid, mark, null)
-            }
+            val signedIn = !state.isInactive && syncViewModel?.currentUid?.value != null
+            signedIn && syncViewModel != null && syncViewModel.onSymptomMarkToggled("", mark, null)
         },
         onMarkMedicationTaken = { entryId ->
             if (!state.isInactive) {
@@ -835,14 +834,5 @@ fun CalendarSyncOrchestration(
     DisposableEffect(viewModel, syncViewModel) {
         viewModel.onPendingRemoteCleanup = { syncViewModel.flushPendingRemoteCleanups() }
         onDispose { viewModel.onPendingRemoteCleanup = null }
-    }
-
-    DisposableEffect(viewModel, syncViewModel) {
-        viewModel.onRemoteSymptomMarkDelete = { markId ->
-            syncViewModel.currentUid.value?.let { uid ->
-                syncViewModel.deleteSymptomMarkRemoteUngated(uid, markId)
-            }
-        }
-        onDispose { viewModel.onRemoteSymptomMarkDelete = null }
     }
 }
