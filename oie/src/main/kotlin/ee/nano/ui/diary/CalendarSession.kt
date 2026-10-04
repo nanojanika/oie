@@ -45,6 +45,11 @@ internal class CalendarSession(today: () -> String, private val reloadCalendar: 
         this.month = YearMonth.of(year, month.coerceIn(1, 12))
         reload()
     }
+
+    fun dayChanged(previous: String, today: String) {
+        if (month == YearMonth.from(LocalDate.parse(previous))) month = YearMonth.from(LocalDate.parse(today))
+        reload()
+    }
 }
 
 internal data class ShownMonth(val month: YearMonth, val targetUid: String?) {

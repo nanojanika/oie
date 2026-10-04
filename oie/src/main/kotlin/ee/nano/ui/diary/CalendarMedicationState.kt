@@ -46,7 +46,8 @@ internal class CalendarMedicationState(
     private val markTaken: MarkMedicationTakenUseCase,
     private val profileStore: IUserProfileRepository,
     private val todayProvider: () -> String,
-    private val sync: MedicationSync
+    private val sync: MedicationSync,
+    private val onDayChanged: (previous: String, today: String) -> Unit
 ) {
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -281,9 +282,11 @@ internal class CalendarMedicationState(
 
     fun updateCurrentDayIfNeeded(): Boolean {
         val today = todayProvider()
-        if (today == _currentDay.value) return false
+        val previous = _currentDay.value
+        if (today == previous) return false
         _takenEntryIdsToday.value = emptySet()
         _currentDay.value = today
+        onDayChanged(previous, today)
         return true
     }
 

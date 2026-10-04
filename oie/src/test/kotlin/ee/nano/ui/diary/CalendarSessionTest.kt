@@ -66,6 +66,30 @@ class CalendarSessionTest {
     }
 
     @Test
+    fun `a month-end day change moves a session on the old month into the new one and reloads`() {
+        session.navigateToMonth(2026, 5)
+        session.dayChanged("2026-05-31", "2026-06-01")
+        assertEquals("2026-06", session.shownMonth().key)
+
+        session.navigateToMonth(2026, 12)
+        session.dayChanged("2026-12-31", "2027-01-01")
+        assertEquals("2027-01", session.shownMonth().key)
+        assertEquals(4, reloads)
+    }
+
+    @Test
+    fun `a day change leaves a session on another month there but still reloads`() {
+        session.navigateToMonth(2026, 3)
+        session.dayChanged("2026-05-31", "2026-06-01")
+        assertEquals("2026-03", session.shownMonth().key)
+
+        session.navigateToMonth(2026, 5)
+        session.dayChanged("2026-05-14", "2026-05-15")
+        assertEquals("2026-05", session.shownMonth().key)
+        assertEquals(4, reloads)
+    }
+
+    @Test
     fun `a month outside 1 to 12 is clamped`() {
         session.navigateToMonth(2026, 0)
         assertEquals("2026-01", session.shownMonth().key)
