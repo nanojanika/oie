@@ -1,8 +1,8 @@
 package ee.nano.ui.diary
 
 import android.app.Application
-import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
@@ -36,7 +36,7 @@ import ee.nano.testsupport.calendarViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiaryEntrySaveWiringTest {
 
-    private val dao = mockk<DiaryDao>()
+    private val medications = mockk<IMedicationRepository>()
 
     private val diaryEntries = mockk<IDiaryEntryRepository>()
     private val symptomCatalog = mockk<ISymptomCatalogRepository>()
@@ -52,19 +52,19 @@ class DiaryEntrySaveWiringTest {
         every { profileStore.getSelectedStation() } returns OieStation.DEFAULT
         every { symptomCatalog.getAllSymptoms() } returns flowOf(emptyList())
         every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
-        every { dao.getAllMedications(any()) } returns flowOf(emptyList())
-        coEvery { dao.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
-        coEvery { dao.syncMedicationStatuses(any()) } returns emptyList()
+        every { medications.getAllMedications(any()) } returns flowOf(emptyList())
+        coEvery { medications.getMedicationTakenLogsForDate(any(), any()) } returns emptyList()
+        coEvery { medications.syncMedicationStatuses(any()) } returns emptyList()
         coEvery { diaryEntries.getDatesWithEntries(any(), any()) } returns emptyList()
         coEvery { dayMarks.getQuickMarksForMonth(any(), any()) } returns emptyList()
         coEvery { dayMarks.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
         coEvery { diaryEntries.getEntriesInRange(any(), any(), any()) } returns emptyList()
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns emptyList()
         coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), any()) } returns emptyList()
-        coEvery { dao.getMedicationEntriesForMonthOwn(any(), any()) } returns emptyList()
-        coEvery { dao.getAllMedicationsOnce(any()) } returns emptyList()
-        coEvery { dao.getActiveMedicationEntriesOwn() } returns emptyList()
-        coEvery { dao.getAllMedicationEntriesOwn() } returns emptyList()
+        coEvery { medications.getMedicationEntriesForMonthOwn(any(), any()) } returns emptyList()
+        coEvery { medications.getAllMedicationsOnce(any()) } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesOwn() } returns emptyList()
+        coEvery { medications.getAllMedicationEntriesOwn() } returns emptyList()
         coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
         coEvery { diaryEntries.insertDiarySymptom(any()) } returns Unit
         coEvery { diaryEntries.updateEntry(any()) } returns Unit
@@ -151,7 +151,7 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `saving a new entry inserts it and links symptoms to the room assigned id`() {
-        val viewModel = calendarViewModel(dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = UserProfileStore(application)).apply {
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = UserProfileStore(application)).apply {
             setActiveTargetUid("child-1")
         }
         testDispatcher.scheduler.runCurrent()
@@ -190,7 +190,7 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `an unrated symptom is saved as not rated`() {
-        val viewModel = calendarViewModel(dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = UserProfileStore(application))
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = UserProfileStore(application))
         testDispatcher.scheduler.runCurrent()
         val insertedEntry = slot<DiaryEntry>()
         val insertedSymptoms = mutableListOf<DiarySymptom>()
@@ -217,7 +217,7 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `entry known only remotely is inserted rather than updated`() {
-        val viewModel = calendarViewModel(dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = UserProfileStore(application)).apply {
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = UserProfileStore(application)).apply {
             setActiveTargetUid("child-1")
         }
         testDispatcher.scheduler.runCurrent()
@@ -251,7 +251,7 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `entry present locally is updated in place`() {
-        val viewModel = calendarViewModel(dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = UserProfileStore(application)).apply {
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = UserProfileStore(application)).apply {
             setActiveTargetUid("child-1")
         }
         testDispatcher.scheduler.runCurrent()
@@ -353,7 +353,7 @@ class DiaryEntrySaveWiringTest {
     @Test
     fun `a new entry takes the preselected station`() {
         every { profileStore.getSelectedStation() } returns OieStation.TARTU
-        val viewModel = calendarViewModel(dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = profileStore)
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = profileStore)
         testDispatcher.scheduler.runCurrent()
         val insertedEntry = slot<DiaryEntry>()
         coEvery { diaryEntries.getEntriesForDate(DATE, null) } returns emptyList()
@@ -397,7 +397,7 @@ class DiaryEntrySaveWiringTest {
             stationId = OieStation.TALLINN.id
         )
         every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
-        val viewModel = calendarViewModel(dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = profileStore)
+        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), profileStore = profileStore)
         testDispatcher.scheduler.runCurrent()
         val updated = slot<DiaryEntry>()
         coEvery { diaryEntries.getEntriesForDate(DATE, null) } returns listOf(existing)

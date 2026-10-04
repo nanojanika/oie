@@ -1,7 +1,7 @@
 package ee.nano.ui.diary
 
-import ee.nano.data.local.DiaryDao
 import ee.nano.domain.model.DiaryEntryWithDetails
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.enum.AllergenCategory
@@ -42,7 +42,7 @@ import ee.nano.testsupport.calendarViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
 class DayMarkEdgeCasesTest {
 
-    private val dao = mockk<DiaryDao>(relaxed = true)
+    private val medications = mockk<IMedicationRepository>(relaxed = true)
 
     private val diaryEntries = mockk<IDiaryEntryRepository>(relaxed = true)
     private val symptomCatalog = mockk<ISymptomCatalogRepository>(relaxed = true)
@@ -58,13 +58,13 @@ class DayMarkEdgeCasesTest {
         every { profileStore.getSelectedStation() } returns OieStation.DEFAULT
         every { symptomCatalog.getAllSymptoms() } returns flowOf(emptyList())
         every { symptomCatalog.getAllCustomIcons() } returns flowOf(emptyList())
-        every { dao.getAllMedications(any()) } returns flowOf(emptyList())
+        every { medications.getAllMedications(any()) } returns flowOf(emptyList())
     }
 
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun createViewModel() = calendarViewModel(dao = dao, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), pendingCleanups = pendingCleanups, profileStore = profileStore)
+    private fun createViewModel() = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), pendingCleanups = pendingCleanups, profileStore = profileStore)
         .also { dispatcher.scheduler.runCurrent() }
 
     @Test

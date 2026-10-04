@@ -1,11 +1,11 @@
 package ee.nano.sync
 
-import ee.nano.data.local.DiaryDao
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
+import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
@@ -36,10 +36,10 @@ import ee.nano.util.AppLog
 class SyncViewModel(
     private val profileStore: IUserProfileRepository,
     private val personCache:  IPersonCacheRepository,
-    private val dao:          DiaryDao,
     private val diaryEntries: IDiaryEntryRepository,
     private val symptomCatalog: ISymptomCatalogRepository,
     private val dayMarks: IDayMarkRepository,
+    private val medications: IMedicationRepository,
     private val pendingCleanups: IPendingCleanupRepository,
     private val contextRepo:  ISelectedContextRepository,
     val syncService:          SyncService
@@ -50,9 +50,9 @@ class SyncViewModel(
     private val _selectedContext = MutableStateFlow(contextRepo.selectedContext.value)
     val selectedContext: StateFlow<SelectedAppContext> = _selectedContext.asStateFlow()
 
-    suspend fun getLocalMedicationEntry(id: Long): MedicationEntry? = dao.getMedicationEntry(id)
-    suspend fun getLocalMedicationEntryByRemoteId(remoteId: Long): MedicationEntry? = dao.getMedicationEntryByRemoteId(remoteId)
-    suspend fun getLocalMedicationRecord(id: Long): MedicationRecord? = dao.getMedicationRecord(id)
+    suspend fun getLocalMedicationEntry(id: Long): MedicationEntry? = medications.getMedicationEntry(id)
+    suspend fun getLocalMedicationEntryByRemoteId(remoteId: Long): MedicationEntry? = medications.getMedicationEntryByRemoteId(remoteId)
+    suspend fun getLocalMedicationRecord(id: Long): MedicationRecord? = medications.getMedicationRecord(id)
 
     fun getPersonName(uid: String?): String? = personCache.getPersonName(uid)
 
@@ -500,8 +500,8 @@ class SyncViewModel(
                                 .groupBy({ it.first }, { it.second })
                                 .mapValues { it.value.distinct() }
 
-                            val localEntries = dao.getMedicationEntriesInRange(start, end, null)
-                            val localRecords = dao.getAllMedicationsOnce(null).associateBy { it.id }
+                            val localEntries = medications.getMedicationEntriesInRange(start, end, null)
+                            val localRecords = medications.getAllMedicationsOnce(null).associateBy { it.id }
                             medPeriods = localEntries.mapNotNull { entry ->
                                 val record = localRecords[entry.medicationId] ?: return@mapNotNull null
                                 MedicationPeriodDisplay(
