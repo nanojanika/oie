@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
-class GestureAndTimeInputBehaviourTest {
+class GestureAndTimeInputTest {
 
     @get:Rule
     val composeRule = createComposeRule()

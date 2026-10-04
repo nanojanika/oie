@@ -13,7 +13,7 @@ class NoNoiseCommentSourceTest {
         DRAFT("changelog or draft note"),
         CODE("commented-out code"),
         LABEL("bare label"),
-        TODO("TODO/FIXME without a tracking reference")
+        TODO("TODO/FIXME marker")
     }
 
     private data class Finding(val line: Int, val kind: Kind, val text: String)
@@ -78,8 +78,7 @@ class NoNoiseCommentSourceTest {
     private fun isLabel(text: String) =
         '─' !in text && (BARE_LABEL.matches(text) || ASCII_RULE_LABEL.matches(text))
 
-    private fun isUnreferencedTodo(text: String) =
-        TODO_OR_FIXME.containsMatchIn(text) && !ISSUE_ID.containsMatchIn(text)
+    private fun isTodo(text: String) = TODO_OR_FIXME.containsMatchIn(text)
 
     private fun findings(code: String): List<Finding> {
         val comments = commentsOf(code)
@@ -92,13 +91,13 @@ class NoNoiseCommentSourceTest {
                 DRAFT_NOTE.containsMatchIn(t) || FOR_NOW.containsMatchIn(t) -> Kind.DRAFT
                 c.wholeLine && COMMENTED_OUT_CODE.matches(t) -> Kind.CODE
                 c.wholeLine && standalone && isLabel(t) -> Kind.LABEL
-                isUnreferencedTodo(t) -> Kind.TODO
+                isTodo(t) -> Kind.TODO
                 else -> null
             }
             kind?.let { Finding(c.line, it, t) }
         }
         val fromBlocks = comments.blockLines
-            .filter { (_, text) -> isUnreferencedTodo(text) }
+            .filter { (_, text) -> isTodo(text) }
             .map { (line, text) -> Finding(line, Kind.TODO, text) }
         return (fromLineComments + fromBlocks).sortedBy { it.line }
     }
@@ -114,7 +113,7 @@ class NoNoiseCommentSourceTest {
             findings(file.readText()).map { "$path:${it.line} ${it.kind.label}: ${it.text}" }
         }
         assertTrue(
-            "Noise comments (rule 4): delete them, or rewrite as a why comment:\n" + report.joinToString("\n"),
+            "Noise comments: delete them, or rewrite as a why comment:\n" + report.joinToString("\n"),
             report.isEmpty()
         )
     }
@@ -172,7 +171,7 @@ class NoNoiseCommentSourceTest {
     }
 
     @Test
-    fun `why comments, kdoc, markers, banners, referenced todos and urls are not flagged`() {
+    fun `why comments, kdoc, markers, banners, and urls are not flagged`() {
         val sample = """
             |/**
             | * The old value stays until the end of the sync, for now. Sample:
@@ -186,15 +185,13 @@ class NoNoiseCommentSourceTest {
             |    // when it has not changed since the last sync.
             |    a()
             |    // Skip rows Room keeps
-            |    // for an auto-generated id.
+            |    // for an auto-generated id (see the id column).
             |    b()
-            |    // preserved (E11): the original order of the sheet's callbacks
+            |    // preserved: the original order of the sheet's callbacks
             |    c()
             |    // ── Section ──
             |    d()
-            |    // TODO: resolve paths through repoFile
             |    val url = "https://example.com//path" // the station feed
-            |    /* FIXME: two passes */
             |    // Sizes
             |    // Sized in dp, not sp, so the glyph does not grow with the font scale.
             |    e()
@@ -222,7 +219,5 @@ class NoNoiseCommentSourceTest {
         )
 
         val TODO_OR_FIXME = Regex("""\b(?:TODO|FIXME)\b""")
-
-        val ISSUE_ID = Regex("""#\d+""")
     }
 }

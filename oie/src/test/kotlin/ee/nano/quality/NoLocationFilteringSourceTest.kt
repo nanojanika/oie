@@ -91,7 +91,7 @@ class NoLocationFilteringSourceTest {
         }
 
         assertEquals(
-            "a record's station is compared somewhere not yet reviewed forbids filtering records by " +
+            "a record's station is compared somewhere not yet reviewed - filtering records by " +
                 "location. Remove it, or add it to ALLOWED with the reason it cannot hide a record: $unreviewed",
             emptyList<Pair<String, String>>(),
             unreviewed

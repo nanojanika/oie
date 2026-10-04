@@ -31,7 +31,7 @@ class LayeringSourceTest {
 
         val notKept = layeringAllowlist.filterNot { it.removedBy == "kept" }
         assertEquals(
-            "Every entry must be a deliberate \"kept\" exception; fix the violation instead of adding one:\n" +
+            "Every entry must be a deliberate \"kept\" exception; fix the violation instead:\n" +
                 notKept.joinToString("\n") { "${it.file} → ${it.ref} (removedBy=${it.removedBy})" },
             emptyList<Allowed>(),
             notKept,
@@ -166,21 +166,21 @@ class LayeringSourceTest {
     fun `the ratchet reports unlisted violations and stale entries`() {
         val (unlisted, stale) = ratchet(
             listOf(Violation("A", "r", "L1", 3), Violation("C", "s", "L4", 7)),
-            listOf(Allowed("A", "r", setOf("L1"), "11.9"), Allowed("B", "q", setOf("L3"), "11.5")),
+            listOf(Allowed("A", "r", setOf("L1"), "temporary"), Allowed("B", "q", setOf("L3"), "temporary")),
         )
         assertEquals(1, unlisted.size)
         assertTrue(unlisted.single(), listOf("C:7", "s", "L4").all { it in unlisted.single() })
-        assertEquals(listOf("B → q (L3; removedBy=11.5)"), stale)
+        assertEquals(listOf("B → q (L3; removedBy=temporary)"), stale)
     }
 
     @Test
     fun `the ratchet reports a new rule on a listed pair and a rule that is gone`() {
         val (unlisted, stale) = ratchet(
             listOf(Violation("A", "r", "L1", 3), Violation("A", "r", "L2", 5), Violation("B", "q", "L1", 2)),
-            listOf(Allowed("A", "r", setOf("L1"), "11.9"), Allowed("B", "q", setOf("L1", "L4"), "11.17")),
+            listOf(Allowed("A", "r", setOf("L1"), "temporary"), Allowed("B", "q", setOf("L1", "L4"), "temporary")),
         )
         assertEquals(listOf("A:5 → r (L2)"), unlisted)
-        assertEquals(listOf("B → q (L4; removedBy=11.17)"), stale)
+        assertEquals(listOf("B → q (L4; removedBy=temporary)"), stale)
     }
 
     private fun assertRefs(path: String, code: String, vararg expected: Pair<String, String>, declared: Map<String, Set<String>> = emptyMap()) {
