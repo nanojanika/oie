@@ -135,16 +135,11 @@ class EffectivenessEvidenceRepositoryImpl(
         val localSymptoms = symptomCatalog.getAllSymptomsOnce().associateBy { it.id }
         val localMedications = medicationRepository.getAllMedicationsUnfilteredOnce().associateBy { it.id }
 
-        val filteredEntries = diaryDetails
-            .filter { it.entry.date in start..end }
-            .map { it.entry }
-            
-        val filteredSymptoms = diaryDetails
-            .filter { it.entry.date in start..end }
-            .flatMap { it.symptoms }
+        val detailsInRange = diaryDetails.filter { it.entry.date in start..end }
+        val filteredEntries = detailsInRange.map { it.entry }
+        val filteredSymptoms = detailsInRange.flatMap { it.symptoms }
 
-        val embeddedRecords = diaryDetails
-            .filter { it.entry.date in start..end }
+        val embeddedRecords = detailsInRange
             .flatMap { it.symptomRecords }
             .distinctBy { it.id }
         val knownSymptomIds = embeddedRecords.mapTo(mutableSetOf()) { it.id }
