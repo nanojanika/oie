@@ -32,6 +32,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import ee.nano.testsupport.FakeFirebaseProvider
+import ee.nano.testsupport.FakeMedicationRepository
 import ee.nano.testsupport.syncService
 import ee.nano.domain.model.AccountDeletionRequest
 import ee.nano.domain.model.RoleChangeRequest
@@ -45,7 +46,7 @@ class SyncServiceRoleTest {
 
     private val context = mockk<Context>(relaxed = true)
     private val profileStore = mockk<UserProfileStore>(relaxed = true)
-    private val medications = mockk<ee.nano.domain.repository.IMedicationRepository>(relaxed = true)
+    private val medications = FakeMedicationRepository()
     private val testScope = TestScope(UnconfinedTestDispatcher())
     
     private lateinit var syncService: SyncService

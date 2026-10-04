@@ -30,8 +30,9 @@ import org.junit.Test
 class BuildPersonExportBlockUseCaseTest {
 
     private val sneeze = SymptomRecord(id = 1L, nameEt = "Aevastamine", icon = "🤧")
+    private val catalog = FakeSymptomCatalogRepository(listOf(sneeze))
     private val dayMarks = FakeDayMarkRepository()
-    private val diaryEntries = FakeDiaryEntryRepository(dayMarks = dayMarks)
+    private val diaryEntries = FakeDiaryEntryRepository(dayMarks = dayMarks, catalog = catalog)
     private val cleanups = FakePendingCleanupRepository()
     private val profile = FakeUserProfileRepository().apply { save(get().copy(nickname = "Ann", avatar = "🦊")) }
     private val personCache = FakePersonCacheRepository(profile)
@@ -43,7 +44,7 @@ class BuildPersonExportBlockUseCaseTest {
         pending: IPendingCleanupRepository = cleanups,
     ) = runBlocking {
         BuildPersonExportBlockUseCase(
-            diaryEntries, FakeSymptomCatalogRepository(listOf(sneeze)), dayMarks, medications, pending,
+            diaryEntries, catalog, dayMarks, medications, pending,
             profile, personCache, sync, sync, sync
         )(key, START, END, emptySet(), AppLanguage.ET)
     }

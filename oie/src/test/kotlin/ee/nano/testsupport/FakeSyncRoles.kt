@@ -48,8 +48,11 @@ internal class FakeSyncRoles :
     var childLinkPreview: ChildLinkPreview? = null
     var linkedChildResult: LinkedChild? = null
     var fetchedSymptomMarks: Map<String, List<SymptomMark>> = emptyMap()
+    var fetchFailure: Exception? = null
     var deleteAccountResult: Boolean = true
     var deleteDependentResult: Boolean = true
+    var deleteAccountAnswer: suspend () -> Boolean = { deleteAccountResult }
+    var deleteDependentAnswer: suspend (parentUid: String, depId: String) -> Boolean = { _, _ -> deleteDependentResult }
     var ownerNicknameValue: String? = null
 
     override val isAvailable = MutableStateFlow(false)
@@ -145,8 +148,11 @@ internal class FakeSyncRoles :
     override fun deleteQuickMarkRemote(uid: String, markId: Long) { calls += Call("deleteQuickMarkRemote", listOf(uid, markId)) }
     override fun uploadSymptomMark(uid: String, mark: SymptomMark) { calls += Call("uploadSymptomMark", listOf(uid, mark)) }
     override fun deleteSymptomMarkRemote(uid: String, markId: Long) { calls += Call("deleteSymptomMarkRemote", listOf(uid, markId)) }
-    override suspend fun fetchSymptomMarks(uid: String): List<SymptomMark> =
-        fetchedSymptomMarks[uid].orEmpty().also { calls += Call("fetchSymptomMarks", listOf(uid)) }
+    override suspend fun fetchSymptomMarks(uid: String): List<SymptomMark> {
+        calls += Call("fetchSymptomMarks", listOf(uid))
+        fetchFailure?.let { throw it }
+        return fetchedSymptomMarks[uid].orEmpty()
+    }
     override fun uploadDiaryEntry(uid: String, entry: DiaryEntry) { calls += Call("uploadDiaryEntry", listOf(uid, entry)) }
     override fun uploadDiaryEntryFull(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) {
         calls += Call("uploadDiaryEntryFull", listOf(uid, entry, s, a, sr))
@@ -168,13 +174,18 @@ internal class FakeSyncRoles :
     override suspend fun uploadMedicationTakenLogAwait(uid: String, log: MedicationTakenLog) = awaited("uploadMedicationTakenLogAwait", listOf(uid, log))
     override fun deleteMedicationTakenLogRemote(uid: String, logId: Long) { calls += Call("deleteMedicationTakenLogRemote", listOf(uid, logId)) }
 
-    override suspend fun deleteAccount(): Boolean = deleteAccountResult.also { calls += Call("deleteAccount") }
+    override suspend fun deleteAccount(): Boolean {
+        calls += Call("deleteAccount")
+        return deleteAccountAnswer()
+    }
     override fun createDependent(parentUid: String, nickname: String, avatar: String) { calls += Call("createDependent", listOf(parentUid, nickname, avatar)) }
     override fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String) {
         calls += Call("updateDependent", listOf(parentUid, depId, nickname, avatar))
     }
-    override suspend fun deleteDependent(parentUid: String, depId: String): Boolean =
-        deleteDependentResult.also { calls += Call("deleteDependent", listOf(parentUid, depId)) }
+    override suspend fun deleteDependent(parentUid: String, depId: String): Boolean {
+        calls += Call("deleteDependent", listOf(parentUid, depId))
+        return deleteDependentAnswer(parentUid, depId)
+    }
     override fun uploadCurrentProfile() { calls += Call("uploadCurrentProfile") }
     override fun getOwnerNickname(): String? = ownerNicknameValue
     override fun rescheduleSyncedReminders() { calls += Call("rescheduleSyncedReminders") }

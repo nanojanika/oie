@@ -102,4 +102,31 @@ class FakeSyncRolesTest {
         }
         assertEquals(listOf(FakeSyncRoles.Call("uploadMedicationTakenLogAwait", listOf("u1", log))), roles.calls)
     }
+
+    @Test
+    fun `a fetch is recorded and then throws the configured failure`() = runBlocking {
+        val roles = FakeSyncRoles().apply { fetchFailure = IllegalStateException("offline") }
+
+        try {
+            roles.fetchSymptomMarks("u1")
+            fail("expected the configured failure")
+        } catch (e: IllegalStateException) {
+            assertEquals("offline", e.message)
+        }
+        assertEquals(listOf(FakeSyncRoles.Call("fetchSymptomMarks", listOf("u1"))), roles.calls)
+    }
+
+    @Test
+    fun `the deletions answer their result fields until a test replaces the answer`() = runBlocking {
+        val roles = FakeSyncRoles().apply { deleteAccountResult = false; deleteDependentResult = false }
+
+        assertFalse(roles.deleteAccount())
+        assertFalse(roles.deleteDependent("p", "d"))
+
+        roles.deleteAccountAnswer = { true }
+        roles.deleteDependentAnswer = { parent, dep -> parent == "p" && dep == "d" }
+        assertTrue(roles.deleteAccount())
+        assertTrue(roles.deleteDependent("p", "d"))
+        assertEquals(listOf("deleteAccount", "deleteDependent", "deleteAccount", "deleteDependent"), roles.callNames())
+    }
 }

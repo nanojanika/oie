@@ -27,7 +27,7 @@ class LoadForecastMarkOverlaysUseCaseTest {
     private val cough = SymptomRecord(id = 2L, nameEt = "Köha", icon = "😮‍💨")
     private val catalog = FakeSymptomCatalogRepository(listOf(sneeze, cough))
     private val dayMarks = FakeDayMarkRepository()
-    private val diaryEntries = FakeDiaryEntryRepository(dayMarks = dayMarks)
+    private val diaryEntries = FakeDiaryEntryRepository(dayMarks = dayMarks, catalog = catalog)
     private val drops = MedicationRecord(id = 3L, name = "Tilgad")
     private val sync = FakeSyncRoles()
 

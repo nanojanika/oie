@@ -23,8 +23,10 @@ import org.junit.Test
 
 class SaveDiaryEntryUseCaseTest {
 
-    private val entries = FakeDiaryEntryRepository()
-    private val catalog = FakeSymptomCatalogRepository(listOf(SymptomRecord(id = 1L, nameEt = "Nohu", icon = "🤧")))
+    private val catalog = FakeSymptomCatalogRepository(
+        listOf(SymptomRecord(id = 1L, nameEt = "Nohu", icon = "🤧"), SymptomRecord(id = 2L, nameEt = "Silmasügelus", icon = "👁")),
+    )
+    private val entries = FakeDiaryEntryRepository(catalog = catalog)
     private val cleanups = FakePendingCleanupRepository()
 
     private val saved = mutableListOf<Triple<DiaryEntry, List<DiarySymptom>, List<AllergenEntry>>>()
