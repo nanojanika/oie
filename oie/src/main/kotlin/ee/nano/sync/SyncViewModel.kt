@@ -13,6 +13,17 @@ import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_DEPENDENT
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.sync.AccountCommands
+import ee.nano.domain.sync.DependentsData
+import ee.nano.domain.sync.DiaryRemoteWrites
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.LinkedParentsData
+import ee.nano.domain.sync.ListenerSettlement
+import ee.nano.domain.sync.MedicationRemoteWrites
+import ee.nano.domain.sync.OwnRemoteData
+import ee.nano.domain.sync.RelationCommands
+import ee.nano.domain.sync.RelationsState
+import ee.nano.domain.sync.SyncAuthState
 import ee.nano.util.DateUtils
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -42,7 +53,17 @@ class SyncViewModel(
     private val medications: IMedicationRepository,
     private val pendingCleanups: IPendingCleanupRepository,
     private val contextRepo:  ISelectedContextRepository,
-    val syncService:          SyncService
+    private val syncAuth: SyncAuthState,
+    private val ownRemoteData: OwnRemoteData,
+    private val linkedChildrenData: LinkedChildrenData,
+    private val dependentsData: DependentsData,
+    private val linkedParentsData: LinkedParentsData,
+    private val listenerSettlement: ListenerSettlement,
+    private val relationsState: RelationsState,
+    private val relationCommands: RelationCommands,
+    private val diaryWrites: DiaryRemoteWrites,
+    private val medicationWrites: MedicationRemoteWrites,
+    private val accountCommands: AccountCommands
 ) : ViewModel() {
 
     val profile: StateFlow<UserProfile> = profileStore.profileFlow
@@ -56,43 +77,43 @@ class SyncViewModel(
 
     fun getPersonName(uid: String?): String? = personCache.getPersonName(uid)
 
-    val isFirebaseAvailable:  StateFlow<Boolean>                        = syncService.isAvailable
-    val currentUid:           StateFlow<String?>                        = syncService.currentUid
-    val linkedChildren:       StateFlow<List<LinkedChild>>              = syncService.linkedChildren
-    val linkedChildrenLoaded: StateFlow<Boolean>                        = syncService.linkedChildrenLoaded
-    val childrenQuickMarks:   StateFlow<Map<String, List<QuickMark>>>   = syncService.childrenQuickMarks
-    val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>>  = syncService.childrenDiaryEntries
-    val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = syncService.childrenDiaryDetails
-    val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = syncService.childrenSymptomMarks
-    val dependents:           StateFlow<List<DependentPerson>>          = syncService.dependents
-    val linkedParentsSettled: StateFlow<Boolean> get() = syncService.linkedParentsSettled
-    val dependentsSettled:    StateFlow<Boolean> get() = syncService.dependentsSettled
-    val settledListenerKeys:  StateFlow<Set<String>> get() = syncService.settledListenerKeys
-    val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = syncService.dependentSymptomMarks
-    val dependentQuickMarks:   StateFlow<Map<String, List<QuickMark>>>   = syncService.dependentQuickMarks
-    val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = syncService.dependentDiaryDetails
-    val lastError:            StateFlow<String?>                        = syncService.lastError
-    val writeRejected:        StateFlow<Boolean>                        = syncService.writeRejected
+    val isFirebaseAvailable:  StateFlow<Boolean>                        = syncAuth.isAvailable
+    val currentUid:           StateFlow<String?>                        = syncAuth.currentUid
+    val linkedChildren:       StateFlow<List<LinkedChild>>              = linkedChildrenData.linkedChildren
+    val linkedChildrenLoaded: StateFlow<Boolean>                        = linkedChildrenData.linkedChildrenLoaded
+    val childrenQuickMarks:   StateFlow<Map<String, List<QuickMark>>>   = linkedChildrenData.childrenQuickMarks
+    val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>>  = linkedChildrenData.childrenDiaryEntries
+    val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = linkedChildrenData.childrenDiaryDetails
+    val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = linkedChildrenData.childrenSymptomMarks
+    val dependents:           StateFlow<List<DependentPerson>>          = dependentsData.dependents
+    val linkedParentsSettled: StateFlow<Boolean> get() = linkedParentsData.linkedParentsSettled
+    val dependentsSettled:    StateFlow<Boolean> get() = dependentsData.dependentsSettled
+    val settledListenerKeys:  StateFlow<Set<String>> get() = listenerSettlement.settledListenerKeys
+    val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = dependentsData.dependentSymptomMarks
+    val dependentQuickMarks:   StateFlow<Map<String, List<QuickMark>>>   = dependentsData.dependentQuickMarks
+    val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = dependentsData.dependentDiaryDetails
+    val lastError:            StateFlow<String?>                        = syncAuth.lastError
+    val writeRejected:        StateFlow<Boolean>                        = diaryWrites.writeRejected
 
-    val hasLinkedParents: StateFlow<Boolean> = syncService.hasLinkedParents
+    val hasLinkedParents: StateFlow<Boolean> = linkedParentsData.hasLinkedParents
 
-    val linkedParentsLoaded: StateFlow<Boolean> get() = syncService.linkedParentsLoaded
+    val linkedParentsLoaded: StateFlow<Boolean> get() = linkedParentsData.linkedParentsLoaded
 
-    val linkedParentsList: StateFlow<List<LinkedParent>> = syncService.linkedParentsList
+    val linkedParentsList: StateFlow<List<LinkedParent>> = linkedParentsData.linkedParentsList
 
-    val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = syncService.remoteOwnSymptomMarks
+    val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = ownRemoteData.remoteOwnSymptomMarks
 
-    val remoteOwnMedicationEntries: StateFlow<List<MedicationEntry>> = syncService.remoteOwnMedicationEntries
+    val remoteOwnMedicationEntries: StateFlow<List<MedicationEntry>> = ownRemoteData.remoteOwnMedicationEntries
 
-    val remoteOwnMedicationRecords: StateFlow<List<MedicationRecord>> = syncService.remoteOwnMedicationRecords
+    val remoteOwnMedicationRecords: StateFlow<List<MedicationRecord>> = ownRemoteData.remoteOwnMedicationRecords
 
-    val remoteOwnMedicationTakenLogs: StateFlow<List<MedicationTakenLog>> = syncService.remoteOwnMedicationTakenLogs
+    val remoteOwnMedicationTakenLogs: StateFlow<List<MedicationTakenLog>> = ownRemoteData.remoteOwnMedicationTakenLogs
 
-    val remoteOwnQuickMarks: StateFlow<List<QuickMark>> = syncService.remoteOwnQuickMarks
+    val remoteOwnQuickMarks: StateFlow<List<QuickMark>> = ownRemoteData.remoteOwnQuickMarks
 
-    val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = syncService.remoteOwnDiaryEntries
+    val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = ownRemoteData.remoteOwnDiaryEntries
 
-    val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>> = syncService.remoteOwnDiaryDetails
+    val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>> = ownRemoteData.remoteOwnDiaryDetails
 
     val hasOwnRemoteData: StateFlow<Boolean> = combine(
         remoteOwnSymptomMarks,
@@ -105,25 +126,25 @@ class SyncViewModel(
         flows.any { (it as? List<*>)?.isNotEmpty() == true }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = syncService.childrenMedicationEntries
+    val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = linkedChildrenData.childrenMedicationEntries
 
-    val childrenMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = syncService.childrenMedicationRecords
+    val childrenMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = linkedChildrenData.childrenMedicationRecords
 
-    val childrenMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = syncService.childrenMedicationTakenLogs
+    val childrenMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = linkedChildrenData.childrenMedicationTakenLogs
 
-    val roleChangeRequests: StateFlow<List<RoleChangeRequest>> = syncService.roleChangeRequests
+    val roleChangeRequests: StateFlow<List<RoleChangeRequest>> = relationsState.roleChangeRequests
 
-    val accountDeletionRequests: StateFlow<List<AccountDeletionRequest>> = syncService.accountDeletionRequests
+    val accountDeletionRequests: StateFlow<List<AccountDeletionRequest>> = relationsState.accountDeletionRequests
 
-    val systemMessages: StateFlow<List<SystemMessage>> = syncService.systemMessages
+    val systemMessages: StateFlow<List<SystemMessage>> = relationsState.systemMessages
 
-    val roleChangePending: StateFlow<Boolean> = syncService.roleChangePending
+    val roleChangePending: StateFlow<Boolean> = relationsState.roleChangePending
 
-    val dependentMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = syncService.dependentMedicationEntries
+    val dependentMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = dependentsData.dependentMedicationEntries
 
-    val dependentMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = syncService.dependentMedicationRecords
+    val dependentMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = dependentsData.dependentMedicationRecords
 
-    val dependentMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = syncService.dependentMedicationTakenLogs
+    val dependentMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = dependentsData.dependentMedicationTakenLogs
 
     private val _selectedChildUids = MutableStateFlow<Set<String>>(emptySet())
     val selectedChildUids: StateFlow<Set<String>> = _selectedChildUids
@@ -635,7 +656,7 @@ class SyncViewModel(
     }
 
     fun selectExclusivePerson(uid: String?) {
-        val currentUidVal = syncService.currentUid.value
+        val currentUidVal = syncAuth.currentUid.value
         AppLog.d("SyncViewModel") { "selectExclusivePerson: targetUid=$uid, currentUid=$currentUidVal" }
         
         if (uid.isNullOrBlank() || (currentUidVal != null && uid == currentUidVal)) {
@@ -667,25 +688,25 @@ class SyncViewModel(
     }
 
     fun createDependent(nickname: String, avatar: String) {
-        val parentUid = syncService.currentUid.value ?: return
-        syncService.createDependent(parentUid, nickname, avatar)
+        val parentUid = syncAuth.currentUid.value ?: return
+        accountCommands.createDependent(parentUid, nickname, avatar)
     }
 
     fun updateDependent(id: String, nickname: String, avatar: String) {
-        val parentUid = syncService.currentUid.value ?: return
-        syncService.updateDependent(parentUid, id, nickname, avatar)
+        val parentUid = syncAuth.currentUid.value ?: return
+        accountCommands.updateDependent(parentUid, id, nickname, avatar)
     }
 
     private val _deletingDependentIds = MutableStateFlow<Set<String>>(emptySet())
     val deletingDependentIds: StateFlow<Set<String>> = _deletingDependentIds.asStateFlow()
 
     fun deleteDependent(id: String) {
-        val parentUid = syncService.currentUid.value ?: return
+        val parentUid = syncAuth.currentUid.value ?: return
         if (id in _deletingDependentIds.value) return
         _deletingDependentIds.value = _deletingDependentIds.value + id
         viewModelScope.launch {
             try {
-                if (!syncService.deleteDependent(parentUid, id)) return@launch
+                if (!accountCommands.deleteDependent(parentUid, id)) return@launch
                 _selectedDependentIds.value = _selectedDependentIds.value - id
                 if (_selectedContext.value.activePerson == PersonTarget.ManagedDependent(id)) {
                     setActivePerson(PersonTarget.Self)
@@ -698,28 +719,28 @@ class SyncViewModel(
 
     fun toggleDependentSymptomMark(dependentId: String, dateStr: String) {
         if (!canWriteFor(dependentId)) return
-        val parentUid = syncService.currentUid.value ?: return
+        val parentUid = syncAuth.currentUid.value ?: return
         toggleRemoteDateItem(
             items = dependentSymptomMarks.value[dependentId].orEmpty(),
             dateStr = dateStr,
             itemDate = SymptomMark::date,
             itemId = SymptomMark::id,
             create = { newRemoteSymptomMark(dateStr) },
-            delete = { markId -> syncService.deleteDependentSymptomMark(parentUid, dependentId, markId) },
-            insert = { mark -> syncService.uploadDependentSymptomMark(parentUid, dependentId, mark) }
+            delete = { markId -> diaryWrites.deleteDependentSymptomMark(parentUid, dependentId, markId) },
+            insert = { mark -> diaryWrites.uploadDependentSymptomMark(parentUid, dependentId, mark) }
         )
     }
 
     fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark) {
         if (!canWriteFor(dependentId)) return
-        val parentUid = syncService.currentUid.value ?: return
-        syncService.uploadDependentSymptomMark(parentUid, dependentId, mark)
+        val parentUid = syncAuth.currentUid.value ?: return
+        diaryWrites.uploadDependentSymptomMark(parentUid, dependentId, mark)
     }
 
     fun deleteDependentSymptomMark(dependentId: String, markId: Long) {
         if (!canWriteFor(dependentId)) return
-        val parentUid = syncService.currentUid.value ?: return
-        syncService.deleteDependentSymptomMark(parentUid, dependentId, markId)
+        val parentUid = syncAuth.currentUid.value ?: return
+        diaryWrites.deleteDependentSymptomMark(parentUid, dependentId, markId)
     }
 
     enum class PairingStatus { IDLE, GENERATED, SUCCESS, FAILED, EXPIRED }
@@ -734,11 +755,11 @@ class SyncViewModel(
 
     fun generatePairingCode() {
         viewModelScope.launch {
-            val code = syncService.generatePairingCode()
+            val code = relationCommands.generatePairingCode()
             _pairingCode.value = code
             if (code != null) {
                 _pairingStatus.value = PairingStatus.GENERATED
-                syncService.listenToPairingCodeDeletion(code) {
+                relationCommands.listenToPairingCodeDeletion(code) {
                     if (_pairingStatus.value == PairingStatus.GENERATED) {
                         _pairingStatus.value = PairingStatus.FAILED
                     }
@@ -759,50 +780,50 @@ class SyncViewModel(
     }
 
     suspend fun previewChildLinkByCode(code: String): ChildLinkPreview? =
-        syncService.previewChildByCode(code.uppercase())
+        relationCommands.previewChildByCode(code.uppercase())
 
     suspend fun linkChildByCodeAndWait(code: String, allowExistingUpdate: Boolean = false): LinkedChild? =
-        syncService.linkChildByCode(code.uppercase(), allowExistingUpdate)
+        relationCommands.linkChildByCode(code.uppercase(), allowExistingUpdate)
 
     fun linkChildByCode(code: String, allowExistingUpdate: Boolean = false) {
         viewModelScope.launch {
-            syncService.linkChildByCode(code.uppercase(), allowExistingUpdate)
+            relationCommands.linkChildByCode(code.uppercase(), allowExistingUpdate)
         }
     }
 
     fun unlinkChild(uid: String) {
-        syncService.unlinkChild(uid)
+        relationCommands.unlinkChild(uid)
         if (_selectedContext.value.activePerson == PersonTarget.LinkedChild(uid)) {
             setActivePerson(PersonTarget.Self)
         }
     }
 
     fun requestRoleChange() {
-        syncService.requestRoleChange()
+        relationCommands.requestRoleChange()
     }
 
     fun approveRoleChange(childUid: String) {
-        syncService.approveRoleChange(childUid)
+        relationCommands.approveRoleChange(childUid)
     }
 
     fun denyRoleChange(childUid: String) {
-        syncService.denyRoleChange(childUid)
+        relationCommands.denyRoleChange(childUid)
     }
 
     fun requestAccountDeletion() {
-        syncService.requestAccountDeletion()
+        relationCommands.requestAccountDeletion()
     }
 
     fun approveAccountDeletion(childUid: String) {
-        syncService.approveAccountDeletion(childUid)
+        relationCommands.approveAccountDeletion(childUid)
     }
 
     fun denyAccountDeletion(childUid: String) {
-        syncService.denyAccountDeletion(childUid)
+        relationCommands.denyAccountDeletion(childUid)
     }
 
     fun deleteMessage(messageId: String) {
-        syncService.deleteMessage(messageId)
+        relationCommands.deleteMessage(messageId)
     }
 
     private val _accountDeletionInProgress = MutableStateFlow(false)
@@ -852,7 +873,7 @@ class SyncViewModel(
         return viewModelScope.async {
             var deleted = false
             try {
-                deleted = syncService.deleteAccount()
+                deleted = accountCommands.deleteAccount()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -894,14 +915,14 @@ class SyncViewModel(
         }
     }
 
-    fun clearLastError() = syncService.clearLastError()
-    fun dismissWriteRejected() = syncService.dismissWriteRejected()
+    fun clearLastError() = syncAuth.clearLastError()
+    fun dismissWriteRejected() = diaryWrites.dismissWriteRejected()
 
     fun saveProfile(profile: UserProfile) {
         val stored = profileStore.get()
         val role = if (profileStore.isSetupComplete()) stored.role else profile.role
         profileStore.save(profile.copy(role = role, isInactive = stored.isInactive, pendingDeletion = stored.pendingDeletion))
-        syncService.uploadCurrentProfile()
+        accountCommands.uploadCurrentProfile()
     }
 
     fun selectedChildEntries(): List<DiaryEntry> =
@@ -919,31 +940,31 @@ class SyncViewModel(
 
     fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?) {
         if (!canWriteFor(uid.ifBlank { null })) return
-        val currentUid = syncService.currentUid.value ?: return
+        val currentUid = syncAuth.currentUid.value ?: return
         val targetUid  = uid.ifBlank { currentUid }
         if (insertedMark != null) {
-            syncService.uploadSymptomMark(targetUid, insertedMark)
+            diaryWrites.uploadSymptomMark(targetUid, insertedMark)
         } else if (deletedMarkId != null) {
-            syncService.deleteSymptomMarkRemote(targetUid, deletedMarkId)
+            diaryWrites.deleteSymptomMarkRemote(targetUid, deletedMarkId)
         }
     }
 
     fun uploadQuickMark(mark: QuickMark, targetUid: String? = null) {
         if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncService.currentUid.value ?: return
-        syncService.uploadQuickMark(uid, mark)
+        val uid = targetUid ?: syncAuth.currentUid.value ?: return
+        diaryWrites.uploadQuickMark(uid, mark)
     }
 
     fun uploadQuickMarkCorrection(mark: QuickMark, targetUid: String? = null) {
         if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncService.currentUid.value ?: return
-        syncService.uploadQuickMark(uid, mark, isCorrection = true)
+        val uid = targetUid ?: syncAuth.currentUid.value ?: return
+        diaryWrites.uploadQuickMark(uid, mark, isCorrection = true)
     }
 
     fun deleteQuickMarkRemote(markId: Long, targetUid: String? = null) {
         if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncService.currentUid.value ?: return
-        syncService.deleteQuickMarkRemote(uid, markId)
+        val uid = targetUid ?: syncAuth.currentUid.value ?: return
+        diaryWrites.deleteQuickMarkRemote(uid, markId)
     }
 
     fun uploadDiaryEntryFull(
@@ -954,62 +975,64 @@ class SyncViewModel(
         targetUid: String? = null
     ) {
         if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncService.currentUid.value ?: return
-        syncService.uploadDiaryEntryFull(uid, entry, symptoms, allergens, symptomRecords)
+        val uid = targetUid ?: syncAuth.currentUid.value ?: return
+        diaryWrites.uploadDiaryEntryFull(uid, entry, symptoms, allergens, symptomRecords)
     }
 
     fun deleteDiaryEntryRemote(entryId: Long, targetUid: String? = null) {
         if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncService.currentUid.value ?: return
-        syncService.deleteDiaryEntryRemote(uid, entryId)
+        val uid = targetUid ?: syncAuth.currentUid.value ?: return
+        diaryWrites.deleteDiaryEntryRemote(uid, entryId)
     }
 
     fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String? = null, record: MedicationRecord? = null) {
         if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncService.currentUid.value ?: return
-        syncService.uploadMedicationEntry(uid, entry, record)
+        val uid = targetUid ?: syncAuth.currentUid.value ?: return
+        medicationWrites.uploadMedicationEntry(uid, entry, record)
     }
 
     fun deleteMedicationEntryRemote(entryId: Long, targetUid: String? = null) {
         if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncService.currentUid.value ?: return
-        syncService.deleteMedicationEntryRemote(uid, entryId)
+        val uid = targetUid ?: syncAuth.currentUid.value ?: return
+        medicationWrites.deleteMedicationEntryRemote(uid, entryId)
     }
 
     fun uploadMedicationRecord(record: MedicationRecord, targetUid: String? = null) {
         if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncService.currentUid.value ?: return
-        syncService.uploadMedicationRecord(uid, record)
+        val uid = targetUid ?: syncAuth.currentUid.value ?: return
+        medicationWrites.uploadMedicationRecord(uid, record)
     }
 
     fun deleteMedicationRecordRemote(recordId: Long, targetUid: String? = null) {
         if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncService.currentUid.value ?: return
-        syncService.deleteMedicationRecordRemote(uid, recordId)
+        val uid = targetUid ?: syncAuth.currentUid.value ?: return
+        medicationWrites.deleteMedicationRecordRemote(uid, recordId)
     }
 
     fun uploadMedicationTakenLog(log: MedicationTakenLog, targetUid: String? = null) {
         if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncService.currentUid.value ?: return
-        syncService.uploadMedicationTakenLog(uid, log)
+        val uid = targetUid ?: syncAuth.currentUid.value ?: return
+        medicationWrites.uploadMedicationTakenLog(uid, log)
     }
 
     fun deleteMedicationTakenLogRemote(logId: Long, targetUid: String? = null) {
         if (!canWriteFor(targetUid)) return
-        val uid = targetUid ?: syncService.currentUid.value ?: return
-        syncService.deleteMedicationTakenLogRemote(uid, logId)
+        val uid = targetUid ?: syncAuth.currentUid.value ?: return
+        medicationWrites.deleteMedicationTakenLogRemote(uid, logId)
     }
 
     fun deleteOwnRemoteSymptomMarkByDate(dateStr: String) {
         if (!canWriteFor(null)) return
         val mark = remoteOwnSymptomMarks.value.find { it.date == dateStr } ?: return
-        val uid  = syncService.currentUid.value ?: return
-        syncService.deleteSymptomMarkRemote(uid, mark.id)
+        val uid  = syncAuth.currentUid.value ?: return
+        diaryWrites.deleteSymptomMarkRemote(uid, mark.id)
     }
+
+    fun deleteSymptomMarkRemoteUngated(uid: String, markId: Long) = diaryWrites.deleteSymptomMarkRemote(uid, markId)
 
     fun updateChildSymptomMark(childUid: String, mark: SymptomMark) {
         if (!canWriteFor(childUid)) return
-        syncService.uploadSymptomMark(childUid, mark)
+        diaryWrites.uploadSymptomMark(childUid, mark)
     }
 
     fun toggleChildSymptomMark(childUid: String, dateStr: String) {
@@ -1020,8 +1043,8 @@ class SyncViewModel(
             itemDate = SymptomMark::date,
             itemId = SymptomMark::id,
             create = { newRemoteSymptomMark(dateStr) },
-            delete = { markId -> syncService.deleteSymptomMarkRemote(childUid, markId) },
-            insert = { mark -> syncService.uploadSymptomMark(childUid, mark) }
+            delete = { markId -> diaryWrites.deleteSymptomMarkRemote(childUid, markId) },
+            insert = { mark -> diaryWrites.uploadSymptomMark(childUid, mark) }
         )
     }
 
@@ -1058,7 +1081,7 @@ class SyncViewModel(
             personCache.getPersonType(targetUid) != TYPE_CHILD -> false
             else -> true
         }
-        if (blocked) syncService.reportWriteRejected()
+        if (blocked) diaryWrites.reportWriteRejected()
         return !blocked
     }
 
@@ -1074,7 +1097,7 @@ class SyncViewModel(
     }
 
     private suspend fun runPendingRemoteCleanups() {
-        val ownUid = syncService.currentUid.value ?: return
+        val ownUid = syncAuth.currentUid.value ?: return
         if (profile.value.isInactive) return
         val pending = try { pendingCleanups.getPendingRemoteCleanups() } catch (e: CancellationException) { throw e } catch (e: Exception) {
             logCleanupFailure("pending remote cleanups unreadable", e)
@@ -1109,23 +1132,23 @@ class SyncViewModel(
                 diaryEntries.getEntryById(cleanup.survivorId)?.let { survivor ->
                     val symptoms = diaryEntries.getDiarySymptomsForEntry(survivor.id)
                     val symptomIds = symptoms.map { it.symptomId }.toSet()
-                    syncService.uploadDiaryEntryFullAwait(
+                    diaryWrites.uploadDiaryEntryFullAwait(
                         uid, survivor, symptoms, diaryEntries.getAllergensForEntryOnce(survivor.id),
                         symptomCatalog.getAllSymptomsOnce().filter { it.id in symptomIds }
                     )
                 }
-                if (cleanup.loserId != cleanup.survivorId) syncService.deleteDiaryEntryRemoteAwait(uid, cleanup.loserId)
+                if (cleanup.loserId != cleanup.survivorId) diaryWrites.deleteDiaryEntryRemoteAwait(uid, cleanup.loserId)
             }
             PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS -> {
                 if (cleanup.targetUid != null) return true
-                val plan = planSelfMarkReconcile(dayMarks.getAllSelfSymptomMarks(), syncService.fetchSymptomMarks(uid))
+                val plan = planSelfMarkReconcile(dayMarks.getAllSelfSymptomMarks(), diaryWrites.fetchSymptomMarks(uid))
                 plan.survivors.forEach { planned ->
                     val fresh = dayMarks.getSymptomMarkById(planned.id) ?: return@forEach
                     val merged = fresh.copy(notes = DayRecordMerge.notes(listOf(fresh.notes, planned.notes)))
                     if (merged != fresh) dayMarks.updateSymptomMark(merged)
-                    syncService.uploadSymptomMarkAwait(uid, merged)
+                    diaryWrites.uploadSymptomMarkAwait(uid, merged)
                 }
-                plan.loserIds.forEach { syncService.deleteSymptomMarkRemoteAwait(uid, it) }
+                plan.loserIds.forEach { diaryWrites.deleteSymptomMarkRemoteAwait(uid, it) }
             }
             else -> return false
         }

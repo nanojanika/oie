@@ -644,7 +644,7 @@ class StationInvarianceTest {
             every { syncService.accountDeletionRequests } returns MutableStateFlow(emptyList())
             every { syncService.systemMessages } returns MutableStateFlow(emptyList())
 
-            val viewModel = syncViewModel(profileStore = profileStore, personCache = profileStore, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, contextRepo = contextRepo, syncService = syncService)
+            val viewModel = syncViewModel(profileStore = profileStore, personCache = profileStore, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, contextRepo = contextRepo, sync = syncService)
             viewModel.loadForecastMarkOverlays(SEASON_START_DATE, SEASON_END_DATE)
             dispatcher.scheduler.advanceUntilIdle()
 
