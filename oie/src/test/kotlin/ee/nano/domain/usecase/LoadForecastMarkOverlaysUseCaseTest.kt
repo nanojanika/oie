@@ -123,19 +123,41 @@ class LoadForecastMarkOverlaysUseCaseTest {
     }
 
     @Test
-    fun `a dependent has day marks and medication only`() {
+    fun `a dependent's show-all overlays join day marks, diary details and quick marks in range, and its medication`() {
         sync.dependentSymptomMarks.value = mapOf("dep" to listOf(SymptomMark(id = 1L, date = "2026-05-02"), SymptomMark(id = 2L, date = "2026-06-02")))
+        sync.dependentDiaryDetails.value = mapOf("dep" to listOf(detail(5L, "2026-05-04", 2L), detail(6L, "2026-06-04", 1L)))
+        sync.dependentQuickMarks.value = mapOf("dep" to listOf(QuickMark(id = 1L, date = "2026-05-04", icon = "🌧"), QuickMark(id = 2L, date = "2026-06-05", icon = "☀")))
         val course = MedicationEntry(id = 9L, medicationId = 3L, startDate = "2026-05-01")
         sync.dependentMedicationEntries.value = mapOf("dep" to listOf(course))
         sync.dependentMedicationRecords.value = mapOf("dep" to emptyList())
 
         val overlays = load(PersonTarget.ManagedDependent("dep"))
 
-        assertEquals(setOf("2026-05-02"), overlays.trendMarkedDates)
-        assertEquals(emptyMap<String, List<String>>(), overlays.markIconsByDate)
-        assertEquals(emptyMap<String, List<String>>(), overlays.symptomsByDate)
+        assertEquals(setOf("2026-05-02", "2026-05-04"), overlays.trendMarkedDates)
+        assertEquals(mapOf("2026-05-04" to listOf("😮‍💨", "🌧")), overlays.markIconsByDate)
+        assertEquals(mapOf("2026-05-04" to listOf("😮‍💨 Köha")), overlays.symptomsByDate)
         assertEquals("a course without its record is left out", emptyList<Any>(), overlays.medicationPeriods)
-        assertEquals(emptySet<String>(), load(PersonTarget.ManagedDependent("dep"), symptomIds = setOf(1L)).trendMarkedDates)
+    }
+
+    @Test
+    fun `a dependent's monitored symptom and any-mark filters work as for a linked child`() {
+        sync.dependentSymptomMarks.value = mapOf("dep" to listOf(SymptomMark(id = 1L, date = "2026-05-02")))
+        sync.dependentDiaryDetails.value = mapOf("dep" to listOf(detail(5L, "2026-05-04", 77L)))
+        sync.dependentQuickMarks.value = mapOf("dep" to listOf(QuickMark(id = 1L, date = "2026-05-06", icon = "🌧")))
+        val resolver: (DiaryEntryWithDetails) -> List<DiarySymptom> = { d -> d.symptoms.map { it.copy(symptomId = 1L) } }
+
+        val sneezing = load(PersonTarget.ManagedDependent("dep"), symptomIds = setOf(1L), symptomsOf = resolver)
+        assertEquals(setOf("2026-05-04"), sneezing.trendMarkedDates)
+        assertEquals("quick marks are not shown for a specific symptom", mapOf("2026-05-04" to listOf("🤧")), sneezing.markIconsByDate)
+        assertEquals(mapOf("2026-05-04" to listOf("🤧 Aevastamine")), sneezing.symptomsByDate)
+
+        val coughing = load(PersonTarget.ManagedDependent("dep"), symptomIds = setOf(2L), symptomsOf = resolver)
+        assertEquals(ForecastMarkOverlays(emptySet(), emptyMap(), emptyMap(), emptyList()), coughing)
+
+        val anyMark = load(PersonTarget.ManagedDependent("dep"), symptomIds = setOf(MARKED_DAY_SYMPTOM_ID), symptomsOf = resolver)
+        assertEquals(setOf("2026-05-02"), anyMark.trendMarkedDates)
+        assertEquals(mapOf("2026-05-06" to listOf("🌧")), anyMark.markIconsByDate)
+        assertEquals(emptyMap<String, List<String>>(), anyMark.symptomsByDate)
     }
 
     @Test
@@ -202,20 +224,21 @@ class LoadForecastMarkOverlaysUseCaseTest {
     }
 
     @Test
-    fun `the own synced entries are placed only when the own synced overlays are shown`() {
+    fun `a person's synced entries are placed only when that person's overlays are shown`() {
         sync.remoteOwnDiaryDetails.value = listOf(detail(5L, "2026-05-04", 2L))
         sync.childrenDiaryDetails.value = mapOf("child" to listOf(detail(6L, "2026-05-05", 1L)))
+        sync.dependentDiaryDetails.value = mapOf("dep" to listOf(detail(7L, "2026-05-06", 1L)), "other" to listOf(detail(8L, "2026-05-07", 1L)))
         val placed = mutableListOf<Long>()
         val recordingResolver: (DiaryEntryWithDetails) -> List<DiarySymptom> = { d -> placed += d.entry.id; d.symptoms }
 
         load(PersonTarget.LinkedChild("child"), symptomsOf = recordingResolver)
         load(PersonTarget.ManagedDependent("dep"), symptomsOf = recordingResolver)
         load(PersonTarget.Self, symptomsOf = recordingResolver)
-        assertEquals("only the child's entry was placed", listOf(6L), placed)
+        assertEquals("only the shown child's and dependent's entries were placed", listOf(6L, 7L), placed)
 
         sync.hasLinkedParents.value = true
         load(PersonTarget.Self, symptomsOf = recordingResolver)
-        assertEquals(listOf(6L, 5L), placed)
+        assertEquals(listOf(6L, 7L, 5L), placed)
     }
 
     private companion object {

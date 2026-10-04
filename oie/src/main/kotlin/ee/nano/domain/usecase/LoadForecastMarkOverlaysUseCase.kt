@@ -53,8 +53,10 @@ class LoadForecastMarkOverlaysUseCase(
                 val childDetails = linkedChildrenData.childrenDiaryDetails.value[activePerson.uid]?.resolved()
                 linkedChildOverlays(activePerson.uid, childDetails, filter())
             }
-            is PersonTarget.ManagedDependent ->
-                dependentOverlays(activePerson.id, filter())
+            is PersonTarget.ManagedDependent -> {
+                val dependentDetails = dependentsData.dependentDiaryDetails.value[activePerson.id]?.resolved()
+                dependentOverlays(activePerson.id, dependentDetails, filter())
+            }
             PersonTarget.Self ->
                 if (linkedParentsData.hasLinkedParents.value) {
                     val ownRemoteDetails = ownRemoteData.remoteOwnDiaryDetails.value.resolved()
@@ -133,6 +135,20 @@ class LoadForecastMarkOverlaysUseCase(
                 .groupBy({ it.first }, { it.second })
                 .mapValues { it.value.distinct() }
 
+        fun syncedOverlays(
+            marks: List<SymptomMark>?,
+            entries: List<DiaryEntry>?,
+            details: List<DiaryEntryWithDetails>?,
+            quickMarks: List<QuickMark>?,
+            medicationEntries: List<MedicationEntry>?,
+            medicationRecords: List<MedicationRecord>?
+        ) = ForecastMarkOverlays(
+            trendMarkedDates = syncedTrendDates(marks, entries, details),
+            markIconsByDate = mergeIconMaps(details?.let { detailIcons(it) } ?: emptyMap(), quickMarkIcons(quickMarks)),
+            symptomsByDate = details?.let { detailSymptomLabels(it) } ?: emptyMap(),
+            medicationPeriods = syncedMedicationPeriods(medicationEntries, medicationRecords)
+        )
+
         fun syncedMedicationPeriods(
             entries: List<MedicationEntry>?,
             records: List<MedicationRecord>?
@@ -145,59 +161,35 @@ class LoadForecastMarkOverlaysUseCase(
         }
     }
 
-    private fun linkedChildOverlays(uid: String, childDetails: List<DiaryEntryWithDetails>?, filter: OverlayFilter): ForecastMarkOverlays {
-        val trendDates = filter.syncedTrendDates(
-            linkedChildrenData.childrenSymptomMarks.value[uid],
-            linkedChildrenData.childrenDiaryEntries.value[uid],
-            childDetails
+    private fun linkedChildOverlays(uid: String, childDetails: List<DiaryEntryWithDetails>?, filter: OverlayFilter) =
+        filter.syncedOverlays(
+            marks = linkedChildrenData.childrenSymptomMarks.value[uid],
+            entries = linkedChildrenData.childrenDiaryEntries.value[uid],
+            details = childDetails,
+            quickMarks = linkedChildrenData.childrenQuickMarks.value[uid],
+            medicationEntries = linkedChildrenData.childrenMedicationEntries.value[uid],
+            medicationRecords = linkedChildrenData.childrenMedicationRecords.value[uid]
         )
-        val qmIcons = filter.quickMarkIcons(linkedChildrenData.childrenQuickMarks.value[uid])
-        val deIcons = childDetails?.let { filter.detailIcons(it) } ?: emptyMap()
-        return ForecastMarkOverlays(
-            trendMarkedDates = trendDates,
-            markIconsByDate = mergeIconMaps(deIcons, qmIcons),
-            symptomsByDate = childDetails?.let { filter.detailSymptomLabels(it) } ?: emptyMap(),
-            medicationPeriods = filter.syncedMedicationPeriods(
-                linkedChildrenData.childrenMedicationEntries.value[uid],
-                linkedChildrenData.childrenMedicationRecords.value[uid]
-            )
-        )
-    }
 
-    private fun dependentOverlays(depId: String, filter: OverlayFilter): ForecastMarkOverlays {
-        val trendDates = if (filter.showsPlainMarks) {
-            dependentsData.dependentSymptomMarks.value[depId]
-                ?.filter { it.date in filter.range }?.map { it.date }?.toSet() ?: emptySet()
-        } else emptySet()
-        return ForecastMarkOverlays(
-            trendMarkedDates = trendDates,
-            markIconsByDate = emptyMap(),
-            symptomsByDate = emptyMap(),
-            medicationPeriods = filter.syncedMedicationPeriods(
-                dependentsData.dependentMedicationEntries.value[depId],
-                dependentsData.dependentMedicationRecords.value[depId]
-            )
+    private fun dependentOverlays(depId: String, dependentDetails: List<DiaryEntryWithDetails>?, filter: OverlayFilter) =
+        filter.syncedOverlays(
+            marks = dependentsData.dependentSymptomMarks.value[depId],
+            entries = dependentDetails?.map { it.entry },
+            details = dependentDetails,
+            quickMarks = dependentsData.dependentQuickMarks.value[depId],
+            medicationEntries = dependentsData.dependentMedicationEntries.value[depId],
+            medicationRecords = dependentsData.dependentMedicationRecords.value[depId]
         )
-    }
 
-    private fun remoteSelfOverlays(ownRemoteDetails: List<DiaryEntryWithDetails>, filter: OverlayFilter): ForecastMarkOverlays {
-        val trendDates = filter.syncedTrendDates(
-            ownRemoteData.remoteOwnSymptomMarks.value,
-            ownRemoteData.remoteOwnDiaryEntries.value,
-            ownRemoteDetails
+    private fun remoteSelfOverlays(ownRemoteDetails: List<DiaryEntryWithDetails>, filter: OverlayFilter) =
+        filter.syncedOverlays(
+            marks = ownRemoteData.remoteOwnSymptomMarks.value,
+            entries = ownRemoteData.remoteOwnDiaryEntries.value,
+            details = ownRemoteDetails,
+            quickMarks = ownRemoteData.remoteOwnQuickMarks.value,
+            medicationEntries = ownRemoteData.remoteOwnMedicationEntries.value,
+            medicationRecords = ownRemoteData.remoteOwnMedicationRecords.value
         )
-        val qmIcons = filter.quickMarkIcons(ownRemoteData.remoteOwnQuickMarks.value)
-        val deIcons = filter.detailIcons(ownRemoteDetails)
-        return ForecastMarkOverlays(
-            trendMarkedDates = trendDates,
-            markIconsByDate = mergeIconMaps(deIcons, qmIcons),
-            symptomsByDate = filter.detailSymptomLabels(ownRemoteDetails),
-            medicationPeriods = filter.syncedMedicationPeriods(
-                ownRemoteData.remoteOwnMedicationEntries.value,
-                ownRemoteData.remoteOwnMedicationRecords.value
-            )
-        )
-    }
 
     private suspend fun localSelfOverlays(filter: OverlayFilter): ForecastMarkOverlays {
         val start = filter.start
