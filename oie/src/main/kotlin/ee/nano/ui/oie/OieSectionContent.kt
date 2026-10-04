@@ -264,8 +264,8 @@ fun OieSectionContent(
                     )
                 )
             }
-
-        } }
+        }
+        }
 
         val tabs = ActiveTab.values()
         TabRow(

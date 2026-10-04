@@ -39,9 +39,9 @@ fun PeriodStatsCard(
         preset.label(lang)
     }
 
-    val highestPeak  = stats.maxByOrNull { it.value.maxValue }
-    val dominantInfo = highestPeak?.key?.let { OieIndicator.fromId(it) }
-    val dominantStat = highestPeak?.value
+    val highestPeak     = stats.maxByOrNull { it.value.maxValue }
+    val highestPeakInfo = highestPeak?.key?.let { OieIndicator.fromId(it) }
+    val highestPeakStat = highestPeak?.value
 
     val speciesWithOieCount = stats.values.count { it.maxValue > 0 }
 
@@ -71,11 +71,11 @@ fun PeriodStatsCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 StatCell(
-                    value = dominantInfo?.let { "${it.icon} ${it.displayName(lang)}" } ?: "—",
+                    value = highestPeakInfo?.let { "${it.icon} ${it.displayName(lang)}" } ?: "—",
                     label = AppStrings.get("stats.dominant", lang)
                 )
                 StatCell(
-                    value = "${dominantStat?.maxValue?.toInt() ?: 0} ${AppStrings.get("season.unit", lang)}",
+                    value = "${highestPeakStat?.maxValue?.toInt() ?: 0} ${AppStrings.get("season.unit", lang)}",
                     label = AppStrings.get("stats.peak_value", lang)
                 )
                 StatCell(
@@ -88,10 +88,10 @@ fun PeriodStatsCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                if (!dominantStat?.peakDate.isNullOrEmpty()) {
+                if (!highestPeakStat?.peakDate.isNullOrEmpty()) {
                     LabelledValue(
                         label = AppStrings.get("stats.peak_date", lang),
-                        value = dominantStat!!.peakDate
+                        value = highestPeakStat!!.peakDate
                     )
                 }
                 if (risingCount > 0) {

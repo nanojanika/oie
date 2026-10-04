@@ -181,6 +181,8 @@ class SyncService(
         listenerManager.removeOwnRemoteDataListeners()
     }
 
+    override suspend fun awaitCurrentUid(timeoutMillis: Long) = authManager.awaitCurrentUid(timeoutMillis)
+
     internal class DependentBeingDeletedException : IllegalStateException("The dependent is being deleted")
 
     override fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean) {
@@ -274,11 +276,6 @@ class SyncService(
         val isDep = dependents.value.any { it.id == uid }
         diaryManager.deleteDiaryEntryRemote(dbOrThrow(), current, uid, entryId, isDep)
     }
-
-    suspend fun loadProfileFromFirestore(uid: String): UserProfile? =
-        profileManager.loadProfileFromFirestore(dbOrThrow(), uid)
-
-    override suspend fun awaitCurrentUid(timeoutMillis: Long) = authManager.awaitCurrentUid(timeoutMillis)
 
     override suspend fun generatePairingCode(): String? = relationManager.generatePairingCode(dbOrThrow(), currentUid.value ?: "", { authManager.setLastError(it) })
     override fun listenToPairingCodeDeletion(code: String, onDeleted: () -> Unit) {
@@ -444,6 +441,9 @@ class SyncService(
         signOutAndRestore()
         return true
     }
+
+    suspend fun loadProfileFromFirestore(uid: String): UserProfile? =
+        profileManager.loadProfileFromFirestore(dbOrThrow(), uid)
 
     override fun createDependent(parentUid: String, nickname: String, avatar: String) = profileManager.createDependent(dbOrThrow(), parentUid, nickname, avatar, { authManager.setLastError(it) })
     override fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String) = profileManager.updateDependent(dbOrThrow(), parentUid, depId, nickname, avatar, { authManager.setLastError(it) })

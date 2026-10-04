@@ -51,7 +51,7 @@ fun DayCell(
     val lang = LocalAppLanguage.current
     val showsDiary   = (day.hasDiaryEntry || extraHasDiary) && showOwnData
     val symptomIcons = day.symptomIcons + extraSymptomIcons
-    val description = if (day.isPadding) null else calendarDayDescription(
+    val description =if (day.isPadding) null else calendarDayDescription(
         day            = day,
         lang           = lang,
         hasDiaryEntry  = showsDiary,

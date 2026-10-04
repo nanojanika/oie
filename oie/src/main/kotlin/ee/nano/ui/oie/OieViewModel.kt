@@ -22,6 +22,7 @@ import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.ui.common.MARKED_DAY_SYMPTOM_ID
 import ee.nano.util.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -35,9 +36,8 @@ private const val TAG = "OieViewModel"
 
 private const val LAGGING_STATION_BUFFER_DAYS = 14
 
-private const val MARKED_DAY_SYMPTOM_ID = -1L
-
 private const val TREND_UP_FACTOR = 1.15
+
 private const val TREND_DOWN_FACTOR = 0.85
 
 sealed class OieUiState {
