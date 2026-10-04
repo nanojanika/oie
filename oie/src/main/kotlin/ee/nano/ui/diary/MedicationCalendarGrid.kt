@@ -103,19 +103,19 @@ fun MedicationDayCell(
     val isLandscape    = rememberIsLandscape()
     val isActualTablet = rememberIsActualTablet()
     val cellRatio      = when {
-        isActualTablet && isLandscape -> 1.4f
-        isActualTablet                -> 1.0f
-        isLandscape                   -> 1.8f
-        else                          -> 0.85f
+        isActualTablet && isLandscape -> SymptomCalendarDefaults.RATIO_TABLET_LANDSCAPE
+        isActualTablet                -> SymptomCalendarDefaults.RATIO_TABLET_PORTRAIT
+        isLandscape                   -> SymptomCalendarDefaults.RATIO_PHONE_LANDSCAPE
+        else                          -> SymptomCalendarDefaults.RATIO_PHONE_PORTRAIT
     }
     Box(
         modifier = modifier
             .aspectRatio(cellRatio)
-            .padding(if (isLandscape) 1.dp else 2.dp)
+            .padding(if (isLandscape) SymptomCalendarDefaults.CELL_PADDING_LANDSCAPE else SymptomCalendarDefaults.CELL_PADDING_PORTRAIT)
             .clip(RoundedCornerShape(8.dp))
             .then(
                 if (day.isToday) Modifier.border(
-                    1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)
+                    SymptomCalendarDefaults.TODAY_BORDER_WIDTH, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)
                 ) else Modifier
             )
             .clickable(enabled = !day.isPadding, onClick = onClick)

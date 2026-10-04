@@ -310,8 +310,6 @@ class GetEffectivenessTimelineUseCase(
     }
 
     companion object {
-        private const val MIN_EXPOSURE_DAYS = 1
-
         private const val MAX_RANGE_DAYS = 366
     }
 }
