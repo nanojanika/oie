@@ -61,7 +61,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import ee.nano.domain.enum.WindowSizeClass
 
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MedicationComparisonOverview(
@@ -319,8 +318,6 @@ fun OieComparisonCard(
         }
     }
 }
-
-
 
 @Composable
 private fun DetailedComparisonSection(
@@ -599,8 +596,6 @@ private fun ComparisonItemRow(
         }
     }
 }
-
-
 
 @Composable
 private fun Modifier.horizontalFadingEdges() = this
