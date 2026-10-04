@@ -29,10 +29,13 @@ class SharedContextSourceTest {
     @Test
     fun `sync view model exposes selected context immutably`() {
         val source = sourceFile("src/main/kotlin/ee/nano/sync/SyncViewModel.kt").readText()
+        val selection = sourceFile("src/main/kotlin/ee/nano/sync/PersonSelectionState.kt").readText()
 
-        assertTrue(source.contains("private val _selectedContext = MutableStateFlow"))
-        assertTrue(source.contains("val selectedContext: StateFlow<SelectedAppContext> = _selectedContext.asStateFlow()"))
+        assertTrue(selection.contains("private val _selectedContext = MutableStateFlow"))
+        assertTrue(selection.contains("val selectedContext: StateFlow<SelectedAppContext> = _selectedContext.asStateFlow()"))
+        assertTrue(source.contains("val selectedContext: StateFlow<SelectedAppContext> = selection.selectedContext"))
         assertFalse(source.contains("val selectedContext: MutableStateFlow<SelectedAppContext>"))
+        assertFalse(selection.contains("val selectedContext: MutableStateFlow<SelectedAppContext>"))
     }
 
     @Test
@@ -67,7 +70,7 @@ class SharedContextSourceTest {
 
     @Test
     fun `legacy person actions delegate to one active person target`() {
-        val source = sourceFile("src/main/kotlin/ee/nano/sync/SyncViewModel.kt").readText()
+        val source = sourceFile("src/main/kotlin/ee/nano/sync/PersonSelectionState.kt").readText()
 
         assertTrue(source.contains("fun setActivePerson(target: PersonTarget)"))
         assertTrue(source.contains("setActivePerson(PersonTarget.Self)"))
@@ -147,7 +150,7 @@ class SharedContextSourceTest {
         assertTrue(appShell.contains("oieVm.setStation(selectedContext.station)"))
         assertTrue(appShell.contains("syncVm.setLastMeasuredDate(lastDate, state.station)"))
         assertTrue(appShell.contains("forecastVm.setLastMeasuredDate(lastDate, state.station)"))
-        assertTrue(syncVm.contains("if (_selectedContext.value.station != station) return false"))
+        assertTrue(syncVm.contains("if (selectedContext.value.station != station) return false"))
     }
 
     @Test
@@ -174,7 +177,7 @@ class SharedContextSourceTest {
         assertTrue(sharedControls.contains("minSelectableIso = if (usesForecastDates)"))
         assertTrue(sharedControls.contains("selectedContext.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()"))
         assertTrue(syncVm.contains("fun setForecastDateRange(start: String, end: String)"))
-        assertTrue(syncVm.contains("val minDate = _selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()"))
+        assertTrue(syncVm.contains("val minDate = selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()"))
         assertTrue(syncVm.contains("val safeStart = if (start < minDate) minDate else start"))
         assertTrue(syncVm.contains("FORECAST_HORIZON_DAYS"))
         assertTrue(syncVm.contains("DateUtils.addDays(safeStart, FORECAST_HORIZON_DAYS - 1)"))

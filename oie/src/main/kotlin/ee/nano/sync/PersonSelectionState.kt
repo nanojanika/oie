@@ -1,0 +1,155 @@
+package ee.nano.sync
+
+import ee.nano.domain.model.PersonTarget
+import ee.nano.domain.model.SelectedAppContext
+import ee.nano.domain.repository.IPersonCacheRepository
+import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
+import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_DEPENDENT
+import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.domain.sync.DependentsData
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.SyncAuthState
+import ee.nano.util.AppLog
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+internal class PersonSelectionState(
+    private val contextRepo: ISelectedContextRepository,
+    private val personCache: IPersonCacheRepository,
+    private val syncAuth: SyncAuthState,
+    private val linkedChildrenData: LinkedChildrenData,
+    private val dependentsData: DependentsData,
+    private val reloadForecastOverlays: () -> Unit
+) {
+
+    private val _selectedContext = MutableStateFlow(contextRepo.selectedContext.value)
+    val selectedContext: StateFlow<SelectedAppContext> = _selectedContext.asStateFlow()
+
+    fun mirror(context: SelectedAppContext) {
+        if (_selectedContext.value != context) {
+            _selectedContext.value = context
+        }
+    }
+
+    private val _selectedChildUids = MutableStateFlow<Set<String>>(emptySet())
+    val selectedChildUids: StateFlow<Set<String>> = _selectedChildUids
+
+    private val _selectedDependentIds = MutableStateFlow<Set<String>>(emptySet())
+    val selectedDependentIds: StateFlow<Set<String>> = _selectedDependentIds
+
+    private val _showOwnData = MutableStateFlow(true)
+    val showOwnData: StateFlow<Boolean> = _showOwnData
+
+    fun toggleOwnData() {
+        if (_selectedContext.value.activePerson == PersonTarget.Self) {
+            _showOwnData.value = true
+        } else {
+            setActivePerson(PersonTarget.Self)
+        }
+    }
+
+    fun toggleChildSelection(uid: String) {
+        if (_selectedContext.value.activePerson == PersonTarget.LinkedChild(uid)) {
+            setActivePerson(PersonTarget.Self)
+        } else {
+            setActivePerson(PersonTarget.LinkedChild(uid))
+        }
+    }
+
+    fun selectAllChildren() {
+        _selectedChildUids.value = linkedChildrenData.linkedChildren.value.map { it.uid }.toSet()
+    }
+
+    fun deselectAllChildren() {
+        _selectedChildUids.value = emptySet()
+    }
+
+    fun toggleDependentSelection(id: String) {
+        if (_selectedContext.value.activePerson == PersonTarget.ManagedDependent(id)) {
+            setActivePerson(PersonTarget.Self)
+        } else {
+            setActivePerson(PersonTarget.ManagedDependent(id))
+        }
+    }
+
+    fun setActivePerson(target: PersonTarget) {
+        when (target) {
+            PersonTarget.Self -> {
+                _selectedChildUids.value = emptySet()
+                _selectedDependentIds.value = emptySet()
+                _showOwnData.value = true
+            }
+            is PersonTarget.LinkedChild -> {
+                _selectedChildUids.value = setOf(target.uid)
+                _selectedDependentIds.value = emptySet()
+                _showOwnData.value = false
+            }
+            is PersonTarget.ManagedDependent -> {
+                _selectedDependentIds.value = setOf(target.id)
+                _selectedChildUids.value = emptySet()
+                _showOwnData.value = false
+            }
+        }
+        contextRepo.updateContext(_selectedContext.value.copy(activePerson = target))
+        reloadForecastOverlays()
+    }
+
+    fun selectExclusivePerson(uid: String?) {
+        val currentUidVal = syncAuth.currentUid.value
+        AppLog.d("SyncViewModel") { "selectExclusivePerson: targetUid=$uid, currentUid=$currentUidVal" }
+        
+        if (uid.isNullOrBlank() || (currentUidVal != null && uid == currentUidVal)) {
+            AppLog.d("SyncViewModel") { "Selecting Self" }
+            setActivePerson(PersonTarget.Self)
+            return
+        }
+
+        if (linkedChildrenData.linkedChildren.value.any { it.uid == uid }) {
+            setActivePerson(PersonTarget.LinkedChild(uid))
+            return
+        }
+        if (dependentsData.dependents.value.any { it.id == uid }) {
+            setActivePerson(PersonTarget.ManagedDependent(uid))
+            return
+        }
+
+        val cachedType = personCache.getPersonType(uid)
+        if (cachedType == TYPE_CHILD) {
+            setActivePerson(PersonTarget.LinkedChild(uid))
+            return
+        }
+        if (cachedType == TYPE_DEPENDENT) {
+            setActivePerson(PersonTarget.ManagedDependent(uid))
+            return
+        }
+
+        setActivePerson(PersonTarget.LinkedChild(uid))
+    }
+
+    fun deselectDependent(id: String) {
+        _selectedDependentIds.value = _selectedDependentIds.value - id
+    }
+
+    fun leaveIfActive(target: PersonTarget) {
+        if (_selectedContext.value.activePerson == target) {
+            setActivePerson(PersonTarget.Self)
+        }
+    }
+
+    class Snapshot(val selectedChildUids: Set<String>, val selectedDependentIds: Set<String>, val showOwnData: Boolean)
+
+    fun snapshot() = Snapshot(_selectedChildUids.value, _selectedDependentIds.value, _showOwnData.value)
+
+    fun reset() {
+        _selectedChildUids.value = emptySet()
+        _selectedDependentIds.value = emptySet()
+        _showOwnData.value = true
+    }
+
+    fun restore(snapshot: Snapshot) {
+        _selectedChildUids.value = snapshot.selectedChildUids
+        _selectedDependentIds.value = snapshot.selectedDependentIds
+        _showOwnData.value = snapshot.showOwnData
+    }
+}
