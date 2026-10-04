@@ -9,6 +9,7 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieForecastSpecies
+import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
@@ -56,6 +57,7 @@ class CorrelationViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val dao = mockk<DiaryDao>()
     private val symptomCatalog = mockk<ISymptomCatalogRepository>()
+    private val dayMarks = mockk<IDayMarkRepository>()
     private val getMergedOieData = mockk<GetMergedOieDataUseCase>()
 
     @Before
@@ -73,8 +75,8 @@ class CorrelationViewModelTest {
         coEvery { dao.getAllergensInRange(any(), any(), null) } returns emptyList()
         coEvery { dao.getMedicationEntriesInRange(any(), any(), null) } returns emptyList()
         coEvery { dao.getAllMedicationsOnce(null) } returns emptyList()
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns emptyList()
-        coEvery { dao.getQuickMarksInRange(any(), any(), null) } returns emptyList()
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns emptyList()
+        coEvery { dayMarks.getQuickMarksInRange(any(), any(), null) } returns emptyList()
         coEvery { dao.hasAnyDiaryData(null) } returns false
     }
 
@@ -88,11 +90,11 @@ class CorrelationViewModelTest {
     fun `local marked day-only evidence in queried range is ready`() = runTest {
         val start = "2026-08-30"
         val end = "2026-09-01"
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } coAnswers {
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } coAnswers {
             listOf(symptomMark(date = firstArg(), stationId = OieStation.TARTU.id))
         }
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(start, end)
         advanceUntilIdle()
 
@@ -100,16 +102,16 @@ class CorrelationViewModelTest {
         assertTrue(state is CorrelationUiState.Ready)
         assertEquals(1, (state as CorrelationUiState.Ready).result.markedDayCount)
         assertEquals(setOf(start), viewModel.symptomMarkedDates.value)
-        coVerify(atLeast = 1) { dao.getSymptomMarksInRange(start, end, null) }
+        coVerify(atLeast = 1) { dayMarks.getSymptomMarksInRange(start, end, null) }
     }
 
     @Test
     fun `local marked day query failure is recoverable error`() = runTest {
         val failure = IllegalStateException("mark query failed")
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } throws failure
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } throws failure
 
         recordingAppLog { lines ->
-            val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+            val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
             advanceUntilIdle()
 
             assertEquals(CorrelationUiState.Error, viewModel.uiState.value)
@@ -121,7 +123,7 @@ class CorrelationViewModelTest {
     fun `station set is derived from the records not from the selected station`() = runTest {
         val start = "2026-08-30"
         val end = "2026-09-01"
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } coAnswers {
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } coAnswers {
             listOf(symptomMark(date = firstArg(), stationId = OieStation.TARTU.id))
         }
 
@@ -130,7 +132,7 @@ class CorrelationViewModelTest {
             getMergedOieData.forStations(any(), any(), any(), capture(stations))
         } returns MultiStationOie(mapOf(OieStation.TARTU to emptyList()), emptySet())
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(start, end)
         advanceUntilIdle()
 
@@ -145,7 +147,7 @@ class CorrelationViewModelTest {
     fun `records spanning three cities are all retrieved`() = runTest {
         val start = "2026-08-30"
         val end = "2026-09-01"
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = start, stationId = OieStation.TALLINN.id),
             symptomMark(date = "2026-08-31", stationId = OieStation.TARTU.id),
             symptomMark(date = end, stationId = OieStation.PARNU.id)
@@ -156,7 +158,7 @@ class CorrelationViewModelTest {
             getMergedOieData.forStations(any(), any(), any(), capture(stations))
         } returns MultiStationOie(emptyMap(), emptySet())
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(start, end)
         advanceUntilIdle()
 
@@ -170,7 +172,7 @@ class CorrelationViewModelTest {
     fun `several records in one city ask for that city once`() = runTest {
         val start = "2026-08-30"
         val end = "2026-09-01"
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = start, stationId = OieStation.TARTU.id),
             symptomMark(date = "2026-08-31", stationId = OieStation.TARTU.id),
             symptomMark(date = end, stationId = OieStation.TARTU.id)
@@ -181,7 +183,7 @@ class CorrelationViewModelTest {
             getMergedOieData.forStations(any(), any(), any(), capture(stations))
         } returns MultiStationOie(mapOf(OieStation.TARTU to emptyList()), emptySet())
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(start, end)
         advanceUntilIdle()
 
@@ -191,11 +193,11 @@ class CorrelationViewModelTest {
 
     @Test
     fun `the single-station entry point is no longer used for the overlaps`() = runTest {
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = "2026-08-30", stationId = OieStation.TARTU.id)
         )
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange("2026-08-30", "2026-09-01")
         advanceUntilIdle()
 
@@ -207,7 +209,7 @@ class CorrelationViewModelTest {
     @Test
     fun `the station-keyed pollen map reaches the analyzer intact`() = runTest {
         val day = "2026-08-30"
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = day, stationId = OieStation.TARTU.id)
         )
         coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
@@ -233,7 +235,7 @@ class CorrelationViewModelTest {
                 failedStations = emptySet()
             )
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
@@ -258,7 +260,7 @@ class CorrelationViewModelTest {
     @Test
     fun `a failed city is named and its records are reported as excluded`() = runTest {
         val day = "2026-08-30"
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = day, stationId = OieStation.TALLINN.id),
             symptomMark(date = day, stationId = OieStation.TARTU.id)
         )
@@ -271,7 +273,7 @@ class CorrelationViewModelTest {
                 failedStations = setOf(OieStation.TARTU)
             )
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
@@ -293,7 +295,7 @@ class CorrelationViewModelTest {
     fun `a mark held both locally and in the remote copy is excluded once`() = runTest {
         val day = "2026-08-30"
         val tartuMark = symptomMark(date = day, stationId = OieStation.TARTU.id)
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = day, stationId = OieStation.TALLINN.id),
             tartuMark
         )
@@ -303,7 +305,7 @@ class CorrelationViewModelTest {
                 failedStations = setOf(OieStation.TARTU)
             )
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(day, day)
         viewModel.setOwnRemoteData(listOf(tartuMark), emptyList(), emptyList(), emptyList())
         advanceUntilIdle()
@@ -315,7 +317,7 @@ class CorrelationViewModelTest {
     @Test
     fun `an emoji quick mark neither adds a city to fetch nor counts as excluded`() = runTest {
         val day = "2026-08-30"
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = day, stationId = OieStation.TALLINN.id)
         )
         val requested = slot<Collection<OieStation>>()
@@ -325,24 +327,24 @@ class CorrelationViewModelTest {
                 failedStations = emptySet()
             )
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
         assertEquals(setOf(OieStation.TALLINN), requested.captured.toSet())
-        coVerify(exactly = 0) { dao.getQuickMarksInRange(any(), any(), any()) }
+        coVerify(exactly = 0) { dayMarks.getQuickMarksInRange(any(), any(), any()) }
     }
 
     @Test
     fun `when every city fails the screen shows the error state, not an empty answer`() = runTest {
         val day = "2026-08-30"
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = day, stationId = OieStation.TARTU.id)
         )
         coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
             MultiStationOie(perStation = emptyMap(), failedStations = setOf(OieStation.TARTU))
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
@@ -355,7 +357,7 @@ class CorrelationViewModelTest {
     @Test
     fun `when no city fails the state carries no caveat at all`() = runTest {
         val day = "2026-08-30"
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = day, stationId = OieStation.TALLINN.id)
         )
         coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
@@ -364,7 +366,7 @@ class CorrelationViewModelTest {
                 failedStations = emptySet()
             )
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
@@ -376,7 +378,7 @@ class CorrelationViewModelTest {
     @Test
     fun `excluded count ignores the records of cities that succeeded`() = runTest {
         val day = "2026-08-30"
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = day, stationId = OieStation.TALLINN.id),
             symptomMark(date = day, stationId = OieStation.TALLINN.id),
             symptomMark(date = day, stationId = OieStation.PARNU.id)
@@ -387,7 +389,7 @@ class CorrelationViewModelTest {
                 failedStations = setOf(OieStation.PARNU)
             )
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
@@ -398,7 +400,7 @@ class CorrelationViewModelTest {
     @Test
     fun `a failed city contributes no overlap even when its forecast would have covered the day`() = runTest {
         val day = "2026-08-30"
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = day, stationId = OieStation.TARTU.id),
             symptomMark(date = day, stationId = OieStation.TALLINN.id)
         )
@@ -407,7 +409,7 @@ class CorrelationViewModelTest {
             FailingForTartuRepository(day),
             TartuForecastRepository(day)
         )
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = realUseCase)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = realUseCase)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
@@ -449,7 +451,7 @@ class CorrelationViewModelTest {
     @Test
     fun `several failed cities are all named`() = runTest {
         val day = "2026-08-30"
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = day, stationId = OieStation.TALLINN.id),
             symptomMark(date = day, stationId = OieStation.TARTU.id),
             symptomMark(date = day, stationId = OieStation.PARNU.id)
@@ -460,7 +462,7 @@ class CorrelationViewModelTest {
                 failedStations = setOf(OieStation.TARTU, OieStation.PARNU)
             )
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
 
@@ -486,7 +488,7 @@ class CorrelationViewModelTest {
         coEvery { dao.getAllergensInRange(any(), any(), dependentUid) } returns listOf(
             AllergenEntry(id = 20, diaryEntryId = 2, name = "Maapähkel", category = AllergenCategory.FOOD)
         )
-        coEvery { dao.getSymptomMarksInRange(any(), any(), dependentUid) } returns emptyList()
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), dependentUid) } returns emptyList()
         coEvery { dao.getDiarySymptomsInRange(any(), any(), dependentUid) } returns emptyList()
         coEvery { dao.getMedicationEntriesInRange(any(), any(), dependentUid) } returns emptyList()
         coEvery { dao.getAllMedicationsOnce(dependentUid) } returns emptyList()
@@ -502,7 +504,7 @@ class CorrelationViewModelTest {
     fun `viewing the owner counts only the owner's allergens`() = runTest {
         stubOwnerAndDependentAllergens()
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(allergenDay, allergenDay)
         advanceUntilIdle()
 
@@ -514,7 +516,7 @@ class CorrelationViewModelTest {
     fun `viewing a dependent counts only that dependent's allergens`() = runTest {
         stubOwnerAndDependentAllergens()
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(allergenDay, allergenDay)
         viewModel.setActiveTargetUid(dependentUid)
         advanceUntilIdle()
@@ -527,7 +529,7 @@ class CorrelationViewModelTest {
     fun `own data hidden loads no local allergens`() = runTest {
         stubOwnerAndDependentAllergens()
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(allergenDay, allergenDay)
         viewModel.setShowOwnData(false)
         viewModel.setExternalSymptomData(
@@ -548,7 +550,7 @@ class CorrelationViewModelTest {
             DiarySymptom(diaryEntryId = 1, symptomId = 5)
         )
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(allergenDay, allergenDay)
         viewModel.setShowOwnData(false)
         viewModel.setExternalSymptomData(
@@ -567,12 +569,12 @@ class CorrelationViewModelTest {
         stubOwnerAndDependentAllergens()
         coEvery { dao.getEntriesInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dao.getAllergensInRange(any(), any(), linkedChildUid) } returns emptyList()
-        coEvery { dao.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dao.getDiarySymptomsInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dao.getMedicationEntriesInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dao.getAllMedicationsOnce(linkedChildUid) } returns emptyList()
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(allergenDay, allergenDay)
         viewModel.setExternalSymptomData(
             marks = emptyList(),
@@ -597,17 +599,17 @@ class CorrelationViewModelTest {
     fun `a linked child's synced marks and entries decide the cities to fetch`() = runTest {
         coEvery { dao.getEntriesInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dao.getAllergensInRange(any(), any(), linkedChildUid) } returns emptyList()
-        coEvery { dao.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dao.getDiarySymptomsInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dao.getMedicationEntriesInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dao.getAllMedicationsOnce(linkedChildUid) } returns emptyList()
-        coEvery { dao.getQuickMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dayMarks.getQuickMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dao.hasAnyDiaryData(linkedChildUid) } returns false
         val stations = mutableListOf<Collection<OieStation>>()
         coEvery { getMergedOieData.forStations(any(), any(), any(), capture(stations)) } returns
             MultiStationOie(emptyMap(), emptySet())
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(allergenDay, allergenDay)
         viewModel.setExternalSymptomData(
             marks = listOf(SymptomMark(date = allergenDay, targetUid = linkedChildUid, stationId = OieStation.PARNU.id)),
@@ -635,7 +637,7 @@ class CorrelationViewModelTest {
     ) {
         coEvery { dao.getEntriesInRange(any(), any(), linkedChildUid) } returns entries
         coEvery { dao.getAllergensInRange(any(), any(), linkedChildUid) } returns allergens
-        coEvery { dao.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dao.getDiarySymptomsInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dao.getMedicationEntriesInRange(any(), any(), linkedChildUid) } returns emptyList()
         coEvery { dao.getAllMedicationsOnce(linkedChildUid) } returns emptyList()
@@ -651,7 +653,7 @@ class CorrelationViewModelTest {
     @Test
     fun `a superseded load cannot overwrite the newer answer`() = runTest {
         val day = "2026-08-30"
-        coEvery { dao.getSymptomMarksInRange(any(), any(), null) } returns listOf(
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), null) } returns listOf(
             symptomMark(date = day, stationId = OieStation.TALLINN.id)
         )
         val olderRunReleased = CompletableDeferred<Unit>()
@@ -669,7 +671,7 @@ class CorrelationViewModelTest {
             }
         }
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(day, day)
         advanceUntilIdle()
         assertEquals("the older run is still waiting", CorrelationUiState.Loading, viewModel.uiState.value)
@@ -691,7 +693,7 @@ class CorrelationViewModelTest {
         coEvery { getMergedOieData.forStations(any(), any(), any(), capture(stations)) } returns
             MultiStationOie(emptyMap(), emptySet())
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(day, day)
         viewModel.setShowOwnData(false)
         viewModel.setOwnRemoteData(
@@ -715,7 +717,7 @@ class CorrelationViewModelTest {
         coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns
             MultiStationOie(emptyMap(), emptySet())
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(day, day)
         viewModel.setOwnRemoteData(
             marks = listOf(symptomMark(date = day, stationId = OieStation.TALLINN.id)),
@@ -731,10 +733,10 @@ class CorrelationViewModelTest {
         assertTrue(viewModel.symptomMarkedDates.value.isEmpty())
         assertEquals(CorrelationUiState.Empty(false), viewModel.uiState.value)
 
-        clearMocks(dao, answers = false)
+        clearMocks(dao, dayMarks, answers = false)
         viewModel.clearOwnRemoteData()
         advanceUntilIdle()
-        coVerify(exactly = 0) { dao.getSymptomMarksInRange(any(), any(), any()) }
+        coVerify(exactly = 0) { dayMarks.getSymptomMarksInRange(any(), any(), any()) }
     }
 
     @Test
@@ -745,7 +747,7 @@ class CorrelationViewModelTest {
         coEvery { getMergedOieData.forStations(any(), any(), any(), capture(stations)) } returns
             MultiStationOie(emptyMap(), emptySet())
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(day, day)
         viewModel.setOwnRemoteData(
             marks = listOf(symptomMark(date = day, stationId = OieStation.TARTU.id)),
@@ -779,7 +781,7 @@ class CorrelationViewModelTest {
             allergens = listOf(AllergenEntry(id = 30, diaryEntryId = 3, name = "Kass", category = AllergenCategory.ANIMAL))
         )
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(day, day)
         viewModel.setExternalSymptomData(
             marks = emptyList(),
@@ -808,12 +810,12 @@ class CorrelationViewModelTest {
     fun `synced allergens of an entry in a failed city are excluded with it`() = runTest {
         val day = allergenDay
         stubLinkedChildLocalRows()
-        coEvery { dao.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns listOf(
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), linkedChildUid) } returns listOf(
             SymptomMark(date = day, targetUid = linkedChildUid, stationId = OieStation.TALLINN.id)
         )
         coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns tallinnOkTartuFailed(day)
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(day, day)
         viewModel.setExternalSymptomData(
             marks = emptyList(),
@@ -847,7 +849,7 @@ class CorrelationViewModelTest {
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns listOf(SymptomRecord(id = 5, nameEt = "Nohu", icon = "🤧"))
         coEvery { getMergedOieData.forStations(any(), any(), any(), any()) } returns tallinnOkTartuFailed(day)
 
-        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, getMergedOieData = getMergedOieData)
+        val viewModel = correlationViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, getMergedOieData = getMergedOieData)
         viewModel.setDateRange(day, day)
         viewModel.setExternalSymptomData(
             marks = emptyList(),

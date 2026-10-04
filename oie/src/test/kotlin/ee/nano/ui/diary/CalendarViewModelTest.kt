@@ -16,6 +16,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.util.DateUtils
@@ -52,6 +53,7 @@ class CalendarViewModelTest {
 
     private val dao = mockk<DiaryDao>()
     private val symptomCatalog = mockk<ISymptomCatalogRepository>()
+    private val dayMarks = mockk<IDayMarkRepository>()
     private val oieRepo = mockk<IOieRepository>(relaxed = true)
     private val application = mockk<Application>(relaxed = true)
     private val profileStore = mockk<IUserProfileRepository>(relaxed = true)
@@ -71,8 +73,8 @@ class CalendarViewModelTest {
         coEvery { dao.syncMedicationStatuses(any()) } returns emptyList()
         
         coEvery { dao.getDatesWithEntries(any(), any()) } returns emptyList()
-        coEvery { dao.getQuickMarksForMonth(any(), any()) } returns emptyList()
-        coEvery { dao.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
+        coEvery { dayMarks.getQuickMarksForMonth(any(), any()) } returns emptyList()
+        coEvery { dayMarks.getSymptomMarksInRange(any(), any(), any()) } returns emptyList()
         coEvery { dao.getEntriesInRange(any(), any(), any()) } returns emptyList()
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns emptyList()
         coEvery { dao.getDiarySymptomsInRange(any(), any(), any()) } returns emptyList()
@@ -82,7 +84,7 @@ class CalendarViewModelTest {
         coEvery { dao.getAllMedicationEntriesOwn() } returns emptyList()
         coEvery { dao.deleteDiarySymptom(any(), any()) } returns Unit
         coEvery { dao.deleteEntry(any()) } returns Unit
-        coEvery { dao.deleteSymptomMark(any()) } returns Unit
+        coEvery { dayMarks.deleteSymptomMark(any()) } returns Unit
     }
 
     @After
@@ -92,7 +94,7 @@ class CalendarViewModelTest {
 
     @Test(timeout = 30_000)
     fun `loadCalendar triggers medication status sync`() {
-        val viewModel = calendarViewModel(dao = dao, symptomCatalog = symptomCatalog, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = UserProfileStore(application))
+        val viewModel = calendarViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = UserProfileStore(application))
 
         testDispatcher.scheduler.runCurrent()
 
@@ -126,6 +128,7 @@ class CalendarViewModelTest {
         val viewModel = calendarViewModel(
             dao = dao,
             symptomCatalog = symptomCatalog,
+            dayMarks = dayMarks,
             oieRepo = oieRepo,
             reminderScheduler = reminderScheduler,
             todayProvider = { day },
@@ -270,9 +273,9 @@ class CalendarViewModelTest {
     @Test
     fun `legacy local toggle preserves explicit target and callback payloads`() {
         val existing = SymptomMark(id = 31L, date = TEST_DATE, targetUid = "child")
-        coEvery { dao.getSymptomMarkForDate(TEST_DATE, "child") } returnsMany listOf(null, existing)
+        coEvery { dayMarks.getSymptomMarkForDate(TEST_DATE, "child") } returnsMany listOf(null, existing)
         val inserted = slot<SymptomMark>()
-        coEvery { dao.insertSymptomMark(capture(inserted)) } returns 30L
+        coEvery { dayMarks.insertSymptomMark(capture(inserted)) } returns 30L
         val viewModel = createViewModel().apply { setActiveTargetUid("active") }
         val callbacks = mutableListOf<Pair<SymptomMark?, Long?>>()
         viewModel.onSymptomMarkToggled = { mark, deletedId -> callbacks += mark to deletedId }
@@ -288,15 +291,15 @@ class CalendarViewModelTest {
         assertEquals("note", inserted.captured.notes)
         assertEquals("child", inserted.captured.targetUid)
         assertEquals(null to 31L, callbacks[1])
-        coVerify { dao.deleteSymptomMark(existing) }
+        coVerify { dayMarks.deleteSymptomMark(existing) }
     }
 
     @Test
     fun `a day mark takes the preselected station`() {
         every { profileStore.getSelectedStation() } returns OieStation.TARTU
-        coEvery { dao.getSymptomMarkForDate(TEST_DATE, null) } returns null
+        coEvery { dayMarks.getSymptomMarkForDate(TEST_DATE, null) } returns null
         val inserted = slot<SymptomMark>()
-        coEvery { dao.insertSymptomMark(capture(inserted)) } returns 30L
+        coEvery { dayMarks.insertSymptomMark(capture(inserted)) } returns 30L
 
         createViewModel().toggleSymptomMark(TEST_DATE)
         testDispatcher.scheduler.runCurrent()
@@ -309,8 +312,8 @@ class CalendarViewModelTest {
     fun `a quick mark takes the station the form was showing`() {
         every { profileStore.getSelectedStation() } returns OieStation.PARNU
         val inserted = slot<QuickMark>()
-        coEvery { dao.insertQuickMark(capture(inserted)) } returns 12L
-        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        coEvery { dayMarks.insertQuickMark(capture(inserted)) } returns 12L
+        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
 
         createViewModel().insertQuickMark(
             TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27",
@@ -326,8 +329,8 @@ class CalendarViewModelTest {
     fun `a quick mark follows the form location, not the preselection`() {
         every { profileStore.getSelectedStation() } returns OieStation.TALLINN
         val inserted = slot<QuickMark>()
-        coEvery { dao.insertQuickMark(capture(inserted)) } returns 12L
-        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        coEvery { dayMarks.insertQuickMark(capture(inserted)) } returns 12L
+        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
 
         createViewModel().insertQuickMark(
             TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27",
@@ -342,8 +345,8 @@ class CalendarViewModelTest {
     fun `a quick mark added on an existing entry follows that entry's station`() {
         every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
         val inserted = slot<QuickMark>()
-        coEvery { dao.insertQuickMark(capture(inserted)) } returns 12L
-        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        coEvery { dayMarks.insertQuickMark(capture(inserted)) } returns 12L
+        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
 
         createViewModel().insertQuickMark(
             TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27",
@@ -357,13 +360,13 @@ class CalendarViewModelTest {
     @Test
     fun `a locally saved quick mark is uploaded under the id Room kept`() {
         val inserted = slot<QuickMark>()
-        coEvery { dao.insertQuickMark(capture(inserted)) } coAnswers { firstArg<QuickMark>().id }
-        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        coEvery { dayMarks.insertQuickMark(capture(inserted)) } coAnswers { firstArg<QuickMark>().id }
+        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
         val uploaded = mutableListOf<QuickMark>()
         viewModel.onQuickMarkInserted = { mark ->
-            coVerify(exactly = 1) { dao.insertQuickMark(any()) }
+            coVerify(exactly = 1) { dayMarks.insertQuickMark(any()) }
             uploaded += mark
         }
 
@@ -382,8 +385,8 @@ class CalendarViewModelTest {
 
     @Test
     fun `a quick mark saved for another person is uploaded with that person as target`() {
-        coEvery { dao.insertQuickMark(any()) } coAnswers { firstArg<QuickMark>().id }
-        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        coEvery { dayMarks.insertQuickMark(any()) } coAnswers { firstArg<QuickMark>().id }
+        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
         coEvery { dao.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
         coEvery { dao.getActiveMedicationEntriesTarget(any()) } returns emptyList()
         coEvery { dao.getAllMedicationEntriesTarget(any()) } returns emptyList()
@@ -405,8 +408,8 @@ class CalendarViewModelTest {
     @Test
     fun `deleting a local quick mark also deletes the remote copy`() {
         val mark = QuickMark(id = 77L, date = TEST_DATE, timeSlot = TimeSlot.FULL_DAY, hour = null, icon = "\uD83E\uDD27")
-        coEvery { dao.deleteQuickMark(mark) } returns Unit
-        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        coEvery { dayMarks.deleteQuickMark(mark) } returns Unit
+        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
         val deleted = mutableListOf<Long>()
@@ -415,13 +418,13 @@ class CalendarViewModelTest {
         viewModel.deleteQuickMark(mark)
         testDispatcher.scheduler.runCurrent()
 
-        coVerify(exactly = 1) { dao.deleteQuickMark(mark) }
+        coVerify(exactly = 1) { dayMarks.deleteQuickMark(mark) }
         assertEquals(listOf(77L), deleted)
     }
 
     @Test
     fun `local quick mark ids of the shown month are exposed`() {
-        coEvery { dao.getQuickMarksForMonth(any(), any()) } returns listOf(
+        coEvery { dayMarks.getQuickMarksForMonth(any(), any()) } returns listOf(
             QuickMark(id = 5L, date = TEST_DATE, timeSlot = TimeSlot.FULL_DAY, hour = null, icon = "a"),
             QuickMark(id = 6L, date = TEST_DATE, timeSlot = TimeSlot.FULL_DAY, hour = null, icon = "b")
         )
@@ -440,7 +443,7 @@ class CalendarViewModelTest {
         coEvery { dao.insertEntry(capture(inserted)) } returns 5L
         coEvery { dao.insertDiarySymptom(any()) } returns Unit
         coEvery { dao.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
-        coEvery { dao.getSymptomMarkForDate(TEST_DATE, null) } returns null
+        coEvery { dayMarks.getSymptomMarkForDate(TEST_DATE, null) } returns null
         val viewModel = createViewModel()
         viewModel.setMonitoredSymptomIds(setOf(7L))
         testDispatcher.scheduler.runCurrent()
@@ -567,8 +570,8 @@ class CalendarViewModelTest {
         )
         every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
         val updated = slot<SymptomMark>()
-        coEvery { dao.getSymptomMarkForDate(TEST_DATE, null) } returns existing
-        coEvery { dao.updateSymptomMark(capture(updated)) } returns Unit
+        coEvery { dayMarks.getSymptomMarkForDate(TEST_DATE, null) } returns existing
+        coEvery { dayMarks.updateSymptomMark(capture(updated)) } returns Unit
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -590,8 +593,8 @@ class CalendarViewModelTest {
         )
         every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
         val updated = slot<SymptomMark>()
-        coEvery { dao.getSymptomMarkForDate(TEST_DATE, null) } returns existing
-        coEvery { dao.updateSymptomMark(capture(updated)) } returns Unit
+        coEvery { dayMarks.getSymptomMarkForDate(TEST_DATE, null) } returns existing
+        coEvery { dayMarks.updateSymptomMark(capture(updated)) } returns Unit
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -637,8 +640,8 @@ class CalendarViewModelTest {
             stationId = OieStation.TALLINN.id
         )
         val updated = slot<QuickMark>()
-        coEvery { dao.updateQuickMark(capture(updated)) } returns 1
-        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        coEvery { dayMarks.updateQuickMark(capture(updated)) } returns 1
+        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -660,8 +663,8 @@ class CalendarViewModelTest {
             stationId = OieStation.TALLINN.id
         )
         val writes = mutableListOf<QuickMark>()
-        coEvery { dao.updateQuickMark(capture(writes)) } returns 1
-        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        coEvery { dayMarks.updateQuickMark(capture(writes)) } returns 1
+        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -694,8 +697,8 @@ class CalendarViewModelTest {
             icon = "\uD83E\uDD27",
             stationId = OieStation.TALLINN.id
         )
-        coEvery { dao.updateQuickMark(any()) } returns 0
-        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        coEvery { dayMarks.updateQuickMark(any()) } returns 0
+        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
         val viewModel = createViewModel()
         var emitted: QuickMark? = null
         viewModel.onQuickMarkCorrected = { emitted = it }
@@ -732,8 +735,8 @@ class CalendarViewModelTest {
             createdAt = 1_000L,
             stationId = OieStation.TALLINN.id
         )
-        coEvery { dao.getSymptomMarkForDate(TEST_DATE, null) } returns existing
-        coEvery { dao.updateSymptomMark(any()) } returns Unit
+        coEvery { dayMarks.getSymptomMarkForDate(TEST_DATE, null) } returns existing
+        coEvery { dayMarks.updateSymptomMark(any()) } returns Unit
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -753,8 +756,8 @@ class CalendarViewModelTest {
             icon = "\uD83E\uDD27",
             stationId = OieStation.PARNU.id
         )
-        coEvery { dao.updateQuickMark(any()) } returns 1
-        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        coEvery { dayMarks.updateQuickMark(any()) } returns 1
+        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
         val viewModel = createViewModel()
         var emitted: QuickMark? = null
         viewModel.onQuickMarkCorrected = { emitted = it }
@@ -776,8 +779,8 @@ class CalendarViewModelTest {
             icon = "\uD83E\uDD27",
             stationId = OieStation.TALLINN.id
         )
-        coEvery { dao.updateQuickMark(any()) } returns 1
-        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        coEvery { dayMarks.updateQuickMark(any()) } returns 1
+        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
 
@@ -818,7 +821,7 @@ class CalendarViewModelTest {
     @Test(timeout = 30_000)
     fun `the entry form produces the same station for owner and child alike`() {
         listOf(null, "child-1", "dependent-7").forEach { targetUid ->
-            clearMocks(dao, answers = false, recordedCalls = true, verificationMarks = true)
+            clearMocks(dao, dayMarks, answers = false, recordedCalls = true, verificationMarks = true)
             every { profileStore.getSelectedStation() } returns OieStation.TALLINN
             val inserted = slot<DiaryEntry>()
             coEvery { dao.getEntriesForDate(TEST_DATE, targetUid) } returns emptyList()
@@ -860,8 +863,8 @@ class CalendarViewModelTest {
             stationId = OieStation.TALLINN.id
         )
         val updated = slot<QuickMark>()
-        coEvery { dao.updateQuickMark(capture(updated)) } returns 1
-        coEvery { dao.getQuickMarksForDate(any(), any()) } returns emptyList()
+        coEvery { dayMarks.updateQuickMark(capture(updated)) } returns 1
+        coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
         val viewModel = createViewModel().apply { setActiveTargetUid("child-1") }
         testDispatcher.scheduler.runCurrent()
 
@@ -877,8 +880,8 @@ class CalendarViewModelTest {
     fun `a new day mark for a child still takes the parent preselection`() {
         every { profileStore.getSelectedStation() } returns OieStation.JOHVI
         val inserted = slot<SymptomMark>()
-        coEvery { dao.getSymptomMarkForDate(TEST_DATE, "child-1") } returns null
-        coEvery { dao.insertSymptomMark(capture(inserted)) } returns 1L
+        coEvery { dayMarks.getSymptomMarkForDate(TEST_DATE, "child-1") } returns null
+        coEvery { dayMarks.insertSymptomMark(capture(inserted)) } returns 1L
         coEvery { dao.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } returns emptyList()
         val viewModel = createViewModel().apply { setActiveTargetUid("child-1") }
         testDispatcher.scheduler.runCurrent()
@@ -891,7 +894,7 @@ class CalendarViewModelTest {
 
     private fun stubEmptyDay() {
         coEvery { dao.getEntriesForDate(TEST_DATE, null) } returns emptyList()
-        coEvery { dao.getQuickMarksForDate(TEST_DATE, null) } returns emptyList()
+        coEvery { dayMarks.getQuickMarksForDate(TEST_DATE, null) } returns emptyList()
         coEvery { dao.getMedicationEntriesForDate(TEST_DATE, null) } returns emptyList()
     }
 
@@ -1151,7 +1154,7 @@ class CalendarViewModelTest {
     }
 
     private fun createViewModel() =
-        calendarViewModel(dao = dao, symptomCatalog = symptomCatalog, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore)
+        calendarViewModel(dao = dao, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore)
 
     private companion object {
         const val TEST_DATE = "2026-08-20"

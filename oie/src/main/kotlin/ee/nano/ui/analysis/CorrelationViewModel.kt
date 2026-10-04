@@ -19,6 +19,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 
 import androidx.lifecycle.ViewModel
@@ -52,6 +53,7 @@ sealed class CorrelationUiState {
 class CorrelationViewModel(
     private val dao:          DiaryDao,
     private val symptomCatalog: ISymptomCatalogRepository,
+    private val dayMarks: IDayMarkRepository,
     private val getMergedOieData: GetMergedOieDataUseCase
 ) : ViewModel() {
 
@@ -182,7 +184,7 @@ class CorrelationViewModel(
                 val entries = merged.entries
 
                 val ownSymptomMarks: List<SymptomMark> = if (loadLocal) {
-                    dao.getSymptomMarksInRange(startIso, endIso, targetUid)
+                    dayMarks.getSymptomMarksInRange(startIso, endIso, targetUid)
                 } else emptyList()
                 val childSymptomMarks = extraChildSymptomMarks.filter { it.date in startIso..endIso }
                 val ownRemoteMarks = if (includeOwnRemote) {

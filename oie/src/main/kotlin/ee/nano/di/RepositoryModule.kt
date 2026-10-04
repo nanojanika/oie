@@ -2,6 +2,7 @@ package ee.nano.di
 
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
+import ee.nano.data.repository.DayMarkRepositoryImpl
 import ee.nano.data.repository.DiaryRepositoryImpl
 import ee.nano.data.repository.EffectivenessEvidenceRepositoryImpl
 import ee.nano.data.repository.LocalDataWipeImpl
@@ -32,6 +33,8 @@ val repositoryModule = module {
     single<IDiaryRepository> { DiaryRepositoryImpl(get<ee.nano.data.local.DiaryDao>(), get<ee.nano.data.local.SymptomDao>()) }
 
     single<ISymptomCatalogRepository> { SymptomCatalogRepositoryImpl(get()) }
+
+    single<IDayMarkRepository> { DayMarkRepositoryImpl(get()) }
 
     single<IMedicationRepository> { MedicationRepositoryImpl(get<ee.nano.data.local.MedicationDao>()) }
 

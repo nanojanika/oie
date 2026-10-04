@@ -17,6 +17,7 @@ import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
 import ee.nano.data.local.DiaryDao
+import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
@@ -48,6 +49,7 @@ class OieViewModel(
     private val repository:         IOieRepository,
     private val dao:                DiaryDao,
     private val symptomCatalog:     ISymptomCatalogRepository,
+    private val dayMarks:           IDayMarkRepository,
     private val profileStore:       IUserProfileRepository
 ) : ViewModel() {
 
@@ -269,7 +271,7 @@ class OieViewModel(
                 
                 val showQuickMarks = symptomIds.isEmpty() || -1L in symptomIds
                 val localMarkedDates = if (showQuickMarks) {
-                    dao.getMarkedDatesInRange(startIso, endIso, _activeTargetUid).toSet()
+                    dayMarks.getMarkedDatesInRange(startIso, endIso, _activeTargetUid).toSet()
                 } else emptySet()
                 
                 val externalMarkedDates = if (showQuickMarks) {

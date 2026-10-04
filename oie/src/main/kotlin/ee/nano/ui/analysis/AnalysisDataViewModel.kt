@@ -38,6 +38,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.analysis.AnalysisOrchestrator
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
@@ -103,6 +104,7 @@ sealed interface CsvExportEvent {
 class AnalysisDataViewModel(
     private val dao:          DiaryDao,
     private val symptomCatalog: ISymptomCatalogRepository,
+    private val dayMarks: IDayMarkRepository,
     private val pendingCleanups: IPendingCleanupRepository,
     private val profileStore: IUserProfileRepository,
     private val clock:        IClock,
@@ -389,7 +391,7 @@ class AnalysisDataViewModel(
                 
                 val showQuickMarks = symptomIds.isEmpty() || -1L in symptomIds
                 val ownMarkedDates: Set<String> = if (shouldLoadLocalData && showQuickMarks) try {
-                    dao.getMarkedDatesInRange(state.startDate, state.endDate, activeTargetUid).toSet()
+                    dayMarks.getMarkedDatesInRange(state.startDate, state.endDate, activeTargetUid).toSet()
                 } catch (_: Exception) {
                     emptySet()
                 } else emptySet()
@@ -560,7 +562,7 @@ class AnalysisDataViewModel(
             key == "self" -> {
                 val catalogue = SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
                 val symptomMarkRecords = mergeLocalAndMirror(
-                    dao.getSymptomMarksInRange(state.startDate, state.endDate, null),
+                    dayMarks.getSymptomMarksInRange(state.startDate, state.endDate, null),
                     syncViewModel?.remoteOwnSymptomMarks?.value.orEmpty(),
                     id = { it.id }
                 ).filter { it.date in state.startDate..state.endDate }
@@ -592,7 +594,7 @@ class AnalysisDataViewModel(
                 )
 
                 val quickMarks = mergeLocalAndMirror(
-                    dao.getQuickMarksInRange(state.startDate, state.endDate, null),
+                    dayMarks.getQuickMarksInRange(state.startDate, state.endDate, null),
                     syncViewModel?.remoteOwnQuickMarks?.value.orEmpty(),
                     id = { it.id }
                 ).filter { it.date in state.startDate..state.endDate }
@@ -667,7 +669,7 @@ class AnalysisDataViewModel(
             key.startsWith("dependent:") -> {
                 val id = key.removePrefix("dependent:")
                 val markRecords = mergeLocalAndMirror(
-                    dao.getSymptomMarksInRange(state.startDate, state.endDate, id),
+                    dayMarks.getSymptomMarksInRange(state.startDate, state.endDate, id),
                     syncViewModel?.dependentSymptomMarks?.value?.get(id).orEmpty(),
                     id = { it.id }
                 ).filter { it.date in state.startDate..state.endDate }
@@ -684,7 +686,7 @@ class AnalysisDataViewModel(
                 val symptomsByDate = symptomLabelsByDate(diarySymptomSources, activeSymptomIds, catalogue, lang)
                 val allergens = allergensByDate(details)
                 val quickMarks = mergeLocalAndMirror(
-                    dao.getQuickMarksInRange(state.startDate, state.endDate, id),
+                    dayMarks.getQuickMarksInRange(state.startDate, state.endDate, id),
                     syncViewModel?.dependentQuickMarks?.value?.get(id).orEmpty(),
                     id = { it.id }
                 ).filter { it.date in state.startDate..state.endDate }
