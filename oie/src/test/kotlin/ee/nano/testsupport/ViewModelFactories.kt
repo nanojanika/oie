@@ -156,7 +156,6 @@ internal fun <R> syncViewModel(
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
     dayMarks = dayMarks,
-    medications = medications,
     pendingCleanups = pendingCleanups,
     contextRepo = contextRepo,
     syncAuth = sync,

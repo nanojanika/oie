@@ -9,8 +9,6 @@ import kotlinx.coroutines.flow.Flow
 
 interface IMedicationRepository {
 
-    suspend fun insertMedication(medication: MedicationRecord): Long
-
     suspend fun insertMedicationWithFreshId(medication: MedicationRecord): MedicationRecord
 
     suspend fun adoptMedicationRecord(record: MedicationRecord, targetUid: String?): Long
@@ -24,8 +22,6 @@ interface IMedicationRepository {
     suspend fun getAllMedicationsUnfilteredOnce(): List<MedicationRecord>
     suspend fun getMedicationByName(name: String, targetUid: String?): MedicationRecord?
     suspend fun getMedicationRecord(id: Long): MedicationRecord?
-
-    suspend fun insertMedicationEntry(entry: MedicationEntry): Long
 
     suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry
 
@@ -55,7 +51,6 @@ interface IMedicationRepository {
 
     suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long
     suspend fun deleteMedicationTakenLog(log: MedicationTakenLog)
-    suspend fun getMedicationTakenLogsForEntry(entryId: Long): List<MedicationTakenLog>
     suspend fun getMedicationTakenLogForDate(entryId: Long, date: String, targetUid: String?): MedicationTakenLog?
     suspend fun getMedicationTakenLogsForDate(date: String, targetUid: String?): List<MedicationTakenLog>
     suspend fun getMedicationTakenLogsInRange(startDate: String, endDate: String, targetUid: String?): List<MedicationTakenLog>

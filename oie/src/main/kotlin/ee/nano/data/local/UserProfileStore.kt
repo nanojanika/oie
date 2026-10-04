@@ -166,15 +166,6 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
         }
     }
 
-    fun saveLinkedChildUids(uids: List<String>) {
-        prefs.edit()
-            .putStringSet(KEY_LINKED_CHILDREN, uids.toSet())
-            .apply()
-    }
-
-    fun getLinkedChildUids(): Set<String> =
-        prefs.getStringSet(KEY_LINKED_CHILDREN, emptySet()) ?: emptySet()
-
     fun getShownMessageIds(uid: String): Set<String> =
         prefs.getStringSet(shownMessageIdsKey(uid), emptySet())?.toSet() ?: emptySet()
 
@@ -268,7 +259,6 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
         const val KEY_FIREBASE_UID            = "firebase_uid"
         const val KEY_PAIRING_CODE            = "pairing_code"
         const val KEY_SHOWN_MESSAGE_IDS       = "shown_message_ids"
-        const val KEY_LINKED_CHILDREN         = "linked_children"
         const val KEY_DEFAULT_TAB             = "default_tab"
         const val KEY_SELECTED_STATION        = "selected_station"
         const val KEY_SHOW_SYMPTOMS           = "show_symptoms"

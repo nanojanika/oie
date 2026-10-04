@@ -32,7 +32,7 @@ internal class FakeMedicationRepository(
 
     val takenLogs: List<MedicationTakenLog> get() = logRows.values.toList()
 
-    override suspend fun insertMedication(medication: MedicationRecord): Long {
+    private fun insertMedication(medication: MedicationRecord): Long {
         val id = if (medication.id == 0L) lastRecordId + 1 else medication.id
         if (id in recordRows.value) return SKIPPED
         recordRows.value += id to medication.copy(id = id)
@@ -85,7 +85,7 @@ internal class FakeMedicationRepository(
 
     override suspend fun getMedicationRecord(id: Long): MedicationRecord? = recordRows.value[id]
 
-    override suspend fun insertMedicationEntry(entry: MedicationEntry): Long {
+    private fun insertMedicationEntry(entry: MedicationEntry): Long {
         val id = if (entry.id == 0L) lastEntryId + 1 else entry.id
         if (id in entryRows) return SKIPPED
         if (entry.medicationId !in recordRows.value) throw SQLiteConstraintException(FOREIGN_KEY_FAILED)
@@ -202,9 +202,6 @@ internal class FakeMedicationRepository(
     override suspend fun deleteMedicationTakenLog(log: MedicationTakenLog) {
         logRows.remove(log.id)
     }
-
-    override suspend fun getMedicationTakenLogsForEntry(entryId: Long): List<MedicationTakenLog> =
-        logRows.values.filter { it.medicationEntryId == entryId }.sortedBy { it.date }
 
     override suspend fun getMedicationTakenLogForDate(entryId: Long, date: String, targetUid: String?): MedicationTakenLog? =
         logsOf(targetUid).firstOrNull { it.medicationEntryId == entryId && it.date == date }

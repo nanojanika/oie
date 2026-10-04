@@ -146,9 +146,6 @@ interface MedicationDao {
     @Delete
     suspend fun deleteMedicationTakenLog(log: MedicationTakenLog)
 
-    @Query("SELECT * FROM medication_taken_log WHERE medication_entry_id = :entryId ORDER BY date ASC")
-    suspend fun getMedicationTakenLogsForEntry(entryId: Long): List<MedicationTakenLog>
-
     @Query("SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id WHERE l.medication_entry_id = :entryId AND l.date = :date AND (e.target_uid IS :targetUid) LIMIT 1")
     suspend fun getMedicationTakenLogForDate(entryId: Long, date: String, targetUid: String?): MedicationTakenLog?
 
