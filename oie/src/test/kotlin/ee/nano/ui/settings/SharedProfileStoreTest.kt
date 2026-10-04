@@ -7,9 +7,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import ee.nano.data.local.UserProfileStore
+import ee.nano.di.profileModule
 import ee.nano.domain.model.UserProfile
-import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.sync.SyncViewModel
 import ee.nano.testsupport.kotlinWithoutComments
@@ -33,8 +32,6 @@ import org.koin.compose.KoinContext
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
-import org.koin.dsl.binds
-import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -55,9 +52,7 @@ class SharedProfileStoreTest {
         val app = RuntimeEnvironment.getApplication()
         koin = startKoin {
             androidContext(app)
-            modules(module {
-                single { UserProfileStore(androidContext()) } binds arrayOf(IUserProfileRepository::class, IPersonCacheRepository::class)
-            })
+            modules(profileModule)
         }.koin
     }
 

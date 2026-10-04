@@ -1,6 +1,7 @@
 package ee.nano.testsupport
 
 import ee.nano.quality.prepare
+import ee.nano.quality.viewModelBases
 import ee.nano.quality.viewModelClasses
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -17,26 +18,37 @@ class ViewModelFactoriesTest {
         "UndoViewModel" to "no constructor parameters, so injection never changes how it is built",
     )
 
-    private val directConstruction = guarded.joinToString("|").let { names -> Regex("""\b(?:$names)\s*\(|::(?:$names)\b""") }
+    private val exempt = setOf("test/kotlin/ee/nano/testsupport/ViewModelFactories.kt")
 
-    private val exempt = setOf(
-        "test/kotlin/ee/nano/testsupport/ViewModelFactories.kt",
-        "test/kotlin/ee/nano/testsupport/ViewModelFactoriesTest.kt",
-    )
+    private val aliasImport = Regex("""^[ \t]*import[ \t]+[\w.]*?\b(\w+)[ \t]+as[ \t]+(\w+)""", RegexOption.MULTILINE)
+    private val typeAlias = Regex("""\btypealias\s+(\w+)\s*=\s*[\w.]*?\b(\w+)\b(?!\s*[.<])""")
+
+    private fun constructions(code: String): Sequence<MatchResult> {
+        val aliases = (aliasImport.findAll(code).map { it.groupValues[1] to it.groupValues[2] } +
+            typeAlias.findAll(code).map { it.groupValues[2] to it.groupValues[1] })
+            .filter { (name, _) -> name in guarded }.map { (_, alias) -> alias }
+        val names = (guarded + aliases).joinToString("|")
+        return Regex("""\b(?:$names)\s*\(|::(?:$names)\b""").findAll(code)
+    }
 
     @Test
     fun `tests build view models and sync service only through the factories`() {
         val src = repoFile("oie/src")
-        val offenders = repoFile("oie/src/test").walkTopDown()
+        val offenders = listOf("test", "androidTest").map { src.resolve(it) }.filter { it.isDirectory }
+            .flatMap { it.walkTopDown() }
             .filter { it.isFile && it.extension == "kt" }
             .filterNot { it.relativeTo(src).invariantSeparatorsPath in exempt }
             .flatMap { file ->
-                val code = kotlinWithoutComments(file.readText())
-                directConstruction.findAll(code).map { "${file.relativeTo(src).invariantSeparatorsPath}:${lineOf(code, it.range.first)}" }
+                val code = prepare(file.readText())
+                constructions(code).map { "${file.relativeTo(src).invariantSeparatorsPath}:${lineOf(code, it.range.first)}" }
             }
             .toList()
 
-        assertEquals("Build these through ee.nano.testsupport's factories (ViewModelFactories.kt) instead of: $offenders", emptyList<String>(), offenders)
+        assertEquals(
+            "Build these through ee.nano.testsupport's factories (ViewModelFactories.kt; in androidTest, one exempt factory file of its own) instead of: $offenders",
+            emptyList<String>(),
+            offenders,
+        )
     }
 
     @Test
@@ -47,6 +59,9 @@ class ViewModelFactoriesTest {
             "syncService = SyncService (context, testScope, profileStore, dao)",
             "ee.nano.sync.SyncViewModel(profileStore, dao, contextRepo, syncService)",
             "val make = ::CalendarViewModel",
+            "import ee.nano.ui.diary.CalendarViewModel as Cvm\nval vm = Cvm(dao)",
+            "import ee.nano.sync.SyncService as Service\nval make = ::Service",
+            "typealias Cvm = ee.nano.ui.diary.CalendarViewModel\nval vm = Cvm(dao)",
         )
         val mustAllow = listOf(
             "mockk<SyncService>(relaxed = true)",
@@ -58,10 +73,14 @@ class ViewModelFactoriesTest {
             "koin.get<EffectivenessTimelineViewModel>()",
             "// CalendarViewModel(dao, oieRepo, application)",
             "val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application)",
+            "val sample = \"CalendarViewModel(dao)\"",
+            "val sample = \"\"\"\n    SyncViewModel(store)\n\"\"\"",
+            "import ee.nano.ui.diary.CalendarViewModel as Cvm\nval vm = calendarViewModel(oieRepo = repo)",
+            "import ee.nano.data.local.DiaryDao as Dao\nval d = Dao()",
         )
 
-        val missed = mustCatch.filterNot { directConstruction.containsMatchIn(kotlinWithoutComments(it)) }
-        val flagged = mustAllow.filter { directConstruction.containsMatchIn(kotlinWithoutComments(it)) }
+        val missed = mustCatch.filterNot { constructions(prepare(it)).any() }
+        val flagged = mustAllow.filter { constructions(prepare(it)).any() }
 
         assertEquals(emptyList<String>(), missed)
         assertEquals(emptyList<String>(), flagged)
@@ -81,9 +100,10 @@ class ViewModelFactoriesTest {
 
     @Test
     fun `every view model in src main is guarded or listed as unguarded with a reason`() {
-        val viewModels = repoFile("oie/src/main/kotlin").walkTopDown().filter { it.isFile && it.extension == "kt" }
-            .flatMap { file -> viewModelClasses(prepare(file.readText())).map { it.name } }
-            .toSet()
+        val main = repoFile("oie/src/main/kotlin").walkTopDown().filter { it.isFile && it.extension == "kt" }
+            .map { prepare(it.readText()) }.toList()
+        val bases = viewModelBases(main)
+        val viewModels = main.flatMap { code -> viewModelClasses(code, bases).map { it.name } }.toSet()
         assertTrue("found only $viewModels - the check would be vacuous", viewModels.size >= 8)
 
         val uncovered = viewModels - guarded.toSet() - unguarded.keys

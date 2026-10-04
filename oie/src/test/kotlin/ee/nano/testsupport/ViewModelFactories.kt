@@ -78,7 +78,7 @@ internal fun calendarViewModel(
     reminderScheduler: IMedicationReminderScheduler,
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     todayProvider: () -> String = DateUtils::today,
-    dayCheckIntervalMillis: Long = 60_000L,
+    dayCheckIntervalMillis: Long = CalendarViewModel.DAY_CHECK_INTERVAL_MILLIS,
     profileStore: IUserProfileRepository,
 ) = CalendarViewModel(
     diaryEntries = diaryEntries,

@@ -46,10 +46,61 @@ class LayeringSourceTest {
         val sources = mainSources()
         assertTrue("scanned only ${sources.size} files - the assertion would be vacuous", sources.size > 150)
 
-        val viewModels = sources.flatMap { viewModelClasses(prepare(it.text)).map { vm -> vm.name } }
+        val prepared = sources.map { prepare(it.text) }
+        val bases = viewModelBases(prepared)
+        val viewModels = prepared.flatMap { viewModelClasses(it, bases).map { vm -> vm.name } }
         assertTrue("found only $viewModels", viewModels.size >= 8)
         assertTrue("SyncViewModel, the one view model outside ui/, was not detected: $viewModels", "SyncViewModel" in viewModels)
         assertTrue("CalendarViewModel was not detected: $viewModels", "CalendarViewModel" in viewModels)
+
+        val daos = daosOf(prepared)
+        assertTrue("the @Dao scan found only ${daos.types}", daos.types.containsAll(MAIN_DAOS.types))
+        assertTrue("the accessor scan found only ${daos.accessors}", daos.accessors.containsAll(MAIN_DAOS.accessors))
+    }
+
+    @Test
+    fun `the DAO set comes from the @Dao declarations and the functions returning them`() {
+        val daos = daosOf(
+            listOf(
+                "package ee.nano.data.local\n\n@Dao\ninterface FooDao {\n}",
+                "package ee.nano.data.local\n\n@androidx.room.Dao\n@Suppress(\"x\")\nabstract class BarDao {\n}",
+                "package ee.nano.data.local\n\nabstract class Db {\n    abstract fun fooDao(): FooDao\n    fun barDao(): ee.nano.data.local.BarDao = TODO()\n    fun other(): Foo = TODO()\n}",
+                "package ee.nano.data.local\n\ninterface NotADao {\n}",
+                "package ee.nano.data.local\n\n@Dao\nopen class BazDao {\n}\n\nfun Db.legacyDao(): BazDao = TODO()\nfun daoFor(id: String): FooDao = TODO()",
+            ),
+        )
+        assertEquals(setOf("FooDao", "BarDao", "BazDao"), daos.types)
+        assertEquals(setOf("fooDao", "barDao", "legacyDao", "daoFor"), daos.accessors)
+
+        val custom = DaoSet(setOf("FooDao"), setOf("fooDao"))
+        assertRefs(NOTIFICATION, "import ee.nano.data.local.FooDao", "L4" to "ee.nano.data.local.FooDao", daos = custom)
+        assertRefs(NOTIFICATION, "val d = db.fooDao()", "L4" to "fooDao()", daos = custom)
+        assertRefs(NOTIFICATION, "val d = db.diaryDao()\nimport ee.nano.data.local.DiaryDao", daos = custom)
+    }
+
+    @Test
+    fun `view models are found through base classes, constructor annotations and nested type parameters`() {
+        val sources = listOf(
+            "abstract class BaseVm<T>(val x: Int) : ViewModel()",
+            "class Indirect(val c: Context) : BaseVm<String>(1)",
+            "class Deeper : Indirect(context)",
+            "class Annotated @Inject constructor(val c: Context) : ViewModel()",
+            "class Private @Inject internal constructor(val c: Context) : AndroidViewModel(app)",
+            "class Generic<T : List<Map<String, Int>>>(val c: Context) : ViewModel()",
+            "class Plain(val c: Context) : Helper()",
+            "class NoCall(val c: Context) : BaseVmInterface",
+            "class Marker : Iface\nclass Next(val c: Context) : Other(), ViewModel()",
+        )
+        val bases = viewModelBases(sources)
+        val found = sources.flatMap { viewModelClasses(it, bases).map { vm -> vm.name } }
+
+        assertEquals(listOf("BaseVm", "Indirect", "Deeper", "Annotated", "Private", "Generic", "Next"), found)
+        assertEquals(listOf("val c: Context"), viewModelClasses(sources[5], bases).map { it.parameters })
+        assertRefs(
+            "$MAIN/sync/S.kt", "import android.content.Context\nclass V(val c: Context) : Base()",
+            "L2" to "android.content.Context",
+            bases = VIEW_MODEL_ROOTS + "Base",
+        )
     }
 
     @Test
@@ -77,6 +128,27 @@ class LayeringSourceTest {
     }
 
     @Test
+    fun `L1 catches firebase, sync and data remote in every form`() {
+        assertRefs(UI, "import com.google.firebase.*", "L1" to "com.google.firebase.*")
+        assertRefs(UI, "val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()", "L1" to "com.google.firebase.firestore.FirebaseFirestore")
+        assertRefs(
+            UI, "import ee.nano.sync.*\nval s: SyncService? = null",
+            "L1" to "ee.nano.sync.SyncService",
+            declared = mapOf("ee.nano.sync" to setOf("SyncService", "SyncViewModel")),
+        )
+        assertRefs(UI, "val s = ee.nano.sync.SyncService.TAG", "L1" to "ee.nano.sync.SyncService")
+        assertRefs(UI, "import ee.nano.sync.*\nval v: SyncViewModel? = null", declared = mapOf("ee.nano.sync" to setOf("SyncService", "SyncViewModel")))
+        assertRefs(UI, "import ee.nano.data.remote.OieApiService", "L1" to "ee.nano.data.remote.OieApiService")
+        assertRefs(UI, "import ee.nano.data.remote.*", "L1" to "ee.nano.data.remote.*")
+        assertRefs(UI, "val r = ee.nano.data.remote.OieRepository(api)", "L1" to "ee.nano.data.remote.OieRepository")
+        assertRefs(
+            UI, "import com.google.firebase.auth.FirebaseAuth\nimport ee.nano.data.remote.OieApiService\nclass V(val a: FirebaseAuth, val p: OieApiService) : ViewModel()",
+            "L1" to "com.google.firebase.auth.FirebaseAuth", "L1" to "ee.nano.data.remote.OieApiService",
+            "L2" to "com.google.firebase.auth.FirebaseAuth", "L2" to "ee.nano.data.remote.OieApiService",
+        )
+    }
+
+    @Test
     fun `L2 resolves constructor parameter types in every form`() {
         val vm = "class V(private val dao: DiaryDao) : ViewModel()"
         assertRefs(UI, "import ee.nano.data.local.DiaryDao\n$vm", "L1" to "ee.nano.data.local.DiaryDao", "L2" to "ee.nano.data.local.DiaryDao", "L4" to "ee.nano.data.local.DiaryDao")
@@ -90,6 +162,29 @@ class LayeringSourceTest {
             "L1" to "ee.nano.data.local.DiaryDao", "L2" to "ee.nano.data.local.DiaryDao", "L4" to "ee.nano.data.local.DiaryDao",
         )
         assertRefs(UI, "class V(val thing: Unknown) : ViewModel()", "L2" to "Unknown")
+    }
+
+    @Test
+    fun `L2 checks the receiver, parameter and return types of function types`() {
+        val context = "import android.content.Context\n"
+        listOf(
+            "() -> Context",
+            "(Context) -> Unit",
+            "suspend (id: Long, c: Context?) -> Unit",
+            "(Context.() -> Unit)?",
+            "() -> List<Context>",
+            "(() -> Context) -> Unit",
+        ).forEach { type ->
+            assertRefs(UI, "${context}class V(val f: $type) : ViewModel()", "L2" to "android.content.Context")
+        }
+        assertRefs(UI, "class V(val f: (Int) -> Unknown) : ViewModel()", "L2" to "Unknown")
+        assertRefs(UI, "class V(val f: () -> android.content.Context) : ViewModel()", "L2" to "android.content.Context")
+        assertRefs(UI, "class V(val f: (Unit) -> String) : ViewModel()", "L2" to "Unit")
+        assertRefs(UI, "class V(val f: (suspend (Int, String?) -> Unit)?, val g: () -> Nothing, val h: (Long) -> List<String>) : ViewModel()")
+        assertRefs(
+            UI,
+            "import ee.nano.util.IClock\nclass V(val f: @Composable () -> Unit, val g: IClock?.() -> Unit, val h: (IClock).(Int) -> Unit) : ViewModel()",
+        )
     }
 
     @Test
@@ -183,8 +278,15 @@ class LayeringSourceTest {
         assertEquals(listOf("B → q (L4; removedBy=temporary)"), stale)
     }
 
-    private fun assertRefs(path: String, code: String, vararg expected: Pair<String, String>, declared: Map<String, Set<String>> = emptyMap()) {
-        val actual = violationsIn(path, code, declared).map { it.rule to it.ref }.toSet()
+    private fun assertRefs(
+        path: String,
+        code: String,
+        vararg expected: Pair<String, String>,
+        declared: Map<String, Set<String>> = emptyMap(),
+        daos: DaoSet = MAIN_DAOS,
+        bases: Set<String> = VIEW_MODEL_ROOTS,
+    ) {
+        val actual = violationsIn(path, code, declared, daos, bases).map { it.rule to it.ref }.toSet()
         assertEquals("violations in sample at $path:\n$code", expected.toSet(), actual)
     }
 
@@ -194,6 +296,8 @@ class LayeringSourceTest {
         const val DOMAIN = "$MAIN/domain/x/S.kt"
         const val NOTIFICATION = "$MAIN/notification/S.kt"
         val RULES = setOf("L1", "L2", "L3", "L4")
+
+        val MAIN_DAOS = DaoSet(setOf("DiaryDao", "SymptomDao", "MedicationDao"), setOf("diaryDao", "symptomDao", "medicationDao"))
 
         fun mainSources(): List<Source> {
             val root = repoFile("oie/src/main/kotlin")
@@ -211,11 +315,26 @@ internal data class Violation(val file: String, val ref: String, val rule: Strin
 
 internal data class ViewModelClass(val name: String, val parameters: String)
 
-private val DAOS = setOf("DiaryDao", "SymptomDao", "MedicationDao")
+internal data class DaoSet(val types: Set<String>, val accessors: Set<String>)
 
 internal fun scan(sources: List<Source>): List<Violation> {
-    val declared = sources.map { prepare(it.text) }.let(::declaredTypes)
-    return sources.flatMap { violationsIn(it.path, it.text, declared) }
+    val prepared = sources.map { prepare(it.text) }
+    val declared = declaredTypes(prepared)
+    val daos = daosOf(prepared)
+    val bases = viewModelBases(prepared)
+    return sources.flatMap { violationsIn(it.path, it.text, declared, daos, bases) }
+}
+
+private val DAO_DECLARATION = Regex(
+    """@(?:androidx\.room\.)?Dao\b\s+(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:(?:public|internal|private|abstract|open|sealed)\s+)*(?:interface|class)\s+(\w+)""",
+)
+
+internal fun daosOf(preparedSources: List<String>): DaoSet {
+    val types = preparedSources.flatMap { code -> DAO_DECLARATION.findAll(code).map { it.groupValues[1] }.toList() }.toSet()
+    if (types.isEmpty()) return DaoSet(emptySet(), emptySet())
+    val accessor = Regex("""\bfun\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(\w+)\s*\([^)]*\)\s*:\s*(?:[\w.]+\.)?(?:${types.joinToString("|")})\b(?!\s*[.<])""")
+    val accessors = preparedSources.flatMap { code -> accessor.findAll(code).map { it.groupValues[1] }.toList() }.toSet()
+    return DaoSet(types, accessors)
 }
 
 internal fun ratchet(violations: List<Violation>, allowed: List<Allowed>): Pair<List<String>, List<String>> {
@@ -235,11 +354,17 @@ internal fun ratchet(violations: List<Violation>, allowed: List<Allowed>): Pair<
 
 internal fun prepare(text: String): String = blankStrings(kotlinWithoutComments(text))
 
-internal fun violationsIn(path: String, text: String, declared: Map<String, Set<String>>): List<Violation> {
+internal fun violationsIn(
+    path: String,
+    text: String,
+    declared: Map<String, Set<String>>,
+    daos: DaoSet,
+    bases: Set<String>,
+): List<Violation> {
     val code = prepare(text)
     val layer = path.substringAfter("/ee/nano/", "").substringBefore('/')
-    val viewModels = viewModelClasses(code)
-    val refs = references(code, declared)
+    val viewModels = viewModelClasses(code, bases)
+    val refs = references(code, declared, daos)
     val violations = mutableListOf<Violation>()
 
     if (layer == "ui" || viewModels.isNotEmpty()) {
@@ -249,7 +374,7 @@ internal fun violationsIn(path: String, text: String, declared: Map<String, Set<
         refs.filter { isForbiddenInDomain(it.ref) }.forEach { violations += Violation(path, it.ref, "L3", it.line) }
     }
     if (layer != "data" && layer != "di") {
-        refs.filter { classSegment(it.ref) in DAOS || it.ref.endsWith("Dao()") }.forEach { violations += Violation(path, it.ref, "L4", it.line) }
+        refs.filter { classSegment(it.ref) in daos.types || (it.ref.endsWith("()") && it.ref.removeSuffix("()") in daos.accessors) }.forEach { violations += Violation(path, it.ref, "L4", it.line) }
     }
     val imports = explicitImports(code)
     val packageName = packageOf(code)
@@ -270,13 +395,12 @@ private val PACKAGE = Regex("""^[ \t]*package[ \t]+([\w.]+)""", RegexOption.MULT
 private val HEADER_LINE = Regex("""^[ \t]*(package|import)\b.*$""", RegexOption.MULTILINE)
 private val QUALIFIED = Regex("""(?<![\w.])((?:ee\.nano|com\.google\.firebase|androidx|android)(?:\.\w+)+)""")
 private val SIMPLE_NAME = Regex("""(?<![\w.])([A-Z]\w*)\b""")
-private val DAO_ACCESSOR = Regex("""\b(diaryDao|symptomDao|medicationDao)\s*\(""")
 private val TOP_LEVEL_TYPE = Regex(
     """^(?:(?:public|internal|private|data|sealed|abstract|open|enum|annotation|value|fun|inline)\s+)*(?:class|interface|object|typealias)\s+(\w+)""",
     RegexOption.MULTILINE,
 )
 
-private fun references(code: String, declared: Map<String, Set<String>>): List<Ref> {
+private fun references(code: String, declared: Map<String, Set<String>>, daos: DaoSet): List<Ref> {
     val refs = mutableListOf<Ref>()
     IMPORT.findAll(code).forEach { m ->
         val name = m.groupValues[1]
@@ -285,14 +409,17 @@ private fun references(code: String, declared: Map<String, Set<String>>): List<R
     }
     val body = HEADER_LINE.replace(code) { " ".repeat(it.value.length) }
     QUALIFIED.findAll(body).forEach { refs += Ref(normalise(it.groupValues[1]), lineOf(code, it.range.first)) }
-    DAO_ACCESSOR.findAll(body).forEach { refs += Ref(it.groupValues[1] + "()", lineOf(code, it.range.first)) }
+    if (daos.accessors.isNotEmpty()) {
+        Regex("""\b(${daos.accessors.joinToString("|")})\s*\(""").findAll(body)
+            .forEach { refs += Ref(it.groupValues[1] + "()", lineOf(code, it.range.first)) }
+    }
 
     val explicit = explicitImports(code)
     val own = packageOf(code)
     val wildcards = wildcardPackages(code)
     SIMPLE_NAME.findAll(body).forEach { m ->
         val name = m.groupValues[1]
-        if ((name == "SyncService" || name.endsWith("Impl") || name in DAOS) && name !in explicit) {
+        if ((name == "SyncService" || name.endsWith("Impl") || name in daos.types) && name !in explicit) {
             val pkg = (listOfNotNull(own) + wildcards).firstOrNull { name in declared[it].orEmpty() }
             if (pkg != null) refs += Ref("$pkg.$name", lineOf(code, m.range.first))
         }
@@ -321,6 +448,8 @@ private fun isForbiddenInDomain(ref: String): Boolean = DOMAIN_MAY_REFERENCE.non
 
 private val PRIMITIVES = setOf("Int", "Long", "Short", "Byte", "Double", "Float", "Boolean", "Char", "String")
 
+private val FUNCTION_RESULTS = setOf("Unit", "Nothing")
+
 private val KOTLIN_CONTAINERS = setOf("List", "Set", "Map", "Collection", "Iterable", "Sequence", "Pair", "Triple")
 
 private fun isAllowedViewModelDependency(type: String): Boolean =
@@ -343,18 +472,25 @@ internal fun declaredTypes(preparedSources: List<String>): Map<String, Set<Strin
         .mapValues { (_, sets) -> sets.flatten().toSet() }
 
 private fun resolveType(
-    type: String,
+    rawType: String,
     imports: Map<String, String>,
     packageName: String?,
     wildcards: List<String>,
     declared: Map<String, Set<String>>,
 ): String {
-    if (hasTopLevel(type, "->")) return ""
+    val type = unwrapType(rawType)
+    val arrow = indexOfTopLevel(type, "->")
+    if (arrow != null) {
+        val (inputs, result) = functionTypeParts(type, arrow)
+        val resolved = inputs.map { resolveType(it, imports, packageName, wildcards, declared) } +
+            (if (result in FUNCTION_RESULTS) "" else resolveType(result, imports, packageName, wildcards, declared))
+        return resolved.firstOrNull { !isAllowedViewModelDependency(it) } ?: ""
+    }
     val base = type.substringBefore('<').trim()
     if (base in PRIMITIVES) return base
     if (base in KOTLIN_CONTAINERS) {
         val arguments = splitTopLevel(type.substring(type.indexOf('<') + 1, type.lastIndexOf('>').coerceAtLeast(type.indexOf('<') + 1)), ',')
-        return arguments.map { it.trim().removeSuffix("?") }.filter { it.isNotEmpty() && it != "*" }
+        return arguments.map { unwrapType(it) }.filter { it.isNotEmpty() && it != "*" }
             .map { resolveType(it, imports, packageName, wildcards, declared) }
             .firstOrNull { !isAllowedViewModelDependency(it) } ?: ""
     }
@@ -365,18 +501,96 @@ private fun resolveType(
     return base
 }
 
-internal fun viewModelClasses(code: String): List<ViewModelClass> =
-    Regex("""\bclass\s+(\w+)(\s*<[^>]*>)?\s*((private|internal|public|protected)\s+)?(constructor\s*)?""").findAll(code).mapNotNull { m ->
-        val afterHeader = m.range.last + 1
-        val (parameters, rest) = if (code.getOrNull(afterHeader) == '(') {
-            val close = matchingClose(code, afterHeader) ?: return@mapNotNull null
-            code.substring(afterHeader + 1, close) to code.substring(close + 1)
-        } else {
-            "" to code.substring(afterHeader)
+internal val VIEW_MODEL_ROOTS = setOf("ViewModel", "AndroidViewModel")
+
+private data class ClassHeader(val name: String, val parameters: String, val superCalls: List<String>)
+
+private val NEXT_DECLARATION = Regex(
+    """\n[ \t]*(?:@|(?:(?:public|internal|private|protected|abstract|open|data|sealed|enum|inline|value|annotation)\s+)*(?:class|interface|object|fun|val|var|typealias)\b)""",
+)
+
+private val CLASS_KEYWORD = Regex("""\bclass\s+(\w+)""")
+private val CONSTRUCTOR_PREFIX = Regex("""(\s*(@[\w.:]+(\s*\([^)]*\))?|(private|internal|public|protected|constructor)\b))*\s*""")
+
+private fun classHeaders(code: String): List<ClassHeader> = CLASS_KEYWORD.findAll(code).mapNotNull { m ->
+    var i = m.range.last + 1
+    while (i < code.length && code[i].isWhitespace()) i++
+    if (code.getOrNull(i) == '<') i = (matchingAngle(code, i) ?: return@mapNotNull null) + 1
+    i = CONSTRUCTOR_PREFIX.matchAt(code, i)?.let { it.range.last + 1 } ?: i
+    val parameters = if (code.getOrNull(i) == '(') {
+        val close = matchingClose(code, i) ?: return@mapNotNull null
+        code.substring(i + 1, close).also { i = close + 1 }
+    } else {
+        ""
+    }
+    val supertypes = code.substring(i).substringBefore('{').substringBefore("\n\n")
+        .let { text -> NEXT_DECLARATION.find(text)?.let { text.substring(0, it.range.first) } ?: text }
+        .trimStart()
+    val superCalls = if (!supertypes.startsWith(":")) emptyList() else splitTopLevel(supertypes.substring(1), ',').mapNotNull { entry ->
+        val name = entry.trim().takeWhile { it.isLetterOrDigit() || it == '_' || it == '.' }.substringAfterLast('.')
+        val afterName = entry.trim().substring(entry.trim().takeWhile { it.isLetterOrDigit() || it == '_' || it == '.' }.length).trimStart()
+        val call = afterName.startsWith("(") || (afterName.startsWith("<") && matchingAngle(afterName, 0)?.let { afterName.substring(it + 1).trimStart().startsWith("(") } == true)
+        name.takeIf { call && it.isNotEmpty() }
+    }
+    ClassHeader(m.groupValues[1], parameters, superCalls)
+}.toList()
+
+internal fun viewModelBases(preparedSources: List<String>): Set<String> {
+    val headers = preparedSources.flatMap(::classHeaders)
+    val bases = VIEW_MODEL_ROOTS.toMutableSet()
+    while (bases.addAll(headers.filter { h -> h.superCalls.any { it in bases } }.map { it.name })) Unit
+    return bases
+}
+
+internal fun viewModelClasses(code: String, bases: Set<String> = VIEW_MODEL_ROOTS): List<ViewModelClass> =
+    classHeaders(code).filter { h -> h.superCalls.any { it in bases } }.map { ViewModelClass(it.name, it.parameters) }
+
+private fun matchingAngle(code: String, open: Int): Int? {
+    var depth = 0
+    for (i in open until code.length) {
+        when {
+            code[i] == '<' -> depth++
+            code[i] == '>' && code.getOrNull(i - 1) != '-' -> { depth--; if (depth == 0) return i }
+            code[i] == '{' || code[i] == ';' -> return null
         }
-        val supertypes = rest.substringBefore('{').substringBefore("\n\n")
-        if (Regex("""^\s*:[^{]*?\b(Android)?ViewModel\s*\(""").containsMatchIn(supertypes)) ViewModelClass(m.groupValues[1], parameters) else null
-    }.toList()
+    }
+    return null
+}
+
+private fun functionTypeParts(type: String, arrow: Int): Pair<List<String>, String> {
+    val left = type.substring(0, arrow).trim().removePrefix("suspend").trim()
+    val result = unwrapType(type.substring(arrow + 2))
+    val open = if (left.endsWith(")")) matchingOpen(left, left.lastIndex) else null
+    if (open == null) return listOf(unwrapType(left)).filter { it.isNotEmpty() } to result
+    val receiver = unwrapType(left.substring(0, open).trim().removeSuffix("."))
+    val parameters = splitTopLevel(left.substring(open + 1, left.lastIndex), ',').map { parameter ->
+        unwrapType(indexOfTopLevel(parameter, ":")?.let { parameter.substring(it + 1) } ?: parameter)
+    }
+    return (listOf(receiver) + parameters).filter { it.isNotEmpty() } to result
+}
+
+private val TYPE_ANNOTATIONS = Regex("""^(\s*@[\w.:]+(\([^)]*\))?)+\s*""")
+
+private fun unwrapType(type: String): String {
+    var t = type
+    while (true) {
+        val next = t.replace(TYPE_ANNOTATIONS, "").trim().removePrefix("suspend ").trim().removeSuffix("?").trim()
+            .let { if (it.startsWith("(") && matchingClose(it, 0) == it.lastIndex) it.substring(1, it.lastIndex) else it }
+        if (next == t) return t
+        t = next
+    }
+}
+
+private fun matchingOpen(code: String, close: Int): Int? {
+    var depth = 0
+    for (i in close downTo 0) {
+        when (code[i]) {
+            ')', ']', '}' -> depth++
+            '(', '[', '{' -> { depth--; if (depth == 0) return i }
+        }
+    }
+    return null
+}
 
 private fun matchingClose(code: String, open: Int): Int? {
     var depth = 0
@@ -427,8 +641,6 @@ private fun indexOfTopLevel(text: String, token: String): Int? {
     }
     return null
 }
-
-private fun hasTopLevel(text: String, token: String): Boolean = indexOfTopLevel(text, token) != null
 
 private fun lineOf(code: String, offset: Int): Int = code.substring(0, offset.coerceIn(0, code.length)).count { it == '\n' } + 1
 
