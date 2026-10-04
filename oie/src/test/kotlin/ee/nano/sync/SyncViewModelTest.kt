@@ -44,6 +44,7 @@ import org.junit.Test
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.testsupport.syncViewModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncViewModelTest {
@@ -587,7 +588,7 @@ class SyncViewModelTest {
         verify(exactly = 0) { syncService.dispose() }
     }
 
-    private fun createViewModel() = SyncViewModel(profileStore, dao, contextRepository, syncService)
+    private fun createViewModel() = syncViewModel(profileStore = profileStore, dao = dao, contextRepo = contextRepository, syncService = syncService)
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> privateFlow(target: Any, name: String): MutableStateFlow<T> =

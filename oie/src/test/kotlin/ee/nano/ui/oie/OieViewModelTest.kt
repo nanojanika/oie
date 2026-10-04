@@ -19,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import ee.nano.testsupport.oieViewModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OieViewModelTest {
@@ -43,7 +44,7 @@ class OieViewModelTest {
         )
 
         val repository = FakeOieRepository(rawData)
-        val viewModel = OieViewModel(repository, FakeDiaryDao(), FakeUserProfileRepository())
+        val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = FakeUserProfileRepository())
 
         viewModel.fetchOieData()
         advanceUntilIdle()
@@ -66,7 +67,7 @@ class OieViewModelTest {
         )
         
         val repository = FakeOieRepository(rawData)
-        val viewModel = OieViewModel(repository, FakeDiaryDao(), FakeUserProfileRepository())
+        val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = FakeUserProfileRepository())
         
         viewModel.fetchOieData()
         advanceUntilIdle()
@@ -85,7 +86,7 @@ class OieViewModelTest {
             override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation): List<OieMeasurement> = throw failure
         }
         recordingAppLog { lines ->
-            val viewModel = OieViewModel(repository, FakeDiaryDao(), FakeUserProfileRepository())
+            val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = FakeUserProfileRepository())
 
             viewModel.fetchOieData()
             advanceUntilIdle()
@@ -106,7 +107,7 @@ class OieViewModelTest {
         )
         
         val repository = FakeOieRepository(rawData)
-        val viewModel = OieViewModel(repository, FakeDiaryDao(), FakeUserProfileRepository())
+        val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = FakeUserProfileRepository())
         
         viewModel.fetchOieData()
         advanceUntilIdle()
@@ -129,7 +130,7 @@ class OieViewModelTest {
         )
 
         val repository = FakeOieRepository(rawData)
-        val viewModel = OieViewModel(repository, FakeDiaryDao(), FakeUserProfileRepository())
+        val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = FakeUserProfileRepository())
 
         viewModel.fetchOieData()
         advanceUntilIdle()
@@ -152,7 +153,7 @@ class OieViewModelTest {
         }
         
         val repository = FakeOieRepository(rawData)
-        val viewModel = OieViewModel(repository, FakeDiaryDao(), FakeUserProfileRepository())
+        val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = FakeUserProfileRepository())
         
         viewModel.selectPreset(ee.nano.domain.enum.DateRangePreset.DAYS_7)
         advanceUntilIdle()
@@ -171,7 +172,7 @@ class OieViewModelTest {
     fun `toggleShowSymptoms to false clears symptomsByDate`() = runTest {
         val repository = FakeOieRepository(emptyList())
         val userProfileRepository = FakeUserProfileRepository()
-        val viewModel = OieViewModel(repository, FakeDiaryDao(), userProfileRepository)
+        val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = userProfileRepository)
 
         assertTrue(viewModel.showSymptoms.value)
 
@@ -187,7 +188,7 @@ class OieViewModelTest {
     fun `setStation updates selectedStation flow and triggers data fetch with correct station`() = runTest {
         val repository = FakeOieRepository(emptyList())
         val userProfileRepository = FakeUserProfileRepository()
-        val viewModel = OieViewModel(repository, FakeDiaryDao(), userProfileRepository)
+        val viewModel = oieViewModel(repository = repository, dao = FakeDiaryDao(), profileStore = userProfileRepository)
 
         assertEquals(OieStation.TALLINN, viewModel.selectedStation.value)
 
@@ -210,7 +211,7 @@ class OieViewModelTest {
             OieMeasurement(measured = "$yesterday 02:00:00", value = "99", station = 23, indicator = 45, isForecast = true)
         )
 
-        val viewModel = OieViewModel(FakeOieRepository(blended), FakeDiaryDao(), FakeUserProfileRepository())
+        val viewModel = oieViewModel(repository = FakeOieRepository(blended), dao = FakeDiaryDao(), profileStore = FakeUserProfileRepository())
         viewModel.fetchOieData()
         advanceUntilIdle()
 
@@ -237,15 +238,15 @@ class OieViewModelTest {
     fun `oietolm statistics are computed from measured rows only`() = runTest {
         val yesterday = DateUtils.daysAgo(1)
 
-        val viewModel = OieViewModel(
-            FakeOieRepository(
+        val viewModel = oieViewModel(
+            repository = FakeOieRepository(
                 listOf(
                     OieMeasurement(measured = "$yesterday 01:00:00", value = "10", station = 23, indicator = 44, isForecast = false),
                     OieMeasurement(measured = "$yesterday 02:00:00", value = "500", station = 23, indicator = 44, isForecast = true)
                 )
             ),
-            FakeDiaryDao(),
-            FakeUserProfileRepository()
+            dao = FakeDiaryDao(),
+            profileStore = FakeUserProfileRepository()
         )
         viewModel.fetchOieData()
         advanceUntilIdle()

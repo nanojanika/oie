@@ -1,0 +1,72 @@
+package ee.nano.testsupport
+
+import android.app.Application
+import android.content.Context
+import ee.nano.data.local.DiaryDao
+import ee.nano.data.local.UserProfileStore
+import ee.nano.data.remote.OieRepository
+import ee.nano.domain.repository.IOieForecastRepository
+import ee.nano.domain.repository.IOieRepository
+import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
+import ee.nano.domain.usecase.GetMergedOieDataUseCase
+import ee.nano.sync.SyncService
+import ee.nano.sync.SyncViewModel
+import ee.nano.ui.analysis.AnalysisDataViewModel
+import ee.nano.ui.analysis.CorrelationViewModel
+import ee.nano.ui.analysis.EffectivenessTimelineViewModel
+import ee.nano.ui.diary.CalendarViewModel
+import ee.nano.ui.forecast.OieForecastViewModel
+import ee.nano.ui.oie.OieViewModel
+import ee.nano.util.DateUtils
+import ee.nano.util.IClock
+import kotlinx.coroutines.CoroutineScope
+
+internal fun correlationViewModel(dao: DiaryDao, getMergedOieData: GetMergedOieDataUseCase) =
+    CorrelationViewModel(dao = dao, getMergedOieData = getMergedOieData)
+
+internal fun oieForecastViewModel(repository: IOieForecastRepository, profileRepository: IUserProfileRepository) =
+    OieForecastViewModel(repository = repository, profileRepository = profileRepository)
+
+internal fun effectivenessTimelineViewModel(
+    getEffectivenessTimelineUseCase: GetEffectivenessTimelineUseCase,
+    contextRepo: ISelectedContextRepository,
+) = EffectivenessTimelineViewModel(getEffectivenessTimelineUseCase = getEffectivenessTimelineUseCase, contextRepo = contextRepo)
+
+internal fun calendarViewModel(
+    dao: DiaryDao,
+    oieRepo: OieRepository,
+    application: Application,
+    todayProvider: () -> String = DateUtils::today,
+    dayCheckIntervalMillis: Long = 60_000L,
+    profileStore: IUserProfileRepository = UserProfileStore(application),
+) = CalendarViewModel(
+    dao = dao,
+    oieRepo = oieRepo,
+    application = application,
+    todayProvider = todayProvider,
+    dayCheckIntervalMillis = dayCheckIntervalMillis,
+    profileStore = profileStore,
+)
+
+internal fun oieViewModel(repository: IOieRepository, dao: DiaryDao, profileStore: IUserProfileRepository) =
+    OieViewModel(repository = repository, dao = dao, profileStore = profileStore)
+
+internal fun analysisDataViewModel(
+    dao: DiaryDao,
+    repo: OieRepository,
+    profileStore: UserProfileStore,
+    clock: IClock,
+    getMergedOieData: GetMergedOieDataUseCase,
+) = AnalysisDataViewModel(dao = dao, repo = repo, profileStore = profileStore, clock = clock, getMergedOieData = getMergedOieData)
+
+internal fun syncViewModel(
+    profileStore: UserProfileStore,
+    dao: DiaryDao,
+    contextRepo: ISelectedContextRepository,
+    syncService: SyncService,
+) = SyncViewModel(profileStore = profileStore, dao = dao, contextRepo = contextRepo, syncService = syncService)
+
+internal fun syncService(context: Context, scope: CoroutineScope, profileStore: UserProfileStore, dao: DiaryDao) =
+    SyncService(context = context, scope = scope, profileStore = profileStore, dao = dao)

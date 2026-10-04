@@ -37,6 +37,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import ee.nano.testsupport.syncService
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncServiceDeletionTest {
@@ -64,7 +65,7 @@ class SyncServiceDeletionTest {
         every { MedicationReminderScheduler.cancelReminder(any(), any(), any()) } just Runs
         every { profileStore.get() } returns UserProfile()
 
-        syncService = SyncService(context, testScope, profileStore, dao)
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, dao = dao)
         store = FakeStore(db)
     }
 

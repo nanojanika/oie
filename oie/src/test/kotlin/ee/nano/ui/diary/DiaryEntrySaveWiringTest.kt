@@ -26,6 +26,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Test
+import ee.nano.testsupport.calendarViewModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiaryEntrySaveWiringTest {
@@ -141,7 +142,7 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `saving a new entry inserts it and links symptoms to the room assigned id`() {
-        val viewModel = CalendarViewModel(dao, oieRepo, application).apply {
+        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application).apply {
             setActiveTargetUid("child-1")
         }
         testDispatcher.scheduler.runCurrent()
@@ -180,7 +181,7 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `an unrated symptom is saved as not rated`() {
-        val viewModel = CalendarViewModel(dao, oieRepo, application)
+        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application)
         testDispatcher.scheduler.runCurrent()
         val insertedEntry = slot<DiaryEntry>()
         val insertedSymptoms = mutableListOf<DiarySymptom>()
@@ -207,7 +208,7 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `entry known only remotely is inserted rather than updated`() {
-        val viewModel = CalendarViewModel(dao, oieRepo, application).apply {
+        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application).apply {
             setActiveTargetUid("child-1")
         }
         testDispatcher.scheduler.runCurrent()
@@ -241,7 +242,7 @@ class DiaryEntrySaveWiringTest {
 
     @Test
     fun `entry present locally is updated in place`() {
-        val viewModel = CalendarViewModel(dao, oieRepo, application).apply {
+        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application).apply {
             setActiveTargetUid("child-1")
         }
         testDispatcher.scheduler.runCurrent()
@@ -343,7 +344,7 @@ class DiaryEntrySaveWiringTest {
     @Test
     fun `a new entry takes the preselected station`() {
         every { profileStore.getSelectedStation() } returns OieStation.TARTU
-        val viewModel = CalendarViewModel(dao, oieRepo, application, profileStore = profileStore)
+        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application, profileStore = profileStore)
         testDispatcher.scheduler.runCurrent()
         val insertedEntry = slot<DiaryEntry>()
         coEvery { dao.getEntriesForDate(DATE, null) } returns emptyList()
@@ -387,7 +388,7 @@ class DiaryEntrySaveWiringTest {
             stationId = OieStation.TALLINN.id
         )
         every { profileStore.getSelectedStation() } returns OieStation.KURESSAARE
-        val viewModel = CalendarViewModel(dao, oieRepo, application, profileStore = profileStore)
+        val viewModel = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application, profileStore = profileStore)
         testDispatcher.scheduler.runCurrent()
         val updated = slot<DiaryEntry>()
         coEvery { dao.getEntriesForDate(DATE, null) } returns listOf(existing)

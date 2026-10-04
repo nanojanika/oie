@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import ee.nano.testsupport.syncService
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncServiceRoleTest {
@@ -59,7 +60,7 @@ class SyncServiceRoleTest {
         mockkStatic(Log::class)
         every { Log.w(any(), any<String>()) } returns 0
         
-        syncService = SyncService(context, testScope, profileStore, dao)
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, dao = dao)
     }
 
     @After
@@ -75,7 +76,7 @@ class SyncServiceRoleTest {
         val noFirebase = mockk<Context>(relaxed = true)
         every { noFirebase.applicationContext } returns app
 
-        val service = SyncService(noFirebase, testScope, profileStore, dao)
+        val service = syncService(context = noFirebase, scope = testScope, profileStore = profileStore, dao = dao)
 
         assertFalse(service.isAvailable.value)
         verify(exactly = 1) { profileStore.restoreLegacyGuestBackup() }
@@ -87,7 +88,7 @@ class SyncServiceRoleTest {
         clearMocks(profileStore, answers = false)
         every { FirebaseAuth.getInstance() } throws IllegalStateException("no default app")
 
-        val service = SyncService(context, testScope, profileStore, dao)
+        val service = syncService(context = context, scope = testScope, profileStore = profileStore, dao = dao)
 
         assertFalse(service.isAvailable.value)
         verify(exactly = 1) { profileStore.restoreLegacyGuestBackup() }

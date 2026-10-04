@@ -16,13 +16,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ee.nano.testsupport.oieForecastViewModel
 
 class OieForecastViewModelTest {
 
     @Test
     fun `loadLatestForecast emits content for valid snapshot`() = runBlocking {
         val today = DateUtils.today()
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(snapshot = forecastSnapshot(date = today)),
             profileRepository = FakeUserProfileRepository(OieStation.TARTU)
         )
@@ -40,7 +41,7 @@ class OieForecastViewModelTest {
 
     @Test
     fun `loadLatestForecast emits unavailable when no snapshot exists`() = runBlocking {
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(snapshot = null),
             profileRepository = FakeUserProfileRepository()
         )
@@ -52,7 +53,7 @@ class OieForecastViewModelTest {
 
     @Test
     fun `repository failure emits forecast error`() = runBlocking {
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(error = IllegalStateException("boom")),
             profileRepository = FakeUserProfileRepository()
         )
@@ -67,7 +68,7 @@ class OieForecastViewModelTest {
         val today = DateUtils.today()
         val repository = FakeForecastRepository(snapshot = forecastSnapshot(date = today))
         val profileRepository = FakeUserProfileRepository()
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = repository,
             profileRepository = profileRepository
         )
@@ -94,7 +95,7 @@ class OieForecastViewModelTest {
                 )
             )
         )
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = repository,
             profileRepository = profileRepository
         )
@@ -117,7 +118,7 @@ class OieForecastViewModelTest {
                 "parnu" to forecastSnapshot(date = today, locationId = "parnu", locationName = "Pärnu")
             )
         )
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = repository,
             profileRepository = FakeUserProfileRepository(OieStation.TALLINN)
         )
@@ -136,7 +137,7 @@ class OieForecastViewModelTest {
         val eightDaysAgo = DateUtils.addDays(today, -8)
         val nineDaysAgo = DateUtils.addDays(today, -9)
         val tomorrow = DateUtils.addDays(today, 1)
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
                     days = listOf(
@@ -167,7 +168,7 @@ class OieForecastViewModelTest {
         val forecastDates = (0..15).map { offset ->
             DateUtils.addDays(today, offset)
         }
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(days = forecastDates.map(::forecastDay))
             ),
@@ -185,7 +186,7 @@ class OieForecastViewModelTest {
     fun `forecast days start after latest measured date for mainland stations`() = runBlocking {
         val measuredDate = "2026-07-09"
         val firstForecastDate = "2026-07-10"
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
                     days = listOf(
@@ -211,7 +212,7 @@ class OieForecastViewModelTest {
 
     @Test
     fun `kuressaare forecast starts on day after later measured data`() = runBlocking {
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
                     locationId = "kuressaare",
@@ -240,7 +241,7 @@ class OieForecastViewModelTest {
         val today = DateUtils.today()
         val tomorrow = DateUtils.addDays(today, 1)
         val dayAfter = DateUtils.addDays(today, 2)
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
                     days = listOf(
@@ -270,7 +271,7 @@ class OieForecastViewModelTest {
         val measuredDate = DateUtils.addDays(today, -1)
         val firstForecastDate = today
         val laterForecastDate = DateUtils.addDays(today, 2)
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
                     days = listOf(
@@ -319,7 +320,7 @@ class OieForecastViewModelTest {
                 )
             )
         )
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = repository,
             profileRepository = FakeUserProfileRepository(OieStation.TALLINN)
         )
@@ -340,7 +341,7 @@ class OieForecastViewModelTest {
     fun `each location starts the day after its own measured data across location switches`() = runBlocking {
         val days = listOf("2026-09-25", "2026-09-26", "2026-09-27", "2026-09-28", "2026-09-29", "2026-09-30")
             .map { forecastDay(it) }
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshotsByLocation = mapOf(
                     "tallinn" to forecastSnapshot(locationId = "tallinn", days = days),
@@ -370,7 +371,7 @@ class OieForecastViewModelTest {
     @Test
     fun `measured date arriving before the location switch is kept for that location`() = runBlocking {
         val days = listOf("2026-09-26", "2026-09-27", "2026-09-28", "2026-09-29").map { forecastDay(it) }
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshotsByLocation = mapOf(
                     "tallinn" to forecastSnapshot(locationId = "tallinn", days = days),
@@ -396,7 +397,7 @@ class OieForecastViewModelTest {
     fun `trend rows use forecast horizon peaks and sort zero or unavailable species last`() = runBlocking {
         val today = DateUtils.today()
         val tomorrow = DateUtils.addDays(today, 1)
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
                     days = listOf(
@@ -435,7 +436,7 @@ class OieForecastViewModelTest {
 
     @Test
     fun `setLastMeasuredDate updates forecast trend measurement timestamps`() = runBlocking {
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(snapshot = forecastSnapshot(date = DateUtils.today())),
             profileRepository = FakeUserProfileRepository(OieStation.TARTU)
         )
@@ -452,7 +453,7 @@ class OieForecastViewModelTest {
     fun `selectDay updates species rows while preserving location`() = runBlocking {
         val today = DateUtils.today()
         val tomorrow = DateUtils.addDays(today, 1)
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(
                 snapshot = forecastSnapshot(
                     days = listOf(
@@ -488,7 +489,7 @@ class OieForecastViewModelTest {
                 )
             )
         )
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = repository,
             profileRepository = FakeUserProfileRepository()
         )
@@ -525,7 +526,7 @@ class OieForecastViewModelTest {
     fun `prognoos makes one forecast request for the profile city and writes no station preference`() = runBlocking {
         val repository = FakeForecastRepository(snapshot = forecastSnapshot(date = DateUtils.today()))
         val profileRepository = FakeUserProfileRepository()
-        val viewModel = OieForecastViewModel(
+        val viewModel = oieForecastViewModel(
             repository = repository,
             profileRepository = profileRepository
         )

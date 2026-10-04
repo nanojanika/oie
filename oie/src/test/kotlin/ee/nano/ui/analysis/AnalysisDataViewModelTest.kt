@@ -60,6 +60,7 @@ import ee.nano.testsupport.ExportCsv
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import ee.nano.testsupport.analysisDataViewModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalysisDataViewModelTest {
@@ -169,7 +170,7 @@ class AnalysisDataViewModelTest {
     private fun realUseCase() = GetMergedOieDataUseCase(oieRepo, NoForecastRepository, fixedClock)
 
     private fun viewModel(useCase: GetMergedOieDataUseCase = realUseCase()) =
-        AnalysisDataViewModel(dao, mockk(relaxed = true), profileStore, fixedClock, useCase)
+        analysisDataViewModel(dao = dao, repo = mockk(relaxed = true), profileStore = profileStore, clock = fixedClock, getMergedOieData = useCase)
 
     private fun TestScope.loaded(
         useCase: GetMergedOieDataUseCase = realUseCase(),
@@ -780,7 +781,7 @@ class AnalysisDataViewModelTest {
     @Test
     fun `an export nobody collected for longer than the event lifetime is dropped, a newer one still arrives`() = runTest {
         val clock = TestClock("2026-08-14T00:00:00Z")
-        val vm = AnalysisDataViewModel(dao, mockk(relaxed = true), profileStore, clock, realUseCase())
+        val vm = analysisDataViewModel(dao = dao, repo = mockk(relaxed = true), profileStore = profileStore, clock = clock, getMergedOieData = realUseCase())
         advanceUntilIdle()
         vm.exportCsv(CsvExportAction.SHARE, AppLanguage.EN, setOf("self"), syncViewModel())
         advanceUntilIdle()

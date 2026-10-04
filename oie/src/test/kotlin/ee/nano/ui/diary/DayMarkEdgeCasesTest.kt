@@ -33,6 +33,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import ee.nano.testsupport.calendarViewModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DayMarkEdgeCasesTest {
@@ -55,7 +56,7 @@ class DayMarkEdgeCasesTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun createViewModel() = CalendarViewModel(dao, oieRepo, application, profileStore = profileStore)
+    private fun createViewModel() = calendarViewModel(dao = dao, oieRepo = oieRepo, application = application, profileStore = profileStore)
         .also { dispatcher.scheduler.runCurrent() }
 
     @Test

@@ -40,7 +40,7 @@ class LayeringSourceTest {
 
         val viewModels = sources.flatMap { viewModelClasses(prepare(it.text)).map { vm -> vm.name } }
         assertTrue("found only $viewModels", viewModels.size >= 8)
-        assertTrue("SyncViewModel (outside ui/) was not detected: $viewModels", "SyncViewModel" in viewModels)
+        assertTrue("SyncViewModel, the one view model outside ui/, was not detected: $viewModels", "SyncViewModel" in viewModels)
         assertTrue("CalendarViewModel was not detected: $viewModels", "CalendarViewModel" in viewModels)
     }
 
