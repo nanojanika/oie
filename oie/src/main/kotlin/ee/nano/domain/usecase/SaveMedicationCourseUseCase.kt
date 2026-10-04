@@ -14,14 +14,14 @@ class SaveMedicationCourseUseCase(
     suspend operator fun invoke(
         requested: MedicationEntry,
         record: MedicationRecord?,
-        targetUid: String?,
+        targetUid: () -> String?,
         personName: () -> String,
         onUpdated: (MedicationEntry) -> Unit,
         onInserted: (MedicationEntry) -> Unit
     ) {
         val medicationId = record
             ?.takeIf { medications.getMedicationRecord(it.id) == null }
-            ?.let { medications.adoptMedicationRecord(it, targetUid) }
+            ?.let { medications.adoptMedicationRecord(it, targetUid()) }
             ?: requested.medicationId
         val entry = requested.copy(medicationId = medicationId)
         val existing = medications.getMedicationEntryByMatch(entry.medicationId, entry.startDate, entry.targetUid)
@@ -38,7 +38,7 @@ class SaveMedicationCourseUseCase(
         }
 
         if (entryWithId.reminderEnabled) {
-            val medication = medications.getAllMedicationsOnce(targetUid).find { it.id == entryWithId.medicationId }
+            val medication = medications.getAllMedicationsOnce(targetUid()).find { it.id == entryWithId.medicationId }
             reminderScheduler.scheduleReminder(
                 entryWithId, medication?.name ?: "", personName(), isCustom = medication?.isCustom == true
             )

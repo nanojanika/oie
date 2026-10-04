@@ -1,6 +1,5 @@
 package ee.nano.domain.usecase
 
-import android.database.sqlite.SQLiteConstraintException
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DayRecordConstraints
@@ -13,8 +12,6 @@ import ee.nano.domain.usecase.ToggleDayMarkUseCase.Change
 import ee.nano.domain.usecase.ToggleDayMarkUseCase.Stored
 import ee.nano.testsupport.FakeDayMarkRepository
 import ee.nano.testsupport.FakeDiaryEntryRepository
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -160,14 +157,18 @@ class ToggleDayMarkUseCaseTest {
             entries.insertDiarySymptom(DiarySymptom(5L, 9L))
             entries.insertDiarySymptom(DiarySymptom(5L, 2L))
         }
-        var monitoredReads = 0
+        val reads = mutableListOf<String>()
+        val lookups = object : IDiaryEntryRepository by entries {
+            override suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry> =
+                entries.getEntriesForDate(date, targetUid).also { reads += "entry lookup" }
+        }
 
         val stored = runBlocking {
-            ToggleDayMarkUseCase(entries, dayMarks)(Change.RemoveFromEntry(5L), DAY, "", null, { monitoredReads++; setOf(ANY_MARK, 8L, 9L) }, writes)
+            ToggleDayMarkUseCase(lookups, dayMarks)(Change.RemoveFromEntry(5L), DAY, "", null, { reads += "monitoring"; setOf(ANY_MARK, 8L, 9L) }, writes)
         }
 
         assertEquals(Stored.DIARY_ENTRY, stored)
-        assertEquals(1, monitoredReads)
+        assertEquals(listOf("entry lookup", "monitoring"), reads)
         runBlocking { assertEquals(listOf(DiarySymptom(5L, 2L)), entries.getDiarySymptomsForEntry(5L)) }
         assertEquals(listOf("saved 5 [9, 2] 0", "saved 5 [2] 0"), events)
     }
@@ -227,11 +228,11 @@ class ToggleDayMarkUseCaseTest {
             block()
             fail("expected the change to throw")
             null
-        } catch (e: SQLiteConstraintException) {
+        } catch (e: RuntimeException) {
             e
         }
 
-    private fun abort(message: String) = mockk<SQLiteConstraintException> { every { this@mockk.message } returns message }
+    private fun abort(message: String) = RuntimeException(message)
 
     private companion object {
         const val DAY = "2026-05-04"

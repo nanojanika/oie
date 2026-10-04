@@ -1,6 +1,5 @@
 package ee.nano.domain.usecase
 
-import android.database.sqlite.SQLiteConstraintException
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
@@ -13,8 +12,6 @@ import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.testsupport.FakeDiaryEntryRepository
 import ee.nano.testsupport.FakePendingCleanupRepository
 import ee.nano.testsupport.FakeSymptomCatalogRepository
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -187,19 +184,38 @@ class SaveDiaryEntryUseCaseTest {
         assertTrue(saved.isEmpty())
     }
 
+    @Test
+    fun `a retry that aborts again propagates and reports nothing`() {
+        val racing = DiaryEntry(id = 5L, date = DAY, notes = "racing")
+        val secondAbort = abort("UNIQUE constraint failed: diary_entries.date, diary_entries.target_uid")
+        var lookups = 0
+        val abortsTwice = object : IDiaryEntryRepository by entries {
+            override suspend fun getEntriesForDate(date: String, targetUid: String?): List<DiaryEntry> =
+                if (lookups++ == 0) emptyList() else listOf(racing)
+
+            override suspend fun insertEntry(entry: DiaryEntry): Long = throw abort(DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE)
+
+            override suspend fun updateEntry(entry: DiaryEntry) = throw secondAbort
+        }
+
+        assertSame(secondAbort, saveFailure(abortsTwice))
+        assertTrue(saved.isEmpty())
+        assertEquals(0, cleanupsQueued)
+    }
+
     private fun saveFailure(repository: IDiaryEntryRepository): Throwable? =
         try {
             save(form(notes = "x"), repository = repository)
             fail("expected the save to throw")
             null
-        } catch (e: SQLiteConstraintException) {
+        } catch (e: RuntimeException) {
             e
         }
 
     private fun allergen(name: String, entryId: Long = 0L, id: Long = 0L) =
         AllergenEntry(id = id, diaryEntryId = entryId, name = name, category = AllergenCategory.ANIMAL)
 
-    private fun abort(message: String) = mockk<SQLiteConstraintException> { every { this@mockk.message } returns message }
+    private fun abort(message: String) = RuntimeException(message)
 
     private companion object {
         const val DAY = "2026-05-04"
