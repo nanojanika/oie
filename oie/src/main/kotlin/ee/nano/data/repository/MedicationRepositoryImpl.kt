@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.Flow
 
 class MedicationRepositoryImpl(private val dao: MedicationDao) : IMedicationRepository {
 
-    override suspend fun insertMedication(medication: MedicationRecord): Long = dao.insertMedication(medication)
     override suspend fun insertMedicationWithFreshId(medication: MedicationRecord): MedicationRecord = dao.insertMedicationWithFreshId(medication)
     override suspend fun adoptMedicationRecord(record: MedicationRecord, targetUid: String?): Long = dao.adoptMedicationRecord(record, targetUid)
     override suspend fun resolveMedicationRecordId(record: MedicationRecord, targetUid: String?): Long? = dao.resolveMedicationRecordId(record, targetUid)
@@ -23,7 +22,6 @@ class MedicationRepositoryImpl(private val dao: MedicationDao) : IMedicationRepo
     override suspend fun getMedicationByName(name: String, targetUid: String?): MedicationRecord? = dao.getMedicationByName(name, targetUid)
     override suspend fun getMedicationRecord(id: Long): MedicationRecord? = dao.getMedicationRecord(id)
 
-    override suspend fun insertMedicationEntry(entry: MedicationEntry): Long = dao.insertMedicationEntry(entry)
     override suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry = dao.insertMedicationEntryWithFreshId(entry)
     override suspend fun adoptMedicationEntry(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?): AdoptedMedicationEntry? = dao.adoptMedicationEntry(remote, record, targetUid)
     override suspend fun updateMedicationEntry(entry: MedicationEntry) = dao.updateMedicationEntry(entry)
@@ -48,7 +46,6 @@ class MedicationRepositoryImpl(private val dao: MedicationDao) : IMedicationRepo
 
     override suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long = dao.insertMedicationTakenLog(log)
     override suspend fun deleteMedicationTakenLog(log: MedicationTakenLog) = dao.deleteMedicationTakenLog(log)
-    override suspend fun getMedicationTakenLogsForEntry(entryId: Long) = dao.getMedicationTakenLogsForEntry(entryId)
     override suspend fun getMedicationTakenLogForDate(entryId: Long, date: String, targetUid: String?) = dao.getMedicationTakenLogForDate(entryId, date, targetUid)
     override suspend fun getMedicationTakenLogsForDate(date: String, targetUid: String?) = dao.getMedicationTakenLogsForDate(date, targetUid)
     override suspend fun getMedicationTakenLogsInRange(startDate: String, endDate: String, targetUid: String?) = dao.getMedicationTakenLogsInRange(startDate, endDate, targetUid)

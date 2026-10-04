@@ -8,14 +8,13 @@ import ee.nano.util.AppLanguage
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 import ee.nano.ui.analysis.AnalysisDataUiState
-import ee.nano.ui.analysis.toRenderState
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class ExportRenderSnapshotRegressionTest {
+class ExportFromUiStateRegressionTest {
 
     @Test
-    fun `export output identical when built from UI state or render snapshot`() {
+    fun `export output identical when built from the UI state or from its literal inputs`() {
         val measurements = listOf(
             OieMeasurement(measured = "2026-06-21T08:00:00Z", value = "12", station = 23, indicator = OieIndicator.ALTERNARIA.id)
         )
@@ -50,22 +49,21 @@ class ExportRenderSnapshotRegressionTest {
         val inputFromUi = ExportInput(
             measurements = uiState.measurements,
             selectedIndicatorIds = uiState.selectedIndicatorIds,
-            stationName = OieStation.DEFAULT.name(AppLanguage.EN),
+            stationName = uiState.selectedStation.name(AppLanguage.EN),
             people = listOf(person),
             dateRange = DateRange.of(uiState.startDate, uiState.endDate)
         )
 
-        val render = uiState.toRenderState()
-        val inputFromRender = ExportInput(
-            measurements = render.measurements,
-            selectedIndicatorIds = render.selectedIndicatorIds,
-            stationName = render.selectedStation.name(AppLanguage.EN),
+        val inputFromLiterals = ExportInput(
+            measurements = measurements,
+            selectedIndicatorIds = setOf(OieIndicator.ALTERNARIA.id, OieIndicator.GOOSEFOOT.id),
+            stationName = OieStation.DEFAULT.name(AppLanguage.EN),
             people = listOf(person),
-            dateRange = DateRange.of(render.startDate, render.endDate)
+            dateRange = DateRange.of("2026-06-21", "2026-06-21")
         )
 
         val csv1 = ExportCsvUseCase().invoke(inputFromUi, lang = AppLanguage.EN)
-        val csv2 = ExportCsvUseCase().invoke(inputFromRender, lang = AppLanguage.EN)
+        val csv2 = ExportCsvUseCase().invoke(inputFromLiterals, lang = AppLanguage.EN)
 
         assertEquals(csv1, csv2)
     }

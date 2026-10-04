@@ -5,7 +5,6 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
-import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
@@ -46,7 +45,6 @@ class SyncViewModel(
     private val diaryEntries: IDiaryEntryRepository,
     private val symptomCatalog: ISymptomCatalogRepository,
     private val dayMarks: IDayMarkRepository,
-    private val medications: IMedicationRepository,
     private val pendingCleanups: IPendingCleanupRepository,
     private val contextRepo:  ISelectedContextRepository,
     private val syncAuth: SyncAuthState,
@@ -70,10 +68,6 @@ class SyncViewModel(
     }
 
     val selectedContext: StateFlow<SelectedAppContext> = selection.selectedContext
-
-    suspend fun getLocalMedicationEntry(id: Long): MedicationEntry? = medications.getMedicationEntry(id)
-    suspend fun getLocalMedicationEntryByRemoteId(remoteId: Long): MedicationEntry? = medications.getMedicationEntryByRemoteId(remoteId)
-    suspend fun getLocalMedicationRecord(id: Long): MedicationRecord? = medications.getMedicationRecord(id)
 
     fun getPersonName(uid: String?): String? = personCache.getPersonName(uid)
 

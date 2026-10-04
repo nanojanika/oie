@@ -113,9 +113,6 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query("SELECT * FROM symptom_marks WHERE target_uid IS NULL ORDER BY date ASC")
     suspend fun getAllSelfSymptomMarks(): List<SymptomMark>
 
-    @Query("SELECT date FROM symptom_marks WHERE date LIKE :yearMonth || '%' AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL))")
-    suspend fun getMarkedDatesForMonth(yearMonth: String, targetUid: String?): List<String>
-
     @Query("SELECT * FROM symptom_marks WHERE date BETWEEN :startDate AND :endDate AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) ORDER BY date ASC")
     suspend fun getSymptomMarksInRange(startDate: String, endDate: String, targetUid: String?): List<SymptomMark>
 
