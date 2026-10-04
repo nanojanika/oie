@@ -10,6 +10,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
 val Green10 = Color(0xFF00210C)
@@ -134,6 +135,9 @@ internal val LightColors = lightColorScheme(
     surfaceContainerHighest = NeutralGreen90
 )
 
+val ColorScheme.isDark: Boolean
+    get() = surface.luminance() < 0.5f
+
 const val SubtleDividerAlpha = 0.5f
 
 val ColorScheme.subtleDivider: Color
@@ -142,7 +146,18 @@ val ColorScheme.subtleDivider: Color
 val ColorScheme.sheetContainer: Color
     get() = surface
 
-private val DarkColors = darkColorScheme(
+private val DarkNeutral4  = Color(0xFF0D0F0B)
+private val DarkNeutral6  = Color(0xFF121410)
+private val DarkNeutral12 = Color(0xFF1E201C)
+private val DarkNeutral17 = Color(0xFF282B26)
+private val DarkNeutral22 = Color(0xFF333530)
+private val DarkNeutral24 = Color(0xFF383A34)
+private val DarkVariant30 = Color(0xFF44483D)
+private val DarkVariant60 = Color(0xFF8E9285)
+private val Magenta30     = Color(0xFF7B1E45)
+private val Magenta80     = Color(0xFFFFB0CB)
+
+internal val DarkColors = darkColorScheme(
     primary             = Green80,
     onPrimary           = Green20,
     primaryContainer    = Green30,
@@ -151,15 +166,33 @@ private val DarkColors = darkColorScheme(
     onSecondary         = Amber20,
     secondaryContainer  = Amber30,
     onSecondaryContainer = Amber90,
+    tertiary            = Magenta80,
+    onTertiary          = Magenta10,
+    tertiaryContainer   = Magenta30,
+    onTertiaryContainer = Magenta90,
     error               = Color(0xFFFFB4AB),
     onError             = Color(0xFF690005),
-    background          = NeutralGreen10,
+    errorContainer      = Color(0xFF93000A),
+    onErrorContainer    = Red90,
+    background          = DarkNeutral6,
     onBackground        = NeutralGreen90,
-    surface             = NeutralGreen10,
+    surface             = DarkNeutral6,
     onSurface           = NeutralGreen90,
-    surfaceVariant      = NeutralGreen20,
-    onSurfaceVariant    = NeutralGreen90,
-    outline             = Color(0xFF8E9285)
+    surfaceVariant      = DarkVariant30,
+    onSurfaceVariant    = NeutralVariant80,
+    surfaceTint         = Green80,
+    inverseSurface      = NeutralGreen90,
+    inverseOnSurface    = NeutralGreen20,
+    inversePrimary      = Green40,
+    outline             = DarkVariant60,
+    outlineVariant      = DarkVariant30,
+    surfaceBright       = DarkNeutral24,
+    surfaceDim          = DarkNeutral6,
+    surfaceContainerLowest  = DarkNeutral4,
+    surfaceContainerLow     = NeutralGreen10,
+    surfaceContainer        = DarkNeutral12,
+    surfaceContainerHigh    = DarkNeutral17,
+    surfaceContainerHighest = DarkNeutral22
 )
 
 val OieShapes = Shapes(

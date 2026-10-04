@@ -19,6 +19,9 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
     private val _showSymptomsFlow = MutableStateFlow(getShowSymptoms())
     override val showSymptomsFlow: StateFlow<Boolean> = _showSymptomsFlow.asStateFlow()
 
+    private val _darkThemeFlow = MutableStateFlow(isDarkTheme())
+    override val darkThemeFlow: StateFlow<Boolean> = _darkThemeFlow.asStateFlow()
+
     private val lock = Any()
 
     private val _profileFlow = MutableStateFlow(get())
@@ -136,9 +139,17 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
         _showSymptomsFlow.value = show
     }
 
+    override fun isDarkTheme(): Boolean = prefs.getBoolean(KEY_DARK_THEME, false)
+
+    override fun setDarkTheme(dark: Boolean) = write {
+        prefs.edit().putBoolean(KEY_DARK_THEME, dark).apply()
+        _darkThemeFlow.value = dark
+    }
+
     fun clearProfile() = write {
         val lang = prefs.getString(KEY_LANGUAGE, "et") ?: "et"
-        prefs.edit().clear().putString(KEY_LANGUAGE, lang).apply()
+        val dark = prefs.getBoolean(KEY_DARK_THEME, false)
+        prefs.edit().clear().putString(KEY_LANGUAGE, lang).putBoolean(KEY_DARK_THEME, dark).apply()
         _showSymptomsFlow.value = true
     }
 
@@ -262,6 +273,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
         const val KEY_SELECTED_STATION        = "selected_station"
         const val KEY_SHOW_SYMPTOMS           = "show_symptoms"
         const val KEY_LANGUAGE                = "language"
+        const val KEY_DARK_THEME              = "dark_theme"
         const val KEY_MONITORED_SYMPTOM_IDS   = "monitored_symptom_ids"
         const val KEY_IS_INACTIVE             = "is_inactive"
         const val KEY_PENDING_DELETION        = "pending_deletion"

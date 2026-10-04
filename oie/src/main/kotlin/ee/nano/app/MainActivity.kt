@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,16 +27,14 @@ class MainActivity : ComponentActivity() {
     private var navigationIntent by mutableStateOf<Intent?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(
-                android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT
-            )
-        )
+        applySystemBars(darkTheme = false)
         super.onCreate(savedInstanceState)
         navigationIntent = intent
         setContent {
-            OieTheme {
+            val profileStore: IUserProfileRepository = koinInject()
+            val darkTheme by profileStore.darkThemeFlow.collectAsState()
+            LaunchedEffect(darkTheme) { applySystemBars(darkTheme) }
+            OieTheme(darkTheme = darkTheme) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color    = MaterialTheme.colorScheme.background
@@ -42,6 +42,18 @@ class MainActivity : ComponentActivity() {
                     AppRoot(navigationIntent)
                 }
             }
+        }
+    }
+
+    private fun applySystemBars(darkTheme: Boolean) {
+        val transparent = android.graphics.Color.TRANSPARENT
+        if (darkTheme) {
+            enableEdgeToEdge(
+                statusBarStyle     = SystemBarStyle.dark(transparent),
+                navigationBarStyle = SystemBarStyle.dark(transparent)
+            )
+        } else {
+            enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(transparent, transparent))
         }
     }
 
