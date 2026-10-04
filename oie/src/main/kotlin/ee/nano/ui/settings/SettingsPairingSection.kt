@@ -8,6 +8,7 @@ import ee.nano.sync.SyncViewModel
 import ee.nano.ui.diary.SectionLabel
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
+import ee.nano.util.fallbackOnError
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,12 +52,47 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 @Stable
-private class ChildLinkDialogState {
+internal class ChildLinkDialogState {
     var showLinkDialog by mutableStateOf(false)
     var linkCodeInput by mutableStateOf("")
     var linkingInProgress by mutableStateOf(false)
     var pendingExistingChildLink by mutableStateOf<ChildLinkPreview?>(null)
     var childToUnlink by mutableStateOf<LinkedChild?>(null)
+
+    suspend fun submitLinkCode(
+        previewChildLink: suspend (String) -> ChildLinkPreview?,
+        linkChildAndWait: suspend (String, Boolean) -> LinkedChild?
+    ) {
+        linkingInProgress = true
+        val requestedCode = linkCodeInput
+        try {
+            val preview = fallbackOnError(null) { previewChildLink(requestedCode) } ?: return
+            if (preview.isAlreadyLinked) {
+                pendingExistingChildLink = preview
+                showLinkDialog = false
+            } else {
+                if (!fallbackOnError(false) { linkChildAndWait(requestedCode, true); true }) return
+                showLinkDialog = false
+                linkCodeInput = ""
+            }
+        } finally {
+            linkingInProgress = false
+        }
+    }
+
+    suspend fun confirmExistingLink(
+        pendingLink: ChildLinkPreview,
+        linkChildAndWait: suspend (String, Boolean) -> LinkedChild?
+    ) {
+        linkingInProgress = true
+        try {
+            if (!fallbackOnError(false) { linkChildAndWait(pendingLink.code, true); true }) return
+            pendingExistingChildLink = null
+            linkCodeInput = ""
+        } finally {
+            linkingInProgress = false
+        }
+    }
 }
 
 @Composable
@@ -120,21 +156,7 @@ private fun LinkChildDialog(
             Button(
                 onClick = {
                     state.linkingInProgress = true
-                    val requestedCode = state.linkCodeInput
-                    coroutineScope.launch {
-                        val preview = previewChildLink(requestedCode)
-                        if (preview != null) {
-                            if (preview.isAlreadyLinked) {
-                                state.pendingExistingChildLink = preview
-                                state.showLinkDialog = false
-                            } else {
-                                linkChildAndWait(requestedCode, true)
-                                state.showLinkDialog = false
-                                state.linkCodeInput = ""
-                            }
-                        }
-                        state.linkingInProgress = false
-                    }
+                    coroutineScope.launch { state.submitLinkCode(previewChildLink, linkChildAndWait) }
                 },
                 enabled = state.linkCodeInput.length == 8 && !state.linkingInProgress
             ) {
@@ -196,12 +218,7 @@ private fun UpdateChildLinkDialog(
             Button(
                 onClick = {
                     state.linkingInProgress = true
-                    coroutineScope.launch {
-                        linkChildAndWait(pendingLink.code, true)
-                        state.pendingExistingChildLink = null
-                        state.linkCodeInput = ""
-                        state.linkingInProgress = false
-                    }
+                    coroutineScope.launch { state.confirmExistingLink(pendingLink, linkChildAndWait) }
                 },
                 enabled = !state.linkingInProgress
             ) {

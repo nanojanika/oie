@@ -164,7 +164,7 @@ class SyncViewModel(
         val normalizedEnd = range.endIso ?: end
         _sharedStartDate.value = normalizedStart
         _sharedEndDate.value   = normalizedEnd
-        contextRepo.updateContext(selectedContext.value.copy(
+        contextRepo.updateContext(contextRepo.selectedContext.value.copy(
             dateRange = range,
             useCustomRange = useCustom
         ))
@@ -174,7 +174,7 @@ class SyncViewModel(
         val newRange = DateRange.of(DateUtils.daysAgo(preset.days - 1), DateUtils.today())
         _sharedStartDate.value = newRange.startIso
         _sharedEndDate.value   = newRange.endIso
-        contextRepo.updateContext(selectedContext.value.copy(
+        contextRepo.updateContext(contextRepo.selectedContext.value.copy(
             dateRangePreset = preset,
             useCustomRange = false,
             dateRange = newRange
@@ -182,7 +182,7 @@ class SyncViewModel(
     }
 
     fun setForecastDateRange(start: String, end: String) {
-        val minDate = selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()
+        val minDate = contextRepo.selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()
         val safeStart = if (start < minDate) minDate else start
         val maxEnd = DateUtils.addDays(safeStart, FORECAST_HORIZON_DAYS - 1)
         val safeEnd = when {
@@ -190,7 +190,7 @@ class SyncViewModel(
             end > maxEnd -> maxEnd
             else -> end
         }
-        contextRepo.updateContext(selectedContext.value.copy(
+        contextRepo.updateContext(contextRepo.selectedContext.value.copy(
             forecastDateRange = DateRange.of(safeStart, safeEnd)
         ))
     }
@@ -226,14 +226,14 @@ class SyncViewModel(
         val next = if (id in current) current - id else current + id
         _monitoredSymptomIds.value = next
         profileStore.setMonitoredSymptomIds(next)
-        contextRepo.updateContext(selectedContext.value.copy(monitoredSymptomIds = next))
+        contextRepo.updateContext(contextRepo.selectedContext.value.copy(monitoredSymptomIds = next))
         reloadForecastMarkOverlays()
     }
 
     fun clearMonitoredSymptoms() {
         _monitoredSymptomIds.value = emptySet()
         profileStore.setMonitoredSymptomIds(emptySet())
-        contextRepo.updateContext(selectedContext.value.copy(monitoredSymptomIds = emptySet()))
+        contextRepo.updateContext(contextRepo.selectedContext.value.copy(monitoredSymptomIds = emptySet()))
         reloadForecastMarkOverlays()
     }
 
@@ -297,15 +297,16 @@ class SyncViewModel(
 
     fun setLastMeasuredDate(
         date: String?,
-        station: OieStation = selectedContext.value.station
+        station: OieStation = contextRepo.selectedContext.value.station
     ): Boolean {
-        if (selectedContext.value.station != station) return false
-        if (selectedContext.value.lastMeasuredDate == date) return true
-        contextRepo.updateContext(selectedContext.value.copy(lastMeasuredDate = date))
+        val current = contextRepo.selectedContext.value
+        if (current.station != station) return false
+        if (current.lastMeasuredDate == date) return true
+        contextRepo.updateContext(contextRepo.selectedContext.value.copy(lastMeasuredDate = date))
 
         if (date != null) {
             val nextDay = DateUtils.nextDay(date)
-            val currentRange = selectedContext.value.forecastDateRange
+            val currentRange = contextRepo.selectedContext.value.forecastDateRange
             val start = currentRange.startIso
             if (start != nextDay) {
                 val end = currentRange.endIso ?: DateUtils.daysAhead(FORECAST_HORIZON_DAYS - 1)
@@ -316,9 +317,9 @@ class SyncViewModel(
     }
 
     fun setSelectedStation(station: OieStation) {
-        if (selectedContext.value.station == station) return
+        if (contextRepo.selectedContext.value.station == station) return
         profileStore.setSelectedStation(station.id)
-        contextRepo.updateContext(selectedContext.value.copy(
+        contextRepo.updateContext(contextRepo.selectedContext.value.copy(
             station = station,
             lastMeasuredDate = null
         ))

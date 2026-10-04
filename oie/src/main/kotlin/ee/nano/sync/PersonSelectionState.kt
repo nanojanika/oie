@@ -91,7 +91,7 @@ internal class PersonSelectionState(
                 _showOwnData.value = false
             }
         }
-        contextRepo.updateContext(_selectedContext.value.copy(activePerson = target))
+        contextRepo.updateContext(contextRepo.selectedContext.value.copy(activePerson = target))
         reloadForecastOverlays()
     }
 

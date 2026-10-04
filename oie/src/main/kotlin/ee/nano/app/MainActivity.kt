@@ -1,6 +1,7 @@
 package ee.nano.app
 
 import android.content.Intent
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -16,10 +17,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.notification.MedicationReminderReceiver
 import ee.nano.ui.navigation.AppShell
+import ee.nano.ui.theme.DarkColors
+import ee.nano.ui.theme.LightColors
 import ee.nano.ui.theme.OieTheme
+import org.koin.android.ext.android.get
 import org.koin.compose.koinInject
 
 class MainActivity : ComponentActivity() {
@@ -27,7 +32,7 @@ class MainActivity : ComponentActivity() {
     private var navigationIntent by mutableStateOf<Intent?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        applySystemBars(darkTheme = false)
+        applySystemBars(darkTheme = get<IUserProfileRepository>().isDarkTheme())
         super.onCreate(savedInstanceState)
         navigationIntent = intent
         setContent {
@@ -46,6 +51,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applySystemBars(darkTheme: Boolean) {
+        val background = if (darkTheme) DarkColors.background else LightColors.background
+        window.setBackgroundDrawable(ColorDrawable(background.toArgb()))
         val transparent = android.graphics.Color.TRANSPARENT
         if (darkTheme) {
             enableEdgeToEdge(

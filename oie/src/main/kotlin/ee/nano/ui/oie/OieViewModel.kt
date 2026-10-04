@@ -391,6 +391,7 @@ class OieViewModel(
                 val firstAvg  = if (mid > 0) floatValues.take(mid).average() else 0.0
                 val secondAvg = if (floatValues.size - mid > 0) floatValues.drop(mid).average() else 0.0
                 val trend = when {
+                    floatValues.size < 2 -> OieTrend.STABLE
                     secondAvg > firstAvg * TREND_UP_FACTOR -> OieTrend.UP
                     secondAvg < firstAvg * TREND_DOWN_FACTOR -> OieTrend.DOWN
                     else                         -> OieTrend.STABLE

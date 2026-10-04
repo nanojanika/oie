@@ -23,7 +23,7 @@ class SelectedContextRepositoryImpl(
             dateRange = DateRange.of(DateUtils.daysAgo(29), DateUtils.today()),
             dateRangePreset = DateRangePreset.DAYS_30,
             useCustomRange = false,
-            monitoredSymptomIds = emptySet()
+            monitoredSymptomIds = profileStore.getMonitoredSymptomIds()
         )
     )
 

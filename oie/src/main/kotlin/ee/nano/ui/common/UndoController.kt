@@ -35,7 +35,7 @@ fun undoTimeoutMillis(accessibilityManager: AccessibilityManager?): Long =
 data class UndoRequest(
     val id: Long,
     val message: String,
-    val actionLabel: String,
+    val actionLabel: String?,
     val guard: () -> Boolean,
     val onUndo: suspend () -> Unit
 )
@@ -54,6 +54,30 @@ class UndoController(
         message: String,
         actionLabel: String,
         guard: () -> Boolean = { true },
+        onUndo: suspend () -> Unit
+    ): Unit = raise(message, actionLabel, guard, onUndo)
+
+    fun requestReported(
+        message: String,
+        actionLabel: String,
+        nothingRestoredMessage: String,
+        guard: () -> Boolean = { true },
+        onUndo: suspend (report: (applied: Boolean) -> Unit) -> Unit
+    ): Unit = raise(message, actionLabel, guard) {
+        var reported = false
+        onUndo { applied ->
+            if (reported) return@onUndo
+            reported = true
+            if (!applied && _pending.value == null) notify(nothingRestoredMessage)
+        }
+    }
+
+    fun notify(message: String): Unit = raise(message, actionLabel = null, guard = { true }) {}
+
+    private fun raise(
+        message: String,
+        actionLabel: String?,
+        guard: () -> Boolean,
         onUndo: suspend () -> Unit
     ) {
         val millis = timeoutMillis()
