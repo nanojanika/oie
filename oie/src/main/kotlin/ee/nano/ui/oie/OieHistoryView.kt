@@ -60,7 +60,7 @@ fun OieHistoryView(
     station:           OieStation = OieStation.DEFAULT
 ) {
     val lang = LocalAppLanguage.current
-    val byDate = measurements
+    val readingsByDayNewestFirst = measurements
         .groupBy { it.measured.take(10) }
         .entries
         .sortedByDescending { it.key }
@@ -93,7 +93,7 @@ fun OieHistoryView(
         }
 
         if (isTablet) {
-            val pairs = byDate.chunked(2)
+            val pairs = readingsByDayNewestFirst.chunked(2)
             items(pairs, key = { it.first().key }) { pair ->
                 Row(
                     modifier              = Modifier.fillMaxWidth(),
@@ -114,7 +114,7 @@ fun OieHistoryView(
                 }
             }
         } else {
-            items(byDate, key = { it.key }) { (dateIso, readings) ->
+            items(readingsByDayNewestFirst, key = { it.key }) { (dateIso, readings) ->
                 DayCard(
                     dateIso           = dateIso,
                     readings          = readings,

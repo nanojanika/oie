@@ -18,6 +18,9 @@ object DateUtils {
     private val instantFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
     private val basisFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
+    private const val MIN_ISO_EPOCH_MILLI = -31557014167219200L
+    private const val MAX_ISO_EPOCH_MILLI = 31556889864403199L
+
     val APP_ZONE: ZoneId = ZoneId.of("Europe/Tallinn")
 
     fun today(): String = LocalDate.now(APP_ZONE).format(isoFormatter)
@@ -155,7 +158,7 @@ object DateUtils {
 
     fun utcMillisToIso(millis: Long): String {
         return try {
-            if (millis !in -31557014167219200L..31556889864403199L) return ""
+            if (millis !in MIN_ISO_EPOCH_MILLI..MAX_ISO_EPOCH_MILLI) return ""
             Instant.ofEpochMilli(millis)
                 .atZone(ZoneOffset.UTC)
                 .toLocalDate()
