@@ -1,4 +1,4 @@
-package ee.nano.sync
+package ee.nano.domain.model
 
 data class ChildLinkPreview(
     val code: String,

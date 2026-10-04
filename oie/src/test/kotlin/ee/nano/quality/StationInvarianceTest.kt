@@ -8,7 +8,7 @@ import org.junit.Before
 import ee.nano.testsupport.TestClock
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
-import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.analysis.CorrelationAnalyzer
 import ee.nano.domain.analysis.DatedStation
 import ee.nano.domain.enum.OieIndicator

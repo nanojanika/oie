@@ -2,7 +2,7 @@ package ee.nano.ui.diary
 
 import android.app.Application
 import ee.nano.data.local.DiaryDao
-import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.data.remote.OieRepository
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieStation

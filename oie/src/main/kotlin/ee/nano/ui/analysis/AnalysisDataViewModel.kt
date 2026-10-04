@@ -26,7 +26,7 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.label
 import ee.nano.domain.enum.TimeSlot
-import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.ExportInput

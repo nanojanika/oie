@@ -1,6 +1,6 @@
 package ee.nano.sync
 
-import ee.nano.data.local.DayRecordMerge
+import ee.nano.domain.model.DayRecordMerge
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.*
@@ -12,7 +12,7 @@ import ee.nano.domain.repository.IUserProfileRepository.Companion.TYPE_DEPENDENT
 import ee.nano.util.DateUtils
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.ui.analysis.SyncedSymptomCatalogue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job

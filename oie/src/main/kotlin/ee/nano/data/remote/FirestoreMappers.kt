@@ -11,6 +11,7 @@ import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
@@ -20,13 +21,6 @@ import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
-
-data class DiaryEntryWithDetails(
-    val entry: DiaryEntry,
-    val symptoms: List<DiarySymptom>,
-    val allergens: List<AllergenEntry>,
-    val symptomRecords: List<SymptomRecord> = emptyList()
-)
 
 private fun stationIdOrDefault(raw: Long?): Int =
     OieStation.fromIdOrDefault(raw?.toInt() ?: OieStation.DEFAULT.id).id

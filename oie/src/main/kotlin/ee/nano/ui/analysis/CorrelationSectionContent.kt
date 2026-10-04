@@ -1,7 +1,7 @@
 package ee.nano.ui.analysis
 
 import ee.nano.sync.SyncViewModel
-import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.enum.AnalysisViewMode
 import ee.nano.domain.model.AllergenEvent
 import ee.nano.domain.model.MedicationEntry

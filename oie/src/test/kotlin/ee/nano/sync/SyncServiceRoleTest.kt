@@ -32,6 +32,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import ee.nano.testsupport.syncService
+import ee.nano.domain.model.AccountDeletionRequest
+import ee.nano.domain.model.RoleChangeRequest
+import ee.nano.domain.model.SystemMessage
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncServiceRoleTest {

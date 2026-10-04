@@ -28,6 +28,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import kotlin.random.Random
+import ee.nano.domain.model.AccountDeletionRequest
+import ee.nano.domain.model.ChildLinkPreview
+import ee.nano.domain.model.RoleChangeRequest
+import ee.nano.domain.model.SystemMessage
 
 class RelationSyncManagerTest {
 

@@ -1,5 +1,6 @@
 package ee.nano.data.local
 
+import ee.nano.domain.model.DayRecordConstraints
 import android.app.Application
 import android.database.sqlite.SQLiteConstraintException
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -233,7 +234,7 @@ class DiaryDatabaseLegacyMigrationTest {
         assertConstraintFails(
             db,
             "INSERT INTO symptom_marks (date, notes, created_at, target_uid, station_id) VALUES ('2026-05-03', '', 8200, NULL, 23)",
-            DiaryDatabase.ONE_SELF_MARK_PER_DATE
+            DayRecordConstraints.ONE_SELF_MARK_PER_DATE
         )
         db.execSQL("INSERT INTO symptom_marks (date, notes, created_at, target_uid, station_id) VALUES ('2026-05-03', '', 8300, 'u1', 23)")
         db.execSQL("INSERT INTO symptom_marks (date, notes, created_at, target_uid, station_id) VALUES ('2026-05-03', '', 8400, 'u2', 23)")
@@ -319,19 +320,19 @@ class DiaryDatabaseLegacyMigrationTest {
             ),
             db.rows("SELECT kind, loser_id, survivor_id, target_uid FROM pending_remote_cleanups ORDER BY id")
         )
-        assertConstraintFails(db, entrySql(id = 40, date = "2026-05-01", notes = "", severity = 5, createdAt = 9000, targetUid = null), DiaryDatabase.ONE_SELF_ENTRY_PER_DATE)
-        assertConstraintFails(db, "UPDATE diary_entries SET date = '2026-05-01' WHERE id = 2", DiaryDatabase.ONE_SELF_ENTRY_PER_DATE)
+        assertConstraintFails(db, entrySql(id = 40, date = "2026-05-01", notes = "", severity = 5, createdAt = 9000, targetUid = null), DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE)
+        assertConstraintFails(db, "UPDATE diary_entries SET date = '2026-05-01' WHERE id = 2", DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE)
         assertConstraintFails(db, entrySql(id = 41, date = "2026-05-01", notes = "", severity = 5, createdAt = 9000, targetUid = "child-a"), "UNIQUE constraint failed: diary_entries")
         assertConstraintFails(
             db,
             "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id) " +
                 "VALUES (NULL, '2026-05-01', 'FULL_DAY', NULL, 5, '', 9000, NULL, 23)",
-            DiaryDatabase.ONE_SELF_ENTRY_PER_DATE
+            DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE
         )
         assertConstraintFails(
             db,
             "INSERT INTO symptom_marks (id, date, notes, created_at, target_uid, station_id) VALUES (NULL, '2026-05-01', '', 1, NULL, 23), (NULL, '2026-05-01', '', 2, NULL, 23)",
-            DiaryDatabase.ONE_SELF_MARK_PER_DATE
+            DayRecordConstraints.ONE_SELF_MARK_PER_DATE
         )
         db.execSQL(entrySql(id = 42, date = "2026-05-03", notes = "", severity = 5, createdAt = 9000, targetUid = null))
         db.execSQL(entrySql(id = 43, date = "2026-05-01", notes = "", severity = 5, createdAt = 9000, targetUid = "child-c"))

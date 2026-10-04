@@ -1,7 +1,4 @@
-package ee.nano.data.local
-
-import ee.nano.domain.model.AllergenEntry
-import ee.nano.domain.model.DiarySymptom
+package ee.nano.domain.model
 
 object DayRecordMerge {
 

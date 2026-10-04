@@ -12,7 +12,7 @@ import androidx.compose.ui.focus.FocusRequester
 import ee.nano.ui.common.LocalUndoController
 import java.util.Locale
 import ee.nano.ui.common.rememberIsLandscape
-import ee.nano.data.local.DayRecordMerge
+import ee.nano.domain.model.DayRecordMerge
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.SymptomMark
 import ee.nano.util.AppStrings

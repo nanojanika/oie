@@ -6,7 +6,7 @@ import ee.nano.testsupport.TestClock
 import android.util.Log
 import ee.nano.data.local.DiaryDao
 import ee.nano.data.local.UserProfileStore
-import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot

@@ -1,6 +1,6 @@
 package ee.nano.sync
 
-import ee.nano.data.local.DayRecordMerge
+import ee.nano.domain.model.DayRecordMerge
 import ee.nano.domain.model.SymptomMark
 
 internal data class SelfMarkReconcile(val survivors: List<SymptomMark>, val loserIds: List<Long>)

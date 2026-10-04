@@ -3,7 +3,7 @@ package ee.nano.sync
 import ee.nano.testsupport.AppLogRule
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
-import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry

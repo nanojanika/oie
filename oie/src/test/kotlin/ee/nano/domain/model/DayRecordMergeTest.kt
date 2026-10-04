@@ -1,8 +1,6 @@
-package ee.nano.data.local
+package ee.nano.domain.model
 
 import ee.nano.domain.enum.AllergenCategory
-import ee.nano.domain.model.AllergenEntry
-import ee.nano.domain.model.DiarySymptom
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

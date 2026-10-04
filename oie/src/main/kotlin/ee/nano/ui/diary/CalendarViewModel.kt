@@ -1,10 +1,10 @@
 package ee.nano.ui.diary
 
+import ee.nano.domain.model.DayRecordConstraints
 import ee.nano.util.DateUtils
-import ee.nano.data.local.DayRecordMerge
+import ee.nano.domain.model.DayRecordMerge
 import ee.nano.data.local.DiaryDao
-import ee.nano.data.local.DiaryDatabase
-import ee.nano.data.remote.DiaryEntryWithDetails
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.data.remote.OieRepository
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.CustomIcon
@@ -760,7 +760,7 @@ class CalendarViewModel(
         val id = try {
             dao.insertSymptomMark(mark)
         } catch (e: SQLiteConstraintException) {
-            if (e.message?.contains(DiaryDatabase.ONE_SELF_MARK_PER_DATE) != true) throw e
+            if (e.message?.contains(DayRecordConstraints.ONE_SELF_MARK_PER_DATE) != true) throw e
             return
         }
         onSymptomMarkToggled?.invoke(mark.copy(id = id), null)
@@ -912,7 +912,7 @@ class CalendarViewModel(
 
     private fun isOneEntryPerDateViolation(e: SQLiteConstraintException): Boolean {
         val message = e.message.orEmpty()
-        return DiaryDatabase.ONE_SELF_ENTRY_PER_DATE in message || "UNIQUE constraint failed: diary_entries" in message
+        return DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE in message || "UNIQUE constraint failed: diary_entries" in message
     }
 
     private val createdSymptomRecords = mutableMapOf<Long, SymptomRecord>()
