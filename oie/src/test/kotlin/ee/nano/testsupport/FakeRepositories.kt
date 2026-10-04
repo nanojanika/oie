@@ -45,12 +45,18 @@ internal class FakeUserProfileRepository(
     }
 
     override fun get(): UserProfile = _profileFlow.value
-    override fun save(profile: UserProfile) = write { profile }
-    override fun getLanguage(): AppLanguage = AppLanguage.ET
-    override fun setLanguage(lang: AppLanguage) = Unit
-    override fun getSelectedStation(): OieStation = station
+    override fun save(profile: UserProfile) {
+        write { profile }
+        _showSymptomsFlow.value = profile.showSymptoms
+    }
+
+    private var language = AppLanguage.ET
+    override fun getLanguage(): AppLanguage = language
+    override fun setLanguage(lang: AppLanguage) { language = lang }
+    override fun getSelectedStation(): OieStation = OieStation.fromIdOrDefault(get().selectedStation)
     override fun setSelectedStation(stationId: Int) {
         stationWrites += 1
+        write { it.copy(selectedStation = stationId) }
     }
     override fun isSetupComplete(): Boolean = true
     override fun setFirebaseUid(uid: String) = write { it.copy(firebaseUid = uid) }
