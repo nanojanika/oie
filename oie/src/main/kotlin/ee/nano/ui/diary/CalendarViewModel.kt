@@ -54,7 +54,7 @@ class CalendarViewModel(
     private val saveMedicationCourse: SaveMedicationCourseUseCase,
     private val markTaken: MarkMedicationTakenUseCase,
     private val todayProvider: () -> String = DateUtils::today,
-    private val dayCheckIntervalMillis: Long = 60_000L,
+    private val dayCheckIntervalMillis: Long = DAY_CHECK_INTERVAL_MILLIS,
     private val profileStore: IUserProfileRepository
 ) : ViewModel() {
 
@@ -444,6 +444,8 @@ class CalendarViewModel(
     }
 
     companion object {
+        const val DAY_CHECK_INTERVAL_MILLIS = 60_000L
+
         private val dayLocks = mutableMapOf<String, Mutex>()
 
         private fun dayLock(date: String, targetUid: String?): Mutex =

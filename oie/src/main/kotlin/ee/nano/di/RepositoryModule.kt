@@ -1,5 +1,6 @@
 package ee.nano.di
 
+import ee.nano.data.local.MedicationDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
 import ee.nano.data.repository.DayMarkRepositoryImpl
@@ -39,8 +40,6 @@ val repositoryModule = module {
 
     single<IDayMarkRepository> { DayMarkRepositoryImpl(get()) }
 
-    single<IMedicationRepository> { MedicationRepositoryImpl(get<ee.nano.data.local.MedicationDao>()) }
-
     single<IPendingCleanupRepository> { PendingCleanupRepositoryImpl(get()) }
 
     single<ILocalDataWipe> { LocalDataWipeImpl(get()) }
@@ -65,9 +64,15 @@ val repositoryModule = module {
         EffectivenessEvidenceRepositoryImpl(get(), get(), get(), get(), get(), get())
     }
 
-    single { UserProfileStore(androidContext()) } binds arrayOf(IUserProfileRepository::class, IPersonCacheRepository::class)
-
     single<ISelectedContextRepository> { SelectedContextRepositoryImpl(get()) }
 
     single<IMedicationReminderScheduler> { MedicationReminderSchedulerImpl(androidContext()) }
+}
+
+val profileModule = module {
+    single { UserProfileStore(androidContext()) } binds arrayOf(IUserProfileRepository::class, IPersonCacheRepository::class)
+}
+
+val medicationModule = module {
+    single<IMedicationRepository> { MedicationRepositoryImpl(get<MedicationDao>()) }
 }

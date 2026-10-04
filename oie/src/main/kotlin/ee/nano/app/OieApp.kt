@@ -1,8 +1,6 @@
 package ee.nano.app
 
-import ee.nano.di.dataModule
-import ee.nano.di.repositoryModule
-import ee.nano.di.viewModelModule
+import ee.nano.di.appModules
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.notification.NotificationChannels
 import ee.nano.sync.SyncService
@@ -21,7 +19,7 @@ class OieApp : Application() {
         super.onCreate()
         val koinApplication = startKoin {
             androidContext(this@OieApp)
-            modules(dataModule, repositoryModule, viewModelModule)
+            modules(appModules)
         }
         firebaseAvailable = checkFirebase()
         koinApplication.koin.get<SyncService>()

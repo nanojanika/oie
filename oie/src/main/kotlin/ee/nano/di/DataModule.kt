@@ -17,12 +17,14 @@ import org.koin.dsl.module
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
-val dataModule = module {
-
+val databaseModule = module {
     single { DiaryDatabase.getInstance(androidContext()) }
     single { get<DiaryDatabase>().diaryDao() }
     single { get<DiaryDatabase>().symptomDao() }
     single { get<DiaryDatabase>().medicationDao() }
+}
+
+val dataModule = module {
 
     single<IClock> { DefaultClock() }
 

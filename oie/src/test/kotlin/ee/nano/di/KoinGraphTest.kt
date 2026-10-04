@@ -99,7 +99,7 @@ class KoinGraphTest {
         val db = inMemoryDb
         koin = startKoin {
             androidContext(app)
-            modules(dataModule, repositoryModule, viewModelModule, module { single { db } })
+            modules(appModules + module { single { db } })
         }.koin
         appScope = koin.get()
         syncService = koin.get()
@@ -144,6 +144,15 @@ class KoinGraphTest {
         }
         val resolved = resolvedViewModels.map { it::class }.toSet()
         assertEquals(staleListMessage("EXPECTED_VIEW_MODELS", "viewModelModule", EXPECTED_VIEW_MODELS, resolved), EXPECTED_VIEW_MODELS, resolved)
+    }
+
+    @Test
+    fun `no type is bound by two definitions across the app modules`() {
+        val bindings = allModules.flatMap { it.definitions() }
+            .flatMap { definition -> (listOf(definition.primaryType) + definition.secondaryTypes).map { it to definition.qualifier } }
+        val duplicates = bindings.groupBy { it }.filterValues { it.size > 1 }.keys.map { (type, qualifier) -> "${type.qualifiedName} ($qualifier)" }
+
+        assertEquals("a later definition would silently override an earlier one", emptyList<String>(), duplicates)
     }
 
     @Test
@@ -218,7 +227,7 @@ class KoinGraphTest {
             ToggleDayMarkUseCase::class,
         )
 
-        val allModules = listOf(dataModule, repositoryModule, viewModelModule)
+        val allModules = appModules
 
         @OptIn(KoinInternalApi::class)
         fun Module.definitions(): List<BeanDefinition<*>> =
