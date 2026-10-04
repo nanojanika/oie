@@ -6,7 +6,10 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.repository.IMedicationRepository
-import ee.nano.sync.SyncService
+import ee.nano.domain.sync.DependentsData
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.OwnRemoteData
+import ee.nano.domain.sync.SyncAuthState
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -68,7 +71,11 @@ internal fun MedicationEntry.isReminderCandidate(): Boolean =
 
 class ReminderSyncManager(
     private val context: Context,
-    private val syncService: SyncService,
+    private val syncAuth: SyncAuthState,
+    private val ownRemoteData: OwnRemoteData,
+    private val linkedChildrenData: LinkedChildrenData,
+    private val dependentsData: DependentsData,
+    private val ownerNickname: () -> String?,
     private val medications: IMedicationRepository,
     private val scope: CoroutineScope,
     private val todayProvider: () -> String = DateUtils::today,
@@ -94,20 +101,20 @@ class ReminderSyncManager(
 
         scope.launch {
             combine(
-                syncService.remoteOwnMedicationEntries,
-                syncService.remoteOwnMedicationRecords,
-                syncService.currentUid,
+                ownRemoteData.remoteOwnMedicationEntries,
+                ownRemoteData.remoteOwnMedicationRecords,
+                syncAuth.currentUid,
                 currentDay
             ) { entries, records, uid, _ ->
-                ReminderContext(MedicationSubjectKind.OWN, uid.orEmpty(), null, entries, records.associateBy { it.id }, syncService.getOwnerNickname())
+                ReminderContext(MedicationSubjectKind.OWN, uid.orEmpty(), null, entries, records.associateBy { it.id }, ownerNickname())
             }.collect { syncReminders(it) }
         }
 
         scope.launch {
             combine(
-                syncService.childrenMedicationEntries,
-                syncService.childrenMedicationRecords,
-                syncService.linkedChildren,
+                linkedChildrenData.childrenMedicationEntries,
+                linkedChildrenData.childrenMedicationRecords,
+                linkedChildrenData.linkedChildren,
                 currentDay
             ) { entryMap, recordMap, children, _ ->
                 val names = children.associate { it.uid to it.nickname }
@@ -119,9 +126,9 @@ class ReminderSyncManager(
 
         scope.launch {
             combine(
-                syncService.dependentMedicationEntries,
-                syncService.dependentMedicationRecords,
-                syncService.dependents,
+                dependentsData.dependentMedicationEntries,
+                dependentsData.dependentMedicationRecords,
+                dependentsData.dependents,
                 currentDay
             ) { entryMap, recordMap, dependents, _ ->
                 val names = dependents.associate { it.id to it.nickname }
@@ -133,10 +140,10 @@ class ReminderSyncManager(
 
         scope.launch {
             combine(
-                syncService.remoteOwnMedicationTakenLogs,
-                syncService.childrenMedicationTakenLogs,
-                syncService.dependentMedicationTakenLogs,
-                syncService.currentUid,
+                ownRemoteData.remoteOwnMedicationTakenLogs,
+                linkedChildrenData.childrenMedicationTakenLogs,
+                dependentsData.dependentMedicationTakenLogs,
+                syncAuth.currentUid,
                 currentDay
             ) { ownLogs, childLogs, dependentLogs, ownUid, day ->
                 buildSet {
@@ -300,40 +307,40 @@ class ReminderSyncManager(
             ?: return null
         
         val localEntry = medications.getMedicationEntryByRemoteId(key.canonicalEntryId)
-            ?.takeIf { it.targetUid == key.subjectUid || key.subjectUid == syncService.currentUid.value }
+            ?.takeIf { it.targetUid == key.subjectUid || key.subjectUid == syncAuth.currentUid.value }
         val entry = (localEntry ?: remoteEntry).withReminderTarget(reminderContext.reminderTargetUid)
         return Triple(entry, reminderContext.records[remoteEntry.medicationId], reminderContext.personName)
     }
 
     private fun allReminderContexts(): List<ReminderContext> {
-        val ownUid = syncService.currentUid.value.orEmpty()
+        val ownUid = syncAuth.currentUid.value.orEmpty()
         val own = ReminderContext(
             MedicationSubjectKind.OWN,
             ownUid,
             null,
-            syncService.remoteOwnMedicationEntries.value,
-            syncService.remoteOwnMedicationRecords.value.associateBy { it.id },
-            syncService.getOwnerNickname()
+            ownRemoteData.remoteOwnMedicationEntries.value,
+            ownRemoteData.remoteOwnMedicationRecords.value.associateBy { it.id },
+            ownerNickname()
         )
-        val childNames = syncService.linkedChildren.value.associate { it.uid to it.nickname }
-        val children = syncService.childrenMedicationEntries.value.map { (uid, entries) ->
+        val childNames = linkedChildrenData.linkedChildren.value.associate { it.uid to it.nickname }
+        val children = linkedChildrenData.childrenMedicationEntries.value.map { (uid, entries) ->
             ReminderContext(
                 MedicationSubjectKind.CHILD,
                 uid,
                 uid,
                 entries,
-                syncService.childrenMedicationRecords.value[uid].orEmpty().associateBy { it.id },
+                linkedChildrenData.childrenMedicationRecords.value[uid].orEmpty().associateBy { it.id },
                 childNames[uid]
             )
         }
-        val dependentNames = syncService.dependents.value.associate { it.id to it.nickname }
-        val dependents = syncService.dependentMedicationEntries.value.map { (id, entries) ->
+        val dependentNames = dependentsData.dependents.value.associate { it.id to it.nickname }
+        val dependents = dependentsData.dependentMedicationEntries.value.map { (id, entries) ->
             ReminderContext(
                 MedicationSubjectKind.DEPENDENT,
                 id,
                 id,
                 entries,
-                syncService.dependentMedicationRecords.value[id].orEmpty().associateBy { it.id },
+                dependentsData.dependentMedicationRecords.value[id].orEmpty().associateBy { it.id },
                 dependentNames[id]
             )
         }
