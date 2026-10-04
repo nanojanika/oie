@@ -11,4 +11,10 @@ object DayRecordConstraints {
     }
 
     fun isOneMarkPerDateViolation(e: Throwable): Boolean = e.message?.contains(ONE_SELF_MARK_PER_DATE) == true
+
+    fun requireOwnRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>) {
+        require(symptoms.all { it.diaryEntryId == entry.id } && allergens.all { it.diaryEntryId == entry.id }) {
+            "every row must belong to entry ${entry.id}"
+        }
+    }
 }

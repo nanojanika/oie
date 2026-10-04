@@ -25,6 +25,8 @@ class DiaryEntryRepositoryImpl(private val dao: DiaryDao) : IDiaryEntryRepositor
     override suspend fun insertAllergen(allergen: AllergenEntry): Long = dao.insertAllergen(allergen)
     override suspend fun getAllergensForEntryOnce(entryId: Long): List<AllergenEntry> = dao.getAllergensForEntryOnce(entryId)
     override suspend fun deleteAllergensByEntry(entryId: Long) = dao.deleteAllergensByEntry(entryId)
+    override suspend fun replaceEntryRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>) =
+        dao.replaceEntryRows(entry, symptoms, allergens)
     override suspend fun getDiarySymptomsInRange(start: String, end: String, targetUid: String?): List<DiarySymptom> =
         dao.getDiarySymptomsInRange(start, end, targetUid)
     override suspend fun getAllergensInRange(start: String, end: String, targetUid: String?): List<AllergenEntry> =

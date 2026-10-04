@@ -311,6 +311,61 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
         assertEquals(emptyList<AllergenEntry>(), repository.getAllergensForEntryOnce(42))
     }
 
+    @Test
+    fun `replacing an entry's rows rewrites the entry and swaps only its own symptoms and allergens`() = runBlocking<Unit> {
+        val id = repository.insertEntry(entry(DAY, notes = "vana"))
+        val other = repository.insertEntry(entry("2026-06-16"))
+        seedDiarySymptom(DiarySymptom(id, 1, severity = 2))
+        seedDiarySymptom(DiarySymptom(other, 1, severity = 4))
+        seedSymptomRecord(2)
+        repository.insertAllergen(allergen(id, "piim"))
+        repository.insertAllergen(allergen(other, "kass"))
+
+        repository.replaceEntryRows(entry(DAY, notes = "uus", id = id), listOf(DiarySymptom(id, 2, severity = null)), listOf(allergen(id, "muna")))
+
+        assertEquals(entry(DAY, notes = "uus", id = id), repository.getEntryById(id))
+        assertEquals(listOf(DiarySymptom(id, 2, severity = null)), repository.getDiarySymptomsForEntry(id))
+        assertEquals(listOf("muna"), repository.getAllergensForEntryOnce(id).map { it.name })
+        assertEquals(listOf(DiarySymptom(other, 1, severity = 4)), repository.getDiarySymptomsForEntry(other))
+        assertEquals(listOf("kass"), repository.getAllergensForEntryOnce(other).map { it.name })
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.replaceEntryRows(entry(DAY, notes = "x", id = id), emptyList(), listOf(allergen(other, "kala"))) }
+        }
+        assertEquals(entry(DAY, notes = "uus", id = id), repository.getEntryById(id))
+        assertEquals(listOf("kass"), repository.getAllergensForEntryOnce(other).map { it.name })
+
+        repository.replaceEntryRows(entry(DAY, notes = "", id = id), emptyList(), emptyList())
+        assertEquals(emptyList<DiarySymptom>(), repository.getDiarySymptomsForEntry(id))
+        assertEquals(emptyList<AllergenEntry>(), repository.getAllergensForEntryOnce(id))
+    }
+
+    @Test
+    fun `a replace whose re-insert aborts leaves the entry and its old rows as they were`() = runBlocking<Unit> {
+        val id = repository.insertEntry(entry(DAY, notes = "vana"))
+        val other = repository.insertEntry(entry("2026-06-16"))
+        seedDiarySymptom(DiarySymptom(id, 1, severity = 2))
+        seedSymptomRecord(2)
+        val otherAllergen = repository.insertAllergen(allergen(other, "kass"))
+        val ownAllergen = repository.insertAllergen(allergen(id, "piim"))
+
+        assertThrows(SQLiteConstraintException::class.java) {
+            runBlocking {
+                repository.replaceEntryRows(
+                    entry(DAY, notes = "uus", id = id),
+                    listOf(DiarySymptom(id, 2, severity = 5)),
+                    listOf(allergen(id, "muna"), allergen(id, "kala").copy(id = otherAllergen)),
+                )
+            }
+        }
+
+        assertEquals(entry(DAY, notes = "vana", id = id), repository.getEntryById(id))
+        assertEquals(listOf(DiarySymptom(id, 1, severity = 2)), repository.getDiarySymptomsForEntry(id))
+        assertEquals(listOf(allergen(id, "piim").copy(id = ownAllergen)), repository.getAllergensForEntryOnce(id))
+        assertEquals(listOf("kass"), repository.getAllergensForEntryOnce(other).map { it.name })
+        assertEquals(ownAllergen + 1, repository.insertAllergen(allergen(id, "muna")))
+    }
+
     private companion object {
         const val DAY = "2026-06-15"
         const val MONTH = "2026-06"

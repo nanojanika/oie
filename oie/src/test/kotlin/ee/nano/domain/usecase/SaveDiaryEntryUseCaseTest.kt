@@ -1,5 +1,6 @@
 package ee.nano.domain.usecase
 
+import android.database.sqlite.SQLiteConstraintException
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
@@ -97,6 +98,33 @@ class SaveDiaryEntryUseCaseTest {
     }
 
     @Test
+    fun `an edit whose row write aborts leaves the entry and its old rows and reports nothing`() {
+        val local = DiaryEntry(id = 5L, date = DAY, notes = "old", overallSeverity = 8, stationId = 1)
+        runBlocking {
+            entries.insertEntry(local)
+            entries.insertDiarySymptom(DiarySymptom(5L, 2L, 4))
+            entries.insertAllergen(allergen("Tolm", entryId = 5L))
+            seedOtherDaysAllergen()
+        }
+        val failingAllergen = object : IDiaryEntryRepository by entries {
+            override suspend fun replaceEntryRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>) =
+                entries.replaceEntryRows(entry, symptoms, allergens + allergen("Kass", entryId = 5L, id = OTHER_ALLERGEN_ID))
+        }
+
+        val thrown = runCatching {
+            save(form(existingEntry = local, notes = "new", symptoms = mapOf(1L to 3), allergens = listOf(allergen("Piim"))), repository = failingAllergen)
+        }.exceptionOrNull()
+
+        assertTrue(thrown.toString(), thrown is SQLiteConstraintException)
+        assertEquals(local, entries.entries.first { it.id == 5L })
+        runBlocking {
+            assertEquals(listOf(DiarySymptom(5L, 2L, 4)), entries.getDiarySymptomsForEntry(5L))
+            assertEquals(listOf("Tolm"), entries.getAllergensForEntryOnce(5L).map { it.name })
+        }
+        assertTrue(saved.isEmpty())
+    }
+
+    @Test
     fun `a form opened on a synced entry folds into the day's local entry and queues the synced one's cleanup`() {
         val local = DiaryEntry(id = 5L, date = DAY, notes = "local", overallSeverity = 3, timeSlot = TimeSlot.EVENING, stationId = 1)
         runBlocking {
@@ -120,6 +148,31 @@ class SaveDiaryEntryUseCaseTest {
         }
         assertEquals(listOf(PendingRemoteCleanup(id = 1L, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 5L)), cleanups.cleanups)
         assertEquals(1, cleanupsQueued)
+    }
+
+    @Test
+    fun `a fold whose row write aborts leaves the local entry and its rows and queues no cleanup`() {
+        val local = DiaryEntry(id = 5L, date = DAY, notes = "local", overallSeverity = 3)
+        runBlocking {
+            entries.insertEntry(local)
+            entries.insertDiarySymptom(DiarySymptom(5L, 1L, 2))
+            seedOtherDaysAllergen()
+        }
+        val failing = object : IDiaryEntryRepository by entries {
+            override suspend fun replaceEntryRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>) =
+                entries.replaceEntryRows(entry, symptoms, allergens + allergen("Kass", entryId = 5L, id = OTHER_ALLERGEN_ID))
+        }
+
+        val thrown = runCatching {
+            save(form(existingEntry = DiaryEntry(id = 77L, date = DAY, notes = "remote"), notes = "form", symptoms = mapOf(1L to 4)), repository = failing)
+        }.exceptionOrNull()
+
+        assertTrue(thrown.toString(), thrown is SQLiteConstraintException)
+        assertEquals(local, entries.entries.first { it.id == 5L })
+        runBlocking { assertEquals(listOf(DiarySymptom(5L, 1L, 2)), entries.getDiarySymptomsForEntry(5L)) }
+        assertTrue(saved.isEmpty())
+        assertTrue(cleanups.cleanups.isEmpty())
+        assertEquals(0, cleanupsQueued)
     }
 
     @Test
@@ -195,7 +248,8 @@ class SaveDiaryEntryUseCaseTest {
 
             override suspend fun insertEntry(entry: DiaryEntry): Long = throw abort(DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE)
 
-            override suspend fun updateEntry(entry: DiaryEntry) = throw secondAbort
+            override suspend fun replaceEntryRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>) =
+                throw secondAbort
         }
 
         assertSame(secondAbort, saveFailure(abortsTwice))
@@ -212,6 +266,11 @@ class SaveDiaryEntryUseCaseTest {
             e
         }
 
+    private suspend fun seedOtherDaysAllergen() {
+        entries.insertEntry(DiaryEntry(id = 9L, date = "2026-05-05"))
+        entries.insertAllergen(allergen("Kask", entryId = 9L, id = OTHER_ALLERGEN_ID))
+    }
+
     private fun allergen(name: String, entryId: Long = 0L, id: Long = 0L) =
         AllergenEntry(id = id, diaryEntryId = entryId, name = name, category = AllergenCategory.ANIMAL)
 
@@ -219,5 +278,6 @@ class SaveDiaryEntryUseCaseTest {
 
     private companion object {
         const val DAY = "2026-05-04"
+        const val OTHER_ALLERGEN_ID = 404L
     }
 }
