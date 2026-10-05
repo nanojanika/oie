@@ -36,8 +36,8 @@ class DiaryDaoSharedCustomRecordTest {
     private fun custom(id: Long, targetUid: String?) =
         MedicationRecord(id = id, name = "Rohi $id", isCustom = true, targetUid = targetUid, createdAt = 0)
 
-    private fun course(id: Long, medicationId: Long, targetUid: String?) =
-        MedicationEntry(id = id, medicationId = medicationId, startDate = "2026-06-01", targetUid = targetUid, createdAt = 0)
+    private fun course(id: Long, medicationId: Long, targetUid: String?, createdAt: Long = 0) =
+        MedicationEntry(id = id, medicationId = medicationId, startDate = "2026-06-01", targetUid = targetUid, createdAt = createdAt)
 
     @Test
     fun `a custom record another person still uses is handed to them and their course stays`() = runBlocking {
@@ -52,6 +52,20 @@ class DiaryDaoSharedCustomRecordTest {
         assertEquals(listOf(2L), dao.getAllMedicationEntriesOwn().map { it.id })
         assertEquals(listOf(3L), dao.getAllMedicationEntriesTarget("child").map { it.id })
         assertEquals(0, dao.getAllMedicationEntriesTarget(DEP).size)
+    }
+
+    @Test
+    fun `a shared custom record goes to the person of the oldest course, not of the lowest id`() = runBlocking {
+        dao.insertMedication(custom(100, DEP))
+        dao.insertMedicationEntry(course(1, 100, DEP))
+        dao.insertMedicationEntry(course(5, 100, null, createdAt = 2_000))
+        dao.insertMedicationEntry(course(9, 100, "child", createdAt = 1_000))
+
+        dao.deleteAllForTarget(DEP)
+
+        assertEquals("child", dao.getMedicationRecord(100)!!.targetUid)
+        assertEquals(listOf(5L), dao.getAllMedicationEntriesOwn().map { it.id })
+        assertEquals(listOf(9L), dao.getAllMedicationEntriesTarget("child").map { it.id })
     }
 
     @Test
