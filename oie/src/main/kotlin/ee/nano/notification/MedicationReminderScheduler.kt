@@ -155,29 +155,21 @@ object MedicationReminderScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (!alarmManager.canScheduleExactAlarms()) {
-                AppLog.w(TAG, "Exact alarms not permitted, using inexact") { "entry ${entry.id}" }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
-                } else {
-                    alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
-                }
-                return
-            }
+        setWakeAlarm(alarmManager, triggerAtMillis, pending, entry.id)
+        AppLog.d(TAG) { "Scheduled reminder for entry ${entry.id} at $triggerAtMillis" }
+    }
+
+    private fun setWakeAlarm(alarmManager: AlarmManager, triggerAtMillis: Long, pending: PendingIntent, entryId: Long) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+            AppLog.w(TAG, "Exact alarms not permitted, using inexact") { "entry $entryId" }
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+            return
         }
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP, triggerAtMillis, pending
-                )
-            } else {
-                alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
-            }
-            AppLog.d(TAG) { "Scheduled reminder for entry ${entry.id} at $triggerAtMillis" }
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
         } catch (e: SecurityException) {
-            AppLog.w(TAG, "Exact alarm denied, using inexact", e) { "entry ${entry.id}" }
-            alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
+            AppLog.w(TAG, "Exact alarm denied, using inexact", e) { "entry $entryId" }
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
         }
     }
 
@@ -305,24 +297,7 @@ object MedicationReminderScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
-            alarmManager.set(AlarmManager.RTC_WAKEUP, trigger, pending)
-            return
-        }
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
-            } else {
-                alarmManager.setExact(AlarmManager.RTC_WAKEUP, trigger, pending)
-            }
-        } catch (e: SecurityException) {
-            AppLog.w(TAG, "Exact snooze denied, using inexact", e) { "entry $entryId" }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
-            } else {
-                alarmManager.set(AlarmManager.RTC_WAKEUP, trigger, pending)
-            }
-        }
+        setWakeAlarm(alarmManager, trigger, pending, entryId)
         AppLog.d(TAG) { "Snoozed reminder for entry $entryId for $minutes mins" }
     }
 

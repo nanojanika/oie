@@ -115,6 +115,7 @@ class MedicationReminderAlarmTest {
         val alarm = alarms().single()
         assertEquals(AlarmManager.RTC_WAKEUP, alarm.type)
         assertTrue("inexact alarm", alarm.windowLengthMs != 0L)
+        assertTrue("still fires in Doze", alarm.isAllowWhileIdle)
     }
 
     @Test
@@ -438,6 +439,28 @@ class MedicationReminderAlarmTest {
         assertEquals("child-uid", pending.savedIntent.getStringExtra(MedicationReminderReceiver.EXTRA_TARGET_UID))
         val twentyMinutes = 20 * 60 * 1000L
         assertTrue(snooze.triggerAtMs in (before + twentyMinutes)..(after + twentyMinutes))
+    }
+
+    @Test
+    fun `a snooze is an exact wake-up alarm that fires in Doze`() {
+        MedicationReminderScheduler.snoozeReminder(app, 23L, "Zyrtec", "", targetUid = null, isCustom = false)
+
+        val snooze = alarms().single()
+        assertEquals(AlarmManager.RTC_WAKEUP, snooze.type)
+        assertEquals("exact alarm", 0L, snooze.windowLengthMs)
+        assertTrue(snooze.isAllowWhileIdle)
+    }
+
+    @Test
+    fun `without the exact-alarm grant a snooze is inexact but still fires in Doze`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+
+        MedicationReminderScheduler.snoozeReminder(app, 24L, "Zyrtec", "", targetUid = null, isCustom = false)
+
+        val snooze = alarms().single()
+        assertEquals(AlarmManager.RTC_WAKEUP, snooze.type)
+        assertTrue("inexact alarm", snooze.windowLengthMs != 0L)
+        assertTrue("still fires in Doze", snooze.isAllowWhileIdle)
     }
 
     @Test
