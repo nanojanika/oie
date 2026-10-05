@@ -189,7 +189,7 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query(
         """
         UPDATE medication_records
-        SET target_uid = (SELECT e.target_uid FROM medication_entries e WHERE e.medication_id = medication_records.id AND (e.target_uid IS NULL OR e.target_uid != :targetUid) ORDER BY e.id LIMIT 1)
+        SET target_uid = (SELECT e.target_uid FROM medication_entries e WHERE e.medication_id = medication_records.id AND (e.target_uid IS NULL OR e.target_uid != :targetUid) ORDER BY e.created_at, e.id LIMIT 1)
         WHERE is_custom = 1 AND target_uid = :targetUid
           AND id IN (SELECT medication_id FROM medication_entries WHERE target_uid IS NULL OR target_uid != :targetUid)
         """
