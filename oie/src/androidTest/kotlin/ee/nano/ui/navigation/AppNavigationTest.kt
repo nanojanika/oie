@@ -1,6 +1,9 @@
 package ee.nano.ui.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -76,7 +79,7 @@ class AppNavigationTest {
         composeRule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides AppLanguage.ET) {
                 MaterialTheme {
-                    Box(Modifier.testTag(BAR)) {
+                    Box(Modifier.testTag(BAR).consumeWindowInsets(WindowInsets.systemBars)) {
                         AppBottomBar(activeSection = NavSection.OIE, isLandscape = true, onSelect = { selected += it })
                     }
                 }
@@ -110,14 +113,14 @@ class AppNavigationTest {
         composeRule.setContent {
             CompositionLocalProvider(LocalAppLanguage provides lang) {
                 MaterialTheme {
-                    Box(Modifier.testTag(BAR)) {
+                    Box(Modifier.testTag(BAR).consumeWindowInsets(WindowInsets.systemBars)) {
                         AppBottomBar(activeSection = NavSection.OIE, isLandscape = false, onSelect = { selected += it })
                     }
                 }
             }
         }
 
-        composeRule.onNodeWithTag(BAR).assertHeightIsEqualTo(104.dp)
+        composeRule.onNodeWithTag(BAR).assertHeightIsEqualTo(80.dp)
         assertEquals(
             NavSection.values().map { label(it, lang) },
             itemsLeftToRight().map { it.config[SemanticsProperties.Text].joinToString() }
