@@ -182,6 +182,8 @@ class RelationSyncManager(
                         "timestamp" to FieldValue.serverTimestamp()
                     )).await()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Role change request failed", e)
                 return@launch
@@ -196,6 +198,8 @@ class RelationSyncManager(
                         "childNickname" to profile.nickname,
                         "timestamp" to FieldValue.serverTimestamp()
                     )).await()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     AppLog.w(TAG, "Role change request message failed", e)
                 }
@@ -215,6 +219,8 @@ class RelationSyncManager(
                     db.collection("roleChangeRequests").document(uid).delete().await()
                     AppLog.i(TAG) { "Orphaned role change request withdrawn" }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Withdrawing orphaned role change request failed", e)
             }
@@ -246,6 +252,8 @@ class RelationSyncManager(
                 }
                 withdrawRoleRequestMessages(db, batch, childUid, otherParentsSnap.documents.map { it.id } + parentUid)
                 batch.commit().await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Approve role change failed", e)
             }
@@ -263,6 +271,8 @@ class RelationSyncManager(
                 }
                 val parentUids = try {
                     db.collection("users").document(childUid).collection("linkedParents").get().await().documents.map { it.id }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     AppLog.w(TAG, "Deny role change: co-parents not read", e)
                     emptyList()
@@ -275,6 +285,8 @@ class RelationSyncManager(
                 )
                 withdrawRoleRequestMessages(db, batch, childUid, parentUids + parentUid)
                 batch.commit().await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Deny role change failed", e)
             }
@@ -307,6 +319,8 @@ class RelationSyncManager(
                     ))
                 }
                 batch.commit().await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Account deletion request failed", e)
                 return@launch
@@ -321,6 +335,8 @@ class RelationSyncManager(
                         "childNickname" to profile.nickname,
                         "timestamp" to FieldValue.serverTimestamp()
                     )).await()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     AppLog.w(TAG, "Account deletion request message failed", e)
                 }
@@ -346,6 +362,7 @@ class RelationSyncManager(
                 val coParents = linkedParentUids.filter { it != parentUid }
                 coParents.forEach { pUid ->
                     try { accountMessageRef(db, pUid, CHILD_DELETION_APPROVED, childUid).delete().await() }
+                    catch (e: CancellationException) { throw e }
                     catch (e: Exception) { AppLog.w(TAG, "Clearing an old approval message failed", e) }
                 }
                 val batch = db.batch()
@@ -373,6 +390,8 @@ class RelationSyncManager(
                 }
                 (parentUids + parentUid).distinct().forEach { batch.delete(accountMessageRef(db, it, DELETE_REQUEST, childUid)) }
                 batch.commit().await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Approve account deletion failed", e)
             }
@@ -390,6 +409,8 @@ class RelationSyncManager(
                 }
                 val parentUids = try {
                     db.collection("users").document(childUid).collection("linkedParents").get().await().documents.map { it.id }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     AppLog.w(TAG, "Deny account deletion: co-parents not read", e)
                     emptyList()
@@ -402,6 +423,8 @@ class RelationSyncManager(
                 (parentUids + parentUid).filter { it.isNotBlank() }.distinct()
                     .forEach { batch.delete(accountMessageRef(db, it, DELETE_REQUEST, childUid)) }
                 batch.commit().await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Deny account deletion failed", e)
             }
@@ -416,6 +439,8 @@ class RelationSyncManager(
             try {
                 db.collection("users").document(uid)
                     .collection("messages").document(messageId).delete().await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Delete message failed", e)
             }

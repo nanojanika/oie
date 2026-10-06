@@ -3,6 +3,7 @@ package ee.nano.sync
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import ee.nano.domain.model.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -107,6 +108,8 @@ class MedicationSyncManager(
                 targetPath.collection("medicationRecords").document(record.id.toString())
                     .set(medicationRecordPayload(record))
                     .await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logWriteFailure("MedicationRecord upload failed", e)
             }
@@ -120,6 +123,8 @@ class MedicationSyncManager(
                 targetPath.collection("medicationRecords").document(recordId.toString())
                     .delete()
                     .await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logWriteFailure("MedicationRecord delete failed", e)
             }
@@ -166,10 +171,14 @@ class MedicationSyncManager(
                         if (!existing.exists()) {
                             recordRef.set(medicationRecordPayload(record)).await()
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         logWriteFailure("Auto-upload medication record failed", e)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logWriteFailure("MedicationEntry upload failed", e)
             }
@@ -188,6 +197,8 @@ class MedicationSyncManager(
                 targetPath.collection("medicationEntries").document(entryId.toString())
                     .delete()
                     .await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logWriteFailure("MedicationEntry delete failed", e)
             }
@@ -231,6 +242,8 @@ class MedicationSyncManager(
                 targetPath.collection("medicationTakenLogs").document(logId.toString())
                     .delete()
                     .await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logWriteFailure("MedicationTakenLog delete failed", e)
             }

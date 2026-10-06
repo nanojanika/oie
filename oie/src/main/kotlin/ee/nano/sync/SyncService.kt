@@ -17,6 +17,7 @@ import ee.nano.domain.sync.*
 import ee.nano.notification.ReminderSyncManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.absoluteValue
 import ee.nano.util.AppLog
@@ -245,6 +247,8 @@ class SyncService(
         scope.launch {
             try {
                 medicationManager.uploadMedicationTakenLogAwait(dbOrThrow(), current, uid, log) { u, c -> resolveDependentTarget(u, c) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "Log upload failed", e)
                 if (e.isPermissionDenied()) _writeRejected.value = true
@@ -305,12 +309,14 @@ class SyncService(
                 .set(mapOf("nickname" to preview.nickname, "avatar" to preview.avatar)).await()
             db.collection("users").document(preview.childUid).collection("linkedParents").document(parentUid)
                 .set(mapOf("nickname" to profileStore.get().nickname, "avatar" to profileStore.get().avatar, "pairingCode" to preview.code)).await()
-            try { db.collection("pairingCodes").document(preview.code).delete().await() } catch (_: Exception) {}
-            try { db.collection("users").document(preview.childUid).collection("profile").document("data").update("pairingCode", null).await() } catch (_: Exception) {}
             val child = LinkedChild(preview.childUid, preview.nickname, preview.avatar, preview.childUid.hashCode().absoluteValue % CHILD_PALETTE.size)
             profileManager.setLinkedChildren(linkedChildren.value + child)
             listenToChildMarks(preview.childUid)
             profileStore.setPairingCode(null)
+            withContext(NonCancellable) {
+                try { db.collection("pairingCodes").document(preview.code).delete().await() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+                try { db.collection("users").document(preview.childUid).collection("profile").document("data").update("pairingCode", null).await() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+            }
             child
         } catch (e: CancellationException) {
             throw e
@@ -332,6 +338,8 @@ class SyncService(
                 batch.set(db.collection("users").document(childUid).collection("messages").document(), mapOf("type" to "removal", "timestamp" to FieldValue.serverTimestamp()))
                 try {
                     batch.commit().await()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     if (!e.isPermissionDenied()) throw e
                     AppLog.i(TAG) { "The child already removed the link; unlinking without the message" }

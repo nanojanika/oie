@@ -2,6 +2,7 @@ package ee.nano.sync
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +67,8 @@ class AuthSyncManager(
             val result = authInstance.signInAnonymously().await()
             val uid = result.user?.uid ?: return
             onSignedIn(uid)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLog.w(TAG, "Anonymous sign-in failed", e)
             _lastError.value = "sync.error.auth_failed"

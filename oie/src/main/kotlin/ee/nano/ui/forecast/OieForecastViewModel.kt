@@ -14,6 +14,8 @@ import ee.nano.domain.model.OieStats
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.util.DateUtils
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,6 +70,8 @@ class OieForecastViewModel(
     )
     val uiState: StateFlow<OieForecastUiState> = _uiState.asStateFlow()
 
+    private var loadJob: Job? = null
+
     private val _activeTab = MutableStateFlow(ActiveTab.CURRENT)
     val activeTab: StateFlow<ActiveTab> = _activeTab.asStateFlow()
 
@@ -87,25 +91,23 @@ class OieForecastViewModel(
         if (current is OieForecastUiState.Content) {
             _uiState.value = current.snapshot.toUiState(current.selectedLocation)
         } else if (current is OieForecastUiState.Unavailable || current is OieForecastUiState.Error) {
-            viewModelScope.launch {
-                loadLatestForecast(selectedLocation.locationId)
-            }
+            launchLoad(selectedLocation.locationId)
         }
     }
 
     fun retryForecastRead() {
         repository.invalidate(selectedLocation.locationId)
-        viewModelScope.launch {
-            loadLatestForecast(selectedLocation.locationId)
-        }
+        launchLoad(selectedLocation.locationId)
+    }
+
+    fun onScreenShown() {
+        launchLoad(selectedLocation.locationId)
     }
 
     fun selectLocation(location: OieForecastLocation) {
         if ((location == selectedLocation) && (uiState.value !is OieForecastUiState.Error)) return
         updateSelectedLocation(location)
-        viewModelScope.launch {
-            loadLatestForecast(location.locationId)
-        }
+        launchLoad(location.locationId)
     }
 
     fun selectDay(date: String) {
@@ -125,14 +127,19 @@ class OieForecastViewModel(
         )
     }
 
-    suspend fun loadLatestForecast(
-        locationId: String = selectedLocation.locationId
-    ) {
+    private fun launchLoad(locationId: String) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch { loadLatestForecast(locationId) }
+    }
+
+    private suspend fun loadLatestForecast(locationId: String) {
         updateSelectedLocation(OieForecastLocation.fromLocationId(locationId) ?: selectedLocation)
         _uiState.value = OieForecastUiState.Loading(selectedLocation, locations)
         try {
             val snapshot = repository.getLatestForecast(selectedLocation.locationId)
             _uiState.value = snapshot.toUiState(selectedLocation)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logForecastLoadFailure(selectedLocation.locationId, e)
             _uiState.value = OieForecastUiState.Error(selectedLocation, locations)
