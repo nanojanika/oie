@@ -26,7 +26,8 @@ test("forecast rules keep existing private owner and linked-parent semantics", (
   const linkedParentProfileBlock = blockFor("match /users/{childUid}/profile/{doc}");
   const linkedParentMarksWriteBlock = blockFor("match /marks/{childUid}/symptomMarks/{markId}");
 
-  assert.match(usersBlock, /allow read,\s*write:\s*if isSignedIn\(\) && isOwner\(uid\);/);
+  assert.match(usersBlock, /allow read:\s*if isSignedIn\(\) && isOwner\(uid\);/);
+  assert.match(usersBlock, /allow write:\s*if isSignedIn\(\) && isOwner\(uid\) && !isOwnProfileDoc\(uid\);/);
   assert.match(marksBlock, /allow read,\s*write:\s*if isSignedIn\(\) && isOwner\(uid\);/);
   assert.match(marksBlock, /allow read:\s*if isSignedIn\(\) && isLinkedParent\(uid\);/);
   assert.match(linkedParentProfileBlock, /allow read:\s*if isSignedIn\(\) && isLinkedParent\(childUid\);/);
@@ -79,6 +80,21 @@ test("a child without an isInactive flag counts as active, a missing profile doe
   assert.match(body, /return exists\(profile\) && /);
   assert.match(body, /\.data\.get\('isInactive', false\) == false;/);
   assert.doesNotMatch(body, /\.data\.isInactive/);
+});
+
+test("the owner's own profile has its own rule: role once, never isInactive, pendingDeletion only with the request", () => {
+  const ownProfileBlock = blockFor("match /users/{uid}/profile/data");
+  const updateBody = blockFor("function ownProfileUpdateAllowed(uid)");
+  const createBody = blockFor("function ownProfileCreateAllowed()");
+
+  assert.match(blockFor("function isOwnProfileDoc(uid)"), /request\.path == \/databases\/\$\(database\)\/documents\/users\/\$\(uid\)\/profile\/data;/);
+  assert.match(blockFor("function isLinkedParent(childUid)"), /request\.auth\.uid != childUid/);
+  assert.match(ownProfileBlock, /allow create:\s*if isSignedIn\(\) && isOwner\(uid\) && ownProfileCreateAllowed\(\);/);
+  assert.match(ownProfileBlock, /allow update:\s*if isSignedIn\(\) && isOwner\(uid\) && ownProfileUpdateAllowed\(uid\);/);
+  assert.match(updateBody, /resource\.data\.get\('role', null\) == null/);
+  assert.match(updateBody, /&& !keys\.hasAny\(\['isInactive'\]\)/);
+  assert.match(updateBody, /existsAfter\(\/databases\/\$\(database\)\/documents\/accountDeletionRequests\/\$\(uid\)\)/);
+  assert.match(createBody, /!request\.resource\.data\.keys\(\)\.hasAny\(\['isInactive', 'pendingDeletion'\]\)/);
 });
 
 test("rules end with deny-all fallback", () => {

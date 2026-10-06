@@ -369,6 +369,56 @@ expect_status 403 PATCH 'users/kid7/profile/data' "{\"fields\":{\"nickname\":$(s
 expect_status 403 PATCH 'users/kid7/profile/data?updateMask.fieldPaths=isInactive' "{\"fields\":{\"isInactive\":$(str true)}}" p7
 expect_status 200 GET 'users/kid7/profile/data' '' p7
 
+expect_status 200 PATCH 'users/own0/profile/data?updateMask.fieldPaths=nickname&updateMask.fieldPaths=avatar&updateMask.fieldPaths=role' "{\"fields\":{\"nickname\":$(str Own0),\"avatar\":$(str fox),\"role\":$(str child)}}" own0
+expect_status 403 PATCH 'users/own4/profile/data' "{\"fields\":{\"nickname\":$(str Own4),\"role\":$(str admin)}}" own4
+expect_status 200 PATCH 'users/own5/profile/data' "{\"fields\":{\"nickname\":$(str Own5)}}" own5
+expect_status 200 PATCH 'users/own5/profile/data?updateMask.fieldPaths=role' "{\"fields\":{\"role\":$(str parent)}}" own5
+
+expect_status 200 PATCH 'users/own1/profile/data?updateMask.fieldPaths=nickname&updateMask.fieldPaths=avatar' "{\"fields\":{\"nickname\":$(str Own1),\"avatar\":$(str fox)}}" own1
+expect_status 403 PATCH 'users/own1/profile/data?updateMask.fieldPaths=role' "{\"fields\":{\"role\":$(str admin)}}" own1
+expect_status 200 PATCH 'users/own1/profile/data?updateMask.fieldPaths=nickname&updateMask.fieldPaths=avatar&updateMask.fieldPaths=role' "{\"fields\":{\"nickname\":$(str Own1),\"avatar\":$(str fox),\"role\":$(str child)}}" own1
+expect_status 200 PATCH 'users/own1/profile/data?updateMask.fieldPaths=pairingCode' "{\"fields\":{\"pairingCode\":$(str OWN1CODE)}}" own1
+expect_status 200 PATCH 'users/own1/profile/data?updateMask.fieldPaths=nickname&updateMask.fieldPaths=avatar' "{\"fields\":{\"nickname\":$(str Renamed),\"avatar\":$(str owl)}}" own1
+
+expect_status 403 PATCH 'users/own1/profile/data?updateMask.fieldPaths=role' "{\"fields\":{\"role\":$(str parent)}}" own1
+expect_status 403 PATCH 'users/own1/profile/data?updateMask.fieldPaths=role' '{"fields":{}}' own1
+expect_status 403 PATCH 'users/own1/profile/data' "{\"fields\":{\"nickname\":$(str Renamed),\"role\":$(str parent)}}" own1
+
+expect_status 403 PATCH 'users/own1/profile/data?updateMask.fieldPaths=isInactive' '{"fields":{"isInactive":{"booleanValue":true}}}' own1
+seed 'users/own1/profile/data' "{\"fields\":{\"nickname\":$(str Own1),\"role\":$(str child),\"isInactive\":{\"booleanValue\":true}}}"
+expect_status 403 PATCH 'users/own1/profile/data?updateMask.fieldPaths=isInactive' '{"fields":{"isInactive":{"booleanValue":false}}}' own1
+expect_status 403 PATCH 'users/own1/profile/data?updateMask.fieldPaths=isInactive' '{"fields":{}}' own1
+expect_status 403 PATCH 'users/own1/profile/data' "{\"fields\":{\"nickname\":$(str Own1),\"role\":$(str child)}}" own1
+expect_status 200 PATCH 'users/own1/profile/data?updateMask.fieldPaths=nickname' "{\"fields\":{\"nickname\":$(str Closed)}}" own1
+
+seed 'users/own2/profile/data' "{\"fields\":{\"nickname\":$(str Own2),\"role\":$(str child)}}"
+expect_status 403 PATCH 'users/own2/profile/data?updateMask.fieldPaths=pendingDeletion' '{"fields":{"pendingDeletion":{"booleanValue":true}}}' own2
+expect_commit 200 own2 "{\"writes\":[
+{\"update\":{\"name\":$(doc_name users/own2/profile/data),\"fields\":{\"pendingDeletion\":{\"booleanValue\":true}}},\"updateMask\":{\"fieldPaths\":[\"pendingDeletion\"]},\"currentDocument\":{\"exists\":true}},
+{\"update\":{\"name\":$(doc_name accountDeletionRequests/own2),\"fields\":{\"nickname\":$(str Own2)}},\"currentDocument\":{\"exists\":false}}]}"
+expect_status 403 PATCH 'users/own2/profile/data?updateMask.fieldPaths=pendingDeletion' '{"fields":{"pendingDeletion":{"booleanValue":false}}}' own2
+expect_commit 403 own2 "{\"writes\":[
+{\"update\":{\"name\":$(doc_name users/own2/profile/data),\"fields\":{\"pendingDeletion\":{\"booleanValue\":true},\"isInactive\":{\"booleanValue\":true}}},\"updateMask\":{\"fieldPaths\":[\"pendingDeletion\",\"isInactive\"]},\"currentDocument\":{\"exists\":true}}]}"
+expect_status 200 DELETE 'accountDeletionRequests/own2' '' own2
+expect_status 403 PATCH 'users/own2/profile/data?updateMask.fieldPaths=pendingDeletion' "{\"fields\":{\"pendingDeletion\":$(str false)}}" own2
+expect_status 200 PATCH 'users/own2/profile/data?updateMask.fieldPaths=pendingDeletion' '{"fields":{"pendingDeletion":{"booleanValue":false}}}' own2
+
+expect_status 403 PATCH 'users/own3/profile/data' "{\"fields\":{\"nickname\":$(str Own3),\"isInactive\":{\"booleanValue\":false}}}" own3
+expect_status 403 PATCH 'users/own3/profile/data' "{\"fields\":{\"nickname\":$(str Own3),\"pendingDeletion\":{\"booleanValue\":true}}}" own3
+expect_status 200 DELETE 'users/own2/profile/data' '' own2
+
+seed 'users/own6/profile/data' "{\"fields\":{\"nickname\":$(str Own6),\"role\":$(str child)}}"
+expect_status 200 PATCH 'users/own6/linkedParents/own6' "{\"fields\":{\"nickname\":$(str Self)}}" own6
+expect_status 200 PATCH 'roleChangeRequests/own6' "{\"fields\":{\"nickname\":$(str Own6)}}" own6
+expect_status 403 PATCH 'users/own6/profile/data?updateMask.fieldPaths=role' "{\"fields\":{\"role\":$(str parent)}}" own6
+expect_status 403 PATCH 'marks/own6x/symptomMarks/m1' "{\"fields\":{\"date\":$(str 2026-10-06)}}" own6
+
+expect_status 200 PATCH 'users/own1' "{\"fields\":{\"note\":$(str root)}}" own1
+expect_status 403 PATCH 'users/own1/profile/data?updateMask.fieldPaths=nickname' "{\"fields\":{\"nickname\":$(str Hacked)}}" attacker
+expect_status 200 PATCH 'users/own1/dependents/dep1' "{\"fields\":{\"nickname\":$(str Dep)}}" own1
+expect_status 200 PATCH 'users/own1/profile/other' "{\"fields\":{\"nickname\":$(str Other)}}" own1
+expect_status 200 GET 'users/own1/profile/data' '' own1
+
 seed 'users/kid5/profile/data' "{\"fields\":{\"nickname\":$(str Kid5)}}"
 seed 'users/kid5/linkedParents/q1' "{\"fields\":{\"nickname\":$(str Q1)}}"
 seed 'users/kid5/linkedParents/q2' "{\"fields\":{\"nickname\":$(str Q2)}}"
