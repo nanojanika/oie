@@ -20,28 +20,10 @@ import java.util.TimeZone
 class MedicationReminderRegressionTest {
 
     @Test
-    fun `reminder enabled for save ignores local notification availability`() {
-        assertTrue(
-            reminderEnabledForSave(
-                requested = true,
-                notificationsAvailable = false,
-                isPastCourse = false
-            )
-        )
-        assertTrue(
-            reminderEnabledForSave(
-                requested = true,
-                notificationsAvailable = true,
-                isPastCourse = false
-            )
-        )
-        assertFalse(
-            reminderEnabledForSave(
-                requested = true,
-                notificationsAvailable = true,
-                isPastCourse = true
-            )
-        )
+    fun `reminder enabled for save keeps a requested reminder unless the course is past`() {
+        assertTrue(reminderEnabledForSave(requested = true, isPastCourse = false))
+        assertFalse(reminderEnabledForSave(requested = false, isPastCourse = false))
+        assertFalse(reminderEnabledForSave(requested = true, isPastCourse = true))
     }
 
     @Test

@@ -334,6 +334,22 @@ class MedicationReminderAlarmTest {
     }
 
     @Test
+    fun `an exact-alarm grant replans the inexact reminders as exact`() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
+        insertEntry(entry(id = 0L, medicationId = medId))
+        receive(BootReminderReceiver(), Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertTrue("inexact while denied", alarms().single().windowLengthMs != 0L)
+
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        receive(BootReminderReceiver(), Intent(AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED))
+
+        val alarm = alarms().single()
+        assertEquals("exact after the grant", 0L, alarm.windowLengthMs)
+        assertTrue(alarm.isAllowWhileIdle)
+    }
+
+    @Test
     fun `the boot receiver ignores any other action`() {
         val medId = runBlocking { dao().insertMedication(MedicationRecord(name = "Zyrtec")) }
         insertEntry(entry(id = 0L, medicationId = medId))

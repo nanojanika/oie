@@ -1,13 +1,8 @@
 package ee.nano.ui.diary
 
 import android.Manifest
-import android.app.NotificationManager
-import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,14 +27,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationReminderTime
-import ee.nano.notification.MedicationReminderReceiver
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.rememberIsLandscape
 import ee.nano.util.AppLanguage
@@ -87,9 +79,27 @@ fun MedicationPickerSheet(
         view.announceForAccessibility(errorLine)
     }
 
+    val notificationPermission = rememberNotificationPermissionState()
+    var showNotificationRationale by rememberSaveable { mutableStateOf(false) }
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted -> state.reminderEnabled.value = granted }
+    ) { granted ->
+        if (notificationPermission.onRequestResult(granted)) state.reminderEnabled.value = true
+    }
+    val requestNotificationPermission = {
+        notificationPermission.beforeRequest()
+        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    if (showNotificationRationale) {
+        NotificationRationaleDialog(
+            onContinue = {
+                showNotificationRationale = false
+                requestNotificationPermission()
+            },
+            onDismiss = { showNotificationRationale = false }
+        )
+    }
 
     if (state.showCustomMedicationDialog.value) {
         AddCustomMedicationDialog(
@@ -186,7 +196,14 @@ fun MedicationPickerSheet(
                 }
 
                 if (!isPastCourseEnd(state.isoEnd)) {
-                    ReminderSection(state, notifPermissionLauncher)
+                    ReminderSection(
+                        state                      = state,
+                        permission                 = notificationPermission,
+                        onRequestPermission        = requestNotificationPermission,
+                        onShowRationale            = { showNotificationRationale = true },
+                        onOpenNotificationSettings = { openNotificationSettings(context) },
+                        onOpenAlarmSettings        = { openExactAlarmSettings(context) }
+                    )
                 }
 
                 NotesSection(state, isLandscape)
@@ -202,7 +219,6 @@ fun MedicationPickerSheet(
                         state.showErrors.value = true
                         failedSaves++
                     } else {
-                        val notificationsAvailable = medicationNotificationsAvailable(context)
                         val entry = MedicationEntry(
                             id                   = initialEntry?.id ?: 0L,
                             medicationId         = state.selectedMedicationId.value,
@@ -212,7 +228,6 @@ fun MedicationPickerSheet(
                             notes                = state.dosage.value,
                             reminderEnabled      = reminderEnabledForSave(
                                 requested = state.reminderEnabled.value,
-                                notificationsAvailable = notificationsAvailable,
                                 isPastCourse = isPastCourseEnd(state.isoEnd)
                             ),
                             reminderIntervalDays = state.reminderIntervalDays.value.toIntOrNull()?.coerceAtLeast(1) ?: 1,
@@ -576,12 +591,15 @@ private fun ScheduleSection(state: MedicationPickerState, requester: BringIntoVi
 }
 
 @Composable
-private fun ReminderSection(
-    state: MedicationPickerState,
-    notifPermissionLauncher: ActivityResultLauncher<String>
+internal fun ReminderSection(
+    state:                      MedicationPickerState,
+    permission:                 NotificationPermissionState,
+    onRequestPermission:        () -> Unit,
+    onShowRationale:            () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onOpenAlarmSettings:        () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    val context = LocalContext.current
 
     SectionLabel(AppStrings.get("med.picker.reminder", lang))
     Row(
@@ -597,19 +615,15 @@ private fun ReminderSection(
         Switch(
             checked         = state.reminderEnabled.value,
             onCheckedChange = { enabled ->
-                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                        != PackageManager.PERMISSION_GRANTED) {
-                        notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        state.reminderEnabled.value = true
-                    }
+                if (!enabled) {
+                    state.reminderEnabled.value = false
                 } else {
-                    state.reminderEnabled.value = enabled
+                    turnReminderOn(state, permission, onRequestPermission, onShowRationale)
                 }
             }
         )
     }
+    ReminderPermissionRows(state, permission, onRequestPermission, onShowRationale, onOpenNotificationSettings, onOpenAlarmSettings)
     if (state.reminderEnabled.value) {
         Row(
             modifier = Modifier
@@ -734,6 +748,85 @@ private fun DeleteMedicationEntryDialog(
     )
 }
 
+private fun turnReminderOn(
+    state:               MedicationPickerState,
+    permission:          NotificationPermissionState,
+    onRequestPermission: () -> Unit,
+    onShowRationale:     () -> Unit
+) {
+    permission.refresh()
+    when (reminderSwitchOnAction(permission.status)) {
+        ReminderSwitchOnAction.TURN_ON            -> state.reminderEnabled.value = true
+        ReminderSwitchOnAction.REQUEST_PERMISSION -> onRequestPermission()
+        ReminderSwitchOnAction.SHOW_RATIONALE     -> onShowRationale()
+    }
+}
+
+@Composable
+private fun ReminderPermissionRows(
+    state:                      MedicationPickerState,
+    permission:                 NotificationPermissionState,
+    onRequestPermission:        () -> Unit,
+    onShowRationale:            () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onOpenAlarmSettings:        () -> Unit
+) {
+    val lang = LocalAppLanguage.current
+    val platform = permission.platform
+    if (showNotificationsOffRow(state.reminderEnabled.value, permission.status, platform.notificationsAvailable)) {
+        val askAction = notificationsOffRowAction(permission.status)
+        ReminderHintRow(
+            text        = AppStrings.get("med.picker.notifications_off", lang),
+            actionLabel = AppStrings.get(
+                if (askAction == null) "med.picker.open_notification_settings" else "med.picker.allow_notifications", lang
+            ),
+            isWarning   = true,
+            onAction    = when (askAction) {
+                ReminderSwitchOnAction.REQUEST_PERMISSION -> onRequestPermission
+                ReminderSwitchOnAction.SHOW_RATIONALE     -> onShowRationale
+                else                                      -> onOpenNotificationSettings
+            }
+        )
+    }
+    if (showExactAlarmHint(state.reminderEnabled.value, platform.exactAlarmsAllowed)) {
+        ReminderHintRow(
+            text        = AppStrings.get("med.picker.exact_alarms_off", lang),
+            actionLabel = AppStrings.get("med.picker.open_alarm_settings", lang),
+            isWarning   = false,
+            onAction    = onOpenAlarmSettings
+        )
+    }
+}
+
+@Composable
+private fun ReminderHintRow(text: String, actionLabel: String, isWarning: Boolean, onAction: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text  = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (isWarning) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        TextButton(onClick = onAction) { Text(actionLabel) }
+    }
+}
+
+@Composable
+internal fun NotificationRationaleDialog(onContinue: () -> Unit, onDismiss: () -> Unit) {
+    val lang = LocalAppLanguage.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title            = { Text(AppStrings.get("med.picker.notif_rationale_title", lang)) },
+        text             = { Text(AppStrings.get("med.picker.notif_rationale_text", lang)) },
+        confirmButton = {
+            TextButton(onClick = onContinue) { Text(AppStrings.get("med.picker.notif_rationale_continue", lang)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(AppStrings.get("med.picker.notif_rationale_not_now", lang)) }
+        }
+    )
+}
+
 private val DAYS_INTERVAL_CHOICES = listOf(1, 2, 3, 7)
 
 private const val ERROR_EDIT_ANNOUNCE_DELAY_MS = 700L
@@ -771,7 +864,7 @@ private fun formatReminderSummary(state: MedicationPickerState, lang: AppLanguag
                 val labels = AppStrings.weekdays(lang)
                 val sel = state.reminderWeekdays.value.sorted()
                     .mapNotNull { labels.getOrNull(it - 1) }
-                    .joinToString(", ")
+                    .joinToString(",")
                 if (sel.isEmpty()) AppStrings.get("med.picker.select_weekdays", lang)
                 else sel
             }
@@ -785,16 +878,7 @@ private fun formatReminderSummary(state: MedicationPickerState, lang: AppLanguag
     }
 }
 
-private fun medicationNotificationsAvailable(context: Context): Boolean {
-    if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
-    val manager = context.getSystemService(NotificationManager::class.java) ?: return false
-    val channel = manager.getNotificationChannel(MedicationReminderReceiver.CHANNEL_ID)
-    return channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE
-}
-
 internal fun reminderEnabledForSave(
     requested: Boolean,
-    notificationsAvailable: Boolean,
     isPastCourse: Boolean
 ): Boolean = requested && !isPastCourse
