@@ -49,7 +49,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +61,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,24 +75,24 @@ fun CorrelationSectionContent(
     val timelineViewModel: EffectivenessTimelineViewModel = org.koin.androidx.compose.koinViewModel()
 
     if (syncViewModel != null) {
-        val selectedChildUids      by syncViewModel.selectedChildUids.collectAsState()
-        val childrenSymptomMarks   by syncViewModel.childrenSymptomMarks.collectAsState()
-        val childrenDiaryEntries   by syncViewModel.childrenDiaryEntries.collectAsState()
-        val showOwnData            by syncViewModel.showOwnData.collectAsState()
-        val selectedDependentIds   by syncViewModel.selectedDependentIds.collectAsState()
-        val dependentSymptomMarks  by syncViewModel.dependentSymptomMarks.collectAsState()
-        val dependentMedEntries    by syncViewModel.dependentMedicationEntries.collectAsState()
-        val dependentMedRecords    by syncViewModel.dependentMedicationRecords.collectAsState()
-        val hasLinkedParents       by syncViewModel.hasLinkedParents.collectAsState()
-        val remoteOwnSymptomMarks  by syncViewModel.remoteOwnSymptomMarks.collectAsState()
-        val remoteOwnMedEntries    by syncViewModel.remoteOwnMedicationEntries.collectAsState()
-        val remoteOwnMedRecords    by syncViewModel.remoteOwnMedicationRecords.collectAsState()
-        val childrenMedEntries     by syncViewModel.childrenMedicationEntries.collectAsState()
-        val childrenMedRecords     by syncViewModel.childrenMedicationRecords.collectAsState()
-        val remoteOwnDiaryEntries  by syncViewModel.remoteOwnDiaryEntries.collectAsState()
-        val remoteOwnDiaryDetails  by syncViewModel.remoteOwnDiaryDetails.collectAsState()
-        val childrenDiaryDetails   by syncViewModel.childrenDiaryDetails.collectAsState()
-        val dependentDiaryDetails  by syncViewModel.dependentDiaryDetails.collectAsState()
+        val selectedChildUids      by syncViewModel.selectedChildUids.collectAsStateWithLifecycle()
+        val childrenSymptomMarks   by syncViewModel.childrenSymptomMarks.collectAsStateWithLifecycle()
+        val childrenDiaryEntries   by syncViewModel.childrenDiaryEntries.collectAsStateWithLifecycle()
+        val showOwnData            by syncViewModel.showOwnData.collectAsStateWithLifecycle()
+        val selectedDependentIds   by syncViewModel.selectedDependentIds.collectAsStateWithLifecycle()
+        val dependentSymptomMarks  by syncViewModel.dependentSymptomMarks.collectAsStateWithLifecycle()
+        val dependentMedEntries    by syncViewModel.dependentMedicationEntries.collectAsStateWithLifecycle()
+        val dependentMedRecords    by syncViewModel.dependentMedicationRecords.collectAsStateWithLifecycle()
+        val hasLinkedParents       by syncViewModel.hasLinkedParents.collectAsStateWithLifecycle()
+        val remoteOwnSymptomMarks  by syncViewModel.remoteOwnSymptomMarks.collectAsStateWithLifecycle()
+        val remoteOwnMedEntries    by syncViewModel.remoteOwnMedicationEntries.collectAsStateWithLifecycle()
+        val remoteOwnMedRecords    by syncViewModel.remoteOwnMedicationRecords.collectAsStateWithLifecycle()
+        val childrenMedEntries     by syncViewModel.childrenMedicationEntries.collectAsStateWithLifecycle()
+        val childrenMedRecords     by syncViewModel.childrenMedicationRecords.collectAsStateWithLifecycle()
+        val remoteOwnDiaryEntries  by syncViewModel.remoteOwnDiaryEntries.collectAsStateWithLifecycle()
+        val remoteOwnDiaryDetails  by syncViewModel.remoteOwnDiaryDetails.collectAsStateWithLifecycle()
+        val childrenDiaryDetails   by syncViewModel.childrenDiaryDetails.collectAsStateWithLifecycle()
+        val dependentDiaryDetails  by syncViewModel.dependentDiaryDetails.collectAsStateWithLifecycle()
 
         val childMarks       = selectedChildUids.flatMap { uid -> childrenSymptomMarks[uid] ?: emptyList() }
         val childDataEntries = selectedChildUids.flatMap { uid -> childrenDiaryEntries[uid] ?: emptyList() }
@@ -108,7 +108,7 @@ fun CorrelationSectionContent(
                 }
             }
             .groupBy({ it.first }, { it.second })
-        val localSymptoms by syncViewModel.allSymptoms.collectAsState()
+        val localSymptoms by syncViewModel.allSymptoms.collectAsStateWithLifecycle()
         val ownRemoteDetails = if (hasLinkedParents) remoteOwnDiaryDetails else emptyList()
         val resolvedSynced = remember(localSymptoms, selectedDiaryDetails, ownRemoteDetails) {
             if (localSymptoms.isEmpty()) {
@@ -155,12 +155,12 @@ fun CorrelationSectionContent(
         dataViewModel?.setShowOwnData(showOwnData)
         correlationViewModel?.setShowOwnData(showOwnData)
 
-        val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsState()
+        val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsStateWithLifecycle()
         LaunchedEffect(monitoredSymptomIds) {
             dataViewModel?.updateMonitoredSymptomIds(monitoredSymptomIds)
         }
 
-        val selectedContext by syncViewModel.selectedContext.collectAsState()
+        val selectedContext by syncViewModel.selectedContext.collectAsStateWithLifecycle()
         LaunchedEffect(selectedContext.activePerson) {
             val uid = selectedContext.activePerson.targetUid()
             dataViewModel?.setActiveTargetUid(uid)
@@ -201,8 +201,8 @@ fun CorrelationSectionContent(
         dataViewModel?.setExternalMedicationData(extMedEntries, extMedRecords)
         correlationViewModel?.setExternalMedicationData(extMedEntries, extMedRecords)
 
-        val sharedStartDate by syncViewModel.sharedStartDate.collectAsState()
-        val sharedEndDate   by syncViewModel.sharedEndDate.collectAsState()
+        val sharedStartDate by syncViewModel.sharedStartDate.collectAsStateWithLifecycle()
+        val sharedEndDate   by syncViewModel.sharedEndDate.collectAsStateWithLifecycle()
         LaunchedEffect(sharedStartDate, sharedEndDate) {
             val start = sharedStartDate
             val end   = sharedEndDate
@@ -219,7 +219,7 @@ fun CorrelationSectionContent(
 
     var localHeaderExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedTabIndex by rememberSaveable { mutableStateOf(0) }
-    val headerExpanded = syncViewModel?.analysisHeaderExpanded?.collectAsState()?.value ?: localHeaderExpanded
+    val headerExpanded = syncViewModel?.analysisHeaderExpanded?.collectAsStateWithLifecycle()?.value ?: localHeaderExpanded
 
     val updateHeader = { expanded: Boolean ->
         if (syncViewModel != null) syncViewModel.setAnalysisHeaderExpanded(expanded)
@@ -235,10 +235,10 @@ fun CorrelationSectionContent(
             isLandscape = isLandscape && !isActualTablet,
             centerContent = {
                 if (syncViewModel != null) {
-                    val selectedContext by syncViewModel.selectedContext.collectAsState()
-                    val profile by syncViewModel.profile.collectAsState()
-                    val linkedChildren by syncViewModel.linkedChildren.collectAsState()
-                    val dependents by syncViewModel.dependents.collectAsState()
+                    val selectedContext by syncViewModel.selectedContext.collectAsStateWithLifecycle()
+                    val profile by syncViewModel.profile.collectAsStateWithLifecycle()
+                    val linkedChildren by syncViewModel.linkedChildren.collectAsStateWithLifecycle()
+                    val dependents by syncViewModel.dependents.collectAsStateWithLifecycle()
 
                     CompactSharedContextSummary(
                         selectedContext = selectedContext,
@@ -269,10 +269,10 @@ fun CorrelationSectionContent(
             exit    = shrinkVertically() + fadeOut()
         ) {
             if (syncViewModel != null) {
-                val selectedContext by syncViewModel.selectedContext.collectAsState()
-                val profile by syncViewModel.profile.collectAsState()
-                val linkedChildren by syncViewModel.linkedChildren.collectAsState()
-                val dependents by syncViewModel.dependents.collectAsState()
+                val selectedContext by syncViewModel.selectedContext.collectAsStateWithLifecycle()
+                val profile by syncViewModel.profile.collectAsStateWithLifecycle()
+                val linkedChildren by syncViewModel.linkedChildren.collectAsStateWithLifecycle()
+                val dependents by syncViewModel.dependents.collectAsStateWithLifecycle()
 
                 SharedContextExpandedControls(
                     selectedContext = selectedContext,

@@ -30,7 +30,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +66,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,12 +78,12 @@ fun CorrelationContent(
     onOpenDiary: () -> Unit,
     onLanguageChanged: (AppLanguage) -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val timelineState by (timelineViewModel?.uiState?.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val timelineState by (timelineViewModel?.uiState?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(EffectivenessTimelineUiState.Error("Timeline unavailable")) })
-    val selectedTimelineDay by (timelineViewModel?.selectedDay?.collectAsState()
+    val selectedTimelineDay by (timelineViewModel?.selectedDay?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) })
-    val selectedEvidence by (timelineViewModel?.selectedEvidence?.collectAsState()
+    val selectedEvidence by (timelineViewModel?.selectedEvidence?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) })
 
     val lang = LocalAppLanguage.current

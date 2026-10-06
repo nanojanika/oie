@@ -13,12 +13,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.R
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.notification.MedicationReminderReceiver
@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
         navigationIntent = intent
         setContent {
             val profileStore: IUserProfileRepository = koinInject()
-            val darkTheme by profileStore.darkThemeFlow.collectAsState()
+            val darkTheme by profileStore.darkThemeFlow.collectAsStateWithLifecycle()
             LaunchedEffect(darkTheme) { applySystemBars(darkTheme) }
             OieTheme(darkTheme = darkTheme) {
                 Surface(

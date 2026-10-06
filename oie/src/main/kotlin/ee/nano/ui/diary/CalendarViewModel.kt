@@ -72,10 +72,10 @@ class CalendarViewModel(
     val selectedDay: StateFlow<DiaryInitialData?> = _selectedDay.asStateFlow()
 
     val allSymptoms: StateFlow<List<SymptomRecord>> = symptomCatalog.getAllSymptoms()
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val allCustomIcons: StateFlow<List<CustomIcon>> = symptomCatalog.getAllCustomIcons()
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val session = CalendarSession(
         today = todayProvider,
