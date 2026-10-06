@@ -12,11 +12,15 @@ import ee.nano.domain.model.newRecordId
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
+import ee.nano.domain.sync.RemoteCleanupFlush
+import ee.nano.domain.sync.RemoteWriteRouter
 
 class SaveDiaryEntryUseCase(
     private val diaryEntries: IDiaryEntryRepository,
     private val symptomCatalog: ISymptomCatalogRepository,
     private val pendingCleanups: IPendingCleanupRepository,
+    private val remoteWrites: RemoteWriteRouter,
+    private val cleanupFlush: RemoteCleanupFlush,
 ) {
 
     data class EntryForm(
@@ -32,20 +36,14 @@ class SaveDiaryEntryUseCase(
         val targetUid: String?
     )
 
-    suspend operator fun invoke(
-        form: EntryForm,
-        syncedSymptomRecords: List<SymptomRecord>,
-        onSymptomCreated: (SymptomRecord) -> Unit,
-        onSaved: (DiaryEntry, List<DiarySymptom>, List<AllergenEntry>) -> Unit,
-        onCleanupQueued: () -> Unit
-    ) {
-        val resolvedForm = form.copy(symptoms = resolveSyncedSymptoms(form.symptoms, syncedSymptomRecords, onSymptomCreated))
+    suspend operator fun invoke(form: EntryForm, syncedSymptomRecords: List<SymptomRecord>) {
+        val resolvedForm = form.copy(symptoms = resolveSyncedSymptoms(form.symptoms, syncedSymptomRecords))
         try {
-            persistEntryForm(resolvedForm, diaryEntries.getEntriesForDate(form.dateStr, form.targetUid).firstOrNull(), onSaved, onCleanupQueued)
+            persistEntryForm(resolvedForm, diaryEntries.getEntriesForDate(form.dateStr, form.targetUid).firstOrNull())
         } catch (e: RuntimeException) {
             if (!DayRecordConstraints.isOneEntryPerDateViolation(e)) throw e
             val local = diaryEntries.getEntriesForDate(form.dateStr, form.targetUid).firstOrNull() ?: throw e
-            persistEntryForm(resolvedForm, local, onSaved, onCleanupQueued)
+            persistEntryForm(resolvedForm, local)
         }
     }
 
@@ -56,12 +54,7 @@ class SaveDiaryEntryUseCase(
         val replacedRemoteId: Long? = null
     )
 
-    private suspend fun persistEntryForm(
-        form: EntryForm,
-        local: DiaryEntry?,
-        onSaved: (DiaryEntry, List<DiarySymptom>, List<AllergenEntry>) -> Unit,
-        onCleanupQueued: () -> Unit
-    ) {
+    private suspend fun persistEntryForm(form: EntryForm, local: DiaryEntry?) {
         val rows = when {
             local != null && form.existingEntry?.id == local.id -> localEntryEditedBy(form, local)
             local != null -> localEntryFoldedWith(form, local)
@@ -73,13 +66,14 @@ class SaveDiaryEntryUseCase(
             rows.symptoms.forEach { diaryEntries.insertDiarySymptom(it) }
             rows.allergens.forEach { diaryEntries.insertAllergen(it) }
         }
-        onSaved(rows.entry, rows.symptoms, rows.allergens)
-        rows.replacedRemoteId?.let { loser ->
+        val loser = rows.replacedRemoteId
+        if (loser != null) {
             pendingCleanups.insertPendingRemoteCleanup(
                 PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = loser, survivorId = rows.entry.id, targetUid = form.targetUid)
             )
-            onCleanupQueued()
         }
+        remoteWrites.uploadSavedDiaryEntry(rows.entry, rows.symptoms, rows.allergens, form.targetUid)
+        if (loser != null) cleanupFlush.flushPendingRemoteCleanups()
     }
 
     private fun localEntryEditedBy(form: EntryForm, local: DiaryEntry) = EntryRows(
@@ -130,8 +124,7 @@ class SaveDiaryEntryUseCase(
 
     private suspend fun resolveSyncedSymptoms(
         selected: Map<Long, Int?>,
-        syncedRecords: List<SymptomRecord>,
-        onSymptomCreated: (SymptomRecord) -> Unit
+        syncedRecords: List<SymptomRecord>
     ): Map<Long, Int?> {
         if (selected.keys.none { it < 0 }) return selected
         val local = symptomCatalog.getAllSymptomsOnce()
@@ -142,9 +135,7 @@ class SaveDiaryEntryUseCase(
                 val name = record.nameEt.trim()
                 local.find { it.nameEt.trim() == name && it.isCustom == record.isCustom }?.id
                     ?: local.find { it.nameEt.trim() == name }?.id
-                    ?: SymptomRecord(nameEt = name, icon = record.icon, isCustom = true).let { created ->
-                        symptomCatalog.insertSymptom(created).also { onSymptomCreated(created.copy(id = it)) }
-                    }
+                    ?: symptomCatalog.insertSymptom(SymptomRecord(nameEt = name, icon = record.icon, isCustom = true))
             }
             resolved[localId] = DayRecordMerge.severity(resolved[localId], severity)
         }

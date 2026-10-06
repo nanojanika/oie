@@ -8,6 +8,7 @@ import ee.nano.domain.model.newRecordId
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.util.AppLog
@@ -27,16 +28,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal class MedicationSync(
-    val onTakenToggled: (MedicationTakenLog?, Long?) -> Unit,
-    val onEntryInserted: (MedicationEntry) -> Unit,
-    val onEntryUpdated: (MedicationEntry) -> Unit,
-    val onEntryDeleted: (Long, String?) -> Unit,
-    val onRecordInserted: (MedicationRecord) -> Unit,
-    val onRecordUpdated: (MedicationRecord) -> Unit,
-    val onRecordDeleted: (Long) -> Unit
-)
-
 internal class CalendarMedicationState(
     private val scope: CoroutineScope,
     private val session: CalendarSession,
@@ -46,7 +37,7 @@ internal class CalendarMedicationState(
     private val markTaken: MarkMedicationTakenUseCase,
     private val profileStore: IUserProfileRepository,
     private val todayProvider: () -> String,
-    private val sync: MedicationSync,
+    private val remoteWrites: RemoteWriteRouter,
     private val onDayChanged: (previous: String, today: String) -> Unit
 ) {
 
@@ -97,9 +88,7 @@ internal class CalendarMedicationState(
             requested,
             record,
             targetUid = { session.activeTargetUid },
-            personName = { session.activeTargetName ?: profileStore.get().nickname },
-            onUpdated = sync.onEntryUpdated,
-            onInserted = sync.onEntryInserted
+            personName = { session.activeTargetName ?: profileStore.get().nickname }
         )
         session.reload()
         refreshActiveMedicationEntries()
@@ -107,6 +96,7 @@ internal class CalendarMedicationState(
     }
 
     fun updateMedicationEntry(edited: MedicationEntry) {
+        val targetUid = session.activeTargetUid
         scope.launch {
             val stored = medications.getMedicationEntry(edited.id)
             val entry = edited.copy(remoteId = edited.remoteId ?: stored?.remoteId)
@@ -119,7 +109,7 @@ internal class CalendarMedicationState(
                     entry, record?.name ?: "", personName, isCustom = record?.isCustom == true
                 )
             }
-            sync.onEntryUpdated(entry)
+            remoteWrites.uploadMedicationEntry(entry, entry.targetUid ?: targetUid, medications.getMedicationRecord(entry.medicationId))
             session.reload()
             refreshActiveMedicationEntries()
             refreshAllMedicationEntries()
@@ -127,10 +117,11 @@ internal class CalendarMedicationState(
     }
 
     fun deleteMedicationEntry(entry: MedicationEntry) {
+        val targetUid = session.activeTargetUid
         scope.launch {
             medications.deleteMedicationEntry(entry)
             reminderScheduler.cancelReminder(entry)
-            sync.onEntryDeleted(entry.remoteId ?: entry.id, entry.targetUid)
+            remoteWrites.deleteMedicationEntryRemote(entry.remoteId ?: entry.id, entry.targetUid ?: targetUid)
             session.reload()
             refreshActiveMedicationEntries()
             refreshAllMedicationEntries()
@@ -153,33 +144,34 @@ internal class CalendarMedicationState(
     }
 
     fun insertMedicationRecord(medication: MedicationRecord) {
+        val tagged = medication.copy(targetUid = session.activeTargetUid)
         scope.launch {
-            val tagged = medication.copy(targetUid = session.activeTargetUid)
             val existing = medications.getMedicationByName(tagged.name, tagged.targetUid)
             if (existing != null) {
                 val updated = tagged.copy(id = existing.id)
                 medications.updateMedication(updated)
-                sync.onRecordInserted(updated)
+                remoteWrites.uploadMedicationRecord(updated, tagged.targetUid)
             } else {
                 val newRecord = if (tagged.id == 0L) tagged.copy(id = newRecordId()) else tagged
-                sync.onRecordInserted(medications.insertMedicationWithFreshId(newRecord))
+                remoteWrites.uploadMedicationRecord(medications.insertMedicationWithFreshId(newRecord), tagged.targetUid)
             }
         }
     }
 
     fun updateMedicationRecord(record: MedicationRecord) {
+        val tagged = record.copy(targetUid = session.activeTargetUid)
         scope.launch {
-            val tagged = record.copy(targetUid = session.activeTargetUid)
             medications.updateMedication(tagged)
-            sync.onRecordUpdated(tagged)
+            remoteWrites.uploadMedicationRecord(tagged, tagged.targetUid)
         }
     }
 
     fun deleteMedicationRecord(record: MedicationRecord) {
+        val targetUid = session.activeTargetUid
         scope.launch {
             cancelRemindersReferencing(record)
             medications.deleteMedication(record)
-            sync.onRecordDeleted(record.id)
+            remoteWrites.deleteMedicationRecordRemote(record.id, record.targetUid ?: targetUid)
             session.reload()
             refreshActiveMedicationEntries()
             refreshAllMedicationEntries()
@@ -194,14 +186,14 @@ internal class CalendarMedicationState(
     }
 
     fun markMedicationTaken(entryId: Long, date: String) {
+        val targetUid = session.activeTargetUid
         scope.launch {
             if (date == currentDay.value) updateCurrentDayIfNeeded()
             markTaken(
                 entryId,
                 date,
-                session.activeTargetUid,
+                targetUid,
                 takenByUid = { profileStore.get().firebaseUid },
-                onTaken = { log -> sync.onTakenToggled(log, null) },
                 onCourseCompleted = { completed ->
                     reminderScheduler.cancelReminder(completed)
                     session.reload()
@@ -212,26 +204,28 @@ internal class CalendarMedicationState(
     }
 
     fun unmarkMedicationTaken(entryId: Long, date: String) {
+        val targetUid = session.activeTargetUid
         scope.launch {
             if (date == currentDay.value) updateCurrentDayIfNeeded()
-            val existing = medications.getMedicationTakenLogForDate(entryId, date, session.activeTargetUid)
+            val existing = medications.getMedicationTakenLogForDate(entryId, date, targetUid)
             if (existing != null) {
                 medications.deleteMedicationTakenLog(existing)
                 val entry = medications.getMedicationEntry(entryId)
-                emitRemoteTakenDeletes(entry?.remoteId ?: entryId, date, existing.id)
+                emitRemoteTakenDeletes(entry?.remoteId ?: entryId, date, existing.id, targetUid)
             }
             if (date == currentDay.value) refreshTakenToday()
         }
     }
 
     fun deleteAllTakenLogsInRange(entryId: Long, startDate: String, endDate: String) {
+        val targetUid = session.activeTargetUid
         scope.launch {
             val entry = medications.getMedicationEntry(entryId)
             val canonicalEntryId = entry?.remoteId ?: entryId
-            val logs = medications.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, session.activeTargetUid)
+            val logs = medications.getMedicationTakenLogsForEntryInRange(entryId, startDate, endDate, targetUid)
             logs.forEach { log ->
                 medications.deleteMedicationTakenLog(log)
-                emitRemoteTakenDeletes(canonicalEntryId, log.date, log.id)
+                emitRemoteTakenDeletes(canonicalEntryId, log.date, log.id, targetUid)
             }
             refreshTakenToday()
         }
@@ -258,23 +252,23 @@ internal class CalendarMedicationState(
 
     fun markRemoteEntryTakenToday(remoteEntryId: Long, takenByUid: String?, date: String) {
         if (date == currentDay.value) updateCurrentDayIfNeeded()
-        sync.onTakenToggled(MarkMedicationTakenUseCase.takenFact(remoteEntryId, date, takenByUid), null)
+        remoteWrites.uploadOwnTakenFact(MarkMedicationTakenUseCase.takenFact(remoteEntryId, date, takenByUid), session.activeTargetUid)
         if (date == currentDay.value) {
             _takenEntryIdsToday.value = _takenEntryIdsToday.value + remoteEntryId
         }
     }
 
     fun unmarkRemoteEntryTakenToday(remoteEntryId: Long, remoteLogId: Long, date: String) {
-        sync.onTakenToggled(null, remoteLogId)
+        remoteWrites.deleteMedicationTakenLogRemote(remoteLogId, session.activeTargetUid)
         if (date == currentDay.value) {
             _takenEntryIdsToday.value = _takenEntryIdsToday.value - remoteEntryId
         }
     }
 
-    private fun emitRemoteTakenDeletes(canonicalEntryId: Long, date: String, legacyId: Long) {
+    private fun emitRemoteTakenDeletes(canonicalEntryId: Long, date: String, legacyId: Long, targetUid: String?) {
         val factId = medicationTakenFactId(canonicalEntryId, date)
-        sync.onTakenToggled(null, factId)
-        if (legacyId != factId) sync.onTakenToggled(null, legacyId)
+        remoteWrites.deleteMedicationTakenLogRemote(factId, targetUid)
+        if (legacyId != factId) remoteWrites.deleteMedicationTakenLogRemote(legacyId, targetUid)
     }
 
     suspend fun refreshTakenToday() {

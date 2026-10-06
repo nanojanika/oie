@@ -17,6 +17,7 @@ import ee.nano.domain.sync.*
 import ee.nano.notification.MedicationReminderSchedulerImpl
 import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.IFirebaseProvider
+import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.sync.SyncService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +68,17 @@ val repositoryModule = module {
     single<ISelectedContextRepository> { SelectedContextRepositoryImpl(get()) }
 
     single<IMedicationReminderScheduler> { MedicationReminderSchedulerImpl(androidContext()) }
+
+    single {
+        val contextRepo = get<ISelectedContextRepository>()
+        RemoteWriteRouter(
+            get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            currentStationId = { contextRepo.selectedContext.value.station.id }
+        )
+    }
+    single<RemoteCleanupFlush> {
+        PendingRemoteCleanupFlusher(get(), get(), get(), get(), get(), get(), get(), get(), get(), get())
+    }
 }
 
 val profileModule = module {

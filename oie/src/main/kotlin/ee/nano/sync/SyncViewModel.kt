@@ -3,9 +3,6 @@ package ee.nano.sync
 import ee.nano.domain.model.*
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.DateRangePreset
-import ee.nano.domain.repository.IDayMarkRepository
-import ee.nano.domain.repository.IDiaryEntryRepository
-import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IPersonCacheRepository
@@ -18,12 +15,14 @@ import ee.nano.domain.sync.DiaryRemoteWrites
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.LinkedParentsData
 import ee.nano.domain.sync.ListenerSettlement
-import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RelationCommands
+import ee.nano.domain.sync.RemoteCleanupFlush
+import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.sync.RelationsState
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
+import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.util.DateUtils
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -43,10 +42,7 @@ internal const val SYNC_VIEW_MODEL_LOG_TAG = "SyncViewModel"
 class SyncViewModel(
     private val profileStore: IUserProfileRepository,
     private val personCache:  IPersonCacheRepository,
-    private val diaryEntries: IDiaryEntryRepository,
     private val symptomCatalog: ISymptomCatalogRepository,
-    private val dayMarks: IDayMarkRepository,
-    private val pendingCleanups: IPendingCleanupRepository,
     private val contextRepo:  ISelectedContextRepository,
     private val syncAuth: SyncAuthState,
     private val ownRemoteData: OwnRemoteData,
@@ -57,7 +53,9 @@ class SyncViewModel(
     private val relationsState: RelationsState,
     private val relationCommands: RelationCommands,
     private val diaryWrites: DiaryRemoteWrites,
-    private val medicationWrites: MedicationRemoteWrites,
+    private val writes: RemoteWriteRouter,
+    private val remoteCleanups: RemoteCleanupFlush,
+    private val updateMeasuredDate: UpdateMeasuredDateUseCase,
     private val accountCommands: AccountCommands,
     private val loadForecastMarkOverlaysUseCase: LoadForecastMarkOverlaysUseCase
 ) : ViewModel() {
@@ -176,19 +174,7 @@ class SyncViewModel(
         ))
     }
 
-    fun setForecastDateRange(start: String, end: String) {
-        val minDate = contextRepo.selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()
-        val safeStart = if (start < minDate) minDate else start
-        val maxEnd = DateUtils.addDays(safeStart, FORECAST_HORIZON_DAYS - 1)
-        val safeEnd = when {
-            end < safeStart -> safeStart
-            end > maxEnd -> maxEnd
-            else -> end
-        }
-        contextRepo.updateContext(contextRepo.selectedContext.value.copy(
-            forecastDateRange = DateRange.of(safeStart, safeEnd)
-        ))
-    }
+    fun setForecastDateRange(start: String, end: String): Unit = updateMeasuredDate.setForecastDateRange(start, end)
 
     val allSymptoms: StateFlow<List<SymptomRecord>> = symptomCatalog.getAllSymptoms()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -295,23 +281,7 @@ class SyncViewModel(
     fun setLastMeasuredDate(
         date: String?,
         station: OieStation = contextRepo.selectedContext.value.station
-    ): Boolean {
-        val current = contextRepo.selectedContext.value
-        if (current.station != station) return false
-        if (current.lastMeasuredDate == date) return true
-        contextRepo.updateContext(contextRepo.selectedContext.value.copy(lastMeasuredDate = date))
-
-        if (date != null) {
-            val nextDay = DateUtils.nextDay(date)
-            val currentRange = contextRepo.selectedContext.value.forecastDateRange
-            val start = currentRange.startIso
-            if (start != nextDay) {
-                val end = currentRange.endIso ?: DateUtils.daysAhead(FORECAST_HORIZON_DAYS - 1)
-                setForecastDateRange(nextDay, end)
-            }
-        }
-        return true
-    }
+    ): Boolean = updateMeasuredDate.setLastMeasuredDate(date, station)
 
     fun setSelectedStation(station: OieStation) {
         if (contextRepo.selectedContext.value.station == station) return
@@ -476,11 +446,6 @@ class SyncViewModel(
         return hasDiary || hasMarks || hasQuick || hasMeds
     }
 
-    private val writes = RemoteWriteRouter(
-        syncAuth, diaryWrites, medicationWrites, profileStore, personCache, ownRemoteData, linkedChildrenData, dependentsData,
-        currentStationId = { selectedContext.value.station.id }
-    )
-
     fun onSymptomMarkToggled(uid: String, insertedMark: SymptomMark?, deletedMarkId: Long?): Boolean =
         writes.onSymptomMarkToggled(uid, insertedMark, deletedMarkId)
 
@@ -518,11 +483,6 @@ class SyncViewModel(
     fun updateChildSymptomMark(childUid: String, mark: SymptomMark): Unit = writes.updateChildSymptomMark(childUid, mark)
 
     fun toggleChildSymptomMark(childUid: String, dateStr: String): Unit = writes.toggleChildSymptomMark(childUid, dateStr)
-
-    private val remoteCleanups = PendingRemoteCleanupFlusher(
-        viewModelScope, pendingCleanups, diaryEntries, symptomCatalog, dayMarks, diaryWrites, syncAuth, profileStore,
-        linkedChildrenData, dependentsData
-    )
 
     fun flushPendingRemoteCleanups(): Job = remoteCleanups.flushPendingRemoteCleanups()
 
@@ -562,6 +522,6 @@ class SyncViewModel(
     }
 
     private companion object {
-        const val FORECAST_HORIZON_DAYS = 4
+        const val FORECAST_HORIZON_DAYS = UpdateMeasuredDateUseCase.FORECAST_HORIZON_DAYS
     }
 }

@@ -1,5 +1,18 @@
 package ee.nano.ui.diary
 
+import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.domain.sync.RemoteCleanupFlush
+import kotlinx.coroutines.Job
+import ee.nano.testsupport.diaryEntriesDeleted
+import ee.nano.testsupport.diaryEntriesUploaded
+import ee.nano.testsupport.medicationEntriesDeleted
+import ee.nano.testsupport.medicationEntriesUploaded
+import ee.nano.testsupport.medicationRecordsUploaded
+import ee.nano.testsupport.quickMarksCorrected
+import ee.nano.testsupport.quickMarksDeleted
+import ee.nano.testsupport.quickMarksUploaded
+import ee.nano.testsupport.symptomMarksToggled
+import ee.nano.testsupport.targetsOf
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.testsupport.FakeMedicationRepository
 import ee.nano.domain.repository.IPendingCleanupRepository
@@ -50,6 +63,7 @@ class DayMarkEdgeCasesTest {
     private val oieRepo = mockk<IOieRepository>(relaxed = true)
     private val pendingCleanups = mockk<IPendingCleanupRepository>(relaxed = true)
     private val profileStore = mockk<IUserProfileRepository>(relaxed = true)
+    private val sync = FakeSyncRoles().apply { currentUid.value = "me" }
     private val dispatcher = StandardTestDispatcher()
 
     @Before
@@ -63,7 +77,7 @@ class DayMarkEdgeCasesTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun createViewModel() = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), pendingCleanups = pendingCleanups, profileStore = profileStore)
+    private fun createViewModel() = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), pendingCleanups = pendingCleanups, profileStore = profileStore)
         .also { dispatcher.scheduler.runCurrent() }
 
     @Test
@@ -72,13 +86,12 @@ class DayMarkEdgeCasesTest {
         coEvery { dayMarks.getSymptomMarkForDate(DATE, null) } coAnswers { yield(); stored }
         coEvery { dayMarks.insertSymptomMark(any()) } coAnswers { firstArg<SymptomMark>().also { stored = it }.id }
         coEvery { dayMarks.deleteSymptomMark(any()) } coAnswers { stored = null }
-        val events = mutableListOf<String>()
         val viewModel = createViewModel()
-        viewModel.onSymptomMarkToggled = { inserted, deleted -> events += if (inserted != null) "insert" else "delete $deleted" }
 
         viewModel.toggleSymptomMark(DATE)
         viewModel.toggleSymptomMark(DATE)
         dispatcher.scheduler.runCurrent()
+        val events = sync.symptomMarksToggled.map { (inserted, deleted) -> if (inserted != null) "insert" else "delete $deleted" }
 
         assertNull(stored)
         assertEquals(2, events.size)
@@ -202,15 +215,14 @@ class DayMarkEdgeCasesTest {
         val insertedSymptoms = slot<List<DiarySymptom>>()
         val insertedAllergens = slot<List<AllergenEntry>>()
         coEvery { diaryEntries.replaceEntryRows(capture(updated), capture(insertedSymptoms), capture(insertedAllergens)) } returns Unit
-        val deletedRemote = mutableListOf<Long>()
-        val saved = mutableListOf<DiaryEntry>()
         var flushes = 0
         val queued = slot<PendingRemoteCleanup>()
         coEvery { pendingCleanups.insertPendingRemoteCleanup(capture(queued)) } returns 1L
-        val viewModel = createViewModel()
-        viewModel.onDiaryEntryDeleted = { deletedRemote += it }
-        viewModel.onDiaryEntrySaved = { entry, _, _ -> saved += entry }
-        viewModel.onPendingRemoteCleanup = { flushes++ }
+        val viewModel = calendarViewModel(
+            sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+            oieRepo = oieRepo, reminderScheduler = FakeMedicationReminderScheduler(), pendingCleanups = pendingCleanups,
+            profileStore = profileStore, cleanupFlush = RemoteCleanupFlush { flushes++; Job().apply { complete() } },
+        ).also { dispatcher.scheduler.runCurrent() }
 
         viewModel.saveEntry(
             dateStr = DATE, existingEntry = synced, timeSlot = TimeSlot.FULL_DAY, hour = null,
@@ -227,10 +239,10 @@ class DayMarkEdgeCasesTest {
         assertEquals("the day's entry keeps its own city", OieStation.TARTU.id, updated.captured.stationId)
         assertEquals(setOf(DiarySymptom(10, 1, 4), DiarySymptom(10, 2, null)), insertedSymptoms.captured.toSet())
         assertEquals(listOf(5), insertedAllergens.captured.map { it.severity })
-        assertEquals("the survivor is uploaded", listOf(10L), saved.map { it.id })
+        assertEquals("the survivor is uploaded", listOf(10L), sync.diaryEntriesUploaded.map { it.first.id })
         assertEquals(PendingRemoteCleanup(kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77, survivorId = 10, targetUid = null), queued.captured)
         assertEquals(1, flushes)
-        assertTrue("the synced document goes through the queue, not a fire-and-forget delete", deletedRemote.isEmpty())
+        assertTrue("the synced document goes through the queue, not a fire-and-forget delete", sync.diaryEntriesDeleted.isEmpty())
     }
 
     @Test
@@ -272,8 +284,9 @@ class DayMarkEdgeCasesTest {
     @Test
     fun `a synced symptom this phone lacks is matched by name or created on save`() {
         coEvery { diaryEntries.getEntriesForDate(DATE, null) } returns emptyList()
-        coEvery { symptomCatalog.getAllSymptomsOnce() } returns listOf(SymptomRecord(id = 17, nameEt = "Kõhuvalu", icon = "🤢", isCustom = true))
-        coEvery { symptomCatalog.insertSymptom(any()) } returns 40L
+        val catalogue = mutableListOf(SymptomRecord(id = 17, nameEt = "Kõhuvalu", icon = "🤢", isCustom = true))
+        coEvery { symptomCatalog.getAllSymptomsOnce() } coAnswers { catalogue.toList() }
+        coEvery { symptomCatalog.insertSymptom(any()) } coAnswers { catalogue += firstArg<SymptomRecord>().copy(id = 40L); 40L }
         val inserted = mutableListOf<DiarySymptom>()
         coEvery { diaryEntries.insertDiarySymptom(any()) } coAnswers { inserted += firstArg<DiarySymptom>() }
         coEvery { diaryEntries.insertEntry(any()) } coAnswers { firstArg<DiaryEntry>().id }
@@ -292,7 +305,9 @@ class DayMarkEdgeCasesTest {
 
         assertEquals(setOf(17L to 3, 40L to null, 1L to 2), inserted.map { it.symptomId to it.severity }.toSet())
         coVerify(exactly = 1) { symptomCatalog.insertSymptom(SymptomRecord(nameEt = "Kõrvavalu", icon = "👂", isCustom = true)) }
-        assertEquals(listOf("Kõrvavalu"), viewModel.symptomRecordsFor(setOf(40L)).map { it.nameEt })
+        @Suppress("UNCHECKED_CAST")
+        val uploadedRecords = sync.calls.single { it.name == "uploadDiaryEntryFull" }.args[4] as List<SymptomRecord>
+        assertEquals("the upload carries the record the save just created", setOf("Kõhuvalu", "Kõrvavalu"), uploadedRecords.map { it.nameEt }.toSet())
     }
 
     @Test

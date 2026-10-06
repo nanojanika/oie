@@ -20,6 +20,8 @@ import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RelationCommands
 import ee.nano.domain.sync.RelationsState
+import ee.nano.domain.sync.RemoteCleanupFlush
+import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
 import ee.nano.domain.usecase.ExportCsvUseCase
@@ -30,6 +32,7 @@ import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
+import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.sync.SyncService
 import ee.nano.sync.SyncViewModel
 import ee.nano.testsupport.AppLogRule
@@ -175,6 +178,12 @@ class KoinGraphTest {
     }
 
     @Test
+    fun `the remote write gate and the cleanup flusher are process singles shared by every writer`() {
+        assertSame(koin.get<RemoteWriteRouter>(), koin.get<RemoteWriteRouter>())
+        assertSame(koin.get<RemoteCleanupFlush>(), koin.get<RemoteCleanupFlush>())
+    }
+
+    @Test
     fun `the settle flags reach the roles as the service's own flows`() {
         assertSame(syncService.linkedChildrenLoaded, koin.get<LinkedChildrenData>().linkedChildrenLoaded)
         assertSame(syncService.linkedParentsSettled, koin.get<LinkedParentsData>().linkedParentsSettled)
@@ -225,6 +234,7 @@ class KoinGraphTest {
             SaveDiaryEntryUseCase::class,
             SaveMedicationCourseUseCase::class,
             ToggleDayMarkUseCase::class,
+            UpdateMeasuredDateUseCase::class,
         )
 
         val allModules = appModules

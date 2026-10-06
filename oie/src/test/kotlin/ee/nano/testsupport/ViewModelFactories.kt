@@ -22,6 +22,8 @@ import ee.nano.domain.sync.LinkedParentsData
 import ee.nano.domain.sync.ListenerSettlement
 import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.OwnRemoteData
+import ee.nano.domain.sync.RemoteCleanupFlush
+import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.sync.RelationCommands
 import ee.nano.domain.sync.RelationsState
 import ee.nano.domain.sync.SyncAuthState
@@ -34,6 +36,9 @@ import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
+import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
+import ee.nano.data.repository.SelectedContextRepositoryImpl
+import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.SyncService
 import ee.nano.sync.SyncViewModel
@@ -46,6 +51,9 @@ import ee.nano.ui.oie.OieViewModel
 import ee.nano.util.DateUtils
 import ee.nano.util.IClock
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 
 internal fun correlationViewModel(
     diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
@@ -61,8 +69,37 @@ internal fun correlationViewModel(
     getMergedOieData = getMergedOieData,
 )
 
-internal fun oieForecastViewModel(repository: IOieForecastRepository, profileRepository: IUserProfileRepository) =
-    OieForecastViewModel(repository = repository, profileRepository = profileRepository)
+internal fun oieForecastViewModel(
+    repository: IOieForecastRepository,
+    profileRepository: IUserProfileRepository,
+    contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileRepository),
+) = OieForecastViewModel(repository = repository, profileRepository = profileRepository, contextRepo = contextRepo)
+
+internal fun <R> remoteWriteRouter(
+    sync: R,
+    profileStore: IUserProfileRepository,
+    personCache: IPersonCacheRepository = FakePersonCacheRepository(profileStore),
+    symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
+    currentStationId: () -> Int = { profileStore.getSelectedStation().id },
+) where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData,
+        R : DiaryRemoteWrites, R : MedicationRemoteWrites = RemoteWriteRouter(
+    syncAuth = sync, diaryWrites = sync, medicationWrites = sync, profileStore = profileStore, personCache = personCache,
+    ownRemoteData = sync, linkedChildrenData = sync, dependentsData = sync, symptomCatalog = symptomCatalog,
+    currentStationId = currentStationId,
+)
+
+internal fun <R> remoteCleanupFlusher(
+    sync: R,
+    profileStore: IUserProfileRepository,
+    pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
+    diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
+    symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
+    dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+): RemoteCleanupFlush where R : SyncAuthState, R : LinkedChildrenData, R : DependentsData, R : DiaryRemoteWrites =
+    PendingRemoteCleanupFlusher(
+        scope, pendingCleanups, diaryEntries, symptomCatalog, dayMarks, sync, sync, profileStore, sync, sync,
+    )
 
 internal fun effectivenessTimelineViewModel(
     getEffectivenessTimelineUseCase: GetEffectivenessTimelineUseCase,
@@ -80,6 +117,9 @@ internal fun calendarViewModel(
     todayProvider: () -> String = DateUtils::today,
     dayCheckIntervalMillis: Long = CalendarViewModel.DAY_CHECK_INTERVAL_MILLIS,
     profileStore: IUserProfileRepository,
+    sync: FakeSyncRoles = FakeSyncRoles().apply { currentUid.value = "me" },
+    remoteWrites: RemoteWriteRouter = remoteWriteRouter(sync, FakeUserProfileRepository(), symptomCatalog = symptomCatalog),
+    cleanupFlush: RemoteCleanupFlush = RemoteCleanupFlush { Job().apply { complete() } },
 ) = CalendarViewModel(
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
@@ -87,10 +127,11 @@ internal fun calendarViewModel(
     medications = medications,
     oieRepo = oieRepo,
     reminderScheduler = reminderScheduler,
-    saveDiaryEntry = SaveDiaryEntryUseCase(diaryEntries, symptomCatalog, pendingCleanups),
-    toggleDayMark = ToggleDayMarkUseCase(diaryEntries, dayMarks),
-    saveMedicationCourse = SaveMedicationCourseUseCase(medications, reminderScheduler),
-    markTaken = MarkMedicationTakenUseCase(medications),
+    saveDiaryEntry = SaveDiaryEntryUseCase(diaryEntries, symptomCatalog, pendingCleanups, remoteWrites, cleanupFlush),
+    toggleDayMark = ToggleDayMarkUseCase(diaryEntries, dayMarks, remoteWrites),
+    saveMedicationCourse = SaveMedicationCourseUseCase(medications, reminderScheduler, remoteWrites),
+    markTaken = MarkMedicationTakenUseCase(medications, remoteWrites),
+    remoteWrites = remoteWrites,
     todayProvider = todayProvider,
     dayCheckIntervalMillis = dayCheckIntervalMillis,
     profileStore = profileStore,
@@ -103,6 +144,7 @@ internal fun oieViewModel(
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
     medications: IMedicationRepository = FakeMedicationRepository(),
     profileStore: IUserProfileRepository,
+    contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore),
 ) = OieViewModel(
     repository = repository,
     diaryEntries = diaryEntries,
@@ -110,6 +152,8 @@ internal fun oieViewModel(
     dayMarks = dayMarks,
     medications = medications,
     profileStore = profileStore,
+    contextRepo = contextRepo,
+    updateMeasuredDate = UpdateMeasuredDateUseCase(contextRepo),
 )
 
 internal fun analysisDataViewModel(
@@ -124,6 +168,7 @@ internal fun analysisDataViewModel(
     clock: IClock,
     getMergedOieData: GetMergedOieDataUseCase,
     exportCsvUseCase: ExportCsvUseCase = ExportCsvUseCase(),
+    contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore),
 ) = AnalysisDataViewModel(
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
@@ -136,6 +181,7 @@ internal fun analysisDataViewModel(
     buildPersonExportBlock = BuildPersonExportBlockUseCase(
         diaryEntries, symptomCatalog, dayMarks, medications, pendingCleanups, profileStore, personCache, sync, sync, sync,
     ),
+    contextRepo = contextRepo,
 )
 
 internal fun <R> syncViewModel(
@@ -153,10 +199,7 @@ internal fun <R> syncViewModel(
         R : MedicationRemoteWrites, R : AccountCommands = SyncViewModel(
     profileStore = profileStore,
     personCache = personCache,
-    diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
-    dayMarks = dayMarks,
-    pendingCleanups = pendingCleanups,
     contextRepo = contextRepo,
     syncAuth = sync,
     ownRemoteData = sync,
@@ -167,7 +210,9 @@ internal fun <R> syncViewModel(
     relationsState = sync,
     relationCommands = sync,
     diaryWrites = sync,
-    medicationWrites = sync,
+    writes = remoteWriteRouter(sync, profileStore, personCache, symptomCatalog) { contextRepo.selectedContext.value.station.id },
+    remoteCleanups = remoteCleanupFlusher(sync, profileStore, pendingCleanups, diaryEntries, symptomCatalog, dayMarks),
+    updateMeasuredDate = UpdateMeasuredDateUseCase(contextRepo),
     accountCommands = sync,
     loadForecastMarkOverlaysUseCase = LoadForecastMarkOverlaysUseCase(diaryEntries, symptomCatalog, dayMarks, medications, sync, sync, sync, sync),
 )

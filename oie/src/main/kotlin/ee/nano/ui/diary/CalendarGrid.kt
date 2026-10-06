@@ -183,8 +183,3 @@ internal fun resolveTakenEntryIds(
             ?: log.medicationEntryId
     }
     .toSet()
-
-internal fun canonicalMedicationEntryId(
-    localEntryId: Long,
-    entries: List<MedicationEntry>
-): Long = entries.firstOrNull { it.id == localEntryId }?.remoteId ?: localEntryId

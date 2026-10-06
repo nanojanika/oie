@@ -13,6 +13,11 @@ import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.testsupport.FakeDiaryEntryRepository
 import ee.nano.testsupport.FakePendingCleanupRepository
 import ee.nano.testsupport.FakeSymptomCatalogRepository
+import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.remoteWriteRouter
+import ee.nano.domain.sync.RemoteCleanupFlush
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -29,11 +34,21 @@ class SaveDiaryEntryUseCaseTest {
     private val entries = FakeDiaryEntryRepository(catalog = catalog)
     private val cleanups = FakePendingCleanupRepository()
 
-    private val saved = mutableListOf<Triple<DiaryEntry, List<DiarySymptom>, List<AllergenEntry>>>()
-    private val created = mutableListOf<SymptomRecord>()
-    private var cleanupsQueued = 0
+    private val sync = FakeSyncRoles().apply { currentUid.value = "me" }
+    private val router = remoteWriteRouter(sync, FakeUserProfileRepository(), symptomCatalog = catalog)
 
-    private fun useCase(diaryEntries: IDiaryEntryRepository = entries) = SaveDiaryEntryUseCase(diaryEntries, catalog, cleanups)
+    private val uploads get() = sync.calls.filter { it.name == "uploadDiaryEntryFull" }
+
+    @Suppress("UNCHECKED_CAST")
+    private val saved: List<Triple<DiaryEntry, List<DiarySymptom>, List<AllergenEntry>>>
+        get() = uploads.map { Triple(it.args[1] as DiaryEntry, it.args[2] as List<DiarySymptom>, it.args[3] as List<AllergenEntry>) }
+
+    private val created: List<SymptomRecord>
+        get() = runBlocking { catalog.getAllSymptomsOnce() }.filter { it.id !in setOf(1L, 2L) }
+    private var cleanupsQueued = 0
+    private val flush = RemoteCleanupFlush { cleanupsQueued++; Job().apply { complete() } }
+
+    private fun useCase(diaryEntries: IDiaryEntryRepository = entries) = SaveDiaryEntryUseCase(diaryEntries, catalog, cleanups, router, flush)
 
     private fun form(
         existingEntry: DiaryEntry? = null,
@@ -47,7 +62,7 @@ class SaveDiaryEntryUseCaseTest {
 
     private fun save(form: SaveDiaryEntryUseCase.EntryForm, synced: List<SymptomRecord> = emptyList(), repository: IDiaryEntryRepository = entries) =
         runBlocking {
-            useCase(repository)(form, synced, { created += it }, { e, s, a -> saved += Triple(e, s, a) }, { cleanupsQueued++ })
+            useCase(repository)(form, synced)
         }
 
     @Test
@@ -65,6 +80,14 @@ class SaveDiaryEntryUseCaseTest {
         }
         assertEquals(stored, saved.single().first)
         assertEquals(0L, saved.single().third.single().id)
+        assertEquals(0, cleanupsQueued)
+    }
+
+    @Test
+    fun `the entry is uploaded to the person the form was saved for`() {
+        save(form(notes = "lapse oma", targetUid = "child"))
+
+        assertEquals("child", uploads.single().args[0])
         assertEquals(0, cleanupsQueued)
     }
 
@@ -97,6 +120,22 @@ class SaveDiaryEntryUseCaseTest {
             assertTrue(entries.getAllergensForEntryOnce(5L).isEmpty())
         }
         assertEquals(0, cleanupsQueued)
+    }
+
+    @Test
+    fun `a fold whose upload read fails still queues the cleanup of the synced entry`() {
+        runBlocking { entries.insertEntry(DiaryEntry(id = 5L, date = DAY, notes = "local")) }
+        val brokenCatalog = object : ee.nano.domain.repository.ISymptomCatalogRepository by catalog {
+            override suspend fun getAllSymptomsOnce(): List<SymptomRecord> = throw IllegalStateException("catalogue unreadable")
+        }
+        val useCase = SaveDiaryEntryUseCase(entries, catalog, cleanups, remoteWriteRouter(sync, FakeUserProfileRepository(), symptomCatalog = brokenCatalog), flush)
+
+        val thrown = runCatching {
+            runBlocking { useCase(form(existingEntry = DiaryEntry(id = 77L, date = DAY, notes = "remote"), symptoms = mapOf(1L to 2)), emptyList()) }
+        }.exceptionOrNull()
+
+        assertEquals("catalogue unreadable", thrown?.message)
+        assertEquals(listOf(77L to 5L), cleanups.cleanups.map { it.loserId to it.survivorId })
     }
 
     @Test
@@ -135,7 +174,7 @@ class SaveDiaryEntryUseCaseTest {
         }
         val synced = DiaryEntry(id = 77L, date = DAY, notes = "remote")
         val syncedRecords = listOf(
-            SymptomRecord(id = -1L, nameEt = " Nohu ", icon = "🤧"),
+            SymptomRecord(id = -1L, nameEt = " Nohu", icon = "🤧"),
             SymptomRecord(id = -2L, nameEt = "Köha", icon = "😮‍💨"),
         )
 
@@ -150,6 +189,10 @@ class SaveDiaryEntryUseCaseTest {
         }
         assertEquals(listOf(PendingRemoteCleanup(id = 1L, kind = PendingRemoteCleanup.KIND_DIARY_ENTRY, loserId = 77L, survivorId = 5L)), cleanups.cleanups)
         assertEquals(1, cleanupsQueued)
+        assertEquals(
+            "the upload carries the records of its symptoms, the one just created included",
+            setOf("Nohu", "Köha"), (uploads.single().args[4] as List<*>).map { (it as SymptomRecord).nameEt }.toSet()
+        )
     }
 
     @Test

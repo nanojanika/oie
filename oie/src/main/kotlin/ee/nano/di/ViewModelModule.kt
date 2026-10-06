@@ -9,6 +9,7 @@ import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
+import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.analysis.AnalysisDataViewModel
 import ee.nano.ui.analysis.CorrelationViewModel
@@ -20,21 +21,23 @@ import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 
 val viewModelModule = module {
-    viewModel { OieViewModel(get(), get(), get(), get(), get(), get()) }
+    viewModel { OieViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
 
-    viewModel { OieForecastViewModel(get(), get()) }
+    viewModel { OieForecastViewModel(get(), get(), get()) }
 
-    viewModel { CalendarViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), profileStore = get()) }
+    viewModel { CalendarViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), profileStore = get()) }
 
-    factory { SaveDiaryEntryUseCase(get(), get(), get()) }
+    factory { SaveDiaryEntryUseCase(get(), get(), get(), get(), get()) }
 
-    factory { ToggleDayMarkUseCase(get(), get()) }
+    factory { ToggleDayMarkUseCase(get(), get(), get()) }
 
-    factory { SaveMedicationCourseUseCase(get(), get()) }
+    factory { SaveMedicationCourseUseCase(get(), get(), get()) }
 
-    factory { MarkMedicationTakenUseCase(get()) }
+    factory { MarkMedicationTakenUseCase(get(), get()) }
 
-    viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { UpdateMeasuredDateUseCase(get()) }
+
+    viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 
     factory { BuildPersonExportBlockUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 
@@ -46,7 +49,7 @@ val viewModelModule = module {
 
     factory { ExportCsvUseCase() }
 
-    viewModel { SyncViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { SyncViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 
     factory { LoadForecastMarkOverlaysUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
 

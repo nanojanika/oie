@@ -32,6 +32,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import ee.nano.testsupport.oieForecastViewModel
+import ee.nano.data.repository.SelectedContextRepositoryImpl
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OieForecastViewModelTest {
@@ -298,6 +299,33 @@ class OieForecastViewModelTest {
         assertEquals(firstForecastDate, state.selectedDay.date)
         assertFalse(state.selectableDays.map { it.date }.contains(measuredDate))
     }
+
+    @Test
+    fun `the last measured date is followed from the shared context, nulls included`() = runBlocking {
+        val profile = FakeUserProfileRepository(OieStation.TALLINN)
+        val context = SelectedContextRepositoryImpl(profile)
+        val snapshot = forecastSnapshot(days = listOf(forecastDay("2026-07-09"), forecastDay("2026-07-10"), forecastDay("2026-07-11")))
+        val viewModel = oieForecastViewModel(
+            repository = FakeForecastRepository(snapshot = snapshot), profileRepository = profile, contextRepo = context,
+        )
+        viewModel.onScreenShown()
+        val withoutDate = oieForecastViewModel(
+            repository = FakeForecastRepository(snapshot = snapshot), profileRepository = FakeUserProfileRepository(OieStation.TALLINN),
+        ).apply { onScreenShown() }
+
+        context.updateContext(context.selectedContext.value.copy(lastMeasuredDate = "2026-07-09"))
+        assertEquals("2026-07-10", firstDay(viewModel))
+
+        context.updateContext(context.selectedContext.value.copy(station = OieStation.TARTU, lastMeasuredDate = null))
+        context.updateContext(context.selectedContext.value.copy(station = OieStation.TALLINN, lastMeasuredDate = null))
+        assertEquals(firstDay(withoutDate), firstDay(viewModel))
+
+        context.updateContext(context.selectedContext.value.copy(lastMeasuredDate = "2026-07-10"))
+        assertEquals("2026-07-11", firstDay(viewModel))
+    }
+
+    private fun firstDay(viewModel: OieForecastViewModel): String? =
+        (viewModel.uiState.value as? OieForecastUiState.Content)?.selectableDays?.firstOrNull()?.date
 
     @Test
     fun `kuressaare forecast starts on day after later measured data`() = runBlocking {

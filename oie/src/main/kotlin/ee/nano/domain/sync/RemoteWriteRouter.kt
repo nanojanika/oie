@@ -1,4 +1,4 @@
-package ee.nano.sync
+package ee.nano.domain.sync
 
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
@@ -11,15 +11,12 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
+import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
-import ee.nano.domain.sync.DependentsData
-import ee.nano.domain.sync.DiaryRemoteWrites
-import ee.nano.domain.sync.LinkedChildrenData
-import ee.nano.domain.sync.MedicationRemoteWrites
-import ee.nano.domain.sync.OwnRemoteData
-import ee.nano.domain.sync.SyncAuthState
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
-internal class RemoteWriteRouter(
+class RemoteWriteRouter(
     private val syncAuth: SyncAuthState,
     private val diaryWrites: DiaryRemoteWrites,
     private val medicationWrites: MedicationRemoteWrites,
@@ -28,6 +25,7 @@ internal class RemoteWriteRouter(
     private val ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
+    private val symptomCatalog: ISymptomCatalogRepository,
     private val currentStationId: () -> Int
 ) {
 
@@ -99,6 +97,19 @@ internal class RemoteWriteRouter(
         diaryWrites.uploadDiaryEntryFull(uid, entry, symptoms, allergens, symptomRecords)
     }
 
+    suspend fun uploadSavedDiaryEntry(
+        entry: DiaryEntry,
+        symptoms: List<DiarySymptom>,
+        allergens: List<AllergenEntry>,
+        targetUid: String?
+    ) {
+        val symptomIds = symptoms.map { it.symptomId }.toSet()
+        val symptomRecords = if (symptomIds.isEmpty()) emptyList() else {
+            withContext(NonCancellable) { symptomCatalog.getAllSymptomsOnce() }.filter { it.id in symptomIds }
+        }
+        uploadDiaryEntryFull(entry, symptoms, allergens, symptomRecords, targetUid)
+    }
+
     fun deleteDiaryEntryRemote(entryId: Long, targetUid: String?) {
         if (!canWriteFor(targetUid)) return
         val uid = targetUid ?: syncAuth.currentUid.value ?: return
@@ -134,6 +145,9 @@ internal class RemoteWriteRouter(
         val uid = targetUid ?: syncAuth.currentUid.value ?: return
         medicationWrites.uploadMedicationTakenLog(uid, log)
     }
+
+    fun uploadOwnTakenFact(log: MedicationTakenLog, targetUid: String?): Unit =
+        uploadMedicationTakenLog(log.copy(takenByUid = syncAuth.currentUid.value), targetUid)
 
     fun deleteMedicationTakenLogRemote(logId: Long, targetUid: String?) {
         if (!canWriteFor(targetUid)) return

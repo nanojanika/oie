@@ -9,10 +9,12 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.newRecordId
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
+import ee.nano.domain.sync.RemoteWriteRouter
 
 class ToggleDayMarkUseCase(
     private val diaryEntries: IDiaryEntryRepository,
     private val dayMarks: IDayMarkRepository,
+    private val remoteWrites: RemoteWriteRouter,
 ) {
 
     sealed interface Change {
@@ -25,12 +27,16 @@ class ToggleDayMarkUseCase(
 
     enum class Stored { DIARY_ENTRY, SYMPTOM_MARK }
 
-    class Writes(
-        val currentStationId: () -> Int,
-        val onDiaryEntrySaved: (DiaryEntry, List<DiarySymptom>, List<AllergenEntry>) -> Unit,
-        val onDiaryEntryDeleted: (Long) -> Unit,
-        val onSymptomMarkToggled: (SymptomMark?, Long?) -> Unit
-    )
+    private inner class Writes(private val targetUid: String?, val currentStationId: () -> Int) {
+        suspend fun onDiaryEntrySaved(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>) =
+            remoteWrites.uploadSavedDiaryEntry(entry, symptoms, allergens, targetUid)
+
+        fun onDiaryEntryDeleted(entryId: Long) = remoteWrites.deleteDiaryEntryRemote(entryId, targetUid)
+
+        fun onSymptomMarkToggled(mark: SymptomMark?, deletedMarkId: Long?) {
+            remoteWrites.onSymptomMarkToggled(targetUid.orEmpty(), mark, deletedMarkId)
+        }
+    }
 
     suspend operator fun invoke(
         change: Change,
@@ -38,31 +44,34 @@ class ToggleDayMarkUseCase(
         note: String,
         targetUid: String?,
         monitoredSymptomIds: () -> Set<Long>,
-        writes: Writes
-    ): Stored = when (change) {
-        Change.Toggle -> {
-            val primarySymptomId = primaryMonitoredSymptomId(monitoredSymptomIds())
-            if (primarySymptomId == null) {
-                toggleLocalSymptomMark(dateStr, note, targetUid, writes)
-                Stored.SYMPTOM_MARK
-            } else {
-                toggleDiarySymptom(dateStr, note, targetUid, primarySymptomId, writes)
+        currentStationId: () -> Int
+    ): Stored {
+        val writes = Writes(targetUid, currentStationId)
+        return when (change) {
+            Change.Toggle -> {
+                val primarySymptomId = primaryMonitoredSymptomId(monitoredSymptomIds())
+                if (primarySymptomId == null) {
+                    toggleLocalSymptomMark(dateStr, note, targetUid, writes)
+                    Stored.SYMPTOM_MARK
+                } else {
+                    toggleDiarySymptom(dateStr, note, targetUid, primarySymptomId, writes)
+                    Stored.DIARY_ENTRY
+                }
+            }
+            Change.Mark -> {
+                val primarySymptomId = primaryMonitoredSymptomId(monitoredSymptomIds())
+                if (primarySymptomId == null) {
+                    markWithLocalSymptomMark(dateStr, note, targetUid, writes)
+                    Stored.SYMPTOM_MARK
+                } else {
+                    markWithDiarySymptom(dateStr, note, targetUid, primarySymptomId, writes)
+                    Stored.DIARY_ENTRY
+                }
+            }
+            is Change.RemoveFromEntry -> {
+                removeMonitoredSymptoms(dateStr, targetUid, change.entryId, monitoredSymptomIds, writes)
                 Stored.DIARY_ENTRY
             }
-        }
-        Change.Mark -> {
-            val primarySymptomId = primaryMonitoredSymptomId(monitoredSymptomIds())
-            if (primarySymptomId == null) {
-                markWithLocalSymptomMark(dateStr, note, targetUid, writes)
-                Stored.SYMPTOM_MARK
-            } else {
-                markWithDiarySymptom(dateStr, note, targetUid, primarySymptomId, writes)
-                Stored.DIARY_ENTRY
-            }
-        }
-        is Change.RemoveFromEntry -> {
-            removeMonitoredSymptoms(dateStr, targetUid, change.entryId, monitoredSymptomIds, writes)
-            Stored.DIARY_ENTRY
         }
     }
 

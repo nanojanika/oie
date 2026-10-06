@@ -155,11 +155,6 @@ fun CorrelationSectionContent(
         dataViewModel?.setShowOwnData(showOwnData)
         correlationViewModel?.setShowOwnData(showOwnData)
 
-        val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsStateWithLifecycle()
-        LaunchedEffect(monitoredSymptomIds) {
-            dataViewModel?.updateMonitoredSymptomIds(monitoredSymptomIds)
-        }
-
         val selectedContext by syncViewModel.selectedContext.collectAsStateWithLifecycle()
         LaunchedEffect(selectedContext.activePerson) {
             val uid = selectedContext.activePerson.targetUid()

@@ -5,9 +5,11 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.domain.sync.RemoteWriteRouter
 
 class MarkMedicationTakenUseCase(
     private val medications: IMedicationRepository,
+    private val remoteWrites: RemoteWriteRouter,
 ) {
 
     suspend operator fun invoke(
@@ -15,7 +17,6 @@ class MarkMedicationTakenUseCase(
         date: String,
         targetUid: String?,
         takenByUid: () -> String?,
-        onTaken: (MedicationTakenLog) -> Unit,
         onCourseCompleted: (MedicationEntry) -> Unit
     ) {
         if (medications.getMedicationTakenLogForDate(entryId, date, targetUid) != null) return
@@ -24,7 +25,7 @@ class MarkMedicationTakenUseCase(
 
         medications.insertMedicationTakenLog(fact.copy(id = 0, medicationEntryId = entryId))
 
-        onTaken(fact)
+        remoteWrites.uploadOwnTakenFact(fact, targetUid)
 
         if (entry != null && entry.startDate == entry.endDate) {
             medications.updateMedicationStatus(entryId, MedicationStatus.COMPLETED)

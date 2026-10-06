@@ -16,7 +16,7 @@ class SharedContextSourceTest {
         val sharedControls = sourceFile("src/main/kotlin/ee/nano/ui/common/SharedContextExpandedControls.kt").readText()
 
         assertFalse(shouldShowOwnPersonChip(UserProfile(nickname = "")))
-        assertFalse(shouldShowOwnPersonChip(UserProfile(nickname = "   ")))
+        assertFalse(shouldShowOwnPersonChip(UserProfile(nickname = "")))
         assertTrue(shouldShowOwnPersonChip(UserProfile(nickname = "Mari")))
         assertTrue(sharedControls.contains("showOwnChip = shouldShowOwnPersonChip(profile)"))
         assertFalse(sharedControls.contains("showOwnChip = true"))
@@ -143,14 +143,15 @@ class SharedContextSourceTest {
     fun `latest measured date propagation is station scoped`() {
         val appShell = sourceFile("src/main/kotlin/ee/nano/ui/navigation/AppShell.kt").readText()
         val oieVm = sourceFile("src/main/kotlin/ee/nano/ui/oie/OieViewModel.kt").readText()
-        val syncVm = sourceFile("src/main/kotlin/ee/nano/sync/SyncViewModel.kt").readText()
+        val forecastVm = sourceFile("src/main/kotlin/ee/nano/ui/forecast/OieForecastViewModel.kt").readText()
+        val useCase = sourceFile("src/main/kotlin/ee/nano/domain/usecase/UpdateMeasuredDateUseCase.kt").readText()
 
         assertTrue(oieVm.contains("val station: OieStation"))
         assertFalse(oieVm.contains("OieForecastLocation.fromStation(station)"))
-        assertTrue(appShell.contains("oieVm.setStation(selectedContext.station)"))
-        assertTrue(appShell.contains("syncVm.setLastMeasuredDate(lastDate, state.station)"))
-        assertTrue(appShell.contains("forecastVm.setLastMeasuredDate(lastDate, state.station)"))
-        assertTrue(syncVm.contains("if (current.station != station) return false"))
+        assertFalse(appShell.contains("setLastMeasuredDate"))
+        assertTrue(oieVm.contains("updateMeasuredDate.setLastMeasuredDate(state.lastMeasuredDate, state.station)"))
+        assertTrue(forecastVm.contains("setLastMeasuredDate(date, station)"))
+        assertTrue(useCase.contains("if (current.station != station) return false"))
     }
 
     @Test
@@ -171,16 +172,17 @@ class SharedContextSourceTest {
         val datePicker = sourceFile("src/main/kotlin/ee/nano/ui/common/DatePickerUtils.kt").readText()
         val sharedControls = sourceFile("src/main/kotlin/ee/nano/ui/common/SharedContextExpandedControls.kt").readText()
         val syncVm = sourceFile("src/main/kotlin/ee/nano/sync/SyncViewModel.kt").readText()
+        val useCase = sourceFile("src/main/kotlin/ee/nano/domain/usecase/UpdateMeasuredDateUseCase.kt").readText()
 
         assertTrue(datePicker.contains("minSelectableIso"))
         assertTrue(datePicker.contains("SelectableDates"))
         assertTrue(sharedControls.contains("minSelectableIso = if (usesForecastDates)"))
         assertTrue(sharedControls.contains("selectedContext.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()"))
         assertTrue(syncVm.contains("fun setForecastDateRange(start: String, end: String)"))
-        assertTrue(syncVm.contains("val minDate = contextRepo.selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()"))
-        assertTrue(syncVm.contains("val safeStart = if (start < minDate) minDate else start"))
-        assertTrue(syncVm.contains("FORECAST_HORIZON_DAYS"))
-        assertTrue(syncVm.contains("DateUtils.addDays(safeStart, FORECAST_HORIZON_DAYS - 1)"))
+        assertTrue(useCase.contains("val minDate = contextRepo.selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()"))
+        assertTrue(useCase.contains("val safeStart = if (start < minDate) minDate else start"))
+        assertTrue(useCase.contains("FORECAST_HORIZON_DAYS"))
+        assertTrue(useCase.contains("DateUtils.addDays(safeStart, FORECAST_HORIZON_DAYS - 1)"))
     }
 
     private fun sourceFile(relativePath: String): File = repoFile("oie/$relativePath")

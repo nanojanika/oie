@@ -1,13 +1,11 @@
 package ee.nano.ui.diary
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -740,106 +738,5 @@ fun CalendarSyncOrchestration(
 
     LaunchedEffect(state.selectedContext.station) {
         viewModel.setSelectedStation(state.selectedContext.station)
-    }
-
-    val currentTargetUid by rememberUpdatedState(state.activeTargetUid)
-    val selectedChildUid by rememberUpdatedState(state.selectedChildUid)
-    val selectedDependentId by rememberUpdatedState(state.selectedDependentId)
-    val mergedEntries by rememberUpdatedState(state.mergedEntries)
-
-    DisposableEffect(viewModel, syncViewModel) {
-        viewModel.onSymptomMarkToggled = { insertedMark, deletedMarkId ->
-            syncViewModel.onSymptomMarkToggled(currentTargetUid ?: "", insertedMark, deletedMarkId)
-        }
-        onDispose { viewModel.onSymptomMarkToggled = null }
-    }
-
-    DisposableEffect(viewModel, syncViewModel) {
-        viewModel.onMedicationEntryInserted = { entry ->
-            val record = viewModel.allMedications.value.find { it.id == entry.medicationId }
-            syncViewModel.uploadMedicationEntry(entry, currentTargetUid, record)
-        }
-        viewModel.onMedicationEntryUpdated = { entry ->
-            val record = viewModel.allMedications.value.find { it.id == entry.medicationId }
-            syncViewModel.uploadMedicationEntry(entry, currentTargetUid, record)
-        }
-        viewModel.onMedicationEntryDeleted = { id, targetUid ->
-            syncViewModel.deleteMedicationEntryRemote(id, targetUid ?: currentTargetUid)
-        }
-        viewModel.onMedicationRecordInserted = { record ->
-            syncViewModel.uploadMedicationRecord(record, currentTargetUid)
-        }
-        viewModel.onMedicationRecordUpdated = { record ->
-            syncViewModel.uploadMedicationRecord(record, currentTargetUid)
-        }
-        viewModel.onMedicationRecordDeleted = { id ->
-            syncViewModel.deleteMedicationRecordRemote(id, currentTargetUid)
-        }
-        onDispose {
-            viewModel.onMedicationEntryInserted = null
-            viewModel.onMedicationEntryUpdated = null
-            viewModel.onMedicationEntryDeleted = null
-            viewModel.onMedicationRecordInserted = null
-            viewModel.onMedicationRecordUpdated = null
-            viewModel.onMedicationRecordDeleted = null
-        }
-    }
-
-    DisposableEffect(viewModel, syncViewModel) {
-        viewModel.onDiaryEntrySaved = { entry, symptoms, allergens ->
-            val target = if (selectedDependentId == null) selectedChildUid else selectedDependentId
-            val symptomIds = symptoms.map { it.symptomId }.toSet()
-            val symptomRecords = viewModel.symptomRecordsFor(symptomIds)
-            syncViewModel.uploadDiaryEntryFull(entry, symptoms, allergens, symptomRecords, target)
-        }
-        viewModel.onDiaryEntryDeleted = { entryId ->
-            val target = if (selectedDependentId == null) selectedChildUid else selectedDependentId
-            syncViewModel.deleteDiaryEntryRemote(entryId, target)
-        }
-        viewModel.onQuickMarkInserted = { mark ->
-            val target = if (selectedDependentId == null) selectedChildUid else selectedDependentId
-            syncViewModel.uploadQuickMark(mark, target)
-        }
-        viewModel.onQuickMarkCorrected = { mark ->
-            val target = if (selectedDependentId == null) selectedChildUid else selectedDependentId
-            syncViewModel.uploadQuickMarkCorrection(mark, target)
-        }
-        viewModel.onQuickMarkDeleted = { markId ->
-            val target = if (selectedDependentId == null) selectedChildUid else selectedDependentId
-            syncViewModel.deleteQuickMarkRemote(markId, target)
-        }
-        onDispose {
-            viewModel.onDiaryEntrySaved = null
-            viewModel.onDiaryEntryDeleted = null
-            viewModel.onQuickMarkInserted = null
-            viewModel.onQuickMarkCorrected = null
-            viewModel.onQuickMarkDeleted = null
-        }
-    }
-
-    DisposableEffect(viewModel, syncViewModel) {
-        viewModel.onMedicationTakenToggled = { insertedLog, deletedLogId ->
-            if (insertedLog != null) {
-                val canonicalEntryId = canonicalMedicationEntryId(
-                    insertedLog.medicationEntryId,
-                    mergedEntries
-                )
-                syncViewModel.uploadMedicationTakenLog(
-                    insertedLog.copy(
-                        medicationEntryId = canonicalEntryId,
-                        takenByUid = syncViewModel.currentUid.value
-                    ),
-                    currentTargetUid
-                )
-            } else if (deletedLogId != null) {
-                syncViewModel.deleteMedicationTakenLogRemote(deletedLogId, currentTargetUid)
-            }
-        }
-        onDispose { viewModel.onMedicationTakenToggled = null }
-    }
-
-    DisposableEffect(viewModel, syncViewModel) {
-        viewModel.onPendingRemoteCleanup = { syncViewModel.flushPendingRemoteCleanups() }
-        onDispose { viewModel.onPendingRemoteCleanup = null }
     }
 }

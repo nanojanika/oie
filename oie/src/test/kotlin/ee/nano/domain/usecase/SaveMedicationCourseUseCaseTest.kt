@@ -7,6 +7,9 @@ import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.testsupport.FakeMedicationReminderScheduler
 import ee.nano.testsupport.FakeMedicationReminderScheduler.Call
 import ee.nano.testsupport.FakeMedicationRepository
+import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.remoteWriteRouter
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -21,23 +24,38 @@ class SaveMedicationCourseUseCaseTest {
     private val events = mutableListOf<String>()
     private var personNameReads = 0
 
+    private val sync = FakeSyncRoles().apply { currentUid.value = "me" }
+    private val router = remoteWriteRouter(sync, FakeUserProfileRepository())
+    private var uploadsSeen = 0
+
+    private fun noteUploads() {
+        sync.calls.drop(uploadsSeen).forEach { call ->
+            val entry = call.args[1] as MedicationEntry
+            events += "uploaded ${entry.id} to ${call.args[0]}"
+        }
+        uploadsSeen = sync.calls.size
+    }
+
     private fun recording(medications: FakeMedicationRepository) = object : IMedicationRepository by medications {
         override suspend fun updateMedicationEntry(entry: MedicationEntry) {
+            noteUploads()
             events += "update ${entry.id}"
             medications.updateMedicationEntry(entry)
         }
 
         override suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry =
-            medications.insertMedicationEntryWithFreshId(entry).also { events += "insert ${it.id}" }
+            medications.insertMedicationEntryWithFreshId(entry).also { noteUploads(); events += "insert ${it.id}" }
     }
 
     private val recordingReminders = object : IMedicationReminderScheduler by reminders {
         override fun scheduleReminder(entry: MedicationEntry, medicationName: String, personName: String?, isCustom: Boolean) {
+            noteUploads()
             events += "schedule ${entry.id}"
             reminders.scheduleReminder(entry, medicationName, personName, isCustom)
         }
 
         override fun cancelReminder(entry: MedicationEntry) {
+            noteUploads()
             events += "cancel ${entry.id}"
             reminders.cancelReminder(entry)
         }
@@ -49,25 +67,24 @@ class SaveMedicationCourseUseCaseTest {
         record: MedicationRecord? = null,
         targetUid: () -> String? = { null },
     ) = runBlocking {
-        SaveMedicationCourseUseCase(recording(medications), recordingReminders)(
+        SaveMedicationCourseUseCase(recording(medications), recordingReminders, router)(
             requested,
             record,
             targetUid,
             personName = { personNameReads++; "Mari" },
-            onUpdated = { events += "updated ${it.id}" },
-            onInserted = { events += "inserted ${it.id}" },
         )
+        noteUploads()
     }
 
     @Test
-    fun `a new course gets a minted id, is reported as inserted and plans no reminder when reminders are off`() {
+    fun `a new course gets a minted id, is uploaded and plans no reminder when reminders are off`() {
         val medications = FakeMedicationRepository(records = listOf(cetirizine))
 
         save(medications, MedicationEntry(medicationId = 3L, startDate = DAY))
 
         val stored = medications.entries.single()
         assertNotEquals(0L, stored.id)
-        assertEquals(listOf("insert ${stored.id}", "inserted ${stored.id}"), events)
+        assertEquals(listOf("insert ${stored.id}", "uploaded ${stored.id} to me"), events)
         assertTrue(reminders.calls.isEmpty())
         assertEquals(0, personNameReads)
     }
@@ -89,7 +106,7 @@ class SaveMedicationCourseUseCaseTest {
         save(medications, MedicationEntry(medicationId = 4L, startDate = DAY, reminderEnabled = true))
 
         val stored = medications.entries.single()
-        assertEquals(listOf("insert ${stored.id}", "inserted ${stored.id}", "schedule ${stored.id}"), events)
+        assertEquals(listOf("insert ${stored.id}", "uploaded ${stored.id} to me", "schedule ${stored.id}"), events)
         assertEquals(listOf(Call.Schedule(stored, "Oma tilgad", "Mari", isCustom = true)), reminders.calls)
         assertEquals(1, personNameReads)
     }
@@ -104,7 +121,7 @@ class SaveMedicationCourseUseCaseTest {
         val updated = medications.entries.single()
         assertEquals(9L to 900L, updated.id to updated.remoteId)
         assertEquals("new", updated.notes)
-        assertEquals("the old alarm is dropped after the update and none is planned", listOf("update 9", "cancel 9", "updated 9"), events)
+        assertEquals("the old alarm is dropped after the update and none is planned", listOf("update 9", "cancel 9", "uploaded 9 to me"), events)
         assertEquals(listOf<Call>(Call.CancelEntry(stored)), reminders.calls)
     }
 
@@ -115,7 +132,7 @@ class SaveMedicationCourseUseCaseTest {
 
         save(medications, MedicationEntry(medicationId = 3L, startDate = DAY, reminderEnabled = true, reminderTime = "20:00"))
 
-        assertEquals(listOf("update 9", "cancel 9", "updated 9", "schedule 9"), events)
+        assertEquals(listOf("update 9", "cancel 9", "uploaded 9 to me", "schedule 9"), events)
         assertEquals("20:00", (reminders.calls.last() as Call.Schedule).entry.reminderTime)
     }
 
@@ -142,6 +159,7 @@ class SaveMedicationCourseUseCaseTest {
         assertEquals(adopted.id, course.medicationId)
         assertEquals("child", course.targetUid)
         assertEquals(listOf(Call.Schedule(course, "Lapse siirup", "Mari", isCustom = true)), reminders.calls)
+        assertEquals("the course goes to its person with the adopted record", FakeSyncRoles.Call("uploadMedicationEntry", listOf("child", course, adopted)), sync.calls.single())
     }
 
     @Test
