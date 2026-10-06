@@ -1,5 +1,7 @@
 package ee.nano.ui.navigation
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -13,19 +15,25 @@ import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.Text
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,13 +52,14 @@ internal fun AppBottomBar(
     val insets = NavigationBarDefaults.windowInsets.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
     var consumed by remember { mutableStateOf(WindowInsets(0)) }
     val bottomInset = insets.exclude(consumed).asPaddingValues().calculateBottomPadding()
+    val barColors = NavigationBarItemDefaults.colors()
     NavigationBar(
         modifier = Modifier
             .onConsumedWindowInsetsChanged { consumed = it }
             .then(if (isLandscape) Modifier.height(40.dp + bottomInset) else Modifier),
         windowInsets = insets
     ) {
-        NavSection.values().forEach { section ->
+        NavSection.entries.forEach { section ->
             val selected = section == activeSection
             NavigationBarItem(
                 selected = selected,
@@ -58,22 +67,11 @@ internal fun AppBottomBar(
                 icon     = {
                     Icon(
                         imageVector        = if (selected) section.filledIcon else section.outlinedIcon,
-                        contentDescription = section.label(lang)
+                        contentDescription = if (isLandscape) section.label(lang) else null
                     )
                 },
                 label = if (!isLandscape) {
-                    {
-                        Text(
-                            text = section.label(lang),
-                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                lineHeight = 13.sp
-                            ),
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Clip
-                        )
-                    }
+                    { NavLabel(section.label(lang), if (selected) barColors.selectedTextColor else barColors.unselectedTextColor) }
                 } else null
             )
         }
@@ -86,9 +84,10 @@ internal fun AppNavigationRail(
     onSelect: (NavSection) -> Unit
 ) {
     val lang = LocalAppLanguage.current
+    val railColors = NavigationRailItemDefaults.colors()
     NavigationRail(modifier = Modifier.width(104.dp)) {
         Spacer(Modifier.weight(1f))
-        NavSection.values().forEach { section ->
+        NavSection.entries.forEach { section ->
             val selected = section == activeSection
             NavigationRailItem(
                 modifier = Modifier.heightIn(min = 64.dp),
@@ -97,23 +96,39 @@ internal fun AppNavigationRail(
                 icon     = {
                     Icon(
                         imageVector        = if (selected) section.filledIcon else section.outlinedIcon,
-                        contentDescription = section.label(lang)
+                        contentDescription = null
                     )
                 },
-                label = {
-                    Text(
-                        text = section.label(lang),
-                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.sp,
-                            lineHeight = 13.sp
-                        ),
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Clip
-                    )
-                }
+                label = { NavLabel(section.label(lang), if (selected) railColors.selectedTextColor else railColors.unselectedTextColor) }
             )
         }
         Spacer(Modifier.weight(1f))
     }
 }
+
+@Composable
+private fun NavLabel(text: String, targetColor: Color) {
+    val color by animateColorAsState(targetColor, tween(NAV_LABEL_COLOR_MILLIS), label = "navLabelColor")
+    val base = MaterialTheme.typography.labelSmall
+    BasicText(
+        text = text,
+        style = base.copy(
+            fontSize = NAV_LABEL_MAX_SIZE,
+            lineHeight = 13.sp,
+            letterSpacing = if (LocalDensity.current.fontScale > 1f) 0.sp else base.letterSpacing,
+            textAlign = TextAlign.Center
+        ),
+        color = { color },
+        overflow = TextOverflow.Ellipsis,
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(
+            minFontSize = NAV_LABEL_MIN_SIZE,
+            maxFontSize = NAV_LABEL_MAX_SIZE,
+            stepSize = 0.5.sp
+        )
+    )
+}
+
+private val NAV_LABEL_MAX_SIZE = 10.sp
+private val NAV_LABEL_MIN_SIZE = 8.sp
+private const val NAV_LABEL_COLOR_MILLIS = 100
