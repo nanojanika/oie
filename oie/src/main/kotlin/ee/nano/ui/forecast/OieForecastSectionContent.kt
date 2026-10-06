@@ -49,7 +49,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.enum.OieIndicator
@@ -108,24 +108,24 @@ fun OieForecastSectionContent(
     onLanguageChanged: (AppLanguage) -> Unit,
 ) {
     val lang = LocalAppLanguage.current
-    val state by viewModel.uiState.collectAsState()
-    val activeTab by viewModel.activeTab.collectAsState()
-    val selectedContext by syncViewModel.selectedContext.collectAsState()
-    val allSymptoms by syncViewModel.allSymptoms.collectAsState()
-    val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsState()
-    val forecastTrendMarkedDates by syncViewModel.forecastTrendMarkedDates.collectAsState()
-    val forecastMarkIconsByDate by syncViewModel.forecastMarkIconsByDate.collectAsState()
-    val forecastSymptomsByDate by syncViewModel.forecastSymptomsByDate.collectAsState()
-    val forecastMedicationPeriods by syncViewModel.forecastMedicationPeriods.collectAsState()
-    val ownProfile by syncViewModel.profile.collectAsState()
-    val linkedChildren by syncViewModel.linkedChildren.collectAsState()
-    val dependents by syncViewModel.dependents.collectAsState()
-    val showSymptoms by syncViewModel.showSymptomsFlow.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val activeTab by viewModel.activeTab.collectAsStateWithLifecycle()
+    val selectedContext by syncViewModel.selectedContext.collectAsStateWithLifecycle()
+    val allSymptoms by syncViewModel.allSymptoms.collectAsStateWithLifecycle()
+    val monitoredSymptomIds by syncViewModel.monitoredSymptomIds.collectAsStateWithLifecycle()
+    val forecastTrendMarkedDates by syncViewModel.forecastTrendMarkedDates.collectAsStateWithLifecycle()
+    val forecastMarkIconsByDate by syncViewModel.forecastMarkIconsByDate.collectAsStateWithLifecycle()
+    val forecastSymptomsByDate by syncViewModel.forecastSymptomsByDate.collectAsStateWithLifecycle()
+    val forecastMedicationPeriods by syncViewModel.forecastMedicationPeriods.collectAsStateWithLifecycle()
+    val ownProfile by syncViewModel.profile.collectAsStateWithLifecycle()
+    val linkedChildren by syncViewModel.linkedChildren.collectAsStateWithLifecycle()
+    val dependents by syncViewModel.dependents.collectAsStateWithLifecycle()
+    val showSymptoms by syncViewModel.showSymptomsFlow.collectAsStateWithLifecycle()
     var showMedications by rememberSaveable { mutableStateOf(false) }
 
     val isLandscape = rememberIsLandscape()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val headerExpanded by syncViewModel.forecastHeaderExpanded.collectAsState()
+    val headerExpanded by syncViewModel.forecastHeaderExpanded.collectAsStateWithLifecycle()
 
     LaunchedEffect(viewModel) {
         viewModel.loadLatestForecast()

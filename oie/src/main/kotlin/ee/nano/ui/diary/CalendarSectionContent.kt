@@ -3,7 +3,6 @@ package ee.nano.ui.diary
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -11,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.DateRangePreset
@@ -113,106 +113,106 @@ fun rememberCalendarSectionState(
     selectedDateStr: String?,
     showManageTakenLogs: Boolean
 ): CalendarSectionState {
-    val calendarState by viewModel.calendarState.collectAsState()
-    val selectedDay   by viewModel.selectedDay.collectAsState()
-    val allSymptoms   by viewModel.allSymptoms.collectAsState()
+    val calendarState by viewModel.calendarState.collectAsStateWithLifecycle()
+    val selectedDay   by viewModel.selectedDay.collectAsStateWithLifecycle()
+    val allSymptoms   by viewModel.allSymptoms.collectAsStateWithLifecycle()
 
-    val allMedications          by viewModel.allMedications.collectAsState()
-    val allMedicationEntries    by viewModel.allMedicationEntries.collectAsState()
-    val activeMedicationEntries by viewModel.activeMedicationEntries.collectAsState()
-    val takenEntryIdsToday      by viewModel.takenEntryIdsToday.collectAsState()
-    val currentDay              by viewModel.currentDay.collectAsState()
+    val allMedications          by viewModel.allMedications.collectAsStateWithLifecycle()
+    val allMedicationEntries    by viewModel.allMedicationEntries.collectAsStateWithLifecycle()
+    val activeMedicationEntries by viewModel.activeMedicationEntries.collectAsStateWithLifecycle()
+    val takenEntryIdsToday      by viewModel.takenEntryIdsToday.collectAsStateWithLifecycle()
+    val currentDay              by viewModel.currentDay.collectAsStateWithLifecycle()
 
-    val headerExpanded = syncViewModel?.diaryHeaderExpanded?.collectAsState()?.value ?: localHeaderExpanded
+    val headerExpanded = syncViewModel?.diaryHeaderExpanded?.collectAsStateWithLifecycle()?.value ?: localHeaderExpanded
 
-    val activeProfile by syncViewModel?.profile?.collectAsState() ?: remember { mutableStateOf(UserProfile()) }
+    val activeProfile by syncViewModel?.profile?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(UserProfile()) }
 
     val selectedChildUid = syncViewModel?.let { svm ->
-        val selectedUids by svm.selectedChildUids.collectAsState()
+        val selectedUids by svm.selectedChildUids.collectAsStateWithLifecycle()
         selectedUids.firstOrNull()
     }
 
     val selectedDependentId = syncViewModel?.let { svm ->
-        val selectedIds by svm.selectedDependentIds.collectAsState()
+        val selectedIds by svm.selectedDependentIds.collectAsStateWithLifecycle()
         selectedIds.firstOrNull()
     }
 
     val showOwnData = syncViewModel?.let { svm ->
-        val show by svm.showOwnData.collectAsState()
+        val show by svm.showOwnData.collectAsStateWithLifecycle()
         show
     } ?: true
 
     val activeTargetUid   = selectedChildUid ?: selectedDependentId
 
     val hasLinkedParents: Boolean = syncViewModel?.let { svm ->
-        val v by svm.hasLinkedParents.collectAsState()
+        val v by svm.hasLinkedParents.collectAsStateWithLifecycle()
         v
     } ?: false
 
     val useRemoteOwnData = hasLinkedParents && activeTargetUid == null
 
     val rawRemoteOwnSymptomMarks: List<SymptomMark> = syncViewModel?.let { svm ->
-        val marks by svm.remoteOwnSymptomMarks.collectAsState()
+        val marks by svm.remoteOwnSymptomMarks.collectAsStateWithLifecycle()
         marks
     } ?: emptyList()
     val remoteOwnSymptomDates: Set<String> = if (useRemoteOwnData)
         rawRemoteOwnSymptomMarks.map { it.date }.toSet() else emptySet()
 
-    val rawRemoteOwnDiaryDetails by syncViewModel?.remoteOwnDiaryDetails?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
-    val rawRemoteOwnQuickMarks by syncViewModel?.remoteOwnQuickMarks?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
-    val rawRemoteOwnMedicationEntries by syncViewModel?.remoteOwnMedicationEntries?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
-    val rawRemoteOwnMedicationRecords by syncViewModel?.remoteOwnMedicationRecords?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
-    val rawRemoteOwnMedicationTakenLogs by syncViewModel?.remoteOwnMedicationTakenLogs?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
+    val rawRemoteOwnDiaryDetails by syncViewModel?.remoteOwnDiaryDetails?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyList()) }
+    val rawRemoteOwnQuickMarks by syncViewModel?.remoteOwnQuickMarks?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyList()) }
+    val rawRemoteOwnMedicationEntries by syncViewModel?.remoteOwnMedicationEntries?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyList()) }
+    val rawRemoteOwnMedicationRecords by syncViewModel?.remoteOwnMedicationRecords?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyList()) }
+    val rawRemoteOwnMedicationTakenLogs by syncViewModel?.remoteOwnMedicationTakenLogs?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyList()) }
 
     val childMedicationTakenLogs = syncViewModel?.let { svm ->
         if (selectedChildUid != null) {
-            val logsMap by svm.childrenMedicationTakenLogs.collectAsState()
+            val logsMap by svm.childrenMedicationTakenLogs.collectAsStateWithLifecycle()
             logsMap[selectedChildUid] ?: emptyList()
         } else emptyList()
     } ?: emptyList()
 
     val dependentMedicationTakenLogs = syncViewModel?.let { svm ->
         if (selectedDependentId != null) {
-            val logsMap by svm.dependentMedicationTakenLogs.collectAsState()
+            val logsMap by svm.dependentMedicationTakenLogs.collectAsStateWithLifecycle()
             logsMap[selectedDependentId] ?: emptyList()
         } else emptyList()
     } ?: emptyList()
 
     val childMedicationRecords = syncViewModel?.let { svm ->
         if (selectedChildUid != null) {
-            val recordsMap by svm.childrenMedicationRecords.collectAsState()
+            val recordsMap by svm.childrenMedicationRecords.collectAsStateWithLifecycle()
             recordsMap[selectedChildUid] ?: emptyList()
         } else emptyList()
     } ?: emptyList()
 
     val dependentMedicationRecords = syncViewModel?.let { svm ->
         if (selectedDependentId != null) {
-            val recordsMap by svm.dependentMedicationRecords.collectAsState()
+            val recordsMap by svm.dependentMedicationRecords.collectAsStateWithLifecycle()
             recordsMap[selectedDependentId] ?: emptyList()
         } else emptyList()
     } ?: emptyList()
 
     val childMedicationEntries = syncViewModel?.let { svm ->
         if (selectedChildUid != null) {
-            val entriesMap by svm.childrenMedicationEntries.collectAsState()
+            val entriesMap by svm.childrenMedicationEntries.collectAsStateWithLifecycle()
             entriesMap[selectedChildUid] ?: emptyList()
         } else emptyList()
     } ?: emptyList()
 
     val dependentMedicationEntries = syncViewModel?.let { svm ->
         if (selectedDependentId != null) {
-            val entriesMap by svm.dependentMedicationEntries.collectAsState()
+            val entriesMap by svm.dependentMedicationEntries.collectAsStateWithLifecycle()
             entriesMap[selectedDependentId] ?: emptyList()
         } else emptyList()
     } ?: emptyList()
 
-    val childrenSymptomMarks by syncViewModel?.childrenSymptomMarks?.collectAsState() ?: remember { mutableStateOf(emptyMap()) }
-    val dependentSymptomMarks by syncViewModel?.dependentSymptomMarks?.collectAsState() ?: remember { mutableStateOf(emptyMap()) }
-    val childrenDiaryDetails by syncViewModel?.childrenDiaryDetails?.collectAsState() ?: remember { mutableStateOf(emptyMap()) }
-    val dependentDiaryDetails by syncViewModel?.dependentDiaryDetails?.collectAsState() ?: remember { mutableStateOf(emptyMap()) }
-    val childrenQuickMarks by syncViewModel?.childrenQuickMarks?.collectAsState() ?: remember { mutableStateOf(emptyMap()) }
-    val dependentQuickMarks by syncViewModel?.dependentQuickMarks?.collectAsState() ?: remember { mutableStateOf(emptyMap()) }
-    val localQuickMarkIds by viewModel.localQuickMarkIds.collectAsState()
+    val childrenSymptomMarks by syncViewModel?.childrenSymptomMarks?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyMap()) }
+    val dependentSymptomMarks by syncViewModel?.dependentSymptomMarks?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyMap()) }
+    val childrenDiaryDetails by syncViewModel?.childrenDiaryDetails?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyMap()) }
+    val dependentDiaryDetails by syncViewModel?.dependentDiaryDetails?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyMap()) }
+    val childrenQuickMarks by syncViewModel?.childrenQuickMarks?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyMap()) }
+    val dependentQuickMarks by syncViewModel?.dependentQuickMarks?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyMap()) }
+    val localQuickMarkIds by viewModel.localQuickMarkIds.collectAsStateWithLifecycle()
     val activeRemote = resolveActiveRemoteRecords(
         selectedChildUid = selectedChildUid,
         selectedDependentId = selectedDependentId,
@@ -305,16 +305,16 @@ fun rememberCalendarSectionState(
         }
     }
 
-    val linkedChildren     by syncViewModel?.linkedChildren?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
-    val linkedChildrenLoaded = syncViewModel?.linkedChildrenLoaded?.collectAsState()?.value ?: true
-    val managedDependents  by syncViewModel?.dependents?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
+    val linkedChildren     by syncViewModel?.linkedChildren?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyList()) }
+    val linkedChildrenLoaded = syncViewModel?.linkedChildrenLoaded?.collectAsStateWithLifecycle()?.value ?: true
+    val managedDependents  by syncViewModel?.dependents?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyList()) }
     val activeTargetName = when {
         selectedChildUid    != null -> linkedChildren.find { it.uid == selectedChildUid }?.nickname ?: "..."
         selectedDependentId != null -> managedDependents.find { it.id == selectedDependentId }?.nickname ?: "..."
         else                        -> activeProfile.nickname
     }
 
-    val selectedContext by syncViewModel?.selectedContext?.collectAsState() ?: remember { mutableStateOf(
+    val selectedContext by syncViewModel?.selectedContext?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(
         SelectedAppContext()
     ) }
 
@@ -322,12 +322,12 @@ fun rememberCalendarSectionState(
         activeProfile.isInactive, selectedChildUid, linkedChildren, linkedChildrenLoaded
     )
     val isInactive = readOnlyReason != DiaryReadOnlyReason.None
-    val writeRejected = syncViewModel?.writeRejected?.collectAsState()?.value ?: false
+    val writeRejected = syncViewModel?.writeRejected?.collectAsStateWithLifecycle()?.value ?: false
 
-    val localMarkedDates by viewModel.symptomMarkedDates.collectAsState()
-    val localMarks       by viewModel.localSymptomMarks.collectAsState()
-    val localEntryMarkDates by viewModel.localEntryMarkDates.collectAsState()
-    val customIcons      by viewModel.allCustomIcons.collectAsState()
+    val localMarkedDates by viewModel.symptomMarkedDates.collectAsStateWithLifecycle()
+    val localMarks       by viewModel.localSymptomMarks.collectAsStateWithLifecycle()
+    val localEntryMarkDates by viewModel.localEntryMarkDates.collectAsStateWithLifecycle()
+    val customIcons      by viewModel.allCustomIcons.collectAsStateWithLifecycle()
 
     return CalendarSectionState(
         calendarState = calendarState,

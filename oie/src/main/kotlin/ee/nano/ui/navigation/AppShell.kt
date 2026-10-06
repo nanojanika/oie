@@ -12,7 +12,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import ee.nano.domain.enum.DiarySubTab
@@ -64,7 +64,7 @@ fun AppShell(
     val correlationVm:  CorrelationViewModel    = koinViewModel()
     val syncVm:         SyncViewModel           = koinViewModel()
 
-    val selectedContext by syncVm.selectedContext.collectAsState()
+    val selectedContext by syncVm.selectedContext.collectAsStateWithLifecycle()
 
     LaunchedEffect(selectedContext.station) {
         oieVm.setStation(selectedContext.station)
@@ -89,7 +89,7 @@ fun AppShell(
 
     val context      = LocalContext.current
     val profileStore = koinInject<IUserProfileRepository>()
-    val profile      by syncVm.profile.collectAsState()
+    val profile      by syncVm.profile.collectAsStateWithLifecycle()
 
     var currentLanguage by remember { mutableStateOf(profileStore.getLanguage()) }
 
@@ -132,7 +132,7 @@ fun AppShell(
     ) {
         val lang = LocalAppLanguage.current
 
-        val systemMessages by syncVm.systemMessages.collectAsState()
+        val systemMessages by syncVm.systemMessages.collectAsStateWithLifecycle()
         systemMessages.firstOrNull { it.type in ee.nano.sync.DIALOG_MESSAGE_TYPES }?.let { sysMsg ->
             val (titleKey, bodyKey) = when (sysMsg.type) {
                 "removal" -> "settings.account.parent_removed_title" to "settings.account.parent_removed_body"
@@ -155,11 +155,11 @@ fun AppShell(
             BackHandler { showEditProfile = false }
             val currentProfile = profileStore.get()
             val setupComplete  = currentProfile.nickname.isNotBlank()
-            val roleChangePending by syncVm.roleChangePending.collectAsState()
-            val hasLinkedParents by syncVm.hasLinkedParents.collectAsState()
-            val linkedParentsLoaded by syncVm.linkedParentsLoaded.collectAsState()
-            val hasOwnRemoteData by syncVm.hasOwnRemoteData.collectAsState()
-            val accountDeletionInProgress by syncVm.accountDeletionInProgress.collectAsState()
+            val roleChangePending by syncVm.roleChangePending.collectAsStateWithLifecycle()
+            val hasLinkedParents by syncVm.hasLinkedParents.collectAsStateWithLifecycle()
+            val linkedParentsLoaded by syncVm.linkedParentsLoaded.collectAsStateWithLifecycle()
+            val hasOwnRemoteData by syncVm.hasOwnRemoteData.collectAsStateWithLifecycle()
+            val accountDeletionInProgress by syncVm.accountDeletionInProgress.collectAsStateWithLifecycle()
 
             SetupScreen(
                 existingProfile = if (setupComplete) currentProfile else null,

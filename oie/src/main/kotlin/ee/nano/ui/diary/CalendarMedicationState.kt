@@ -53,7 +53,7 @@ internal class CalendarMedicationState(
     @OptIn(ExperimentalCoroutinesApi::class)
     val allMedications: StateFlow<List<MedicationRecord>> = session.activeTargetUidFlow
         .flatMapLatest { uid -> medications.getAllMedications(uid) }
-        .stateIn(scope, SharingStarted.Lazily, emptyList())
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _activeMedicationEntries = MutableStateFlow<List<MedicationEntry>>(emptyList())
     val activeMedicationEntries: StateFlow<List<MedicationEntry>> = _activeMedicationEntries.asStateFlow()

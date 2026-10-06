@@ -44,7 +44,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +54,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
@@ -87,37 +87,37 @@ fun OieSectionContent(
 
     val lang = LocalAppLanguage.current
 
-    val uiState              by viewModel.uiState.collectAsState()
-    val selectedPreset       by viewModel.selectedPreset.collectAsState()
-    val activeTab            by viewModel.activeTab.collectAsState()
-    val showSymptoms         by viewModel.showSymptoms.collectAsState()
-    val symptomMarkedDates   by viewModel.symptomMarkedDates.collectAsState()
-    val symptomsByDate       by viewModel.symptomsByDate.collectAsState()
-    val showMedications      by viewModel.showMedications.collectAsState()
-    val medicationPeriods    by viewModel.medicationPeriods.collectAsState()
-    val selectedStation      by viewModel.selectedStation.collectAsState()
-    val useCustomRange       by viewModel.useCustomRange.collectAsState()
-    val customStartDate      by viewModel.customStartDate.collectAsState()
-    val customEndDate        by viewModel.customEndDate.collectAsState()
-    val selectedChildUids    by syncViewModel.selectedChildUids.collectAsState()
-    val childrenSymptomMarks by syncViewModel.childrenSymptomMarks.collectAsState()
-    val linkedChildren       by syncViewModel.linkedChildren.collectAsState()
-    val dependents           by syncViewModel.dependents.collectAsState()
-    val selectedDependentIds by syncViewModel.selectedDependentIds.collectAsState()
-    val dependentSymptomMarks by syncViewModel.dependentSymptomMarks.collectAsState()
-    val dependentMedEntries  by syncViewModel.dependentMedicationEntries.collectAsState()
-    val dependentMedRecords  by syncViewModel.dependentMedicationRecords.collectAsState()
-    val showOwnData          by syncViewModel.showOwnData.collectAsState()
-    val hasLinkedParents     by syncViewModel.hasLinkedParents.collectAsState()
-    val remoteOwnSymptomMarks by syncViewModel.remoteOwnSymptomMarks.collectAsState()
-    val remoteOwnMedEntries  by syncViewModel.remoteOwnMedicationEntries.collectAsState()
-    val remoteOwnMedRecords  by syncViewModel.remoteOwnMedicationRecords.collectAsState()
-    val childrenMedEntries   by syncViewModel.childrenMedicationEntries.collectAsState()
-    val childrenMedRecords   by syncViewModel.childrenMedicationRecords.collectAsState()
-    val ownProfile           by syncViewModel.profile.collectAsState()
-    val selectedContext      by syncViewModel.selectedContext.collectAsState()
-    val allSymptoms          by syncViewModel.allSymptoms.collectAsState()
-    val monitoredSymptomIds  by syncViewModel.monitoredSymptomIds.collectAsState()
+    val uiState              by viewModel.uiState.collectAsStateWithLifecycle()
+    val selectedPreset       by viewModel.selectedPreset.collectAsStateWithLifecycle()
+    val activeTab            by viewModel.activeTab.collectAsStateWithLifecycle()
+    val showSymptoms         by viewModel.showSymptoms.collectAsStateWithLifecycle()
+    val symptomMarkedDates   by viewModel.symptomMarkedDates.collectAsStateWithLifecycle()
+    val symptomsByDate       by viewModel.symptomsByDate.collectAsStateWithLifecycle()
+    val showMedications      by viewModel.showMedications.collectAsStateWithLifecycle()
+    val medicationPeriods    by viewModel.medicationPeriods.collectAsStateWithLifecycle()
+    val selectedStation      by viewModel.selectedStation.collectAsStateWithLifecycle()
+    val useCustomRange       by viewModel.useCustomRange.collectAsStateWithLifecycle()
+    val customStartDate      by viewModel.customStartDate.collectAsStateWithLifecycle()
+    val customEndDate        by viewModel.customEndDate.collectAsStateWithLifecycle()
+    val selectedChildUids    by syncViewModel.selectedChildUids.collectAsStateWithLifecycle()
+    val childrenSymptomMarks by syncViewModel.childrenSymptomMarks.collectAsStateWithLifecycle()
+    val linkedChildren       by syncViewModel.linkedChildren.collectAsStateWithLifecycle()
+    val dependents           by syncViewModel.dependents.collectAsStateWithLifecycle()
+    val selectedDependentIds by syncViewModel.selectedDependentIds.collectAsStateWithLifecycle()
+    val dependentSymptomMarks by syncViewModel.dependentSymptomMarks.collectAsStateWithLifecycle()
+    val dependentMedEntries  by syncViewModel.dependentMedicationEntries.collectAsStateWithLifecycle()
+    val dependentMedRecords  by syncViewModel.dependentMedicationRecords.collectAsStateWithLifecycle()
+    val showOwnData          by syncViewModel.showOwnData.collectAsStateWithLifecycle()
+    val hasLinkedParents     by syncViewModel.hasLinkedParents.collectAsStateWithLifecycle()
+    val remoteOwnSymptomMarks by syncViewModel.remoteOwnSymptomMarks.collectAsStateWithLifecycle()
+    val remoteOwnMedEntries  by syncViewModel.remoteOwnMedicationEntries.collectAsStateWithLifecycle()
+    val remoteOwnMedRecords  by syncViewModel.remoteOwnMedicationRecords.collectAsStateWithLifecycle()
+    val childrenMedEntries   by syncViewModel.childrenMedicationEntries.collectAsStateWithLifecycle()
+    val childrenMedRecords   by syncViewModel.childrenMedicationRecords.collectAsStateWithLifecycle()
+    val ownProfile           by syncViewModel.profile.collectAsStateWithLifecycle()
+    val selectedContext      by syncViewModel.selectedContext.collectAsStateWithLifecycle()
+    val allSymptoms          by syncViewModel.allSymptoms.collectAsStateWithLifecycle()
+    val monitoredSymptomIds  by syncViewModel.monitoredSymptomIds.collectAsStateWithLifecycle()
 
     val isLandscape      = rememberIsLandscape()
     val selectedChildUid = selectedChildUids.firstOrNull()
@@ -150,7 +150,7 @@ fun OieSectionContent(
         viewModel.setExternalMedicationData(extEntries, extRecords)
     }
 
-    val headerExpanded by syncViewModel.oieHeaderExpanded.collectAsState()
+    val headerExpanded by syncViewModel.oieHeaderExpanded.collectAsStateWithLifecycle()
 
     LaunchedEffect(selectedContext.activePerson) {
         val uid = selectedContext.activePerson.targetUid()

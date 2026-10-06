@@ -49,7 +49,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +63,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,15 +77,15 @@ fun SettingsSectionContent(
     val profileStore   = koinInject<IUserProfileRepository>()
     val lang           = LocalAppLanguage.current
     val uriHandler     = LocalUriHandler.current
-    val profile        by syncViewModel.profile.collectAsState()
-    val isFirebase     by syncViewModel.isFirebaseAvailable.collectAsState()
-    val lastError      by syncViewModel.lastError.collectAsState()
+    val profile        by syncViewModel.profile.collectAsStateWithLifecycle()
+    val isFirebase     by syncViewModel.isFirebaseAvailable.collectAsStateWithLifecycle()
+    val lastError      by syncViewModel.lastError.collectAsStateWithLifecycle()
 
     val isLandscape    = rememberIsLandscape()
     val isActualTablet = rememberIsActualTablet()
 
     var currentDefaultTab by remember { mutableStateOf(profile.resolvedDefaultTab) }
-    val darkTheme by profileStore.darkThemeFlow.collectAsState()
+    val darkTheme by profileStore.darkThemeFlow.collectAsStateWithLifecycle()
 
     val dependentDialogs = rememberDependentDialogState()
     DependentDialogsOf(syncViewModel, dependentDialogs, lang)
@@ -137,8 +137,8 @@ fun SettingsSectionContent(
 
 @Composable
 private fun RelationRequestsOf(syncViewModel: SyncViewModel, lang: AppLanguage) {
-    val roleChangeRequests by syncViewModel.roleChangeRequests.collectAsState()
-    val accountDeletionRequests by syncViewModel.accountDeletionRequests.collectAsState()
+    val roleChangeRequests by syncViewModel.roleChangeRequests.collectAsStateWithLifecycle()
+    val accountDeletionRequests by syncViewModel.accountDeletionRequests.collectAsStateWithLifecycle()
     SettingsRelationRequests(
         roleChangeRequests, accountDeletionRequests, lang,
         onApproveRoleChange = { syncViewModel.approveRoleChange(it) },
@@ -151,10 +151,10 @@ private fun RelationRequestsOf(syncViewModel: SyncViewModel, lang: AppLanguage) 
 @Composable
 private fun PairingSectionOf(syncViewModel: SyncViewModel, profile: UserProfile, isFirebase: Boolean, lastError: String?, lang: AppLanguage) {
     val context        = LocalContext.current
-    val pairingCode    by syncViewModel.pairingCode.collectAsState()
-    val pairingStatus by syncViewModel.pairingStatus.collectAsState()
-    val linkedChildren    by syncViewModel.linkedChildren.collectAsState()
-    val linkedParentsList by syncViewModel.linkedParentsList.collectAsState()
+    val pairingCode    by syncViewModel.pairingCode.collectAsStateWithLifecycle()
+    val pairingStatus by syncViewModel.pairingStatus.collectAsStateWithLifecycle()
+    val linkedChildren    by syncViewModel.linkedChildren.collectAsStateWithLifecycle()
+    val linkedParentsList by syncViewModel.linkedParentsList.collectAsStateWithLifecycle()
     SettingsPairingSection(
         profile, pairingCode, pairingStatus, linkedParentsList, linkedChildren, isFirebase, lastError, lang,
         onGenerateCode = { syncViewModel.generatePairingCode() },
@@ -169,8 +169,8 @@ private fun PairingSectionOf(syncViewModel: SyncViewModel, profile: UserProfile,
 
 @Composable
 private fun DependentDialogsOf(syncViewModel: SyncViewModel, state: DependentDialogState, lang: AppLanguage) {
-    val dependents        by syncViewModel.dependents.collectAsState()
-    val deletingDependentIds by syncViewModel.deletingDependentIds.collectAsState()
+    val dependents        by syncViewModel.dependents.collectAsStateWithLifecycle()
+    val deletingDependentIds by syncViewModel.deletingDependentIds.collectAsStateWithLifecycle()
     SettingsDependentDialogs(
         state, dependents, deletingDependentIds, lang,
         onCreateDependent = { nickname, avatar -> syncViewModel.createDependent(nickname, avatar) },
@@ -181,8 +181,8 @@ private fun DependentDialogsOf(syncViewModel: SyncViewModel, state: DependentDia
 
 @Composable
 private fun DependentsSectionOf(syncViewModel: SyncViewModel, state: DependentDialogState, isFirebase: Boolean, lang: AppLanguage) {
-    val dependents        by syncViewModel.dependents.collectAsState()
-    val deletingDependentIds by syncViewModel.deletingDependentIds.collectAsState()
+    val dependents        by syncViewModel.dependents.collectAsStateWithLifecycle()
+    val deletingDependentIds by syncViewModel.deletingDependentIds.collectAsStateWithLifecycle()
     SettingsDependentsSection(state, dependents, deletingDependentIds, isFirebase, lang)
 }
 

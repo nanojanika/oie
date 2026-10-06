@@ -81,7 +81,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,6 +110,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -120,22 +120,22 @@ fun AnalysisDataContent(
     headerExpanded: Boolean = true,
     forcedViewMode: AnalysisViewMode? = null
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val viewMode = forcedViewMode ?: uiState.viewMode
-    val monitoredSymptomIds by syncViewModel?.monitoredSymptomIds?.collectAsState() ?: remember { mutableStateOf(emptySet()) }
+    val monitoredSymptomIds by syncViewModel?.monitoredSymptomIds?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptySet()) }
     val context = LocalContext.current
     val lang = LocalAppLanguage.current
     val isLandscape = rememberIsLandscape()
     val isTablet = rememberIsActualTablet()
     LaunchedEffect(isTablet) { viewModel.applyStartZoom(isTablet) }
-    val allSymptoms by (syncViewModel?.allSymptoms?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
-    val selectedContext    by syncViewModel?.selectedContext?.collectAsState()
+    val allSymptoms by (syncViewModel?.allSymptoms?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyList()) })
+    val selectedContext    by syncViewModel?.selectedContext?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(null) }
-    val activeProfile      by syncViewModel?.profile?.collectAsState()
+    val activeProfile      by syncViewModel?.profile?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf<UserProfile?>(null) }
-    val linkedChildren     by syncViewModel?.linkedChildren?.collectAsState()
+    val linkedChildren     by syncViewModel?.linkedChildren?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(emptyList<LinkedChild>()) }
-    val dependents         by syncViewModel?.dependents?.collectAsState()
+    val dependents         by syncViewModel?.dependents?.collectAsStateWithLifecycle()
         ?: remember { mutableStateOf(emptyList<DependentPerson>()) }
     val exportPeople = exportPersonOptions(
         activePerson = selectedContext?.activePerson ?: PersonTarget.Self,
@@ -367,12 +367,12 @@ fun AnalysisDataContent(
 @Composable
 private fun rememberExportSyncReadiness(syncViewModel: SyncViewModel?): ExportSyncReadiness {
     if (syncViewModel == null) return ExportSyncReadiness()
-    val uid by syncViewModel.currentUid.collectAsState()
-    val parentsSettled by syncViewModel.linkedParentsSettled.collectAsState()
-    val hasParents by syncViewModel.hasLinkedParents.collectAsState()
-    val childrenLoaded by syncViewModel.linkedChildrenLoaded.collectAsState()
-    val dependentsSettled by syncViewModel.dependentsSettled.collectAsState()
-    val settled by syncViewModel.settledListenerKeys.collectAsState()
+    val uid by syncViewModel.currentUid.collectAsStateWithLifecycle()
+    val parentsSettled by syncViewModel.linkedParentsSettled.collectAsStateWithLifecycle()
+    val hasParents by syncViewModel.hasLinkedParents.collectAsStateWithLifecycle()
+    val childrenLoaded by syncViewModel.linkedChildrenLoaded.collectAsStateWithLifecycle()
+    val dependentsSettled by syncViewModel.dependentsSettled.collectAsStateWithLifecycle()
+    val settled by syncViewModel.settledListenerKeys.collectAsStateWithLifecycle()
     return ExportSyncReadiness(
         signedIn = uid != null,
         linkedParentsSettled = parentsSettled,
