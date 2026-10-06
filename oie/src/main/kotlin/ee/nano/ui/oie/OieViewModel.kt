@@ -20,9 +20,11 @@ import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOieRepository
+import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
+import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.util.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -31,6 +33,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 private const val TAG = "OieViewModel"
 
@@ -59,7 +63,9 @@ class OieViewModel(
     private val symptomCatalog:     ISymptomCatalogRepository,
     private val dayMarks:           IDayMarkRepository,
     private val medications:        IMedicationRepository,
-    private val profileStore:       IUserProfileRepository
+    private val profileStore:       IUserProfileRepository,
+    private val contextRepo:        ISelectedContextRepository,
+    private val updateMeasuredDate: UpdateMeasuredDateUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<OieUiState>(OieUiState.Loading)
@@ -417,4 +423,24 @@ class OieViewModel(
 
     private fun sortIndicators(stats: Map<Int, OieStats>): List<Int> =
         stats.keys.sortedByDescending { stats[it]?.maxValue ?: 0f }
+
+    init {
+        val initialStation = _selectedStation.value
+        viewModelScope.launch {
+            var first = true
+            contextRepo.selectedContext.map { it.station }.distinctUntilChanged().collect { station ->
+                val skip = first && station == initialStation
+                first = false
+                if (!skip) setStation(station)
+            }
+        }
+        viewModelScope.launch {
+            contextRepo.selectedContext.map { it.monitoredSymptomIds }.distinctUntilChanged().collect { setMonitoredSymptomIds(it) }
+        }
+        viewModelScope.launch {
+            _uiState.collect { state ->
+                if (state is OieUiState.Success) updateMeasuredDate.setLastMeasuredDate(state.lastMeasuredDate, state.station)
+            }
+        }
+    }
 }

@@ -12,6 +12,9 @@ import ee.nano.domain.usecase.ToggleDayMarkUseCase.Change
 import ee.nano.domain.usecase.ToggleDayMarkUseCase.Stored
 import ee.nano.testsupport.FakeDayMarkRepository
 import ee.nano.testsupport.FakeDiaryEntryRepository
+import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.remoteWriteRouter
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -25,13 +28,21 @@ class ToggleDayMarkUseCaseTest {
     private val dayMarks = FakeDayMarkRepository()
     private val entries = FakeDiaryEntryRepository(dayMarks = dayMarks)
 
-    private val events = mutableListOf<String>()
-    private val writes = ToggleDayMarkUseCase.Writes(
-        currentStationId = { STATION },
-        onDiaryEntrySaved = { entry, symptoms, allergens -> events += "saved ${entry.id} ${symptoms.map { it.symptomId }} ${allergens.size}" },
-        onDiaryEntryDeleted = { id -> events += "deleted $id" },
-        onSymptomMarkToggled = { mark, deletedId -> events += "mark ${mark?.id} ${deletedId}" },
-    )
+    private val sync = FakeSyncRoles().apply { currentUid.value = "me" }
+    private val router = remoteWriteRouter(sync, FakeUserProfileRepository())
+    private val stationId = { STATION }
+
+    private val events: List<String>
+        get() = sync.calls.map { call ->
+            when (call.name) {
+                "uploadDiaryEntryFull" -> "saved ${(call.args[1] as DiaryEntry).id} ${(call.args[2] as List<*>).map { (it as DiarySymptom).symptomId }} ${(call.args[3] as List<*>).size}"
+                "deleteDiaryEntryRemote" -> "deleted ${call.args[1]}"
+                "uploadSymptomMark" -> "mark ${(call.args[1] as SymptomMark).id} null"
+                "deleteSymptomMarkRemote" -> "mark null ${call.args[1]}"
+                else -> call.name
+            }
+        }
+    private val targets: List<Any?> get() = sync.calls.map { it.args.firstOrNull() }
 
     private fun change(
         change: Change,
@@ -40,7 +51,7 @@ class ToggleDayMarkUseCaseTest {
         targetUid: String? = null,
         diaryEntries: IDiaryEntryRepository = entries,
         marks: IDayMarkRepository = dayMarks,
-    ): Stored = runBlocking { ToggleDayMarkUseCase(diaryEntries, marks)(change, DAY, note, targetUid, { monitored }, writes) }
+    ): Stored = runBlocking { ToggleDayMarkUseCase(diaryEntries, marks, router)(change, DAY, note, targetUid, { monitored }, stationId) }
 
     @Test
     fun `only a specific symptom is a primary monitored symptom, "any mark" is not`() {
@@ -62,6 +73,14 @@ class ToggleDayMarkUseCaseTest {
 
         assertTrue(dayMarks.symptomMarks.isEmpty())
         assertEquals(listOf("mark ${mark.id} null", "mark null ${mark.id}"), events)
+    }
+
+    @Test
+    fun `each write goes to the person the change was made for`() {
+        change(Change.Toggle, setOf(ANY_MARK), targetUid = "child")
+        change(Change.Toggle, setOf(8L), targetUid = "child")
+
+        assertEquals(listOf<Any?>("child", "child"), targets)
     }
 
     @Test
@@ -164,7 +183,7 @@ class ToggleDayMarkUseCaseTest {
         }
 
         val stored = runBlocking {
-            ToggleDayMarkUseCase(lookups, dayMarks)(Change.RemoveFromEntry(5L), DAY, "", null, { reads += "monitoring"; setOf(ANY_MARK, 8L, 9L) }, writes)
+            ToggleDayMarkUseCase(lookups, dayMarks, router)(Change.RemoveFromEntry(5L), DAY, "", null, { reads += "monitoring"; setOf(ANY_MARK, 8L, 9L) }, stationId)
         }
 
         assertEquals(Stored.DIARY_ENTRY, stored)

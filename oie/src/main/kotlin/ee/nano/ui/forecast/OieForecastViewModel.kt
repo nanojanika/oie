@@ -12,6 +12,7 @@ import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.OieStats
 import ee.nano.domain.repository.IOieForecastRepository
+import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.CancellationException
@@ -19,6 +20,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import ee.nano.util.AppLog
 
@@ -55,7 +58,8 @@ sealed interface OieForecastUiState {
 
 class OieForecastViewModel(
     private val repository: IOieForecastRepository,
-    profileRepository: IUserProfileRepository
+    profileRepository: IUserProfileRepository,
+    contextRepo: ISelectedContextRepository
 ) : ViewModel() {
     private val locations = OieForecastLocation.entries
     private var selectedLocation = OieForecastLocation.fromStation(profileRepository.getSelectedStation())
@@ -308,6 +312,14 @@ class OieForecastViewModel(
         return (snapshot.missingSpecies.filter { it in EXPECTED_VISIBLE_SPECIES } + presentUnavailable + absentExpected)
             .distinct()
             .sortedBy { EXPECTED_VISIBLE_SPECIES_ORDER.indexOf(it).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }
+    }
+
+    init {
+        viewModelScope.launch {
+            contextRepo.selectedContext.map { it.station to it.lastMeasuredDate }.distinctUntilChanged().collect { (station, date) ->
+                setLastMeasuredDate(date, station)
+            }
+        }
     }
 
     companion object {

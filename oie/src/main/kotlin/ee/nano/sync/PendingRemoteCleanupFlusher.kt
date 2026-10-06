@@ -10,6 +10,7 @@ import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.DiaryRemoteWrites
 import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.RemoteCleanupFlush
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
@@ -17,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal class PendingRemoteCleanupFlusher(
     private val scope: CoroutineScope,
@@ -29,14 +31,17 @@ internal class PendingRemoteCleanupFlusher(
     private val profileStore: IUserProfileRepository,
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData
-) {
+) : RemoteCleanupFlush {
 
     private val remoteCleanupLock = Mutex()
 
-    fun flushPendingRemoteCleanups(): Job = scope.launch {
+    private val rerunRequested = AtomicBoolean(false)
+
+    override fun flushPendingRemoteCleanups(): Job = scope.launch {
+        rerunRequested.set(true)
         if (!remoteCleanupLock.tryLock()) return@launch
         try {
-            runPendingRemoteCleanups()
+            while (rerunRequested.getAndSet(false)) runPendingRemoteCleanups()
         } finally {
             remoteCleanupLock.unlock()
         }

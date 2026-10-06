@@ -1,5 +1,19 @@
 package ee.nano.ui.diary
 
+import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.testsupport.diaryEntriesDeleted
+import ee.nano.testsupport.diaryEntriesUploaded
+import ee.nano.testsupport.medicationEntriesDeleted
+import ee.nano.testsupport.medicationEntriesUploaded
+import ee.nano.testsupport.medicationRecordsUploaded
+import ee.nano.testsupport.quickMarksCorrected
+import ee.nano.testsupport.quickMarksDeleted
+import ee.nano.testsupport.quickMarksUploaded
+import ee.nano.testsupport.symptomMarksToggled
+import ee.nano.testsupport.targetsOf
+import ee.nano.testsupport.takenLogsDeleted
+import ee.nano.testsupport.takenLogsUploaded
+import ee.nano.domain.model.medicationTakenFactId
 import android.app.Application
 import android.database.sqlite.SQLiteConstraintException
 import ee.nano.testsupport.recordingAppLog
@@ -68,6 +82,7 @@ class CalendarViewModelTest {
     private val oieRepo = mockk<IOieRepository>(relaxed = true)
     private val application = mockk<Application>(relaxed = true)
     private val profileStore = mockk<IUserProfileRepository>(relaxed = true)
+    private val sync = FakeSyncRoles().apply { currentUid.value = "me" }
     private val reminderScheduler = FakeMedicationReminderScheduler()
     private val testDispatcher = StandardTestDispatcher()
 
@@ -96,6 +111,7 @@ class CalendarViewModelTest {
         coEvery { diaryEntries.deleteDiarySymptom(any(), any()) } returns Unit
         coEvery { diaryEntries.deleteEntry(any()) } returns Unit
         coEvery { dayMarks.deleteSymptomMark(any()) } returns Unit
+        coEvery { medications.getMedicationRecord(any()) } returns null
     }
 
     @After
@@ -105,7 +121,7 @@ class CalendarViewModelTest {
 
     @Test(timeout = 30_000)
     fun `loadCalendar triggers medication status sync`() {
-        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = UserProfileStore(application))
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = UserProfileStore(application))
 
         testDispatcher.scheduler.runCurrent()
 
@@ -149,7 +165,7 @@ class CalendarViewModelTest {
         coEvery { oieRepo.getOieDataForMonth(2026, 8, OieStation.TALLINN) } returns listOf(tallinnDay)
         coEvery { oieRepo.getOieDataForMonth(2026, 8, OieStation.TARTU) } returns listOf(tartuDay)
         stubEmptyDay()
-        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
             oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { TEST_DATE })
         testDispatcher.scheduler.runCurrent()
         fun severityOfTheDay() = (viewModel.calendarState.value as CalendarUiState.Ready).days.single { it.dateStr == TEST_DATE }.oieMaxSeverity
@@ -175,7 +191,7 @@ class CalendarViewModelTest {
         coEvery { oieRepo.getOieDataForMonth(2026, 8, OieStation.TALLINN) } returns emptyList()
         coEvery { oieRepo.getOieDataForMonth(2026, 8, OieStation.TARTU) } coAnswers { tartuOie.await() }
         stubEmptyDay()
-        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
             oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { TEST_DATE })
         testDispatcher.scheduler.runCurrent()
 
@@ -197,7 +213,7 @@ class CalendarViewModelTest {
         val tallinnDay = OieMeasurement(measured = "$TEST_DATE 12:00:00", value = "200", station = OieStation.TALLINN.id, indicator = 48)
         coEvery { oieRepo.getOieDataForMonth(2026, 8, OieStation.TARTU) } coAnswers { tartuOie.await() } andThen emptyList()
         coEvery { oieRepo.getOieDataForMonth(2026, 8, OieStation.TALLINN) } returns listOf(tallinnDay)
-        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
             oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { TEST_DATE })
         testDispatcher.scheduler.runCurrent()
         assertEquals("the Tartu load waits on its pollen", CalendarUiState.Loading, viewModel.calendarState.value)
@@ -217,7 +233,7 @@ class CalendarViewModelTest {
 
     @Test(timeout = 30_000)
     fun `the calendar opens on the injected day's month and marks that day as today`() {
-        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
             oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { "1999-02-28" })
         testDispatcher.scheduler.runCurrent()
 
@@ -232,7 +248,7 @@ class CalendarViewModelTest {
         val mayOie = CompletableDeferred<List<OieMeasurement>>()
         coEvery { oieRepo.getOieDataForMonth(2026, 5, any()) } coAnswers { mayOie.await() }
         coEvery { oieRepo.getOieDataForMonth(2026, 6, any()) } returns emptyList()
-        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
             oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { "2026-05-10" })
         testDispatcher.scheduler.runCurrent()
         assertEquals("the May load waits on its pollen", CalendarUiState.Loading, viewModel.calendarState.value)
@@ -257,7 +273,7 @@ class CalendarViewModelTest {
         coEvery { medications.syncMedicationStatuses(any()) } returns listOf(7L, 8L) andThen emptyList()
         coEvery { medications.getMedicationEntry(7L) } coAnswers { firstLookup.await() }
         coEvery { medications.getMedicationEntry(8L) } returns null
-        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
             oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { "2026-05-10" })
         testDispatcher.scheduler.runCurrent()
 
@@ -277,7 +293,7 @@ class CalendarViewModelTest {
         coEvery { medications.getMedicationTakenLogsForDate("2026-08-14", any()) } returns listOf(yesterdayLog)
         coEvery { medications.getMedicationTakenLogsForDate("2026-08-15", any()) } returns emptyList()
 
-        val viewModel = calendarViewModel(
+        val viewModel = calendarViewModel(sync = sync, 
             medications = medications,
             diaryEntries = diaryEntries,
             symptomCatalog = symptomCatalog,
@@ -305,7 +321,7 @@ class CalendarViewModelTest {
         coEvery { medications.getMedicationEntry(42L) } returns oneDay
         coEvery { medications.insertMedicationTakenLog(any()) } returns 1L
         coEvery { medications.updateMedicationStatus(42L, MedicationStatus.COMPLETED) } returns Unit
-        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
             oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { "2026-08-15" })
         testDispatcher.scheduler.runCurrent()
 
@@ -320,7 +336,7 @@ class CalendarViewModelTest {
     fun `a day change first seen by a taken toggle still redraws the grid with the new today`() {
         var day = "2026-08-14"
         coEvery { medications.getMedicationTakenLogForDate(any(), any(), any()) } returns null
-        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
             oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day })
         testDispatcher.scheduler.runCurrent()
         assertEquals(listOf("2026-08-14"), (viewModel.calendarState.value as CalendarUiState.Ready).days.filter { it.isToday }.map { it.dateStr })
@@ -337,7 +353,7 @@ class CalendarViewModelTest {
     @Test(timeout = 30_000)
     fun `a day change first seen by refreshing taken-today still redraws the grid`() {
         var day = "2026-08-14"
-        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
             oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day })
         testDispatcher.scheduler.runCurrent()
         coEvery { medications.getMedicationEntry(42L) } returns null
@@ -356,7 +372,7 @@ class CalendarViewModelTest {
     @Test(timeout = 30_000)
     fun `a month-end midnight moves a user on the current month into the new month`() {
         var day = "2026-05-31"
-        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
             oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day },
             dayCheckIntervalMillis = 1_000L)
         testDispatcher.scheduler.runCurrent()
@@ -373,7 +389,7 @@ class CalendarViewModelTest {
     @Test(timeout = 30_000)
     fun `the periodic check reloads the grid exactly once per midnight`() {
         var day = "2026-08-14"
-        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
             oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day },
             dayCheckIntervalMillis = 1_000L)
         testDispatcher.scheduler.runCurrent()
@@ -393,7 +409,7 @@ class CalendarViewModelTest {
         coEvery { medications.getActiveMedicationEntriesTarget(any()) } returns emptyList()
         coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
         coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
-        val viewModel = calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
+        val viewModel = calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks,
             oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore, todayProvider = { day })
         testDispatcher.scheduler.runCurrent()
 
@@ -548,6 +564,29 @@ class CalendarViewModelTest {
     }
 
     @Test
+    fun `a save that finishes after the screen has gone is still uploaded for the person it was made for`() {
+        coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { diaryEntries.getEntriesForDate(TEST_DATE, "child") } returns emptyList()
+        val roomWrite = CompletableDeferred<Unit>()
+        coEvery { diaryEntries.insertEntry(any()) } coAnswers { roomWrite.await(); firstArg<DiaryEntry>().id }
+        val viewModel = createViewModel().apply { setActiveTargetUid("child", "Mia") }
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.saveEntry(TEST_DATE, null, TimeSlot.MORNING, null, 5, "late", emptyMap(), emptyList(), OieStation.TARTU.id)
+        testDispatcher.scheduler.runCurrent()
+        assertTrue("nothing goes out before the row is written", sync.calls.isEmpty())
+
+        viewModel.setActiveTargetUid(null)
+        roomWrite.complete(Unit)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals("late", sync.diaryEntriesUploaded.single().first.notes)
+        assertEquals(listOf("child"), sync.targetsOf("uploadDiaryEntryFull"))
+    }
+
+    @Test
     fun `new monitored symptom creates an unrated entry and emits complete save`() {
         val viewModel = createViewModel().apply {
             setActiveTargetUid("active-target")
@@ -563,27 +602,25 @@ class CalendarViewModelTest {
         }
         coEvery { diaryEntries.insertDiarySymptom(any()) } answers { events += "insert-symptom" }
         coEvery { diaryEntries.getEntriesWithSymptomsInRange(any(), any(), any(), any()) } answers {
+            if (sync.calls.isNotEmpty() && "upload" !in events) events += "upload"
             events += "refresh"
             emptyList()
-        }
-        var saved: Triple<DiaryEntry, List<DiarySymptom>, List<AllergenEntry>>? = null
-        viewModel.onDiaryEntrySaved = { entry, symptoms, allergens ->
-            events += "callback"
-            saved = Triple(entry, symptoms, allergens)
         }
 
         viewModel.toggleSymptomMark(TEST_DATE, "note")
         testDispatcher.scheduler.runCurrent()
+        val saved = sync.diaryEntriesUploaded.single()
+        assertEquals(listOf("active-target"), sync.targetsOf("uploadDiaryEntryFull"))
 
         assertEquals(TEST_DATE, insertedEntry.captured.date)
         assertEquals("note", insertedEntry.captured.notes)
         assertEquals("active-target", insertedEntry.captured.targetUid)
         assertEquals(7, insertedEntry.captured.overallSeverity)
-        assertEquals("active-target", saved?.first?.targetUid)
-        assertEquals(7, saved?.first?.overallSeverity)
-        assertEquals(listOf(DiarySymptom(41L, 8L, null)), saved?.second)
-        assertTrue(saved?.third.orEmpty().isEmpty())
-        assertEquals(listOf("insert-entry", "insert-symptom", "callback"), events.take(3))
+        assertEquals("active-target", saved.first.targetUid)
+        assertEquals(7, saved.first.overallSeverity)
+        assertEquals(listOf(DiarySymptom(41L, 8L, null)), saved.second)
+        assertTrue(saved.third.isEmpty())
+        assertEquals(listOf("insert-entry", "insert-symptom", "upload"), events.take(3))
         assertTrue(events.drop(3).all { it == "refresh" })
         assertTrue(events.size > 3)
     }
@@ -598,21 +635,14 @@ class CalendarViewModelTest {
         testDispatcher.scheduler.runCurrent()
         val events = mutableListOf<String>()
         coEvery { diaryEntries.deleteDiarySymptom(22L, 8L) } answers { events += "delete-symptom" }
-        coEvery { diaryEntries.deleteEntry(entry) } answers { events += "delete-entry" }
-        var deletedId: Long? = null
-        var savedCount = 0
-        viewModel.onDiaryEntryDeleted = {
-            events += "callback-delete"
-            deletedId = it
-        }
-        viewModel.onDiaryEntrySaved = { _, _, _ -> savedCount++ }
+        coEvery { diaryEntries.deleteEntry(entry) } answers { events += "delete-entry (uploads so far: ${sync.calls.size})" }
 
         viewModel.toggleSymptomMark(TEST_DATE)
         testDispatcher.scheduler.runCurrent()
 
-        assertEquals(22L, deletedId)
-        assertEquals(0, savedCount)
-        assertEquals(listOf("delete-symptom", "delete-entry", "callback-delete"), events.take(3))
+        assertEquals(listOf(22L), sync.diaryEntriesDeleted)
+        assertTrue(sync.diaryEntriesUploaded.isEmpty())
+        assertEquals("the remote delete follows the local one", listOf("delete-symptom", "delete-entry (uploads so far: 0)"), events.take(2))
         coVerify { diaryEntries.deleteDiarySymptom(22L, 8L) }
         coVerify { diaryEntries.deleteEntry(entry) }
     }
@@ -627,16 +657,11 @@ class CalendarViewModelTest {
         coEvery { diaryEntries.getDiarySymptomsForEntry(22L) } returns listOf(removed, retained)
         coEvery { diaryEntries.getAllergensForEntryOnce(22L) } returns listOf(allergen)
         val viewModel = createViewModel().apply { setMonitoredSymptomIds(setOf(8L)) }
-        var savedSymptoms: List<DiarySymptom>? = null
-        var savedAllergens: List<AllergenEntry>? = null
-        viewModel.onDiaryEntrySaved = { _, symptoms, allergens ->
-            savedSymptoms = symptoms
-            savedAllergens = allergens
-        }
 
         viewModel.toggleSymptomMark(TEST_DATE)
         testDispatcher.scheduler.runCurrent()
 
+        val (_, savedSymptoms, savedAllergens) = sync.diaryEntriesUploaded.single()
         assertEquals(listOf(retained), savedSymptoms)
         assertEquals(listOf(allergen), savedAllergens)
         coVerify { diaryEntries.deleteDiarySymptom(22L, 8L) }
@@ -654,17 +679,10 @@ class CalendarViewModelTest {
         val inserted = slot<DiarySymptom>()
         coEvery { diaryEntries.insertDiarySymptom(capture(inserted)) } returns Unit
         val viewModel = createViewModel().apply { setMonitoredSymptomIds(setOf(8L)) }
-        var savedEntry: DiaryEntry? = null
-        var savedSymptoms: List<DiarySymptom>? = null
-        var savedAllergens: List<AllergenEntry>? = null
-        viewModel.onDiaryEntrySaved = { saved, symptoms, allergens ->
-            savedEntry = saved
-            savedSymptoms = symptoms
-            savedAllergens = allergens
-        }
 
         viewModel.toggleSymptomMark(TEST_DATE)
         testDispatcher.scheduler.runCurrent()
+        val (savedEntry, savedSymptoms, savedAllergens) = sync.diaryEntriesUploaded.single()
 
         assertEquals(DiarySymptom(22L, 8L, null), inserted.captured)
         assertEquals(entry, savedEntry)
@@ -683,14 +701,12 @@ class CalendarViewModelTest {
         val inserted = slot<DiarySymptom>()
         coEvery { diaryEntries.insertDiarySymptom(capture(inserted)) } returns Unit
         val viewModel = createViewModel().apply { setMonitoredSymptomIds(setOf(8L)) }
-        var savedEntry: DiaryEntry? = null
-        viewModel.onDiaryEntrySaved = { saved, _, _ -> savedEntry = saved }
 
         viewModel.toggleSymptomMark(TEST_DATE)
         testDispatcher.scheduler.runCurrent()
 
         assertEquals(DiarySymptom(22L, 8L, null), inserted.captured)
-        assertEquals(existing, savedEntry)
+        assertEquals(existing, sync.diaryEntriesUploaded.single().first)
     }
 
     @Test
@@ -700,13 +716,14 @@ class CalendarViewModelTest {
         val inserted = slot<SymptomMark>()
         coEvery { dayMarks.insertSymptomMark(capture(inserted)) } returns 30L
         val viewModel = createViewModel().apply { setActiveTargetUid("child") }
-        val callbacks = mutableListOf<Pair<SymptomMark?, Long?>>()
-        viewModel.onSymptomMarkToggled = { mark, deletedId -> callbacks += mark to deletedId }
 
         viewModel.toggleSymptomMark(TEST_DATE, "note")
         testDispatcher.scheduler.runCurrent()
         viewModel.toggleSymptomMark(TEST_DATE)
         testDispatcher.scheduler.runCurrent()
+
+        val callbacks = sync.symptomMarksToggled
+        assertEquals(listOf("child", "child"), sync.calls.map { it.args[0] })
 
         assertEquals("child", callbacks[0].first?.targetUid)
         assertEquals(30L, callbacks[0].first?.id)
@@ -787,17 +804,14 @@ class CalendarViewModelTest {
         coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
-        val uploaded = mutableListOf<QuickMark>()
-        viewModel.onQuickMarkInserted = { mark ->
-            coVerify(exactly = 1) { dayMarks.insertQuickMark(any()) }
-            uploaded += mark
-        }
 
         viewModel.insertQuickMark(
             TEST_DATE, TimeSlot.MORNING, 8, "\uD83E\uDD27",
             stationId = OieStation.TARTU.id
         )
         testDispatcher.scheduler.runCurrent()
+        val uploaded = sync.quickMarksUploaded
+        assertEquals(listOf("me"), sync.targetsOf("uploadQuickMark"))
 
         assertEquals(1, uploaded.size)
         assertEquals(inserted.captured, uploaded.single())
@@ -815,14 +829,14 @@ class CalendarViewModelTest {
         coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
         val viewModel = createViewModel().apply { setActiveTargetUid("child-uid", "Kid") }
         testDispatcher.scheduler.runCurrent()
-        var uploaded: QuickMark? = null
-        viewModel.onQuickMarkInserted = { mark -> uploaded = mark }
 
         viewModel.insertQuickMark(
             TEST_DATE, TimeSlot.FULL_DAY, null, "\uD83E\uDD27",
             stationId = OieStation.PARNU.id
         )
         testDispatcher.scheduler.runCurrent()
+        val uploaded = sync.quickMarksUploaded.singleOrNull()
+        assertEquals(listOf("child-uid"), sync.targetsOf("uploadQuickMark"))
 
         assertEquals("child-uid", uploaded?.targetUid)
         assertEquals(OieStation.PARNU.id, uploaded?.stationId)
@@ -835,14 +849,12 @@ class CalendarViewModelTest {
         coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
-        val deleted = mutableListOf<Long>()
-        viewModel.onQuickMarkDeleted = { id -> deleted += id }
 
         viewModel.deleteQuickMark(mark)
         testDispatcher.scheduler.runCurrent()
 
         coVerify(exactly = 1) { dayMarks.deleteQuickMark(mark) }
-        assertEquals(listOf(77L), deleted)
+        assertEquals(listOf(77L), sync.quickMarksDeleted)
     }
 
     @Test
@@ -1121,14 +1133,12 @@ class CalendarViewModelTest {
         coEvery { dayMarks.updateQuickMark(any()) } returns 0
         coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
         val viewModel = createViewModel()
-        var emitted: QuickMark? = null
-        viewModel.onQuickMarkCorrected = { emitted = it }
         testDispatcher.scheduler.runCurrent()
 
         viewModel.updateQuickMark(mark.copy(stationId = OieStation.PARNU.id))
         testDispatcher.scheduler.runCurrent()
 
-        assertNull("A vanished row must not be pushed back to Firestore.", emitted)
+        assertTrue("A vanished row must not be pushed back to Firestore.", sync.quickMarksCorrected.isEmpty())
     }
 
     @Test(timeout = 30_000)
@@ -1180,15 +1190,14 @@ class CalendarViewModelTest {
         coEvery { dayMarks.updateQuickMark(any()) } returns 1
         coEvery { dayMarks.getQuickMarksForDate(any(), any()) } returns emptyList()
         val viewModel = createViewModel()
-        var emitted: QuickMark? = null
-        viewModel.onQuickMarkCorrected = { emitted = it }
         testDispatcher.scheduler.runCurrent()
 
         viewModel.updateQuickMark(mark)
         testDispatcher.scheduler.runCurrent()
 
-        assertEquals(4242L, emitted?.id)
-        assertEquals(OieStation.PARNU.id, emitted?.stationId)
+        val emitted = sync.quickMarksCorrected.single()
+        assertEquals(4242L, emitted.id)
+        assertEquals(OieStation.PARNU.id, emitted.stationId)
     }
 
     @Test(timeout = 30_000)
@@ -1328,11 +1337,10 @@ class CalendarViewModelTest {
         coEvery { medications.getMedicationEntryByMatch(any(), any(), any()) } returns null
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
-        val uploaded = mutableListOf<MedicationEntry>()
-        viewModel.onMedicationEntryInserted = { uploaded += it }
 
         viewModel.insertMedicationEntry(MedicationEntry(medicationId = 3L, startDate = TEST_DATE))
         testDispatcher.scheduler.runCurrent()
+        val uploaded = sync.medicationEntriesUploaded
 
         val id = uploaded.single().id
         assertNotEquals(0L, id)
@@ -1349,8 +1357,6 @@ class CalendarViewModelTest {
         coEvery { medications.getMedicationEntryByMatch(any(), any(), any()) } returns null
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
-        var uploaded: MedicationEntry? = null
-        viewModel.onMedicationEntryInserted = { uploaded = it }
 
         viewModel.insertMedicationEntry(
             MedicationEntry(medicationId = 3L, startDate = TEST_DATE, reminderEnabled = true)
@@ -1361,7 +1367,7 @@ class CalendarViewModelTest {
         assertNotEquals(0L, scheduled.id)
         assertNotEquals(1L, scheduled.id)
         assertEquals(inserted.captured.id, scheduled.id)
-        assertEquals(uploaded?.id, scheduled.id)
+        assertEquals(sync.medicationEntriesUploaded.single().id, scheduled.id)
     }
 
     @Test
@@ -1391,17 +1397,12 @@ class CalendarViewModelTest {
         coEvery { medications.insertMedicationEntryWithFreshId(any()) } coAnswers { firstArg() }
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
-        var updated: MedicationEntry? = null
-        var inserted: MedicationEntry? = null
-        viewModel.onMedicationEntryUpdated = { updated = it }
-        viewModel.onMedicationEntryInserted = { inserted = it }
 
         viewModel.insertMedicationEntry(MedicationEntry(medicationId = 3L, startDate = TEST_DATE))
         viewModel.insertMedicationEntry(MedicationEntry(id = 22L, medicationId = 4L, startDate = TEST_DATE))
         testDispatcher.scheduler.runCurrent()
 
-        assertEquals(11L, updated?.id)
-        assertEquals(22L, inserted?.id)
+        assertEquals("the matched course and the new one are both uploaded", setOf(11L, 22L), sync.medicationEntriesUploaded.map { it.id }.toSet())
         coVerify(exactly = 1) { medications.insertMedicationEntryWithFreshId(match { it.id == 22L }) }
     }
 
@@ -1414,11 +1415,10 @@ class CalendarViewModelTest {
         coEvery { medications.getMedicationByName(any(), any()) } returns null
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
-        val uploaded = mutableListOf<MedicationRecord>()
-        viewModel.onMedicationRecordInserted = { uploaded += it }
 
         viewModel.insertMedicationRecord(MedicationRecord(name = "Oma rohi", isCustom = true))
         testDispatcher.scheduler.runCurrent()
+        val uploaded = sync.medicationRecordsUploaded
 
         val id = uploaded.single().id
         assertNotEquals(0L, id)
@@ -1434,12 +1434,11 @@ class CalendarViewModelTest {
         coEvery { medications.insertMedicationWithFreshId(any()) } coAnswers { firstArg() }
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
-        val uploaded = mutableListOf<MedicationRecord>()
-        viewModel.onMedicationRecordInserted = { uploaded += it }
 
         viewModel.insertMedicationRecord(MedicationRecord(name = "Olemas", isCustom = true))
         viewModel.insertMedicationRecord(MedicationRecord(id = 22L, name = "Uus", isCustom = true))
         testDispatcher.scheduler.runCurrent()
+        val uploaded = sync.medicationRecordsUploaded
 
         assertEquals(listOf(11L, 22L), uploaded.map { it.id })
         coVerify(exactly = 1) { medications.insertMedicationWithFreshId(match { it.id == 22L }) }
@@ -1470,18 +1469,35 @@ class CalendarViewModelTest {
     }
 
     @Test
+    fun `marking a remote-only course taken uploads the shared fact for the person shown`() {
+        coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
+        coEvery { medications.getActiveMedicationEntriesTarget(any()) } returns emptyList()
+        coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
+        val viewModel = createViewModel().apply { setActiveTargetUid("dep-1", "Isa") }
+        testDispatcher.scheduler.runCurrent()
+
+        viewModel.markRemoteEntryTakenToday(900L, takenByUid = "stale", date = TEST_DATE)
+        viewModel.unmarkRemoteEntryTakenToday(900L, remoteLogId = 77L, date = TEST_DATE)
+        testDispatcher.scheduler.runCurrent()
+
+        val fact = sync.takenLogsUploaded.single()
+        assertEquals(medicationTakenFactId(900L, TEST_DATE) to 900L, fact.id to fact.medicationEntryId)
+        assertEquals("me", fact.takenByUid)
+        assertEquals(listOf(77L), sync.takenLogsDeleted)
+        assertEquals(listOf("dep-1", "dep-1"), sync.calls.map { it.args[0] })
+    }
+
+    @Test
     fun `deleting an adopted course deletes the remote document under its remote id`() {
         coEvery { medications.deleteMedicationEntry(any()) } returns Unit
         val viewModel = createViewModel()
         testDispatcher.scheduler.runCurrent()
-        val deleted = mutableListOf<Long>()
-        viewModel.onMedicationEntryDeleted = { id, _ -> deleted += id }
 
         viewModel.deleteMedicationEntry(MedicationEntry(id = 7L, medicationId = 3L, startDate = TEST_DATE, remoteId = 900L))
         viewModel.deleteMedicationEntry(MedicationEntry(id = 8L, medicationId = 3L, startDate = TEST_DATE))
         testDispatcher.scheduler.runCurrent()
 
-        assertEquals(listOf(900L, 8L), deleted)
+        assertEquals(listOf(900L, 8L), sync.medicationEntriesDeleted)
         assertTrue((900L to null) in reminderScheduler.cancelledKeys)
         assertTrue((7L to null) in reminderScheduler.cancelledKeys)
     }
@@ -1593,7 +1609,7 @@ class CalendarViewModelTest {
     }
 
     private fun createViewModel() =
-        calendarViewModel(medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore)
+        calendarViewModel(sync = sync, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, oieRepo = oieRepo, reminderScheduler = reminderScheduler, profileStore = profileStore)
 
     private companion object {
         const val TEST_DATE = "2026-08-20"

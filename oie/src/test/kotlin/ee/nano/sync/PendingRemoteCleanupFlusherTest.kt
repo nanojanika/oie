@@ -57,10 +57,10 @@ class PendingRemoteCleanupFlusherTest {
         second.join()
 
         assertEquals(1, maxRunning)
-        assertEquals("the flush that found one running was skipped, not queued", 1, reads)
+        assertEquals("the flush that found one running made it read the queue once more, after its own read", 2, reads)
 
         flusher.flushPendingRemoteCleanups().join()
-        assertEquals("the lock is free again afterwards", 2, reads)
+        assertEquals("the lock is free again afterwards", 3, reads)
     }
 
     @Test

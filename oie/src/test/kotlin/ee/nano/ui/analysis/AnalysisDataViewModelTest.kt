@@ -1,5 +1,7 @@
 package ee.nano.ui.analysis
 
+import ee.nano.data.repository.SelectedContextRepositoryImpl
+import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.testsupport.NoForecastRepository
 import ee.nano.testsupport.recordingAppLog
 import ee.nano.testsupport.TestClock
@@ -183,14 +185,15 @@ class AnalysisDataViewModelTest {
 
     private fun realUseCase() = GetMergedOieDataUseCase(oieRepo, NoForecastRepository, fixedClock)
 
-    private fun viewModel(useCase: GetMergedOieDataUseCase = realUseCase()) =
-        analysisDataViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, pendingCleanups = pendingCleanups, profileStore = profileStore, personCache = profileStore, sync = roles, clock = fixedClock, getMergedOieData = useCase)
+    private fun viewModel(useCase: GetMergedOieDataUseCase = realUseCase(), contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore)) =
+        analysisDataViewModel(diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, pendingCleanups = pendingCleanups, profileStore = profileStore, personCache = profileStore, sync = roles, clock = fixedClock, getMergedOieData = useCase, contextRepo = contextRepo)
 
     private fun TestScope.loaded(
         useCase: GetMergedOieDataUseCase = realUseCase(),
-        indicators: Set<Int> = INDICATORS
+        indicators: Set<Int> = INDICATORS,
+        contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore)
     ): AnalysisDataViewModel {
-        val vm = viewModel(useCase)
+        val vm = viewModel(useCase, contextRepo)
         vm.setIndicators(indicators)
         vm.setDateRange(START, END)
         advanceUntilIdle()
@@ -574,6 +577,20 @@ class AnalysisDataViewModelTest {
         assertEquals(expectedMeasurementCount, after.measurements.size)
         assertTrue(after.measurements.all { it.station == OieStation.TARTU.id })
         assertEquals(before.recordFields(), after.recordFields())
+    }
+
+    @Test
+    fun `the monitored symptoms are followed from the shared context`() = runTest {
+        seedOwnRecords()
+        val context = SelectedContextRepositoryImpl(profileStore)
+        val vm = loaded(contextRepo = context)
+        val gated = mapOf(D3 to HealthEvent(D3, symptomSeverity = 4, symptomIds = listOf(1L)))
+        assertTrue("before the change other records count too", vm.uiState.value.healthEventsByDate != gated)
+
+        context.updateContext(context.selectedContext.value.copy(monitoredSymptomIds = setOf(1L)))
+        advanceUntilIdle()
+
+        assertEquals(gated, vm.uiState.value.healthEventsByDate)
     }
 
     @Test

@@ -50,7 +50,6 @@ import ee.nano.ui.diary.CalendarViewModel
 import ee.nano.ui.forecast.OieForecastSectionContent
 import ee.nano.ui.forecast.OieForecastViewModel
 import ee.nano.ui.oie.OieSectionContent
-import ee.nano.ui.oie.OieUiState
 import ee.nano.ui.oie.OieViewModel
 import ee.nano.ui.settings.SettingsSectionContent
 import ee.nano.ui.settings.SetupScreen
@@ -71,29 +70,6 @@ fun AppShell(
     val analysisDataVm: AnalysisDataViewModel   = koinViewModel()
     val correlationVm:  CorrelationViewModel    = koinViewModel()
     val syncVm:         SyncViewModel           = koinViewModel()
-
-    val selectedContext by syncVm.selectedContext.collectAsStateWithLifecycle()
-
-    LaunchedEffect(selectedContext.station) {
-        oieVm.setStation(selectedContext.station)
-    }
-
-    LaunchedEffect(Unit) {
-        syncVm.monitoredSymptomIds.collect { ids ->
-            oieVm.setMonitoredSymptomIds(ids)
-            analysisDataVm.updateMonitoredSymptomIds(ids)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        oieVm.uiState.collect { state ->
-            if (state is OieUiState.Success) {
-                val lastDate = state.lastMeasuredDate
-                syncVm.setLastMeasuredDate(lastDate, state.station)
-                forecastVm.setLastMeasuredDate(lastDate, state.station)
-            }
-        }
-    }
 
     val context      = LocalContext.current
     val profileStore = koinInject<IUserProfileRepository>()

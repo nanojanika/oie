@@ -5,19 +5,19 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.newRecordId
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.domain.sync.RemoteWriteRouter
 
 class SaveMedicationCourseUseCase(
     private val medications: IMedicationRepository,
     private val reminderScheduler: IMedicationReminderScheduler,
+    private val remoteWrites: RemoteWriteRouter,
 ) {
 
     suspend operator fun invoke(
         requested: MedicationEntry,
         record: MedicationRecord?,
         targetUid: () -> String?,
-        personName: () -> String,
-        onUpdated: (MedicationEntry) -> Unit,
-        onInserted: (MedicationEntry) -> Unit
+        personName: () -> String
     ) {
         val medicationId = record
             ?.takeIf { medications.getMedicationRecord(it.id) == null }
@@ -30,12 +30,11 @@ class SaveMedicationCourseUseCase(
             entryWithId = entry.copy(id = existing.id, remoteId = existing.remoteId)
             medications.updateMedicationEntry(entryWithId)
             if (existing.reminderEnabled) reminderScheduler.cancelReminder(existing)
-            onUpdated(entryWithId)
         } else {
             val newEntry = if (entry.id == 0L) entry.copy(id = newRecordId()) else entry
             entryWithId = medications.insertMedicationEntryWithFreshId(newEntry)
-            onInserted(entryWithId)
         }
+        remoteWrites.uploadMedicationEntry(entryWithId, entryWithId.targetUid, medications.getMedicationRecord(entryWithId.medicationId))
 
         if (entryWithId.reminderEnabled) {
             val medication = medications.getAllMedicationsOnce(targetUid()).find { it.id == entryWithId.medicationId }

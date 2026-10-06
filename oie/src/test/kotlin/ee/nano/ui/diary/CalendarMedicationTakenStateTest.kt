@@ -49,14 +49,6 @@ class CalendarMedicationTakenStateTest {
         )
     }
 
-    @Test
-    fun `local taken upload uses adopted canonical identity`() {
-        val adopted = entry(id = 40, remoteId = 900)
-
-        assertEquals(900L, CalendarViewModel.canonicalMedicationEntryId(40L, listOf(adopted)))
-        assertEquals(41L, CalendarViewModel.canonicalMedicationEntryId(41L, listOf(adopted)))
-    }
-
     private fun entry(id: Long, remoteId: Long? = null) = MedicationEntry(
         id = id,
         medicationId = 1,

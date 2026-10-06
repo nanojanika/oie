@@ -1,7 +1,9 @@
-package ee.nano.sync
+package ee.nano.domain.sync
 
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
@@ -10,11 +12,14 @@ import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
 import ee.nano.testsupport.FakePersonCacheRepository
+import ee.nano.testsupport.FakeSymptomCatalogRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.remoteWriteRouter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 class RemoteWriteRouterTest {
@@ -27,7 +32,8 @@ class RemoteWriteRouterTest {
         dependents.value = listOf(DependentPerson("dep", "Isa", "👴", 0))
         remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 4L, date = DAY))
     }
-    private val router = RemoteWriteRouter(sync, sync, sync, profile, personCache, sync, sync, sync, currentStationId = { 23 })
+    private val catalog = FakeSymptomCatalogRepository()
+    private val router = remoteWriteRouter(sync, profile, personCache, catalog, currentStationId = { 23 })
 
     private val mark = SymptomMark(id = 1L, date = DAY)
     private val quickMark = QuickMark(id = 2L, date = DAY, icon = "🌧")
@@ -44,12 +50,14 @@ class RemoteWriteRouterTest {
         "uploadQuickMarkCorrection" to { router.uploadQuickMarkCorrection(quickMark, target) },
         "deleteQuickMarkRemote" to { router.deleteQuickMarkRemote(2L, target) },
         "uploadDiaryEntryFull" to { router.uploadDiaryEntryFull(DiaryEntry(id = 7L, date = DAY), emptyList(), emptyList(), emptyList(), target) },
+        "uploadSavedDiaryEntry" to { runBlocking { router.uploadSavedDiaryEntry(DiaryEntry(id = 7L, date = DAY), emptyList(), emptyList(), target) } },
         "deleteDiaryEntryRemote" to { router.deleteDiaryEntryRemote(7L, target) },
         "uploadMedicationEntry" to { router.uploadMedicationEntry(entry, target, record) },
         "deleteMedicationEntryRemote" to { router.deleteMedicationEntryRemote(3L, target) },
         "uploadMedicationRecord" to { router.uploadMedicationRecord(record, target) },
         "deleteMedicationRecordRemote" to { router.deleteMedicationRecordRemote(5L, target) },
         "uploadMedicationTakenLog" to { router.uploadMedicationTakenLog(log, target) },
+        "uploadOwnTakenFact" to { router.uploadOwnTakenFact(log, target) },
         "deleteMedicationTakenLogRemote" to { router.deleteMedicationTakenLogRemote(6L, target) },
         "deleteOwnRemoteSymptomMarkByDate" to { router.deleteOwnRemoteSymptomMarkByDate(DAY) },
         "updateChildSymptomMark" to { router.updateChildSymptomMark(target ?: "child", mark) },
@@ -126,6 +134,28 @@ class RemoteWriteRouterTest {
         profile.save(profile.get().copy(isInactive = true))
         assertFalse("closed account", router.onSymptomMarkToggled("", mark, null))
         assertEquals(2, sync.calls.size)
+    }
+
+    @Test
+    fun `a saved diary entry goes out with the catalogue records of its symptoms`() = runBlocking {
+        val sneeze = catalog.insertSymptom(SymptomRecord(nameEt = "Aevastamine", icon = "🤧"))
+        catalog.insertSymptom(SymptomRecord(nameEt = "Köha", icon = "😷"))
+        val entry = DiaryEntry(id = 7L, date = DAY)
+        val symptoms = listOf(DiarySymptom(7L, sneeze, 3))
+
+        router.uploadSavedDiaryEntry(entry, symptoms, emptyList(), "child")
+
+        val call = sync.calls.single()
+        assertEquals("uploadDiaryEntryFull", call.name)
+        assertEquals(listOf("child", entry, symptoms, emptyList<Any>()), call.args.take(4))
+        assertEquals(listOf("Aevastamine"), (call.args[4] as List<*>).map { (it as SymptomRecord).nameEt })
+    }
+
+    @Test
+    fun `a taken fact this device recorded is stamped as taken by the signed-in user`() {
+        router.uploadOwnTakenFact(log.copy(takenByUid = "stale"), "child")
+
+        assertEquals(FakeSyncRoles.Call("uploadMedicationTakenLog", listOf("child", log.copy(takenByUid = "me"))), sync.calls.single())
     }
 
     private companion object {

@@ -20,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import ee.nano.testsupport.oieViewModel
+import ee.nano.data.repository.SelectedContextRepositoryImpl
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OieViewModelTest {
@@ -148,7 +149,7 @@ class OieViewModelTest {
         
         val rawData = (0..20).map { offset ->
             val date = DateUtils.addDays(today, -offset)
-            val value = if (date <= lastMeasured) "10" else " "
+            val value = if (date <= lastMeasured) "10" else ""
             OieMeasurement(measured = "${date} 01:00:00", value = value, station = 23, indicator = 44)
         }
         
@@ -201,6 +202,26 @@ class OieViewModelTest {
 
 
     @Test
+    fun `the city follows the shared context and a load publishes its last measured date there`() = runTest {
+        val yesterday = DateUtils.daysAgo(1)
+        val repository = FakeOieRepository(
+            listOf(OieMeasurement(measured = "$yesterday 01:00:00", value = "20", station = 23, indicator = 44, isForecast = false))
+        )
+        val profile = FakeUserProfileRepository()
+        val context = SelectedContextRepositoryImpl(profile)
+        val viewModel = oieViewModel(repository = repository, profileStore = profile, contextRepo = context)
+        advanceUntilIdle()
+        assertEquals(yesterday, context.selectedContext.value.lastMeasuredDate)
+
+        context.updateContext(context.selectedContext.value.copy(station = OieStation.TARTU, lastMeasuredDate = null))
+        advanceUntilIdle()
+
+        assertEquals(OieStation.TARTU, viewModel.selectedStation.value)
+        assertEquals(OieStation.TARTU, repository.lastStation)
+        assertEquals("the new city's load publishes for that city", yesterday, context.selectedContext.value.lastMeasuredDate)
+    }
+
+    @Test
     fun `oietolm exposes no forecast row even when the repository hands it one`() = runTest {
         val yesterday = DateUtils.daysAgo(1)
         val dayBefore = DateUtils.daysAgo(2)
@@ -224,7 +245,7 @@ class OieViewModelTest {
             state.measurements.isNotEmpty()
         )
         assertTrue(
-            "Oietolm must expose no forecast row: " + state.measurements.filter { it.isForecast },
+            "Oietolm must expose no forecast row:" + state.measurements.filter { it.isForecast },
             state.measurements.none { it.isForecast }
         )
         assertTrue(

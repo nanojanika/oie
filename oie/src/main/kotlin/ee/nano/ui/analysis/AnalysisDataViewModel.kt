@@ -29,6 +29,7 @@ import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -99,7 +101,8 @@ class AnalysisDataViewModel(
     private val clock:        IClock,
     private val getMergedOieData: GetMergedOieDataUseCase,
     private val exportCsvUseCase: ExportCsvUseCase,
-    private val buildPersonExportBlock: BuildPersonExportBlockUseCase
+    private val buildPersonExportBlock: BuildPersonExportBlockUseCase,
+    private val contextRepo: ISelectedContextRepository
 ) : ViewModel() {
 
     private var lastMeasuredDate: String? = null
@@ -334,6 +337,11 @@ class AnalysisDataViewModel(
         )
     }
 
+    init {
+        viewModelScope.launch {
+            contextRepo.selectedContext.map { it.monitoredSymptomIds }.distinctUntilChanged().collect { updateMonitoredSymptomIds(it) }
+        }
+    }
 }
 
 private const val TABLET_START_ZOOM = 1.5f

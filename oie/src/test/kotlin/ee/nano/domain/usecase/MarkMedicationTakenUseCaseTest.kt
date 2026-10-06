@@ -6,6 +6,9 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.testsupport.FakeMedicationRepository
+import ee.nano.testsupport.FakeSyncRoles
+import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.remoteWriteRouter
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -14,20 +17,25 @@ import org.junit.Test
 class MarkMedicationTakenUseCaseTest {
 
     private val record = MedicationRecord(id = 3L, name = "Tsetirisiin")
-    private val uploaded = mutableListOf<MedicationTakenLog>()
+    private val sync = FakeSyncRoles().apply { currentUid.value = "me" }
+    private val router = remoteWriteRouter(sync, FakeUserProfileRepository())
+
+    private val uploaded: List<MedicationTakenLog>
+        get() = sync.calls.filter { it.name == "uploadMedicationTakenLog" }.map { it.args[1] as MedicationTakenLog }
+    private val uploadTargets: List<String>
+        get() = sync.calls.filter { it.name == "uploadMedicationTakenLog" }.map { it.args[0] as String }
     private val order = mutableListOf<String>()
     private var completions = 0
     private val completed = mutableListOf<MedicationEntry>()
     private var uidReads = 0
 
     private fun mark(medications: FakeMedicationRepository, entryId: Long, targetUid: String? = null) = runBlocking {
-        MarkMedicationTakenUseCase(medications)(
+        MarkMedicationTakenUseCase(medications, router)(
             entryId,
             DAY,
             targetUid,
             takenByUid = { uidReads++; "me" },
-            onTaken = { uploaded += it; order += "taken" },
-            onCourseCompleted = { completions++; completed += it; order += "completed" },
+            onCourseCompleted = { completions++; completed += it; order += "completed after ${uploaded.size} upload(s)" },
         )
     }
 
@@ -56,6 +64,7 @@ class MarkMedicationTakenUseCaseTest {
 
         assertEquals(9L, medications.takenLogs.single().medicationEntryId)
         assertEquals(medicationTakenFactId(900L, DAY) to 900L, uploaded.single().id to uploaded.single().medicationEntryId)
+        assertEquals("the fact goes to the person the mark was made for", listOf("child"), uploadTargets)
     }
 
     @Test
@@ -77,7 +86,7 @@ class MarkMedicationTakenUseCaseTest {
         assertEquals(MedicationStatus.COMPLETED, medications.entries.single().status)
         assertEquals(1, completions)
         assertEquals("the completed course is handed over, so its reminder can be cancelled", oneDay, completed.single())
-        assertEquals("the fact is uploaded before the course completes", listOf("taken", "completed"), order)
+        assertEquals("the fact is uploaded before the course completes", listOf("completed after 1 upload(s)"), order)
     }
 
     @Test
@@ -88,7 +97,7 @@ class MarkMedicationTakenUseCaseTest {
         }
 
         runBlocking {
-            MarkMedicationTakenUseCase(missing)(9L, DAY, null, { "me" }, onTaken = { uploaded += it }, onCourseCompleted = { completions++ })
+            MarkMedicationTakenUseCase(missing, router)(9L, DAY, null, { "me" }, onCourseCompleted = { completions++ })
         }
 
         assertEquals(medicationTakenFactId(9L, DAY) to 9L, uploaded.single().id to uploaded.single().medicationEntryId)
@@ -102,7 +111,7 @@ class MarkMedicationTakenUseCaseTest {
         val course = MedicationEntry(id = 9L, medicationId = 3L, startDate = DAY, endDate = DAY)
         val medications = FakeMedicationRepository(records = listOf(record), entries = listOf(course))
         mark(medications, 9L)
-        uploaded.clear()
+        sync.calls.clear()
         completions = 0
         uidReads = 0
 

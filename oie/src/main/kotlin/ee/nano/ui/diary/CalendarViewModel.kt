@@ -6,11 +6,9 @@ import ee.nano.domain.model.DayRecordMerge
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.CustomIcon
 import ee.nano.domain.model.DiaryEntry
-import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
@@ -23,6 +21,7 @@ import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
@@ -54,6 +53,7 @@ class CalendarViewModel(
     private val toggleDayMark: ToggleDayMarkUseCase,
     private val saveMedicationCourse: SaveMedicationCourseUseCase,
     private val markTaken: MarkMedicationTakenUseCase,
+    private val remoteWrites: RemoteWriteRouter,
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = DAY_CHECK_INTERVAL_MILLIS,
     private val profileStore: IUserProfileRepository
@@ -85,15 +85,7 @@ class CalendarViewModel(
 
     private val medicationState = CalendarMedicationState(
         viewModelScope, session, medications, reminderScheduler, saveMedicationCourse, markTaken, profileStore, todayProvider,
-        MedicationSync(
-            onTakenToggled = { log, deletedId -> onMedicationTakenToggled?.invoke(log, deletedId) },
-            onEntryInserted = { entry -> onMedicationEntryInserted?.invoke(entry) },
-            onEntryUpdated = { entry -> onMedicationEntryUpdated?.invoke(entry) },
-            onEntryDeleted = { id, targetUid -> onMedicationEntryDeleted?.invoke(id, targetUid) },
-            onRecordInserted = { record -> onMedicationRecordInserted?.invoke(record) },
-            onRecordUpdated = { record -> onMedicationRecordUpdated?.invoke(record) },
-            onRecordDeleted = { id -> onMedicationRecordDeleted?.invoke(id) }
-        ),
+        remoteWrites,
         onDayChanged = ::onDayChanged
     )
 
@@ -106,23 +98,6 @@ class CalendarViewModel(
     val takenEntryIdsToday: StateFlow<Set<Long>> = medicationState.takenEntryIdsToday
 
     val currentDay: StateFlow<String> = medicationState.currentDay
-
-    var onMedicationTakenToggled: ((MedicationTakenLog?, Long?) -> Unit)? = null
-
-    var onMedicationEntryInserted: ((MedicationEntry) -> Unit)? = null
-    var onMedicationEntryUpdated: ((MedicationEntry) -> Unit)? = null
-    var onMedicationEntryDeleted: ((Long, String?) -> Unit)? = null
-    var onMedicationRecordInserted: ((MedicationRecord) -> Unit)? = null
-    var onMedicationRecordUpdated: ((MedicationRecord) -> Unit)? = null
-    var onMedicationRecordDeleted: ((Long) -> Unit)? = null
-    var onDiaryEntrySaved: ((DiaryEntry, List<DiarySymptom>, List<AllergenEntry>) -> Unit)? = null
-    var onDiaryEntryDeleted: ((Long) -> Unit)? = null
-    var onQuickMarkInserted: ((QuickMark) -> Unit)? = null
-
-    var onQuickMarkCorrected: ((QuickMark) -> Unit)? = null
-    var onQuickMarkDeleted: ((Long) -> Unit)? = null
-
-    var onPendingRemoteCleanup: (() -> Unit)? = null
 
     fun setActiveTargetUid(uid: String?, name: String? = null): Unit = session.setActiveTarget(uid, name) {
         dayJob?.cancel()
@@ -145,8 +120,6 @@ class CalendarViewModel(
         loadCalendar()
     }
 
-    var onSymptomMarkToggled: ((SymptomMark?, Long?) -> Unit)? = null
-
     private val monthGrid = CalendarMonthGrid(
         today = { currentDay.value }, diaryEntries, symptomCatalog, dayMarks, medications, oieRepo,
         monitoredSymptomIds = { _monitoredSymptomIds.value },
@@ -154,22 +127,11 @@ class CalendarViewModel(
         externalMedicationRecords = { medicationState.externalMedicationRecords }
     )
 
-    private val dayMarkWrites = ToggleDayMarkUseCase.Writes(
-        currentStationId = ::currentStationId,
-        onDiaryEntrySaved = { entry, symptoms, allergens -> onDiaryEntrySaved?.invoke(entry, symptoms, allergens) },
-        onDiaryEntryDeleted = { id -> onDiaryEntryDeleted?.invoke(id) },
-        onSymptomMarkToggled = { mark, deletedId -> onSymptomMarkToggled?.invoke(mark, deletedId) }
-    )
-
     private val dayMarkState = CalendarDayMarkState(
         viewModelScope, session, monthGrid, diaryEntries, dayMarks, toggleDayMark, ::dayLock, _selectedDay,
         monitoredSymptomIds = { _monitoredSymptomIds.value },
-        writes = dayMarkWrites,
-        quickMarkSync = QuickMarkSync(
-            onInserted = { mark -> onQuickMarkInserted?.invoke(mark) },
-            onCorrected = { mark -> onQuickMarkCorrected?.invoke(mark) },
-            onDeleted = { id -> onQuickMarkDeleted?.invoke(id) }
-        )
+        currentStationId = ::currentStationId,
+        remoteWrites = remoteWrites
     )
 
     val localQuickMarkIds: StateFlow<Set<Long>> = dayMarkState.localQuickMarkIds
@@ -380,28 +342,18 @@ class CalendarViewModel(
             dayLock(dateStr, targetUid).withLock {
                 val form = SaveDiaryEntryUseCase.EntryForm(dateStr, existingEntry, timeSlot, hour, overallSeverity, notes,
                     selectedSymptoms, allergens, stationId, targetUid)
-                saveDiaryEntry(
-                    form,
-                    syncedSymptomRecords,
-                    onSymptomCreated = { createdSymptomRecords[it.id] = it },
-                    onSaved = { entry, symptoms, allergenRows -> onDiaryEntrySaved?.invoke(entry, symptoms, allergenRows) },
-                    onCleanupQueued = { onPendingRemoteCleanup?.invoke() }
-                )
+                saveDiaryEntry(form, syncedSymptomRecords)
                 _selectedDay.value = null
                 loadCalendar()
             }
         }
     }
 
-    private val createdSymptomRecords = mutableMapOf<Long, SymptomRecord>()
-
-    fun symptomRecordsFor(ids: Set<Long>): List<SymptomRecord> =
-        (allSymptoms.value + createdSymptomRecords.values).filter { it.id in ids }.distinctBy { it.id }
-
     fun deleteEntry(entry: DiaryEntry) {
+        val targetUid = session.activeTargetUid
         viewModelScope.launch {
             diaryEntries.deleteEntry(entry)
-            onDiaryEntryDeleted?.invoke(entry.id)
+            remoteWrites.deleteDiaryEntryRemote(entry.id, targetUid)
             _selectedDay.value = null
             loadCalendar()
         }
@@ -478,10 +430,6 @@ class CalendarViewModel(
         fun medicationLogMatchesEntry(log: MedicationTakenLog, entry: MedicationEntry): Boolean {
             return log.medicationEntryId == entry.id ||
                     (entry.remoteId != null && log.medicationEntryId == entry.remoteId)
-        }
-
-        fun canonicalMedicationEntryId(localId: Long, adoptedEntries: List<MedicationEntry>): Long {
-            return adoptedEntries.find { it.id == localId }?.remoteId ?: localId
         }
     }
 }

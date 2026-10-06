@@ -6,6 +6,7 @@ import ee.nano.domain.model.newRecordId
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
+import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,12 +15,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-
-internal class QuickMarkSync(
-    val onInserted: (QuickMark) -> Unit,
-    val onCorrected: (QuickMark) -> Unit,
-    val onDeleted: (Long) -> Unit
-)
 
 internal class CalendarDayMarkState(
     private val scope: CoroutineScope,
@@ -31,8 +26,8 @@ internal class CalendarDayMarkState(
     private val dayLock: (String, String?) -> Mutex,
     private val selectedDay: MutableStateFlow<DiaryInitialData?>,
     private val monitoredSymptomIds: () -> Set<Long>,
-    private val writes: ToggleDayMarkUseCase.Writes,
-    private val quickMarkSync: QuickMarkSync
+    private val currentStationId: () -> Int,
+    private val remoteWrites: RemoteWriteRouter
 ) {
 
     private val _localQuickMarkIds = MutableStateFlow<Set<Long>>(emptySet())
@@ -51,13 +46,14 @@ internal class CalendarDayMarkState(
         scope.launch {
             val mark = QuickMark(id = newRecordId(), date = date, timeSlot = timeSlot, hour = hour, icon = icon, targetUid = session.activeTargetUid, stationId = stationId)
             val rowId = dayMarks.insertQuickMark(mark)
-            quickMarkSync.onInserted(mark.copy(id = rowId))
+            remoteWrites.uploadQuickMark(mark.copy(id = rowId), mark.targetUid)
             session.reload()
             refreshSelectedDayQuickMarks(date)
         }
     }
 
     fun updateQuickMark(mark: QuickMark) {
+        val targetUid = session.activeTargetUid
         scope.launch {
             val rowsUpdated = dayMarks.updateQuickMark(mark)
             if (rowsUpdated == 0) {
@@ -65,16 +61,17 @@ internal class CalendarDayMarkState(
                 refreshSelectedDayQuickMarks(mark.date)
                 return@launch
             }
-            quickMarkSync.onCorrected(mark)
+            remoteWrites.uploadQuickMarkCorrection(mark, mark.targetUid ?: targetUid)
             session.reload()
             refreshSelectedDayQuickMarks(mark.date)
         }
     }
 
     fun deleteQuickMark(mark: QuickMark) {
+        val targetUid = session.activeTargetUid
         scope.launch {
             dayMarks.deleteQuickMark(mark)
-            quickMarkSync.onDeleted(mark.id)
+            remoteWrites.deleteQuickMarkRemote(mark.id, mark.targetUid ?: targetUid)
             session.reload()
             refreshSelectedDayQuickMarks(mark.date)
         }
@@ -83,7 +80,7 @@ internal class CalendarDayMarkState(
     private fun primaryMonitoredSymptomId(): Long? = ToggleDayMarkUseCase.primaryMonitoredSymptomId(monitoredSymptomIds())
 
     private suspend fun changeDayMark(change: ToggleDayMarkUseCase.Change, dateStr: String, note: String, targetUid: String?) {
-        when (toggleDayMark(change, dateStr, note, targetUid, monitoredSymptomIds, writes)) {
+        when (toggleDayMark(change, dateStr, note, targetUid, monitoredSymptomIds, currentStationId)) {
             ToggleDayMarkUseCase.Stored.DIARY_ENTRY -> refreshAfterDiarySymptomToggle()
             ToggleDayMarkUseCase.Stored.SYMPTOM_MARK -> refreshSymptomMarks()
         }
@@ -114,7 +111,7 @@ internal class CalendarDayMarkState(
                 val existing = dayMarks.getSymptomMarkForDate(dateStr, targetUid)?.takeIf { it.id == markId }
                 if (existing != null) {
                     dayMarks.deleteSymptomMark(existing)
-                    writes.onSymptomMarkToggled(null, existing.id)
+                    remoteWrites.onSymptomMarkToggled(targetUid.orEmpty(), null, existing.id)
                 }
                 refreshSymptomMarks()
             }
@@ -155,7 +152,9 @@ internal class CalendarDayMarkState(
                     }
                     val updated = entry.copy(notes = note, stationId = stationId)
                     diaryEntries.updateEntry(updated)
-                    writes.onDiaryEntrySaved(updated, diaryEntries.getDiarySymptomsForEntry(entry.id), diaryEntries.getAllergensForEntryOnce(entry.id))
+                    remoteWrites.uploadSavedDiaryEntry(
+                        updated, diaryEntries.getDiarySymptomsForEntry(entry.id), diaryEntries.getAllergensForEntryOnce(entry.id), targetUid
+                    )
                 } else {
                     val existing = dayMarks.getSymptomMarkForDate(dateStr, targetUid)
                         ?.takeIf { ref == null || it.id == ref.id }
@@ -165,7 +164,7 @@ internal class CalendarDayMarkState(
                     }
                     val updated = existing.copy(notes = note, stationId = stationId)
                     dayMarks.updateSymptomMark(updated)
-                    writes.onSymptomMarkToggled(updated, null)
+                    remoteWrites.onSymptomMarkToggled(targetUid.orEmpty(), updated, null)
                 }
                 refreshSymptomMarks()
                 onApplied(true)
