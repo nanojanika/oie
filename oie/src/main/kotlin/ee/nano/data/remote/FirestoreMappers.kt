@@ -31,7 +31,7 @@ fun DocumentSnapshot.toSymptomMark(): SymptomMark? {
     val notes     = getString("notes") ?: ""
     val createdAt = getSafeTimestamp("createdAt")
     val stationId = stationIdOrDefault(getLong("stationId"))
-    return SymptomMark(id = id, date = date, notes = notes, createdAt = createdAt, stationId = stationId)
+    return SymptomMark(id = id, date = date, notes = notes, createdAt = createdAt, stationId = stationId, updatedAt = updatedAtOf())
 }
 
 fun DocumentSnapshot.toMedicationEntry(): MedicationEntry? {
@@ -64,7 +64,8 @@ fun DocumentSnapshot.toMedicationEntry(): MedicationEntry? {
         targetUid           = targetUid,
         reminderType        = reminderType,
         reminderWeekdays    = reminderWeekdays,
-        remoteId            = id
+        remoteId            = id,
+        updatedAt           = updatedAtOf()
     )
 }
 
@@ -86,7 +87,8 @@ fun DocumentSnapshot.toMedicationRecord(): MedicationRecord? {
         icon      = icon,
         isCustom  = isCustom,
         targetUid = targetUid,
-        createdAt = createdAt
+        createdAt = createdAt,
+        updatedAt = updatedAtOf()
     )
 }
 
@@ -101,7 +103,8 @@ fun DocumentSnapshot.toMedicationTakenLog(): MedicationTakenLog? {
         medicationEntryId = medicationEntryId,
         date              = date,
         takenAt           = takenAt,
-        takenByUid        = takenByUid
+        takenByUid        = takenByUid,
+        updatedAt         = updatedAtOf()
     )
 }
 
@@ -114,27 +117,37 @@ fun DocumentSnapshot.toQuickMark(): QuickMark? {
     val icon      = getString("icon") ?: return null
     val createdAt = getSafeTimestamp("createdAt")
     val stationId = stationIdOrDefault(getLong("stationId"))
-    return QuickMark(id = id, date = date, timeSlot = timeSlot, hour = hour, icon = icon, createdAt = createdAt, stationId = stationId)
+    return QuickMark(id = id, date = date, timeSlot = timeSlot, hour = hour, icon = icon, createdAt = createdAt, stationId = stationId, updatedAt = updatedAtOf())
 }
 
-fun quickMarkToFirestore(mark: QuickMark, isCorrection: Boolean = false): Map<String, Any?> = mapOf(
+fun quickMarkToFirestore(mark: QuickMark, isCorrection: Boolean = false): Map<String, Any?> = quickMarkFields(mark) + if (isCorrection) {
+    emptyMap()
+} else {
+    mapOf("createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())
+}
+
+fun quickMarkOutboxToFirestore(mark: QuickMark): Map<String, Any?> =
+    quickMarkFields(mark) + ("createdAt" to createdAtForUpload(mark.createdAt))
+
+private fun quickMarkFields(mark: QuickMark): Map<String, Any?> = mapOf(
     "date"      to mark.date,
     "timeSlot"  to mark.timeSlot.name,
     "hour"      to mark.hour,
     "icon"      to mark.icon,
     "stationId" to mark.stationId
-) + if (isCorrection) {
-    emptyMap()
-} else {
-    mapOf("createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())
-}
+) + updatedAtField(mark.updatedAt)
+
+internal fun updatedAtField(updatedAt: Long): Map<String, Any?> =
+    if (updatedAt > 0) mapOf("updatedAt" to updatedAt) else emptyMap()
+
+private fun DocumentSnapshot.updatedAtOf(): Long = get("updatedAt").asLongOrNull()?.takeIf { it > 0 } ?: 0L
 
 fun symptomMarkToFirestore(mark: SymptomMark): Map<String, Any?> = mapOf(
     "date"      to mark.date,
     "notes"     to mark.notes,
     "stationId" to mark.stationId,
     "createdAt" to createdAtForUpload(mark.createdAt)
-)
+) + updatedAtField(mark.updatedAt)
 
 fun diaryEntryToFirestore(
     entry: DiaryEntry,
@@ -168,7 +181,7 @@ fun diaryEntryToFirestore(
             "severity" to allergen.severity
         )
     }
-)
+) + updatedAtField(entry.updatedAt)
 
 fun diaryEntryWithDetailsFromFirestore(
     documentId: String,
@@ -191,7 +204,8 @@ fun diaryEntryWithDetailsFromFirestore(
         overallSeverity = overallSeverity,
         notes           = notes,
         createdAt       = createdAt,
-        stationId       = stationId
+        stationId       = stationId,
+        updatedAt       = data["updatedAt"].asLongOrNull()?.takeIf { it > 0 } ?: 0L
     )
     val symptoms = (data["symptoms"] as? List<*>).orEmpty().mapNotNull { raw ->
         val item = raw as? Map<*, *> ?: return@mapNotNull null

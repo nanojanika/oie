@@ -3,6 +3,7 @@ package ee.nano.sync
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import ee.nano.data.remote.diaryEntryToFirestore
+import ee.nano.data.remote.quickMarkOutboxToFirestore
 import ee.nano.data.remote.quickMarkToFirestore
 import ee.nano.data.remote.symptomMarkToFirestore
 import ee.nano.data.remote.toSymptomMark
@@ -18,6 +19,7 @@ import ee.nano.util.AppLog
 
 class DiarySyncManager(
     private val scope: CoroutineScope,
+    private val onSent: (SentRecord) -> Unit = {},
     private val onWriteRejected: () -> Unit = {}
 ) {
     private val _childrenQuickMarks = MutableStateFlow<Map<String, List<QuickMark>>>(emptyMap())
@@ -154,12 +156,18 @@ class DiarySyncManager(
                 val doc = root.collection("quickMarks").document(mark.id.toString())
                 val payload = quickMarkToFirestore(mark, isCorrection)
                 if (isCorrection) doc.set(payload, SetOptions.merge()).await() else doc.set(payload).await()
+                onSent(SentRecord.Quick(mark))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 logWriteFailure("QuickMark upload failed", e)
             }
         }
+    }
+
+    suspend fun uploadQuickMarkAwait(db: FirebaseFirestore, currentUid: String, uid: String, mark: QuickMark, isDependent: Boolean) {
+        diaryRoot(db, currentUid, uid, isDependent).collection("quickMarks").document(mark.id.toString())
+            .set(quickMarkOutboxToFirestore(mark)).await()
     }
 
     fun deleteQuickMarkRemote(db: FirebaseFirestore, currentUid: String, uid: String, markId: Long, isDependent: Boolean) {
@@ -188,6 +196,7 @@ class DiarySyncManager(
                     .collection("symptomMarks").document(mark.id.toString())
                     .set(symptomMarkToFirestore(mark))
                     .await()
+                onSent(SentRecord.Symptom(mark))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -211,6 +220,9 @@ class DiarySyncManager(
     suspend fun deleteDiaryEntryRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, entryId: Long, isDependent: Boolean) {
         diaryRoot(db, currentUid, uid, isDependent).collection("diaryEntries").document(entryId.toString()).delete().await()
     }
+
+    suspend fun uploadSymptomMarkAwait(db: FirebaseFirestore, currentUid: String, uid: String, mark: SymptomMark, isDependent: Boolean) =
+        if (isDependent) uploadDependentSymptomMarkAwait(db, currentUid, uid, mark) else uploadSymptomMarkAwait(db, uid, mark)
 
     suspend fun uploadSymptomMarkAwait(db: FirebaseFirestore, uid: String, mark: SymptomMark) {
         db.collection("marks").document(uid).collection("symptomMarks").document(mark.id.toString())
@@ -261,6 +273,7 @@ class DiarySyncManager(
                 root.collection("diaryEntries").document(entry.id.toString())
                     .set(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords))
                     .await()
+                onSent(SentRecord.Diary(entry, symptoms, allergens))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -286,6 +299,12 @@ class DiarySyncManager(
                 logWriteFailure("DiaryEntry delete failed", e)
             }
         }
+    }
+
+    suspend fun uploadDependentSymptomMarkAwait(db: FirebaseFirestore, parentUid: String, dependentId: String, mark: SymptomMark) {
+        db.collection("marks").document(parentUid).collection("dependents").document(dependentId)
+            .collection("symptomMarks").document(mark.id.toString())
+            .set(symptomMarkToFirestore(mark)).await()
     }
 
     fun uploadDependentSymptomMark(db: FirebaseFirestore, parentUid: String, dependentId: String, mark: SymptomMark) {

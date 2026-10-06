@@ -19,8 +19,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -43,8 +46,10 @@ class SyncService(
     private val authManager = AuthSyncManager(scope)
     private val profileManager = ProfileSyncManager(scope, profileStore)
     private val _writeRejected = MutableStateFlow(false)
-    private val diaryManager = DiarySyncManager(scope) { _writeRejected.value = true }
-    private val medicationManager = MedicationSyncManager(scope) { _writeRejected.value = true }
+    private val _uploaded = MutableSharedFlow<SentRecord>(extraBufferCapacity = UPLOADED_BUFFER)
+    override val uploaded: SharedFlow<SentRecord> = _uploaded.asSharedFlow()
+    private val diaryManager = DiarySyncManager(scope, _uploaded::tryEmit) { _writeRejected.value = true }
+    private val medicationManager = MedicationSyncManager(scope, _uploaded::tryEmit) { _writeRejected.value = true }
     private val relationManager = RelationSyncManager(scope, profileStore)
 
     override val isAvailable: StateFlow<Boolean> = authManager.isAvailable
@@ -189,40 +194,42 @@ class SyncService(
 
     internal class DependentBeingDeletedException : IllegalStateException("The dependent is being deleted")
 
+    private inline fun <T> awaitedWrite(uid: String, write: (current: String, isDependent: Boolean) -> T): T {
+        if (dependentCleanup.skipDeletingDependent(uid)) throw DependentBeingDeletedException()
+        val current = currentUid.value ?: error("No user")
+        return write(current, dependents.value.any { it.id == uid })
+    }
+
     override fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean) {
         if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
-        diaryManager.uploadQuickMark(dbOrThrow(), current, uid, mark, isDep, isCorrection)
+        diaryManager.uploadQuickMark(dbOrThrow(), current, uid, mark.copy(updatedAt = sendTime()), isDep, isCorrection)
     }
+    override suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark) = awaitedWrite(uid) { current, isDep -> diaryManager.uploadQuickMarkAwait(dbOrThrow(), current, uid, mark, isDep) }
     override fun deleteQuickMarkRemote(uid: String, markId: Long) {
         if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         diaryManager.deleteQuickMarkRemote(dbOrThrow(), current, uid, markId, isDep)
     }
-    override fun uploadSymptomMark(uid: String, mark: SymptomMark) = diaryManager.uploadSymptomMark(dbOrThrow(), uid, mark)
+    override fun uploadSymptomMark(uid: String, mark: SymptomMark) = diaryManager.uploadSymptomMark(dbOrThrow(), uid, mark.copy(updatedAt = sendTime()))
     override fun deleteSymptomMarkRemote(uid: String, markId: Long) = diaryManager.deleteSymptomMarkRemote(dbOrThrow(), uid, markId)
     override suspend fun fetchSymptomMarks(uid: String): List<SymptomMark> = diaryManager.fetchSymptomMarks(dbOrThrow(), uid)
 
-    override suspend fun uploadDiaryEntryFullAwait(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) {
-        if (dependentCleanup.skipDeletingDependent(uid)) throw DependentBeingDeletedException()
-        val current = currentUid.value ?: error("No user")
-        diaryManager.uploadDiaryEntryFullAwait(dbOrThrow(), current, uid, entry, s, a, sr, dependents.value.any { it.id == uid })
-    }
-    override suspend fun deleteDiaryEntryRemoteAwait(uid: String, entryId: Long) {
-        if (dependentCleanup.skipDeletingDependent(uid)) throw DependentBeingDeletedException()
-        val current = currentUid.value ?: error("No user")
-        diaryManager.deleteDiaryEntryRemoteAwait(dbOrThrow(), current, uid, entryId, dependents.value.any { it.id == uid })
-    }
-    override suspend fun uploadSymptomMarkAwait(uid: String, mark: SymptomMark) = diaryManager.uploadSymptomMarkAwait(dbOrThrow(), uid, mark)
+    override suspend fun uploadDiaryEntryFullAwait(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) =
+        awaitedWrite(uid) { current, isDep -> diaryManager.uploadDiaryEntryFullAwait(dbOrThrow(), current, uid, entry, s, a, sr, isDep) }
+    override suspend fun deleteDiaryEntryRemoteAwait(uid: String, entryId: Long) =
+        awaitedWrite(uid) { current, isDep -> diaryManager.deleteDiaryEntryRemoteAwait(dbOrThrow(), current, uid, entryId, isDep) }
+    override suspend fun uploadSymptomMarkAwait(uid: String, mark: SymptomMark) = awaitedWrite(uid) { current, isDep -> diaryManager.uploadSymptomMarkAwait(dbOrThrow(), current, uid, mark, isDep) }
     override suspend fun deleteSymptomMarkRemoteAwait(uid: String, markId: Long) = diaryManager.deleteSymptomMarkRemoteAwait(dbOrThrow(), uid, markId)
     override fun uploadMedicationRecord(uid: String, record: MedicationRecord) {
         if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
-        medicationManager.uploadMedicationRecord(dbOrThrow(), current, uid, record, isDep)
+        medicationManager.uploadMedicationRecord(dbOrThrow(), current, uid, record.copy(updatedAt = sendTime()), isDep)
     }
+    override suspend fun uploadMedicationRecordAwait(uid: String, record: MedicationRecord) = awaitedWrite(uid) { current, isDep -> medicationManager.uploadMedicationRecordAwait(dbOrThrow(), current, uid, record, isDep) }
     override fun deleteMedicationRecordRemote(uid: String, recordId: Long) {
         if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
@@ -233,8 +240,10 @@ class SyncService(
         if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
-        medicationManager.uploadMedicationEntry(dbOrThrow(), current, uid, entry, record, isDep)
+        medicationManager.uploadMedicationEntry(dbOrThrow(), current, uid, entry.copy(updatedAt = sendTime()), record, isDep)
     }
+    override suspend fun uploadMedicationEntryAwait(uid: String, entry: MedicationEntry, record: MedicationRecord?) =
+        awaitedWrite(uid) { current, isDep -> medicationManager.uploadMedicationEntryAwait(dbOrThrow(), current, uid, entry, record, isDep) }
     override fun deleteMedicationEntryRemote(uid: String, entryId: Long) {
         if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
@@ -246,7 +255,8 @@ class SyncService(
         val current = currentUid.value ?: return
         scope.launch {
             try {
-                medicationManager.uploadMedicationTakenLogAwait(dbOrThrow(), current, uid, log) { u, c -> resolveDependentTarget(u, c) }
+                medicationManager.uploadMedicationTakenLogAwait(dbOrThrow(), current, uid, log.copy(updatedAt = sendTime())) { u, c -> resolveDependentTarget(u, c) }
+                _uploaded.tryEmit(SentRecord.TakenFact(log.medicationEntryId, log.date))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -255,9 +265,7 @@ class SyncService(
             }
         }
     }
-    override suspend fun uploadMedicationTakenLogAwait(uid: String, log: MedicationTakenLog) {
-        if (dependentCleanup.skipDeletingDependent(uid)) throw DependentBeingDeletedException()
-        val current = currentUid.value ?: error("No user")
+    override suspend fun uploadMedicationTakenLogAwait(uid: String, log: MedicationTakenLog) = awaitedWrite(uid) { current, _ ->
         medicationManager.uploadMedicationTakenLogAwait(dbOrThrow(), current, uid, log) { u, c -> resolveDependentTarget(u, c) }
     }
     override fun deleteMedicationTakenLogRemote(uid: String, logId: Long) {
@@ -273,7 +281,7 @@ class SyncService(
         if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
-        diaryManager.uploadDiaryEntryFull(dbOrThrow(), current, uid, entry, s, a, sr, isDep)
+        diaryManager.uploadDiaryEntryFull(dbOrThrow(), current, uid, entry.copy(updatedAt = sendTime()), s, a, sr, isDep)
     }
 
     override fun deleteDiaryEntryRemote(uid: String, entryId: Long) {
@@ -493,7 +501,7 @@ class SyncService(
     }
     override fun uploadDependentSymptomMark(pUid: String, dId: String, mark: SymptomMark) {
         if (dependentCleanup.skipDeletingDependent(dId)) return
-        diaryManager.uploadDependentSymptomMark(dbOrThrow(), pUid, dId, mark)
+        diaryManager.uploadDependentSymptomMark(dbOrThrow(), pUid, dId, mark.copy(updatedAt = sendTime()))
     }
     override fun deleteDependentSymptomMark(pUid: String, dId: String, mId: Long) {
         if (dependentCleanup.skipDeletingDependent(dId)) return
@@ -700,3 +708,7 @@ internal fun expiredNotificationMessageIds(messages: List<SystemMessage>, nowMil
     messages.filter { msg ->
         msg.type !in DIALOG_MESSAGE_TYPES && msg.timestamp != null && nowMillis - msg.timestamp > NOTIFICATION_MESSAGE_RETENTION_MILLIS
     }.map { it.id }
+
+private fun sendTime(): Long = System.currentTimeMillis()
+
+private const val UPLOADED_BUFFER = 64

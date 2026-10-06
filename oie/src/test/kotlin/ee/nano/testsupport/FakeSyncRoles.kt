@@ -14,6 +14,7 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.RoleChangeRequest
+import ee.nano.domain.model.SentRecord
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.SystemMessage
@@ -29,6 +30,7 @@ import ee.nano.domain.sync.RelationCommands
 import ee.nano.domain.sync.RelationsState
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.sync.SyncService
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -139,12 +141,19 @@ internal class FakeSyncRoles :
     override fun reportWriteRejected() { calls += Call("reportWriteRejected"); writeRejected.value = true }
     override fun dismissWriteRejected() { calls += Call("dismissWriteRejected"); writeRejected.value = false }
 
-    private fun awaited(name: String, args: List<Any?>) {
-        calls += Call(name, args)
+    override val uploaded = MutableSharedFlow<SentRecord>(extraBufferCapacity = 16)
+
+    var duringAwait: suspend (Call) -> Unit = {}
+
+    private suspend fun awaited(name: String, args: List<Any?>) {
+        val call = Call(name, args)
+        calls += call
+        duringAwait(call)
         awaitFailure?.let { throw it }
     }
 
     override fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean) { calls += Call("uploadQuickMark", listOf(uid, mark, isCorrection)) }
+    override suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark) = awaited("uploadQuickMarkAwait", listOf(uid, mark))
     override fun deleteQuickMarkRemote(uid: String, markId: Long) { calls += Call("deleteQuickMarkRemote", listOf(uid, markId)) }
     override fun uploadSymptomMark(uid: String, mark: SymptomMark) { calls += Call("uploadSymptomMark", listOf(uid, mark)) }
     override fun deleteSymptomMarkRemote(uid: String, markId: Long) { calls += Call("deleteSymptomMarkRemote", listOf(uid, markId)) }
@@ -167,8 +176,11 @@ internal class FakeSyncRoles :
     override fun deleteDependentSymptomMark(pUid: String, dId: String, mId: Long) { calls += Call("deleteDependentSymptomMark", listOf(pUid, dId, mId)) }
 
     override fun uploadMedicationRecord(uid: String, record: MedicationRecord) { calls += Call("uploadMedicationRecord", listOf(uid, record)) }
+    override suspend fun uploadMedicationRecordAwait(uid: String, record: MedicationRecord) = awaited("uploadMedicationRecordAwait", listOf(uid, record))
     override fun deleteMedicationRecordRemote(uid: String, recordId: Long) { calls += Call("deleteMedicationRecordRemote", listOf(uid, recordId)) }
     override fun uploadMedicationEntry(uid: String, entry: MedicationEntry, record: MedicationRecord?) { calls += Call("uploadMedicationEntry", listOf(uid, entry, record)) }
+    override suspend fun uploadMedicationEntryAwait(uid: String, entry: MedicationEntry, record: MedicationRecord?) =
+        awaited("uploadMedicationEntryAwait", listOf(uid, entry, record))
     override fun deleteMedicationEntryRemote(uid: String, entryId: Long) { calls += Call("deleteMedicationEntryRemote", listOf(uid, entryId)) }
     override fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog) { calls += Call("uploadMedicationTakenLog", listOf(uid, log)) }
     override suspend fun uploadMedicationTakenLogAwait(uid: String, log: MedicationTakenLog) = awaited("uploadMedicationTakenLogAwait", listOf(uid, log))

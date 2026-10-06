@@ -119,6 +119,62 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query("SELECT date FROM symptom_marks WHERE date BETWEEN :startDate AND :endDate AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL))")
     suspend fun getMarkedDatesInRange(startDate: String, endDate: String, targetUid: String?): List<String>
 
+    @Query("SELECT * FROM diary_entries WHERE sync_state = 'PENDING' ORDER BY updated_at ASC, id ASC")
+    suspend fun getPendingDiaryEntries(): List<DiaryEntry>
+
+    @Query("SELECT * FROM quick_marks WHERE sync_state = 'PENDING' ORDER BY updated_at ASC, id ASC")
+    suspend fun getPendingQuickMarks(): List<QuickMark>
+
+    @Query("SELECT * FROM symptom_marks WHERE sync_state = 'PENDING' ORDER BY updated_at ASC, id ASC")
+    suspend fun getPendingSymptomMarks(): List<SymptomMark>
+
+    @Query("UPDATE diary_entries SET sync_state = 'SYNCED' WHERE id = :id AND updated_at = :updatedAt AND sync_state = 'PENDING'")
+    suspend fun markDiaryEntrySynced(id: Long, updatedAt: Long): Int
+
+    @Query("UPDATE quick_marks SET sync_state = 'SYNCED' WHERE id = :id AND updated_at = :updatedAt AND sync_state = 'PENDING'")
+    suspend fun markQuickMarkSynced(id: Long, updatedAt: Long): Int
+
+    @Query("UPDATE symptom_marks SET sync_state = 'SYNCED' WHERE id = :id AND updated_at = :updatedAt AND sync_state = 'PENDING'")
+    suspend fun markSymptomMarkSynced(id: Long, updatedAt: Long): Int
+
+    @Query("UPDATE diary_entries SET sync_state = 'PENDING', updated_at = :updatedAt WHERE id = :id")
+    suspend fun markDiaryEntryPending(id: Long, updatedAt: Long)
+
+    @Transaction
+    suspend fun changeEntryRows(entryId: Long, updatedAt: Long, change: suspend () -> Unit) {
+        change()
+        markDiaryEntryPending(entryId, updatedAt)
+    }
+
+    @Query("SELECT * FROM quick_marks WHERE id = :id")
+    suspend fun getQuickMarkById(id: Long): QuickMark?
+
+    @Query(
+        "SELECT l.* FROM medication_taken_log l INNER JOIN medication_entries e ON e.id = l.medication_entry_id" +
+            "WHERE (e.remote_id = :canonicalId OR (e.remote_id IS NULL AND e.id = :canonicalId)) AND l.date = :date AND l.sync_state = 'PENDING'"
+    )
+    suspend fun getPendingTakenLogsOfFact(canonicalId: Long, date: String): List<MedicationTakenLog>
+
+    @Transaction
+    suspend fun markTargetRowsSynced(targetUid: String) {
+        markTargetDiaryEntriesSynced(targetUid)
+        markTargetQuickMarksSynced(targetUid)
+        markTargetSymptomMarksSynced(targetUid)
+        markTargetMedicationRecordsSynced(targetUid)
+    }
+
+    @Query("UPDATE diary_entries SET sync_state = 'SYNCED' WHERE target_uid = :targetUid")
+    suspend fun markTargetDiaryEntriesSynced(targetUid: String)
+
+    @Query("UPDATE quick_marks SET sync_state = 'SYNCED' WHERE target_uid = :targetUid")
+    suspend fun markTargetQuickMarksSynced(targetUid: String)
+
+    @Query("UPDATE symptom_marks SET sync_state = 'SYNCED' WHERE target_uid = :targetUid")
+    suspend fun markTargetSymptomMarksSynced(targetUid: String)
+
+    @Query("UPDATE medication_records SET sync_state = 'SYNCED' WHERE target_uid = :targetUid")
+    suspend fun markTargetMedicationRecordsSynced(targetUid: String)
+
     @Insert
     suspend fun insertPendingRemoteCleanup(cleanup: PendingRemoteCleanup): Long
 
@@ -172,6 +228,7 @@ interface DiaryDao : SymptomDao, MedicationDao {
         deleteMedicationTakenLogsForTarget(targetUid)
         deleteMedicationEntriesForTarget(targetUid)
         deletePendingRemoteCleanupsForTarget(targetUid)
+        markTargetRowsSynced(targetUid)
     }
 
     @Query("DELETE FROM medication_taken_log WHERE medication_entry_id IN (SELECT id FROM medication_entries WHERE target_uid = :targetUid)")

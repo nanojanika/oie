@@ -6,12 +6,18 @@ import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SentRecord
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 interface DiaryRemoteWrites {
     val writeRejected: StateFlow<Boolean>
 
+    val uploaded: Flow<SentRecord>
+
     fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean = false)
+
+    suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark)
     fun deleteQuickMarkRemote(uid: String, markId: Long)
     fun uploadSymptomMark(uid: String, mark: SymptomMark)
     fun deleteSymptomMarkRemote(uid: String, markId: Long)

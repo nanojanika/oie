@@ -6,6 +6,7 @@ import ee.nano.domain.model.AdoptedMedicationEntry
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.SyncState
 import ee.nano.domain.model.newRecordId
 import kotlinx.coroutines.flow.Flow
 
@@ -97,7 +98,11 @@ interface MedicationDao {
         )
         return when {
             existing == null -> AdoptedMedicationEntry(insertMedicationEntryWithFreshId(toSave), inserted = true)
-            existing != toSave -> { updateMedicationEntry(toSave); AdoptedMedicationEntry(toSave, inserted = false) }
+            existing.syncState == SyncState.PENDING && existing.updatedAt > remote.updatedAt -> AdoptedMedicationEntry(existing, inserted = false)
+            existing.copy(syncState = toSave.syncState, updatedAt = toSave.updatedAt) != toSave -> {
+                updateMedicationEntry(toSave)
+                AdoptedMedicationEntry(toSave, inserted = false)
+            }
             else -> AdoptedMedicationEntry(existing, inserted = false)
         }
     }
@@ -222,6 +227,27 @@ interface MedicationDao {
 
     @Query("DELETE FROM medication_records WHERE is_custom = 1")
     suspend fun deleteCustomMedicationRecords()
+
+    @Query("SELECT * FROM medication_records WHERE sync_state = 'PENDING' ORDER BY updated_at ASC, id ASC")
+    suspend fun getPendingMedicationRecords(): List<MedicationRecord>
+
+    @Query("SELECT * FROM medication_entries WHERE sync_state = 'PENDING' ORDER BY updated_at ASC, id ASC")
+    suspend fun getPendingMedicationEntries(): List<MedicationEntry>
+
+    @Query("SELECT * FROM medication_taken_log WHERE id = :id")
+    suspend fun getMedicationTakenLogById(id: Long): MedicationTakenLog?
+
+    @Query("SELECT * FROM medication_taken_log WHERE sync_state = 'PENDING' ORDER BY updated_at ASC, id ASC")
+    suspend fun getPendingMedicationTakenLogs(): List<MedicationTakenLog>
+
+    @Query("UPDATE medication_records SET sync_state = 'SYNCED' WHERE id = :id AND updated_at = :updatedAt AND sync_state = 'PENDING'")
+    suspend fun markMedicationRecordSynced(id: Long, updatedAt: Long): Int
+
+    @Query("UPDATE medication_entries SET sync_state = 'SYNCED' WHERE id = :id AND updated_at = :updatedAt AND sync_state = 'PENDING'")
+    suspend fun markMedicationEntrySynced(id: Long, updatedAt: Long): Int
+
+    @Query("UPDATE medication_taken_log SET sync_state = 'SYNCED' WHERE id = :id AND updated_at = :updatedAt AND sync_state = 'PENDING'")
+    suspend fun markMedicationTakenLogSynced(id: Long, updatedAt: Long): Int
 }
 
 private const val FRESH_ID_ATTEMPTS = 5

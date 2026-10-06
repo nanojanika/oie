@@ -33,8 +33,8 @@ class DiaryDatabaseMigrationRegistrationTest {
 
         declared.forEach { name ->
             assertTrue(
-                "$name is declared but never passed to addMigrations(...). Room would find no " +
-                    "migration path and every device upgrading through that step would crash at " +
+                "$name is declared but never passed to addMigrations(...). Room would find no" +
+                    "migration path and every device upgrading through that step would crash at" +
                     "database open.",
                 registrationLine.contains(name)
             )
@@ -50,7 +50,7 @@ class DiaryDatabaseMigrationRegistrationTest {
             .max()
 
         assertEquals(
-            "Schema version $version has no migration ending at it. Any device on an older " +
+            "Schema version $version has no migration ending at it. Any device on an older" +
                 "version would crash at database open.",
             version,
             highestMigrationTarget
@@ -66,8 +66,8 @@ class DiaryDatabaseMigrationRegistrationTest {
             builder.contains(".addMigrations(")
         )
         assertTrue(
-            "The DiaryDatabase builder must not call any fallbackToDestructiveMigration variant. " +
-                "The Room database is the only copy of most users' health history; a missing " +
+            "The DiaryDatabase builder must not call any fallbackToDestructiveMigration variant." +
+                "The Room database is the only copy of most users' health history; a missing" +
                 "migration must fail loudly at open, not silently drop every table.",
             !builder.contains("fallbackToDestructiveMigration")
         )
@@ -103,8 +103,8 @@ class DiaryDatabaseMigrationRegistrationTest {
         val duplicated = froms.groupBy { it }.filterValues { it.size > 1 }.keys
         val expected = (1 until version).toList()
         assertEquals(
-            "Every step from 1→2 to ${version - 1}→$version must be declared exactly once. " +
-                "Missing: ${expected - froms.toSet()}, duplicated: $duplicated. " +
+            "Every step from 1→2 to ${version - 1}→$version must be declared exactly once." +
+                "Missing: ${expected - froms.toSet()}, duplicated: $duplicated." +
                 "A device on a version with no path would crash at database open.",
             expected,
             froms.sorted()
@@ -114,7 +114,7 @@ class DiaryDatabaseMigrationRegistrationTest {
     @Test
     fun `a schema snapshot is checked in for every version a migration can reach`() {
         assertTrue(
-            "exportSchema must stay true — without it no snapshot is written and no future " +
+            "exportSchema must stay true — without it no snapshot is written and no future" +
                 "migration can be tested against a real database of the previous version.",
             source.contains("exportSchema = true")
         )
@@ -125,7 +125,7 @@ class DiaryDatabaseMigrationRegistrationTest {
 
         listOf(version - 1, version).forEach { v ->
             assertTrue(
-                "oie/schemas/ee.nano.data.local.DiaryDatabase/$v.json is missing. " +
+                "oie/schemas/ee.nano.data.local.DiaryDatabase/$v.json is missing." +
                     "Present: ${present.sorted()}",
                 "$v.json" in present
             )
@@ -148,8 +148,8 @@ class DiaryDatabaseMigrationRegistrationTest {
             .joinToString("\n")
 
         assertTrue(
-            "The backfill must not read OieStation at migration time. A migration is a " +
-                "historical record: it must produce the same result forever, even if the enum " +
+            "The backfill must not read OieStation at migration time. A migration is a" +
+                "historical record: it must produce the same result forever, even if the enum" +
                 "is reordered or Tallinn stops being DEFAULT.",
             !executedSql.contains("OieStation")
         )

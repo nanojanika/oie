@@ -23,7 +23,7 @@ import ee.nano.domain.model.*
         MedicationTakenLog::class,
         PendingRemoteCleanup::class
     ],
-    version   = 15,
+    version   = 16,
     exportSchema = true
 )
 @TypeConverters(DiaryConverters::class)
@@ -55,14 +55,33 @@ abstract class DiaryDatabase : RoomDatabase() {
                 DiaryDatabase::class.java,
                 "pollen_diary.db"
             )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
             .addCallback(PrepopulateCallback())
             .build()
+
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                OUTBOX_TABLES.forEach { (table, recordedAt) ->
+                    db.execSQL("ALTER TABLE `$table` ADD COLUMN `sync_state` TEXT NOT NULL DEFAULT 'SYNCED'")
+                    db.execSQL("ALTER TABLE `$table` ADD COLUMN `updated_at` INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("UPDATE `$table` SET `updated_at` = `$recordedAt`")
+                }
+            }
+        }
+
+        private val OUTBOX_TABLES = listOf(
+            "diary_entries" to "created_at",
+            "quick_marks" to "created_at",
+            "symptom_marks" to "created_at",
+            "medication_records" to "created_at",
+            "medication_entries" to "created_at",
+            "medication_taken_log" to "taken_at"
+        )
 
         val MIGRATION_14_15 = object : Migration(14, 15) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
-                    "CREATE TABLE IF NOT EXISTS `pending_remote_cleanups` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "CREATE TABLE IF NOT EXISTS `pending_remote_cleanups` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL," +
                         "`kind` TEXT NOT NULL, `loser_id` INTEGER NOT NULL, `survivor_id` INTEGER NOT NULL, `target_uid` TEXT)"
                 )
                 collapseDuplicateDiaryEntries(db)
@@ -127,15 +146,15 @@ abstract class DiaryDatabase : RoomDatabase() {
 
         internal fun createSelfDiaryEntryGuards(db: SupportSQLiteDatabase) {
             db.execSQL(
-                "CREATE TRIGGER IF NOT EXISTS diary_entries_one_self_entry_per_date_insert " +
-                    "BEFORE INSERT ON diary_entries WHEN NEW.target_uid IS NULL " +
-                    "BEGIN SELECT RAISE(ABORT, '${DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE}') " +
+                "CREATE TRIGGER IF NOT EXISTS diary_entries_one_self_entry_per_date_insert" +
+                    "BEFORE INSERT ON diary_entries WHEN NEW.target_uid IS NULL" +
+                    "BEGIN SELECT RAISE(ABORT, '${DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE}')" +
                     "WHERE EXISTS (SELECT 1 FROM diary_entries WHERE date = NEW.date AND target_uid IS NULL AND (NEW.id IS NULL OR id != NEW.id)); END"
             )
             db.execSQL(
-                "CREATE TRIGGER IF NOT EXISTS diary_entries_one_self_entry_per_date_update " +
-                    "BEFORE UPDATE OF date, target_uid ON diary_entries WHEN NEW.target_uid IS NULL " +
-                    "BEGIN SELECT RAISE(ABORT, '${DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE}') " +
+                "CREATE TRIGGER IF NOT EXISTS diary_entries_one_self_entry_per_date_update" +
+                    "BEFORE UPDATE OF date, target_uid ON diary_entries WHEN NEW.target_uid IS NULL" +
+                    "BEGIN SELECT RAISE(ABORT, '${DayRecordConstraints.ONE_SELF_ENTRY_PER_DATE}')" +
                     "WHERE EXISTS (SELECT 1 FROM diary_entries WHERE date = NEW.date AND target_uid IS NULL AND id NOT IN (NEW.id, OLD.id)); END"
             )
         }
@@ -143,14 +162,14 @@ abstract class DiaryDatabase : RoomDatabase() {
         val MIGRATION_13_14 = object : Migration(13, 14) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
-                    "CREATE TABLE IF NOT EXISTS `diary_symptoms_new` (`diary_entry_id` INTEGER NOT NULL, " +
-                        "`symptom_id` INTEGER NOT NULL, `severity` INTEGER, PRIMARY KEY(`diary_entry_id`, `symptom_id`), " +
-                        "FOREIGN KEY(`diary_entry_id`) REFERENCES `diary_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                    "CREATE TABLE IF NOT EXISTS `diary_symptoms_new` (`diary_entry_id` INTEGER NOT NULL," +
+                        "`symptom_id` INTEGER NOT NULL, `severity` INTEGER, PRIMARY KEY(`diary_entry_id`, `symptom_id`)," +
+                        "FOREIGN KEY(`diary_entry_id`) REFERENCES `diary_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE ," +
                         "FOREIGN KEY(`symptom_id`) REFERENCES `symptom_records`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
                 )
                 db.execSQL(
-                    "INSERT INTO diary_symptoms_new (diary_entry_id, symptom_id, severity) " +
-                        "SELECT diary_entry_id, symptom_id, CASE WHEN severity BETWEEN 1 AND 5 THEN severity END FROM diary_symptoms " +
+                    "INSERT INTO diary_symptoms_new (diary_entry_id, symptom_id, severity)" +
+                        "SELECT diary_entry_id, symptom_id, CASE WHEN severity BETWEEN 1 AND 5 THEN severity END FROM diary_symptoms" +
                         "WHERE diary_entry_id IN (SELECT id FROM diary_entries) AND symptom_id IN (SELECT id FROM symptom_records)"
                 )
                 db.execSQL("DROP TABLE diary_symptoms")
@@ -191,15 +210,15 @@ abstract class DiaryDatabase : RoomDatabase() {
         internal fun createSelfSymptomMarkGuards(db: SupportSQLiteDatabase) {
             db.execSQL("DROP TRIGGER IF EXISTS symptom_marks_one_self_mark_per_date_insert")
             db.execSQL(
-                "CREATE TRIGGER IF NOT EXISTS symptom_marks_one_self_mark_per_date_insert " +
-                    "BEFORE INSERT ON symptom_marks WHEN NEW.target_uid IS NULL " +
-                    "BEGIN SELECT RAISE(ABORT, '${DayRecordConstraints.ONE_SELF_MARK_PER_DATE}') " +
+                "CREATE TRIGGER IF NOT EXISTS symptom_marks_one_self_mark_per_date_insert" +
+                    "BEFORE INSERT ON symptom_marks WHEN NEW.target_uid IS NULL" +
+                    "BEGIN SELECT RAISE(ABORT, '${DayRecordConstraints.ONE_SELF_MARK_PER_DATE}')" +
                     "WHERE EXISTS (SELECT 1 FROM symptom_marks WHERE date = NEW.date AND target_uid IS NULL AND (NEW.id IS NULL OR id != NEW.id)); END"
             )
             db.execSQL(
-                "CREATE TRIGGER IF NOT EXISTS symptom_marks_one_self_mark_per_date_update " +
-                    "BEFORE UPDATE OF date, target_uid ON symptom_marks WHEN NEW.target_uid IS NULL " +
-                    "BEGIN SELECT RAISE(ABORT, '${DayRecordConstraints.ONE_SELF_MARK_PER_DATE}') " +
+                "CREATE TRIGGER IF NOT EXISTS symptom_marks_one_self_mark_per_date_update" +
+                    "BEFORE UPDATE OF date, target_uid ON symptom_marks WHEN NEW.target_uid IS NULL" +
+                    "BEGIN SELECT RAISE(ABORT, '${DayRecordConstraints.ONE_SELF_MARK_PER_DATE}')" +
                     "WHERE EXISTS (SELECT 1 FROM symptom_marks WHERE date = NEW.date AND target_uid IS NULL AND id NOT IN (NEW.id, OLD.id)); END"
             )
         }
@@ -272,7 +291,7 @@ abstract class DiaryDatabase : RoomDatabase() {
                 )
                 newSymptoms.forEach { (name, icon) ->
                     db.execSQL(
-                        "INSERT INTO symptom_records (name_et, icon, is_custom) SELECT ?, ?, 0 " +
+                        "INSERT INTO symptom_records (name_et, icon, is_custom) SELECT ?, ?, 0" +
                         "WHERE NOT EXISTS (SELECT 1 FROM symptom_records WHERE TRIM(name_et) = ?)",
                         arrayOf(name, icon, name)
                     )
@@ -345,7 +364,7 @@ abstract class DiaryDatabase : RoomDatabase() {
                     val safeName = name.replace("'", "''")
                     val safeIcon = icon.replace("'", "''")
                     db.execSQL(
-                        "INSERT INTO medication_records (name, dosage, category, icon, is_custom, created_at) " +
+                        "INSERT INTO medication_records (name, dosage, category, icon, is_custom, created_at)" +
                         "VALUES ('$safeName', '', '$category', '$safeIcon', 0, $now)"
                     )
                 }
@@ -451,7 +470,7 @@ abstract class DiaryDatabase : RoomDatabase() {
                     val safeName = name.replace("'", "''")
                     val safeIcon = icon.replace("'", "''")
                     db.execSQL(
-                        "INSERT INTO medication_records (name, dosage, category, icon, is_custom, created_at) " +
+                        "INSERT INTO medication_records (name, dosage, category, icon, is_custom, created_at)" +
                         "VALUES ('$safeName', '', '$category', '$safeIcon', 0, $now)"
                     )
                 }

@@ -46,6 +46,30 @@ class LocalMirrorMergeTest {
     }
 
     @Test
+    fun `a medication edit made here after the mirror's copy wins, an unstamped copy leaves the mirror's`() {
+        val record = MedicationRecord(id = 4, name = "Oma", isCustom = true)
+        val course = MedicationEntry(id = 5, medicationId = 4, startDate = "2026-06-01")
+        val log = MedicationTakenLog(id = 6, medicationEntryId = 5, date = "2026-06-02")
+
+        val (layer, logs) = mergeLocalAndMirrorMedication(
+            MedicationLayer(listOf(course.copy(notes = "room", updatedAt = 300)), listOf(record.copy(dosage = "room", updatedAt = 300))),
+            listOf(log.copy(takenByUid = "room", updatedAt = 300)),
+            MedicationLayer(listOf(course.copy(notes = "mirror", updatedAt = 200)), listOf(record.copy(dosage = "mirror"))),
+            listOf(log.copy(id = 99, takenByUid = "mirror", updatedAt = 300))
+        )
+
+        assertEquals(listOf("room"), layer.entries.map { it.notes })
+        assertEquals("an unstamped mirror copy is not known to be older", listOf("mirror"), layer.records.map { it.dosage })
+        assertEquals("a tie keeps the mirror's", listOf("mirror"), logs.map { it.takenByUid })
+    }
+
+    @Test
+    fun `a zero stamp is unknown`() {
+        assertEquals(null, 0L.knownStamp())
+        assertEquals(5L, 5L.knownStamp())
+    }
+
+    @Test
     fun `a repeated id within one side keeps its first copy`() {
         val merged = merge(
             local = listOf(Row(1, "room-a"), Row(1, "room-b"), Row(2, "room2")),

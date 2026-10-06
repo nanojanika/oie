@@ -8,5 +8,5 @@ class MedicationImplContractTest : MedicationContract() {
     @get:Rule
     val database = InMemoryDiaryDatabase()
 
-    override fun createRepository() = MedicationRepositoryImpl(database.dao)
+    override fun createRepository() = MedicationRepositoryImpl(database.dao) { CONTRACT_STAMP }
 }

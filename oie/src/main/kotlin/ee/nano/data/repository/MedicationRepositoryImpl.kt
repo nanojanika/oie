@@ -6,15 +6,22 @@ import ee.nano.domain.model.AdoptedMedicationEntry
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.SyncState
 import ee.nano.domain.repository.IMedicationRepository
 import kotlinx.coroutines.flow.Flow
 
-class MedicationRepositoryImpl(private val dao: MedicationDao) : IMedicationRepository {
+class MedicationRepositoryImpl(
+    private val dao: MedicationDao,
+    private val stamp: RowStamp = RowStamp.System
+) : IMedicationRepository {
+    private fun MedicationRecord.pending() = copy(syncState = SyncState.PENDING, updatedAt = stamp.next())
+    private fun MedicationEntry.pending() = copy(syncState = SyncState.PENDING, updatedAt = stamp.next())
+    private fun MedicationTakenLog.pending() = copy(syncState = SyncState.PENDING, updatedAt = stamp.next())
 
-    override suspend fun insertMedicationWithFreshId(medication: MedicationRecord): MedicationRecord = dao.insertMedicationWithFreshId(medication)
+    override suspend fun insertMedicationWithFreshId(medication: MedicationRecord): MedicationRecord = dao.insertMedicationWithFreshId(medication.pending())
     override suspend fun adoptMedicationRecord(record: MedicationRecord, targetUid: String?): Long = dao.adoptMedicationRecord(record, targetUid)
     override suspend fun resolveMedicationRecordId(record: MedicationRecord, targetUid: String?): Long? = dao.resolveMedicationRecordId(record, targetUid)
-    override suspend fun updateMedication(medication: MedicationRecord) = dao.updateMedication(medication)
+    override suspend fun updateMedication(medication: MedicationRecord) = dao.updateMedication(medication.pending())
     override suspend fun deleteMedication(medication: MedicationRecord) = dao.deleteMedication(medication)
     override fun getAllMedications(targetUid: String?): Flow<List<MedicationRecord>> = dao.getAllMedications(targetUid)
     override suspend fun getAllMedicationsOnce(targetUid: String?): List<MedicationRecord> = dao.getAllMedicationsOnce(targetUid)
@@ -22,9 +29,9 @@ class MedicationRepositoryImpl(private val dao: MedicationDao) : IMedicationRepo
     override suspend fun getMedicationByName(name: String, targetUid: String?): MedicationRecord? = dao.getMedicationByName(name, targetUid)
     override suspend fun getMedicationRecord(id: Long): MedicationRecord? = dao.getMedicationRecord(id)
 
-    override suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry = dao.insertMedicationEntryWithFreshId(entry)
+    override suspend fun insertMedicationEntryWithFreshId(entry: MedicationEntry): MedicationEntry = dao.insertMedicationEntryWithFreshId(entry.pending())
     override suspend fun adoptMedicationEntry(remote: MedicationEntry, record: MedicationRecord?, targetUid: String?): AdoptedMedicationEntry? = dao.adoptMedicationEntry(remote, record, targetUid)
-    override suspend fun updateMedicationEntry(entry: MedicationEntry) = dao.updateMedicationEntry(entry)
+    override suspend fun updateMedicationEntry(entry: MedicationEntry) = dao.updateMedicationEntry(entry.pending())
     override suspend fun updateMedicationStatus(id: Long, status: MedicationStatus) = dao.updateMedicationStatus(id, status)
     override suspend fun syncMedicationStatuses(today: String): List<Long> = dao.syncMedicationStatuses(today)
     override suspend fun deleteMedicationEntry(entry: MedicationEntry) = dao.deleteMedicationEntry(entry)
@@ -44,7 +51,7 @@ class MedicationRepositoryImpl(private val dao: MedicationDao) : IMedicationRepo
     override suspend fun getMedicationEntriesForMonthOwn(startDate: String, endDate: String) = dao.getMedicationEntriesForMonthOwn(startDate, endDate)
     override suspend fun getMedicationEntriesForMonthTarget(startDate: String, endDate: String, targetUid: String) = dao.getMedicationEntriesForMonthTarget(startDate, endDate, targetUid)
 
-    override suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long = dao.insertMedicationTakenLog(log)
+    override suspend fun insertMedicationTakenLog(log: MedicationTakenLog): Long = dao.insertMedicationTakenLog(log.pending())
     override suspend fun deleteMedicationTakenLog(log: MedicationTakenLog) = dao.deleteMedicationTakenLog(log)
     override suspend fun getMedicationTakenLogForDate(entryId: Long, date: String, targetUid: String?) = dao.getMedicationTakenLogForDate(entryId, date, targetUid)
     override suspend fun getMedicationTakenLogsForDate(date: String, targetUid: String?) = dao.getMedicationTakenLogsForDate(date, targetUid)

@@ -11,7 +11,7 @@ class DiaryEntryImplContractTest : DiaryEntryContract() {
     @get:Rule
     val database = InMemoryDiaryDatabase()
 
-    override fun createRepository() = DiaryEntryRepositoryImpl(database.dao)
+    override fun createRepository() = DiaryEntryRepositoryImpl(database.dao) { CONTRACT_STAMP }
 
     override suspend fun seedSymptomRecord(symptomId: Long) {
         if (database.firstColumn("SELECT id FROM symptom_records WHERE id = $symptomId").isEmpty()) {

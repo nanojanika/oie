@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteConstraintException
 import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.AllergenEntry
+import ee.nano.domain.model.SyncState
 import ee.nano.domain.model.DayRecordConstraints
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
@@ -30,7 +31,7 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
     }
 
     private fun entry(date: String, targetUid: String? = null, notes: String = "", id: Long = 0) =
-        DiaryEntry(id = id, date = date, notes = notes, createdAt = 1_000L, targetUid = targetUid)
+        DiaryEntry(id = id, date = date, notes = notes, createdAt = 1_000L, targetUid = targetUid, syncState = SyncState.PENDING, updatedAt = CONTRACT_STAMP)
 
     private fun allergen(entryId: Long, name: String) =
         AllergenEntry(diaryEntryId = entryId, name = name, category = AllergenCategory.FOOD)

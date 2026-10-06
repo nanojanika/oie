@@ -3,6 +3,7 @@ package ee.nano.app
 import ee.nano.di.appModules
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.notification.NotificationChannels
+import ee.nano.sync.OutboxFlusher
 import ee.nano.sync.SyncService
 
 import android.app.Application
@@ -23,6 +24,7 @@ class OieApp : Application() {
         }
         firebaseAvailable = checkFirebase()
         koinApplication.koin.get<SyncService>()
+        koinApplication.koin.get<OutboxFlusher>().start()
         NotificationChannels.refresh(this, koinApplication.koin.get<IUserProfileRepository>().getLanguage())
     }
 

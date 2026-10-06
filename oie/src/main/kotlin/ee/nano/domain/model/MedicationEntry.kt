@@ -36,7 +36,9 @@ data class MedicationEntry(
     @ColumnInfo(name = "target_uid")             val targetUid: String? = null,
     @ColumnInfo(name = "reminder_type")          val reminderType: ReminderType = ReminderType.DAYS,
     @ColumnInfo(name = "reminder_weekdays")      val reminderWeekdays: String = "",
-    @ColumnInfo(name = "remote_id")              val remoteId: Long? = null
+    @ColumnInfo(name = "remote_id")              val remoteId: Long? = null,
+    @ColumnInfo(name = "sync_state", defaultValue = "SYNCED") val syncState: SyncState = SyncState.SYNCED,
+    @ColumnInfo(name = "updated_at", defaultValue = "0")      val updatedAt: Long = 0L
 ) {
     fun isActiveOnDate(dateIso: String): Boolean = isMedicationScheduledOn(
         startDate = startDate,

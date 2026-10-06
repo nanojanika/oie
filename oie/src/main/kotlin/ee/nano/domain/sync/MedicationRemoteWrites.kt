@@ -3,14 +3,21 @@ package ee.nano.domain.sync
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.SentRecord
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 interface MedicationRemoteWrites {
     val writeRejected: StateFlow<Boolean>
 
+    val uploaded: Flow<SentRecord>
+
     fun uploadMedicationRecord(uid: String, record: MedicationRecord)
+    suspend fun uploadMedicationRecordAwait(uid: String, record: MedicationRecord)
     fun deleteMedicationRecordRemote(uid: String, recordId: Long)
     fun uploadMedicationEntry(uid: String, entry: MedicationEntry, record: MedicationRecord? = null)
+
+    suspend fun uploadMedicationEntryAwait(uid: String, entry: MedicationEntry, record: MedicationRecord?)
     fun deleteMedicationEntryRemote(uid: String, entryId: Long)
     fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog)
     suspend fun uploadMedicationTakenLogAwait(uid: String, log: MedicationTakenLog)

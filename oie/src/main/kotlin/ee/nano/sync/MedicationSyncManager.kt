@@ -2,6 +2,8 @@ package ee.nano.sync
 
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import ee.nano.data.remote.createdAtForUpload
+import ee.nano.data.remote.updatedAtField
 import ee.nano.domain.model.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +18,7 @@ import ee.nano.util.AppLog
 
 class MedicationSyncManager(
     private val scope: CoroutineScope,
+    private val onSent: (SentRecord) -> Unit = {},
     private val onWriteRejected: () -> Unit = {}
 ) {
     private val _childrenMedicationEntries = MutableStateFlow<Map<String, List<MedicationEntry>>>(emptyMap())
@@ -102,18 +105,24 @@ class MedicationSyncManager(
     }
 
     fun uploadMedicationRecord(db: FirebaseFirestore, currentUid: String, uid: String, record: MedicationRecord, isDependent: Boolean) {
-        val targetPath = marksRoot(db, currentUid, uid, isDependent)
         scope.launch {
             try {
-                targetPath.collection("medicationRecords").document(record.id.toString())
+                marksRoot(db, currentUid, uid, isDependent).collection("medicationRecords").document(record.id.toString())
                     .set(medicationRecordPayload(record))
                     .await()
+                onSent(SentRecord.Record(record))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 logWriteFailure("MedicationRecord upload failed", e)
             }
         }
+    }
+
+    suspend fun uploadMedicationRecordAwait(db: FirebaseFirestore, currentUid: String, uid: String, record: MedicationRecord, isDependent: Boolean) {
+        marksRoot(db, currentUid, uid, isDependent).collection("medicationRecords").document(record.id.toString())
+            .set(medicationRecordPayload(record) + ("createdAt" to createdAtForUpload(record.createdAt)))
+            .await()
     }
 
     fun deleteMedicationRecordRemote(db: FirebaseFirestore, currentUid: String, uid: String, recordId: Long, isDependent: Boolean) {
@@ -139,48 +148,58 @@ class MedicationSyncManager(
         record: MedicationRecord?,
         isDependent: Boolean
     ) {
-        val targetPath = if (isDependent) {
-            db.collection("marks").document(currentUid)
-                .collection("dependents").document(uid)
-        } else {
-            db.collection("marks").document(uid)
-        }
-
         scope.launch {
             try {
-                targetPath.collection("medicationEntries").document((entry.remoteId ?: entry.id).toString())
-                    .set(mapOf(
-                        "medicationId"        to entry.medicationId,
-                        "startDate"           to entry.startDate,
-                        "endDate"             to entry.endDate,
-                        "status"              to entry.status.name,
-                        "notes"               to entry.notes,
-                        "createdAt"           to FieldValue.serverTimestamp(),
-                        "reminderEnabled"     to entry.reminderEnabled,
-                        "reminderIntervalDays" to entry.reminderIntervalDays,
-                        "reminderTime"        to entry.reminderTime,
-                        "targetUid"           to entry.targetUid,
-                        "reminderType"        to entry.reminderType.name,
-                        "reminderWeekdays"    to entry.reminderWeekdays
-                    ))
-                    .await()
-                if (record != null) {
-                    try {
-                        val recordRef = targetPath.collection("medicationRecords").document(record.id.toString())
-                        val existing = recordRef.get().await()
-                        if (!existing.exists()) {
-                            recordRef.set(medicationRecordPayload(record)).await()
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        logWriteFailure("Auto-upload medication record failed", e)
-                    }
-                }
+                writeMedicationEntry(MedicationEntryWrite(db, currentUid, uid, isDependent), entry, record, recordedAt = false)
+                onSent(SentRecord.Course(entry))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 logWriteFailure("MedicationEntry upload failed", e)
+            }
+        }
+    }
+
+    suspend fun uploadMedicationEntryAwait(
+        db: FirebaseFirestore,
+        currentUid: String,
+        uid: String,
+        entry: MedicationEntry,
+        record: MedicationRecord?,
+        isDependent: Boolean
+    ) = writeMedicationEntry(MedicationEntryWrite(db, currentUid, uid, isDependent), entry, record, recordedAt = true)
+
+    private class MedicationEntryWrite(val db: FirebaseFirestore, val currentUid: String, val uid: String, val isDependent: Boolean)
+
+    private suspend fun writeMedicationEntry(to: MedicationEntryWrite, entry: MedicationEntry, record: MedicationRecord?, recordedAt: Boolean) {
+        val targetPath = marksRoot(to.db, to.currentUid, to.uid, to.isDependent)
+        targetPath.collection("medicationEntries").document((entry.remoteId ?: entry.id).toString())
+            .set(mapOf(
+                "medicationId"        to entry.medicationId,
+                "startDate"           to entry.startDate,
+                "endDate"             to entry.endDate,
+                "status"              to entry.status.name,
+                "notes"               to entry.notes,
+                "createdAt"           to if (recordedAt) createdAtForUpload(entry.createdAt) else FieldValue.serverTimestamp(),
+                "reminderEnabled"     to entry.reminderEnabled,
+                "reminderIntervalDays" to entry.reminderIntervalDays,
+                "reminderTime"        to entry.reminderTime,
+                "targetUid"           to entry.targetUid,
+                "reminderType"        to entry.reminderType.name,
+                "reminderWeekdays"    to entry.reminderWeekdays
+            ) + updatedAtField(entry.updatedAt))
+            .await()
+        if (record != null) {
+            try {
+                val recordRef = targetPath.collection("medicationRecords").document(record.id.toString())
+                val existing = recordRef.get().await()
+                if (!existing.exists()) {
+                    recordRef.set(medicationRecordPayload(record)).await()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logWriteFailure("Auto-upload medication record failed", e)
             }
         }
     }
@@ -226,7 +245,7 @@ class MedicationSyncManager(
                 "date"              to log.date,
                 "takenAt"           to FieldValue.serverTimestamp(),
                 "takenByUid"        to log.takenByUid
-            ))
+            ) + updatedAtField(log.updatedAt))
             .await()
     }
 
@@ -266,7 +285,7 @@ class MedicationSyncManager(
         "isCustom"  to record.isCustom,
         "targetUid" to record.targetUid,
         "createdAt" to FieldValue.serverTimestamp()
-    )
+    ) + updatedAtField(record.updatedAt)
 
     private fun logWriteFailure(what: String, e: Exception) {
         AppLog.w(TAG, what, e)
