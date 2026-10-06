@@ -42,6 +42,8 @@ fi
 
 require_text 'match /pairingCodes/{code}' 'pairing code rules'
 require_text 'match /users/{uid}/{document=**}' 'owner user data rules'
+require_text 'allow write: if isSignedIn() && isOwner(uid) && !isOwnProfileDoc(uid);' 'owner wildcard leaving the own profile to its own rule'
+require_text 'match /users/{uid}/profile/data' 'owner profile rule: role once, never isInactive'
 require_text 'match /users/{childUid}/profile/{doc}' 'linked parent profile read rules'
 require_text 'match /users/{childUid}/linkedParents/{parentUid}' 'linked parent relationship rules'
 require_text 'presentsChildPairingCode(childUid)' 'pairing-code proof when creating a parent link'
