@@ -27,6 +27,7 @@ import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
 import ee.nano.util.DateUtils
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -263,6 +264,8 @@ class SyncViewModel(
                 _forecastMarkIconsByDate.value = overlays.markIconsByDate
                 _forecastSymptomsByDate.value = overlays.symptomsByDate
                 _forecastMedicationPeriods.value = overlays.medicationPeriods
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 _forecastTrendMarkedDates.value = emptySet()
                 _forecastMarkIconsByDate.value = emptyMap()

@@ -317,6 +317,8 @@ class ProfileSyncManager(
                 val docExists = try {
                     withTimeoutOrNull(DELETE_BATCH_TIMEOUT_MS) { depDoc.update(DELETING, true).await(); true }
                         ?: throw IOException("Deleting flag timed out")
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     if (!e.isNotFound()) throw e
                     false

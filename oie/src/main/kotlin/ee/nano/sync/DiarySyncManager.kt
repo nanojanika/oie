@@ -7,6 +7,7 @@ import ee.nano.data.remote.quickMarkToFirestore
 import ee.nano.data.remote.symptomMarkToFirestore
 import ee.nano.data.remote.toSymptomMark
 import ee.nano.domain.model.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -153,6 +154,8 @@ class DiarySyncManager(
                 val doc = root.collection("quickMarks").document(mark.id.toString())
                 val payload = quickMarkToFirestore(mark, isCorrection)
                 if (isCorrection) doc.set(payload, SetOptions.merge()).await() else doc.set(payload).await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logWriteFailure("QuickMark upload failed", e)
             }
@@ -170,6 +173,8 @@ class DiarySyncManager(
                 root.collection("quickMarks").document(markId.toString())
                     .delete()
                     .await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logWriteFailure("QuickMark delete failed", e)
             }
@@ -183,6 +188,8 @@ class DiarySyncManager(
                     .collection("symptomMarks").document(mark.id.toString())
                     .set(symptomMarkToFirestore(mark))
                     .await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logWriteFailure("SymptomMark upload failed", e)
             }
@@ -226,6 +233,8 @@ class DiarySyncManager(
                     .collection("symptomMarks").document(markId.toString())
                     .delete()
                     .await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logWriteFailure("SymptomMark delete failed", e)
             }
@@ -252,6 +261,8 @@ class DiarySyncManager(
                 root.collection("diaryEntries").document(entry.id.toString())
                     .set(diaryEntryToFirestore(entry, symptoms, allergens, symptomRecords))
                     .await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logWriteFailure("DiaryEntry upload failed", e)
             }
@@ -269,6 +280,8 @@ class DiarySyncManager(
                 root.collection("diaryEntries").document(entryId.toString())
                     .delete()
                     .await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logWriteFailure("DiaryEntry delete failed", e)
             }
@@ -283,6 +296,8 @@ class DiarySyncManager(
                     .collection("symptomMarks").document(mark.id.toString())
                     .set(symptomMarkToFirestore(mark))
                     .await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logWriteFailure("uploadDependentSymptomMark failed", e)
             }
@@ -296,6 +311,8 @@ class DiarySyncManager(
                     .collection("dependents").document(dependentId)
                     .collection("symptomMarks").document(markId.toString())
                     .delete().await()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logWriteFailure("deleteDependentSymptomMark failed", e)
             }

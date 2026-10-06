@@ -10,25 +10,113 @@ import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.model.OieForecastSpecies
 import ee.nano.util.AppLanguage
 import ee.nano.util.DateUtils
+import androidx.lifecycle.viewModelScope
+import ee.nano.domain.repository.IOieForecastRepository
+import ee.nano.testsupport.AppLogRule
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import ee.nano.testsupport.oieForecastViewModel
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class OieForecastViewModelTest {
 
+    @get:Rule
+    val appLog = AppLogRule()
+
+    @Before
+    fun setMainDispatcher() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @After
+    fun resetMainDispatcher() {
+        Dispatchers.resetMain()
+    }
+
     @Test
-    fun `loadLatestForecast emits content for valid snapshot`() = runBlocking {
+    fun `a cancelled forecast load stays Loading and logs no failure`() {
+        val repository = GatedForecastRepository()
+        val viewModel = oieForecastViewModel(repository = repository, profileRepository = FakeUserProfileRepository())
+
+        viewModel.onScreenShown()
+        assertTrue(viewModel.uiState.value is OieForecastUiState.Loading)
+        viewModel.viewModelScope.coroutineContext.cancelChildren()
+
+        assertTrue(viewModel.uiState.value is OieForecastUiState.Loading)
+        assertEquals(1, repository.cancelled)
+        assertEquals(0, appLog.count("OieForecast") { it.startsWith("Load failed") })
+    }
+
+    @Test
+    fun `a load superseded by a city switch is cancelled and never shows Error`() {
+        val repository = GatedForecastRepository()
+        val viewModel = oieForecastViewModel(
+            repository = repository,
+            profileRepository = FakeUserProfileRepository(OieStation.TALLINN)
+        )
+        val states = mutableListOf<OieForecastUiState>()
+        viewModel.onScreenShown()
+        repository.release("tallinn", forecastSnapshot(locationId = "tallinn"))
+        assertTrue(viewModel.uiState.value is OieForecastUiState.Content)
+
+        val recorder = viewModel.viewModelScope.launch { viewModel.uiState.collect { states += it } }
+        viewModel.retryForecastRead()
+        viewModel.selectLocation(OieForecastLocation.TARTU)
+        repository.release("tartu", forecastSnapshot(locationId = "tartu", locationName = "Tartu"))
+        recorder.cancel()
+
+        assertEquals(1, repository.cancelled)
+        assertFalse("states: $states", states.any { it is OieForecastUiState.Error })
+        val state = viewModel.uiState.value as OieForecastUiState.Content
+        assertEquals(OieForecastLocation.TARTU, state.selectedLocation)
+        assertEquals(0, appLog.count("OieForecast") { it.startsWith("Load failed") })
+    }
+
+    private class GatedForecastRepository : IOieForecastRepository {
+        private val gates = mutableMapOf<String, CompletableDeferred<OieForecastSnapshot?>>()
+        var cancelled = 0
+            private set
+
+        override suspend fun getLatestForecast(locationId: String): OieForecastSnapshot? {
+            val gate = CompletableDeferred<OieForecastSnapshot?>().also { gates[locationId] = it }
+            try {
+                return gate.await()
+            } catch (e: CancellationException) {
+                cancelled++
+                throw e
+            }
+        }
+
+        fun release(locationId: String, snapshot: OieForecastSnapshot?) {
+            checkNotNull(gates.remove(locationId)) { "no read waiting for $locationId" }.complete(snapshot)
+        }
+    }
+
+    @Test
+    fun `onScreenShown emits content for valid snapshot`() = runBlocking {
         val today = DateUtils.today()
         val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(snapshot = forecastSnapshot(date = today)),
             profileRepository = FakeUserProfileRepository(OieStation.TARTU)
         )
 
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
 
         val state = viewModel.uiState.value
         assertTrue(state is OieForecastUiState.Content)
@@ -40,13 +128,13 @@ class OieForecastViewModelTest {
     }
 
     @Test
-    fun `loadLatestForecast emits unavailable when no snapshot exists`() = runBlocking {
+    fun `onScreenShown emits unavailable when no snapshot exists`() = runBlocking {
         val viewModel = oieForecastViewModel(
             repository = FakeForecastRepository(snapshot = null),
             profileRepository = FakeUserProfileRepository()
         )
 
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
 
         assertTrue(viewModel.uiState.value is OieForecastUiState.Unavailable)
     }
@@ -58,9 +146,10 @@ class OieForecastViewModelTest {
             profileRepository = FakeUserProfileRepository()
         )
 
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
 
         assertTrue(viewModel.uiState.value is OieForecastUiState.Error)
+        assertEquals(1, appLog.count("OieForecast") { it.startsWith("Load failed") })
     }
 
     @Test
@@ -73,7 +162,7 @@ class OieForecastViewModelTest {
             profileRepository = profileRepository
         )
 
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
 
         assertEquals(1, repository.calls)
         assertEquals(0, profileRepository.stationWrites)
@@ -100,8 +189,8 @@ class OieForecastViewModelTest {
             profileRepository = profileRepository
         )
 
-        viewModel.loadLatestForecast()
-        viewModel.loadLatestForecast(OieForecastLocation.TARTU.locationId)
+        viewModel.onScreenShown()
+        viewModel.selectLocation(OieForecastLocation.TARTU)
         viewModel.selectDay(tomorrow)
 
         assertEquals(listOf("tallinn", "tartu"), repository.requestedLocationIds)
@@ -110,7 +199,7 @@ class OieForecastViewModelTest {
     }
 
     @Test
-    fun `loadLatestForecast reads canonical forecast location id`() = runBlocking {
+    fun `selectLocation reads canonical forecast location id`() = runBlocking {
         val today = DateUtils.today()
         val repository = FakeForecastRepository(
             snapshotsByLocation = mapOf(
@@ -123,8 +212,8 @@ class OieForecastViewModelTest {
             profileRepository = FakeUserProfileRepository(OieStation.TALLINN)
         )
 
-        viewModel.loadLatestForecast()
-        viewModel.loadLatestForecast(OieForecastLocation.PARNU.locationId)
+        viewModel.onScreenShown()
+        viewModel.selectLocation(OieForecastLocation.PARNU)
 
         assertEquals(listOf("tallinn", "parnu"), repository.requestedLocationIds)
         assertEquals(OieForecastLocation.PARNU, (viewModel.uiState.value as OieForecastUiState.Content).selectedLocation)
@@ -152,7 +241,7 @@ class OieForecastViewModelTest {
             profileRepository = FakeUserProfileRepository()
         )
 
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
 
         val state = viewModel.uiState.value as OieForecastUiState.Content
         val dates = state.selectableDays.map { it.date }
@@ -175,7 +264,7 @@ class OieForecastViewModelTest {
             profileRepository = FakeUserProfileRepository()
         )
 
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
 
         val state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals(15, state.selectableDays.size)
@@ -201,7 +290,7 @@ class OieForecastViewModelTest {
         )
 
         viewModel.setLastMeasuredDate(measuredDate)
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
 
         val state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals(OieForecastLocation.TALLINN, state.selectedLocation)
@@ -228,7 +317,7 @@ class OieForecastViewModelTest {
         )
 
         viewModel.setLastMeasuredDate("2026-07-11")
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
 
         val state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals(OieForecastLocation.KURESSAARE, state.selectedLocation)
@@ -254,7 +343,7 @@ class OieForecastViewModelTest {
             profileRepository = FakeUserProfileRepository(OieStation.TARTU)
         )
 
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
         var state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals(today, state.selectableDays.first().date)
 
@@ -284,7 +373,7 @@ class OieForecastViewModelTest {
             profileRepository = FakeUserProfileRepository(OieStation.TARTU)
         )
 
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
         viewModel.selectDay(laterForecastDate)
         viewModel.setLastMeasuredDate(measuredDate)
 
@@ -326,11 +415,11 @@ class OieForecastViewModelTest {
         )
 
         viewModel.setLastMeasuredDate(today)
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
         var state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals(listOf(tomorrow), state.selectableDays.map { it.date })
 
-        viewModel.loadLatestForecast(OieForecastLocation.PARNU.locationId)
+        viewModel.selectLocation(OieForecastLocation.PARNU)
 
         state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals(OieForecastLocation.PARNU, state.selectedLocation)
@@ -352,18 +441,18 @@ class OieForecastViewModelTest {
         )
 
         viewModel.setLastMeasuredDate("2026-09-26", OieStation.TALLINN)
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
         var state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals("2026-09-27", state.selectableDays.first().date)
 
-        viewModel.loadLatestForecast(OieForecastLocation.KURESSAARE.locationId)
+        viewModel.selectLocation(OieForecastLocation.KURESSAARE)
         viewModel.setLastMeasuredDate("2026-09-28", OieStation.KURESSAARE)
         state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals(OieForecastLocation.KURESSAARE, state.selectedLocation)
         assertEquals("2026-09-29", state.selectableDays.first().date)
         assertEquals("2026-09-29", state.selectedDay.date)
 
-        viewModel.loadLatestForecast(OieForecastLocation.TALLINN.locationId)
+        viewModel.selectLocation(OieForecastLocation.TALLINN)
         state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals("2026-09-27", state.selectableDays.first().date)
     }
@@ -381,13 +470,13 @@ class OieForecastViewModelTest {
             profileRepository = FakeUserProfileRepository(OieStation.TALLINN)
         )
         viewModel.setLastMeasuredDate("2026-09-26", OieStation.TALLINN)
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
 
         viewModel.setLastMeasuredDate("2026-09-28", OieStation.KURESSAARE)
         var state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals("2026-09-27", state.selectableDays.first().date)
 
-        viewModel.loadLatestForecast(OieForecastLocation.KURESSAARE.locationId)
+        viewModel.selectLocation(OieForecastLocation.KURESSAARE)
         state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals(OieForecastLocation.KURESSAARE, state.selectedLocation)
         assertEquals(listOf("2026-09-29"), state.selectableDays.map { it.date })
@@ -421,7 +510,7 @@ class OieForecastViewModelTest {
             profileRepository = FakeUserProfileRepository()
         )
 
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
 
         val state = viewModel.uiState.value as OieForecastUiState.Content
         assertEquals(listOf("ALDER", "BIRCH", "GRASS", "MUGWORT"), state.sortedSpeciesKeys)
@@ -441,7 +530,7 @@ class OieForecastViewModelTest {
             profileRepository = FakeUserProfileRepository(OieStation.TARTU)
         )
 
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
         viewModel.setLastMeasuredDate("2026-07-08 01:00:00")
 
         val state = viewModel.uiState.value as OieForecastUiState.Content
@@ -465,7 +554,7 @@ class OieForecastViewModelTest {
             profileRepository = FakeUserProfileRepository(OieStation.JOHVI)
         )
 
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
         viewModel.selectDay(tomorrow)
 
         val state = viewModel.uiState.value as OieForecastUiState.Content
@@ -494,7 +583,7 @@ class OieForecastViewModelTest {
             profileRepository = FakeUserProfileRepository()
         )
 
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
 
         val state = viewModel.uiState.value
         assertTrue(state is OieForecastUiState.Content)
@@ -531,7 +620,7 @@ class OieForecastViewModelTest {
             profileRepository = profileRepository
         )
 
-        viewModel.loadLatestForecast()
+        viewModel.onScreenShown()
 
         assertEquals(1, repository.calls)
         assertEquals(listOf("tallinn"), repository.requestedLocationIds)

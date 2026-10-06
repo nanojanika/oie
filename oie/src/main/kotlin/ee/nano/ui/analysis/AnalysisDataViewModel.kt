@@ -284,7 +284,7 @@ class AnalysisDataViewModel(
 
     private fun loadAllSymptoms() {
         viewModelScope.launch {
-            try { _allSymptoms.value = symptomCatalog.getAllSymptomsOnce() } catch (_: Exception) {}
+            try { _allSymptoms.value = symptomCatalog.getAllSymptomsOnce() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
         }
     }
 
