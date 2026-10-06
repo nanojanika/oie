@@ -59,6 +59,24 @@ internal val MedicationStrings = mapOf(
     "med.picker.monthly_day"       to mapOf(AppLanguage.ET to "Päev kuus",              AppLanguage.EN to "Day of month"),
     "med.picker.reminder"          to mapOf(AppLanguage.ET to "Meeldetuletus",          AppLanguage.EN to "Reminder"),
     "med.picker.enable_reminder"   to mapOf(AppLanguage.ET to "Luba meeldetuletus",     AppLanguage.EN to "Enable reminder"),
+    "med.picker.notifications_off" to mapOf(
+        AppLanguage.ET to "Märguanded on selle rakenduse jaoks selles telefonis välja lülitatud, seega siin meeldetuletust ei näidata.",
+        AppLanguage.EN to "Notifications for this app are off on this phone, so the reminder won't show here."
+    ),
+    "med.picker.allow_notifications" to mapOf(AppLanguage.ET to "Luba märguanded", AppLanguage.EN to "Allow notifications"),
+    "med.picker.open_notification_settings" to mapOf(AppLanguage.ET to "Ava märguannete seaded", AppLanguage.EN to "Open notification settings"),
+    "med.picker.exact_alarms_off" to mapOf(
+        AppLanguage.ET to "Täpsed alarmid pole lubatud, seega võib meeldetuletus hilineda.",
+        AppLanguage.EN to "Exact alarms aren't allowed, so the reminder may come late."
+    ),
+    "med.picker.open_alarm_settings" to mapOf(AppLanguage.ET to "Alarmid ja meeldetuletused", AppLanguage.EN to "Alarms & reminders"),
+    "med.picker.notif_rationale_title" to mapOf(AppLanguage.ET to "Luba märguanded", AppLanguage.EN to "Allow notifications"),
+    "med.picker.notif_rationale_text" to mapOf(
+        AppLanguage.ET to "Ravimi meeldetuletus on märguanne. Kui lubad märguanded, näitab telefon seda valitud kellaajal.",
+        AppLanguage.EN to "A medication reminder is a notification. Allow notifications so this phone can show it at the time you pick."
+    ),
+    "med.picker.notif_rationale_continue" to mapOf(AppLanguage.ET to "Jätka", AppLanguage.EN to "Continue"),
+    "med.picker.notif_rationale_not_now"  to mapOf(AppLanguage.ET to "Mitte praegu", AppLanguage.EN to "Not now"),
     "med.picker.time_label"        to mapOf(AppLanguage.ET to "Kellaaeg",               AppLanguage.EN to "Time"),
     "med.picker.pick_time"         to mapOf(AppLanguage.ET to "Vali kellaaeg",          AppLanguage.EN to "Pick a time"),
     "med.picker.time_keyboard"     to mapOf(AppLanguage.ET to "Sisesta kellaaeg klaviatuuriga", AppLanguage.EN to "Enter the time with the keyboard"),

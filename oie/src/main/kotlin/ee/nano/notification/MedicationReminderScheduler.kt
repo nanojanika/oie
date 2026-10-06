@@ -155,12 +155,20 @@ object MedicationReminderScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        setWakeAlarm(alarmManager, triggerAtMillis, pending, entry.id)
+        setWakeAlarm(context, alarmManager, triggerAtMillis, pending, entry.id)
         AppLog.d(TAG) { "Scheduled reminder for entry ${entry.id} at $triggerAtMillis" }
     }
 
-    private fun setWakeAlarm(alarmManager: AlarmManager, triggerAtMillis: Long, pending: PendingIntent, entryId: Long) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+    private fun setWakeAlarm(
+        context: Context,
+        alarmManager: AlarmManager,
+        triggerAtMillis: Long,
+        pending: PendingIntent,
+        entryId: Long
+    ) {
+        val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+        ExactAlarmGrant.record(context, exactAllowed)
+        if (!exactAllowed) {
             AppLog.w(TAG, "Exact alarms not permitted, using inexact") { "entry $entryId" }
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
             return
@@ -297,7 +305,7 @@ object MedicationReminderScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        setWakeAlarm(alarmManager, trigger, pending, entryId)
+        setWakeAlarm(context, alarmManager, trigger, pending, entryId)
         AppLog.d(TAG) { "Snoozed reminder for entry $entryId for $minutes mins" }
     }
 
