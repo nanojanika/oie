@@ -262,22 +262,15 @@ class SyncViewModel(
         }
     }
 
-    private val _oieHeaderExpanded = MutableStateFlow(false)
-    val oieHeaderExpanded: StateFlow<Boolean> = _oieHeaderExpanded.asStateFlow()
+    val oieHeaderExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_OIE_HEADER, false)
+    val diaryHeaderExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_DIARY_HEADER, false)
+    val analysisHeaderExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_ANALYSIS_HEADER, false)
+    val forecastHeaderExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_FORECAST_HEADER, false)
 
-    private val _diaryHeaderExpanded = MutableStateFlow(false)
-    val diaryHeaderExpanded: StateFlow<Boolean> = _diaryHeaderExpanded.asStateFlow()
-
-    private val _analysisHeaderExpanded = MutableStateFlow(false)
-    val analysisHeaderExpanded: StateFlow<Boolean> = _analysisHeaderExpanded.asStateFlow()
-
-    private val _forecastHeaderExpanded = MutableStateFlow(false)
-    val forecastHeaderExpanded: StateFlow<Boolean> = _forecastHeaderExpanded.asStateFlow()
-
-    fun setOieHeaderExpanded(expanded: Boolean) { _oieHeaderExpanded.value = expanded }
-    fun setDiaryHeaderExpanded(expanded: Boolean) { _diaryHeaderExpanded.value = expanded }
-    fun setAnalysisHeaderExpanded(expanded: Boolean) { _analysisHeaderExpanded.value = expanded }
-    fun setForecastHeaderExpanded(expanded: Boolean) { _forecastHeaderExpanded.value = expanded }
+    fun setOieHeaderExpanded(expanded: Boolean) { savedState[KEY_OIE_HEADER] = expanded }
+    fun setDiaryHeaderExpanded(expanded: Boolean) { savedState[KEY_DIARY_HEADER] = expanded }
+    fun setAnalysisHeaderExpanded(expanded: Boolean) { savedState[KEY_ANALYSIS_HEADER] = expanded }
+    fun setForecastHeaderExpanded(expanded: Boolean) { savedState[KEY_FORECAST_HEADER] = expanded }
 
     fun setLastMeasuredDate(
         date: String?,
@@ -539,5 +532,10 @@ class SyncViewModel(
         private const val FORECAST_HORIZON_DAYS = UpdateMeasuredDateUseCase.FORECAST_HORIZON_DAYS
 
         const val KEY_ACTIVE_PERSON = "sync.activePerson"
+
+        const val KEY_OIE_HEADER = "sync.oieHeaderExpanded"
+        const val KEY_DIARY_HEADER = "sync.diaryHeaderExpanded"
+        const val KEY_ANALYSIS_HEADER = "sync.analysisHeaderExpanded"
+        const val KEY_FORECAST_HEADER = "sync.forecastHeaderExpanded"
     }
 }

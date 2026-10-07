@@ -54,10 +54,24 @@ fun MedicationDayBottomSheet(
     val lang = LocalAppLanguage.current
     val sheetState = rememberModalBottomSheetState()
 
-    val initialPage = remember(allDates, initialDate) {
-        allDates.indexOfFirst { it == initialDate }.coerceAtLeast(0)
+    val dates = remember(allDates, initialDate) {
+        if (initialDate == null || initialDate in allDates) allDates else (allDates + initialDate).sorted()
     }
-    val pagerState = rememberPagerState(initialPage = initialPage) { allDates.size }
+    val initialPage = remember(dates, initialDate) { dates.indexOf(initialDate).coerceAtLeast(0) }
+    val pagerState = rememberPagerState(initialPage = initialPage) { dates.size }
+    var shownDate by rememberSaveable { mutableStateOf(initialDate) }
+    var shownDateFound by remember { mutableStateOf(false) }
+    LaunchedEffect(dates) {
+        val shown = shownDate
+        var page = if (shown == null) -1 else dates.indexOf(shown)
+        if (page < 0 && shown != null) {
+            if (!shownDateFound) return@LaunchedEffect
+            page = dates.indexOfFirst { it > shown }.takeIf { it >= 0 } ?: dates.lastIndex
+        }
+        shownDateFound = true
+        if (page >= 0 && page != pagerState.currentPage) pagerState.scrollToPage(page)
+        snapshotFlow { pagerState.currentPage }.collect { current -> dates.getOrNull(current)?.let { shownDate = it } }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -78,7 +92,7 @@ fun MedicationDayBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top
             ) { page ->
-                val dateStr = allDates[page]
+                val dateStr = dates[page]
                 val entriesOnDay = mergedEntries.filter { it.isActiveOnDate(dateStr) }
 
                 val localTakenLogs = medicationTakenLogs.filter { it.date == dateStr }

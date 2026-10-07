@@ -76,7 +76,13 @@ internal fun oieForecastViewModel(
     repository: IOieForecastRepository,
     profileRepository: IUserProfileRepository,
     contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileRepository),
-) = OieForecastViewModel(repository = repository, profileRepository = profileRepository, contextRepo = contextRepo)
+    savedState: SavedStateHandle = SavedStateHandle(),
+) = OieForecastViewModel(
+    repository = repository,
+    profileRepository = profileRepository,
+    contextRepo = contextRepo,
+    savedState = savedState,
+)
 
 internal fun <R> remoteWriteRouter(
     sync: R,
@@ -153,6 +159,7 @@ internal fun oieViewModel(
     medications: IMedicationRepository = FakeMedicationRepository(),
     profileStore: IUserProfileRepository,
     contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore),
+    savedState: SavedStateHandle = SavedStateHandle(),
 ) = OieViewModel(
     repository = repository,
     diaryEntries = diaryEntries,
@@ -162,6 +169,7 @@ internal fun oieViewModel(
     profileStore = profileStore,
     contextRepo = contextRepo,
     updateMeasuredDate = UpdateMeasuredDateUseCase(contextRepo),
+    savedState = savedState,
 )
 
 internal fun analysisDataViewModel(

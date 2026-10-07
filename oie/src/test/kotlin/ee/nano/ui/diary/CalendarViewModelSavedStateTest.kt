@@ -1,7 +1,10 @@
 package ee.nano.ui.diary
 
 import androidx.lifecycle.SavedStateHandle
+import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiarySymptom
+import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.testsupport.FakeMedicationReminderScheduler
 import ee.nano.testsupport.FakeOieRepository
@@ -11,7 +14,11 @@ import ee.nano.ui.diary.CalendarViewModel.Companion.KEY_DAY
 import ee.nano.ui.diary.CalendarViewModel.Companion.KEY_DAY_OPENING
 import ee.nano.ui.diary.CalendarViewModel.Companion.KEY_DAY_PERSON
 import ee.nano.ui.diary.CalendarViewModel.Companion.KEY_LAST_OPENING
+import ee.nano.domain.enum.OieStation
+import ee.nano.domain.enum.TimeSlot
+import ee.nano.testsupport.FakeDiaryEntryRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -44,6 +51,48 @@ class CalendarViewModelSavedStateTest {
     ).also { dispatcher.scheduler.runCurrent() }
 
     private fun CalendarViewModel.settle(): CalendarViewModel = also { dispatcher.scheduler.runCurrent() }
+
+    private fun CalendarViewModel.saveFullDay(date: String) = saveEntry(
+        dateStr = date, existingEntry = null, timeSlot = TimeSlot.FULL_DAY, hour = null, overallSeverity = 5,
+        notes = "", selectedSymptoms = emptyMap(), allergens = emptyList(), stationId = OieStation.DEFAULT.id,
+    )
+
+    @Test
+    fun `a second save tap for the same opening, as after a recreation mid-save, is ignored`() {
+        val fake = FakeDiaryEntryRepository()
+        var writes = 0
+        val diary = object : IDiaryEntryRepository by fake {
+            override suspend fun insertEntry(entry: DiaryEntry): Long = fake.insertEntry(entry).also { writes++ }
+            override suspend fun updateEntry(entry: DiaryEntry) = fake.updateEntry(entry).also { writes++ }
+            override suspend fun replaceEntryRows(entry: DiaryEntry, symptoms: List<DiarySymptom>, allergens: List<AllergenEntry>) =
+                fake.replaceEntryRows(entry, symptoms, allergens).also { writes++ }
+        }
+        val vm = calendarViewModel(
+            diaryEntries = diary, oieRepo = FakeOieRepository(emptyList()),
+            reminderScheduler = FakeMedicationReminderScheduler(), profileStore = FakeUserProfileRepository(),
+            todayProvider = { DATE }, savedState = SavedStateHandle(),
+        ).settle()
+        vm.selectDay(DATE)
+        vm.settle()
+
+        vm.saveFullDay(DATE)
+        vm.saveFullDay(DATE)
+        vm.settle()
+        val bothTaps = writes
+
+        vm.selectDay(DATE)
+        vm.settle()
+        writes = 0
+        vm.saveFullDay(DATE)
+        vm.settle()
+        assertEquals("two taps write as much as one", writes, bothTaps)
+
+        vm.selectDay(OTHER_DATE)
+        vm.settle()
+        vm.saveFullDay(OTHER_DATE)
+        vm.settle()
+        assertEquals(1, runBlocking { fake.getEntriesForDate(OTHER_DATE, null) }.size)
+    }
 
     @Test
     fun `an opened day is saved with its person and opening, and a rebuilt view model reopens it with that opening`() {
