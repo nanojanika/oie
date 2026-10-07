@@ -1,5 +1,6 @@
 package ee.nano.ui.forecast
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.domain.enum.ActiveTab
@@ -59,7 +60,8 @@ sealed interface OieForecastUiState {
 class OieForecastViewModel(
     private val repository: IOieForecastRepository,
     profileRepository: IUserProfileRepository,
-    contextRepo: ISelectedContextRepository
+    contextRepo: ISelectedContextRepository,
+    private val savedState: SavedStateHandle
 ) : ViewModel() {
     private val locations = OieForecastLocation.entries
     private var selectedLocation = OieForecastLocation.fromStation(profileRepository.getSelectedStation())
@@ -76,11 +78,12 @@ class OieForecastViewModel(
 
     private var loadJob: Job? = null
 
-    private val _activeTab = MutableStateFlow(ActiveTab.CURRENT)
+    private val _activeTab = MutableStateFlow(ActiveTab.fromSavedName(savedState.get<Any?>(KEY_ACTIVE_TAB) as? String))
     val activeTab: StateFlow<ActiveTab> = _activeTab.asStateFlow()
 
     fun setTab(tab: ActiveTab) {
         _activeTab.value = tab
+        savedState[KEY_ACTIVE_TAB] = tab.name
     }
 
     fun setLastMeasuredDate(
@@ -322,7 +325,8 @@ class OieForecastViewModel(
         }
     }
 
-    companion object {
+    internal companion object {
+        const val KEY_ACTIVE_TAB = "forecast.activeTab"
         private const val PAST_FORECAST_DAYS = 8
         private const val MAX_FORECAST_DAYS = 15
 

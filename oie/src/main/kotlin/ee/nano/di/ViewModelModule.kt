@@ -21,9 +21,9 @@ import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 
 val viewModelModule = module {
-    viewModel { OieViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { OieViewModel(get(), get(), get(), get(), get(), get(), get(), get(), savedState = get()) }
 
-    viewModel { OieForecastViewModel(get(), get(), get()) }
+    viewModel { OieForecastViewModel(get(), get(), get(), savedState = get()) }
 
     viewModel { CalendarViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), profileStore = get(), savedState = get()) }
 

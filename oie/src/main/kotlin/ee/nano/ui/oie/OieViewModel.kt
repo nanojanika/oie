@@ -27,6 +27,7 @@ import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.model.MARKED_DAY_SYMPTOM_ID
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.util.AppLog
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -66,8 +67,13 @@ class OieViewModel(
     private val medications:        IMedicationRepository,
     private val profileStore:       IUserProfileRepository,
     private val contextRepo:        ISelectedContextRepository,
-    private val updateMeasuredDate: UpdateMeasuredDateUseCase
+    private val updateMeasuredDate: UpdateMeasuredDateUseCase,
+    private val savedState:         SavedStateHandle
 ) : ViewModel() {
+
+    internal companion object {
+        const val KEY_ACTIVE_TAB = "oie.activeTab"
+    }
 
     private val _uiState = MutableStateFlow<OieUiState>(OieUiState.Loading)
     val uiState: StateFlow<OieUiState> = _uiState.asStateFlow()
@@ -75,7 +81,7 @@ class OieViewModel(
     private val _selectedPreset = MutableStateFlow(DateRangePreset.DAYS_30)
     val selectedPreset: StateFlow<DateRangePreset> = _selectedPreset.asStateFlow()
 
-    private val _activeTab = MutableStateFlow(ActiveTab.CURRENT)
+    private val _activeTab = MutableStateFlow(ActiveTab.fromSavedName(savedState.get<Any?>(KEY_ACTIVE_TAB) as? String))
     val activeTab: StateFlow<ActiveTab> = _activeTab.asStateFlow()
 
     private val _selectedStation = MutableStateFlow(profileStore.getSelectedStation())
@@ -205,6 +211,7 @@ class OieViewModel(
 
     fun setTab(tab: ActiveTab) {
         _activeTab.value = tab
+        savedState[KEY_ACTIVE_TAB] = tab.name
     }
 
     fun toggleShowSymptoms() {

@@ -371,6 +371,8 @@ class CalendarViewModel(
         onApplied: (Boolean) -> Unit = {}
     ): Unit = dayMarkState.updateSymptomMarkNote(dateStr, note, stationId, ref, onApplied)
 
+    private var savingOpening: Int? = null
+
     fun saveEntry(
         dateStr:          String,
         existingEntry:    DiaryEntry?,
@@ -383,6 +385,9 @@ class CalendarViewModel(
         stationId:        Int,
         syncedSymptomRecords: List<SymptomRecord> = emptyList()
     ) {
+        val opening = _selectedDay.value?.opening
+        if (opening != null && opening == savingOpening) return
+        savingOpening = opening
         forgetSavedDay()
         viewModelScope.launch {
             val targetUid = session.activeTargetUid
