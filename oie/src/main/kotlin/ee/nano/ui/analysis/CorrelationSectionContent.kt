@@ -10,15 +10,13 @@ import ee.nano.domain.model.MedicationRecord
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
-import ee.nano.ui.common.rememberIsActualTablet
-import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.common.targetUid
 import ee.nano.ui.diary.ChildFilterBar
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
-import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -58,7 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -209,8 +206,7 @@ fun CorrelationSectionContent(
         }
     }
 
-    val isLandscape    = rememberIsLandscape()
-    val isActualTablet = rememberIsActualTablet()
+    val compactHeight  = rememberIsCompactHeight()
     val lang = LocalAppLanguage.current
 
     var localHeaderExpanded by rememberSaveable { mutableStateOf(false) }
@@ -228,7 +224,7 @@ fun CorrelationSectionContent(
 
         AdaptiveTopBar(
             title = AppStrings.get("analysis.title", lang),
-            isLandscape = isLandscape && !isActualTablet,
+            compactHeight = compactHeight,
             centerContent = {
                 if (syncViewModel != null) {
                     val selectedContext by syncViewModel.selectedContext.collectAsStateWithLifecycle()
@@ -279,7 +275,6 @@ fun CorrelationSectionContent(
                     onDateRangePresetChanged = { syncViewModel.setDateRangePreset(it) },
                     onSharedDateRangeChanged = { s, e, u -> syncViewModel.setSharedDateRange(s, e, u) },
                     onSelectedStationChanged = { syncViewModel.setSelectedStation(it) },
-                    isLandscape = isLandscape,
                     showPlace = true
                 )
             }

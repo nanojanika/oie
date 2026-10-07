@@ -358,22 +358,35 @@ class AnalysisDataViewModelTest {
     }
 
     @Test
-    fun `a tablet opens at the 1_5x start zoom once and later keeps the user's zoom`() = runTest {
+    fun `a large window opens at the 1_5x start zoom once and later keeps the user's zoom`() = runTest {
         val vm = loaded()
-        vm.applyStartZoom(isTablet = true)
+        vm.applyStartZoom(largeWindow = true)
         assertEquals(1.5f, vm.uiState.value.zoomLevel)
 
         vm.resetZoom()
-        vm.applyStartZoom(isTablet = true)
+        vm.applyStartZoom(largeWindow = true)
         assertEquals("a later visit keeps the user's 1.0", 1f, vm.uiState.value.zoomLevel)
     }
 
     @Test
-    fun `a phone keeps the zoom it has`() = runTest {
+    fun `a compact window keeps the zoom it has`() = runTest {
         val vm = loaded()
-        vm.applyStartZoom(isTablet = false)
+        vm.applyStartZoom(largeWindow = false)
         assertEquals(1f, vm.uiState.value.zoomLevel)
-        assertEquals(2f, startZoom(2f, isTablet = true))
+        assertEquals(2f, startZoom(2f, largeWindow = true))
+    }
+
+    @Test
+    fun `a window that becomes large later still gets the start zoom once`() = runTest {
+        val vm = loaded()
+        vm.applyStartZoom(largeWindow = false)
+        vm.applyStartZoom(largeWindow = true)
+        assertEquals("the pane was maximised", 1.5f, vm.uiState.value.zoomLevel)
+
+        vm.resetZoom()
+        vm.applyStartZoom(largeWindow = false)
+        vm.applyStartZoom(largeWindow = true)
+        assertEquals("a second resize keeps the user's 1.0", 1f, vm.uiState.value.zoomLevel)
     }
 
     @Test

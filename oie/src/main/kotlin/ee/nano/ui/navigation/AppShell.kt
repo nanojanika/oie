@@ -42,8 +42,8 @@ import ee.nano.ui.analysis.CorrelationSectionContent
 import ee.nano.ui.common.LocalUndoController
 import ee.nano.ui.common.UndoBar
 import ee.nano.ui.common.rememberAppUndoController
-import ee.nano.ui.common.rememberIsActualTablet
-import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.ProvideAppWindow
+import ee.nano.ui.common.rememberWindowSizeClass
 import ee.nano.ui.diary.CalendarSectionContent
 import ee.nano.ui.diary.CalendarViewModel
 import ee.nano.ui.forecast.OieForecastSectionContent
@@ -100,18 +100,17 @@ fun AppShell(
 
     val activeSection = NavSection.valueOf(activeSectionName)
     val diarySubTab   = DiarySubTab.valueOf(diarySubTabName)
-    val isLandscape      = rememberIsLandscape()
-    val isActualTablet   = rememberIsActualTablet()
-    val isTabletLandscape = isLandscape && isActualTablet
 
     val undoController = rememberAppUndoController()
     val shellScope = rememberCoroutineScope()
 
+    ProvideAppWindow {
     CompositionLocalProvider(
         LocalAppLanguage provides currentLanguage,
         LocalUndoController provides undoController
     ) {
         val lang = LocalAppLanguage.current
+        val navigation = shellNavigation(rememberWindowSizeClass())
 
         val systemMessages by syncVm.systemMessages.collectAsStateWithLifecycle()
         systemMessages.firstOrNull { it.type in ee.nano.sync.DIALOG_MESSAGE_TYPES }?.let { sysMsg ->
@@ -168,10 +167,10 @@ fun AppShell(
             Scaffold(
             contentWindowInsets = shellContentInsets(),
             bottomBar = {
-                if (!isTabletLandscape) {
+                if (!navigation.rail) {
                     AppBottomBar(
                         activeSection = activeSection,
-                        isLandscape   = isLandscape,
+                        iconOnly      = navigation.iconOnly,
                         onSelect      = { activeSectionName = it.name }
                     )
                 }
@@ -181,9 +180,10 @@ fun AppShell(
             Row(
                 modifier = Modifier.fillMaxSize()
             ) {
-                if (isTabletLandscape) {
+                if (navigation.rail) {
                     AppNavigationRail(
                         activeSection = activeSection,
+                        iconOnly      = navigation.iconOnly,
                         onSelect      = { activeSectionName = it.name }
                     )
                 }
@@ -220,6 +220,7 @@ fun AppShell(
             }
         }
     }
+}
 }
 }
 

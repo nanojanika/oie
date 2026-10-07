@@ -26,7 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import ee.nano.domain.model.MedicationReminderTime
-import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import java.time.LocalTime
@@ -42,7 +42,7 @@ fun ReminderTimePickerDialog(
     onDismiss:   () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    val isLandscape = rememberIsLandscape()
+    val compactHeight = rememberIsCompactHeight()
     val start = MedicationReminderTime.parseOrNull(initialTime)
         ?: MedicationReminderTime.parseOrNull(MedicationReminderTime.DEFAULT)
         ?: LocalTime.of(8, 0)
@@ -52,7 +52,7 @@ fun ReminderTimePickerDialog(
         is24Hour      = true
     )
     var chosenKeyboardEntry by rememberSaveable { mutableStateOf(false) }
-    val keyboardEntry = isLandscape || chosenKeyboardEntry
+    val keyboardEntry = compactHeight || chosenKeyboardEntry
     AlertDialog(
         onDismissRequest = onDismiss,
         title            = { Text(AppStrings.get("med.picker.pick_time", lang)) },
@@ -62,7 +62,7 @@ fun ReminderTimePickerDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (keyboardEntry) TimeInput(state = pickerState) else TimePicker(state = pickerState)
-                if (!isLandscape) Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                if (!compactHeight) Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
                     IconButton(onClick = { chosenKeyboardEntry = !keyboardEntry }) {
                         Icon(
                             imageVector        = if (keyboardEntry) Icons.Outlined.Schedule else Icons.Outlined.Keyboard,

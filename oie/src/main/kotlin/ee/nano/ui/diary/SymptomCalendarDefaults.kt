@@ -1,30 +1,34 @@
 package ee.nano.ui.diary
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
+import ee.nano.ui.common.rememberIsCompactHeight
+import ee.nano.ui.common.rememberIsLargeWindow
+import ee.nano.ui.common.rememberIsWiderThanTall
 
 internal object SymptomCalendarDefaults {
     const val NOTE_MAX_LENGTH = 120
     const val NOTE_MAX_LINES = 3
     val LOADING_BOX_HEIGHT = 300.dp
 
-    const val RATIO_TABLET_LANDSCAPE = 1.4f
-    const val RATIO_TABLET_PORTRAIT = 1.0f
-    const val RATIO_PHONE_LANDSCAPE = 1.8f
-    const val RATIO_PHONE_PORTRAIT = 0.85f
+    const val RATIO_WIDE = 1.4f
+    const val RATIO_LARGE_TALL = 1.0f
+    const val RATIO_COMPACT_HEIGHT = 1.8f
+    const val RATIO_REGULAR = 0.85f
 
-    val MARKED_DAY_SIZE_LANDSCAPE = 11.dp
-    val MARKED_DAY_SIZE_PORTRAIT = 14.dp
+    val MARKED_DAY_SIZE_COMPACT_HEIGHT = 11.dp
+    val MARKED_DAY_SIZE_REGULAR = 14.dp
     val MARKED_DAY_SIZE_LEGEND = 16.dp
     val OIE_DOT_SIZE = 5.dp
     val LEGEND_ICON_SIZE = 24.dp
     val MED_STRIP_WIDTH = 3.dp
     val MED_STRIP_HEIGHT = 16.dp
 
-    val CELL_PADDING_LANDSCAPE = 1.dp
-    val CELL_PADDING_PORTRAIT = 2.dp
+    val CELL_PADDING_COMPACT_HEIGHT = 1.dp
+    val CELL_PADDING_REGULAR = 2.dp
     val TODAY_BORDER_WIDTH = 1.5.dp
     val SCREEN_PADDING = 16.dp
-    val SCREEN_PADDING_LANDSCAPE = 8.dp
+    val SCREEN_PADDING_COMPACT_HEIGHT = 8.dp
     val SPACING_COMPACT = 4.dp
     val SPACING_NORMAL = 8.dp
     val SPACING_WIDE = 16.dp
@@ -35,4 +39,15 @@ internal object SymptomCalendarDefaults {
     const val ALPHA_INFO = 0.70f
     const val ALPHA_BACKGROUND = 0.08f
     const val ALPHA_MARK_BACKGROUND = 0.15f
+}
+
+@Composable
+internal fun rememberCalendarCellRatio(): Float {
+    val wide = rememberIsWiderThanTall()
+    return when {
+        rememberIsCompactHeight() -> SymptomCalendarDefaults.RATIO_COMPACT_HEIGHT
+        wide                      -> SymptomCalendarDefaults.RATIO_WIDE
+        rememberIsLargeWindow()   -> SymptomCalendarDefaults.RATIO_LARGE_TALL
+        else                      -> SymptomCalendarDefaults.RATIO_REGULAR
+    }
 }

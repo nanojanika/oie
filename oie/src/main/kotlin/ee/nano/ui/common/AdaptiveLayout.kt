@@ -1,6 +1,5 @@
 package ee.nano.ui.common
 
-import android.content.res.Configuration
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.TopAppBar
@@ -8,7 +7,14 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.currentWindowDpSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
@@ -21,42 +27,65 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ee.nano.domain.enum.WindowSizeClass
+import androidx.window.core.layout.WindowSizeClass
 import ee.nano.util.AppLanguage
 
-@Composable
-fun rememberIsLandscape(): Boolean =
-    LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+@Immutable
+class AppWindow(val sizeClass: WindowSizeClass, val size: DpSize)
+
+private val LocalAppWindow = staticCompositionLocalOf<AppWindow?> { null }
 
 @Composable
-fun rememberWindowSizeClass(): WindowSizeClass {
-    val config  = LocalConfiguration.current
-    val widthDp = config.screenWidthDp
-    return when {
-        widthDp >= 840 -> WindowSizeClass.EXPANDED
-        widthDp >= 600 -> WindowSizeClass.MEDIUM
-        else           -> WindowSizeClass.COMPACT
-    }
+fun ProvideAppWindow(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalAppWindow provides readAppWindow(), content = content)
 }
 
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-fun rememberIsActualTablet(): Boolean {
-    val config    = LocalConfiguration.current
-    val shortSide = minOf(config.screenWidthDp, config.screenHeightDp)
-    return shortSide >= 600
-}
+private fun readAppWindow(): AppWindow =
+    AppWindow(currentWindowAdaptiveInfo().windowSizeClass, currentWindowDpSize())
+
+@Composable
+private fun appWindow(): AppWindow = LocalAppWindow.current ?: readAppWindow()
+
+@Composable
+fun rememberWindowSizeClass(): WindowSizeClass = appWindow().sizeClass
+
+val WindowSizeClass.isCompactHeight: Boolean
+    get() = !isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
+
+val WindowSizeClass.isLargeWindow: Boolean
+    get() = isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) && !isCompactHeight
+
+@Composable
+fun rememberIsCompactHeight(): Boolean = rememberWindowSizeClass().isCompactHeight
+
+@Composable
+fun rememberIsLargeWindow(): Boolean = rememberWindowSizeClass().isLargeWindow
+
+@Composable
+fun rememberIsWiderThanTall(): Boolean = appWindow().size.let { it.width > it.height }
+
+@Composable
+fun rememberWindowHeight(): Dp = appWindow().size.height
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdaptiveTopBar(
     title: String,
-    isLandscape: Boolean,
+    compactHeight: Boolean,
     onLanguageChanged: ((AppLanguage) -> Unit)? = null,
     centerContent: @Composable () -> Unit = {},
     actions: @Composable () -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
-    if (isLandscape) {
+    val trailing: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            actions()
+            if (onLanguageChanged != null) LanguageSwitcher(onLanguageChanged = onLanguageChanged)
+        }
+    }
+    if (compactHeight) {
         Row(
             modifier              = Modifier
                 .fillMaxWidth()
@@ -76,12 +105,7 @@ fun AdaptiveTopBar(
             Box(modifier = Modifier.weight(1f)) {
                 centerContent()
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                actions()
-                if (onLanguageChanged != null) {
-                    LanguageSwitcher(onLanguageChanged = onLanguageChanged)
-                }
-            }
+            trailing()
         }
     } else {
         TopAppBar(
@@ -102,14 +126,7 @@ fun AdaptiveTopBar(
                     }
                 }
             },
-            actions = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    actions()
-                    if (onLanguageChanged != null) {
-                        LanguageSwitcher(onLanguageChanged = onLanguageChanged)
-                    }
-                }
-            },
+            actions = { trailing() },
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor         = MaterialTheme.colorScheme.surface,
                 scrolledContainerColor = MaterialTheme.colorScheme.surfaceVariant

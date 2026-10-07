@@ -33,8 +33,6 @@ import ee.nano.domain.model.*
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.ui.analysis.EffectivenessTimelineUiState
 import ee.nano.ui.analysis.SelectedComparisonEvidence
-import ee.nano.ui.common.rememberIsLandscape
-import ee.nano.ui.common.rememberWindowSizeClass
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import ee.nano.util.RoundingUtils
@@ -49,7 +47,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -59,7 +56,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import ee.nano.domain.enum.WindowSizeClass
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -72,16 +68,6 @@ fun MedicationComparisonOverview(
     onClearSelection: () -> Unit = {}
 ) {
     val lang = LocalAppLanguage.current
-    
-    val isLandscape = rememberIsLandscape()
-    val sizeClass = rememberWindowSizeClass()
-    val cardWidth = if (isLandscape || sizeClass != WindowSizeClass.COMPACT) {
-        320.dp
-    } else {
-        val configuration = LocalConfiguration.current
-        val screenWidth = configuration.screenWidthDp.dp
-        (screenWidth * 0.85f).coerceAtMost(320.dp)
-    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         FlowRow(
@@ -168,20 +154,23 @@ fun MedicationComparisonOverview(
                     }
 
                     if (allComparisons.isNotEmpty()) {
-                        LazyRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalFadingEdges(),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(allComparisons) { comparison ->
-                                OieComparisonCard(
-                                    comparison = comparison,
-                                    modifier = Modifier.width(cardWidth),
-                                    selectedEvidence = selectedEvidence,
-                                    onSelectEvidence = onSelectEvidence
-                                )
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val cardWidth = (maxWidth * 0.85f).coerceAtMost(320.dp)
+                            LazyRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalFadingEdges(),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(allComparisons) { comparison ->
+                                    OieComparisonCard(
+                                        comparison = comparison,
+                                        modifier = Modifier.width(cardWidth),
+                                        selectedEvidence = selectedEvidence,
+                                        onSelectEvidence = onSelectEvidence
+                                    )
+                                }
                             }
                         }
                     }

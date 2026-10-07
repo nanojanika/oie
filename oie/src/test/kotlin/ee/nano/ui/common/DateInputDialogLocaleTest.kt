@@ -98,7 +98,7 @@ class DateInputDialogLocaleTest {
 
     @Test
     @Config(qualifiers = "en-rUS-land")
-    fun `estonian picker in landscape text input on an english phone is day-first and estonian`() {
+    fun `estonian picker in compact-height text input on an english phone is day-first and estonian`() {
         assertEquals("07.09.2026", openOnEnglishPhone(AppLanguage.ET))
         assertTrue(shown("Kuupäev"))
         assertFalse(shown("Date"))
@@ -108,14 +108,14 @@ class DateInputDialogLocaleTest {
 
     @Test
     @Config(qualifiers = "en-rUS-land")
-    fun `english picker in landscape text input on an english phone is day-first`() {
+    fun `english picker in compact-height text input on an english phone is day-first`() {
         assertEquals("07/09/2026", openOnEnglishPhone(AppLanguage.EN))
         assertTrue(shown("Date"))
         assertFalse(shown("Kuupäev"))
     }
 
     @Test
-    @Config(qualifiers = "en-rUS-port")
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-port")
     fun `estonian calendar grid on an english phone uses estonian material strings`() {
         Locale.setDefault(Locale.US)
         composeRule.setContent {
@@ -239,7 +239,7 @@ class DateInputDialogLocaleTest {
             .fetchSemanticsNodes().isNotEmpty()
 
     @Test
-    @Config(qualifiers = "en-rUS-port")
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-port")
     fun `the pane title is the dialog title, not material3's device-language dialog`() {
         Locale.setDefault(Locale.US)
         composeRule.setContent {

@@ -60,7 +60,6 @@ fun SharedContextExpandedControls(
     onDateRangePresetChanged: (DateRangePreset) -> Unit,
     onSharedDateRangeChanged: (String, String, Boolean) -> Unit,
     onSelectedStationChanged: (OieStation) -> Unit,
-    isLandscape: Boolean,
     showPlace: Boolean = true,
     showDateRange: Boolean = true,
     showPerson: Boolean = true,

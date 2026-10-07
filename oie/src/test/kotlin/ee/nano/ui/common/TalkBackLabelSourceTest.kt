@@ -32,7 +32,7 @@ class TalkBackLabelSourceTest {
         val dialog = source("ui/diary/ReminderTimePickerDialog.kt")
         assertTrue(dialog.containsCode("if (keyboardEntry) TimeInput(state = pickerState) else TimePicker(state = pickerState)"))
         assertTrue(dialog.containsCode("chosenKeyboardEntry = !keyboardEntry"))
-        assertTrue(dialog.containsCode("val keyboardEntry = isLandscape || chosenKeyboardEntry"))
+        assertTrue(dialog.containsCode("val keyboardEntry = compactHeight || chosenKeyboardEntry"))
         assertTrue(dialog.contains("\"med.picker.time_keyboard\""))
         assertTrue(dialog.contains("\"med.picker.time_dial\""))
     }

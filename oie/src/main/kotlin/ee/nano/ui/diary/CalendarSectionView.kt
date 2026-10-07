@@ -51,7 +51,7 @@ import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
-import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -62,7 +62,7 @@ fun CalendarSectionView(
     state: CalendarSectionState,
     actions: CalendarSectionActions
 ) {
-    val isLandscape = rememberIsLandscape()
+    val compactHeight = rememberIsCompactHeight()
     val lang = LocalAppLanguage.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -70,7 +70,7 @@ fun CalendarSectionView(
 
         AdaptiveTopBar(
             title = AppStrings.get("calendar.title", lang),
-            isLandscape = isLandscape,
+            compactHeight = compactHeight,
             centerContent = {
                 CompactSharedContextSummary(
                     selectedContext = state.selectedContext,
@@ -105,7 +105,7 @@ fun CalendarSectionView(
                         Tab(
                             selected = tab == state.activeSubTab,
                             onClick  = { actions.onSubTabChanged(tab) },
-                            modifier = if (isLandscape) Modifier.height(32.dp) else Modifier,
+                            modifier = if (compactHeight) Modifier.height(32.dp) else Modifier,
                             text     = {
                                 Text(
                                     text     = tab.label(lang),
@@ -180,7 +180,6 @@ fun CalendarSectionView(
                         onDateRangePresetChanged = actions.onDateRangePresetChanged,
                         onSharedDateRangeChanged = actions.onSharedDateRangeChanged,
                         onSelectedStationChanged = actions.onSelectedStationChanged,
-                        isLandscape = isLandscape,
                         showPlace = true,
                         showDateRange = false
                     )
@@ -208,7 +207,7 @@ fun CalendarSectionView(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .verticalScroll(rememberScrollState())
-                                        .padding(if (isLandscape) 8.dp else 16.dp),
+                                        .padding(if (compactHeight) 8.dp else 16.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     CalendarGrid(
@@ -254,7 +253,7 @@ fun CalendarSectionView(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .verticalScroll(rememberScrollState())
-                                                    .padding(if (isLandscape) 8.dp else 16.dp),
+                                                    .padding(if (compactHeight) 8.dp else 16.dp),
                                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
                                                 MedicationCalendarGrid(

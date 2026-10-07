@@ -3,7 +3,11 @@ package ee.nano.ui.navigation
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -38,14 +42,33 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.window.core.layout.WindowSizeClass
 import ee.nano.domain.enum.NavSection
+import ee.nano.ui.common.isCompactHeight
 import ee.nano.util.LocalAppLanguage
+
+internal enum class ShellNavigation(val rail: Boolean, val iconOnly: Boolean) {
+    BAR(rail = false, iconOnly = false),
+    ICON_BAR(rail = false, iconOnly = true),
+    RAIL(rail = true, iconOnly = false),
+    ICON_RAIL(rail = true, iconOnly = true)
+}
+
+internal fun shellNavigation(sizeClass: WindowSizeClass): ShellNavigation {
+    val rail = sizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    return when {
+        rail && sizeClass.isCompactHeight -> ShellNavigation.ICON_RAIL
+        rail                              -> ShellNavigation.RAIL
+        sizeClass.isCompactHeight         -> ShellNavigation.ICON_BAR
+        else                              -> ShellNavigation.BAR
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AppBottomBar(
     activeSection: NavSection,
-    isLandscape: Boolean,
+    iconOnly: Boolean,
     onSelect: (NavSection) -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -56,7 +79,7 @@ internal fun AppBottomBar(
     NavigationBar(
         modifier = Modifier
             .onConsumedWindowInsetsChanged { consumed = it }
-            .then(if (isLandscape) Modifier.height(40.dp + bottomInset) else Modifier),
+            .then(if (iconOnly) Modifier.height(40.dp + bottomInset) else Modifier),
         windowInsets = insets
     ) {
         NavSection.entries.forEach { section ->
@@ -67,10 +90,10 @@ internal fun AppBottomBar(
                 icon     = {
                     Icon(
                         imageVector        = if (selected) section.filledIcon else section.outlinedIcon,
-                        contentDescription = if (isLandscape) section.label(lang) else null
+                        contentDescription = if (iconOnly) section.label(lang) else null
                     )
                 },
-                label = if (!isLandscape) {
+                label = if (!iconOnly) {
                     { NavLabel(section.label(lang), if (selected) barColors.selectedTextColor else barColors.unselectedTextColor) }
                 } else null
             )
@@ -81,28 +104,36 @@ internal fun AppBottomBar(
 @Composable
 internal fun AppNavigationRail(
     activeSection: NavSection,
+    iconOnly: Boolean,
     onSelect: (NavSection) -> Unit
 ) {
     val lang = LocalAppLanguage.current
     val railColors = NavigationRailItemDefaults.colors()
-    NavigationRail(modifier = Modifier.width(104.dp)) {
-        Spacer(Modifier.weight(1f))
-        NavSection.entries.forEach { section ->
-            val selected = section == activeSection
-            NavigationRailItem(
-                modifier = Modifier.heightIn(min = 64.dp),
-                selected = selected,
-                onClick  = { onSelect(section) },
-                icon     = {
-                    Icon(
-                        imageVector        = if (selected) section.filledIcon else section.outlinedIcon,
-                        contentDescription = null
+    NavigationRail(modifier = if (iconOnly) Modifier else Modifier.width(104.dp)) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            Column(
+                modifier            = Modifier.verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                NavSection.entries.forEach { section ->
+                    val selected = section == activeSection
+                    NavigationRailItem(
+                        modifier = if (iconOnly) Modifier else Modifier.heightIn(min = 64.dp),
+                        selected = selected,
+                        onClick  = { onSelect(section) },
+                        icon     = {
+                            Icon(
+                                imageVector        = if (selected) section.filledIcon else section.outlinedIcon,
+                                contentDescription = if (iconOnly) section.label(lang) else null
+                            )
+                        },
+                        label = if (!iconOnly) {
+                            { NavLabel(section.label(lang), if (selected) railColors.selectedTextColor else railColors.unselectedTextColor) }
+                        } else null
                     )
-                },
-                label = { NavLabel(section.label(lang), if (selected) railColors.selectedTextColor else railColors.unselectedTextColor) }
-            )
+                }
+            }
         }
-        Spacer(Modifier.weight(1f))
     }
 }
 

@@ -24,8 +24,7 @@ import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.OieSeverity
-import ee.nano.ui.common.rememberIsActualTablet
-import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.theme.*
 import ee.nano.ui.common.calendarDayDescription
 import ee.nano.util.LocalAppLanguage
@@ -40,14 +39,8 @@ fun DayCell(
     extraQuickIcons: List<String> = emptyList(),
     onClick:         () -> Unit
 ) {
-    val isLandscape    = rememberIsLandscape()
-    val isActualTablet = rememberIsActualTablet()
-    val cellRatio      = when {
-        isActualTablet && isLandscape -> SymptomCalendarDefaults.RATIO_TABLET_LANDSCAPE
-        isActualTablet                -> SymptomCalendarDefaults.RATIO_TABLET_PORTRAIT
-        isLandscape                   -> SymptomCalendarDefaults.RATIO_PHONE_LANDSCAPE
-        else                          -> SymptomCalendarDefaults.RATIO_PHONE_PORTRAIT
-    }
+    val compactHeight  = rememberIsCompactHeight()
+    val cellRatio      = rememberCalendarCellRatio()
     val lang = LocalAppLanguage.current
     val showsDiary   = (day.hasDiaryEntry || extraHasDiary) && showOwnData
     val symptomIcons = day.symptomIcons + extraSymptomIcons
@@ -61,7 +54,7 @@ fun DayCell(
     Box(
         modifier = modifier
             .aspectRatio(cellRatio)
-            .padding(if (isLandscape) SymptomCalendarDefaults.CELL_PADDING_LANDSCAPE else SymptomCalendarDefaults.CELL_PADDING_PORTRAIT)
+            .padding(if (compactHeight) SymptomCalendarDefaults.CELL_PADDING_COMPACT_HEIGHT else SymptomCalendarDefaults.CELL_PADDING_REGULAR)
             .clip(RoundedCornerShape(8.dp))
             .then(
                 if (day.isToday) Modifier.border(
@@ -83,7 +76,7 @@ fun DayCell(
                 Text(
                     text      = day.dayNum.toString(),
                     style     = MaterialTheme.typography.bodySmall,
-                    fontSize  = if (isLandscape) 10.sp else MaterialTheme.typography.bodySmall.fontSize,
+                    fontSize  = if (compactHeight) 10.sp else MaterialTheme.typography.bodySmall.fontSize,
                     fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
                     color     = if (day.isToday) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurface

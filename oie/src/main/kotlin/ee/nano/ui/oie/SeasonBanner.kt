@@ -38,7 +38,7 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.OieMeasurement
-import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -56,7 +56,7 @@ fun SeasonBanner(
 ) {
     val lang = LocalAppLanguage.current
     val uriHandler = LocalUriHandler.current
-    val isLandscape = rememberIsLandscape()
+    val compactHeight = rememberIsCompactHeight()
 
     val formattedLastMeasured = lastMeasuredDate?.let { date ->
         val iso = date.take(10)
@@ -76,21 +76,21 @@ fun SeasonBanner(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
         )
     ) {
-        val vPad  = if (isLandscape) 12.dp else 16.dp
-        val hPad  = if (isLandscape) 16.dp else 20.dp
-        val emojiSize = if (isLandscape) 28.sp else 36.sp
+        val vPad  = if (compactHeight) 12.dp else 16.dp
+        val hPad  = if (compactHeight) 16.dp else 20.dp
+        val emojiSize = if (compactHeight) 28.sp else 36.sp
 
         Column(modifier = Modifier.padding(horizontal = hPad, vertical = vPad)) {
             Row(
                 verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 12.dp else 16.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 12.dp else 16.dp)
             ) {
                 Text("🌸", fontSize = emojiSize)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (showLegend) {
                         Text(
                             text       = AppStrings.get("legend.oie.title", lang),
-                            style      = if (isLandscape) MaterialTheme.typography.titleSmall
+                            style      = if (compactHeight) MaterialTheme.typography.titleSmall
                                          else MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color      = MaterialTheme.colorScheme.onSurfaceVariant
@@ -118,10 +118,10 @@ fun SeasonBanner(
             }
             
             if (showLegend) {
-                Spacer(Modifier.height(if (isLandscape) 10.dp else 14.dp))
+                Spacer(Modifier.height(if (compactHeight) 10.dp else 14.dp))
                 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SeverityLegendRow(spacing = if (isLandscape) 16.dp else 20.dp) {
+                    SeverityLegendRow(spacing = if (compactHeight) 16.dp else 20.dp) {
                         OieSeverityLegendItem(OieSeverity.LOW,      severityRangeLabel(OieSeverity.LOW, legendIndicator, lang))
                         OieSeverityLegendItem(OieSeverity.MODERATE, severityRangeLabel(OieSeverity.MODERATE, legendIndicator, lang))
                         OieSeverityLegendItem(OieSeverity.HIGH,     severityRangeLabel(OieSeverity.HIGH, legendIndicator, lang))
@@ -129,7 +129,7 @@ fun SeasonBanner(
                     
                     FlowRow(
                         modifier              = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 16.dp else 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (compactHeight) 16.dp else 20.dp),
                         verticalArrangement   = Arrangement.spacedBy(8.dp)
                     ) {
                         TrendLegendItem(OieTrend.UP, AppStrings.get("legend.trend.up", lang))
@@ -193,12 +193,12 @@ internal fun BannerSourceLocationLine(
 
 @Composable
 private fun BannerSourceLocationText(text: String, isHeadline: Boolean, isLink: Boolean) {
-    val isLandscape = rememberIsLandscape()
+    val compactHeight = rememberIsCompactHeight()
     Text(
         text       = text,
         style      = when {
             !isHeadline -> MaterialTheme.typography.bodyMedium
-            isLandscape -> MaterialTheme.typography.titleSmall
+            compactHeight -> MaterialTheme.typography.titleSmall
             else        -> MaterialTheme.typography.titleMedium
         },
         fontWeight = if (isHeadline) FontWeight.Bold else FontWeight.Normal,
