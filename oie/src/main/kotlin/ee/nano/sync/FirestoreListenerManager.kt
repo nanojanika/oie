@@ -27,6 +27,10 @@ internal class FirestoreListenerManager {
 
     val settledKeys: StateFlow<Set<String>> = _settledKeys.asStateFlow()
 
+    private val _failedKeys = MutableStateFlow<Set<String>>(emptySet())
+
+    val failedKeys: StateFlow<Set<String>> = _failedKeys.asStateFlow()
+
     fun <T> listenToCollection(
         db: FirebaseFirestore,
         currentUid: String?,
@@ -52,7 +56,7 @@ internal class FirestoreListenerManager {
             val thisReg = arrayOfNulls<ListenerRegistration>(1)
             val reg = root.collection(collection).addSnapshotListener { snap, err ->
                 if (err != null) {
-                    markSettledIfCurrent(key, thisReg[0])
+                    markSettledIfCurrent(key, thisReg[0], failed = true)
                     dropIfCurrent(collectionMapFor(target), key, thisReg[0])
                     onError(err)
                     return@addSnapshotListener
@@ -139,16 +143,18 @@ internal class FirestoreListenerManager {
         }
     }
 
-    private fun markSettledIfCurrent(key: String, reg: ListenerRegistration?) {
+    private fun markSettledIfCurrent(key: String, reg: ListenerRegistration?, failed: Boolean = false) {
         synchronized(lock) {
             val current = ownRemoteListeners[key] ?: childListeners[key] ?: dependentListeners[key]
             if (reg == null || current !== reg) return
             if (key !in _settledKeys.value) _settledKeys.update { it + key }
+            if (failed) _failedKeys.update { it + key } else if (key in _failedKeys.value) _failedKeys.update { it - key }
         }
     }
 
     private fun forgetSettled(predicate: (String) -> Boolean) {
         _settledKeys.update { keys -> keys.filterNot(predicate).toSet() }
+        _failedKeys.update { keys -> keys.filterNot(predicate).toSet() }
     }
 
     private fun <T> mapOrSkip(key: String, doc: DocumentSnapshot, mapper: (DocumentSnapshot) -> T?): T? =
@@ -230,6 +236,7 @@ internal class FirestoreListenerManager {
             roleChangeRequestListeners.values.forEach { it.remove() }; roleChangeRequestListeners.clear()
             ownRoleChangeRequestListeners.values.forEach { it.remove() }; ownRoleChangeRequestListeners.clear()
             _settledKeys.value = emptySet()
+            _failedKeys.value = emptySet()
         }
     }
 

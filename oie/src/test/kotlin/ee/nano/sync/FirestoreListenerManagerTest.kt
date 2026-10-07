@@ -475,6 +475,28 @@ class FirestoreListenerManagerTest {
     }
 
     @Test
+    fun `a listen error is also a failed key until the listener is registered again and delivers`() {
+        val fake = FakeFirestore()
+        listen(fake, SyncTarget.Self, "diaryEntries")
+        listen(fake, SyncTarget.Self, "quickMarks")
+        fake.emit("marks/u1/quickMarks")
+
+        fake.emitError("marks/u1/diaryEntries", FakeFirestore.permissionDenied())
+
+        assertEquals(setOf("self:diaryEntries"), manager.failedKeys.value)
+        listen(fake, SyncTarget.Self, "diaryEntries")
+        assertTrue(manager.failedKeys.value.isEmpty())
+        assertEquals(setOf("self:quickMarks"), manager.settledKeys.value)
+        fake.emit("marks/u1/diaryEntries")
+        assertEquals(setOf("self:quickMarks", "self:diaryEntries"), manager.settledKeys.value)
+        assertTrue(manager.failedKeys.value.isEmpty())
+
+        fake.emitError("marks/u1/quickMarks", FakeFirestore.permissionDenied())
+        manager.resetAll()
+        assertTrue(manager.failedKeys.value.isEmpty())
+    }
+
+    @Test
     fun `removing a person's listeners forgets only their settled keys, and reset forgets all`() {
         val fake = FakeFirestore()
         listen(fake, SyncTarget.Self, "quickMarks")

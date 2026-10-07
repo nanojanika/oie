@@ -88,6 +88,7 @@ class SyncService(
     override val linkedParentsSettled: StateFlow<Boolean> get() = profileManager.linkedParentsSettled
     override val dependentsSettled: StateFlow<Boolean> get() = profileManager.dependentsSettled
     override val settledListenerKeys: StateFlow<Set<String>> get() = listenerManager.settledKeys
+    override val failedListenerKeys: StateFlow<Set<String>> get() = listenerManager.failedKeys
     override val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = diaryManager.dependentSymptomMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_SYMPTOM_MARK) { it.id to it.updatedAt }
     override val dependentQuickMarks: StateFlow<Map<String, List<QuickMark>>> = diaryManager.dependentQuickMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }
     override val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = diaryManager.dependentDiaryDetails.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.entry.id to it.entry.updatedAt }
@@ -471,6 +472,11 @@ class SyncService(
         }
 
     override fun rescheduleSyncedReminders() = reminderSyncManager.resyncAll()
+
+    override fun reloadOwnData() {
+        if (!isAvailable.value) return
+        currentUid.value?.let { listenToLinkedParents(it) }
+    }
 
     private suspend fun cancelDependentReminders(depId: String) =
         cancelPersonReminders(depId, dependentMedicationEntries.value[depId].orEmpty())

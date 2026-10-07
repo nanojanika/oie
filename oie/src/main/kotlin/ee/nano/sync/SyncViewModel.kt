@@ -122,6 +122,25 @@ class SyncViewModel(
         flows.any { (it as? List<*>)?.isNotEmpty() == true }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    val ownDataState: StateFlow<OwnDataState> = combine(
+        currentUid, linkedParentsSettled, linkedParentsLoaded, hasLinkedParents,
+        combine(settledListenerKeys, listenerSettlement.failedListenerKeys) { settled, failed -> settled to failed }
+    ) { uid, settled, loaded, hasParents, (settledKeys, failedKeys) ->
+        AccountDeletionReadiness(uid != null, settled, loaded, hasParents, settledKeys, failedKeys).state
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OwnDataState.LOADING)
+
+    private fun ownDataStateNow(): OwnDataState = AccountDeletionReadiness(
+        currentUid.value != null, linkedParentsSettled.value, linkedParentsLoaded.value, hasLinkedParents.value,
+        settledListenerKeys.value, listenerSettlement.failedListenerKeys.value
+    ).state
+
+    private fun hasOwnRemoteDataNow(): Boolean = listOf(
+        remoteOwnSymptomMarks.value, remoteOwnQuickMarks.value, remoteOwnDiaryEntries.value,
+        remoteOwnMedicationEntries.value, remoteOwnMedicationRecords.value, remoteOwnMedicationTakenLogs.value
+    ).any { it.isNotEmpty() }
+
+    fun reloadOwnData() = accountCommands.reloadOwnData()
+
     val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = linkedChildrenData.childrenMedicationEntries
 
     val childrenMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = linkedChildrenData.childrenMedicationRecords
@@ -399,7 +418,8 @@ class SyncViewModel(
     }
 
     private val accountDeletion = AccountDeletionController(
-        viewModelScope, accountCommands, profileStore, linkedParentsData, hasOwnRemoteData, contextRepo, selection,
+        viewModelScope, accountCommands, profileStore, linkedParentsData, ::hasOwnRemoteDataNow, ::ownDataStateNow,
+        contextRepo, selection,
         monitoredSymptoms = ResettableState(
             snapshot = { _monitoredSymptomIds.value.let { ids -> { _monitoredSymptomIds.value = ids } } },
             reset = { _monitoredSymptomIds.value = emptySet() }

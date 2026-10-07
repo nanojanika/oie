@@ -8,4 +8,5 @@ interface AccountCommands {
     fun uploadCurrentProfile()
     fun getOwnerNickname(): String?
     fun rescheduleSyncedReminders()
+    fun reloadOwnData()
 }

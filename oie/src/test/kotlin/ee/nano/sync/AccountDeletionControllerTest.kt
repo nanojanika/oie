@@ -38,6 +38,7 @@ class AccountDeletionControllerTest {
     }
     private val selection = PersonSelectionState(context, FakePersonCacheRepository(profile), sync, sync, sync) {}
     private val hasOwnRemoteData = MutableStateFlow(false)
+    private val ownDataState = MutableStateFlow(OwnDataState.READY)
 
     private val events = mutableListOf<String>()
     private fun filtersCleared() = selection.selectedChildUids.value.isEmpty() && selection.showOwnData.value
@@ -52,11 +53,43 @@ class AccountDeletionControllerTest {
     )
 
     private fun TestScope.controller(commands: AccountCommands = sync) = AccountDeletionController(
-        backgroundScope, commands, profile, sync, hasOwnRemoteData, context, selection,
+        backgroundScope, commands, profile, sync, { hasOwnRemoteData.value }, { ownDataState.value }, context, selection,
         monitoredSymptoms = monitoredSymptoms,
         rangeAndOverlays = rangeAndOverlays,
         forecastHorizonDays = 4
     )
+
+    @Test
+    fun `before the own data has loaded the deletion is refused and nothing is reset or deleted`() = runTest {
+        selection.setActivePerson(PersonTarget.LinkedChild("child"))
+        ownDataState.value = OwnDataState.LOADING
+        val before = context.flow.value
+        val deletion = controller()
+
+        assertFalse(deletion.deleteAccount())
+
+        assertTrue(sync.calls.none { it.name == "deleteAccount" })
+        assertTrue(events.isEmpty())
+        assertEquals(before, context.flow.value)
+        assertFalse(deletion.accountDeletionInProgress.value)
+
+        ownDataState.value = OwnDataState.FAILED
+        assertFalse("a failed load is not loaded", deletion.deleteAccount())
+        assertTrue(sync.calls.none { it.name == "deleteAccount" })
+
+        ownDataState.value = OwnDataState.READY
+        assertTrue(deletion.deleteAccount())
+    }
+
+    @Test
+    fun `a closed account with parents and data is deleted once the own data has loaded`() = runTest {
+        profile.save(UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD, isInactive = true))
+        sync.hasLinkedParents.value = true
+        hasOwnRemoteData.value = true
+
+        assertTrue(controller().deleteAccount())
+        assertEquals(1, sync.calls.count { it.name == "deleteAccount" })
+    }
 
     @Test
     fun `a failed deletion resets in the original order and restores in the same order`() = runTest {
