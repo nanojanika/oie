@@ -1,6 +1,9 @@
 package ee.nano.ui.forecast
 
 import ee.nano.testsupport.FakeForecastRepository
+import ee.nano.data.repository.ForecastTimeoutException
+import ee.nano.domain.model.RemoteErrorKind
+import ee.nano.domain.model.RemoteFetchException
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.domain.enum.ActiveTab
 import ee.nano.domain.enum.OieForecastLocation
@@ -149,8 +152,31 @@ class OieForecastViewModelTest {
 
         viewModel.onScreenShown()
 
-        assertTrue(viewModel.uiState.value is OieForecastUiState.Error)
+        val state = viewModel.uiState.value as OieForecastUiState.Error
+        assertEquals(RemoteErrorKind.SERVER, state.kind)
+        assertEquals("forecast.error.server", state.messageKey)
+        assertFalse("no connection hint for a service fault", state.showsConnectionHint)
         assertEquals(1, appLog.count("OieForecast") { it.startsWith("Load failed") })
+    }
+
+    @Test
+    fun `a forecast timeout or lost connection emits the offline error`() = runBlocking {
+        listOf(
+            ForecastTimeoutException("tallinn", java.time.Duration.ofSeconds(20)),
+            RemoteFetchException(RemoteErrorKind.OFFLINE, "Network failure")
+        ).forEach { failure ->
+            val viewModel = oieForecastViewModel(
+                repository = FakeForecastRepository(error = failure),
+                profileRepository = FakeUserProfileRepository()
+            )
+
+            viewModel.onScreenShown()
+
+            val state = viewModel.uiState.value as OieForecastUiState.Error
+            assertEquals(RemoteErrorKind.OFFLINE, state.kind)
+            assertEquals("forecast.error.offline", state.messageKey)
+            assertTrue(state.showsConnectionHint)
+        }
     }
 
     @Test

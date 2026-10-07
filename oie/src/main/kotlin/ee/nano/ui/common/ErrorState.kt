@@ -22,11 +22,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ee.nano.domain.model.RemoteErrorKind
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
 @Composable
-fun ErrorState(onRetry: () -> Unit) {
+fun ErrorState(kind: RemoteErrorKind, onRetry: () -> Unit) {
     val lang = LocalAppLanguage.current
     Box(
         modifier         = Modifier.fillMaxSize().padding(32.dp),
@@ -44,7 +45,7 @@ fun ErrorState(onRetry: () -> Unit) {
                 textAlign  = TextAlign.Center
             )
             Text(
-                text      = AppStrings.get("error.generic", lang),
+                text      = AppStrings.get(errorStateMessageKey(kind), lang),
                 style     = MaterialTheme.typography.bodySmall,
                 color     = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 textAlign = TextAlign.Center
@@ -57,4 +58,9 @@ fun ErrorState(onRetry: () -> Unit) {
             }
         }
     }
+}
+
+internal fun errorStateMessageKey(kind: RemoteErrorKind): String = when (kind) {
+    RemoteErrorKind.OFFLINE -> "error.offline"
+    RemoteErrorKind.SERVER -> "error.server"
 }

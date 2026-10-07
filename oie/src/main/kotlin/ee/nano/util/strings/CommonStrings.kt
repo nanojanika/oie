@@ -5,7 +5,14 @@ import ee.nano.util.AppLanguage
 internal val CommonStrings = mapOf(
     "loading"       to mapOf(AppLanguage.ET to "Laen andmeid…",                  AppLanguage.EN to "Loading data…"),
     "error.title"   to mapOf(AppLanguage.ET to "Andmete laadimine ebaõnnestus",  AppLanguage.EN to "Failed to load data"),
-    "error.generic" to mapOf(AppLanguage.ET to "Midagi läks valesti.", AppLanguage.EN to "Something went wrong."),
+    "error.offline" to mapOf(
+        AppLanguage.ET to "Ühendus puudub või on liiga aeglane. Kontrolli internetiühendust ja proovi uuesti.",
+        AppLanguage.EN to "No connection, or it is too slow. Check your internet connection and try again."
+    ),
+    "error.server" to mapOf(
+        AppLanguage.ET to "Andmeid ei saanud teenusest kätte või rakendus ei suutnud neid lugeda. Proovi hiljem uuesti.",
+        AppLanguage.EN to "The data could not be fetched from the service or read by the app. Try again later."
+    ),
     "error.retry"   to mapOf(AppLanguage.ET to "Proovi uuesti",                  AppLanguage.EN to "Try again"),
     "error.troubleshoot" to mapOf(
         AppLanguage.ET to "Kontrolli internetiühendust ja proovi uuesti. Prognoosi andmed laaditakse Open-Meteo teenusest.",

@@ -10,6 +10,9 @@ import ee.nano.domain.model.DateRange
 import kotlinx.coroutines.CompletableDeferred
 import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.RemoteErrorKind
+import ee.nano.ui.common.errorStateMessageKey
+import ee.nano.domain.model.RemoteFetchException
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +85,26 @@ class OieViewModelTest {
     }
 
     @Test
+    fun `a lost connection shows the offline error state and an http error the server one`() = runTest {
+        RemoteErrorKind.entries.forEach { kind ->
+            val failure = RemoteFetchException(kind, "failed")
+            val repository = object : IOieRepository {
+                override suspend fun getOieData(range: String, station: OieStation): List<OieMeasurement> = throw failure
+                override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation): List<OieMeasurement> = throw failure
+                override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation): List<OieMeasurement> = throw failure
+            }
+            val viewModel = oieViewModel(repository = repository, profileStore = FakeUserProfileRepository())
+
+            viewModel.fetchOieData()
+            advanceUntilIdle()
+
+            assertEquals(OieUiState.Error(kind), viewModel.uiState.value)
+        }
+        assertEquals("error.offline", errorStateMessageKey(RemoteErrorKind.OFFLINE))
+        assertEquals("error.server", errorStateMessageKey(RemoteErrorKind.SERVER))
+    }
+
+    @Test
     fun `a failed load shows the error state and logs the cause instead of carrying it`() = runTest {
         val failure = IllegalStateException("socket closed at ohuseire")
         val repository = object : IOieRepository {
@@ -95,7 +118,7 @@ class OieViewModelTest {
             viewModel.fetchOieData()
             advanceUntilIdle()
 
-            assertEquals(OieUiState.Error, viewModel.uiState.value)
+            assertEquals(OieUiState.Error(RemoteErrorKind.SERVER), viewModel.uiState.value)
             assertTrue(lines.any { it.priority == Log.WARN && it.error === failure })
         }
     }

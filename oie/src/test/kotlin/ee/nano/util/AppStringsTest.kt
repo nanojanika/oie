@@ -416,7 +416,6 @@ class AppStringsTest {
     @Test
     fun `texts that used to be hard-coded in one language resolve in both`() {
         val translations = mapOf(
-            "error.generic" to ("Midagi läks valesti." to "Something went wrong."),
             "oie.symptoms_selected_count" to ("{count} valitud" to "{count} selected"),
             "analysis.indicators_selected_count" to ("{selected}/{total} indikaatorit" to "{selected}/{total} indicators"),
             "notif.system_channel_name" to ("Konto ja seoste muudatused" to "Account and link changes"),
@@ -427,6 +426,18 @@ class AppStringsTest {
             assertEquals(values.first, AppStrings.get(key, AppLanguage.ET))
             assertEquals(values.second, AppStrings.get(key, AppLanguage.EN))
         }
+    }
+
+    @Test
+    fun `the network error kinds have distinct estonian and english copy`() {
+        val keys = listOf("error.offline", "error.server", "forecast.error.offline", "forecast.error.server")
+
+        keys.forEach { key ->
+            AppLanguage.entries.forEach { lang -> assertTrue("$key/$lang", AppStrings.get(key, lang) != key) }
+        }
+        assertEquals(keys.size * 2, keys.flatMap { key -> AppLanguage.entries.map { AppStrings.get(key, it) } }.distinct().size)
+        assertTrue(AppStrings.get("error.offline", AppLanguage.ET).contains("internetiühendust"))
+        assertTrue(AppStrings.get("error.offline", AppLanguage.EN).contains("internet connection"))
     }
 
     @Test

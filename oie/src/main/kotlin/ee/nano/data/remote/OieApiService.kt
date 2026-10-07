@@ -1,7 +1,5 @@
 package ee.nano.data.remote
 
-import ee.nano.domain.model.OieMeasurement
-
 import retrofit2.http.GET
 import retrofit2.http.Query
 
@@ -13,5 +11,5 @@ interface OieApiService {
         @Query("resolution") resolution: String = "*",
         @Query("stations") stations: String = "23",
         @Query("type") type: String = "OIE"
-    ): List<OieMeasurement>
+    ): List<OieMeasurementDto>
 }

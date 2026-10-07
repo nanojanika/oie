@@ -105,7 +105,8 @@ internal val ForecastStrings = mapOf(
         AppLanguage.ET to "Praegune prognoosiallikas seda liiki ei paku.",
         AppLanguage.EN to "Forecast not available from current source."
     ),
-    "forecast.error.generic" to mapOf(AppLanguage.ET to "Prognoosi laadimine ebaõnnestus.", AppLanguage.EN to "Failed to load forecast data."),
+    "forecast.error.offline" to mapOf(AppLanguage.ET to "Prognoosi ei saanud laadida: ühendus puudub või on liiga aeglane.", AppLanguage.EN to "Couldn't load the forecast: no connection, or it is too slow."),
+    "forecast.error.server" to mapOf(AppLanguage.ET to "Prognoosi ei saanud Open-Meteo teenusest kätte või rakendus ei suutnud seda lugeda. Proovi hiljem uuesti.", AppLanguage.EN to "The forecast could not be fetched from Open-Meteo or read by the app. Try again later."),
     "forecast.disclaimer" to mapOf(
         AppLanguage.ET to "Prognoos pärineb Open-Meteo teenusest ja põhineb CAMS-i mudelandmetel.",
         AppLanguage.EN to "The forecast is provided through Open-Meteo and is based on CAMS model data."

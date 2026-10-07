@@ -20,7 +20,7 @@ class OpenMeteoRemoteDataSource(
     suspend fun getLatestForecast(locationId: String): OieForecastSnapshot? {
         val location = OieForecastLocation.fromLocationId(locationId) ?: return null
 
-        val response = apiService.getForecast(location.latitude, location.longitude)
+        val response = apiCall { apiService.getForecast(location.latitude, location.longitude) }.getOrThrow()
         val hourly = response.hourly
 
         val days = tallinnDays(hourly.time).map { (date, indices) ->

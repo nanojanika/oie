@@ -26,6 +26,15 @@ class HttpClientLoggingTest {
     }
 
     @Test
+    fun `every client fails in seconds on a bad network`() {
+        listOf(true, false).map { buildHttpClient(debug = it) }.forEach { client ->
+            assertEquals(10_000, client.connectTimeoutMillis)
+            assertEquals(10_000, client.readTimeoutMillis)
+            assertEquals(20_000, client.callTimeoutMillis)
+        }
+    }
+
+    @Test
     fun `a release client has no logging interceptor`() {
         val client = buildHttpClient(debug = false)
 
