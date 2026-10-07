@@ -19,7 +19,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,9 +59,8 @@ import ee.nano.util.LocalAppLanguage
 @Composable
 fun AppShell(
     forceOieTab: Boolean = false,
-    gotoDiaryMed: Boolean = false,
-    initialTargetUid: String? = null,
-    reminderEntryId: Long = -1L
+    launchNavigation: LaunchNavigation? = null,
+    onLaunchNavigationHandled: (LaunchNavigation) -> Unit = {}
 ) {
     val oieVm:       OieViewModel         = koinViewModel()
     val forecastVm:     OieForecastViewModel = koinViewModel()
@@ -93,12 +91,11 @@ fun AppShell(
     var diarySubTabName   by rememberSaveable { mutableStateOf(initialSubTabName) }
     var showEditProfile   by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(gotoDiaryMed, initialTargetUid, reminderEntryId) {
-        if (gotoDiaryMed) {
-            activeSectionName = NavSection.DIARY.name
-            diarySubTabName = DiarySubTab.MEDICATION.name
-            syncVm.selectExclusivePerson(initialTargetUid)
-        }
+    LaunchNavigationEffect(launchNavigation.takeUnless { showEditProfile }, onLaunchNavigationHandled) { request ->
+        val target = request.target()
+        activeSectionName = target.section.name
+        target.diarySubTab?.let { diarySubTabName = it.name }
+        if (target.selectsPerson) syncVm.selectExclusivePerson(target.personUid)
     }
 
     val activeSection = NavSection.valueOf(activeSectionName)

@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteFullException
 import androidx.test.core.app.ApplicationProvider
@@ -72,6 +73,15 @@ class DatabaseUpdateNoticeTest {
         assertTrue(posted.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
         assertEquals(0, posted.flags and Notification.FLAG_AUTO_CANCEL)
         assertNotNull("tapping the notice opens the app", posted.contentIntent)
+    }
+
+    @Test
+    fun `tapping the notice brings a running app forward instead of recreating it`() {
+        assertNull(DatabaseUpdateNotice.openOrNotify(app, failingOpen()))
+
+        val opened = shadowOf(checkNotNull(notice()).contentIntent).savedIntent
+        val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        assertEquals("the tap reaches a running MainActivity through onNewIntent", flags, opened.flags and flags)
     }
 
     @Test
