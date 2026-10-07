@@ -346,8 +346,8 @@ private fun DetailedComparisonSection(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val medDayLabel = AppStrings.get("analysis.day_count", lang).replace("{count}", medStats.denominator.toString())
-            val nonMedDayLabel = AppStrings.get("analysis.day_count", lang).replace("{count}", nonMedStats.denominator.toString())
+            val medDayLabel = AppStrings.getPlural("analysis.day_count", medStats.denominator, lang).replace("{count}", medStats.denominator.toString())
+            val nonMedDayLabel = AppStrings.getPlural("analysis.day_count", nonMedStats.denominator, lang).replace("{count}", nonMedStats.denominator.toString())
             val medRatePercent = if (medDenominator > 0) RoundingUtils.roundToWholePercentage(medStats.rate) else 0
             val nonMedRatePercent = if (nonMedDenominator > 0) RoundingUtils.roundToWholePercentage(nonMedStats.rate) else 0
 

@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.sp
 import ee.nano.domain.model.AccountDeletionRequest
 import ee.nano.domain.model.RoleChangeRequest
 import ee.nano.sync.SyncViewModel
+import ee.nano.util.NicknameKind
+import ee.nano.util.displayNickname
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -56,7 +58,7 @@ fun RoleChangeRequestCard(
                 Text(request.avatar, fontSize = 24.sp)
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = AppStrings.get("settings.role.request_body", lang).replace("{name}", request.nickname),
+                    text = AppStrings.get("settings.role.request_body", lang).replace("{name}", displayNickname(request.nickname, NicknameKind.CHILD, lang)),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)
                 )
@@ -95,7 +97,7 @@ fun AccountDeletionRequestCard(
                 Text(request.avatar, fontSize = 24.sp)
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = AppStrings.get("notif.delete_request_body", lang).replace("{name}", request.nickname),
+                    text = AppStrings.get("notif.delete_request_body", lang).replace("{name}", displayNickname(request.nickname, NicknameKind.CHILD, lang)),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)
                 )

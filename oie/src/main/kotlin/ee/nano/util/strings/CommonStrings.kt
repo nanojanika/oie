@@ -154,6 +154,10 @@ internal val CommonStrings = mapOf(
     "a11y.expanded"  to mapOf(AppLanguage.ET to "laiendatud", AppLanguage.EN to "expanded"),
     "a11y.collapsed" to mapOf(AppLanguage.ET to "ahendatud",  AppLanguage.EN to "collapsed"),
     "chart.a11y.sparkline" to mapOf(
+        AppLanguage.ET to "Õietolmu graafik, {days} päev: vähim {min}, suurim {max}, viimane {last} {unit}",
+        AppLanguage.EN to "Pollen chart, {days} day: lowest {min}, highest {max}, latest {last} {unit}"
+    ),
+    "chart.a11y.sparkline.plural" to mapOf(
         AppLanguage.ET to "Õietolmu graafik, {days} päeva: vähim {min}, suurim {max}, viimane {last} {unit}",
         AppLanguage.EN to "Pollen chart, {days} days: lowest {min}, highest {max}, latest {last} {unit}"
     ),

@@ -27,6 +27,8 @@ import ee.nano.domain.model.UserProfile
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import ee.nano.util.NicknameKind
+import ee.nano.util.displayNickname
 
 @Composable
 fun CompactSharedContextSummary(
@@ -160,10 +162,10 @@ private fun personLabel(
     }
     is PersonTarget.LinkedChild -> linkedChildren
         .firstOrNull { it.uid == target.uid }
-        ?.let { "${it.avatar} ${it.nickname}" }
+        ?.let { "${it.avatar} ${displayNickname(it.nickname, NicknameKind.CHILD, lang)}" }
         ?: target.uid
     is PersonTarget.ManagedDependent -> dependents
         .firstOrNull { it.id == target.id }
-        ?.let { "${it.avatar} ${it.nickname}" }
+        ?.let { "${it.avatar} ${displayNickname(it.nickname, NicknameKind.PERSON, lang)}" }
         ?: target.id
 }

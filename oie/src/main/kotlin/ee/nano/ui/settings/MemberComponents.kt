@@ -22,6 +22,8 @@ import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.LinkedParent
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import ee.nano.util.NicknameKind
+import ee.nano.util.displayNickname
 
 @Composable
 fun LinkedParentRow(
@@ -42,7 +44,7 @@ fun LinkedParentRow(
             Text(parent.avatar, fontSize = 28.sp)
             Column {
                 Text(
-                    text  = parent.nickname,
+                    text  = displayNickname(parent.nickname, NicknameKind.PARENT, lang),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
@@ -75,7 +77,7 @@ fun LinkedChildRow(
             Text(child.avatar, fontSize = 28.sp)
             Column {
                 Text(
-                    text  = child.nickname,
+                    text  = displayNickname(child.nickname, NicknameKind.CHILD, lang),
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (child.isInactive) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface
                 )
@@ -120,7 +122,7 @@ fun DependentPersonRow(
             Text(person.avatar, fontSize = 28.sp)
             Column {
                 Text(
-                    text  = person.nickname,
+                    text  = displayNickname(person.nickname, NicknameKind.PERSON, lang),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(

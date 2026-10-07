@@ -28,6 +28,7 @@ import ee.nano.ui.analysis.EXPORT_SELF_KEY
 import ee.nano.ui.common.rememberSyncReadiness
 import ee.nano.util.AppLanguage
 import ee.nano.util.DateUtils
+import ee.nano.util.LocalAppLanguage
 
 @Composable
 fun CalendarSectionContent(

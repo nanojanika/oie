@@ -26,6 +26,8 @@ import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.theme.sheetContainer
+import ee.nano.util.NicknameKind
+import ee.nano.util.displayNickname
 
 const val EXPORT_SELF_KEY = "self"
 
@@ -247,7 +249,7 @@ fun exportPersonOptions(
         val key = "child:${child.uid}"
         options += ExportPersonOption(
             key = key,
-            displayName = "${child.avatar} ${child.nickname}",
+            displayName = "${child.avatar} ${displayNickname(child.nickname, NicknameKind.CHILD, lang)}",
             isActive = activePerson == PersonTarget.LinkedChild(child.uid)
         )
     }
@@ -255,7 +257,7 @@ fun exportPersonOptions(
         val key = "dependent:${dependent.id}"
         options += ExportPersonOption(
             key = key,
-            displayName = "${dependent.avatar} ${dependent.nickname}",
+            displayName = "${dependent.avatar} ${displayNickname(dependent.nickname, NicknameKind.PERSON, lang)}",
             isActive = activePerson == PersonTarget.ManagedDependent(dependent.id)
         )
     }

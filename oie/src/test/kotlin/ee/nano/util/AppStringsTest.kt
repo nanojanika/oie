@@ -40,6 +40,21 @@ class AppStringsTest {
     }
 
     @Test
+    fun `count-bearing copy agrees with its count in Estonian and English`() {
+        fun times(n: Int, lang: AppLanguage) = AppStrings.getPlural("analysis.count_with_breakdown", n, lang).substringBefore(":")
+        assertEquals("{total} kord", times(1, AppLanguage.ET))
+        assertEquals("{total} korda", times(2, AppLanguage.ET))
+        assertEquals("{total} korda", times(0, AppLanguage.ET))
+        assertEquals("{total} time", times(1, AppLanguage.EN))
+        assertEquals("{total} times", times(2, AppLanguage.EN))
+        assertEquals("{exposed} time measured", AppStrings.getPlural("analysis.exposure_info", 1, AppLanguage.EN))
+        assertEquals("{exposed} korda mõõdetud", AppStrings.getPlural("analysis.exposure_info", 3, AppLanguage.ET))
+        assertEquals("Every {n} days", AppStrings.getPlural("med.picker.freq_every_n", 3, AppLanguage.EN))
+        assertTrue(AppStrings.getPlural("chart.a11y.sparkline", 1, AppLanguage.ET).startsWith("Õietolmu graafik, {days} päev:"))
+        assertTrue(AppStrings.getPlural("chart.a11y.sparkline", 1, AppLanguage.EN).startsWith("Pollen chart, {days} day:"))
+    }
+
+    @Test
     fun `plural lookup falls back to the singular when no plural variant exists`() {
         assertEquals(
             AppStrings.get("stats.dominant", AppLanguage.ET),
@@ -417,7 +432,7 @@ class AppStringsTest {
     fun `texts that used to be hard-coded in one language resolve in both`() {
         val translations = mapOf(
             "oie.symptoms_selected_count" to ("{count} valitud" to "{count} selected"),
-            "analysis.indicators_selected_count" to ("{selected}/{total} indikaatorit" to "{selected}/{total} indicators"),
+            "analysis.indicators_selected_count.plural" to ("{selected}/{total} indikaatorit" to "{selected}/{total} indicators"),
             "notif.system_channel_name" to ("Konto ja seoste muudatused" to "Account and link changes"),
             "diary.person_chip.linked_child" to ("seotud laps" to "linked child")
         )
