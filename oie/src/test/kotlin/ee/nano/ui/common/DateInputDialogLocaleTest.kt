@@ -5,11 +5,19 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -62,6 +70,73 @@ class DateInputDialogLocaleTest {
     fun `content descriptions lead with the weekday`() {
         assertEquals("Thursday, 5 March 2026", datePickerFormatter(AppLanguage.EN).formatDate(millis("2026-03-05"), Locale.UK, forContentDescription = true))
         assertEquals("neljapäev, 5. märts 2026", datePickerFormatter(AppLanguage.ET).formatDate(millis("2026-03-05"), Locale.UK, forContentDescription = true))
+    }
+
+    private fun shown(text: String, substring: Boolean = false) =
+        composeRule.onAllNodesWithText(text, substring = substring, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun described(text: String) =
+        composeRule.onAllNodesWithContentDescription(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun openOnEnglishPhone(lang: AppLanguage, onConfirm: (String) -> Unit = {}): String {
+        Locale.setDefault(Locale.US)
+        composeRule.setContent {
+            DateInputDialog(title = "Pick", initialIso = "2026-09-07", lang = lang, onConfirm = onConfirm, onDismiss = {})
+        }
+        return typedText()
+    }
+
+    private fun typedText(): String =
+        composeRule.onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    @Test
+    @Config(qualifiers = "en-rUS-land")
+    fun `estonian picker in landscape text input on an english phone is day-first and estonian`() {
+        assertEquals("07.09.2026", openOnEnglishPhone(AppLanguage.ET))
+        assertTrue(shown("Kuupäev"))
+        assertFalse(shown("Date"))
+        assertTrue(described("Lülitu kalendrisisestusrežiimile"))
+        assertFalse(described("Switch to calendar input mode"))
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-land")
+    fun `english picker in landscape text input on an english phone is day-first`() {
+        assertEquals("07/09/2026", openOnEnglishPhone(AppLanguage.EN))
+        assertTrue(shown("Date"))
+        assertFalse(shown("Kuupäev"))
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-port")
+    fun `estonian calendar grid on an english phone uses estonian material strings`() {
+        Locale.setDefault(Locale.US)
+        composeRule.setContent {
+            DateInputDialog(title = "Pick", initialIso = "2026-09-07", lang = AppLanguage.ET, onConfirm = {}, onDismiss = {})
+        }
+        assertTrue(described("Lülitu tekstisisestusrežiimile"))
+        assertFalse(described("Switch to text input mode"))
+        assertTrue(described("Vaheta järgmisele kuule"))
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-land")
+    fun `a day-first estonian date typed on an english phone confirms as that day`() {
+        var confirmed: String? = null
+        openOnEnglishPhone(AppLanguage.ET) { confirmed = it }
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("05032026")
+        assertEquals("05.03.2026", typedText())
+        composeRule.onNodeWithText(AppStrings.get("datepicker.ok", AppLanguage.ET)).performClick()
+        assertEquals("2026-03-05", confirmed)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-land")
+    fun `a date with month 13 shows the estonian error`() {
+        openOnEnglishPhone(AppLanguage.ET)
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("01132026")
+        assertTrue(shown("Kuupäev ei ühti eeldatud mustriga", substring = true))
+        assertFalse(shown("Date does not match", substring = true))
     }
 
     @Test

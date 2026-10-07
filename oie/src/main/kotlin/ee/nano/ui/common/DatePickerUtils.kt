@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import android.content.res.Configuration
+import android.view.ContextThemeWrapper
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.RememberObserver
@@ -97,17 +98,6 @@ fun DateInputDialog(
 
     val formatter = remember(lang) { datePickerFormatter(lang) }
     val pickerLocale = datePickerLocale(lang)
-    val currentConfig = LocalConfiguration.current
-    val localizedConfig = remember(currentConfig, lang) {
-        Configuration(currentConfig).also { it.setLocale(pickerLocale) }
-    }
-    val context = LocalContext.current
-    val localizedContext = remember(context, currentConfig, pickerLocale) {
-        val config = Configuration(currentConfig).also {
-            it.setLocale(pickerLocale)
-        }
-        context.createConfigurationContext(config)
-    }
 
     remember(pickerLocale) { PickerDefaultLocale.Hold(pickerLocale) }
 
@@ -137,29 +127,26 @@ fun DateInputDialog(
     val selectedMillis = datePickerState.selectedDateMillis
     val canConfirmSelection = selectedMillis != null &&
         (minSelectableMillis == null || selectedMillis >= minSelectableMillis)
-    CompositionLocalProvider(
-        LocalConfiguration provides localizedConfig,
-        LocalContext provides localizedContext
-    ) {
-        DatePickerDialog(
-            onDismissRequest = onDismiss,
-            confirmButton    = {
-                TextButton(
-                    enabled = canConfirmSelection,
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            if (minSelectableMillis == null || millis >= minSelectableMillis) {
-                                onConfirm(DateUtils.utcMillisToIso(millis))
-                            }
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton    = {
+            TextButton(
+                enabled = canConfirmSelection,
+                onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        if (minSelectableMillis == null || millis >= minSelectableMillis) {
+                            onConfirm(DateUtils.utcMillisToIso(millis))
                         }
-                        onDismiss()
                     }
-                ) { Text(AppStrings.get("datepicker.ok", lang)) }
-            },
-            dismissButton    = {
-                TextButton(onClick = onDismiss) { Text(AppStrings.get("datepicker.cancel", lang)) }
-            }
-        ) {
+                    onDismiss()
+                }
+            ) { Text(AppStrings.get("datepicker.ok", lang)) }
+        },
+        dismissButton    = {
+            TextButton(onClick = onDismiss) { Text(AppStrings.get("datepicker.cancel", lang)) }
+        }
+    ) {
+        WithPickerLocale(pickerLocale) {
             DatePicker(
                 state          = datePickerState,
                 title          = {
@@ -194,6 +181,26 @@ fun DateInputDialog(
             )
         }
     }
+}
+
+@Composable
+private fun WithPickerLocale(locale: Locale, content: @Composable () -> Unit) {
+    val currentConfig = LocalConfiguration.current
+    val context = LocalContext.current
+    val localizedConfig = remember(currentConfig, locale) {
+        Configuration(currentConfig).also { it.setLocale(locale) }
+    }
+    val localizedContext = remember(context, context.theme, localizedConfig) {
+        ContextThemeWrapper(context, 0).also {
+            it.applyOverrideConfiguration(localizedConfig)
+            it.theme.setTo(context.theme)
+        }
+    }
+    CompositionLocalProvider(
+        LocalConfiguration provides localizedConfig,
+        LocalContext provides localizedContext,
+        content = content
+    )
 }
 
 internal object PickerDefaultLocale {
