@@ -20,19 +20,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import ee.nano.domain.enum.ThemeMode
 import ee.nano.ui.diary.SectionLabel
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 
 @Composable
-internal fun ThemePicker(darkTheme: Boolean, lang: AppLanguage, onSelect: (Boolean) -> Unit) {
+internal fun ThemePicker(themeMode: ThemeMode, lang: AppLanguage, onSelect: (ThemeMode) -> Unit) {
     SectionLabel(AppStrings.get("settings.theme", lang))
     RadioOptions(
         options = listOf(
-            false to AppStrings.get("settings.theme_light", lang),
-            true  to AppStrings.get("settings.theme_dark", lang)
+            ThemeMode.SYSTEM to AppStrings.get("settings.theme_system", lang),
+            ThemeMode.LIGHT  to AppStrings.get("settings.theme_light", lang),
+            ThemeMode.DARK   to AppStrings.get("settings.theme_dark", lang)
         ),
-        selected = darkTheme,
+        selected = themeMode,
         onSelect = onSelect
     )
     HorizontalDivider()

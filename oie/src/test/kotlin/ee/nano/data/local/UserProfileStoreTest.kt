@@ -3,6 +3,7 @@ package ee.nano.data.local
 import android.content.Context
 import android.content.SharedPreferences
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.enum.ThemeMode
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.util.AppLanguage
@@ -69,16 +70,72 @@ class UserProfileStoreTest {
     }
 
     @Test
-    fun `the theme is light until dark is picked, and dark survives a restart and clearProfile`() {
-        assertFalse(store.isDarkTheme())
-        assertFalse(store.darkThemeFlow.value)
+    fun `the theme is light on a new install, and a picked mode survives a restart and clearProfile`() {
+        assertEquals(ThemeMode.LIGHT, store.getThemeMode())
+        assertEquals(ThemeMode.LIGHT, store.themeModeFlow.value)
 
-        store.setDarkTheme(true)
+        store.setThemeMode(ThemeMode.SYSTEM)
 
-        assertTrue(store.darkThemeFlow.value)
-        assertTrue(UserProfileStore(contextFor(prefs)).isDarkTheme())
+        assertEquals(ThemeMode.SYSTEM, store.themeModeFlow.value)
+        assertEquals(ThemeMode.SYSTEM, UserProfileStore(contextFor(prefs)).getThemeMode())
         store.clearProfile()
-        assertTrue(store.isDarkTheme())
+        assertEquals(ThemeMode.SYSTEM, store.getThemeMode())
+        assertEquals(ThemeMode.SYSTEM, UserProfileStore(contextFor(prefs)).getThemeMode())
+    }
+
+    @Test
+    fun `a theme saved as the dark_theme boolean is kept`() {
+        prefs.edit().putBoolean("dark_theme", true).apply()
+        assertEquals(ThemeMode.DARK, UserProfileStore(contextFor(prefs)).getThemeMode())
+
+        prefs.edit().putBoolean("dark_theme", false).apply()
+        assertEquals(ThemeMode.LIGHT, UserProfileStore(contextFor(prefs)).getThemeMode())
+    }
+
+    @Test
+    fun `an old dark theme survives clearProfile before any new pick`() {
+        prefs.edit().putBoolean("dark_theme", true).apply()
+
+        UserProfileStore(contextFor(prefs)).clearProfile()
+
+        assertEquals(ThemeMode.DARK, UserProfileStore(contextFor(prefs)).getThemeMode())
+    }
+
+    @Test
+    fun `a pick mirrors the old boolean for older builds, and theme_mode wins over it`() {
+        prefs.edit().putBoolean("dark_theme", true).apply()
+        val upgraded = UserProfileStore(contextFor(prefs))
+
+        upgraded.setThemeMode(ThemeMode.SYSTEM)
+        assertEquals(false, prefs.getBoolean("dark_theme", true))
+        assertEquals(ThemeMode.SYSTEM, UserProfileStore(contextFor(prefs)).getThemeMode())
+
+        upgraded.setThemeMode(ThemeMode.DARK)
+        assertEquals(true, prefs.getBoolean("dark_theme", false))
+
+        prefs.edit().putBoolean("dark_theme", false).apply()
+        assertEquals(ThemeMode.DARK, UserProfileStore(contextFor(prefs)).getThemeMode())
+    }
+
+    @Test
+    fun `an unknown or mistyped stored theme reads as light`() {
+        prefs.edit().putString("theme_mode", "sepia").apply()
+        assertEquals(ThemeMode.LIGHT, UserProfileStore(contextFor(prefs)).getThemeMode())
+
+        prefs.edit().putInt("theme_mode", 2).apply()
+        assertEquals(ThemeMode.LIGHT, UserProfileStore(contextFor(prefs)).getThemeMode())
+
+        prefs.edit().remove("theme_mode").putString("dark_theme", "yes").apply()
+        assertEquals(ThemeMode.LIGHT, UserProfileStore(contextFor(prefs)).getThemeMode())
+    }
+
+    @Test
+    fun `clearProfile pins no theme for a user who never picked one`() {
+        store.clearProfile()
+
+        assertFalse(prefs.contains("theme_mode"))
+        assertFalse(prefs.contains("dark_theme"))
+        assertEquals(ThemeMode.DEFAULT, store.getThemeMode())
     }
 
     @Test

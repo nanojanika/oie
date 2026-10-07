@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.ui.graphics.toArgb
 import ee.nano.R
+import ee.nano.domain.enum.ThemeMode
 import ee.nano.testsupport.kotlinWithoutComments
 import ee.nano.testsupport.repoFile
 import ee.nano.ui.theme.DarkColors
@@ -25,8 +26,26 @@ class StartingWindowThemeTest {
 
     @Test
     fun `the saved theme picks the matching starting theme`() {
-        assertEquals(R.style.Theme_Oie_Starting_Dark, startingWindowTheme(darkTheme = true))
-        assertEquals(R.style.Theme_Oie_Starting_Light, startingWindowTheme(darkTheme = false))
+        assertEquals(R.style.Theme_Oie_Starting_Dark, startingWindowTheme(ThemeMode.DARK))
+        assertEquals(R.style.Theme_Oie_Starting_Light, startingWindowTheme(ThemeMode.LIGHT))
+        assertEquals(R.style.Theme_Oie_Starting_System, startingWindowTheme(ThemeMode.SYSTEM))
+    }
+
+    @Test
+    @Config(qualifiers = "notnight")
+    fun `the system starting theme is light on a light phone, and the fixed ones keep their colours`() {
+        assertEquals(LightColors.background.toArgb(), splashBackground(R.style.Theme_Oie_Starting_System))
+        assertEquals(LightColors.background.toArgb(), splashBackground(R.style.Theme_Oie_Starting_Light))
+        assertEquals(DarkColors.background.toArgb(), splashBackground(R.style.Theme_Oie_Starting_Dark))
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    fun `the system starting theme is dark on a dark phone, and the fixed ones keep their colours`() {
+        assertEquals(DarkColors.background.toArgb(), splashBackground(R.style.Theme_Oie_Starting_System))
+        assertEquals(LightColors.background.toArgb(), splashBackground(R.style.Theme_Oie_Starting_Light))
+        assertEquals(DarkColors.background.toArgb(), splashBackground(R.style.Theme_Oie_Starting_Dark))
+        assertEquals(DarkColors.background.toArgb(), splashBackground(R.style.Theme_Oie))
     }
 
     @Test
@@ -60,16 +79,27 @@ class StartingWindowThemeTest {
         assertTrue(source.contains("private fun applySystemBars("))
         val body = source.substringAfter("private fun applySystemBars(").substringBefore("\n    }\n")
         assertTrue(body.contains("Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU"))
-        assertTrue(body.contains("splashScreen.setSplashScreenTheme(startingWindowTheme(darkTheme))"))
-        assertTrue(source.contains("applySystemBars(darkTheme = get<IUserProfileRepository>().isDarkTheme())"))
-        assertTrue(source.contains("LaunchedEffect(darkTheme) { applySystemBars(darkTheme) }"))
+        assertTrue(body.contains("splashScreen.setSplashScreenTheme(startingWindowTheme(themeMode))"))
+        assertTrue(source.contains("val themeMode = get<IUserProfileRepository>().getThemeMode()"))
+        assertTrue(source.contains("applySystemBars(themeMode, darkTheme = themeMode.isDark(systemDark = resources.configuration.isNightMode()))"))
+        assertTrue(source.contains("val darkTheme = themeMode.isDarkTheme()"))
+        assertTrue(source.contains("LaunchedEffect(themeMode, darkTheme) { applySystemBars(themeMode, darkTheme) }"))
+        assertTrue(source.contains("OieTheme(darkTheme = darkTheme)"))
+        val lightBranch = body.substringAfter("} else {")
+        assertTrue(lightBranch.contains("statusBarStyle     = SystemBarStyle.light(transparent, transparent)"))
+        assertTrue(lightBranch.contains("navigationBarStyle = SystemBarStyle.light(transparent, transparent)"))
     }
 
     @Test
-    fun `no theme follows the system night mode`() {
+    fun `only the system starting theme follows the night mode`() {
         val res = repoFile("oie/src/main/res")
-        val nightDirs = res.listFiles().orEmpty().filter { it.name.contains("night") }
-        assertTrue("night resource dirs: $nightDirs", nightDirs.isEmpty())
+        val nightDirs = res.listFiles().orEmpty().filter { it.name.contains("night") }.map { it.name }
+        assertEquals(listOf("values-night-v31"), nightDirs)
+        val nightFiles = res.resolve("values-night-v31").listFiles().orEmpty().map { it.name }
+        assertEquals(listOf("themes.xml"), nightFiles)
+        val styles = Regex("<style name=\"([^\"]+)\"")
+            .findAll(res.resolve("values-night-v31/themes.xml").readText()).map { it.groupValues[1] }.toList()
+        assertEquals(listOf("Theme.Pollen.Starting.System"), styles)
         res.walkTopDown().filter { it.extension == "xml" }.forEach {
             assertFalse(it.path, it.readText().contains("DayNight"))
         }
@@ -78,12 +108,12 @@ class StartingWindowThemeTest {
     @Test
     fun `before api 31 the base theme disables the preview and sets no splash`() {
         val base = repoFile("oie/src/main/res/values/themes.xml").readText()
-        val baseStyle = base.substringAfter("<style name=\"Base.Theme.Oie\"").substringBefore("</style>")
+        val baseStyle = base.substringAfter("<style name=\"Base.Theme.Pollen\"").substringBefore("</style>")
         assertTrue(baseStyle.contains("<item name=\"android:windowDisablePreview\">true</item>"))
-        assertTrue(base.contains("<style name=\"Theme.Oie\" parent=\"Base.Theme.Oie\""))
+        assertTrue(base.contains("<style name=\"Theme.Pollen\" parent=\"Base.Theme.Pollen\""))
         assertFalse(base.contains("windowSplashScreenBackground"))
         val v31 = repoFile("oie/src/main/res/values-v31/themes.xml").readText()
-        assertTrue(v31.contains("<style name=\"Theme.Oie\" parent=\"Base.Theme.Oie\">"))
+        assertTrue(v31.contains("<style name=\"Theme.Pollen\" parent=\"Base.Theme.Pollen\">"))
     }
 
     private fun splashBackground(style: Int): Int {

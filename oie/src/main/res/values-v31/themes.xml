@@ -9,4 +9,7 @@
     <style name="Theme.Oie.Starting.Light" parent="Theme.Oie">
         <item name="android:windowSplashScreenBackground">@color/starting_window_light</item>
     </style>
+    <style name="Theme.Oie.Starting.System" parent="Theme.Oie">
+        <item name="android:windowSplashScreenBackground">@color/starting_window_light</item>
+    </style>
 </resources>

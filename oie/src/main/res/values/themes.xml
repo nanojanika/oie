@@ -7,4 +7,5 @@
 
     <style name="Theme.Oie.Starting.Dark" parent="Theme.Oie" />
     <style name="Theme.Oie.Starting.Light" parent="Theme.Oie" />
+    <style name="Theme.Oie.Starting.System" parent="Theme.Oie" />
 </resources>
