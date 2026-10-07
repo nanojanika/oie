@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -40,7 +41,7 @@ internal class PendingRemoteCleanupFlusher(
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
     clock: () -> Long = System::currentTimeMillis
-) : RemoteCleanupFlush {
+) : RemoteCleanupFlush, BacklogDrain {
 
     private val remoteCleanupLock = Mutex()
 
@@ -82,8 +83,7 @@ internal class PendingRemoteCleanupFlusher(
     private fun onSendFailure(e: Exception) {
         when {
             e.isPermissionDenied() -> diaryWrites.reportWriteRejected()
-            e is SyncService.DependentBeingDeletedException -> Unit
-            else -> scheduleRetry()
+            e.isRetryable() -> scheduleRetry()
         }
     }
 
@@ -107,30 +107,57 @@ internal class PendingRemoteCleanupFlusher(
         }
     }
 
-    private suspend fun runPendingRemoteCleanups() {
-        val ownUid = syncAuth.currentUid.value ?: return
-        if (profileStore.profileFlow.value.isInactive) return
+    override suspend fun drain(): DrainResult {
+        try {
+            return remoteCleanupLock.withLock {
+                var result = DrainResult.CLEAR
+                rerunRequested.set(true)
+                while (rerunRequested.getAndSet(false)) result = runPendingRemoteCleanups()
+                result
+            }
+        } finally {
+            if (rerunRequested.get()) flushPendingRemoteCleanups()
+        }
+    }
+
+    private suspend fun runPendingRemoteCleanups(): DrainResult {
+        val ownUid = syncAuth.currentUid.value ?: return DrainResult.LEFT
+        if (profileStore.profileFlow.value.isInactive) return DrainResult.LEFT
         val pending = try { pendingCleanups.getPendingRemoteCleanups() } catch (e: CancellationException) { throw e } catch (e: Exception) {
             logCleanupFailure("pending remote cleanups unreadable", e)
-            return
+            return DrainResult.RETRY
         }
         var failed = false
+        var retryable = false
+        var left = false
         var rejected = false
         for (cleanup in pending) {
-            val uid = cleanupUid(cleanup.targetUid, ownUid) ?: continue
+            val uid = cleanupUid(cleanup.targetUid, ownUid)
+            if (uid == null) {
+                left = true
+                continue
+            }
             try {
-                if (runRemoteCleanup(cleanup, uid)) pendingCleanups.deletePendingRemoteCleanup(cleanup.id)
+                if (runRemoteCleanup(cleanup, uid)) pendingCleanups.deletePendingRemoteCleanup(cleanup.id) else left = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 logCleanupFailure("remote cleanup ${cleanup.kind} failed", e) { "loser ${cleanup.loserId}" }
                 failed = true
+                if (e.isRetryable()) retryable = true else left = true
                 if (!(rejected && e.isPermissionDenied())) onSendFailure(e)
                 rejected = rejected || e.isPermissionDenied()
             }
         }
         if (!failed) retryDelayMillis.set(FIRST_RETRY_DELAY_MILLIS)
+        return when {
+            retryable -> DrainResult.RETRY
+            left -> DrainResult.LEFT
+            else -> DrainResult.CLEAR
+        }
     }
+
+    private fun Exception.isRetryable() = !isPermissionDenied() && this !is SyncService.DependentBeingDeletedException
 
     private fun logCleanupFailure(what: String, e: Exception, detail: (() -> String)? = null) {
         AppLog.w(SYNC_VIEW_MODEL_LOG_TAG, what, e, detail)

@@ -2,9 +2,12 @@ package ee.nano.domain.repository
 
 import ee.nano.domain.model.OutboxRow
 import ee.nano.domain.model.SentRecord
+import kotlinx.coroutines.flow.Flow
 
 interface IOutboxRepository {
     suspend fun getPendingRows(): List<OutboxRow>
+
+    fun observePendingCount(): Flow<Int>
 
     suspend fun markSynced(row: OutboxRow): Boolean
 

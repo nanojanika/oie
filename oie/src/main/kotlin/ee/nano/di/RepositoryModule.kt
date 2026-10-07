@@ -20,7 +20,11 @@ import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.OutboxFlusher
 import ee.nano.sync.PendingRemoteCleanupFlusher
+import ee.nano.sync.SyncBacklogScheduler
+import ee.nano.sync.SyncWorkerFactory
+import ee.nano.sync.awaitSyncReady
 import ee.nano.sync.SyncService
+import androidx.work.WorkManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -85,6 +89,22 @@ val repositoryModule = module {
     } bind RemoteCleanupFlush::class
     single<RemoteDeleteQueue> { get<PendingRemoteCleanupFlusher>().remoteDeletes }
     single { OutboxFlusher(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) } bind OutboxFlush::class
+
+    single {
+        val syncAuth = get<SyncAuthState>()
+        val children = get<LinkedChildrenData>()
+        val dependents = get<DependentsData>()
+        val scheduler = get<SyncBacklogScheduler>()
+        SyncWorkerFactory(
+            drains = listOf(get<OutboxFlusher>(), get<PendingRemoteCleanupFlusher>()),
+            awaitReady = { awaitSyncReady(syncAuth, children, dependents) },
+            stopSafetyNet = scheduler::stopPeriodic
+        )
+    }
+    single {
+        val context = androidContext()
+        SyncBacklogScheduler(get(), get(), get(), get(), get(), workManager = { WorkManager.getInstance(context) })
+    }
 }
 
 val profileModule = module {

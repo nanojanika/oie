@@ -5,14 +5,18 @@ import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.notification.NotificationChannels
 import ee.nano.sync.OutboxFlusher
 import ee.nano.sync.PendingRemoteCleanupFlusher
+import ee.nano.sync.SyncBacklogScheduler
 import ee.nano.sync.SyncService
+import ee.nano.sync.SyncWorkerFactory
 
 import android.app.Application
+import androidx.work.Configuration
 import ee.nano.util.AppLog
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 
-class OieApp : Application() {
+class OieApp : Application(), Configuration.Provider {
 
     var firebaseAvailable = false
         private set
@@ -27,8 +31,14 @@ class OieApp : Application() {
         koinApplication.koin.get<SyncService>()
         koinApplication.koin.get<OutboxFlusher>().start()
         koinApplication.koin.get<PendingRemoteCleanupFlusher>().start()
+        koinApplication.koin.get<SyncBacklogScheduler>().start()
         NotificationChannels.refresh(this, koinApplication.koin.get<IUserProfileRepository>().getLanguage())
     }
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().apply {
+            GlobalContext.getOrNull()?.getOrNull<SyncWorkerFactory>()?.let { setWorkerFactory(it) }
+        }.build()
 
     private fun checkFirebase(): Boolean = try {
         com.google.firebase.FirebaseApp.getInstance()

@@ -17,6 +17,10 @@ import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -43,11 +47,11 @@ internal class OutboxFlusher(
     private val profileStore: IUserProfileRepository,
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData
-) : OutboxFlush {
+) : OutboxFlush, BacklogDrain {
 
     private val lock = Mutex()
 
-    private val inFlight = HashSet<Pair<Class<out OutboxRow>, Long>>()
+    private val inFlight = HashMap<Pair<Class<out OutboxRow>, Long>, Deferred<SendOutcome>>()
 
     private val sends = Semaphore(MAX_PARALLEL_SENDS)
     private val started = AtomicBoolean(false)
@@ -92,44 +96,86 @@ internal class OutboxFlusher(
     private data class FlushTrigger(val uid: String?, val active: Boolean, val children: Set<String>, val dependents: Set<String>)
 
     override fun flushOutbox(): Job = scope.launch {
-        val ownUid = syncAuth.currentUid.value ?: return@launch
-        if (profileStore.profileFlow.value.isInactive) return@launch
-        val rows = lock.withLock {
+        try {
+            startPass(emptySet())?.forEach { it.second.await() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+        }
+    }
+
+    override suspend fun drain(): DrainResult {
+        val settled = HashSet<Pair<Class<out OutboxRow>, Long>>()
+        repeat(MAX_DRAIN_PASSES) {
+            val sends = try {
+                startPass(settled) ?: return DrainResult.LEFT
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return DrainResult.RETRY
+            }
+            val outcomes = try {
+                sends.map { (row, send) -> row to send.await() }
+            } catch (e: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                return DrainResult.RETRY
+            }
+            if (outcomes.any { it.second == SendOutcome.FAILED }) return DrainResult.RETRY
+            outcomes.filter { it.second == SendOutcome.SKIPPED || it.second == SendOutcome.REJECTED }.mapTo(settled) { it.first.key }
+            if (outcomes.none { it.second == SendOutcome.SENT || it.second == SendOutcome.CHANGED }) {
+                return if (settled.isEmpty()) DrainResult.CLEAR else DrainResult.LEFT
+            }
+        }
+        return DrainResult.RETRY
+    }
+
+    private suspend fun startPass(skip: Set<Pair<Class<out OutboxRow>, Long>>): List<Pair<OutboxRow, Deferred<SendOutcome>>>? {
+        val ownUid = syncAuth.currentUid.value ?: return null
+        if (profileStore.profileFlow.value.isInactive) return null
+        return lock.withLock {
             val pending = try {
                 outbox.getPendingRows()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "outbox unreadable", e)
-                return@launch
+                throw e
             }
-            pending.filter { inFlight.add(it.key) }
+            pending.filterNot { it.key in skip }.map { row ->
+                val running = inFlight[row.key]?.takeUnless { it.isCompleted }
+                row to (running ?: scope.async { sends.withPermit { send(row, ownUid) } }.also { inFlight[row.key] = it })
+            }
         }
-        rows.forEach { row -> launch { sends.withPermit { send(row, ownUid) } } }
     }
 
-    private suspend fun send(row: OutboxRow, ownUid: String) {
-        var changedMeanwhile = false
+    private suspend fun send(row: OutboxRow, ownUid: String): SendOutcome {
+        var outcome = SendOutcome.SKIPPED
         try {
-            val uid = writableNamespace(row.targetUid, ownUid, dependentsData, linkedChildrenData) ?: return
+            val uid = writableNamespace(row.targetUid, ownUid, dependentsData, linkedChildrenData) ?: return outcome
             val write = prepare(row, uid, ownUid)
             if (syncAuth.currentUid.value != ownUid || !outbox.isUnchanged(row)) {
-                changedMeanwhile = true
-                return
+                outcome = SendOutcome.CHANGED
+                return outcome
             }
             write()
-            changedMeanwhile = !outbox.markSynced(row)
+            outcome = if (outbox.markSynced(row)) SendOutcome.SENT else SendOutcome.CHANGED
             retryDelayMillis.set(FIRST_RETRY_DELAY_MILLIS)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             AppLog.w(TAG, "outbox ${row.javaClass.simpleName} send failed", e) { "row ${row.id}" }
-            if (e.isPermissionDenied()) diaryWrites.reportWriteRejected()
-            scheduleRetry()
+            if (e.isPermissionDenied()) {
+                outcome = SendOutcome.REJECTED
+                diaryWrites.reportWriteRejected()
+            } else {
+                outcome = SendOutcome.FAILED
+                scheduleRetry()
+            }
         } finally {
             withContext(NonCancellable) { lock.withLock { inFlight.remove(row.key) } }
         }
-        if (changedMeanwhile) flushOutbox()
+        if (outcome == SendOutcome.CHANGED) flushOutbox()
+        return outcome
     }
 
     private fun scheduleRetry() {
@@ -166,8 +212,11 @@ internal class OutboxFlusher(
         }
     }
 
+    private enum class SendOutcome { SENT, CHANGED, SKIPPED, REJECTED, FAILED }
+
     private companion object {
         const val TAG = "OutboxFlusher"
+        const val MAX_DRAIN_PASSES = 5
         const val MAX_PARALLEL_SENDS = 4
         const val FIRST_RETRY_DELAY_MILLIS = 30_000L
         const val MAX_RETRY_DELAY_MILLIS = 30 * 60_000L

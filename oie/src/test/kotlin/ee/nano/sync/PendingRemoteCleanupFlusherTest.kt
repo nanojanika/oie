@@ -16,11 +16,13 @@ import ee.nano.testsupport.FakeUserProfileRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -248,6 +250,105 @@ class PendingRemoteCleanupFlusherTest {
         queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
 
         flusher().flushPendingRemoteCleanups().join()
+
+        assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))), sync.calls)
+        assertTrue(queue.cleanups.isEmpty())
+    }
+
+    @Test
+    fun `a drain sends the queue, clears it and reports it sent`() = runTest {
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+
+        assertEquals(DrainResult.CLEAR, flusher(scope = backgroundScope).drain())
+
+        assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))), sync.calls)
+        assertTrue(queue.cleanups.isEmpty())
+    }
+
+    @Test
+    fun `a drain whose send fails asks for a retry, a rules rejection does not`() = runTest {
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        val flusher = flusher(scope = backgroundScope)
+
+        sync.awaitFailure = IllegalStateException("offline")
+        assertEquals(DrainResult.RETRY, flusher.drain())
+        sync.awaitFailure = FakeFirestore.permissionDenied()
+        assertEquals(DrainResult.LEFT, flusher.drain())
+        assertEquals(1, queue.cleanups.size)
+    }
+
+    @Test
+    fun `a drain waits for a running flush instead of skipping, then reads the queue itself`() = runTest {
+        val release = CompletableDeferred<Unit>()
+        var reads = 0
+        val slowQueue = object : IPendingCleanupRepository by queue {
+            override suspend fun getPendingRemoteCleanups(): List<PendingRemoteCleanup> {
+                if (reads++ == 0) release.await()
+                return queue.getPendingRemoteCleanups()
+            }
+        }
+        val flusher = flusher(slowQueue, scope = backgroundScope)
+        flusher.flushPendingRemoteCleanups()
+        runCurrent()
+
+        val drained = async { flusher.drain() }
+        runCurrent()
+        assertFalse(drained.isCompleted)
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        release.complete(Unit)
+
+        assertEquals(DrainResult.CLEAR, drained.await())
+        assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))), sync.calls)
+        assertTrue(queue.cleanups.isEmpty())
+    }
+
+    @Test
+    fun `a drain while signed out or for a person not writable yet leaves the queue without a retry`() = runTest {
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, "kid", NOW))
+        assertEquals(DrainResult.LEFT, flusher(scope = backgroundScope).drain())
+        sync.currentUid.value = null
+        assertEquals(DrainResult.LEFT, flusher(scope = backgroundScope).drain())
+        assertTrue(sync.calls.isEmpty())
+    }
+
+    @Test
+    fun `a drain awaits a tombstone's live delete instead of sending it again`() = runTest {
+        val release = CompletableDeferred<Unit>()
+        sync.duringAwait = { release.await() }
+        val flusher = flusher(scope = backgroundScope)
+        flusher.remoteDeletes.queueRemoteDelete(quick, 9L, null, sendTo = "me")
+        runCurrent()
+
+        val drained = async { flusher.drain() }
+        runCurrent()
+        assertFalse(drained.isCompleted)
+        release.complete(Unit)
+
+        assertEquals(DrainResult.CLEAR, drained.await())
+        runCurrent()
+        assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))), sync.calls)
+        assertTrue(queue.cleanups.isEmpty())
+    }
+
+    @Test
+    fun `a rerun asked for during a cancelled drain is still flushed`() = runTest {
+        val release = CompletableDeferred<Unit>()
+        var reads = 0
+        val slowQueue = object : IPendingCleanupRepository by queue {
+            override suspend fun getPendingRemoteCleanups(): List<PendingRemoteCleanup> {
+                if (reads++ == 0) release.await()
+                return queue.getPendingRemoteCleanups()
+            }
+        }
+        val flusher = flusher(slowQueue, scope = backgroundScope)
+        val drained = async { flusher.drain() }
+        runCurrent()
+        queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 9L, null, NOW))
+        flusher.flushPendingRemoteCleanups()
+        runCurrent()
+
+        drained.cancel()
+        runCurrent()
 
         assertEquals(listOf(FakeSyncRoles.Call("deleteQuickMarkRemoteAwait", listOf("me", 9L))), sync.calls)
         assertTrue(queue.cleanups.isEmpty())
