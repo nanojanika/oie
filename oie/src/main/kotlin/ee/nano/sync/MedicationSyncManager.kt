@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -49,15 +50,15 @@ class MedicationSyncManager(
     val dependentMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = _dependentMedicationTakenLogs.asStateFlow()
 
     fun setChildrenMedicationEntries(childUid: String, items: List<MedicationEntry>) {
-        _childrenMedicationEntries.value = _childrenMedicationEntries.value + (childUid to items)
+        _childrenMedicationEntries.update { it + (childUid to items) }
     }
 
     fun setChildrenMedicationRecords(childUid: String, items: List<MedicationRecord>) {
-        _childrenMedicationRecords.value = _childrenMedicationRecords.value + (childUid to items)
+        _childrenMedicationRecords.update { it + (childUid to items) }
     }
 
     fun setChildrenMedicationTakenLogs(childUid: String, items: List<MedicationTakenLog>) {
-        _childrenMedicationTakenLogs.value = _childrenMedicationTakenLogs.value + (childUid to items)
+        _childrenMedicationTakenLogs.update { it + (childUid to items) }
     }
 
     fun setOwnMedicationEntries(items: List<MedicationEntry>) { _remoteOwnMedicationEntries.value = items }
@@ -65,15 +66,15 @@ class MedicationSyncManager(
     fun setOwnMedicationTakenLogs(items: List<MedicationTakenLog>) { _remoteOwnMedicationTakenLogs.value = items }
 
     fun setDependentMedicationEntries(dependentId: String, items: List<MedicationEntry>) {
-        _dependentMedicationEntries.value = _dependentMedicationEntries.value + (dependentId to items)
+        _dependentMedicationEntries.update { it + (dependentId to items) }
     }
 
     fun setDependentMedicationRecords(dependentId: String, items: List<MedicationRecord>) {
-        _dependentMedicationRecords.value = _dependentMedicationRecords.value + (dependentId to items)
+        _dependentMedicationRecords.update { it + (dependentId to items) }
     }
 
     fun setDependentMedicationTakenLogs(dependentId: String, items: List<MedicationTakenLog>) {
-        _dependentMedicationTakenLogs.value = _dependentMedicationTakenLogs.value + (dependentId to items)
+        _dependentMedicationTakenLogs.update { it + (dependentId to items) }
     }
 
     fun clear() {
@@ -93,15 +94,15 @@ class MedicationSyncManager(
     }
 
     fun onChildRemoved(childUid: String) {
-        _childrenMedicationEntries.value = _childrenMedicationEntries.value - childUid
-        _childrenMedicationRecords.value = _childrenMedicationRecords.value - childUid
-        _childrenMedicationTakenLogs.value = _childrenMedicationTakenLogs.value - childUid
+        _childrenMedicationEntries.update { it - childUid }
+        _childrenMedicationRecords.update { it - childUid }
+        _childrenMedicationTakenLogs.update { it - childUid }
     }
 
     fun onDependentRemoved(dependentId: String) {
-        _dependentMedicationEntries.value = _dependentMedicationEntries.value - dependentId
-        _dependentMedicationRecords.value = _dependentMedicationRecords.value - dependentId
-        _dependentMedicationTakenLogs.value = _dependentMedicationTakenLogs.value - dependentId
+        _dependentMedicationEntries.update { it - dependentId }
+        _dependentMedicationRecords.update { it - dependentId }
+        _dependentMedicationTakenLogs.update { it - dependentId }
     }
 
     fun uploadMedicationRecord(db: FirebaseFirestore, currentUid: String, uid: String, record: MedicationRecord, isDependent: Boolean) {

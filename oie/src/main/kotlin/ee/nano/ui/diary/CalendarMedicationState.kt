@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -254,14 +255,14 @@ internal class CalendarMedicationState(
         if (date == currentDay.value) updateCurrentDayIfNeeded()
         remoteWrites.uploadOwnTakenFact(MarkMedicationTakenUseCase.takenFact(remoteEntryId, date, takenByUid), session.activeTargetUid)
         if (date == currentDay.value) {
-            _takenEntryIdsToday.value = _takenEntryIdsToday.value + remoteEntryId
+            _takenEntryIdsToday.update { it + remoteEntryId }
         }
     }
 
     fun unmarkRemoteEntryTakenToday(remoteEntryId: Long, remoteLogId: Long, date: String) {
         remoteWrites.deleteMedicationTakenLogRemote(remoteLogId, session.activeTargetUid)
         if (date == currentDay.value) {
-            _takenEntryIdsToday.value = _takenEntryIdsToday.value - remoteEntryId
+            _takenEntryIdsToday.update { it - remoteEntryId }
         }
     }
 

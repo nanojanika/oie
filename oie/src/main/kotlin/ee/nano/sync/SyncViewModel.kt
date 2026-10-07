@@ -34,6 +34,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 
 internal const val SYNC_VIEW_MODEL_LOG_TAG = "SyncViewModel"
@@ -179,21 +182,14 @@ class SyncViewModel(
         val normalizedEnd = range.endIso ?: end
         _sharedStartDate.value = normalizedStart
         _sharedEndDate.value   = normalizedEnd
-        contextRepo.updateContext(contextRepo.selectedContext.value.copy(
-            dateRange = range,
-            useCustomRange = useCustom
-        ))
+        contextRepo.transformContext { it.copy(dateRange = range, useCustomRange = useCustom) }
     }
 
     fun setDateRangePreset(preset: DateRangePreset) {
         val newRange = DateRange.of(DateUtils.daysAgo(preset.days - 1), DateUtils.today())
         _sharedStartDate.value = newRange.startIso
         _sharedEndDate.value   = newRange.endIso
-        contextRepo.updateContext(contextRepo.selectedContext.value.copy(
-            dateRangePreset = preset,
-            useCustomRange = false,
-            dateRange = newRange
-        ))
+        contextRepo.transformContext { it.copy(dateRangePreset = preset, useCustomRange = false, dateRange = newRange) }
     }
 
     private fun restorePeriod(period: SavedPeriod) {
@@ -202,11 +198,7 @@ class SyncViewModel(
             else DateRange.of(DateUtils.daysAgo(period.preset.days - 1), DateUtils.today())
         _sharedStartDate.value = range.startIso
         _sharedEndDate.value = range.endIso
-        contextRepo.updateContext(contextRepo.selectedContext.value.copy(
-            dateRangePreset = period.preset,
-            useCustomRange = custom != null,
-            dateRange = range
-        ))
+        contextRepo.transformContext { it.copy(dateRangePreset = period.preset, useCustomRange = custom != null, dateRange = range) }
     }
 
     fun setForecastDateRange(start: String, end: String): Unit = updateMeasuredDate.setForecastDateRange(start, end)
@@ -238,18 +230,16 @@ class SyncViewModel(
     private var forecastMarkOverlayRange: Pair<String, String>? = null
 
     fun toggleMonitoredSymptom(id: Long) {
-        val current = _monitoredSymptomIds.value
-        val next = if (id in current) current - id else current + id
-        _monitoredSymptomIds.value = next
+        val next = _monitoredSymptomIds.updateAndGet { current -> if (id in current) current - id else current + id }
         profileStore.setMonitoredSymptomIds(next)
-        contextRepo.updateContext(contextRepo.selectedContext.value.copy(monitoredSymptomIds = next))
+        contextRepo.transformContext { it.copy(monitoredSymptomIds = next) }
         reloadForecastMarkOverlays()
     }
 
     fun clearMonitoredSymptoms() {
         _monitoredSymptomIds.value = emptySet()
         profileStore.setMonitoredSymptomIds(emptySet())
-        contextRepo.updateContext(contextRepo.selectedContext.value.copy(monitoredSymptomIds = emptySet()))
+        contextRepo.transformContext { it.copy(monitoredSymptomIds = emptySet()) }
         reloadForecastMarkOverlays()
     }
 
@@ -314,10 +304,7 @@ class SyncViewModel(
     fun setSelectedStation(station: OieStation) {
         if (contextRepo.selectedContext.value.station == station) return
         profileStore.setSelectedStation(station.id)
-        contextRepo.updateContext(contextRepo.selectedContext.value.copy(
-            station = station,
-            lastMeasuredDate = null
-        ))
+        contextRepo.transformContext { it.copy(station = station, lastMeasuredDate = null) }
     }
 
     fun toggleOwnData(): Unit = selection.toggleOwnData()
@@ -349,15 +336,14 @@ class SyncViewModel(
 
     fun deleteDependent(id: String) {
         val parentUid = syncAuth.currentUid.value ?: return
-        if (id in _deletingDependentIds.value) return
-        _deletingDependentIds.value = _deletingDependentIds.value + id
+        if (id in _deletingDependentIds.getAndUpdate { it + id }) return
         viewModelScope.launch {
             try {
                 if (!accountCommands.deleteDependent(parentUid, id)) return@launch
                 selection.deselectDependent(id)
                 selection.leaveIfActive(PersonTarget.ManagedDependent(id))
             } finally {
-                _deletingDependentIds.value = _deletingDependentIds.value - id
+                _deletingDependentIds.update { it - id }
             }
         }
     }

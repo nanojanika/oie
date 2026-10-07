@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import ee.nano.util.AppLog
@@ -59,16 +60,16 @@ class DiarySyncManager(
     val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = _dependentDiaryDetails.asStateFlow()
 
     fun setChildrenQuickMarks(childUid: String, items: List<QuickMark>) {
-        _childrenQuickMarks.value = _childrenQuickMarks.value + (childUid to items)
+        _childrenQuickMarks.update { it + (childUid to items) }
     }
 
     fun setChildrenSymptomMarks(childUid: String, items: List<SymptomMark>) {
-        _childrenSymptomMarks.value = _childrenSymptomMarks.value + (childUid to items)
+        _childrenSymptomMarks.update { it + (childUid to items) }
     }
 
     fun setChildrenDiaryDetails(childUid: String, items: List<DiaryEntryWithDetails>) {
-        _childrenDiaryDetails.value = _childrenDiaryDetails.value + (childUid to items)
-        _childrenDiaryEntries.value = _childrenDiaryEntries.value + (childUid to items.map { it.entry })
+        _childrenDiaryDetails.update { it + (childUid to items) }
+        _childrenDiaryEntries.update { all -> all + (childUid to items.map { it.entry }) }
     }
 
     fun setOwnSymptomMarks(items: List<SymptomMark>) { _remoteOwnSymptomMarks.value = items }
@@ -79,29 +80,26 @@ class DiarySyncManager(
     }
     
     fun setDependentSymptomMarks(dependentId: String, items: List<SymptomMark>) {
-        _dependentSymptomMarks.value = _dependentSymptomMarks.value + (dependentId to items)
+        _dependentSymptomMarks.update { it + (dependentId to items) }
     }
 
     fun setDependentQuickMarks(dependentId: String, items: List<QuickMark>) {
-        _dependentQuickMarks.value = _dependentQuickMarks.value + (dependentId to items)
+        _dependentQuickMarks.update { it + (dependentId to items) }
     }
 
     fun setDependentDiaryDetails(dependentId: String, items: List<DiaryEntryWithDetails>) {
-        _dependentDiaryDetails.value = _dependentDiaryDetails.value + (dependentId to items)
+        _dependentDiaryDetails.update { it + (dependentId to items) }
     }
 
     fun recordChildEvidenceError(childUid: String, source: String, error: Throwable) {
-        val childErrors = _childrenEvidenceErrors.value[childUid].orEmpty() +
-            (source to (error.message ?: error.javaClass.simpleName))
-        _childrenEvidenceErrors.value = _childrenEvidenceErrors.value + (childUid to childErrors)
+        val message = error.message ?: error.javaClass.simpleName
+        _childrenEvidenceErrors.update { all -> all + (childUid to (all[childUid].orEmpty() + (source to message))) }
     }
 
     fun clearChildEvidenceError(childUid: String, source: String) {
-        val remaining = _childrenEvidenceErrors.value[childUid].orEmpty() - source
-        _childrenEvidenceErrors.value = if (remaining.isEmpty()) {
-            _childrenEvidenceErrors.value - childUid
-        } else {
-            _childrenEvidenceErrors.value + (childUid to remaining)
+        _childrenEvidenceErrors.update { all ->
+            val remaining = all[childUid].orEmpty() - source
+            if (remaining.isEmpty()) all - childUid else all + (childUid to remaining)
         }
     }
 
@@ -125,17 +123,17 @@ class DiarySyncManager(
     }
 
     fun onChildRemoved(childUid: String) {
-        _childrenQuickMarks.value = _childrenQuickMarks.value - childUid
-        _childrenDiaryEntries.value = _childrenDiaryEntries.value - childUid
-        _childrenDiaryDetails.value = _childrenDiaryDetails.value - childUid
-        _childrenSymptomMarks.value = _childrenSymptomMarks.value - childUid
-        _childrenEvidenceErrors.value = _childrenEvidenceErrors.value - childUid
+        _childrenQuickMarks.update { it - childUid }
+        _childrenDiaryEntries.update { it - childUid }
+        _childrenDiaryDetails.update { it - childUid }
+        _childrenSymptomMarks.update { it - childUid }
+        _childrenEvidenceErrors.update { it - childUid }
     }
 
     fun onDependentRemoved(dependentId: String) {
-        _dependentSymptomMarks.value = _dependentSymptomMarks.value - dependentId
-        _dependentQuickMarks.value = _dependentQuickMarks.value - dependentId
-        _dependentDiaryDetails.value = _dependentDiaryDetails.value - dependentId
+        _dependentSymptomMarks.update { it - dependentId }
+        _dependentQuickMarks.update { it - dependentId }
+        _dependentDiaryDetails.update { it - dependentId }
     }
 
     fun uploadQuickMark(

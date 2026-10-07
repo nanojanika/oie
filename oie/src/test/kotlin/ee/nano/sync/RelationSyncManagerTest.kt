@@ -258,7 +258,7 @@ class RelationSyncManagerTest {
     @Test
     fun `a failed role change approval writes nothing and keeps the request card`() = runManagerTest {
         val request = RoleChangeRequest(KID, "Mari", "🐻", 1L)
-        manager.setRoleChangeRequests(listOf(request))
+        manager.updateRoleChangeRequests { listOf(request) }
         fake.seed("users/$KID/profile/data")
         fake.fail("roleChangeRequests/$KID")
 
@@ -563,7 +563,7 @@ class RelationSyncManagerTest {
     @Test
     fun `an account deletion approval marks only the parents still linked`() = runManagerTest {
         val request = AccountDeletionRequest(KID, "Mari", "🐻", 1L)
-        manager.setAccountDeletionRequests(listOf(request))
+        manager.updateAccountDeletionRequests { listOf(request) }
         fake.seed("users/$KID/profile/data")
         fake.seed("users/$KID/linkedParents/$PARENT")
         fake.seed("users/$PARENT/linkedChildren/$KID")
@@ -704,8 +704,8 @@ class RelationSyncManagerTest {
 
     @Test
     fun `clear empties every flow and the pending flag`() = runManagerTest {
-        manager.setRoleChangeRequests(listOf(RoleChangeRequest(KID, "Mari", "🐻", 1L)))
-        manager.setAccountDeletionRequests(listOf(AccountDeletionRequest(KID, "Mari", "🐻", 1L)))
+        manager.updateRoleChangeRequests { listOf(RoleChangeRequest(KID, "Mari", "🐻", 1L)) }
+        manager.updateAccountDeletionRequests { listOf(AccountDeletionRequest(KID, "Mari", "🐻", 1L)) }
         manager.setSystemMessages(listOf(SystemMessage("m1", "delete_approved")))
         manager.onOwnRoleChangeRequest(exists = true)
 

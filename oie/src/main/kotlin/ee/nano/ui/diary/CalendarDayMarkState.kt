@@ -10,6 +10,7 @@ import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -173,10 +174,9 @@ internal class CalendarDayMarkState(
     }
 
     private suspend fun refreshSelectedDayQuickMarks(date: String) {
-        val current = selectedDay.value ?: return
-        if (current.dateStr != date) return
+        if (selectedDay.value?.dateStr != date) return
         val updatedMarks = dayMarks.getQuickMarksForDate(date, session.activeTargetUid)
-        selectedDay.value = current.copy(quickMarks = updatedMarks)
+        selectedDay.update { open -> if (open?.dateStr == date) open.copy(quickMarks = updatedMarks) else open }
     }
 
     private suspend fun refreshSymptomMarks() {

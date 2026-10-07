@@ -30,6 +30,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class DiarySyncManagerTest {
 
@@ -342,6 +345,61 @@ class DiarySyncManagerTest {
         assertTrue(manager.childrenEvidenceErrors.value.isEmpty())
     }
 
+    @Test
+    fun `parallel deliveries for different children are all kept`() {
+        repeat(ROUNDS) {
+            val manager = DiarySyncManager(TestScope())
+            val details = listOf(DiaryEntryWithDetails(entry, symptoms, allergens, records))
+            val children = (1..DELIVERIES).map { "kid$it" }
+
+            inParallel(children.flatMap { child ->
+                listOf({ manager.setChildrenQuickMarks(child, listOf(quickMark)) }, { manager.setChildrenDiaryDetails(child, details) })
+            })
+
+            assertEquals(children.toSet(), manager.childrenQuickMarks.value.keys)
+            assertEquals(children.toSet(), manager.childrenDiaryDetails.value.keys)
+            assertEquals(children.toSet(), manager.childrenDiaryEntries.value.keys)
+        }
+    }
+
+    @Test
+    fun `a removal racing other children's deliveries loses none of them`() {
+        repeat(ROUNDS) {
+            val manager = DiarySyncManager(TestScope())
+            val removed = (1..DELIVERIES / 2).map { "gone$it" }
+            removed.forEach { manager.setDependentQuickMarks(it, listOf(quickMark)) }
+            val kept = (1..DELIVERIES / 2).map { "dep$it" }
+
+            inParallel(kept.map { { manager.setDependentQuickMarks(it, listOf(quickMark)) } } + removed.map { { manager.onDependentRemoved(it) } })
+
+            assertEquals(kept.toSet(), manager.dependentQuickMarks.value.keys)
+        }
+    }
+
+    @Test
+    fun `parallel evidence errors of one child are all recorded`() {
+        repeat(ROUNDS) {
+            val manager = DiarySyncManager(TestScope())
+            val sources = (1..DELIVERIES).map { "source$it" }
+
+            inParallel(sources.map { { manager.recordChildEvidenceError(CHILD, it, RuntimeException(it)) } })
+
+            assertEquals(sources.associateWith { it }, manager.childrenEvidenceErrors.value[CHILD])
+        }
+    }
+
+    private fun inParallel(tasks: List<() -> Unit>) {
+        val pool = Executors.newFixedThreadPool(THREADS)
+        try {
+            val start = CountDownLatch(1)
+            val futures = tasks.map { task -> pool.submit { start.await(); task() } }
+            start.countDown()
+            futures.forEach { it.get(10, TimeUnit.SECONDS) }
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
     private fun populate() {
         val details = DiaryEntryWithDetails(entry, symptoms, allergens, records)
         listOf(CHILD, OTHER_CHILD).forEach { child ->
@@ -370,6 +428,9 @@ class DiarySyncManagerTest {
         const val CHILD = "kid"
         const val OTHER_CHILD = "kid2"
         const val DEP = "dep1"
+        const val ROUNDS = 20
+        const val DELIVERIES = 200
+        const val THREADS = 8
         const val CREATED_AT = 1_758_000_000_123L
         val CREATED_AT_TIMESTAMP = Timestamp(1_758_000_000L, 123_000_000)
 

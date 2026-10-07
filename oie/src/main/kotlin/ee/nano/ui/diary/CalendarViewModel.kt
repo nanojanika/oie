@@ -35,6 +35,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -455,10 +456,11 @@ class CalendarViewModel(
     }
 
     private fun refreshOpenDayOie(shown: ShownMonth) {
-        val open = _selectedDay.value ?: return
-        if (open.dateStr.take(7) != shown.key) return
-        val summary = monthGrid.oieForDay(open.dateStr, shown.station)
-        if (summary != open.oieSummary) _selectedDay.value = open.copy(oieSummary = summary)
+        _selectedDay.update { open ->
+            if (open == null || open.dateStr.take(7) != shown.key) return@update open
+            val summary = monthGrid.oieForDay(open.dateStr, shown.station)
+            if (summary != open.oieSummary) open.copy(oieSummary = summary) else open
+        }
     }
 
     companion object {
