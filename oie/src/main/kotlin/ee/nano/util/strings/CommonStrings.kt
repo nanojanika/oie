@@ -12,7 +12,7 @@ internal val CommonStrings = mapOf(
         AppLanguage.EN to "Check your internet connection and try again. Forecast data loads from the Open-Meteo service."
     ),
     "season.title"    to mapOf(AppLanguage.ET to "Õietolmu hooaeg",    AppLanguage.EN to "Pollen season"),
-    "season.measured" to mapOf(AppLanguage.ET to "Mõõdetud: ",         AppLanguage.EN to "Measured: "),
+    "season.measured" to mapOf(AppLanguage.ET to "Mõõdetud:",         AppLanguage.EN to "Measured:"),
     "season.unit"     to mapOf(AppLanguage.ET to "tk/m³",              AppLanguage.EN to "particles/m³"),
     "season.station"  to mapOf(AppLanguage.ET to "jaam",               AppLanguage.EN to "station"),
     "stats.max"      to mapOf(AppLanguage.ET to "Max",       AppLanguage.EN to "Max"),
@@ -129,6 +129,7 @@ internal val CommonStrings = mapOf(
     "datepicker.selected_date" to mapOf(AppLanguage.ET to "Valitud kuupäev",  AppLanguage.EN to "Selected date"),
     "datepicker.enter_date"    to mapOf(AppLanguage.ET to "Sisestatud kuupäev", AppLanguage.EN to "Entered date"),
     "datepicker.date_label"    to mapOf(AppLanguage.ET to "Kuupäev",          AppLanguage.EN to "Date"),
+    "datepicker.no_such_date"  to mapOf(AppLanguage.ET to "Sellist kuupäeva pole", AppLanguage.EN to "No such date"),
     "context.person" to mapOf(AppLanguage.ET to "Isik", AppLanguage.EN to "Person"),
     "context.period" to mapOf(AppLanguage.ET to "Periood", AppLanguage.EN to "Period"),
     "context.no_period" to mapOf(AppLanguage.ET to "valimata", AppLanguage.EN to "not selected"),

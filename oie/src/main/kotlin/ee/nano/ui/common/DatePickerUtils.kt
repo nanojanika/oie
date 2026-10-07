@@ -13,14 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import android.content.res.Configuration
-import android.view.ContextThemeWrapper
 import androidx.compose.material3.AlertDialog
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DatePickerFormatter
 import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.DatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,16 +38,18 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.util.DateUtils
 import java.time.Instant
+import java.time.YearMonth
 import java.time.ZoneOffset
 import java.time.format.TextStyle
 import java.util.Locale
@@ -124,15 +123,35 @@ fun DateInputDialog(
             selectableDates           = selectableDates
         )
     }
+    val typedDigits = rememberTypedDateDigits(inputMode = datePickerState.displayMode == DisplayMode.Input)
+
+    fun rejectsTypedDate(digits: String?): Boolean {
+        if (datePickerState.displayMode != DisplayMode.Input || digits == null || !isImpossibleTypedDate(digits)) {
+            return false
+        }
+        val monthEnd = YearMonth.of(digits.substring(4).toInt(), digits.substring(2, 4).toInt()).atEndOfMonth()
+        val monthEndMillis = monthEnd.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        return monthEnd.year in datePickerState.yearRange &&
+            (minSelectableMillis == null || monthEndMillis >= minSelectableMillis)
+    }
+
+    val impossibleTypedDate = rejectsTypedDate(typedDigits.value)
+    LaunchedEffect(impossibleTypedDate, datePickerState.selectedDateMillis) {
+        if (impossibleTypedDate) datePickerState.selectedDateMillis = null
+    }
+
     val selectedMillis = datePickerState.selectedDateMillis
-    val canConfirmSelection = selectedMillis != null &&
+    val canConfirmSelection = selectedMillis != null && !impossibleTypedDate &&
         (minSelectableMillis == null || selectedMillis >= minSelectableMillis)
-    DatePickerDialog(
+    DatePickerFrame(
+        paneTitle        = title,
+        locale           = pickerLocale,
         onDismissRequest = onDismiss,
         confirmButton    = {
             TextButton(
                 enabled = canConfirmSelection,
                 onClick = {
+                    if (rejectsTypedDate(typedDigits.value)) return@TextButton
                     datePickerState.selectedDateMillis?.let { millis ->
                         if (minSelectableMillis == null || millis >= minSelectableMillis) {
                             onConfirm(DateUtils.utcMillisToIso(millis))
@@ -146,61 +165,48 @@ fun DateInputDialog(
             TextButton(onClick = onDismiss) { Text(AppStrings.get("datepicker.cancel", lang)) }
         }
     ) {
-        WithPickerLocale(pickerLocale) {
-            DatePicker(
-                state          = datePickerState,
-                title          = {
+        DatePicker(
+            state          = datePickerState,
+            title          = {
+                Text(
+                    text     = title,
+                    modifier = Modifier.padding(start = 24.dp, top = 16.dp),
+                    style    = MaterialTheme.typography.labelLarge
+                )
+            },
+            headline       = {
+                if (impossibleTypedDate) {
                     Text(
-                        text     = title,
-                        modifier = Modifier.padding(start = 24.dp, top = 16.dp),
-                        style    = MaterialTheme.typography.labelLarge
+                        text     = AppStrings.get("datepicker.no_such_date", lang),
+                        modifier = Modifier
+                            .padding(start = 24.dp, bottom = 12.dp)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                        style    = MaterialTheme.typography.headlineLarge,
+                        color    = MaterialTheme.colorScheme.error
                     )
-                },
-                headline       = {
+                } else {
                     val dateText = if (datePickerState.selectedDateMillis != null) {
                         formatter.formatDate(
                             datePickerState.selectedDateMillis,
                             locale = pickerLocale,
                             forContentDescription = false
                         )
+                    } else if (datePickerState.displayMode == DisplayMode.Input) {
+                        AppStrings.get("datepicker.enter_date", lang)
                     } else {
-                        if (datePickerState.displayMode == DisplayMode.Input) {
-                            AppStrings.get("datepicker.enter_date", lang)
-                        } else {
-                            AppStrings.get("datepicker.selected_date", lang)
-                        }
+                        AppStrings.get("datepicker.selected_date", lang)
                     }
                     Text(
                         text     = dateText ?: "",
                         modifier = Modifier.padding(start = 24.dp, bottom = 12.dp),
                         style    = MaterialTheme.typography.headlineLarge
                     )
-                },
-                showModeToggle   = true,
-                dateFormatter    = formatter
-            )
-        }
+                }
+            },
+            showModeToggle   = true,
+            dateFormatter    = formatter
+        )
     }
-}
-
-@Composable
-private fun WithPickerLocale(locale: Locale, content: @Composable () -> Unit) {
-    val currentConfig = LocalConfiguration.current
-    val context = LocalContext.current
-    val localizedConfig = remember(currentConfig, locale) {
-        Configuration(currentConfig).also { it.setLocale(locale) }
-    }
-    val localizedContext = remember(context, context.theme, localizedConfig) {
-        ContextThemeWrapper(context, 0).also {
-            it.applyOverrideConfiguration(localizedConfig)
-            it.theme.setTo(context.theme)
-        }
-    }
-    CompositionLocalProvider(
-        LocalConfiguration provides localizedConfig,
-        LocalContext provides localizedContext,
-        content = content
-    )
 }
 
 internal object PickerDefaultLocale {
