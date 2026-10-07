@@ -25,6 +25,8 @@ import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.UserProfile
+import ee.nano.domain.model.DependentPerson
+import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
@@ -1137,6 +1139,42 @@ class AnalysisDataViewModelTest {
         assertEquals("🤧 Morning", reversed.cell(D4, "Kid - Quick marks"))
     }
 
+    private suspend fun TestScope.assertPreviewIsWritten(vm: AnalysisDataViewModel, sync: SyncState, keys: Set<String>, lang: AppLanguage, expectedScope: String) {
+        sync.applyTo(roles)
+        val previewed = vm.exportFileName(START, END, keys, lang)
+        val written = export(vm, keys, sync, lang = lang).payload.fileName
+        assertEquals("oie-export-$expectedScope-$START-$END.csv", previewed)
+        assertEquals(previewed, written)
+    }
+
+    @Test
+    fun `the export sheet previews the file name the export writes for self`() = runTest {
+        val profile = MutableStateFlow(UserProfile(nickname = "", avatar = "🦊"))
+        every { profileStore.profileFlow } returns profile
+        val vm = loaded()
+
+        assertPreviewIsWritten(vm, syncState(), setOf("self"), AppLanguage.ET, "minu")
+        assertPreviewIsWritten(vm, syncState(), setOf("self"), AppLanguage.EN, "mine")
+        profile.value = UserProfile(nickname = "Ann", avatar = "🦊")
+        assertPreviewIsWritten(vm, syncState(), setOf("self"), AppLanguage.EN, "ann")
+    }
+
+    @Test
+    fun `the export sheet previews the file name the export writes for a child, a dependent and two people`() = runTest {
+        val vm = loaded()
+        val cachedOnly = syncState(names = mapOf("kid" to "Kid", DEP to "Dep"))
+
+        assertPreviewIsWritten(vm, cachedOnly, setOf("child:kid"), AppLanguage.EN, "kid")
+        assertPreviewIsWritten(vm, cachedOnly, setOf("dependent:$DEP"), AppLanguage.EN, "dep")
+        assertPreviewIsWritten(vm, cachedOnly, setOf("child:uncached"), AppLanguage.EN, "uncached")
+        assertPreviewIsWritten(vm, cachedOnly, linkedSetOf("self", "dependent:$DEP"), AppLanguage.EN, "2-people")
+
+        roles.linkedChildren.value = listOf(LinkedChild(uid = "kid", nickname = "Mia", avatar = "🐻", colorIndex = 0))
+        roles.dependents.value = listOf(DependentPerson(id = DEP, nickname = "Vanaisa", avatar = "👴", colorIndex = 0))
+        assertPreviewIsWritten(vm, cachedOnly, setOf("child:kid"), AppLanguage.EN, "mia")
+        assertPreviewIsWritten(vm, cachedOnly, setOf("dependent:$DEP"), AppLanguage.EN, "vanaisa")
+    }
+
     @Test
     fun `an unknown key exports an empty block titled with the key`() = runTest {
         val vm = loaded()
@@ -1202,12 +1240,13 @@ class AnalysisDataViewModelTest {
         vm: AnalysisDataViewModel,
         keys: Set<String>,
         sync: SyncState,
-        action: CsvExportAction = CsvExportAction.SAVE
+        action: CsvExportAction = CsvExportAction.SAVE,
+        lang: AppLanguage = AppLanguage.EN
     ): CsvExportEvent {
         val event = async { vm.csvExportEvent.first() }
         runCurrent()
         sync.applyTo(roles)
-        vm.exportCsv(action, AppLanguage.EN, keys)
+        vm.exportCsv(action, lang, keys)
         advanceUntilIdle()
         return withTimeout(5_000) { event.await() }
     }
@@ -1216,8 +1255,9 @@ class AnalysisDataViewModelTest {
         vm: AnalysisDataViewModel,
         keys: Set<String>,
         sync: SyncState,
-        action: CsvExportAction = CsvExportAction.SAVE
-    ): CsvExportEvent.Ready = exportEvent(vm, keys, sync, action) as CsvExportEvent.Ready
+        action: CsvExportAction = CsvExportAction.SAVE,
+        lang: AppLanguage = AppLanguage.EN
+    ): CsvExportEvent.Ready = exportEvent(vm, keys, sync, action, lang) as CsvExportEvent.Ready
 
     private fun childSync() = syncState(
         names = mapOf("kid" to "Kid"),

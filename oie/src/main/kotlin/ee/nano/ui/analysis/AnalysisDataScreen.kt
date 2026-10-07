@@ -329,6 +329,9 @@ fun AnalysisDataContent(
             people = exportPeople,
             selectedKeys = selectedExportPersonKeys,
             selectedNames = selectedNames,
+            fileName = remember(uiState.startDate, uiState.endDate, exportKeys, lang, activeProfile, linkedChildren, dependents) {
+                viewModel.exportFileName(uiState.startDate, uiState.endDate, exportKeys, lang)
+            },
             exportReady = exportSyncReadiness.allSynced(exportKeys),
             onTogglePerson = { key ->
                 selectedExportPersonKeys = if (key in selectedExportPersonKeys) {

@@ -19,7 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.*
-import ee.nano.domain.usecase.ExportCsvUseCase
+import ee.nano.domain.usecase.selfExportName
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -42,6 +42,7 @@ fun ExportSetupSheet(
     people: List<ExportPersonOption>,
     selectedKeys: Set<String>,
     selectedNames: List<String>,
+    fileName: String,
     exportReady: Boolean = true,
     onTogglePerson: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -52,10 +53,6 @@ fun ExportSetupSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val compactHeight = rememberIsCompactHeight()
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
-    val fileName = ExportCsvUseCase.suggestFileName(
-        DateRange.of(uiState.startDate, uiState.endDate),
-        selectedNames
-    )
     val period = "${DateUtils.isoToDisplay(uiState.startDate)} - ${DateUtils.isoToDisplay(uiState.endDate)}"
     val peopleLabel = selectedNames.filter { it.isNotBlank() }.joinToString(", ").ifBlank { AppStrings.get("oie.mine", lang) }
     val groups = listOf(
@@ -242,9 +239,7 @@ fun exportPersonOptions(
     dependents: List<DependentPerson>,
     lang: AppLanguage
 ): List<ExportPersonOption> {
-    val selfName = listOfNotNull(profile?.avatar, profile?.nickname?.ifBlank { null })
-        .joinToString(" ")
-        .ifBlank { AppStrings.get("oie.mine", lang) }
+    val selfName = selfExportName(profile ?: UserProfile(), lang)
     val options = mutableListOf(
         ExportPersonOption(EXPORT_SELF_KEY, selfName, activePerson == PersonTarget.Self)
     )

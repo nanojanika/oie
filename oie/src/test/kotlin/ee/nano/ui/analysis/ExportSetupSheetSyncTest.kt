@@ -9,6 +9,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import ee.nano.domain.model.PersonTarget
+import ee.nano.domain.model.UserProfile
+import ee.nano.domain.usecase.selfExportName
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -39,6 +42,7 @@ class ExportSetupSheetSyncTest {
                     people = listOf(ExportPersonOption(EXPORT_SELF_KEY, "Ann", isActive = true)),
                     selectedKeys = setOf(EXPORT_SELF_KEY),
                     selectedNames = listOf("Ann"),
+                    fileName = FILE_NAME,
                     exportReady = ready.value,
                     onTogglePerson = {},
                     onDismiss = {},
@@ -69,6 +73,25 @@ class ExportSetupSheetSyncTest {
     }
 
     @Test
+    fun `the sheet previews the file name it is given, the one the export writes`() {
+        ready.value = true
+        showSheet()
+        composeRule.onNodeWithText(FILE_NAME).assertExists()
+    }
+
+    @Test
+    fun `the Self chip carries the owner's export name, Minu or Mine for a blank nickname`() {
+        val blank = UserProfile(nickname = "", avatar = "🦊")
+        fun selfLabel(profile: UserProfile?, language: AppLanguage) =
+            exportPersonOptions(PersonTarget.Self, profile, emptyList(), emptyList(), language).single().displayName
+        assertEquals("🦊 Minu", selfLabel(blank, AppLanguage.ET))
+        assertEquals("🦊 Mine", selfLabel(blank, AppLanguage.EN))
+        assertEquals("🦊 Ann", selfLabel(UserProfile(nickname = "Ann", avatar = "🦊"), AppLanguage.EN))
+        assertEquals(selfExportName(UserProfile(), AppLanguage.EN), selfLabel(null, AppLanguage.EN))
+        assertEquals("Mine", selfExportName(UserProfile(nickname = "", avatar = ""), AppLanguage.EN))
+    }
+
+    @Test
     fun `export keys drop a person no longer offered and fall back to the active one`() {
         val people = listOf(
             ExportPersonOption(EXPORT_SELF_KEY, "Ann", isActive = true),
@@ -76,5 +99,9 @@ class ExportSetupSheetSyncTest {
         )
         assertEquals(listOf("child:kid", EXPORT_SELF_KEY), exportKeysToUse(linkedSetOf("child:kid", "child:gone", EXPORT_SELF_KEY), people, EXPORT_SELF_KEY).toList())
         assertEquals(setOf(EXPORT_SELF_KEY), exportKeysToUse(setOf("dependent:gone"), people, EXPORT_SELF_KEY))
+    }
+
+    private companion object {
+        const val FILE_NAME = "oie-export-ann-2026-06-01-2026-06-07.csv"
     }
 }
