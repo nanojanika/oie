@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         applySystemBars(darkTheme = get<IUserProfileRepository>().isDarkTheme())
         super.onCreate(savedInstanceState)
-        navigationIntent = intent
+        navigationIntent = if (savedInstanceState == null) intent else null
         setContent {
             val profileStore: IUserProfileRepository = koinInject()
             val darkTheme by profileStore.darkThemeFlow.collectAsStateWithLifecycle()

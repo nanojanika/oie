@@ -24,6 +24,8 @@ import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.SyncViewModel
+import ee.nano.ui.analysis.EXPORT_SELF_KEY
+import ee.nano.ui.common.rememberSyncReadiness
 import ee.nano.util.AppLanguage
 import ee.nano.util.DateUtils
 
@@ -88,7 +90,7 @@ fun CalendarSectionContent(
         }
     }
 
-    CalendarStateMaintenance(viewModel, state)
+    CalendarStateMaintenance(viewModel, state, syncViewModel)
 
     CalendarSyncOrchestration(viewModel, syncViewModel, state)
 
@@ -450,16 +452,7 @@ internal fun buildCalendarSectionActions(
         onNavigateToMonth = { y, m -> viewModel.navigateToMonth(y, m) },
         onDayTap = { dateStr ->
             if (!state.isInactive) {
-                viewModel.selectDay(
-                    dateStr = dateStr,
-                    synced = SyncedDayRows(
-                        ownerUid = state.activeTargetUid,
-                        diaryDetails = state.activeRemoteDiaryDetails,
-                        quickMarks = state.activeRemoteQuickMarks,
-                        medicationEntries = state.activeRemoteMedicationEntries,
-                        medicationRecords = state.activeRemoteMedicationRecords
-                    )
-                )
+                viewModel.selectDay(dateStr = dateStr, synced = state.syncedDayRows())
             }
         },
         onSubTabChanged = onSubTabChanged,
@@ -714,7 +707,8 @@ internal fun buildCalendarSectionActions(
 @Composable
 fun CalendarStateMaintenance(
     viewModel: CalendarViewModel,
-    state: CalendarSectionState
+    state: CalendarSectionState,
+    syncViewModel: SyncViewModel? = null
 ) {
     LaunchedEffect(state.activeRemoteMedicationEntries, state.activeRemoteMedicationRecords) {
         viewModel.setExternalMedicationData(
@@ -726,7 +720,23 @@ fun CalendarStateMaintenance(
     LaunchedEffect(state.activeTargetUid, state.activeTargetName) {
         viewModel.setActiveTargetUid(state.activeTargetUid, state.activeTargetName)
     }
+
+    val personSyncKey = state.selectedChildUid?.let { "child:$it" } ?: state.selectedDependentId?.let { "dependent:$it" } ?: EXPORT_SELF_KEY
+    val personRowsArrived = rememberSyncReadiness(syncViewModel).isSynced(personSyncKey)
+    LaunchedEffect(state.activeTargetUid, state.readOnlyReason, state.isInactive, personRowsArrived) {
+        if (personRowsArrived && state.readOnlyReason != DiaryReadOnlyReason.ChildLoading) {
+            viewModel.restoreSelectedDay(state.syncedDayRows(), writable = !state.isInactive)
+        }
+    }
 }
+
+internal fun CalendarSectionState.syncedDayRows(): SyncedDayRows = SyncedDayRows(
+    ownerUid = activeTargetUid,
+    diaryDetails = activeRemoteDiaryDetails,
+    quickMarks = activeRemoteQuickMarks,
+    medicationEntries = activeRemoteMedicationEntries,
+    medicationRecords = activeRemoteMedicationRecords
+)
 
 @Composable
 fun CalendarSyncOrchestration(

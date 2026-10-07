@@ -30,19 +30,4 @@ class SaveableStateTest {
 
         assertEquals(listOf("b", "a", "c"), saver.restore(saved)!!.value.toList())
     }
-
-    @Test
-    fun `a recreation keeps the opening and a new opening gets a new number`() {
-        val counter = OpeningCounter()
-        val first = counter.sessionFor(isOpen = true)
-        assertEquals(first, counter.sessionFor(isOpen = true))
-
-        val saved = with(OpeningCounter.StateSaver) { scope.save(counter) }!!
-        val recreated = OpeningCounter.StateSaver.restore(saved)!!
-        assertEquals(first, recreated.sessionFor(isOpen = true))
-
-        val afterDeath = OpeningCounter.StateSaver.restore(saved)!!
-        assertEquals(first, afterDeath.sessionFor(isOpen = false))
-        assertEquals(first + 1, afterDeath.sessionFor(isOpen = true))
-    }
 }

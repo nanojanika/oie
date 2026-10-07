@@ -1,6 +1,7 @@
 package ee.nano.di
 
 import android.app.Application
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
@@ -78,6 +79,7 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.core.definition.BeanDefinition
 import org.koin.core.module.Module
+import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -148,7 +150,7 @@ class KoinGraphTest {
     @Test
     fun `every definition in the real modules resolves`() {
         allModules.flatMap { it.definitions() }.forEach { definition ->
-            val instance = koin.get<Any>(definition.primaryType, definition.qualifier)
+            val instance = koin.get<Any>(definition.primaryType, definition.qualifier) { parametersOf(SavedStateHandle()) }
             assertNotNull("${definition.primaryType.qualifiedName} did not resolve", instance)
             if (instance is ViewModel) resolvedViewModels += instance
         }

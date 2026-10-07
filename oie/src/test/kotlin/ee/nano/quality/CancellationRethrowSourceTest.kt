@@ -109,7 +109,7 @@ class CancellationRethrowSourceTest {
 
         val ALLOWED = mapOf(
             "ui/oie/OieCard.kt#formatMeasuredTime" to 1,
-            "ui/analysis/AnalysisDataScreen.kt#AnalysisDataContent" to 2,
+            "ui/analysis/AnalysisDataScreen.kt#AnalysisDataContent" to 1,
             "ui/diary/AddCustomMedicationDialog.kt#AddCustomMedicationDialog" to 1,
             "ui/diary/SymptomMarkCalendar.kt#closeNoteDialog" to 1,
             "sync/AccountDeletionController.kt#deleteAccount" to 1,
