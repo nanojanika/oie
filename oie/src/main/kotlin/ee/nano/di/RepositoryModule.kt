@@ -37,7 +37,7 @@ val repositoryModule = module {
 
     single { CoroutineScope(Dispatchers.IO + SupervisorJob()) }
 
-    single<IOieRepository> { OieRepository(get()) }
+    single<IOieRepository> { OieRepository(get(), get()) }
 
     single { OieForecastRepository(get<ee.nano.data.remote.OpenMeteoRemoteDataSource>(), get()) } bind IOieForecastRepository::class
 
