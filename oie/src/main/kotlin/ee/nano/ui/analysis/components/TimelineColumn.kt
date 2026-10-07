@@ -23,7 +23,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.OieIndicator
@@ -37,6 +37,7 @@ import ee.nano.ui.theme.style
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
+import ee.nano.ui.theme.OiePreviewTheme
 
 @Composable
 fun TimelineColumn(
@@ -248,10 +249,10 @@ internal fun timelineAccessibilityLabel(
     return "$dayDescription. ${selectedEvidence.indicator.displayName(lang)}, $cohort, $contribution"
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFFFFFFFF)
+@PreviewLightDark
 @Composable
-fun TimelineColumnPreview() {
-    MaterialTheme {
+private fun TimelineColumnPreview() {
+    OiePreviewTheme {
         Row {
             TimelineColumn(
                 dayData = DailyEffectiveness(

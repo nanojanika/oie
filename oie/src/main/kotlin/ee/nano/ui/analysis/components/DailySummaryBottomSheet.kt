@@ -14,7 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ee.nano.domain.enum.OieIndicator
@@ -35,6 +35,7 @@ import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 import ee.nano.ui.theme.sheetContainer
+import ee.nano.ui.theme.OiePreviewTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -311,10 +312,10 @@ private fun <T> SummarySection(
     }
 }
 
-@Preview(showBackground = true)
+@PreviewLightDark
 @Composable
-fun DailySummaryBottomSheetFullPreview() {
-    MaterialTheme {
+private fun DailySummaryBottomSheetFullPreview() {
+    OiePreviewTheme {
         val sample = remember {
             DailyEffectiveness(
                 date = "2026-08-10",
