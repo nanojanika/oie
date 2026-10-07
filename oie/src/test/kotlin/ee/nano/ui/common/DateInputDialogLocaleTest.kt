@@ -6,10 +6,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -137,6 +144,109 @@ class DateInputDialogLocaleTest {
         composeRule.onNode(hasSetTextAction()).performTextReplacement("01132026")
         assertTrue(shown("Kuupäev ei ühti eeldatud mustriga", substring = true))
         assertFalse(shown("Date does not match", substring = true))
+        assertFalse(shown(AppStrings.get("datepicker.no_such_date", AppLanguage.ET)))
+    }
+
+    private fun okButton() =
+        composeRule.onNode(hasText(AppStrings.get("datepicker.ok", AppLanguage.ET)) and hasClickAction())
+
+    @Test
+    @Config(qualifiers = "en-rUS-land")
+    fun `a day past the end of the month is rejected before ok until it is fixed`() {
+        var confirmed: String? = null
+        openOnEnglishPhone(AppLanguage.ET) { confirmed = it }
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("31042026")
+        composeRule.waitForIdle()
+        assertTrue(shown(AppStrings.get("datepicker.no_such_date", AppLanguage.ET)))
+        assertFalse(shown("30. aprill 2026"))
+        okButton().assertIsNotEnabled()
+
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("30042026")
+        composeRule.waitForIdle()
+        assertFalse(shown(AppStrings.get("datepicker.no_such_date", AppLanguage.ET)))
+        assertTrue(shown("30. aprill 2026"))
+        okButton().assertIsEnabled().performClick()
+        assertEquals("2026-04-30", confirmed)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-land")
+    fun `the twenty-ninth of february needs a leap year`() {
+        openOnEnglishPhone(AppLanguage.ET)
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("29022027")
+        composeRule.waitForIdle()
+        assertTrue(shown(AppStrings.get("datepicker.no_such_date", AppLanguage.ET)))
+        assertFalse(shown("28. veebruar 2027"))
+        okButton().assertIsNotEnabled()
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("29022028")
+        composeRule.waitForIdle()
+        assertTrue(shown("29. veebruar 2028"))
+        okButton().assertIsEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-land")
+    fun `the error survives recreation and clears when the calendar is shown`() {
+        val restorer = StateRestorationTester(composeRule)
+        Locale.setDefault(Locale.US)
+        restorer.setContent {
+            DateInputDialog(title = "Pick", initialIso = "2026-09-07", lang = AppLanguage.ET, onConfirm = {}, onDismiss = {})
+        }
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("31042026")
+        restorer.emulateSavedInstanceStateRestore()
+        assertTrue(shown(AppStrings.get("datepicker.no_such_date", AppLanguage.ET)))
+        okButton().assertIsNotEnabled()
+
+        composeRule.onNodeWithContentDescription("Lülitu kalendrisisestusrežiimile").performClick()
+        assertFalse(shown(AppStrings.get("datepicker.no_such_date", AppLanguage.ET)))
+        composeRule.onNodeWithContentDescription("Lülitu tekstisisestusrežiimile").performClick()
+        assertFalse(shown(AppStrings.get("datepicker.no_such_date", AppLanguage.ET)))
+        okButton().assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-land")
+    fun `a date material3 already rejects shows only its error`() {
+        Locale.setDefault(Locale.US)
+        composeRule.setContent {
+            DateInputDialog(
+                title = "Pick", initialIso = "2026-05-02", lang = AppLanguage.ET, minSelectableIso = "2026-05-01",
+                onConfirm = {}, onDismiss = {}
+            )
+        }
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("31042026")
+        composeRule.waitForIdle()
+        assertFalse(shown(AppStrings.get("datepicker.no_such_date", AppLanguage.ET)))
+        okButton().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `only a complete entry past the month's end is impossible`() {
+        assertTrue(isImpossibleTypedDate("31042026"))
+        assertTrue(isImpossibleTypedDate("31062026"))
+        assertTrue(isImpossibleTypedDate("30022028"))
+        assertTrue(isImpossibleTypedDate("29022100"))
+        assertFalse(isImpossibleTypedDate("29022000"))
+        assertFalse(isImpossibleTypedDate("31012026"))
+        assertFalse(isImpossibleTypedDate("3104202"))
+        assertFalse(isImpossibleTypedDate("32042026"))
+        assertFalse(isImpossibleTypedDate("01132026"))
+        assertFalse(isImpossibleTypedDate("00042026"))
+    }
+
+    private fun paneTitled(title: String) =
+        composeRule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title), useUnmergedTree = true)
+            .fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    @Config(qualifiers = "en-rUS-port")
+    fun `the pane title is the dialog title, not material3's device-language dialog`() {
+        Locale.setDefault(Locale.US)
+        composeRule.setContent {
+            DateInputDialog(title = "Alguskuupäev", initialIso = "2026-09-07", lang = AppLanguage.ET, onConfirm = {}, onDismiss = {})
+        }
+        assertTrue(paneTitled("Alguskuupäev"))
+        assertFalse(paneTitled("Dialog"))
     }
 
     @Test
