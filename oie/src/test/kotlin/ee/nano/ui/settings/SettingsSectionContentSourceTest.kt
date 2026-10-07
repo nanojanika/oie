@@ -203,7 +203,7 @@ class SettingsSectionContentSourceTest {
     fun `linked relation profile names and avatars are synchronized`() {
         val source = sourceFile("src/main/kotlin/ee/nano/sync/ProfileSyncManager.kt").readText()
 
-        assertTrue(source.contains("updateLinkedParentProfileCopies(db, uid, profile.nickname, profile.avatar)"))
+        assertTrue(source.contains("updateLinkedParentProfileCopies(db, uid, uploaded.nickname, uploaded.avatar)"))
         assertTrue(source.contains("collection(\"linkedParents\").document(uid)"))
         assertTrue(source.contains("private val linkedChildProfileListeners"))
         assertTrue(source.contains("private fun listenToLinkedChildProfile(db: FirebaseFirestore, childUid: String)"))
