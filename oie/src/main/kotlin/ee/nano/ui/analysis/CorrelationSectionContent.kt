@@ -50,6 +50,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -213,7 +214,7 @@ fun CorrelationSectionContent(
     val lang = LocalAppLanguage.current
 
     var localHeaderExpanded by rememberSaveable { mutableStateOf(false) }
-    var selectedTabIndex by rememberSaveable { mutableStateOf(0) }
+    var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
     val headerExpanded = syncViewModel?.analysisHeaderExpanded?.collectAsStateWithLifecycle()?.value ?: localHeaderExpanded
 
     val updateHeader = { expanded: Boolean ->

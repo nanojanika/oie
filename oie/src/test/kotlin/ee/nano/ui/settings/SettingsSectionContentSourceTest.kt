@@ -193,7 +193,7 @@ class SettingsSectionContentSourceTest {
         val syncServiceSource = sourceFile("src/main/kotlin/ee/nano/sync/SyncService.kt").readText()
 
         assertTrue(settingsSource.contains("settings.edit_managed_title"))
-        assertTrue(settingsSource.contains("onEdit    = { state.editingDependent = dep }"))
+        assertTrue(settingsSource.contains("onEdit    = { state.editingDependentId = dep.id }"))
         assertTrue(settingsSource.contains("syncViewModel.updateDependent("))
         assertTrue(syncVmSource.contains("fun updateDependent(id: String, nickname: String, avatar: String)"))
         assertTrue(syncServiceSource.contains("fun updateDependent(parentUid: String, depId: String, nickname: String, avatar: String)"))

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +68,14 @@ private data class PendingLogDeletion(
     val monthLabel: String
 )
 
+private val PendingLogDeletionSaver = Saver<PendingLogDeletion?, Any>(
+    save    = { pending -> pending?.let { arrayListOf(it.entryId, it.range.start, it.range.end, it.monthLabel) } },
+    restore = { saved ->
+        val (entryId, start, end, monthLabel) = saved as List<*>
+        PendingLogDeletion(entryId as Long, InclusiveDateRange(start as String, end as String), monthLabel as String)
+    }
+)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MedicationTakenLogManagementOverlay(
@@ -93,6 +102,7 @@ fun MedicationTakenLogManagementOverlay(
         mutableStateOf(manageableEntries.firstOrNull()?.id)
     }
     LaunchedEffect(manageableEntries) {
+        if (manageableEntries.isEmpty()) return@LaunchedEffect
         val reconciled = reconciledMedicationEntryId(selectedEntryId, manageableEntries)
         if (selectedEntryId != reconciled) {
             selectedEntryId = reconciled
@@ -179,28 +189,27 @@ fun MedicationTakenLogManagementOverlay(
         .orEmpty()
     val takenDates = takenLogs.map { it.date }.toSet()
 
-    var pendingEntryDeletion by remember { mutableStateOf<MedicationEntry?>(null) }
-    var pendingLogDeletion by remember { mutableStateOf<PendingLogDeletion?>(null) }
+    var pendingEntryDeletionId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pendingLogDeletion by rememberSaveable(stateSaver = PendingLogDeletionSaver) {
+        mutableStateOf<PendingLogDeletion?>(null)
+    }
 
-    pendingEntryDeletion?.let { pendingEntry ->
-        val entry = manageableEntries.firstOrNull {
-            it.id == pendingEntry.id && it.id == selectedEntryId
-        }
-        val entryName = entry?.let { selected ->
-            medMap[selected.medicationId]?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) }
-        } ?: "?"
+    val pendingEntry = pendingEntryDeletionId?.let { pendingEntryId ->
+        manageableEntries.firstOrNull { it.id == pendingEntryId && it.id == selectedEntryId }
+    }
+    pendingEntry?.let { entry ->
+        val entryName = medMap[entry.medicationId]
+            ?.let { AppStrings.translateMedicationName(it.name, lang, it.isCustom) } ?: "?"
         AlertDialog(
-            onDismissRequest = { pendingEntryDeletion = null },
+            onDismissRequest = { pendingEntryDeletionId = null },
             title            = { Text(AppStrings.get("med.delete_course_confirm", lang)) },
             text             = { Text("${AppStrings.get("med.delete_course_confirm", lang)} \"$entryName\"?") },
             confirmButton    = {
                 Button(
                     onClick = {
-                        pendingEntryDeletion = null
-                        if (entry != null) {
-                            onEntryDelete(entry)
-                            onDismiss()
-                        }
+                        pendingEntryDeletionId = null
+                        onEntryDelete(entry)
+                        onDismiss()
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error
@@ -209,13 +218,13 @@ fun MedicationTakenLogManagementOverlay(
             },
             dismissButton    = {
                 TextButton(
-                    onClick = { pendingEntryDeletion = null }
+                    onClick = { pendingEntryDeletionId = null }
                 ) { Text(AppStrings.get("action.cancel", lang)) }
             }
         )
     }
 
-    pendingLogDeletion?.let { pending ->
+    pendingLogDeletion?.takeIf { it.entryId == selectedEntry?.id && it.range == mutableRange }?.let { pending ->
         AlertDialog(
             onDismissRequest = { pendingLogDeletion = null },
             title            = { Text(AppStrings.get("med.delete_all_month_doses", lang)) },
@@ -325,7 +334,7 @@ fun MedicationTakenLogManagementOverlay(
                         horizontalArrangement = Arrangement.Start
                     ) {
                         TextButton(
-                            onClick = { pendingEntryDeletion = selectedEntry },
+                            onClick = { pendingEntryDeletionId = selectedEntry.id },
                             colors  = ButtonDefaults.textButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             )

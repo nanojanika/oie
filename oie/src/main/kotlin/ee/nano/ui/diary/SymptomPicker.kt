@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.ui.common.ChipWithTrailingAction
 import ee.nano.util.AppStrings
@@ -45,11 +46,12 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,15 +86,14 @@ fun SymptomPicker(
     enabled:          Boolean = true
 ) {
     val lang = LocalAppLanguage.current
-    var showAddDialog by remember { mutableStateOf(false) }
-    var symptomToEdit by remember { mutableStateOf<SymptomRecord?>(null) }
-    LaunchedEffect(enabled) {
-        if (!enabled) {
-            showAddDialog = false
-            symptomToEdit = null
-        }
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var symptomToEditId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val symptomToEdit = symptomToEditId?.let { id -> allSymptoms.firstOrNull { it.id == id } }
+    ClearWhenTurnedReadOnly(readOnly = !enabled) {
+        showAddDialog = false
+        symptomToEditId = null
     }
-    var showInfo by remember { mutableStateOf(false) }
+    var showInfo by rememberSaveable { mutableStateOf(false) }
     val suggestedSymptomIcon = remember(allSymptoms) {
         val usedIcons = allSymptoms.map { it.icon }.toSet()
         SYMPTOM_EMOJIS.firstOrNull { it !in usedIcons }
@@ -144,13 +145,13 @@ fun SymptomPicker(
                                     longPressed = false
                                     if (awaitLongPressOrCancellation(down.id) != null) {
                                         longPressed = true
-                                        symptomToEdit = symptom
+                                        symptomToEditId = symptom.id
                                     }
                                 }
                             }
                             .semantics {
                                 onLongClick(label = AppStrings.get("symptom.edit_dialog", lang)) {
-                                    symptomToEdit = symptom
+                                    symptomToEditId = symptom.id
                                     true
                                 }
                             },
@@ -167,10 +168,10 @@ fun SymptomPicker(
                 }
                 if (symptom.isCustom && enabled) {
                     ChipWithTrailingAction(
-                        actionLabel   = "${AppStrings.get("symptom.edit_dialog", lang)}: " +
+                        actionLabel   = "${AppStrings.get("symptom.edit_dialog", lang)}:" +
                                         "${symptom.icon} ${AppStrings.translateSymptomName(symptom.nameEt, lang)}",
-                        onAction      = { symptomToEdit = symptom },
-                        onLongAction  = { symptomToEdit = symptom },
+                        onAction      = { symptomToEditId = symptom.id },
+                        onLongAction  = { symptomToEditId = symptom.id },
                         actionTestTag = "symptom-edit-${symptom.id}",
                         chip          = chip
                     )
@@ -275,20 +276,22 @@ fun SymptomPicker(
     }
 
     symptomToEdit?.takeIf { enabled }?.let { symptom ->
-        SymptomEditDialog(
-            title          = AppStrings.get("symptom.edit_dialog", lang),
-            initialName    = symptom.nameEt,
-            initialIcon    = symptom.icon,
-            onConfirm      = { name, icon ->
-                onEditCustom(symptom.copy(nameEt = name, icon = icon))
-                symptomToEdit = null
-            },
-            onDismiss      = { symptomToEdit = null },
-            onDelete       = {
-                onDeleteCustom(symptom)
-                symptomToEdit = null
-            }
-        )
+        key(symptom.id) {
+            SymptomEditDialog(
+                title          = AppStrings.get("symptom.edit_dialog", lang),
+                initialName    = symptom.nameEt,
+                initialIcon    = symptom.icon,
+                onConfirm      = { name, icon ->
+                    onEditCustom(symptom.copy(nameEt = name, icon = icon))
+                    symptomToEditId = null
+                },
+                onDismiss      = { symptomToEditId = null },
+                onDelete       = {
+                    onDeleteCustom(symptom)
+                    symptomToEditId = null
+                }
+            )
+        }
     }
 }
 
@@ -303,8 +306,9 @@ private fun SymptomEditDialog(
     onDelete:      (() -> Unit)? = null
 ) {
     val lang = LocalAppLanguage.current
-    var name by remember(initialName) { mutableStateOf(initialName) }
-    var icon by remember(initialName, initialIcon) { mutableStateOf(initialIcon) }
+    var name by rememberSaveable(initialName) { mutableStateOf(initialName) }
+    var pickedIcon by rememberSaveable(initialName) { mutableStateOf<String?>(null) }
+    val icon = pickedIcon ?: initialIcon
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -337,14 +341,14 @@ private fun SymptomEditDialog(
                         EmojiButton(
                             emoji    = emoji,
                             selected = emoji == icon,
-                            onClick  = { icon = emoji }
+                            onClick  = { pickedIcon = emoji }
                         )
                     }
                 }
 
                 OutlinedTextField(
                     value         = icon,
-                    onValueChange = { icon = it },
+                    onValueChange = { pickedIcon = it },
                     label         = { Text(AppStrings.get("symptom.icon_label", lang)) },
                     singleLine    = true,
                     modifier      = Modifier.fillMaxWidth()

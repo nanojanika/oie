@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +21,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
@@ -55,8 +57,9 @@ fun MedicationListSection(
         } }.thenByDescending { it.startDate }
     )
 
-    var confirmDeleteEntry by remember { mutableStateOf<MedicationEntry?>(null) }
-    LaunchedEffect(readOnly) { if (readOnly) confirmDeleteEntry = null }
+    var confirmDeleteEntryId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val confirmDeleteEntry = confirmDeleteEntryId?.let { id -> entries.firstOrNull { it.id == id } }
+    ClearWhenTurnedReadOnly(readOnly) { confirmDeleteEntryId = null }
 
     confirmDeleteEntry?.takeIf { !readOnly }?.let { entryToDelete ->
         val record = medMap[entryToDelete.medicationId]
@@ -67,7 +70,7 @@ fun MedicationListSection(
             if (entryToDelete.endDate != null) append(" – ${DateUtils.isoToDisplay(entryToDelete.endDate)}")
         }
         AlertDialog(
-            onDismissRequest = { confirmDeleteEntry = null },
+            onDismissRequest = { confirmDeleteEntryId = null },
             title            = { Text(AppStrings.get("med.delete_course_title", lang)) },
             text             = {
                 Text("$displayName\n$dateRange")
@@ -76,7 +79,7 @@ fun MedicationListSection(
                 Button(
                     onClick = {
                         onDelete(entryToDelete)
-                        confirmDeleteEntry = null
+                        confirmDeleteEntryId = null
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error
@@ -86,7 +89,7 @@ fun MedicationListSection(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDeleteEntry = null }) {
+                TextButton(onClick = { confirmDeleteEntryId = null }) {
                     Text(AppStrings.get("action.cancel", lang))
                 }
             }
@@ -193,7 +196,7 @@ fun MedicationListSection(
                         }
                         if (!readOnly) {
                             IconButton(
-                                onClick  = { confirmDeleteEntry = entry },
+                                onClick  = { confirmDeleteEntryId = entry.id },
                                 modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(

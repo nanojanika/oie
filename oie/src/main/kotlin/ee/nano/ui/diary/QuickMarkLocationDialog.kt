@@ -13,8 +13,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -34,8 +35,8 @@ fun QuickMarkLocationDialog(
     onDismiss: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    var stationId by remember(mark.id) {
-        mutableIntStateOf(OieStation.fromIdOrDefault(mark.stationId).id)
+    var stationId by key(mark.id) {
+        rememberSaveable { mutableIntStateOf(OieStation.fromIdOrDefault(mark.stationId).id) }
     }
 
     AlertDialog(

@@ -405,7 +405,7 @@ internal fun TrendsView(
             )
         }
 
-        items(state.sortedSpeciesKeys) { key ->
+        items(state.sortedSpeciesKeys, key = { it }) { key ->
             val measurement = state.latestMeasurements[key]
             val stats = state.stats[key]
             if (measurement != null) {

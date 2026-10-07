@@ -1,5 +1,6 @@
 package ee.nano.ui.settings
 
+import androidx.compose.runtime.saveable.SaverScope
 import ee.nano.domain.model.ChildLinkPreview
 import ee.nano.domain.model.LinkedChild
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -143,5 +144,34 @@ class ChildLinkDialogStateTest {
         assertNull(state.pendingExistingChildLink)
         assertEquals("", state.linkCodeInput)
         assertFalse(state.linkFailed)
+    }
+
+    @Test
+    fun `open dialogs, the typed code and a pending re-link survive a save and restore`() {
+        val existing = preview.copy(isAlreadyLinked = true)
+        val state = ChildLinkDialogState().apply {
+            showLinkDialog = true; linkCodeInput = "ABCD"; linkFailed = true
+            pendingExistingChildLink = existing; childToUnlinkUid = "child-2"; linkingInProgress = true
+        }
+
+        val saved = with(ChildLinkDialogState.StateSaver) { SaverScope { true }.save(state) }!!
+        val restored = ChildLinkDialogState.StateSaver.restore(saved)!!
+
+        assertTrue(restored.showLinkDialog)
+        assertEquals("ABCD", restored.linkCodeInput)
+        assertTrue(restored.linkFailed)
+        assertEquals(existing, restored.pendingExistingChildLink)
+        assertEquals("child-2", restored.childToUnlinkUid)
+        assertFalse(restored.linkingInProgress)
+    }
+
+    @Test
+    fun `nothing open restores to nothing open`() {
+        val saved = with(ChildLinkDialogState.StateSaver) { SaverScope { true }.save(ChildLinkDialogState()) }!!
+        val restored = ChildLinkDialogState.StateSaver.restore(saved)!!
+
+        assertFalse(restored.showLinkDialog)
+        assertNull(restored.pendingExistingChildLink)
+        assertNull(restored.childToUnlinkUid)
     }
 }

@@ -39,7 +39,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -57,7 +59,7 @@ internal class ChildLinkDialogState {
     var linkCodeInput by mutableStateOf("")
     var linkingInProgress by mutableStateOf(false)
     var pendingExistingChildLink by mutableStateOf<ChildLinkPreview?>(null)
-    var childToUnlink by mutableStateOf<LinkedChild?>(null)
+    var childToUnlinkUid by mutableStateOf<String?>(null)
     var linkFailed by mutableStateOf(false)
 
     suspend fun submitLinkCode(
@@ -110,8 +112,35 @@ internal class ChildLinkDialogState {
 
     fun linkError(lastError: String?): String? = lastError ?: if (linkFailed) LINK_FAILED_ERROR else null
 
-    private companion object {
-        const val LINK_FAILED_ERROR = "sync.error.link_failed"
+    companion object {
+        private const val LINK_FAILED_ERROR = "sync.error.link_failed"
+
+        val StateSaver: Saver<ChildLinkDialogState, Any> = listSaver(
+            save = { state ->
+                val pending = state.pendingExistingChildLink
+                listOf(
+                    state.showLinkDialog, state.linkCodeInput, state.linkFailed, state.childToUnlinkUid,
+                    pending?.code, pending?.childUid, pending?.nickname, pending?.avatar, pending?.isAlreadyLinked
+                )
+            },
+            restore = { saved ->
+                ChildLinkDialogState().apply {
+                    showLinkDialog = saved[0] as Boolean
+                    linkCodeInput = saved[1] as String
+                    linkFailed = saved[2] as Boolean
+                    childToUnlinkUid = saved[3] as String?
+                    pendingExistingChildLink = (saved[4] as String?)?.let { code ->
+                        ChildLinkPreview(
+                            code = code,
+                            childUid = saved[5] as String,
+                            nickname = saved[6] as String,
+                            avatar = saved[7] as String,
+                            isAlreadyLinked = saved[8] as Boolean
+                        )
+                    }
+                }
+            }
+        )
     }
 }
 
@@ -133,14 +162,15 @@ internal fun SettingsPairingSection(
     hasChildData: (String) -> Boolean,
     onUnlinkChild: (String) -> Unit
 ) {
-    val state = remember { ChildLinkDialogState() }
+    val state = rememberSaveable(saver = ChildLinkDialogState.StateSaver) { ChildLinkDialogState() }
     val coroutineScope = rememberCoroutineScope()
 
     if (state.showLinkDialog) LinkChildDialog(state, lastError, lang, coroutineScope, previewChildLink, linkChildAndWait, onClearError)
     state.pendingExistingChildLink?.let { pendingLink ->
         UpdateChildLinkDialog(state, pendingLink, lastError, lang, coroutineScope, linkChildAndWait, onClearError)
     }
-    state.childToUnlink?.let { child -> UnlinkChildDialog(state, child, hasChildData(child.uid), lang, onUnlinkChild) }
+    val childToUnlink = state.childToUnlinkUid?.let { uid -> linkedChildren.find { it.uid == uid } }
+    childToUnlink?.let { child -> UnlinkChildDialog(state, child, hasChildData(child.uid), lang, onUnlinkChild) }
 
     if (profile.isChild) {
         SectionLabel(AppStrings.get("settings.share_with_parent", lang))
@@ -156,7 +186,7 @@ internal fun SettingsPairingSection(
     }
 
     if (profile.isParent) {
-        LinkedChildrenList(linkedChildren, isFirebase, lang, onAddChild = { state.linkFailed = false; state.showLinkDialog = true }, onUnlink = { state.childToUnlink = it })
+        LinkedChildrenList(linkedChildren, isFirebase, lang, onAddChild = { state.linkFailed = false; state.showLinkDialog = true }, onUnlink = { state.childToUnlinkUid = it.uid })
     }
 }
 
@@ -274,7 +304,7 @@ private fun UnlinkChildDialog(
     onUnlinkChild: (String) -> Unit
 ) {
     AlertDialog(
-        onDismissRequest = { state.childToUnlink = null },
+        onDismissRequest = { state.childToUnlinkUid = null },
         title = {
             Text(
                 if (hasData) AppStrings.get("settings.unlink_child_title", lang)
@@ -291,7 +321,7 @@ private fun UnlinkChildDialog(
             Button(
                 onClick = {
                     onUnlinkChild(child.uid)
-                    state.childToUnlink = null
+                    state.childToUnlinkUid = null
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
             ) {
@@ -302,7 +332,7 @@ private fun UnlinkChildDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = { state.childToUnlink = null }) {
+            TextButton(onClick = { state.childToUnlinkUid = null }) {
                 Text(AppStrings.get("action.cancel", lang))
             }
         }
@@ -344,7 +374,7 @@ private fun ShareCode(
     onGenerateCode: () -> Unit,
     onCopyCode: (String) -> Unit
 ) {
-    var showCode by remember { mutableStateOf(false) }
+    var showCode by rememberSaveable { mutableStateOf(false) }
 
     if (showCode) {
         val existingCode = pairingCode ?: profile.pairingCode

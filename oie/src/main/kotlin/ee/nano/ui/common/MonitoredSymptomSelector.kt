@@ -15,7 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +37,7 @@ fun MonitoredSymptomSelector(
     if (allSymptoms.isEmpty()) return
     
     val lang = LocalAppLanguage.current
-    var symptomMenuExpanded by remember { mutableStateOf(false) }
+    var symptomMenuExpanded by rememberSaveable { mutableStateOf(false) }
 
     Row(
         modifier = modifier.padding(vertical = 2.dp),

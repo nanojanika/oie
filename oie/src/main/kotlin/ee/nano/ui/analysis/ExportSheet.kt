@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -50,19 +51,19 @@ fun ExportSetupSheet(
     val lang = LocalAppLanguage.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isLandscape = rememberIsLandscape()
-    var showAdvanced by remember { mutableStateOf(false) }
+    var showAdvanced by rememberSaveable { mutableStateOf(false) }
     val fileName = ExportCsvUseCase.suggestFileName(
         DateRange.of(uiState.startDate, uiState.endDate),
         selectedNames
     )
     val period = "${DateUtils.isoToDisplay(uiState.startDate)} - ${DateUtils.isoToDisplay(uiState.endDate)}"
-    val peopleLabel = selectedNames.filter { it.isNotBlank() }.joinToString(", ").ifBlank { AppStrings.get("oie.mine", lang) }
+    val peopleLabel = selectedNames.filter { it.isNotBlank() }.joinToString(",").ifBlank { AppStrings.get("oie.mine", lang) }
     val groups = listOf(
         AppStrings.get("analysis.export_group_oie", lang),
         AppStrings.get("analysis.export_group_health", lang),
         AppStrings.get("analysis.export_group_med_periods", lang),
         AppStrings.get("analysis.export_group_med_taken", lang)
-    ).joinToString(", ")
+    ).joinToString(",")
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -242,7 +243,7 @@ fun exportPersonOptions(
     lang: AppLanguage
 ): List<ExportPersonOption> {
     val selfName = listOfNotNull(profile?.avatar, profile?.nickname?.ifBlank { null })
-        .joinToString(" ")
+        .joinToString("")
         .ifBlank { AppStrings.get("oie.mine", lang) }
     val options = mutableListOf(
         ExportPersonOption(EXPORT_SELF_KEY, selfName, activePerson == PersonTarget.Self)

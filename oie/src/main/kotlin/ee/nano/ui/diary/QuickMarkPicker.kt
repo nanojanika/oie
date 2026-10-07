@@ -2,6 +2,7 @@ package ee.nano.ui.diary
 
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.PREDEFINED_QUICK_MARK_ICONS
+import ee.nano.ui.common.enumStateSaver
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -34,7 +35,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,10 +57,10 @@ fun QuickMarkPicker(
 ) {
     val lang = LocalAppLanguage.current
 
-    var selectedIcon  by remember { mutableStateOf<String?>(null) }
-    var timeSlot      by remember { mutableStateOf(TimeSlot.FULL_DAY) }
-    var hour          by remember { mutableStateOf(0) }
-    var showCustomDlg by remember { mutableStateOf(false) }
+    var selectedIcon  by rememberSaveable { mutableStateOf<String?>(null) }
+    var timeSlot      by rememberSaveable(saver = enumStateSaver<TimeSlot>()) { mutableStateOf(TimeSlot.FULL_DAY) }
+    var hour          by rememberSaveable { mutableIntStateOf(0) }
+    var showCustomDlg by rememberSaveable { mutableStateOf(false) }
 
     if (showCustomDlg) {
         CustomIconDialog(
@@ -192,7 +194,7 @@ private fun CustomIconDialog(
     onDismiss: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
-    var text by remember { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,

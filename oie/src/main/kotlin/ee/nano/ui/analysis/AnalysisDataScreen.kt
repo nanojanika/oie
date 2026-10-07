@@ -20,6 +20,7 @@ import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.rememberIsActualTablet
 import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.setStateSaver
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBandAlpha
 import ee.nano.ui.theme.MedicationBlue
@@ -84,6 +85,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -145,8 +147,10 @@ fun AnalysisDataContent(
         lang = lang
     )
     val activeExportKey = exportPeople.firstOrNull { it.isActive }?.key ?: EXPORT_SELF_KEY
-    var showExportSheet by remember { mutableStateOf(false) }
-    var selectedExportPersonKeys by remember { mutableStateOf(setOf(activeExportKey)) }
+    var showExportSheet by rememberSaveable { mutableStateOf(false) }
+    var selectedExportPersonKeys by rememberSaveable(saver = setStateSaver<String>()) {
+        mutableStateOf(setOf(activeExportKey))
+    }
     val saveDocumentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
@@ -394,7 +398,7 @@ private fun IndicatorSelector(
     onToggleSum:   () -> Unit   = {}
 ) {
     val lang = LocalAppLanguage.current
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val allIndicators = OieIndicator.entries
     val selCount = allIndicators.count { it.id in selectedIds }
     val label    = if (selCount == allIndicators.size) AppStrings.get("analysis.all_indicators", lang)
