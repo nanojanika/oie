@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -51,6 +52,7 @@ import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsLandscape
+import ee.nano.ui.common.rememberOpeningCounter
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -357,7 +359,8 @@ fun CalendarSectionView(
         }
     }
 
-    state.selectedDay?.let { data ->
+    val sheetOpening = rememberOpeningCounter().sessionFor(isOpen = state.selectedDay != null)
+    state.selectedDay?.let { data -> key(sheetOpening, state.activeTargetUid) {
         DiaryEntrySheet(
             initialData = data,
             allSymptoms = state.allSymptoms + data.syncedSymptomRecords,
@@ -374,7 +377,7 @@ fun CalendarSectionView(
             onDismiss   = { actions.onDismissDiarySheet() },
             readOnlyMessage = if (state.isInactive) diaryReadOnlyMessage(state.readOnlyReason, lang) else null
         )
-    }
+    } }
 }
 
 internal fun diaryReadOnlyMessage(reason: DiaryReadOnlyReason, lang: AppLanguage): String = when (reason) {

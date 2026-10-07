@@ -1,8 +1,10 @@
 package ee.nano.ui.diary
 
+import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.ui.common.enumStateSaver
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -36,9 +38,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,14 +64,14 @@ internal fun MedicationCatalogSection(
     val lang        = LocalAppLanguage.current
 
     var showAddMedDialog  by rememberSaveable { mutableStateOf(false) }
-    var editingMedRecord  by remember { mutableStateOf<MedicationRecord?>(null) }
-    var deletingMedRecord by remember { mutableStateOf<MedicationRecord?>(null) }
-    LaunchedEffect(readOnly) {
-        if (readOnly) {
-            showAddMedDialog = false
-            editingMedRecord = null
-            deletingMedRecord = null
-        }
+    var editingMedId  by rememberSaveable { mutableStateOf<Long?>(null) }
+    var deletingMedId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val editingMedRecord  = editingMedId?.let { id -> medications.firstOrNull { it.id == id } }
+    val deletingMedRecord = deletingMedId?.let { id -> medications.firstOrNull { it.id == id } }
+    ClearWhenTurnedReadOnly(readOnly) {
+        showAddMedDialog = false
+        editingMedId = null
+        deletingMedId = null
     }
 
     Column(
@@ -96,8 +98,8 @@ internal fun MedicationCatalogSection(
                 medications.forEach { med ->
                     MedicationCatalogItem(
                         record   = med,
-                        onEdit   = { editingMedRecord = med },
-                        onDelete = { deletingMedRecord = med },
+                        onEdit   = { editingMedId = med.id },
+                        onDelete = { deletingMedId = med.id },
                         readOnly = readOnly
                     )
                 }
@@ -114,7 +116,7 @@ internal fun MedicationCatalogSection(
         }
     }
 
-    if (showAddMedDialog) {
+    if (showAddMedDialog && !readOnly) {
         MedicationCatalogEditDialog(
             initial   = null,
             onSave    = { record ->
@@ -125,27 +127,29 @@ internal fun MedicationCatalogSection(
         )
     }
 
-    editingMedRecord?.let { record ->
-        MedicationCatalogEditDialog(
-            initial   = record,
-            onSave    = { updated ->
-                onUpdate(updated)
-                editingMedRecord = null
-            },
-            onDismiss = { editingMedRecord = null }
-        )
+    editingMedRecord?.takeIf { !readOnly }?.let { record ->
+        key(record.id) {
+            MedicationCatalogEditDialog(
+                initial   = record,
+                onSave    = { updated ->
+                    onUpdate(updated)
+                    editingMedId = null
+                },
+                onDismiss = { editingMedId = null }
+            )
+        }
     }
 
-    deletingMedRecord?.let { record ->
+    deletingMedRecord?.takeIf { !readOnly }?.let { record ->
         AlertDialog(
-            onDismissRequest = { deletingMedRecord = null },
+            onDismissRequest = { deletingMedId = null },
             title            = { Text(AppStrings.get("catalog.delete_med_title", lang)) },
             text             = { Text(AppStrings.get("catalog.delete_med_body", lang)) },
             confirmButton    = {
                 Button(
                     onClick = {
                         onDelete(record)
-                        deletingMedRecord = null
+                        deletingMedId = null
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error
@@ -153,7 +157,7 @@ internal fun MedicationCatalogSection(
                 ) { Text(AppStrings.get("action.delete", lang)) }
             },
             dismissButton    = {
-                TextButton(onClick = { deletingMedRecord = null }) {
+                TextButton(onClick = { deletingMedId = null }) {
                     Text(AppStrings.get("action.cancel", lang))
                 }
             }
@@ -183,14 +187,14 @@ internal fun SymptomCatalogSection(
     }
 
     var showAddSymDialog  by rememberSaveable { mutableStateOf(false) }
-    var editingSymRecord  by remember { mutableStateOf<SymptomRecord?>(null) }
-    var deletingSymRecord by remember { mutableStateOf<SymptomRecord?>(null) }
-    LaunchedEffect(readOnly) {
-        if (readOnly) {
-            showAddSymDialog = false
-            editingSymRecord = null
-            deletingSymRecord = null
-        }
+    var editingSymId  by rememberSaveable { mutableStateOf<Long?>(null) }
+    var deletingSymId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val editingSymRecord  = editingSymId?.let { id -> symptoms.firstOrNull { it.id == id } }
+    val deletingSymRecord = deletingSymId?.let { id -> symptoms.firstOrNull { it.id == id } }
+    ClearWhenTurnedReadOnly(readOnly) {
+        showAddSymDialog = false
+        editingSymId = null
+        deletingSymId = null
     }
 
     Column(
@@ -217,8 +221,8 @@ internal fun SymptomCatalogSection(
                 symptoms.forEach { sym ->
                     SymptomCatalogItem(
                         record   = sym,
-                        onEdit   = { editingSymRecord = sym },
-                        onDelete = { deletingSymRecord = sym },
+                        onEdit   = { editingSymId = sym.id },
+                        onDelete = { deletingSymId = sym.id },
                         readOnly = readOnly
                     )
                 }
@@ -235,7 +239,7 @@ internal fun SymptomCatalogSection(
         }
     }
 
-    if (showAddSymDialog) {
+    if (showAddSymDialog && !readOnly) {
         SymptomCatalogEditDialog(
             initial       = null,
             suggestedIcon = suggestedSymptomIcon,
@@ -247,27 +251,29 @@ internal fun SymptomCatalogSection(
         )
     }
 
-    editingSymRecord?.let { record ->
-        SymptomCatalogEditDialog(
-            initial   = record,
-            onSave    = { nameEt, icon ->
-                onUpdate(record.copy(nameEt = nameEt, icon = icon))
-                editingSymRecord = null
-            },
-            onDismiss = { editingSymRecord = null }
-        )
+    editingSymRecord?.takeIf { !readOnly }?.let { record ->
+        key(record.id) {
+            SymptomCatalogEditDialog(
+                initial   = record,
+                onSave    = { nameEt, icon ->
+                    onUpdate(record.copy(nameEt = nameEt, icon = icon))
+                    editingSymId = null
+                },
+                onDismiss = { editingSymId = null }
+            )
+        }
     }
 
-    deletingSymRecord?.let { record ->
+    deletingSymRecord?.takeIf { !readOnly }?.let { record ->
         AlertDialog(
-            onDismissRequest = { deletingSymRecord = null },
+            onDismissRequest = { deletingSymId = null },
             title            = { Text(AppStrings.get("catalog.delete_sym_title", lang)) },
             text             = { Text(AppStrings.get("catalog.delete_sym_body", lang)) },
             confirmButton    = {
                 Button(
                     onClick = {
                         onDelete(record)
-                        deletingSymRecord = null
+                        deletingSymId = null
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error
@@ -275,7 +281,7 @@ internal fun SymptomCatalogSection(
                 ) { Text(AppStrings.get("action.delete", lang)) }
             },
             dismissButton    = {
-                TextButton(onClick = { deletingSymRecord = null }) {
+                TextButton(onClick = { deletingSymId = null }) {
                     Text(AppStrings.get("action.cancel", lang))
                 }
             }
@@ -444,9 +450,11 @@ internal fun MedicationCatalogEditDialog(
 ) {
     val lang     = LocalAppLanguage.current
     val isEdit   = initial != null
-    var name     by remember { mutableStateOf(initial?.name ?: "") }
-    var dosage   by remember { mutableStateOf(initial?.dosage ?: "") }
-    var category by remember { mutableStateOf(initial?.category ?: MedicationCategory.ANTIHISTAMINE) }
+    var name     by rememberSaveable { mutableStateOf(initial?.name ?: "") }
+    var dosage   by rememberSaveable { mutableStateOf(initial?.dosage ?: "") }
+    var category by rememberSaveable(saver = enumStateSaver<MedicationCategory>()) {
+        mutableStateOf(initial?.category ?: MedicationCategory.ANTIHISTAMINE)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -540,8 +548,9 @@ internal fun SymptomCatalogEditDialog(
 ) {
     val lang   = LocalAppLanguage.current
     val isEdit = initial != null
-    var name   by remember { mutableStateOf(initial?.nameEt ?: "") }
-    var icon   by remember(initial, suggestedIcon) { mutableStateOf(initial?.icon ?: suggestedIcon) }
+    var name   by rememberSaveable(initial) { mutableStateOf(initial?.nameEt ?: "") }
+    var pickedIcon by rememberSaveable(initial) { mutableStateOf<String?>(null) }
+    val icon   = pickedIcon ?: initial?.icon ?: suggestedIcon
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -562,7 +571,7 @@ internal fun SymptomCatalogEditDialog(
                 )
                 OutlinedTextField(
                     value         = icon,
-                    onValueChange = { icon = it },
+                    onValueChange = { pickedIcon = it },
                     label         = { Text(AppStrings.get("symptom.icon_input", lang)) },
                     singleLine    = true,
                     modifier      = Modifier.fillMaxWidth()
@@ -579,7 +588,7 @@ internal fun SymptomCatalogEditDialog(
                     AllergySymptomIconOptions.forEach { option ->
                         FilterChip(
                             selected = icon == option,
-                            onClick  = { icon = option },
+                            onClick  = { pickedIcon = option },
                             label    = { Text(option, fontSize = 18.sp) }
                         )
                     }

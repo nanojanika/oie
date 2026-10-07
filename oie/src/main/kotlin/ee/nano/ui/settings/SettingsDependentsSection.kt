@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,19 +37,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Stable
-internal class DependentDialogState(dependentToDeleteId: MutableState<String?>) {
-    var showAddDependentDialog by mutableStateOf(false)
-    var depNicknameInput by mutableStateOf("")
-    var depAvatarInput by mutableStateOf(AVATAR_OPTIONS.first())
-    var editingDependent by mutableStateOf<DependentPerson?>(null)
+internal class DependentDialogState(
+    showAddDependentDialog: MutableState<Boolean>,
+    depNicknameInput: MutableState<String>,
+    depAvatarInput: MutableState<String>,
+    editingDependentId: MutableState<String?>,
+    dependentToDeleteId: MutableState<String?>
+) {
+    var showAddDependentDialog by showAddDependentDialog
+    var depNicknameInput by depNicknameInput
+    var depAvatarInput by depAvatarInput
 
+    var editingDependentId by editingDependentId
     var dependentToDeleteId by dependentToDeleteId
 }
 
 @Composable
 internal fun rememberDependentDialogState(): DependentDialogState {
+    val showAddDependentDialog = rememberSaveable { mutableStateOf(false) }
+    val depNicknameInput = rememberSaveable { mutableStateOf("") }
+    val depAvatarInput = rememberSaveable { mutableStateOf(AVATAR_OPTIONS.first()) }
+    val editingDependentId = rememberSaveable { mutableStateOf<String?>(null) }
     val dependentToDeleteId = rememberSaveable { mutableStateOf<String?>(null) }
-    return remember { DependentDialogState(dependentToDeleteId) }
+    return remember {
+        DependentDialogState(showAddDependentDialog, depNicknameInput, depAvatarInput, editingDependentId, dependentToDeleteId)
+    }
 }
 
 @Composable
@@ -69,7 +82,10 @@ internal fun SettingsDependentDialogs(
         )
     }
     if (state.showAddDependentDialog) AddDependentDialog(state, lang, onCreateDependent)
-    state.editingDependent?.let { dependent -> EditDependentDialog(state, dependent, lang, onUpdateDependent) }
+    val editingDependent = state.editingDependentId?.let { id -> dependents.find { it.id == id } }
+    editingDependent?.let { dependent ->
+        key(dependent.id) { EditDependentDialog(state, dependent, lang, onUpdateDependent) }
+    }
 }
 
 @Composable
@@ -175,10 +191,10 @@ private fun EditDependentDialog(
     lang: AppLanguage,
     onUpdateDependent: (String, String, String) -> Unit
 ) {
-    var editNicknameInput by remember(dependent.id) { mutableStateOf(dependent.nickname) }
-    var editAvatarInput   by remember(dependent.id) { mutableStateOf(dependent.avatar) }
+    var editNicknameInput by rememberSaveable { mutableStateOf(dependent.nickname) }
+    var editAvatarInput   by rememberSaveable { mutableStateOf(dependent.avatar) }
     AlertDialog(
-        onDismissRequest = { state.editingDependent = null },
+        onDismissRequest = { state.editingDependentId = null },
         title = { Text(AppStrings.get("settings.edit_managed_title", lang)) },
         text  = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -202,13 +218,13 @@ private fun EditDependentDialog(
             Button(
                 onClick = {
                     onUpdateDependent(dependent.id, editNicknameInput.trim(), editAvatarInput)
-                    state.editingDependent = null
+                    state.editingDependentId = null
                 },
                 enabled = editNicknameInput.isNotBlank()
             ) { Text(AppStrings.get("action.save", lang)) }
         },
         dismissButton = {
-            TextButton(onClick = { state.editingDependent = null }) {
+            TextButton(onClick = { state.editingDependentId = null }) {
                 Text(AppStrings.get("action.cancel", lang))
             }
         }
@@ -255,7 +271,7 @@ private fun DependentsList(
         dependents.forEach { dep ->
             DependentPersonRow(
                 person    = dep,
-                onEdit    = { state.editingDependent = dep },
+                onEdit    = { state.editingDependentId = dep.id },
                 onDelete  = { onDelete(dep.id) },
                 deleteEnabled = dep.id !in deletingDependentIds
             )

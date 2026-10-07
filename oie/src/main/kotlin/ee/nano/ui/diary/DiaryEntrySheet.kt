@@ -1,5 +1,6 @@
 package ee.nano.ui.diary
 
+import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.ui.theme.color
@@ -7,6 +8,7 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.ui.common.ChipWithTrailingAction
 import ee.nano.ui.common.UndoBar
+import ee.nano.ui.common.enumStateSaver
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
@@ -64,10 +66,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,20 +102,25 @@ fun DiaryEntrySheet(
     onDeleteSymptomRecord: (SymptomRecord) -> Unit,
     onDismiss: () -> Unit,
     readOnlyMessage: String? = null
-) {
+) = key(initialData.dateStr) {
     val lang = LocalAppLanguage.current
-    var timeSlot        by remember { mutableStateOf(initialData.existingEntry?.timeSlot ?: TimeSlot.FULL_DAY) }
-    var hour            by remember { mutableStateOf(initialData.existingEntry?.hour) }
-    var overallSeverity by remember { mutableStateOf((initialData.existingEntry?.overallSeverity ?: 5).toFloat()) }
-    var notes           by remember { mutableStateOf(initialData.existingEntry?.notes ?: "") }
-    var selectedSymptoms by remember { mutableStateOf(initialData.initialSelectedSymptoms) }
-    var stationId       by remember {
+    var timeSlot        by rememberSaveable(saver = enumStateSaver<TimeSlot>()) {
+        mutableStateOf(initialData.existingEntry?.timeSlot ?: TimeSlot.FULL_DAY)
+    }
+    var hour            by rememberSaveable { mutableStateOf(initialData.existingEntry?.hour) }
+    val overallSeverity = initialData.existingEntry?.overallSeverity ?: 5
+    var notes           by rememberSaveable { mutableStateOf(initialData.existingEntry?.notes ?: "") }
+    var selectedSymptoms by rememberSaveable(saver = SelectedSymptomsSaver) {
+        mutableStateOf(initialData.initialSelectedSymptoms)
+    }
+    var stationId       by rememberSaveable {
         mutableIntStateOf(OieStation.fromIdOrDefault(initialData.stationId).id)
     }
 
     var quickMarks      by remember { mutableStateOf(initialData.quickMarks) }
-    var showMarkPicker  by remember { mutableStateOf(false) }
-    var editingQuickMark by remember { mutableStateOf<QuickMark?>(null) }
+    var showMarkPicker  by rememberSaveable { mutableStateOf(false) }
+    var editingQuickMarkId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val editingQuickMark = editingQuickMarkId?.let { id -> quickMarks.firstOrNull { it.id == id } }
 
     var saving          by remember { mutableStateOf(false) }
 
@@ -122,13 +132,11 @@ fun DiaryEntrySheet(
     }
 
     val readOnly = readOnlyMessage != null
-    LaunchedEffect(readOnly) {
-        if (readOnly) {
-            showMarkPicker = false
-            editingQuickMark = null
-            confirmingEntryDeleteId = null
-            confirmingQuickMarkId = null
-        }
+    ClearWhenTurnedReadOnly(readOnly) {
+        showMarkPicker = false
+        editingQuickMarkId = null
+        confirmingEntryDeleteId = null
+        confirmingQuickMarkId = null
     }
 
     if (showMarkPicker && !readOnly) {
@@ -152,7 +160,7 @@ fun DiaryEntrySheet(
 
     QuickMarkLocationCard(
         mark      = editingQuickMark.takeIf { !readOnly },
-        onDismiss = { editingQuickMark = null },
+        onDismiss = { editingQuickMarkId = null },
         onUpdated = { updated ->
             onQuickMarkUpdated(updated)
             quickMarks = quickMarks.map { if (it.id == updated.id) updated else it }
@@ -310,7 +318,7 @@ fun DiaryEntrySheet(
                         marks          = quickMarks,
                         onDelete       = { mark -> confirmingQuickMarkId = mark.id },
                         onAddRequested = { showMarkPicker = true },
-                        onEditRequested = { mark -> editingQuickMark = mark },
+                        onEditRequested = { mark -> editingQuickMarkId = mark.id },
                         readOnly       = readOnly
                     )
 
@@ -368,11 +376,13 @@ fun DiaryEntrySheet(
                                     initialData     = initialData,
                                     timeSlot        = timeSlot,
                                     hour            = hour,
-                                    overallSeverity = overallSeverity.toInt(),
+                                    overallSeverity = overallSeverity,
                                     notes           = notes,
                                     stationId       = stationId
                                 )
-                                onSave(entry, selectedSymptoms.map { (sid, sev) -> DiarySymptom(0, sid, sev) }, initialData.initialAllergens)
+                                val known = allSymptoms.mapTo(HashSet()) { it.id }
+                                val symptoms = selectedSymptoms.filterKeys { known.isEmpty() || it in known }
+                                onSave(entry, symptoms.map { (sid, sev) -> DiarySymptom(0, sid, sev) }, initialData.initialAllergens)
                             }
                         ) { Text(AppStrings.get("entry.save", lang)) }
                     }
@@ -599,7 +609,7 @@ private fun OieDaySummary(oieList: List<OieMeasurement>) {
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text  = "${ind?.icon ?: "🌿"} ${ind?.displayName(lang) ?: m.indicator.toString()}: ${m.value}",
+                            text  = "${ind?.icon ?:"🌿"} ${ind?.displayName(lang) ?: m.indicator.toString()}: ${m.value}",
                             style = MaterialTheme.typography.labelSmall,
                             color = sev.color,
                             fontWeight = FontWeight.SemiBold,
@@ -642,3 +652,13 @@ internal fun hourFor(timeSlot: TimeSlot, hour: Int?): Int? =
     if (timeSlot == TimeSlot.HOURLY) hour ?: 0 else null
 
 internal fun DiaryEntry.asExistingEntryOrNull(): DiaryEntry? = takeIf { it.id != 0L }
+
+private const val UNRATED = -1
+
+internal val SelectedSymptomsSaver = Saver<MutableState<Map<Long, Int?>>, Any>(
+    save    = { state -> ArrayList(state.value.flatMap { (id, severity) -> listOf(id, (severity ?: UNRATED).toLong()) }) },
+    restore = { saved ->
+        val flat = (saved as List<*>).map { it as Long }
+        mutableStateOf(flat.chunked(2).associate { (id, severity) -> id to severity.toInt().takeIf { it != UNRATED } })
+    }
+)

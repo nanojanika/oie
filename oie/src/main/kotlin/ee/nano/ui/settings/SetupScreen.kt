@@ -49,7 +49,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
@@ -79,12 +79,12 @@ fun SetupScreen(
     val isEditMode = existingProfile != null
     val lang = LocalAppLanguage.current
 
-    var nickname by remember { mutableStateOf(existingProfile?.nickname ?: "") }
-    var avatar by remember { mutableStateOf(existingProfile?.avatar ?: AVATAR_OPTIONS.first()) }
-    var role by remember { mutableStateOf(existingProfile?.role ?: UserProfile.ROLE_CHILD) }
-    var showRoleChangeDialog by remember { mutableStateOf(false) }
-    var showDeleteAccountDialog by remember { mutableStateOf(false) }
-    var showRequestDeletionDialog by remember { mutableStateOf(false) }
+    var nickname by rememberSaveable { mutableStateOf(existingProfile?.nickname ?: "") }
+    var avatar by rememberSaveable { mutableStateOf(existingProfile?.avatar ?: AVATAR_OPTIONS.first()) }
+    var role by rememberSaveable { mutableStateOf(existingProfile?.role ?: UserProfile.ROLE_CHILD) }
+    var showRoleChangeDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeleteAccountDialog by rememberSaveable { mutableStateOf(false) }
+    var showRequestDeletionDialog by rememberSaveable { mutableStateOf(false) }
 
     if (showRoleChangeDialog) {
         AlertDialog(

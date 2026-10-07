@@ -27,7 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,7 +101,7 @@ fun OieCard(
     val severity  = OieSeverity.fromMeasured(measurement.value, indicator)
     val timeLabel = timeLabelOverride ?: formatMeasuredTime(measurement.measured, lang)
 
-    var descriptionExpanded by remember { mutableStateOf(false) }
+    var descriptionExpanded by rememberSaveable { mutableStateOf(false) }
 
     Card(
         modifier  = Modifier.fillMaxWidth(),
