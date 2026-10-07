@@ -9,6 +9,7 @@ import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IPendingCleanupRepository
+import ee.nano.domain.repository.ICsvFileWriter
 import ee.nano.domain.repository.IPendingExportFileStore
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IOieForecastRepository
@@ -188,6 +189,7 @@ internal fun analysisDataViewModel(
     exportCsvUseCase: ExportCsvUseCase = ExportCsvUseCase(),
     contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore),
     pendingExports: IPendingExportFileStore = FakePendingExportFileStore(),
+    csvFiles: ICsvFileWriter = FakeCsvFileWriter(),
     savedState: SavedStateHandle = SavedStateHandle(),
 ) = AnalysisDataViewModel(
     diaryEntries = diaryEntries,
@@ -203,6 +205,7 @@ internal fun analysisDataViewModel(
     ),
     contextRepo = contextRepo,
     pendingExports = pendingExports,
+    csvFiles = csvFiles,
     savedState = savedState,
 )
 

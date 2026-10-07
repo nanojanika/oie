@@ -153,7 +153,7 @@ class UserProfileStore(context: Context) : IUserProfileRepository, IPersonCacheR
         prefs.edit()
             .putString(KEY_THEME_MODE, mode.key)
             .putBoolean(KEY_LEGACY_DARK_THEME, mode == ThemeMode.DARK)
-            .commit()
+            .apply()
         _themeModeFlow.value = mode
     }
 

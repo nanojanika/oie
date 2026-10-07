@@ -3,6 +3,8 @@ package ee.nano.di
 import ee.nano.data.local.MedicationDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
+import ee.nano.data.repository.AndroidCsvFilePlatform
+import ee.nano.data.repository.CsvFileWriterImpl
 import ee.nano.data.repository.DayMarkRepositoryImpl
 import ee.nano.data.repository.DiaryEntryRepositoryImpl
 import ee.nano.data.repository.EffectivenessEvidenceRepositoryImpl
@@ -74,6 +76,10 @@ val repositoryModule = module {
     single<IMedicationReminderScheduler> { MedicationReminderSchedulerImpl(androidContext()) }
 
     single<IPendingExportFileStore> { PendingExportFileStoreImpl(androidContext().cacheDir, get(IO_DISPATCHER)) }
+
+    single<ICsvFileWriter> {
+        CsvFileWriterImpl(androidContext().cacheDir, AndroidCsvFilePlatform(androidContext()), get(IO_DISPATCHER))
+    }
 
     single {
         val contextRepo = get<ISelectedContextRepository>()

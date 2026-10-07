@@ -37,7 +37,7 @@ val viewModelModule = module {
 
     factory { UpdateMeasuredDateUseCase(get()) }
 
-    viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 
     factory { BuildPersonExportBlockUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 
