@@ -52,7 +52,6 @@ import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsLandscape
-import ee.nano.ui.common.rememberOpeningCounter
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -359,8 +358,7 @@ fun CalendarSectionView(
         }
     }
 
-    val sheetOpening = rememberOpeningCounter().sessionFor(isOpen = state.selectedDay != null)
-    state.selectedDay?.let { data -> key(sheetOpening, state.activeTargetUid) {
+    state.selectedDay?.let { data -> key(data.opening, state.activeTargetUid) {
         DiaryEntrySheet(
             initialData = data,
             allSymptoms = state.allSymptoms + data.syncedSymptomRecords,

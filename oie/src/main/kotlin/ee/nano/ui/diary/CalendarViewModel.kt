@@ -28,6 +28,7 @@ import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import ee.nano.domain.model.SyncedSymptomCatalogue
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -56,7 +57,8 @@ class CalendarViewModel(
     private val remoteWrites: RemoteWriteRouter,
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = DAY_CHECK_INTERVAL_MILLIS,
-    private val profileStore: IUserProfileRepository
+    private val profileStore: IUserProfileRepository,
+    private val savedState: SavedStateHandle
 ) : ViewModel() {
 
     private fun currentStationId(): Int = profileStore.getSelectedStation().id
@@ -102,6 +104,7 @@ class CalendarViewModel(
     fun setActiveTargetUid(uid: String?, name: String? = null): Unit = session.setActiveTarget(uid, name) {
         dayJob?.cancel()
         _selectedDay.value = null
+        if (savedState.get<String>(KEY_DAY_PERSON) != uid) forgetSavedDay()
     }
 
     fun setSelectedStation(station: OieStation): Unit = session.setStation(station)
@@ -164,6 +167,28 @@ class CalendarViewModel(
     fun navigateToMonth(year: Int, month: Int): Unit = session.navigateToMonth(year, month)
 
     fun selectDay(dateStr: String, synced: SyncedDayRows? = null) {
+        restoreArmed = false
+        openDay(dateStr, synced, nextOpening())
+    }
+
+    private var restoreArmed: Boolean = savedState.contains(KEY_DAY)
+
+    fun restoreSelectedDay(synced: SyncedDayRows? = null, writable: Boolean = true) {
+        if (!restoreArmed) return
+        val dateStr = savedState.get<String>(KEY_DAY)
+        val opening = savedState.get<Int>(KEY_DAY_OPENING)
+        if (dateStr == null || opening == null) return forgetSavedDay()
+        if (savedState.get<String>(KEY_DAY_PERSON) != session.activeTargetUid) return
+        restoreArmed = false
+        if (!writable) return forgetSavedDay()
+        if (_selectedDay.value != null || dayJob?.isActive == true) return
+        openDay(dateStr, synced, opening)
+    }
+
+    private fun nextOpening(): Int =
+        ((savedState.get<Int>(KEY_LAST_OPENING) ?: 0) + 1).also { savedState[KEY_LAST_OPENING] = it }
+
+    private fun openDay(dateStr: String, synced: SyncedDayRows?, opening: Int) {
         dayJob?.cancel()
         val targetUid = session.activeTargetUid
         val rows = synced?.takeIf { it.ownerUid == targetUid }
@@ -200,24 +225,7 @@ class CalendarViewModel(
             val quickMarks = (localQuickMarks + remoteQuickMarks.filter { it.date == dateStr })
                 .distinctBy { it.id }
 
-            val localMedicationEntries =
-                fallbackOnError(emptyList()) { medications.getMedicationEntriesForDate(dateStr, targetUid) }
-            val medicationEntries = (localMedicationEntries + remoteMedicationEntries)
-                .filter { it.isActiveOnDate(dateStr) }
-                .distinctBy { it.id }
-            val medicationRecords =
-                fallbackOnError(emptyMap()) { medications.getAllMedicationsOnce(targetUid).associateBy { it.id } } +
-                    remoteMedicationRecords.associateBy { it.id }
-            val activeMedications = medicationEntries.mapNotNull { entry ->
-                val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
-                MedicationDayInfo(
-                    entryId  = entry.id,
-                    category = record.category,
-                    status   = entry.status,
-                    name     = record.name,
-                    isCustom = record.isCustom
-                )
-            }
+            val activeMedications = activeMedicationsOn(dateStr, targetUid, remoteMedicationEntries, remoteMedicationRecords)
 
             ensureActive()
             _selectedDay.value = DiaryInitialData(
@@ -230,14 +238,52 @@ class CalendarViewModel(
                 quickMarks             = quickMarks,
                 activeMedications      = activeMedications,
                 stationId              = existingEntry?.stationId ?: currentStationId(),
-                syncedSymptomRecords   = catalogue?.addedRecords.orEmpty()
+                syncedSymptomRecords   = catalogue?.addedRecords.orEmpty(),
+                opening                = opening
+            )
+            savedState[KEY_DAY] = dateStr
+            savedState[KEY_DAY_PERSON] = targetUid
+            savedState[KEY_DAY_OPENING] = opening
+        }
+    }
+
+    private suspend fun activeMedicationsOn(
+        dateStr: String,
+        targetUid: String?,
+        remoteMedicationEntries: List<MedicationEntry>,
+        remoteMedicationRecords: List<MedicationRecord>
+    ): List<MedicationDayInfo> {
+        val localMedicationEntries =
+            fallbackOnError(emptyList()) { medications.getMedicationEntriesForDate(dateStr, targetUid) }
+        val medicationEntries = (localMedicationEntries + remoteMedicationEntries)
+            .filter { it.isActiveOnDate(dateStr) }
+            .distinctBy { it.id }
+        val medicationRecords =
+            fallbackOnError(emptyMap()) { medications.getAllMedicationsOnce(targetUid).associateBy { it.id } } +
+                remoteMedicationRecords.associateBy { it.id }
+        return medicationEntries.mapNotNull { entry ->
+            val record = medicationRecords[entry.medicationId] ?: return@mapNotNull null
+            MedicationDayInfo(
+                entryId  = entry.id,
+                category = record.category,
+                status   = entry.status,
+                name     = record.name,
+                isCustom = record.isCustom
             )
         }
+    }
+
+    private fun forgetSavedDay() {
+        restoreArmed = false
+        savedState.remove<String>(KEY_DAY)
+        savedState.remove<String>(KEY_DAY_PERSON)
+        savedState.remove<Int>(KEY_DAY_OPENING)
     }
 
     fun dismissDay() {
         dayJob?.cancel()
         _selectedDay.value = null
+        forgetSavedDay()
     }
 
     fun addCustomSymptom(nameEt: String, icon: String) {
@@ -337,6 +383,7 @@ class CalendarViewModel(
         stationId:        Int,
         syncedSymptomRecords: List<SymptomRecord> = emptyList()
     ) {
+        forgetSavedDay()
         viewModelScope.launch {
             val targetUid = session.activeTargetUid
             dayLock(dateStr, targetUid).withLock {
@@ -351,6 +398,7 @@ class CalendarViewModel(
 
     fun deleteEntry(entry: DiaryEntry) {
         val targetUid = session.activeTargetUid
+        forgetSavedDay()
         viewModelScope.launch {
             diaryEntries.deleteEntry(entry)
             remoteWrites.deleteDiaryEntryRemote(entry.id, targetUid)
@@ -410,6 +458,12 @@ class CalendarViewModel(
 
     companion object {
         const val DAY_CHECK_INTERVAL_MILLIS = 60_000L
+
+        internal const val KEY_DAY = "calendar.selectedDay"
+        internal const val KEY_DAY_PERSON = "calendar.selectedDayPerson"
+        internal const val KEY_DAY_OPENING = "calendar.selectedDayOpening"
+
+        internal const val KEY_LAST_OPENING = "calendar.lastOpening"
 
         private val dayLocks = mutableMapOf<String, Mutex>()
 

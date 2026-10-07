@@ -53,7 +53,8 @@ data class DiaryInitialData(
     val quickMarks: List<QuickMark> = emptyList(),
     val activeMedications: List<MedicationDayInfo> = emptyList(),
     val stationId: Int = OieStation.DEFAULT.id,
-    val syncedSymptomRecords: List<SymptomRecord> = emptyList()
+    val syncedSymptomRecords: List<SymptomRecord> = emptyList(),
+    val opening: Int = 0
 )
 
 data class SyncedDayRows(

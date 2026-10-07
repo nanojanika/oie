@@ -10,6 +10,7 @@ import ee.nano.data.repository.LocalDataWipeImpl
 import ee.nano.data.repository.MedicationRepositoryImpl
 import ee.nano.data.repository.OutboxRepositoryImpl
 import ee.nano.data.repository.PendingCleanupRepositoryImpl
+import ee.nano.data.repository.PendingExportFileStoreImpl
 import ee.nano.data.repository.OieForecastRepository
 import ee.nano.data.repository.SelectedContextRepositoryImpl
 import ee.nano.data.repository.SymptomCatalogRepositoryImpl
@@ -76,6 +77,8 @@ val repositoryModule = module {
     single<ISelectedContextRepository> { SelectedContextRepositoryImpl(get()) }
 
     single<IMedicationReminderScheduler> { MedicationReminderSchedulerImpl(androidContext()) }
+
+    single<IPendingExportFileStore> { PendingExportFileStoreImpl(androidContext().cacheDir) }
 
     single {
         val contextRepo = get<ISelectedContextRepository>()

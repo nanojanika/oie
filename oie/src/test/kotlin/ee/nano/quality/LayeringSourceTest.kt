@@ -188,18 +188,20 @@ class LayeringSourceTest {
     }
 
     @Test
-    fun `L2 allows domain types, IClock, function types, primitives and strings`() {
+    fun `L2 allows domain types, IClock, SavedStateHandle, function types, primitives and strings`() {
         assertRefs(
             UI,
             """
             package ee.nano.ui.x
 
+            import androidx.lifecycle.SavedStateHandle
             import ee.nano.domain.repository.IOieRepository
             import ee.nano.util.IClock
 
             class V(
                 private val repo: IOieRepository,
                 @Suppress("x") private val clock: IClock,
+                private val savedState: SavedStateHandle,
                 private val today: () -> String = DateUtils::today,
                 private val onSave: (suspend (Int) -> Unit)? = null,
                 private val interval: Long = 60_000L,
@@ -407,7 +409,7 @@ private fun references(code: String, declared: Map<String, Set<String>>, daos: D
         val ref = if (m.groupValues[2].isNotEmpty()) "$name.*" else normalise(name)
         refs += Ref(ref, lineOf(code, m.range.first + m.value.indexOf("import")))
     }
-    val body = HEADER_LINE.replace(code) { " ".repeat(it.value.length) }
+    val body = HEADER_LINE.replace(code) { "".repeat(it.value.length) }
     QUALIFIED.findAll(body).forEach { refs += Ref(normalise(it.groupValues[1]), lineOf(code, it.range.first)) }
     if (daos.accessors.isNotEmpty()) {
         Regex("""\b(${daos.accessors.joinToString("|")})\s*\(""").findAll(body)
@@ -453,7 +455,8 @@ private val FUNCTION_RESULTS = setOf("Unit", "Nothing")
 private val KOTLIN_CONTAINERS = setOf("List", "Set", "Map", "Collection", "Iterable", "Sequence", "Pair", "Triple")
 
 private fun isAllowedViewModelDependency(type: String): Boolean =
-    type.isEmpty() || type.startsWith("ee.nano.domain.") || type == "ee.nano.util.IClock" || type in PRIMITIVES
+    type.isEmpty() || type.startsWith("ee.nano.domain.") || type == "ee.nano.util.IClock" ||
+        type == "androidx.lifecycle.SavedStateHandle" || type in PRIMITIVES
 
 private fun packageOf(code: String): String? = PACKAGE.find(code)?.groupValues?.get(1)
 
@@ -574,7 +577,7 @@ private val TYPE_ANNOTATIONS = Regex("""^(\s*@[\w.:]+(\([^)]*\))?)+\s*""")
 private fun unwrapType(type: String): String {
     var t = type
     while (true) {
-        val next = t.replace(TYPE_ANNOTATIONS, "").trim().removePrefix("suspend ").trim().removeSuffix("?").trim()
+        val next = t.replace(TYPE_ANNOTATIONS, "").trim().removePrefix("suspend").trim().removeSuffix("?").trim()
             .let { if (it.startsWith("(") && matchingClose(it, 0) == it.lastIndex) it.substring(1, it.lastIndex) else it }
         if (next == t) return t
         t = next

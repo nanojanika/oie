@@ -25,7 +25,7 @@ val viewModelModule = module {
 
     viewModel { OieForecastViewModel(get(), get(), get()) }
 
-    viewModel { CalendarViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), profileStore = get()) }
+    viewModel { CalendarViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), profileStore = get(), savedState = get()) }
 
     factory { SaveDiaryEntryUseCase(get(), get(), get(), get(), get()) }
 
@@ -37,7 +37,7 @@ val viewModelModule = module {
 
     factory { UpdateMeasuredDateUseCase(get()) }
 
-    viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { AnalysisDataViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 
     factory { BuildPersonExportBlockUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 
@@ -49,7 +49,7 @@ val viewModelModule = module {
 
     factory { ExportCsvUseCase() }
 
-    viewModel { SyncViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { SyncViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 
     factory { LoadForecastMarkOverlaysUseCase(get(), get(), get(), get(), get(), get(), get(), get()) }
 

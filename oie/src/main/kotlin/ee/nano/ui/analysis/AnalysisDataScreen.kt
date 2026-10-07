@@ -14,7 +14,7 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.usecase.ExportCsvUseCase
-import ee.nano.sync.ExportSyncReadiness
+import ee.nano.ui.common.rememberSyncReadiness
 import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.MonitoredSymptomSelector
@@ -31,6 +31,12 @@ import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
 
 import android.content.Intent
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.content.Context
 import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -154,24 +160,20 @@ fun AnalysisDataContent(
     val saveDocumentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
-        val payload = viewModel.pendingSavePayload
-        viewModel.pendingSavePayload = null
         if (uri == null) {
+            viewModel.discardPendingSave()
             Toast.makeText(context, AppStrings.get("analysis.export_save_cancelled", lang), Toast.LENGTH_SHORT).show()
             return@rememberLauncherForActivityResult
         }
-        if (payload == null) {
-            Toast.makeText(context, AppStrings.get("analysis.export_save_failed", lang), Toast.LENGTH_LONG).show()
-            return@rememberLauncherForActivityResult
-        }
-        try {
-            context.contentResolver.openOutputStream(uri)?.use { stream ->
-                stream.write(payload.csv.toByteArray(Charsets.UTF_8))
-            } ?: error("Document provider returned no output stream")
-            Toast.makeText(context, AppStrings.get("analysis.export_save_success", lang), Toast.LENGTH_SHORT).show()
-        } catch (_: Exception) {
-            Toast.makeText(context, AppStrings.get("analysis.export_save_failed", lang), Toast.LENGTH_LONG).show()
-        }
+        val appContext = context.applicationContext
+        viewModel.savePendingTo(
+            writeCsv = { csv -> writeCsvToDocument(appContext, uri, csv) },
+            onDone = { saved ->
+                if (!saved) deleteDocumentQuietly(appContext, uri)
+                val key = if (saved) "analysis.export_save_success" else "analysis.export_save_failed"
+                Toast.makeText(appContext, AppStrings.get(key, lang), if (saved) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+            }
+        )
     }
     val openExportSheet = {
         selectedExportPersonKeys = setOf(activeExportKey)
@@ -181,10 +183,7 @@ fun AnalysisDataContent(
     LaunchedEffect(Unit) {
         viewModel.csvExportEvent.collect { event ->
             when (event) {
-                is CsvExportEvent.Save -> {
-                    viewModel.pendingSavePayload = event.payload
-                    saveDocumentLauncher.launch(event.payload.fileName)
-                }
+                is CsvExportEvent.Save -> saveDocumentLauncher.launch(event.payload.fileName)
                 is CsvExportEvent.Share -> try {
                     val payload = event.payload
                     val file = File(context.cacheDir, payload.fileName)
@@ -337,7 +336,7 @@ fun AnalysisDataContent(
 
     if (showExportSheet) {
         val exportKeys = exportKeysToUse(selectedExportPersonKeys, exportPeople, activeExportKey)
-        val exportSyncReadiness = rememberExportSyncReadiness(syncViewModel)
+        val exportSyncReadiness = rememberSyncReadiness(syncViewModel)
         val selectedNames = exportPeople
             .filter { it.key in selectedExportPersonKeys }
             .map { it.displayName }
@@ -366,25 +365,6 @@ fun AnalysisDataContent(
             }
         )
     }
-}
-
-@Composable
-private fun rememberExportSyncReadiness(syncViewModel: SyncViewModel?): ExportSyncReadiness {
-    if (syncViewModel == null) return ExportSyncReadiness()
-    val uid by syncViewModel.currentUid.collectAsStateWithLifecycle()
-    val parentsSettled by syncViewModel.linkedParentsSettled.collectAsStateWithLifecycle()
-    val hasParents by syncViewModel.hasLinkedParents.collectAsStateWithLifecycle()
-    val childrenLoaded by syncViewModel.linkedChildrenLoaded.collectAsStateWithLifecycle()
-    val dependentsSettled by syncViewModel.dependentsSettled.collectAsStateWithLifecycle()
-    val settled by syncViewModel.settledListenerKeys.collectAsStateWithLifecycle()
-    return ExportSyncReadiness(
-        signedIn = uid != null,
-        linkedParentsSettled = parentsSettled,
-        hasLinkedParents = hasParents,
-        linkedChildrenLoaded = childrenLoaded,
-        dependentsSettled = dependentsSettled,
-        settledListenerKeys = settled
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -668,5 +648,28 @@ private fun buildChartSeries(
         )
     } else {
         indicatorSeries
+    }
+}
+
+private suspend fun writeCsvToDocument(context: Context, uri: Uri, csv: String): Boolean = withContext(Dispatchers.IO) {
+    try {
+        context.contentResolver.openOutputStream(uri)?.use { stream ->
+            stream.write(csv.toByteArray(Charsets.UTF_8))
+        } ?: error("Document provider returned no output stream")
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+}
+
+private suspend fun deleteDocumentQuietly(context: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
+    try {
+        DocumentsContract.deleteDocument(context.contentResolver, uri)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
     }
 }

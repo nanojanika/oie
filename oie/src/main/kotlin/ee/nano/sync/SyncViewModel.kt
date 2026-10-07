@@ -23,6 +23,7 @@ import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.util.DateUtils
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal const val SYNC_VIEW_MODEL_LOG_TAG = "SyncViewModel"
@@ -53,8 +55,11 @@ class SyncViewModel(
     private val writes: RemoteWriteRouter,
     private val updateMeasuredDate: UpdateMeasuredDateUseCase,
     private val accountCommands: AccountCommands,
-    private val loadForecastMarkOverlaysUseCase: LoadForecastMarkOverlaysUseCase
+    private val loadForecastMarkOverlaysUseCase: LoadForecastMarkOverlaysUseCase,
+    private val savedState: SavedStateHandle
 ) : ViewModel() {
+
+    private val restoredPerson: PersonTarget? = personTargetFromSavedKey(savedState[KEY_ACTIVE_PERSON])
 
     val profile: StateFlow<UserProfile> = profileStore.profileFlow
     
@@ -482,7 +487,10 @@ class SyncViewModel(
 
     init {
         viewModelScope.launch {
-            contextRepo.selectedContext.collect { selection.mirror(it) }
+            contextRepo.selectedContext.collect {
+                selection.mirror(it)
+                savedState[KEY_ACTIVE_PERSON] = it.activePerson.toSavedKey()
+            }
         }
 
         viewModelScope.launch {
@@ -508,7 +516,28 @@ class SyncViewModel(
         }
     }
 
-    private companion object {
-        const val FORECAST_HORIZON_DAYS = UpdateMeasuredDateUseCase.FORECAST_HORIZON_DAYS
+    init {
+        restoredPerson?.takeIf { it != contextRepo.selectedContext.value.activePerson }?.let { restored ->
+            selection.setActivePerson(restored)
+            viewModelScope.launch { if (!stillExists(restored)) selection.leaveIfActive(restored) }
+        }
+    }
+
+    private suspend fun stillExists(target: PersonTarget): Boolean = when (target) {
+        PersonTarget.Self -> true
+        is PersonTarget.LinkedChild -> {
+            linkedChildrenLoaded.first { it }
+            linkedChildren.value.any { it.uid == target.uid }
+        }
+        is PersonTarget.ManagedDependent -> {
+            dependentsSettled.first { it }
+            dependents.value.any { it.id == target.id }
+        }
+    }
+
+    internal companion object {
+        private const val FORECAST_HORIZON_DAYS = UpdateMeasuredDateUseCase.FORECAST_HORIZON_DAYS
+
+        const val KEY_ACTIVE_PERSON = "sync.activePerson"
     }
 }

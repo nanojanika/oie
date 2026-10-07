@@ -22,11 +22,13 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 
 import ee.nano.util.AppLog
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.analysis.AnalysisOrchestrator
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.repository.IDayMarkRepository
+import ee.nano.domain.repository.IPendingExportFileStore
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.ISelectedContextRepository
@@ -44,11 +46,17 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
 
 private const val TAG = "AnalysisDataViewModel"
 
 internal const val EXPORT_EVENT_TTL_MS = 30_000L
+
+internal const val KEY_PENDING_SAVE = "analysis.pendingSaveFileName"
+
 
 data class AnalysisDataUiState(
     val isLoading: Boolean = false,
@@ -102,7 +110,9 @@ class AnalysisDataViewModel(
     private val getMergedOieData: GetMergedOieDataUseCase,
     private val exportCsvUseCase: ExportCsvUseCase,
     private val buildPersonExportBlock: BuildPersonExportBlockUseCase,
-    private val contextRepo: ISelectedContextRepository
+    private val contextRepo: ISelectedContextRepository,
+    private val pendingExports: IPendingExportFileStore,
+    private val savedState: SavedStateHandle
 ) : ViewModel() {
 
     private var lastMeasuredDate: String? = null
@@ -138,10 +148,41 @@ class AnalysisDataViewModel(
 
     private val _csvExportEvent = Channel<Pair<Long, CsvExportEvent>>(Channel.CONFLATED)
     val csvExportEvent: Flow<CsvExportEvent> = _csvExportEvent.receiveAsFlow()
-        .filter { (createdAt, _) -> clock.nowInstant().toEpochMilli() - createdAt <= EXPORT_EVENT_TTL_MS }
+        .filter { (createdAt, event) ->
+            val fresh = clock.nowInstant().toEpochMilli() - createdAt <= EXPORT_EVENT_TTL_MS
+            if (!fresh && event is CsvExportEvent.Save) discardPendingSave()
+            fresh
+        }
         .map { (_, event) -> event }
 
-    var pendingSavePayload: CsvExportPayload? = null
+    private var pendingSaveFileName: String?
+        get() = savedState[KEY_PENDING_SAVE]
+        set(value) {
+            if (value == null) savedState.remove<String>(KEY_PENDING_SAVE) else savedState[KEY_PENDING_SAVE] = value
+        }
+
+    fun savePendingTo(writeCsv: suspend (String) -> Boolean, onDone: suspend (saved: Boolean) -> Unit) {
+        viewModelScope.launch {
+            val csv = takePendingSaveCsv()
+            onDone(csv != null && writeCsv(csv))
+        }
+    }
+
+    internal suspend fun takePendingSaveCsv(): String? {
+        val fileName = pendingSaveFileName ?: return null
+        pendingSaveFileName = null
+        return try {
+            pendingExports.read(fileName)
+        } finally {
+            withContext(NonCancellable) { pendingExports.delete(fileName) }
+        }
+    }
+
+    fun discardPendingSave() {
+        val fileName = pendingSaveFileName ?: return
+        pendingSaveFileName = null
+        viewModelScope.launch { pendingExports.delete(fileName) }
+    }
 
     private val orchestrator = AnalysisOrchestrator(scope = viewModelScope)
 
@@ -261,7 +302,7 @@ class AnalysisDataViewModel(
                 val fileName = ExportCsvUseCase.suggestFileName(input.dateRange, input.people.map { it.displayName })
                 val payload = CsvExportPayload(csv = csv, fileName = fileName)
                 when (action) {
-                    CsvExportAction.SAVE -> CsvExportEvent.Save(payload)
+                    CsvExportAction.SAVE -> if (stagePendingSave(payload)) CsvExportEvent.Save(payload) else CsvExportEvent.Failed
                     CsvExportAction.SHARE -> CsvExportEvent.Share(payload)
                 }
             } catch (e: CancellationException) {
@@ -272,6 +313,16 @@ class AnalysisDataViewModel(
             }
             _csvExportEvent.send(clock.nowInstant().toEpochMilli() to event)
         }
+    }
+
+    private suspend fun stagePendingSave(payload: CsvExportPayload): Boolean {
+        val fileName = "pending-${UUID.randomUUID()}.csv"
+        if (!pendingExports.write(fileName, payload.csv)) {
+            pendingSaveFileName = null
+            return false
+        }
+        pendingSaveFileName = fileName
+        return true
     }
 
     private var currentMonitoredSymptomIds: Set<Long> = profileStore.getMonitoredSymptomIds()
@@ -338,6 +389,8 @@ class AnalysisDataViewModel(
     }
 
     init {
+        viewModelScope.launch { pendingExports.deleteAllExcept(pendingSaveFileName) }
+
         viewModelScope.launch {
             contextRepo.selectedContext.map { it.monitoredSymptomIds }.distinctUntilChanged().collect { updateMonitoredSymptomIds(it) }
         }

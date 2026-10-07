@@ -1,6 +1,7 @@
 package ee.nano.testsupport
 
 import android.content.Context
+import androidx.lifecycle.SavedStateHandle
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
@@ -8,6 +9,7 @@ import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IPendingCleanupRepository
+import ee.nano.domain.repository.IPendingExportFileStore
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
@@ -124,6 +126,7 @@ internal fun calendarViewModel(
     sync: FakeSyncRoles = FakeSyncRoles().apply { currentUid.value = "me" },
     remoteWrites: RemoteWriteRouter = remoteWriteRouter(sync, FakeUserProfileRepository(), symptomCatalog = symptomCatalog),
     cleanupFlush: RemoteCleanupFlush = RemoteCleanupFlush { Job().apply { complete() } },
+    savedState: SavedStateHandle = SavedStateHandle(),
 ) = CalendarViewModel(
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
@@ -139,6 +142,7 @@ internal fun calendarViewModel(
     todayProvider = todayProvider,
     dayCheckIntervalMillis = dayCheckIntervalMillis,
     profileStore = profileStore,
+    savedState = savedState,
 )
 
 internal fun oieViewModel(
@@ -173,6 +177,8 @@ internal fun analysisDataViewModel(
     getMergedOieData: GetMergedOieDataUseCase,
     exportCsvUseCase: ExportCsvUseCase = ExportCsvUseCase(),
     contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileStore),
+    pendingExports: IPendingExportFileStore = FakePendingExportFileStore(),
+    savedState: SavedStateHandle = SavedStateHandle(),
 ) = AnalysisDataViewModel(
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
@@ -186,6 +192,8 @@ internal fun analysisDataViewModel(
         diaryEntries, symptomCatalog, dayMarks, medications, pendingCleanups, profileStore, personCache, sync, sync, sync,
     ),
     contextRepo = contextRepo,
+    pendingExports = pendingExports,
+    savedState = savedState,
 )
 
 internal fun <R> syncViewModel(
@@ -198,6 +206,7 @@ internal fun <R> syncViewModel(
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     contextRepo: ISelectedContextRepository,
     sync: R,
+    savedState: SavedStateHandle = SavedStateHandle(),
 ) where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData, R : LinkedParentsData,
         R : ListenerSettlement, R : RelationsState, R : RelationCommands, R : DiaryRemoteWrites,
         R : MedicationRemoteWrites, R : AccountCommands = remoteCleanupFlusher(
@@ -220,6 +229,7 @@ internal fun <R> syncViewModel(
     updateMeasuredDate = UpdateMeasuredDateUseCase(contextRepo),
     accountCommands = sync,
     loadForecastMarkOverlaysUseCase = LoadForecastMarkOverlaysUseCase(diaryEntries, symptomCatalog, dayMarks, medications, sync, sync, sync, sync),
+    savedState = savedState,
 ) }
 
 internal fun syncService(
