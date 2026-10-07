@@ -34,6 +34,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.asStateFlow
@@ -225,8 +226,7 @@ class OieViewModel(
     }
 
     fun toggleShowMedications() {
-        val newValue = !_showMedications.value
-        _showMedications.value = newValue
+        val newValue = _showMedications.updateAndGet { !it }
         if (newValue) {
             loadMedicationPeriods()
         } else {

@@ -18,6 +18,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -41,8 +43,9 @@ class RelationSyncManager(
     private val _roleChangePending = MutableStateFlow(false)
     val roleChangePending: StateFlow<Boolean> = _roleChangePending.asStateFlow()
 
-    fun setRoleChangeRequests(list: List<RoleChangeRequest>) { _roleChangeRequests.value = list }
-    fun setAccountDeletionRequests(list: List<AccountDeletionRequest>) { _accountDeletionRequests.value = list }
+    fun updateRoleChangeRequests(transform: (List<RoleChangeRequest>) -> List<RoleChangeRequest>) { _roleChangeRequests.update(transform) }
+    fun updateAccountDeletionRequests(transform: (List<AccountDeletionRequest>) -> List<AccountDeletionRequest>): List<AccountDeletionRequest> =
+        _accountDeletionRequests.getAndUpdate(transform)
     fun setSystemMessages(list: List<SystemMessage>) { _systemMessages.value = list }
 
     fun clear() {

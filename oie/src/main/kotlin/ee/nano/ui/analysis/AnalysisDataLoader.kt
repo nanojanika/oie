@@ -23,6 +23,8 @@ import ee.nano.util.AppLog
 import ee.nano.util.fallbackOnError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 
 private const val TAG = "AnalysisDataViewModel"
 
@@ -126,8 +128,7 @@ internal class AnalysisDataLoader(
 
     fun fetchData() {
         orchestrator.loadAnalysis {
-            val state = uiState.value
-            uiState.value = state.copy(isLoading = true, loadFailed = false)
+            val state = uiState.updateAndGet { it.copy(isLoading = true, loadFailed = false) }
             try {
                 val measurements = if (state.selectedIndicatorIds.isEmpty()) {
                     emptyList()
@@ -146,24 +147,28 @@ internal class AnalysisDataLoader(
                 val symptomDays = mergeSymptomDays(load, markedDates, localDiary)
                 val medicationPeriods = loadMedicationPeriods(load)
 
-                uiState.value = uiState.value.copy(
-                    isLoading             = false,
-                    measurements          = measurements,
-                    symptomMarkedDates    = markedDates,
-                    symptomSeverityByDate = symptomDays.severityByDate,
-                    healthEventsByDate    = symptomDays.healthEventsByDate,
-                    medicationPeriods     = medicationPeriods,
-                    symptomIdsByDate      = symptomDays.symptomIdsByDate,
-                    syncedSymptomRecords  = syncedSymptomRecords
-                )
+                uiState.update {
+                    it.copy(
+                        isLoading             = false,
+                        measurements          = measurements,
+                        symptomMarkedDates    = markedDates,
+                        symptomSeverityByDate = symptomDays.severityByDate,
+                        healthEventsByDate    = symptomDays.healthEventsByDate,
+                        medicationPeriods     = medicationPeriods,
+                        symptomIdsByDate      = symptomDays.symptomIdsByDate,
+                        syncedSymptomRecords  = syncedSymptomRecords
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.w(TAG, "analysis data load failed", e)
-                uiState.value = uiState.value.copy(
-                    isLoading  = false,
-                    loadFailed = true
-                )
+                uiState.update {
+                    it.copy(
+                        isLoading  = false,
+                        loadFailed = true
+                    )
+                }
             }
         }
     }

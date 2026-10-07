@@ -11,6 +11,7 @@ import ee.nano.util.DateUtils
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 class SelectedContextRepositoryImpl(
     private val profileStore: IUserProfileRepository
@@ -31,5 +32,9 @@ class SelectedContextRepositoryImpl(
 
     override fun updateContext(context: SelectedAppContext) {
         _selectedContext.value = context
+    }
+
+    override fun transformContext(transform: (SelectedAppContext) -> SelectedAppContext) {
+        _selectedContext.update(transform)
     }
 }

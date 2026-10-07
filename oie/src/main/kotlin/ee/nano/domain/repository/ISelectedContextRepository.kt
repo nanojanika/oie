@@ -6,4 +6,8 @@ import kotlinx.coroutines.flow.StateFlow
 interface ISelectedContextRepository {
     val selectedContext: StateFlow<SelectedAppContext>
     fun updateContext(context: SelectedAppContext)
+
+    fun transformContext(transform: (SelectedAppContext) -> SelectedAppContext) {
+        updateContext(transform(selectedContext.value))
+    }
 }

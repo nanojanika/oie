@@ -13,6 +13,7 @@ import ee.nano.util.AppLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 internal class PersonSelectionState(
     private val contextRepo: ISelectedContextRepository,
@@ -91,7 +92,7 @@ internal class PersonSelectionState(
                 _showOwnData.value = false
             }
         }
-        contextRepo.updateContext(contextRepo.selectedContext.value.copy(activePerson = target))
+        contextRepo.transformContext { it.copy(activePerson = target) }
         reloadForecastOverlays()
     }
 
@@ -128,7 +129,7 @@ internal class PersonSelectionState(
     }
 
     fun deselectDependent(id: String) {
-        _selectedDependentIds.value = _selectedDependentIds.value - id
+        _selectedDependentIds.update { it - id }
     }
 
     fun leaveIfActive(target: PersonTarget) {

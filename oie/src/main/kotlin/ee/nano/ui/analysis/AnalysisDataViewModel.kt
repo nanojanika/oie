@@ -45,6 +45,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -199,28 +201,26 @@ class AnalysisDataViewModel(
 
         viewModelScope.launch {
             profileStore.showSymptomsFlow.collect { enabled ->
-                if (_uiState.value.showSymptoms != enabled) {
-                    _uiState.value = _uiState.value.copy(showSymptoms = enabled)
-                }
+                _uiState.update { it.copy(showSymptoms = enabled) }
             }
         }
     }
 
     fun setStation(station: OieStation) {
-        if (_uiState.value.selectedStation == station) return
-        _uiState.value = _uiState.value.copy(selectedStation = station)
+        if (_uiState.getAndUpdate { it.copy(selectedStation = station) }.selectedStation == station) return
         fetchData()
     }
 
     fun toggleIndicator(id: Int) {
-        val current = _uiState.value.selectedIndicatorIds.toMutableSet()
-        if (id in current) current.remove(id) else current.add(id)
-        _uiState.value = _uiState.value.copy(selectedIndicatorIds = current)
+        _uiState.update { state ->
+            val ids = state.selectedIndicatorIds
+            state.copy(selectedIndicatorIds = if (id in ids) ids - id else ids + id)
+        }
         fetchData()
     }
 
     fun setIndicators(ids: Set<Int>) {
-        _uiState.value = _uiState.value.copy(selectedIndicatorIds = ids)
+        _uiState.update { it.copy(selectedIndicatorIds = ids) }
         fetchData()
     }
 
@@ -228,17 +228,13 @@ class AnalysisDataViewModel(
         val range = DateRange.of(start, end)
         val newStart = range.startIso ?: start
         val newEnd = range.endIso ?: end
-        if (newStart == _uiState.value.startDate && newEnd == _uiState.value.endDate) return
-
-        _uiState.value = _uiState.value.copy(
-            startDate = newStart,
-            endDate = newEnd
-        )
+        val before = _uiState.getAndUpdate { it.copy(startDate = newStart, endDate = newEnd) }
+        if (newStart == before.startDate && newEnd == before.endDate) return
         fetchData()
     }
 
     fun setViewMode(mode: AnalysisViewMode) {
-        _uiState.value = _uiState.value.copy(viewMode = mode)
+        _uiState.update { it.copy(viewMode = mode) }
     }
 
     fun toggleShowSymptoms() {
@@ -246,38 +242,38 @@ class AnalysisDataViewModel(
     }
 
     fun toggleShowMedications() {
-        _uiState.value = _uiState.value.copy(showMedications = !_uiState.value.showMedications)
+        _uiState.update { it.copy(showMedications = !it.showMedications) }
     }
 
     fun toggleShowSum() {
-        _uiState.value = _uiState.value.copy(showSumSeries = !_uiState.value.showSumSeries)
+        _uiState.update { it.copy(showSumSeries = !it.showSumSeries) }
     }
 
     fun selectAllIndicators() {
         val allIds = OieIndicator.values().map { it.id }.toSet()
-        _uiState.value = _uiState.value.copy(selectedIndicatorIds = allIds)
+        _uiState.update { it.copy(selectedIndicatorIds = allIds) }
         fetchData()
     }
 
     fun deselectAllIndicators() {
-        _uiState.value = _uiState.value.copy(selectedIndicatorIds = emptySet())
+        _uiState.update { it.copy(selectedIndicatorIds = emptySet()) }
         fetchData()
     }
 
     fun zoomIn() {
-        _uiState.value = _uiState.value.copy(zoomLevel = (_uiState.value.zoomLevel + 0.5f).coerceAtMost(4.0f))
+        _uiState.update { it.copy(zoomLevel = (it.zoomLevel + 0.5f).coerceAtMost(4.0f)) }
     }
 
     fun zoomOut() {
-        _uiState.value = _uiState.value.copy(zoomLevel = (_uiState.value.zoomLevel - 0.5f).coerceAtLeast(1.0f))
+        _uiState.update { it.copy(zoomLevel = (it.zoomLevel - 0.5f).coerceAtLeast(1.0f)) }
     }
 
     fun resetZoom() {
-        _uiState.value = _uiState.value.copy(zoomLevel = 1.0f)
+        _uiState.update { it.copy(zoomLevel = 1.0f) }
     }
 
     fun setZoom(zoom: Float) {
-        _uiState.value = _uiState.value.copy(zoomLevel = zoom.coerceIn(1f, 4f))
+        _uiState.update { it.copy(zoomLevel = zoom.coerceIn(1f, 4f)) }
     }
 
     private var startZoomApplied = false

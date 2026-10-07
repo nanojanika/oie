@@ -151,7 +151,7 @@ class SharedContextSourceTest {
         assertFalse(appShell.contains("setLastMeasuredDate"))
         assertTrue(oieVm.contains("updateMeasuredDate.setLastMeasuredDate(state.lastMeasuredDate, state.station)"))
         assertTrue(forecastVm.contains("setLastMeasuredDate(date, station)"))
-        assertTrue(useCase.contains("if (current.station != station) return false"))
+        assertTrue(useCase.contains("accepted = current.station == station"))
     }
 
     @Test
@@ -179,7 +179,7 @@ class SharedContextSourceTest {
         assertTrue(sharedControls.contains("minSelectableIso = if (usesForecastDates)"))
         assertTrue(sharedControls.contains("selectedContext.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()"))
         assertTrue(syncVm.contains("fun setForecastDateRange(start: String, end: String)"))
-        assertTrue(useCase.contains("val minDate = contextRepo.selectedContext.value.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: DateUtils.today()"))
+        assertTrue(useCase.contains("val minDate = current.lastMeasuredDate?.let { DateUtils.nextDay(it) } ?: today"))
         assertTrue(useCase.contains("val safeStart = if (start < minDate) minDate else start"))
         assertTrue(useCase.contains("FORECAST_HORIZON_DAYS"))
         assertTrue(useCase.contains("DateUtils.addDays(safeStart, FORECAST_HORIZON_DAYS - 1)"))

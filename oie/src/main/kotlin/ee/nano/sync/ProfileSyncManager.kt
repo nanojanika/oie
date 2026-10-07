@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
@@ -50,7 +51,7 @@ class ProfileSyncManager(
     private val _dependentsSettled = MutableStateFlow(false)
     val dependentsSettled: StateFlow<Boolean> = _dependentsSettled.asStateFlow()
 
-    fun setLinkedChildren(list: List<LinkedChild>) { _linkedChildren.value = list }
+    fun updateLinkedChildren(transform: (List<LinkedChild>) -> List<LinkedChild>) { _linkedChildren.update(transform) }
 
     private var linkedChildrenListener: ListenerRegistration? = null
     private var dependentsListener: ListenerRegistration? = null
@@ -219,8 +220,8 @@ class ProfileSyncManager(
                 val nickname = doc.getString("nickname") ?: return@addSnapshotListener
                 val avatar = doc.getString("avatar") ?: "🦊"
                 val isInactive = doc.getBoolean("isInactive") ?: false
-                _linkedChildren.value = _linkedChildren.value.map {
-                    if (it.uid == childUid) it.copy(nickname = nickname, avatar = avatar, isInactive = isInactive) else it
+                _linkedChildren.update { children ->
+                    children.map { if (it.uid == childUid) it.copy(nickname = nickname, avatar = avatar, isInactive = isInactive) else it }
                 }
             }
         synchronized(listenerLock) { linkedChildProfileListeners[childUid] = reg }
@@ -384,7 +385,7 @@ class ProfileSyncManager(
             }
             forgetKnownDependent(parentUid, id)
             onRemoved(id)
-            _dependents.value = _dependents.value.filter { it.id != id }
+            _dependents.update { list -> list.filter { it.id != id } }
             return true
         } finally {
             synchronized(listenerLock) { deletionsInProgress.remove(id) }
@@ -479,7 +480,7 @@ class ProfileSyncManager(
     }
 
     fun removeLinkedChild(uid: String) {
-        _linkedChildren.value = _linkedChildren.value.filter { it.uid != uid }
+        _linkedChildren.update { list -> list.filter { it.uid != uid } }
         synchronized(listenerLock) {
             linkedChildProfileListeners.remove(uid)?.remove()
         }

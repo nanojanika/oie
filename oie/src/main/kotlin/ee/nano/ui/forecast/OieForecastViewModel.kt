@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ee.nano.util.AppLog
 
@@ -94,10 +96,10 @@ class OieForecastViewModel(
         if (date == null) lastMeasuredDateByStation.remove(station.id) else lastMeasuredDateByStation[station.id] = date
         if (station.id != selectedLocation.mappedStationId) return
         selectedDayDate = null
-        val current = uiState.value
-        if (current is OieForecastUiState.Content) {
-            _uiState.value = current.snapshot.toUiState(current.selectedLocation)
-        } else if (current is OieForecastUiState.Unavailable || current is OieForecastUiState.Error) {
+        val before = _uiState.getAndUpdate { current ->
+            if (current is OieForecastUiState.Content) current.snapshot.toUiState(current.selectedLocation) else current
+        }
+        if (before is OieForecastUiState.Unavailable || before is OieForecastUiState.Error) {
             launchLoad(selectedLocation.locationId)
         }
     }
@@ -121,17 +123,21 @@ class OieForecastViewModel(
         val content = uiState.value as? OieForecastUiState.Content ?: return
         val day = content.selectableDays.firstOrNull { it.date == date } ?: return
         selectedDayDate = day.date
-        val trendMeasurements = computeTrendMeasurements(
-            content.stats,
-            content.selectedLocation.mappedStationId,
-            content.snapshot.modelRunAt
-        )
-        _uiState.value = content.copy(
-            selectedDay = day,
-            partialSpeciesKeys = partialSpeciesKeys(day, content.snapshot),
-            latestMeasurements = trendMeasurements,
-            sortedSpeciesKeys = sortSpeciesKeys(content.stats, trendMeasurements)
-        )
+        _uiState.update { state ->
+            val shown = state as? OieForecastUiState.Content ?: return@update state
+            val shownDay = shown.selectableDays.firstOrNull { it.date == date } ?: return@update state
+            val trendMeasurements = computeTrendMeasurements(
+                shown.stats,
+                shown.selectedLocation.mappedStationId,
+                shown.snapshot.modelRunAt
+            )
+            shown.copy(
+                selectedDay = shownDay,
+                partialSpeciesKeys = partialSpeciesKeys(shownDay, shown.snapshot),
+                latestMeasurements = trendMeasurements,
+                sortedSpeciesKeys = sortSpeciesKeys(shown.stats, trendMeasurements)
+            )
+        }
     }
 
     private fun launchLoad(locationId: String) {

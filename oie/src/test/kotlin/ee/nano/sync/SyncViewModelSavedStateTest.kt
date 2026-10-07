@@ -177,6 +177,9 @@ class SyncViewModelSavedStateTest {
                 seen += updated.dateRangePreset to updated.useCustomRange
                 context.updateContext(updated)
             }
+            override fun transformContext(transform: (SelectedAppContext) -> SelectedAppContext) {
+                updateContext(transform(context.selectedContext.value))
+            }
         }
         syncViewModel(
             profileStore = profileStore, personCache = FakePersonCacheRepository(profileStore), contextRepo = recording, sync = sync,

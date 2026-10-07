@@ -174,7 +174,7 @@ class SyncServiceRoleTest {
         listener.onEvent(null, mockk<FirebaseFirestoreException>(relaxed = true))
 
         assertEquals(listOf("kid1"), syncService.roleChangeRequests.value.map { it.uid })
-        assertEquals(1, appLog.count("SyncService") { it.startsWith("roleChangeRequests listener failed: ") })
+        assertEquals(1, appLog.count("SyncService") { it.startsWith("roleChangeRequests listener failed:") })
 
         callPrivate(syncService, "listenToRoleChangeRequest", "kid1")
         verify(exactly = 2) { roleRequestDoc.addSnapshotListener(any<EventListener<DocumentSnapshot>>()) }
@@ -183,8 +183,8 @@ class SyncServiceRoleTest {
     @Test
     fun `unlinking a child clears only that child's request cards`() {
         val relationManager = getPrivateField(syncService, "relationManager") as RelationSyncManager
-        relationManager.setRoleChangeRequests(listOf(RoleChangeRequest("kid1", "A", "🦊", 1L), RoleChangeRequest("kid2", "B", "🦊", 2L)))
-        relationManager.setAccountDeletionRequests(listOf(AccountDeletionRequest("kid1", "A", "🦊", 1L), AccountDeletionRequest("kid2", "B", "🦊", 2L)))
+        relationManager.updateRoleChangeRequests { listOf(RoleChangeRequest("kid1", "A", "🦊", 1L), RoleChangeRequest("kid2", "B", "🦊", 2L)) }
+        relationManager.updateAccountDeletionRequests { listOf(AccountDeletionRequest("kid1", "A", "🦊", 1L), AccountDeletionRequest("kid2", "B", "🦊", 2L)) }
 
         callPrivate(syncService, "removeChildRequestListeners", "kid1")
 
@@ -310,6 +310,40 @@ class SyncServiceRoleTest {
         assertEquals(listOf(a, b2), upsertRoleChangeRequest(listOf(a, b), "b", b2))
         assertEquals(listOf(b), upsertRoleChangeRequest(listOf(a, b), "a", null))
         assertEquals(listOf(a), upsertRoleChangeRequest(listOf(a), "missing", null))
+    }
+
+    @Test
+    fun `account deletion request listener notifies once for a new request, not for a replacement or removal`() {
+        val notifier = mockk<SystemMessageNotifier>(relaxed = true)
+        setPrivateField(syncService, "systemNotifier", notifier)
+        val requestColl = mockk<CollectionReference>(relaxed = true)
+        val requestDoc = mockk<DocumentReference>(relaxed = true)
+        val listener = slot<EventListener<DocumentSnapshot>>()
+        every { db.collection("accountDeletionRequests") } returns requestColl
+        every { requestColl.document("kid1") } returns requestDoc
+        every { requestDoc.addSnapshotListener(capture(listener)) } returns mockk(relaxed = true)
+        callPrivate(syncService, "listenToAccountDeletionRequest", "kid1")
+
+        listener.captured.onEvent(requestSnapshot("kid1", exists = true, nickname = "Mari"), null)
+        listener.captured.onEvent(requestSnapshot("kid1", exists = true, nickname = "Mari-Liis"), null)
+        assertEquals(listOf("Mari-Liis"), syncService.accountDeletionRequests.value.map { it.nickname })
+        listener.captured.onEvent(requestSnapshot("kid1", exists = false), null)
+
+        assertTrue(syncService.accountDeletionRequests.value.isEmpty())
+        verify(exactly = 1) { notifier.showSystemNotification("delete_request", "Mari", "kid1") }
+        verify(exactly = 1) { notifier.showSystemNotification(any(), any(), any()) }
+    }
+
+    @Test
+    fun `upsertAccountDeletionRequest keeps other children's requests`() {
+        val a = AccountDeletionRequest("a", "A", "🦊", 1L)
+        val b = AccountDeletionRequest("b", "B", "🦊", 2L)
+        val b2 = b.copy(nickname = "B2")
+
+        assertEquals(listOf(a, b), upsertAccountDeletionRequest(listOf(a), "b", b))
+        assertEquals(listOf(a, b2), upsertAccountDeletionRequest(listOf(a, b), "b", b2))
+        assertEquals(listOf(b), upsertAccountDeletionRequest(listOf(a, b), "a", null))
+        assertEquals(listOf(a), upsertAccountDeletionRequest(listOf(a), "missing", null))
     }
 
     private val roleRequestDoc = mockk<DocumentReference>(relaxed = true)

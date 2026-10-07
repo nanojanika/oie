@@ -308,7 +308,7 @@ class SyncService(
             db.collection("users").document(preview.childUid).collection("linkedParents").document(parentUid)
                 .set(mapOf("nickname" to profileStore.get().nickname, "avatar" to profileStore.get().avatar, "pairingCode" to preview.code)).await()
             val child = LinkedChild(preview.childUid, preview.nickname, preview.avatar, preview.childUid.hashCode().absoluteValue % CHILD_PALETTE.size)
-            profileManager.setLinkedChildren(linkedChildren.value + child)
+            profileManager.updateLinkedChildren { list -> list.filterNot { it.uid == child.uid } + child }
             listenToChildMarks(preview.childUid)
             profileStore.setPairingCode(null)
             withContext(NonCancellable) {
@@ -511,8 +511,8 @@ class SyncService(
     private fun removeChildRequestListeners(childUid: String) {
         listenerManager.removeAccountDeletionListener(childUid)
         listenerManager.removeRoleChangeRequestListener(childUid)
-        relationManager.setRoleChangeRequests(roleChangeRequests.value.filter { it.uid != childUid })
-        relationManager.setAccountDeletionRequests(accountDeletionRequests.value.filter { it.uid != childUid })
+        relationManager.updateRoleChangeRequests { list -> list.filter { it.uid != childUid } }
+        relationManager.updateAccountDeletionRequests { list -> list.filter { it.uid != childUid } }
     }
 
     private fun listenToDependents(parentUid: String) = profileManager.listenToDependents(dbOrThrow(), parentUid,
@@ -588,7 +588,7 @@ class SyncService(
             }
             if (doc == null) return@listenToRoleChangeRequest
             val req = if (doc.exists()) RoleChangeRequest(doc.id, doc.getString("nickname") ?: "Laps", doc.getString("avatar") ?: "🦊", doc.getSafeTimestamp("timestamp")) else null
-            relationManager.setRoleChangeRequests(upsertRoleChangeRequest(roleChangeRequests.value, childUid, req))
+            relationManager.updateRoleChangeRequests { upsertRoleChangeRequest(it, childUid, req) }
         }
     }
 
@@ -596,13 +596,9 @@ class SyncService(
         listenerManager.listenToAccountDeletionRequest(dbOrThrow(), childUid) { doc, err ->
             if (err != null) { AppLog.w(TAG, "accountDeletionRequests listener failed", err) { childUid }; return@listenToAccountDeletionRequest }
             if (doc == null) return@listenToAccountDeletionRequest
-            val current = accountDeletionRequests.value.toMutableList()
-            val idx = current.indexOfFirst { it.uid == childUid }
-            if (doc.exists()) {
-                val req = AccountDeletionRequest(doc.id, doc.getString("nickname") ?: "Laps", doc.getString("avatar") ?: "🦊", doc.getSafeTimestamp("timestamp"))
-                if (idx >= 0) current[idx] = req else { current.add(req); systemNotifier.showSystemNotification("delete_request", req.nickname, childUid) }
-            } else if (idx >= 0) current.removeAt(idx)
-            relationManager.setAccountDeletionRequests(current)
+            val req = if (doc.exists()) AccountDeletionRequest(doc.id, doc.getString("nickname") ?: "Laps", doc.getString("avatar") ?: "🦊", doc.getSafeTimestamp("timestamp")) else null
+            val before = relationManager.updateAccountDeletionRequests { upsertAccountDeletionRequest(it, childUid, req) }
+            if (req != null && before.none { it.uid == childUid }) systemNotifier.showSystemNotification("delete_request", req.nickname, childUid)
         }
     }
 
@@ -687,6 +683,12 @@ class SyncService(
 internal fun upsertRoleChangeRequest(current: List<RoleChangeRequest>, childUid: String, request: RoleChangeRequest?): List<RoleChangeRequest> {
     val others = current.filter { it.uid != childUid }
     if (request == null) return others
+    val idx = current.indexOfFirst { it.uid == childUid }
+    return if (idx < 0) current + request else current.toMutableList().also { it[idx] = request }
+}
+
+internal fun upsertAccountDeletionRequest(current: List<AccountDeletionRequest>, childUid: String, request: AccountDeletionRequest?): List<AccountDeletionRequest> {
+    if (request == null) return current.filter { it.uid != childUid }
     val idx = current.indexOfFirst { it.uid == childUid }
     return if (idx < 0) current + request else current.toMutableList().also { it[idx] = request }
 }
