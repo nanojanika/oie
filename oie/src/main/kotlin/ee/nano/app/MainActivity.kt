@@ -14,15 +14,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.R
 import ee.nano.domain.repository.IUserProfileRepository
-import ee.nano.notification.MedicationReminderReceiver
 import ee.nano.ui.navigation.AppShell
+import ee.nano.ui.navigation.LaunchNavigation
 import ee.nano.ui.theme.DarkColors
 import ee.nano.ui.theme.LightColors
 import ee.nano.ui.theme.OieTheme
@@ -31,12 +29,12 @@ import org.koin.compose.koinInject
 
 class MainActivity : ComponentActivity() {
 
-    private var navigationIntent by mutableStateOf<Intent?>(null)
+    private val launchNavigation = LaunchNavigationInbox()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         applySystemBars(darkTheme = get<IUserProfileRepository>().isDarkTheme())
         super.onCreate(savedInstanceState)
-        navigationIntent = if (savedInstanceState == null) intent else null
+        launchNavigation.onCreate(intent, savedInstanceState)
         setContent {
             val profileStore: IUserProfileRepository = koinInject()
             val darkTheme by profileStore.darkThemeFlow.collectAsStateWithLifecycle()
@@ -46,7 +44,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color    = MaterialTheme.colorScheme.background
                 ) {
-                    AppRoot(navigationIntent)
+                    AppRoot(launchNavigation.pending, onLaunchNavigationHandled = launchNavigation::consume)
                 }
             }
         }
@@ -71,7 +69,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        navigationIntent = intent
+        setIntent(intent)
+        launchNavigation.onNewIntent(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        launchNavigation.onSaveInstanceState(outState)
     }
 }
 
@@ -79,18 +83,13 @@ internal fun startingWindowTheme(darkTheme: Boolean): Int =
     if (darkTheme) R.style.Theme_Oie_Starting_Dark else R.style.Theme_Oie_Starting_Light
 
 @Composable
-fun AppRoot(intent: Intent? = null) {
+fun AppRoot(launchNavigation: LaunchNavigation? = null, onLaunchNavigationHandled: (LaunchNavigation) -> Unit = {}) {
     val profileStore = koinInject<IUserProfileRepository>()
     val setupDone    = profileStore.isSetupComplete()
 
-    val gotoDiaryMed = intent?.getBooleanExtra(MedicationReminderReceiver.EXTRA_GOTO_DIARY_MED, false) ?: false
-    val targetUid    = intent?.getStringExtra(MedicationReminderReceiver.EXTRA_TARGET_UID)
-    val entryId      = intent?.getLongExtra(MedicationReminderReceiver.EXTRA_ENTRY_ID, -1L) ?: -1L
-
     AppShell(
-        forceOieTab = !setupDone,
-        gotoDiaryMed   = gotoDiaryMed,
-        initialTargetUid = targetUid,
-        reminderEntryId = entryId
+        forceOieTab            = !setupDone,
+        launchNavigation          = launchNavigation,
+        onLaunchNavigationHandled = onLaunchNavigationHandled
     )
 }
