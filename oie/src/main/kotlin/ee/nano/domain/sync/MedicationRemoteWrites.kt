@@ -14,14 +14,14 @@ interface MedicationRemoteWrites {
 
     fun uploadMedicationRecord(uid: String, record: MedicationRecord)
     suspend fun uploadMedicationRecordAwait(uid: String, record: MedicationRecord)
-    fun deleteMedicationRecordRemote(uid: String, recordId: Long)
+    suspend fun deleteMedicationRecordRemoteAwait(uid: String, recordId: Long)
     fun uploadMedicationEntry(uid: String, entry: MedicationEntry, record: MedicationRecord? = null)
 
     suspend fun uploadMedicationEntryAwait(uid: String, entry: MedicationEntry, record: MedicationRecord?)
-    fun deleteMedicationEntryRemote(uid: String, entryId: Long)
+    suspend fun deleteMedicationEntryRemoteAwait(uid: String, entryId: Long)
     fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog)
     suspend fun uploadMedicationTakenLogAwait(uid: String, log: MedicationTakenLog)
-    fun deleteMedicationTakenLogRemote(uid: String, logId: Long)
+    suspend fun deleteMedicationTakenLogRemoteAwait(uid: String, logId: Long)
 
     fun reportWriteRejected()
     fun dismissWriteRejected()

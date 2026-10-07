@@ -10,9 +10,16 @@ import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.*
 import ee.nano.domain.enum.*
 import ee.nano.domain.model.*
+import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_QUICK_MARK
+import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_SYMPTOM_MARK
+import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_DIARY_ENTRY
+import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_MEDICATION_ENTRY
+import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_MEDICATION_RECORD
+import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DELETE_MEDICATION_TAKEN_LOG
 import ee.nano.domain.repository.ILocalDataWipe
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
+import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.sync.*
 import ee.nano.notification.ReminderSyncManager
 import kotlinx.coroutines.CancellationException
@@ -40,7 +47,8 @@ class SyncService(
     private val medications: IMedicationRepository,
     private val localDataWipe: ILocalDataWipe,
     private val reminders: IMedicationReminderScheduler,
-    private val firebase: IFirebaseProvider
+    private val firebase: IFirebaseProvider,
+    pendingCleanups: IPendingCleanupRepository
 ) : SyncAuthState, OwnRemoteData, LinkedChildrenData, DependentsData, LinkedParentsData, ListenerSettlement,
     RelationsState, RelationCommands, DiaryRemoteWrites, MedicationRemoteWrites, AccountCommands {
     private val authManager = AuthSyncManager(scope)
@@ -52,38 +60,40 @@ class SyncService(
     private val medicationManager = MedicationSyncManager(scope, _uploaded::tryEmit) { _writeRejected.value = true }
     private val relationManager = RelationSyncManager(scope, profileStore)
 
+    private val tombstones = queuedTombstones(pendingCleanups, scope)
+
     override val isAvailable: StateFlow<Boolean> = authManager.isAvailable
     override val currentUid: StateFlow<String?> = authManager.currentUid
     override val linkedChildren: StateFlow<List<LinkedChild>> = profileManager.linkedChildren
     override val linkedChildrenLoaded: StateFlow<Boolean> = profileManager.linkedChildrenLoaded
-    override val childrenQuickMarks: StateFlow<Map<String, List<QuickMark>>> = diaryManager.childrenQuickMarks
-    override val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = diaryManager.childrenDiaryEntries
-    override val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = diaryManager.childrenDiaryDetails
-    override val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = diaryManager.childrenSymptomMarks
-    override val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = medicationManager.childrenMedicationEntries
-    override val childrenMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = medicationManager.childrenMedicationRecords
-    override val childrenMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = medicationManager.childrenMedicationTakenLogs
+    override val childrenQuickMarks: StateFlow<Map<String, List<QuickMark>>> = diaryManager.childrenQuickMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }
+    override val childrenDiaryEntries: StateFlow<Map<String, List<DiaryEntry>>> = diaryManager.childrenDiaryEntries.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.id to it.updatedAt }
+    override val childrenDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = diaryManager.childrenDiaryDetails.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.entry.id to it.entry.updatedAt }
+    override val childrenSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = diaryManager.childrenSymptomMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_SYMPTOM_MARK) { it.id to it.updatedAt }
+    override val childrenMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = medicationManager.childrenMedicationEntries.hidingTombstonedByPerson(tombstones, KIND_DELETE_MEDICATION_ENTRY) { it.canonicalId to it.updatedAt }
+    override val childrenMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = medicationManager.childrenMedicationRecords.hidingTombstonedByPerson(tombstones, KIND_DELETE_MEDICATION_RECORD) { it.id to it.updatedAt }
+    override val childrenMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = medicationManager.childrenMedicationTakenLogs.hidingTombstonedByPerson(tombstones, KIND_DELETE_MEDICATION_TAKEN_LOG) { it.id to it.updatedAt }
     override val childrenEvidenceErrors: StateFlow<Map<String, Map<String, String>>> = diaryManager.childrenEvidenceErrors
     override val hasLinkedParents: StateFlow<Boolean> = profileManager.hasLinkedParents
     override val linkedParentsLoaded: StateFlow<Boolean> get() = profileManager.linkedParentsLoaded
     override val linkedParentsList: StateFlow<List<LinkedParent>> = profileManager.linkedParentsList
-    override val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = diaryManager.remoteOwnSymptomMarks
-    override val remoteOwnMedicationEntries: StateFlow<List<MedicationEntry>> = medicationManager.remoteOwnMedicationEntries
-    override val remoteOwnMedicationRecords: StateFlow<List<MedicationRecord>> = medicationManager.remoteOwnMedicationRecords
-    override val remoteOwnMedicationTakenLogs: StateFlow<List<MedicationTakenLog>> = medicationManager.remoteOwnMedicationTakenLogs
-    override val remoteOwnQuickMarks: StateFlow<List<QuickMark>> = diaryManager.remoteOwnQuickMarks
-    override val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = diaryManager.remoteOwnDiaryEntries
-    override val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>> = diaryManager.remoteOwnDiaryDetails
+    override val remoteOwnSymptomMarks: StateFlow<List<SymptomMark>> = diaryManager.remoteOwnSymptomMarks.hidingTombstoned(tombstones, KIND_DELETE_SYMPTOM_MARK) { it.id to it.updatedAt }
+    override val remoteOwnMedicationEntries: StateFlow<List<MedicationEntry>> = medicationManager.remoteOwnMedicationEntries.hidingTombstoned(tombstones, KIND_DELETE_MEDICATION_ENTRY) { it.canonicalId to it.updatedAt }
+    override val remoteOwnMedicationRecords: StateFlow<List<MedicationRecord>> = medicationManager.remoteOwnMedicationRecords.hidingTombstoned(tombstones, KIND_DELETE_MEDICATION_RECORD) { it.id to it.updatedAt }
+    override val remoteOwnMedicationTakenLogs: StateFlow<List<MedicationTakenLog>> = medicationManager.remoteOwnMedicationTakenLogs.hidingTombstoned(tombstones, KIND_DELETE_MEDICATION_TAKEN_LOG) { it.id to it.updatedAt }
+    override val remoteOwnQuickMarks: StateFlow<List<QuickMark>> = diaryManager.remoteOwnQuickMarks.hidingTombstoned(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }
+    override val remoteOwnDiaryEntries: StateFlow<List<DiaryEntry>> = diaryManager.remoteOwnDiaryEntries.hidingTombstoned(tombstones, KIND_DELETE_DIARY_ENTRY) { it.id to it.updatedAt }
+    override val remoteOwnDiaryDetails: StateFlow<List<DiaryEntryWithDetails>> = diaryManager.remoteOwnDiaryDetails.hidingTombstoned(tombstones, KIND_DELETE_DIARY_ENTRY) { it.entry.id to it.entry.updatedAt }
     override val dependents: StateFlow<List<DependentPerson>> = profileManager.dependents
     override val linkedParentsSettled: StateFlow<Boolean> get() = profileManager.linkedParentsSettled
     override val dependentsSettled: StateFlow<Boolean> get() = profileManager.dependentsSettled
     override val settledListenerKeys: StateFlow<Set<String>> get() = listenerManager.settledKeys
-    override val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = diaryManager.dependentSymptomMarks
-    override val dependentQuickMarks: StateFlow<Map<String, List<QuickMark>>> = diaryManager.dependentQuickMarks
-    override val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = diaryManager.dependentDiaryDetails
-    override val dependentMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = medicationManager.dependentMedicationEntries
-    override val dependentMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = medicationManager.dependentMedicationRecords
-    override val dependentMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = medicationManager.dependentMedicationTakenLogs
+    override val dependentSymptomMarks: StateFlow<Map<String, List<SymptomMark>>> = diaryManager.dependentSymptomMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_SYMPTOM_MARK) { it.id to it.updatedAt }
+    override val dependentQuickMarks: StateFlow<Map<String, List<QuickMark>>> = diaryManager.dependentQuickMarks.hidingTombstonedByPerson(tombstones, KIND_DELETE_QUICK_MARK) { it.id to it.updatedAt }
+    override val dependentDiaryDetails: StateFlow<Map<String, List<DiaryEntryWithDetails>>> = diaryManager.dependentDiaryDetails.hidingTombstonedByPerson(tombstones, KIND_DELETE_DIARY_ENTRY) { it.entry.id to it.entry.updatedAt }
+    override val dependentMedicationEntries: StateFlow<Map<String, List<MedicationEntry>>> = medicationManager.dependentMedicationEntries.hidingTombstonedByPerson(tombstones, KIND_DELETE_MEDICATION_ENTRY) { it.canonicalId to it.updatedAt }
+    override val dependentMedicationRecords: StateFlow<Map<String, List<MedicationRecord>>> = medicationManager.dependentMedicationRecords.hidingTombstonedByPerson(tombstones, KIND_DELETE_MEDICATION_RECORD) { it.id to it.updatedAt }
+    override val dependentMedicationTakenLogs: StateFlow<Map<String, List<MedicationTakenLog>>> = medicationManager.dependentMedicationTakenLogs.hidingTombstonedByPerson(tombstones, KIND_DELETE_MEDICATION_TAKEN_LOG) { it.id to it.updatedAt }
     override val roleChangeRequests: StateFlow<List<RoleChangeRequest>> = relationManager.roleChangeRequests
     override val accountDeletionRequests: StateFlow<List<AccountDeletionRequest>> = relationManager.accountDeletionRequests
     override val systemMessages: StateFlow<List<SystemMessage>> = relationManager.systemMessages
@@ -207,14 +217,9 @@ class SyncService(
         diaryManager.uploadQuickMark(dbOrThrow(), current, uid, mark.copy(updatedAt = sendTime()), isDep, isCorrection)
     }
     override suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark) = awaitedWrite(uid) { current, isDep -> diaryManager.uploadQuickMarkAwait(dbOrThrow(), current, uid, mark, isDep) }
-    override fun deleteQuickMarkRemote(uid: String, markId: Long) {
-        if (dependentCleanup.skipDeletingDependent(uid)) return
-        val current = currentUid.value ?: return
-        val isDep = dependents.value.any { it.id == uid }
-        diaryManager.deleteQuickMarkRemote(dbOrThrow(), current, uid, markId, isDep)
-    }
+    override suspend fun deleteQuickMarkRemoteAwait(uid: String, markId: Long) =
+        awaitedWrite(uid) { current, isDep -> diaryManager.deleteQuickMarkRemoteAwait(dbOrThrow(), current, uid, markId, isDep) }
     override fun uploadSymptomMark(uid: String, mark: SymptomMark) = diaryManager.uploadSymptomMark(dbOrThrow(), uid, mark.copy(updatedAt = sendTime()))
-    override fun deleteSymptomMarkRemote(uid: String, markId: Long) = diaryManager.deleteSymptomMarkRemote(dbOrThrow(), uid, markId)
     override suspend fun fetchSymptomMarks(uid: String): List<SymptomMark> = diaryManager.fetchSymptomMarks(dbOrThrow(), uid)
 
     override suspend fun uploadDiaryEntryFullAwait(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) =
@@ -222,7 +227,8 @@ class SyncService(
     override suspend fun deleteDiaryEntryRemoteAwait(uid: String, entryId: Long) =
         awaitedWrite(uid) { current, isDep -> diaryManager.deleteDiaryEntryRemoteAwait(dbOrThrow(), current, uid, entryId, isDep) }
     override suspend fun uploadSymptomMarkAwait(uid: String, mark: SymptomMark) = awaitedWrite(uid) { current, isDep -> diaryManager.uploadSymptomMarkAwait(dbOrThrow(), current, uid, mark, isDep) }
-    override suspend fun deleteSymptomMarkRemoteAwait(uid: String, markId: Long) = diaryManager.deleteSymptomMarkRemoteAwait(dbOrThrow(), uid, markId)
+    override suspend fun deleteSymptomMarkRemoteAwait(uid: String, markId: Long) =
+        awaitedWrite(uid) { current, isDep -> diaryManager.deleteSymptomMarkRemoteAwait(dbOrThrow(), current, uid, markId, isDep) }
     override fun uploadMedicationRecord(uid: String, record: MedicationRecord) {
         if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
@@ -230,12 +236,8 @@ class SyncService(
         medicationManager.uploadMedicationRecord(dbOrThrow(), current, uid, record.copy(updatedAt = sendTime()), isDep)
     }
     override suspend fun uploadMedicationRecordAwait(uid: String, record: MedicationRecord) = awaitedWrite(uid) { current, isDep -> medicationManager.uploadMedicationRecordAwait(dbOrThrow(), current, uid, record, isDep) }
-    override fun deleteMedicationRecordRemote(uid: String, recordId: Long) {
-        if (dependentCleanup.skipDeletingDependent(uid)) return
-        val current = currentUid.value ?: return
-        val isDep = dependents.value.any { it.id == uid }
-        medicationManager.deleteMedicationRecordRemote(dbOrThrow(), current, uid, recordId, isDep)
-    }
+    override suspend fun deleteMedicationRecordRemoteAwait(uid: String, recordId: Long) =
+        awaitedWrite(uid) { current, isDep -> medicationManager.deleteMedicationRecordRemoteAwait(dbOrThrow(), current, uid, recordId, isDep) }
     override fun uploadMedicationEntry(uid: String, entry: MedicationEntry, record: MedicationRecord?) {
         if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
@@ -244,12 +246,8 @@ class SyncService(
     }
     override suspend fun uploadMedicationEntryAwait(uid: String, entry: MedicationEntry, record: MedicationRecord?) =
         awaitedWrite(uid) { current, isDep -> medicationManager.uploadMedicationEntryAwait(dbOrThrow(), current, uid, entry, record, isDep) }
-    override fun deleteMedicationEntryRemote(uid: String, entryId: Long) {
-        if (dependentCleanup.skipDeletingDependent(uid)) return
-        val current = currentUid.value ?: return
-        val isDep = dependents.value.any { it.id == uid }
-        medicationManager.deleteMedicationEntryRemote(dbOrThrow(), current, uid, entryId, isDep)
-    }
+    override suspend fun deleteMedicationEntryRemoteAwait(uid: String, entryId: Long) =
+        awaitedWrite(uid) { current, isDep -> medicationManager.deleteMedicationEntryRemoteAwait(dbOrThrow(), current, uid, entryId, isDep) }
     override fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog) {
         if (dependentCleanup.skipDeletingDependent(uid)) return
         val current = currentUid.value ?: return
@@ -268,12 +266,8 @@ class SyncService(
     override suspend fun uploadMedicationTakenLogAwait(uid: String, log: MedicationTakenLog) = awaitedWrite(uid) { current, _ ->
         medicationManager.uploadMedicationTakenLogAwait(dbOrThrow(), current, uid, log) { u, c -> resolveDependentTarget(u, c) }
     }
-    override fun deleteMedicationTakenLogRemote(uid: String, logId: Long) {
-        if (dependentCleanup.skipDeletingDependent(uid)) return
-        val current = currentUid.value ?: return
-        val isDep = dependents.value.any { it.id == uid }
-        medicationManager.deleteMedicationTakenLogRemote(dbOrThrow(), current, uid, logId, isDep)
-    }
+    override suspend fun deleteMedicationTakenLogRemoteAwait(uid: String, logId: Long) =
+        awaitedWrite(uid) { current, isDep -> medicationManager.deleteMedicationTakenLogRemoteAwait(dbOrThrow(), current, uid, logId, isDep) }
     override fun uploadDiaryEntry(uid: String, entry: DiaryEntry) =
         uploadDiaryEntryFull(uid, entry, emptyList(), emptyList(), emptyList())
 
@@ -282,13 +276,6 @@ class SyncService(
         val current = currentUid.value ?: return
         val isDep = dependents.value.any { it.id == uid }
         diaryManager.uploadDiaryEntryFull(dbOrThrow(), current, uid, entry.copy(updatedAt = sendTime()), s, a, sr, isDep)
-    }
-
-    override fun deleteDiaryEntryRemote(uid: String, entryId: Long) {
-        if (dependentCleanup.skipDeletingDependent(uid)) return
-        val current = currentUid.value ?: return
-        val isDep = dependents.value.any { it.id == uid }
-        diaryManager.deleteDiaryEntryRemote(dbOrThrow(), current, uid, entryId, isDep)
     }
 
     override suspend fun generatePairingCode(): String? = relationManager.generatePairingCode(dbOrThrow(), currentUid.value ?: "", { authManager.setLastError(it) })
@@ -502,10 +489,6 @@ class SyncService(
     override fun uploadDependentSymptomMark(pUid: String, dId: String, mark: SymptomMark) {
         if (dependentCleanup.skipDeletingDependent(dId)) return
         diaryManager.uploadDependentSymptomMark(dbOrThrow(), pUid, dId, mark.copy(updatedAt = sendTime()))
-    }
-    override fun deleteDependentSymptomMark(pUid: String, dId: String, mId: Long) {
-        if (dependentCleanup.skipDeletingDependent(dId)) return
-        diaryManager.deleteDependentSymptomMark(dbOrThrow(), pUid, dId, mId)
     }
     override fun uploadCurrentProfile() { currentUid.value?.let { scope.launch { profileManager.uploadProfile(dbOrThrow(), it) } } }
     override fun getOwnerNickname(): String? = profileStore.get().nickname

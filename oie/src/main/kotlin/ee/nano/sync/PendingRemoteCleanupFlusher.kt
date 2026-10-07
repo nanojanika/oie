@@ -10,15 +10,21 @@ import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.sync.DependentsData
 import ee.nano.domain.sync.DiaryRemoteWrites
 import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.MedicationRemoteWrites
+import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RemoteCleanupFlush
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 internal class PendingRemoteCleanupFlusher(
     private val scope: CoroutineScope,
@@ -27,15 +33,69 @@ internal class PendingRemoteCleanupFlusher(
     private val symptomCatalog: ISymptomCatalogRepository,
     private val dayMarks: IDayMarkRepository,
     private val diaryWrites: DiaryRemoteWrites,
+    medicationWrites: MedicationRemoteWrites,
     private val syncAuth: SyncAuthState,
     private val profileStore: IUserProfileRepository,
+    ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
-    private val dependentsData: DependentsData
+    private val dependentsData: DependentsData,
+    clock: () -> Long = System::currentTimeMillis
 ) : RemoteCleanupFlush {
 
     private val remoteCleanupLock = Mutex()
 
     private val rerunRequested = AtomicBoolean(false)
+
+    private val started = AtomicBoolean(false)
+
+    private val retryDelayMillis = AtomicLong(FIRST_RETRY_DELAY_MILLIS)
+    private val retryScheduled = AtomicBoolean(false)
+
+    val remoteDeletes = RemoteDeleteOutbox(
+        scope, pendingCleanups, RemoteDeletes(diaryWrites, medicationWrites), SyncedMirror(ownRemoteData, linkedChildrenData, dependentsData), clock,
+        onSent = { failure -> if (failure == null) retryDelayMillis.set(FIRST_RETRY_DELAY_MILLIS) else onSendFailure(failure) }
+    )
+
+    fun start() {
+        if (!started.compareAndSet(false, true)) return
+        scope.launch {
+            combine(
+                syncAuth.currentUid,
+                profileStore.profileFlow,
+                linkedChildrenData.linkedChildren,
+                dependentsData.dependents
+            ) { uid, profile, children, dependents ->
+                FlushTrigger(
+                    uid = uid,
+                    active = !profile.isInactive,
+                    children = children.filterNot { it.isInactive }.mapTo(HashSet()) { it.uid },
+                    dependents = dependents.mapTo(HashSet()) { it.id }
+                )
+            }
+                .distinctUntilChanged()
+                .collect { if (it.uid != null && it.active) flushPendingRemoteCleanups() }
+        }
+    }
+
+    private data class FlushTrigger(val uid: String?, val active: Boolean, val children: Set<String>, val dependents: Set<String>)
+
+    private fun onSendFailure(e: Exception) {
+        when {
+            e.isPermissionDenied() -> diaryWrites.reportWriteRejected()
+            e is SyncService.DependentBeingDeletedException -> Unit
+            else -> scheduleRetry()
+        }
+    }
+
+    private fun scheduleRetry() {
+        if (!retryScheduled.compareAndSet(false, true)) return
+        val pause = retryDelayMillis.getAndUpdate { minOf(it * 2, MAX_RETRY_DELAY_MILLIS) }
+        scope.launch {
+            delay(pause)
+            retryScheduled.set(false)
+            flushPendingRemoteCleanups()
+        }
+    }
 
     override fun flushPendingRemoteCleanups(): Job = scope.launch {
         rerunRequested.set(true)
@@ -54,6 +114,8 @@ internal class PendingRemoteCleanupFlusher(
             logCleanupFailure("pending remote cleanups unreadable", e)
             return
         }
+        var failed = false
+        var rejected = false
         for (cleanup in pending) {
             val uid = cleanupUid(cleanup.targetUid, ownUid) ?: continue
             try {
@@ -62,8 +124,12 @@ internal class PendingRemoteCleanupFlusher(
                 throw e
             } catch (e: Exception) {
                 logCleanupFailure("remote cleanup ${cleanup.kind} failed", e) { "loser ${cleanup.loserId}" }
+                failed = true
+                if (!(rejected && e.isPermissionDenied())) onSendFailure(e)
+                rejected = rejected || e.isPermissionDenied()
             }
         }
+        if (!failed) retryDelayMillis.set(FIRST_RETRY_DELAY_MILLIS)
     }
 
     private fun logCleanupFailure(what: String, e: Exception, detail: (() -> String)? = null) {
@@ -75,6 +141,7 @@ internal class PendingRemoteCleanupFlusher(
 
     private suspend fun runRemoteCleanup(cleanup: PendingRemoteCleanup, uid: String): Boolean {
         when (cleanup.kind) {
+            in PendingRemoteCleanup.DELETE_KINDS -> return remoteDeletes.sendQueued(cleanup, uid)
             PendingRemoteCleanup.KIND_DIARY_ENTRY -> {
                 diaryEntries.getEntryById(cleanup.survivorId)?.let { survivor ->
                     val symptoms = diaryEntries.getDiarySymptomsForEntry(survivor.id)
@@ -100,5 +167,10 @@ internal class PendingRemoteCleanupFlusher(
             else -> return false
         }
         return true
+    }
+
+    private companion object {
+        const val FIRST_RETRY_DELAY_MILLIS = 30_000L
+        const val MAX_RETRY_DELAY_MILLIS = 30 * 60_000L
     }
 }

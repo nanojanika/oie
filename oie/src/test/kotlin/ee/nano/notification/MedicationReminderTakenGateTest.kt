@@ -1,5 +1,9 @@
 package ee.nano.notification
 
+import io.mockk.coVerifyOrder
+import ee.nano.domain.model.medicationTakenFactId
+import ee.nano.domain.model.PendingRemoteCleanup
+import ee.nano.domain.sync.RemoteDeleteQueue
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.data.local.DiaryDatabase
@@ -130,6 +134,22 @@ class MedicationReminderTakenGateTest {
         runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId), CHILD, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites)) }
 
         verify(exactly = 0) { medicationWrites.reportWriteRejected() }
+    }
+
+    @Test
+    fun `a taken fact recorded again drops its queued delete before the upload`() {
+        val entryId = childCourse()
+        coEvery { linkedChildren.isInactiveLinkedChild(CHILD) } returns false
+        val remoteDeletes = mockk<RemoteDeleteQueue>(relaxed = true)
+        val today = DateUtils.today()
+
+        runBlocking { recordReminderTaken(app, ReminderCourseRef(entryId), CHILD, sync = TakenActionSync(syncAuth, linkedChildren, medicationWrites, remoteDeletes)) }
+        assumeTrue("crossed midnight in Tallinn", today == DateUtils.today())
+
+        coVerifyOrder {
+            remoteDeletes.dropRemoteDelete(PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG, medicationTakenFactId(entryId, today), CHILD)
+            medicationWrites.uploadMedicationTakenLogAwait(CHILD, any())
+        }
     }
 
     private fun childCourse(): Long = runBlocking {

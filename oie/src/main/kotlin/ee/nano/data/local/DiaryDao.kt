@@ -2,6 +2,7 @@ package ee.nano.data.local
 
 import ee.nano.domain.model.*
 import androidx.room.*
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface DiaryDao : SymptomDao, MedicationDao {
@@ -183,6 +184,15 @@ interface DiaryDao : SymptomDao, MedicationDao {
 
     @Query("DELETE FROM pending_remote_cleanups WHERE id = :id")
     suspend fun deletePendingRemoteCleanup(id: Long)
+
+    @Query("SELECT * FROM pending_remote_cleanups ORDER BY id ASC")
+    fun observePendingRemoteCleanups(): Flow<List<PendingRemoteCleanup>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM pending_remote_cleanups WHERE id = :id)")
+    suspend fun pendingRemoteCleanupExists(id: Long): Boolean
+
+    @Query("DELETE FROM pending_remote_cleanups WHERE kind = :kind AND loser_id = :loserId AND target_uid IS :targetUid")
+    suspend fun deletePendingRemoteCleanups(kind: String, loserId: Long, targetUid: String?)
 
     @Query("DELETE FROM pending_remote_cleanups")
     suspend fun deleteAllPendingRemoteCleanups()

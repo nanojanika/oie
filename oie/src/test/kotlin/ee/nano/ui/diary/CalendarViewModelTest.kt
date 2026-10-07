@@ -13,6 +13,8 @@ import ee.nano.testsupport.symptomMarksToggled
 import ee.nano.testsupport.targetsOf
 import ee.nano.testsupport.takenLogsDeleted
 import ee.nano.testsupport.takenLogsUploaded
+import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.medicationTakenFactId
 import android.app.Application
 import android.database.sqlite.SQLiteConstraintException
@@ -715,6 +717,7 @@ class CalendarViewModelTest {
         coEvery { dayMarks.getSymptomMarkForDate(TEST_DATE, "child") } returnsMany listOf(null, existing)
         val inserted = slot<SymptomMark>()
         coEvery { dayMarks.insertSymptomMark(capture(inserted)) } returns 30L
+        sync.linkedChildren.value = listOf(LinkedChild("child", "Mia", "🐱", 0))
         val viewModel = createViewModel().apply { setActiveTargetUid("child") }
 
         viewModel.toggleSymptomMark(TEST_DATE, "note")
@@ -1473,6 +1476,7 @@ class CalendarViewModelTest {
         coEvery { medications.getMedicationEntriesForMonthTarget(any(), any(), any()) } returns emptyList()
         coEvery { medications.getActiveMedicationEntriesTarget(any()) } returns emptyList()
         coEvery { medications.getAllMedicationEntriesTarget(any()) } returns emptyList()
+        sync.dependents.value = listOf(DependentPerson("dep-1", "Isa", "👴", 0))
         val viewModel = createViewModel().apply { setActiveTargetUid("dep-1", "Isa") }
         testDispatcher.scheduler.runCurrent()
 

@@ -154,9 +154,8 @@ internal class FakeSyncRoles :
 
     override fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean) { calls += Call("uploadQuickMark", listOf(uid, mark, isCorrection)) }
     override suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark) = awaited("uploadQuickMarkAwait", listOf(uid, mark))
-    override fun deleteQuickMarkRemote(uid: String, markId: Long) { calls += Call("deleteQuickMarkRemote", listOf(uid, markId)) }
+    override suspend fun deleteQuickMarkRemoteAwait(uid: String, markId: Long) = awaited("deleteQuickMarkRemoteAwait", listOf(uid, markId))
     override fun uploadSymptomMark(uid: String, mark: SymptomMark) { calls += Call("uploadSymptomMark", listOf(uid, mark)) }
-    override fun deleteSymptomMarkRemote(uid: String, markId: Long) { calls += Call("deleteSymptomMarkRemote", listOf(uid, markId)) }
     override suspend fun fetchSymptomMarks(uid: String): List<SymptomMark> {
         calls += Call("fetchSymptomMarks", listOf(uid))
         fetchFailure?.let { throw it }
@@ -166,25 +165,23 @@ internal class FakeSyncRoles :
     override fun uploadDiaryEntryFull(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) {
         calls += Call("uploadDiaryEntryFull", listOf(uid, entry, s, a, sr))
     }
-    override fun deleteDiaryEntryRemote(uid: String, entryId: Long) { calls += Call("deleteDiaryEntryRemote", listOf(uid, entryId)) }
     override suspend fun uploadDiaryEntryFullAwait(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>) =
         awaited("uploadDiaryEntryFullAwait", listOf(uid, entry, s, a, sr))
     override suspend fun deleteDiaryEntryRemoteAwait(uid: String, entryId: Long) = awaited("deleteDiaryEntryRemoteAwait", listOf(uid, entryId))
     override suspend fun uploadSymptomMarkAwait(uid: String, mark: SymptomMark) = awaited("uploadSymptomMarkAwait", listOf(uid, mark))
     override suspend fun deleteSymptomMarkRemoteAwait(uid: String, markId: Long) = awaited("deleteSymptomMarkRemoteAwait", listOf(uid, markId))
     override fun uploadDependentSymptomMark(pUid: String, dId: String, mark: SymptomMark) { calls += Call("uploadDependentSymptomMark", listOf(pUid, dId, mark)) }
-    override fun deleteDependentSymptomMark(pUid: String, dId: String, mId: Long) { calls += Call("deleteDependentSymptomMark", listOf(pUid, dId, mId)) }
 
     override fun uploadMedicationRecord(uid: String, record: MedicationRecord) { calls += Call("uploadMedicationRecord", listOf(uid, record)) }
     override suspend fun uploadMedicationRecordAwait(uid: String, record: MedicationRecord) = awaited("uploadMedicationRecordAwait", listOf(uid, record))
-    override fun deleteMedicationRecordRemote(uid: String, recordId: Long) { calls += Call("deleteMedicationRecordRemote", listOf(uid, recordId)) }
+    override suspend fun deleteMedicationRecordRemoteAwait(uid: String, recordId: Long) = awaited("deleteMedicationRecordRemoteAwait", listOf(uid, recordId))
     override fun uploadMedicationEntry(uid: String, entry: MedicationEntry, record: MedicationRecord?) { calls += Call("uploadMedicationEntry", listOf(uid, entry, record)) }
     override suspend fun uploadMedicationEntryAwait(uid: String, entry: MedicationEntry, record: MedicationRecord?) =
         awaited("uploadMedicationEntryAwait", listOf(uid, entry, record))
-    override fun deleteMedicationEntryRemote(uid: String, entryId: Long) { calls += Call("deleteMedicationEntryRemote", listOf(uid, entryId)) }
+    override suspend fun deleteMedicationEntryRemoteAwait(uid: String, entryId: Long) = awaited("deleteMedicationEntryRemoteAwait", listOf(uid, entryId))
     override fun uploadMedicationTakenLog(uid: String, log: MedicationTakenLog) { calls += Call("uploadMedicationTakenLog", listOf(uid, log)) }
     override suspend fun uploadMedicationTakenLogAwait(uid: String, log: MedicationTakenLog) = awaited("uploadMedicationTakenLogAwait", listOf(uid, log))
-    override fun deleteMedicationTakenLogRemote(uid: String, logId: Long) { calls += Call("deleteMedicationTakenLogRemote", listOf(uid, logId)) }
+    override suspend fun deleteMedicationTakenLogRemoteAwait(uid: String, logId: Long) = awaited("deleteMedicationTakenLogRemoteAwait", listOf(uid, logId))
 
     override suspend fun deleteAccount(): Boolean {
         calls += Call("deleteAccount")

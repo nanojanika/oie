@@ -4,10 +4,12 @@ import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.repository.IPersonCacheRepository
 import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.MedicationRemoteWrites
+import ee.nano.domain.sync.RemoteDeleteQueue
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -252,7 +254,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                         context     = context,
                         course      = course,
                         targetUid   = targetUid,
-                        sync        = TakenActionSync(ReminderSyncRoles.auth, ReminderSyncRoles.linkedChildren, ReminderSyncRoles.medicationWrites)
+                        sync        = TakenActionSync(ReminderSyncRoles.auth, ReminderSyncRoles.linkedChildren, ReminderSyncRoles.medicationWrites, ReminderSyncRoles.remoteDeletes)
                     )
                 },
                 onFailure = { AppLog.w(TAG, "handleTaken failed", it) },
@@ -358,9 +360,14 @@ internal suspend fun recordReminderTaken(
         AppLog.d(REMINDER_TAKEN_TAG) { "Single-day medication ${singleDayCourse.id} marked as COMPLETED" }
     }
 
+    uploadReminderTakenFact(trustedEntry?.remoteId ?: remoteId ?: entryId, today, targetUid, sync)
+}
+
+private suspend fun uploadReminderTakenFact(canonicalEntryId: Long, today: String, targetUid: String?, sync: TakenActionSync) {
+    val (syncAuth, _, medicationWrites, remoteDeletes) = sync
+    remoteDeletes?.dropRemoteDelete(PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG, medicationTakenFactId(canonicalEntryId, today), targetUid)
     try {
         if (syncAuth != null && medicationWrites != null) {
-            val canonicalEntryId = trustedEntry?.remoteId ?: remoteId ?: entryId
             withTimeout(6_000L) {
                 val currentUid = syncAuth.awaitCurrentUid()
                     ?: error("Initialized user session unavailable")
@@ -386,7 +393,8 @@ private const val REMINDER_TAKEN_TAG = "MedReminderReceiver"
 internal data class TakenActionSync(
     val auth: SyncAuthState? = null,
     val linkedChildren: LinkedChildrenData? = null,
-    val medicationWrites: MedicationRemoteWrites? = null
+    val medicationWrites: MedicationRemoteWrites? = null,
+    val remoteDeletes: RemoteDeleteQueue? = null
 )
 
 private suspend fun isClosedChild(targetUid: String, linkedChildren: LinkedChildrenData?, personCache: IPersonCacheRepository): Boolean =

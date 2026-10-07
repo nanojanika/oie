@@ -18,19 +18,16 @@ interface DiaryRemoteWrites {
     fun uploadQuickMark(uid: String, mark: QuickMark, isCorrection: Boolean = false)
 
     suspend fun uploadQuickMarkAwait(uid: String, mark: QuickMark)
-    fun deleteQuickMarkRemote(uid: String, markId: Long)
+    suspend fun deleteQuickMarkRemoteAwait(uid: String, markId: Long)
     fun uploadSymptomMark(uid: String, mark: SymptomMark)
-    fun deleteSymptomMarkRemote(uid: String, markId: Long)
     suspend fun fetchSymptomMarks(uid: String): List<SymptomMark>
     fun uploadDiaryEntry(uid: String, entry: DiaryEntry)
     fun uploadDiaryEntryFull(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>)
-    fun deleteDiaryEntryRemote(uid: String, entryId: Long)
     suspend fun uploadDiaryEntryFullAwait(uid: String, entry: DiaryEntry, s: List<DiarySymptom>, a: List<AllergenEntry>, sr: List<SymptomRecord>)
     suspend fun deleteDiaryEntryRemoteAwait(uid: String, entryId: Long)
     suspend fun uploadSymptomMarkAwait(uid: String, mark: SymptomMark)
     suspend fun deleteSymptomMarkRemoteAwait(uid: String, markId: Long)
     fun uploadDependentSymptomMark(pUid: String, dId: String, mark: SymptomMark)
-    fun deleteDependentSymptomMark(pUid: String, dId: String, mId: Long)
 
     fun reportWriteRejected()
     fun dismissWriteRejected()

@@ -41,6 +41,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import ee.nano.testsupport.syncService
+import ee.nano.testsupport.FakePendingCleanupRepository
+import ee.nano.domain.model.PendingRemoteCleanup
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SyncServiceDeletionTest {
@@ -54,6 +56,7 @@ class SyncServiceDeletionTest {
     private val auth = mockk<FirebaseAuth>(relaxed = true)
     private val db = mockk<FirebaseFirestore>(relaxed = true)
     private lateinit var store: FakeStore
+    private val cleanups = FakePendingCleanupRepository()
     private lateinit var syncService: SyncService
 
     @Before
@@ -66,7 +69,7 @@ class SyncServiceDeletionTest {
         every { MedicationReminderScheduler.cancelReminder(any(), any(), any()) } just Runs
         every { profileStore.get() } returns UserProfile()
 
-        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db))
+        syncService = syncService(context = context, scope = testScope, profileStore = profileStore, medications = medications, localDataWipe = localDataWipe, reminders = reminders, firebase = FakeFirebaseProvider.online(auth, db), pendingCleanups = cleanups)
         store = FakeStore(db)
     }
 
@@ -577,7 +580,7 @@ class SyncServiceDeletionTest {
         val writesBefore = fake.writes.size
 
         syncService.uploadMedicationRecord(DEP, MedicationRecord(id = 41L, name = "Zyrtec", isCustom = true, targetUid = DEP))
-        syncService.deleteMedicationRecordRemote(DEP, 42L)
+        syncService.deleteMedicationRecordRemoteAwait(DEP, 42L)
 
         assertEquals(
             listOf("marks/$UID/dependents/$DEP/medicationRecords/41", "marks/$UID/dependents/$DEP/medicationRecords/42"),
@@ -596,25 +599,24 @@ class SyncServiceDeletionTest {
         val writesBefore = fake.writes.size
 
         syncService.uploadQuickMark(DEP, mockk(relaxed = true))
-        syncService.deleteQuickMarkRemote(DEP, 1L)
         syncService.uploadDiaryEntryFull(DEP, mockk(relaxed = true), emptyList(), emptyList(), emptyList())
-        syncService.deleteDiaryEntryRemote(DEP, 1L)
         listOf<suspend () -> Unit>(
             { syncService.uploadDiaryEntryFullAwait(DEP, mockk(relaxed = true), emptyList(), emptyList(), emptyList()) },
             { syncService.deleteDiaryEntryRemoteAwait(DEP, 1L) },
+            { syncService.deleteQuickMarkRemoteAwait(DEP, 1L) },
+            { syncService.deleteSymptomMarkRemoteAwait(DEP, 1L) },
+            { syncService.deleteMedicationEntryRemoteAwait(DEP, 1L) },
+            { syncService.deleteMedicationTakenLogRemoteAwait(DEP, 1L) },
+            { syncService.deleteMedicationRecordRemoteAwait(DEP, 1L) },
             { syncService.uploadMedicationTakenLogAwait(DEP, mockk(relaxed = true)) }
         ).forEach { write ->
             val thrown = runCatching { write() }.exceptionOrNull()
             assertTrue(thrown.toString(), thrown is SyncService.DependentBeingDeletedException)
         }
         syncService.uploadMedicationEntry(DEP, mockk(relaxed = true))
-        syncService.deleteMedicationEntryRemote(DEP, 1L)
         syncService.uploadMedicationTakenLog(DEP, mockk(relaxed = true))
-        syncService.deleteMedicationTakenLogRemote(DEP, 1L)
         syncService.uploadMedicationRecord(DEP, mockk(relaxed = true))
-        syncService.deleteMedicationRecordRemote(DEP, 1L)
         syncService.uploadDependentSymptomMark(UID, DEP, SymptomMark(id = 1L, date = "2026-09-01"))
-        syncService.deleteDependentSymptomMark(UID, DEP, 1L)
         syncService.updateDependent(UID, DEP, "Mari", "👤")
 
         assertEquals(writesBefore, fake.writes.size)
@@ -685,6 +687,31 @@ class SyncServiceDeletionTest {
             store.seed("marks/$UID/$it", "own-$it")
             store.seed("marks/$UID/dependents/$DEP/$it", "dep-$it")
         }
+    }
+
+    @Test
+    fun `the synced mirrors hide a record a queued delete names for that person until it is confirmed`() = runTest {
+        val diary = getPrivateField(syncService, "diaryManager") as DiarySyncManager
+        val meds = getPrivateField(syncService, "medicationManager") as MedicationSyncManager
+        val own = QuickMark(id = 1L, date = "2026-09-01", icon = "🌧")
+        val kept = QuickMark(id = 2L, date = "2026-09-01", icon = "🌞")
+        val adopted = MedicationEntry(id = 5L, medicationId = 1L, startDate = "2026-09-01", remoteId = 50L)
+        diary.setOwnQuickMarks(listOf(own, kept))
+        diary.setDependentQuickMarks(DEP, listOf(own, kept))
+        diary.setOwnSymptomMarks(listOf(SymptomMark(id = 1L, date = "2026-09-01")))
+        meds.setOwnMedicationEntries(listOf(adopted))
+
+        val quickTombstone = cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 1L, null, deletedAt = 1L))
+        cleanups.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY, 50L, null, deletedAt = 1L))
+
+        assertEquals(listOf(kept), syncService.remoteOwnQuickMarks.value)
+        assertEquals("another person's copy stays", listOf(own, kept), syncService.dependentQuickMarks.value[DEP])
+        assertEquals("another kind's copy stays", 1, syncService.remoteOwnSymptomMarks.value.size)
+        assertTrue("a course is named by its remote id", syncService.remoteOwnMedicationEntries.value.isEmpty())
+
+        cleanups.deletePendingRemoteCleanup(quickTombstone)
+
+        assertEquals(listOf(own, kept), syncService.remoteOwnQuickMarks.value)
     }
 
     private fun seedDependentState() {

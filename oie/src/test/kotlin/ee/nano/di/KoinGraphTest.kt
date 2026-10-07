@@ -22,6 +22,8 @@ import ee.nano.domain.sync.RelationCommands
 import ee.nano.domain.sync.RelationsState
 import ee.nano.domain.sync.OutboxFlush
 import ee.nano.domain.sync.RemoteCleanupFlush
+import ee.nano.domain.sync.RemoteDeleteQueue
+import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.repository.IOutboxRepository
 import ee.nano.sync.OutboxFlusher
@@ -183,7 +185,9 @@ class KoinGraphTest {
     @Test
     fun `the remote write gate and the cleanup flusher are process singles shared by every writer`() {
         assertSame(koin.get<RemoteWriteRouter>(), koin.get<RemoteWriteRouter>())
-        assertSame(koin.get<RemoteCleanupFlush>(), koin.get<RemoteCleanupFlush>())
+        val flusher = koin.get<PendingRemoteCleanupFlusher>()
+        assertSame(flusher, koin.get<RemoteCleanupFlush>())
+        assertSame("the delete tombstones go through the flusher's queue", flusher.remoteDeletes, koin.get<RemoteDeleteQueue>())
     }
 
     @Test

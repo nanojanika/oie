@@ -23,6 +23,7 @@ import ee.nano.domain.sync.ListenerSettlement
 import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RemoteCleanupFlush
+import ee.nano.domain.sync.RemoteDeleteQueue
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.sync.RelationCommands
 import ee.nano.domain.sync.RelationsState
@@ -81,11 +82,12 @@ internal fun <R> remoteWriteRouter(
     personCache: IPersonCacheRepository = FakePersonCacheRepository(profileStore),
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     currentStationId: () -> Int = { profileStore.getSelectedStation().id },
+    remoteDeletes: RemoteDeleteQueue = remoteCleanupFlusher(sync, profileStore, scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)).remoteDeletes,
 ) where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData,
         R : DiaryRemoteWrites, R : MedicationRemoteWrites = RemoteWriteRouter(
     syncAuth = sync, diaryWrites = sync, medicationWrites = sync, profileStore = profileStore, personCache = personCache,
-    ownRemoteData = sync, linkedChildrenData = sync, dependentsData = sync, symptomCatalog = symptomCatalog,
-    currentStationId = currentStationId,
+    ownRemoteData = sync, linkedChildrenData = sync, dependentsData = sync, remoteDeletes = remoteDeletes,
+    symptomCatalog = symptomCatalog, currentStationId = currentStationId,
 )
 
 internal fun <R> remoteCleanupFlusher(
@@ -96,9 +98,11 @@ internal fun <R> remoteCleanupFlusher(
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-): RemoteCleanupFlush where R : SyncAuthState, R : LinkedChildrenData, R : DependentsData, R : DiaryRemoteWrites =
+    clock: () -> Long = System::currentTimeMillis,
+): PendingRemoteCleanupFlusher where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData,
+        R : DiaryRemoteWrites, R : MedicationRemoteWrites =
     PendingRemoteCleanupFlusher(
-        scope, pendingCleanups, diaryEntries, symptomCatalog, dayMarks, sync, sync, profileStore, sync, sync,
+        scope, pendingCleanups, diaryEntries, symptomCatalog, dayMarks, sync, sync, sync, profileStore, sync, sync, sync, clock,
     )
 
 internal fun effectivenessTimelineViewModel(
@@ -196,7 +200,9 @@ internal fun <R> syncViewModel(
     sync: R,
 ) where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData, R : LinkedParentsData,
         R : ListenerSettlement, R : RelationsState, R : RelationCommands, R : DiaryRemoteWrites,
-        R : MedicationRemoteWrites, R : AccountCommands = SyncViewModel(
+        R : MedicationRemoteWrites, R : AccountCommands = remoteCleanupFlusher(
+    sync, profileStore, pendingCleanups, diaryEntries, symptomCatalog, dayMarks
+).also { it.start() }.let { flusher -> SyncViewModel(
     profileStore = profileStore,
     personCache = personCache,
     symptomCatalog = symptomCatalog,
@@ -210,12 +216,11 @@ internal fun <R> syncViewModel(
     relationsState = sync,
     relationCommands = sync,
     diaryWrites = sync,
-    writes = remoteWriteRouter(sync, profileStore, personCache, symptomCatalog) { contextRepo.selectedContext.value.station.id },
-    remoteCleanups = remoteCleanupFlusher(sync, profileStore, pendingCleanups, diaryEntries, symptomCatalog, dayMarks),
+    writes = remoteWriteRouter(sync, profileStore, personCache, symptomCatalog, { contextRepo.selectedContext.value.station.id }, flusher.remoteDeletes),
     updateMeasuredDate = UpdateMeasuredDateUseCase(contextRepo),
     accountCommands = sync,
     loadForecastMarkOverlaysUseCase = LoadForecastMarkOverlaysUseCase(diaryEntries, symptomCatalog, dayMarks, medications, sync, sync, sync, sync),
-)
+) }
 
 internal fun syncService(
     context: Context,
@@ -225,7 +230,8 @@ internal fun syncService(
     localDataWipe: ILocalDataWipe = FakeLocalDataWipe(),
     reminders: IMedicationReminderScheduler = FakeMedicationReminderScheduler(),
     firebase: IFirebaseProvider = FakeFirebaseProvider(),
+    pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
 ) = SyncService(
     context = context, scope = scope, profileStore = profileStore, medications = medications,
-    localDataWipe = localDataWipe, reminders = reminders, firebase = firebase,
+    localDataWipe = localDataWipe, reminders = reminders, firebase = firebase, pendingCleanups = pendingCleanups,
 )

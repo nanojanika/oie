@@ -5,8 +5,10 @@ import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_DIARY_ENTRY
 import ee.nano.domain.model.PendingRemoteCleanup.Companion.KIND_RECONCILE_SELF_MARKS
 import ee.nano.domain.repository.IPendingCleanupRepository
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -73,5 +75,35 @@ abstract class PendingCleanupContract : RepositoryContract<IPendingCleanupReposi
 
         assertTrue(thrown.message.orEmpty(), thrown.message.orEmpty().contains("pending_remote_cleanups.id"))
         assertEquals(listOf(diaryEntry(loserId = 1, survivorId = 10, id = 3)), repository.getPendingRemoteCleanups())
+    }
+
+    @Test
+    fun `the observed queue follows inserts and deletes`() = runBlocking {
+        val id = repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 4, null, 1L))
+
+        assertEquals(listOf(id), repository.observePendingRemoteCleanups().first().map { it.id })
+        assertTrue(repository.pendingRemoteCleanupExists(id))
+
+        repository.deletePendingRemoteCleanup(id)
+
+        assertEquals(emptyList<PendingRemoteCleanup>(), repository.observePendingRemoteCleanups().first())
+        assertFalse(repository.pendingRemoteCleanupExists(id))
+    }
+
+    @Test
+    fun `removing a tombstone by kind, id and person leaves every other row`() = runBlocking {
+        val quick = PendingRemoteCleanup.KIND_DELETE_QUICK_MARK
+        repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 4, null, 1L))
+        val otherPerson = repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 4, "dep", 1L))
+        val otherKind = repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, 4, null, 1L))
+        val otherId = repository.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(quick, 5, null, 1L))
+
+        repository.deletePendingRemoteCleanups(quick, 4, null)
+
+        assertEquals(listOf(otherPerson, otherKind, otherId), repository.getPendingRemoteCleanups().map { it.id })
+
+        repository.deletePendingRemoteCleanups(quick, 4, "dep")
+
+        assertEquals(listOf(otherKind, otherId), repository.getPendingRemoteCleanups().map { it.id })
     }
 }

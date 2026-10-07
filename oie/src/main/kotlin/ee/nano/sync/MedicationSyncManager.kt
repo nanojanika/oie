@@ -125,19 +125,8 @@ class MedicationSyncManager(
             .await()
     }
 
-    fun deleteMedicationRecordRemote(db: FirebaseFirestore, currentUid: String, uid: String, recordId: Long, isDependent: Boolean) {
-        val targetPath = marksRoot(db, currentUid, uid, isDependent)
-        scope.launch {
-            try {
-                targetPath.collection("medicationRecords").document(recordId.toString())
-                    .delete()
-                    .await()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logWriteFailure("MedicationRecord delete failed", e)
-            }
-        }
+    suspend fun deleteMedicationRecordRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, recordId: Long, isDependent: Boolean) {
+        marksRoot(db, currentUid, uid, isDependent).collection("medicationRecords").document(recordId.toString()).delete().await()
     }
 
     fun uploadMedicationEntry(
@@ -204,24 +193,8 @@ class MedicationSyncManager(
         }
     }
 
-    fun deleteMedicationEntryRemote(db: FirebaseFirestore, currentUid: String, uid: String, entryId: Long, isDependent: Boolean) {
-        val targetPath = if (isDependent) {
-            db.collection("marks").document(currentUid)
-                .collection("dependents").document(uid)
-        } else {
-            db.collection("marks").document(uid)
-        }
-        scope.launch {
-            try {
-                targetPath.collection("medicationEntries").document(entryId.toString())
-                    .delete()
-                    .await()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logWriteFailure("MedicationEntry delete failed", e)
-            }
-        }
+    suspend fun deleteMedicationEntryRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, entryId: Long, isDependent: Boolean) {
+        marksRoot(db, currentUid, uid, isDependent).collection("medicationEntries").document(entryId.toString()).delete().await()
     }
 
     suspend fun uploadMedicationTakenLogAwait(
@@ -249,24 +222,8 @@ class MedicationSyncManager(
             .await()
     }
 
-    fun deleteMedicationTakenLogRemote(db: FirebaseFirestore, currentUid: String, uid: String, logId: Long, isDependent: Boolean) {
-        val targetPath = if (isDependent) {
-            db.collection("marks").document(currentUid)
-                .collection("dependents").document(uid)
-        } else {
-            db.collection("marks").document(uid)
-        }
-        scope.launch {
-            try {
-                targetPath.collection("medicationTakenLogs").document(logId.toString())
-                    .delete()
-                    .await()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logWriteFailure("MedicationTakenLog delete failed", e)
-            }
-        }
+    suspend fun deleteMedicationTakenLogRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, logId: Long, isDependent: Boolean) {
+        marksRoot(db, currentUid, uid, isDependent).collection("medicationTakenLogs").document(logId.toString()).delete().await()
     }
 
     private fun marksRoot(db: FirebaseFirestore, currentUid: String, uid: String, isDependent: Boolean) =

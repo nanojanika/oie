@@ -8,6 +8,7 @@ import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SymptomMark
 import io.mockk.every
 import io.mockk.mockk
@@ -66,19 +67,19 @@ class WriteRejectionReportingTest {
     }
 
     @Test
-    fun `medication delete rejected by the rules is reported`() {
-        every { doc.delete() } returns failed(permissionDenied())
+    fun `medication write rejected by the rules is reported`() {
+        every { doc.set(any()) } returns failed(permissionDenied())
 
-        runMedicationDelete()
+        runMedicationUpload()
 
         assertEquals(1, rejections)
     }
 
     @Test
-    fun `medication delete failing with a plain exception is not reported`() {
-        every { doc.delete() } returns failed(IllegalStateException("offline"))
+    fun `medication write failing with a plain exception is not reported`() {
+        every { doc.set(any()) } returns failed(IllegalStateException("offline"))
 
-        runMedicationDelete()
+        runMedicationUpload()
 
         assertEquals(0, rejections)
     }
@@ -90,10 +91,10 @@ class WriteRejectionReportingTest {
         scope.advanceUntilIdle()
     }
 
-    private fun runMedicationDelete() {
+    private fun runMedicationUpload() {
         val scope = TestScope()
         MedicationSyncManager(scope) { rejections++ }
-            .deleteMedicationEntryRemote(db, "parent", "kid", entryId = 7L, isDependent = false)
+            .uploadMedicationRecord(db, "parent", "kid", MedicationRecord(id = 7L, name = "Zyrtec", isCustom = true), isDependent = false)
         scope.advanceUntilIdle()
     }
 
