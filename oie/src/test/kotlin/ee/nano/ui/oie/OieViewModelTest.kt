@@ -4,7 +4,10 @@ import ee.nano.testsupport.FakeOieRepository
 import ee.nano.testsupport.recordingAppLog
 import ee.nano.testsupport.FakeUserProfileRepository
 import android.util.Log
+import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
+import ee.nano.domain.model.DateRange
+import kotlinx.coroutines.CompletableDeferred
 import ee.nano.domain.enum.OieTrend
 import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.repository.IOieRepository
@@ -219,6 +222,85 @@ class OieViewModelTest {
         assertEquals(OieStation.TARTU, viewModel.selectedStation.value)
         assertEquals(OieStation.TARTU, repository.lastStation)
         assertEquals("the new city's load publishes for that city", yesterday, context.selectedContext.value.lastMeasuredDate)
+    }
+
+    private class RangeRecordingRepository(
+        private val data: (String) -> List<OieMeasurement>,
+        private val gates: Map<Int, CompletableDeferred<Unit>> = emptyMap()
+    ) : IOieRepository {
+        val ranges = mutableListOf<String>()
+        override suspend fun getOieData(range: String, station: OieStation): List<OieMeasurement> {
+            val call = ranges.size
+            ranges += range
+            gates[call]?.await()
+            return data(range)
+        }
+        override suspend fun getOieDataCustom(indicators: String, range: String, station: OieStation) = data(range)
+        override suspend fun getOieDataForMonth(year: Int, month: Int, station: OieStation) = data("")
+    }
+
+    private fun customContext(profile: FakeUserProfileRepository, start: String, end: String) =
+        SelectedContextRepositoryImpl(profile).apply {
+            updateContext(selectedContext.value.copy(dateRangePreset = DateRangePreset.DAYS_7, useCustomRange = true, dateRange = DateRange.of(start, end)))
+        }
+
+    @Test
+    fun `the period follows the shared context`() = runTest {
+        val repository = RangeRecordingRepository({ emptyList() })
+        val profile = FakeUserProfileRepository()
+        val context = SelectedContextRepositoryImpl(profile)
+        val viewModel = oieViewModel(repository = repository, profileStore = profile, contextRepo = context)
+        advanceUntilIdle()
+        assertEquals(1, repository.ranges.size)
+
+        context.updateContext(context.selectedContext.value.copy(dateRangePreset = DateRangePreset.SEASON))
+        advanceUntilIdle()
+        assertEquals(DateRangePreset.SEASON, viewModel.selectedPreset.value)
+        val seasonStart = DateUtils.apiToIso(repository.ranges.last().substringBefore(','))
+        assertTrue("3 kuud reaches back 90 days, got $seasonStart", DateUtils.daysBetween(seasonStart, DateUtils.today()) >= 89)
+
+        context.updateContext(context.selectedContext.value.copy(useCustomRange = true, dateRange = DateRange.of("2026-08-01", "2026-08-20")))
+        advanceUntilIdle()
+        assertEquals(true, viewModel.useCustomRange.value)
+        assertEquals("2026-08-01" to "2026-08-20", viewModel.customStartDate.value to viewModel.customEndDate.value)
+        assertEquals("01.08.2026,20.08.2026", repository.ranges.last())
+        assertEquals(3, repository.ranges.size)
+    }
+
+    @Test
+    fun `a view model built on a restored custom range fetches it first and only once`() = runTest {
+        val repository = RangeRecordingRepository({ emptyList() })
+        val profile = FakeUserProfileRepository()
+        val viewModel = oieViewModel(repository = repository, profileStore = profile, contextRepo = customContext(profile, "2026-08-01", "2026-08-20"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("01.08.2026,20.08.2026"), repository.ranges)
+        assertEquals(true, viewModel.useCustomRange.value)
+        assertEquals(DateRangePreset.DAYS_7, viewModel.selectedPreset.value)
+    }
+
+    @Test
+    fun `an older fetch still running cannot overwrite the newer period`() = runTest {
+        val olderGate = CompletableDeferred<Unit>()
+        val repository = RangeRecordingRepository(
+            data = { range ->
+                val day = if (range == "01.08.2026,20.08.2026") "2026-08-10" else DateUtils.daysAgo(1)
+                listOf(OieMeasurement(measured = "$day 01:00:00", value = "20", station = 23, indicator = 44))
+            },
+            gates = mapOf(0 to olderGate)
+        )
+        val profile = FakeUserProfileRepository()
+        val context = SelectedContextRepositoryImpl(profile)
+        val viewModel = oieViewModel(repository = repository, profileStore = profile, contextRepo = context)
+        advanceUntilIdle()
+
+        context.updateContext(context.selectedContext.value.copy(useCustomRange = true, dateRange = DateRange.of("2026-08-01", "2026-08-20")))
+        advanceUntilIdle()
+        olderGate.complete(Unit)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as OieUiState.Success
+        assertEquals("2026-08-10", state.lastMeasuredDate)
     }
 
     @Test

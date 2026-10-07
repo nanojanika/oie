@@ -2,13 +2,18 @@ package ee.nano.sync
 
 import androidx.lifecycle.SavedStateHandle
 import ee.nano.data.repository.SelectedContextRepositoryImpl
+import ee.nano.domain.enum.DateRangePreset
+import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.PersonTarget
+import ee.nano.domain.model.SelectedAppContext
+import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.sync.SyncViewModel.Companion.KEY_ACTIVE_PERSON
 import ee.nano.testsupport.FakePersonCacheRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.syncViewModel
+import ee.nano.util.DateUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -17,6 +22,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -120,5 +126,110 @@ class SyncViewModelSavedStateTest {
         assertEquals(true, restored.analysisHeaderExpanded.value)
         assertEquals(false, restored.forecastHeaderExpanded.value)
         assertEquals(false, restored.diaryHeaderExpanded.value)
+    }
+
+    private fun copyOf(handle: SavedStateHandle) = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
+
+    @Test
+    fun `a chosen preset is saved, and a rebuilt view model puts it back from today`() {
+        val handle = SavedStateHandle()
+        val (_, first) = viewModel(handle)
+        first.setDateRangePreset(DateRangePreset.SEASON)
+        dispatcher.scheduler.runCurrent()
+        assertEquals("SEASON", handle[SavedPeriod.KEY_PRESET])
+        assertNull(handle[SavedPeriod.KEY_START])
+
+        val (context, restored) = viewModel(copyOf(handle))
+
+        val restoredContext = context.selectedContext.value
+        assertEquals(DateRangePreset.SEASON, restoredContext.dateRangePreset)
+        assertEquals(false, restoredContext.useCustomRange)
+        assertEquals(DateRange.of(DateUtils.daysAgo(89), DateUtils.today()), restoredContext.dateRange)
+        assertEquals(DateUtils.daysAgo(89), restored.sharedStartDate.value)
+        assertEquals(DateUtils.today(), restored.sharedEndDate.value)
+    }
+
+    @Test
+    fun `a custom range is saved with its dates and its preset, and restored as they were`() {
+        val handle = SavedStateHandle()
+        val (_, first) = viewModel(handle)
+        first.setDateRangePreset(DateRangePreset.DAYS_7)
+        first.setSharedDateRange("2026-08-20", "2026-08-01")
+        dispatcher.scheduler.runCurrent()
+        assertEquals("2026-08-01", handle[SavedPeriod.KEY_START])
+        assertEquals("2026-08-20", handle[SavedPeriod.KEY_END])
+
+        val (context, restored) = viewModel(copyOf(handle))
+
+        val restoredContext = context.selectedContext.value
+        assertEquals(DateRangePreset.DAYS_7, restoredContext.dateRangePreset)
+        assertEquals(true, restoredContext.useCustomRange)
+        assertEquals(DateRange("2026-08-01", "2026-08-20"), restoredContext.dateRange)
+        assertEquals("2026-08-01" to "2026-08-20", restored.sharedStartDate.value to restored.sharedEndDate.value)
+    }
+
+    @Test
+    fun `a restored custom range reaches the shared context in one write`() {
+        val context = SelectedContextRepositoryImpl(profileStore)
+        val seen = mutableListOf<Pair<DateRangePreset, Boolean>>()
+        val recording = object : ISelectedContextRepository by context {
+            override fun updateContext(updated: SelectedAppContext) {
+                seen += updated.dateRangePreset to updated.useCustomRange
+                context.updateContext(updated)
+            }
+        }
+        syncViewModel(
+            profileStore = profileStore, personCache = FakePersonCacheRepository(profileStore), contextRepo = recording, sync = sync,
+            savedState = SavedStateHandle(mapOf(
+                SavedPeriod.KEY_PRESET to "SEASON", SavedPeriod.KEY_START to "2026-08-01", SavedPeriod.KEY_END to "2026-08-20"
+            )),
+        )
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(listOf(DateRangePreset.SEASON to true), seen)
+    }
+
+    @Test
+    fun `no saved period leaves 30 days and saves it`() {
+        val handle = SavedStateHandle()
+        val (context, _) = viewModel(handle)
+
+        assertEquals(DateRangePreset.DAYS_30, context.selectedContext.value.dateRangePreset)
+        assertEquals(false, context.selectedContext.value.useCustomRange)
+        assertEquals("DAYS_30", handle[SavedPeriod.KEY_PRESET])
+    }
+
+    @Test
+    fun `an unknown preset is 30 days and malformed custom dates keep only the preset`() {
+        val (unknown, _) = viewModel(SavedStateHandle(mapOf(SavedPeriod.KEY_PRESET to "YEAR")))
+        assertEquals(DateRangePreset.DAYS_30, unknown.selectedContext.value.dateRangePreset)
+
+        listOf("2026-13-01", "2026-02-30", "2026-08-01x", "").forEach { bad ->
+            val (context, _) = viewModel(SavedStateHandle(mapOf(
+                SavedPeriod.KEY_PRESET to "DAYS_7", SavedPeriod.KEY_START to bad, SavedPeriod.KEY_END to "2026-08-20"
+            )))
+            assertEquals(DateRangePreset.DAYS_7, context.selectedContext.value.dateRangePreset)
+            assertEquals("$bad is not a custom start", false, context.selectedContext.value.useCustomRange)
+        }
+    }
+
+    @Test
+    fun `a recreation with the process alive leaves the live period as it is`() {
+        val handle = SavedStateHandle()
+        val context = SelectedContextRepositoryImpl(profileStore)
+        val build = {
+            syncViewModel(
+                profileStore = profileStore, personCache = FakePersonCacheRepository(profileStore), contextRepo = context, sync = sync,
+                savedState = handle,
+            ).also { dispatcher.scheduler.runCurrent() }
+        }
+        build().setSharedDateRange("2026-08-01", "2026-08-20")
+        dispatcher.scheduler.runCurrent()
+        val live = context.selectedContext.value
+
+        val rebuilt = build()
+
+        assertSame("the same context object: nothing was written", live, context.selectedContext.value)
+        assertEquals("2026-08-01" to "2026-08-20", rebuilt.sharedStartDate.value to rebuilt.sharedEndDate.value)
     }
 }
