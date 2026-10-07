@@ -10,6 +10,7 @@ import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_12_13
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_13_14
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_14_15
 import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_15_16
+import ee.nano.data.local.DiaryDatabase.Companion.MIGRATION_16_17
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -345,6 +346,41 @@ class DiaryDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migration16To17_addsTheFilterIndexesAndChangesNoRow() {
+        helper.createDatabase(TEST_DB, 16).apply {
+            execSQL("INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (1, '2026-05-03', 'FULL_DAY', NULL, '💧', 1000, NULL, 23, 'PENDING', 1500)")
+            execSQL("INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (2, '2026-05-03', 'HOURLY', 14, '💧', 2000, 'child-a', 23, 'SYNCED', 2000)")
+            execSQL("INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at, sync_state, updated_at) VALUES (3, 'Oma', '', 'OTHER', '', 1, 'child-a', 3000, 'SYNCED', 3000)")
+            execSQL(
+                "INSERT INTO medication_entries (id, medication_id, start_date, status, notes, created_at, reminder_enabled, reminder_interval_days, " +
+                    "reminder_time, reminder_type, reminder_weekdays, target_uid, sync_state, updated_at) " +
+                    "VALUES (4, 3, '2026-05-01', 'ACTIVE', '', 4000, 0, 1, '08:00', 'DAYS', '', 'child-a', 'PENDING', 4500)"
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 17, true, MIGRATION_16_17)
+
+        assertTrue(indexNames(db, "quick_marks").contains("index_quick_marks_date_target_uid"))
+        assertTrue(indexNames(db, "medication_entries").contains("index_medication_entries_target_uid"))
+        assertEquals(listOf("date", "target_uid"), indexColumns(db, "index_quick_marks_date_target_uid"))
+        assertEquals(listOf("target_uid"), indexColumns(db, "index_medication_entries_target_uid"))
+        assertEquals(0, indexIsUnique(db, "quick_marks", "index_quick_marks_date_target_uid"))
+        assertEquals(0, indexIsUnique(db, "medication_entries", "index_medication_entries_target_uid"))
+        db.query("SELECT id, sync_state, updated_at FROM quick_marks ORDER BY id").use { c ->
+            assertEquals(2, c.count)
+            c.moveToFirst(); assertEquals(1L, c.getLong(0)); assertEquals("PENDING", c.getString(1)); assertEquals(1500L, c.getLong(2))
+            c.moveToNext(); assertEquals(2L, c.getLong(0)); assertEquals("SYNCED", c.getString(1)); assertEquals(2000L, c.getLong(2))
+        }
+        db.query("SELECT id, target_uid, sync_state, updated_at FROM medication_entries").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals(4L, c.getLong(0)); assertEquals("child-a", c.getString(1)); assertEquals("PENDING", c.getString(2)); assertEquals(4500L, c.getLong(3))
+        }
+        db.execSQL("INSERT INTO quick_marks (date, time_slot, hour, icon, created_at, target_uid, station_id) VALUES ('2026-05-03', 'FULL_DAY', NULL, '🌈', 5000, 'child-a', 23)")
+    }
+
     private fun entry(id: Long, targetUid: String?, notes: String, severity: Int, createdAt: Long) =
         "INSERT INTO diary_entries (id, date, time_slot, hour, overall_severity, notes, created_at, target_uid, station_id)" +
             "VALUES ($id, '2026-05-03', 'FULL_DAY', NULL, $severity, '$notes', $createdAt, ${targetUid?.let {"'$it'" } ?:"NULL"}, 23)"
@@ -363,6 +399,20 @@ class DiaryDatabaseMigrationTest {
             generateSequence { if (c.moveToNext()) c else null }
                 .map { it.getString(it.getColumnIndexOrThrow("name")) }
                 .toSet()
+        }
+
+    private fun indexColumns(db: SupportSQLiteDatabase, index: String): List<String> =
+        db.query("PRAGMA index_info('$index')").use { c ->
+            generateSequence { if (c.moveToNext()) c else null }
+                .map { it.getInt(it.getColumnIndexOrThrow("seqno")) to it.getString(it.getColumnIndexOrThrow("name")) }
+                .sortedBy { it.first }.map { it.second }.toList()
+        }
+
+    private fun indexIsUnique(db: SupportSQLiteDatabase, table: String, index: String): Int =
+        db.query("PRAGMA index_list('$table')").use { c ->
+            generateSequence { if (c.moveToNext()) c else null }
+                .first { it.getString(it.getColumnIndexOrThrow("name")) == index }
+                .let { it.getInt(it.getColumnIndexOrThrow("unique")) }
         }
 
     private companion object {

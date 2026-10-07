@@ -38,19 +38,19 @@ class DiaryDatabaseLegacyMigrationTest {
     }
 
     @Test
-    fun `the migration list here is the contiguous production chain from 1 to 16`() {
-        assertEquals((1..15).toList(), CHAIN.map { it.startVersion })
-        assertEquals((2..16).toList(), CHAIN.map { it.endVersion })
+    fun `the migration list here is the contiguous production chain from 1 to 17`() {
+        assertEquals((1..16).toList(), CHAIN.map { it.startVersion })
+        assertEquals((2..17).toList(), CHAIN.map { it.endVersion })
         assertEquals(CHAIN.last().endVersion, DiaryDatabase.getInstance(app).openHelper.readableDatabase.version)
     }
 
     @Test
-    fun `a version 1 diary opens at 16 through the production builder with every row intact`() {
+    fun `a version 1 diary opens at 17 through the production builder with every row intact`() {
         legacyDatabase(version = 1) { v -> if (v == 1) seedVersion1() }
 
         val db = openProduction()
 
-        assertEquals(16, db.version)
+        assertEquals(17, db.version)
 
         assertEquals(
             listOf(
@@ -369,6 +369,40 @@ class DiaryDatabaseLegacyMigrationTest {
     }
 
     @Test
+    fun `16 to 17 indexes quick marks by date and person and courses by person, and changes no row`() {
+        legacyDatabase(version = 16) { v ->
+            if (v == 1) seedVersion1()
+            if (v == 16) {
+                execSQL("INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (3, '2026-05-03', 'FULL_DAY', NULL, '💧', 3000, NULL, 23, 'PENDING', 3500)")
+                execSQL("INSERT INTO quick_marks (id, date, time_slot, hour, icon, created_at, target_uid, station_id, sync_state, updated_at) VALUES (4, '2026-05-03', 'HOURLY', 14, '💧', 4000, 'child-a', 23, 'SYNCED', 4000)")
+                execSQL("INSERT INTO medication_records (id, name, dosage, category, icon, is_custom, target_uid, created_at) VALUES (50, 'Oma', '', 'OTHER', '', 1, 'child-a', 5000)")
+                execSQL(
+                    "INSERT INTO medication_entries (id, medication_id, start_date, status, notes, created_at, reminder_enabled, " +
+                        "reminder_interval_days, reminder_time, reminder_type, reminder_weekdays, target_uid) VALUES (6, 50, '2026-05-01', 'ACTIVE', '', 6000, 0, 1, '08:00', 'DAYS', '', 'child-a')"
+                )
+            }
+        }
+
+        val db = openProduction()
+
+        assertEquals(
+            listOf(listOf(3L, "2026-05-03", null, "PENDING", 3_500L), listOf(4L, "2026-05-03", "child-a", "SYNCED", 4_000L)),
+            db.rows("SELECT id, date, target_uid, sync_state, updated_at FROM quick_marks ORDER BY id")
+        )
+        assertEquals(listOf(listOf(6L, "child-a", "SYNCED")), db.rows("SELECT id, target_uid, sync_state FROM medication_entries"))
+        assertEquals(
+            listOf(listOf(0L, "date"), listOf(1L, "target_uid")),
+            db.rows("SELECT seqno, name FROM pragma_index_info('index_quick_marks_date_target_uid') ORDER BY seqno")
+        )
+        assertEquals(listOf(listOf(0L)), db.rows("SELECT \"unique\" FROM pragma_index_list('quick_marks') WHERE name = 'index_quick_marks_date_target_uid'"))
+        assertEquals(
+            listOf(listOf("target_uid")),
+            db.rows("SELECT name FROM pragma_index_info('index_medication_entries_target_uid')")
+        )
+        db.execSQL("INSERT INTO quick_marks (date, time_slot, hour, icon, created_at, target_uid, station_id) VALUES ('2026-05-03', 'FULL_DAY', NULL, '🌈', 5000, 'child-a', 23)")
+    }
+
+    @Test
     fun `7 to 8 merges a misspelled predefined medication into the user's correctly spelled one`() {
         legacyDatabase(version = 7) { v ->
             if (v == 1) seedVersion1()
@@ -522,7 +556,8 @@ class DiaryDatabaseLegacyMigrationTest {
             DiaryDatabase.MIGRATION_4_5, DiaryDatabase.MIGRATION_5_6, DiaryDatabase.MIGRATION_6_7,
             DiaryDatabase.MIGRATION_7_8, DiaryDatabase.MIGRATION_8_9, DiaryDatabase.MIGRATION_9_10,
             DiaryDatabase.MIGRATION_10_11, DiaryDatabase.MIGRATION_11_12, DiaryDatabase.MIGRATION_12_13,
-            DiaryDatabase.MIGRATION_13_14, DiaryDatabase.MIGRATION_14_15, DiaryDatabase.MIGRATION_15_16
+            DiaryDatabase.MIGRATION_13_14, DiaryDatabase.MIGRATION_14_15, DiaryDatabase.MIGRATION_15_16,
+            DiaryDatabase.MIGRATION_16_17
         )
 
         val V1_SCHEMA = listOf(

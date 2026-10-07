@@ -6,10 +6,14 @@ import ee.nano.util.AppLanguage
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.util.Locale
 
-@Entity(tableName = "quick_marks")
+@Entity(
+    tableName = "quick_marks",
+    indices = [Index("date", "target_uid")]
+)
 data class QuickMark(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,

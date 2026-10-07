@@ -57,7 +57,7 @@ interface MedicationDao {
     @Query("SELECT * FROM medication_records")
     suspend fun getAllMedicationsUnfilteredOnce(): List<MedicationRecord>
 
-    @Query("SELECT * FROM medication_records WHERE name = :name AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) LIMIT 1")
+    @Query("SELECT * FROM medication_records WHERE name = :name AND target_uid IS :targetUid LIMIT 1")
     suspend fun getMedicationByName(name: String, targetUid: String?): MedicationRecord?
 
     @Query("SELECT * FROM medication_records WHERE id = :id")
@@ -166,13 +166,13 @@ interface MedicationDao {
     @Query("SELECT * FROM medication_entries WHERE remote_id = :remoteId LIMIT 1")
     suspend fun getMedicationEntryByRemoteId(remoteId: Long): MedicationEntry?
 
-    @Query("SELECT * FROM medication_entries WHERE remote_id = :remoteId AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) LIMIT 1")
+    @Query("SELECT * FROM medication_entries WHERE remote_id = :remoteId AND target_uid IS :targetUid LIMIT 1")
     suspend fun getMedicationEntryByRemoteIdAndTarget(remoteId: Long, targetUid: String?): MedicationEntry?
 
-    @Query("SELECT * FROM medication_entries WHERE (id = :id OR remote_id = :id) AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) LIMIT 1")
+    @Query("SELECT * FROM medication_entries WHERE (id = :id OR remote_id = :id) AND target_uid IS :targetUid LIMIT 1")
     suspend fun getMedicationEntryByFlexibleId(id: Long, targetUid: String?): MedicationEntry?
 
-    @Query("SELECT * FROM medication_entries WHERE medication_id = :medicationId AND start_date = :startDate AND (target_uid = :targetUid OR (:targetUid IS NULL AND target_uid IS NULL)) LIMIT 1")
+    @Query("SELECT * FROM medication_entries WHERE medication_id = :medicationId AND start_date = :startDate AND target_uid IS :targetUid LIMIT 1")
     suspend fun getMedicationEntryByMatch(medicationId: Long, startDate: String, targetUid: String?): MedicationEntry?
 
     @Query("SELECT * FROM medication_entries WHERE status != 'COMPLETED' AND target_uid IS NULL ORDER BY start_date ASC")

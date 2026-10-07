@@ -203,6 +203,15 @@ abstract class DiaryEntryContract : RepositoryContract<IDiaryEntryRepository>() 
     }
 
     @Test
+    fun `the month's dates keep a date synced unpadded or with a time`() = runBlocking {
+        repository.insertEntry(entry("2026-06-9"))
+        repository.insertEntry(entry("2026-06-31T08:00"))
+        repository.insertEntry(entry("2026-060-01"))
+
+        assertEquals(listOf("2026-06-31T08:00", "2026-06-9"), repository.getDatesWithEntries(MONTH, null).sorted())
+    }
+
+    @Test
     fun `an update rewrites the stored row whole, and an absent id changes nothing`() = runBlocking {
         val id = repository.insertEntry(entry(DAY, notes = "enne"))
         val rewritten = entry(DAY, notes = "pärast", id = id).copy(timeSlot = TimeSlot.HOURLY, hour = 9, overallSeverity = 2, stationId = 4)
