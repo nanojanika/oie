@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationLayer
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.domain.model.SyncState
 import ee.nano.domain.model.mergeMedicationLayers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -110,6 +111,21 @@ class MedicationDaoAdoptionTest {
         assertEquals(false, again.inserted)
         assertEquals(first.entry.id, again.entry.id)
         assertEquals(listOf("2026-06-02"), dao.getAllMedicationEntriesTarget("child").map { it.startDate })
+    }
+
+    @Test
+    fun `a course edited here and not yet sent keeps its edit over an older synced copy`() = runBlocking {
+        val medicationId = dao.adoptMedicationRecord(custom(7_000_001, "Vanema rohi"), targetUid = null)
+        dao.insertMedicationEntryWithFreshId(
+            course(5, medicationId, remoteId = 900).copy(notes = "here", syncState = SyncState.PENDING, updatedAt = 2_000)
+        )
+
+        dao.adoptMedicationEntry(course(900, medicationId).copy(notes = "synced", updatedAt = 1_000), record = null, targetUid = null)
+        assertEquals("here", dao.getMedicationEntry(5)!!.notes)
+
+        dao.adoptMedicationEntry(course(900, medicationId).copy(notes = "newer", updatedAt = 3_000), record = null, targetUid = null)
+        assertEquals("a newer synced copy still wins", "newer", dao.getMedicationEntry(5)!!.notes)
+        assertEquals(SyncState.SYNCED, dao.getMedicationEntry(5)!!.syncState)
     }
 
     @Test

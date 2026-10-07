@@ -70,12 +70,8 @@ internal class PendingRemoteCleanupFlusher(
         AppLog.w(SYNC_VIEW_MODEL_LOG_TAG, what, e, detail)
     }
 
-    private fun cleanupUid(targetUid: String?, ownUid: String): String? = when {
-        targetUid == null -> ownUid
-        dependentsData.dependents.value.any { it.id == targetUid } -> targetUid
-        linkedChildrenData.linkedChildren.value.any { it.uid == targetUid && !it.isInactive } -> targetUid
-        else -> null
-    }
+    private fun cleanupUid(targetUid: String?, ownUid: String): String? =
+        writableNamespace(targetUid, ownUid, dependentsData, linkedChildrenData)
 
     private suspend fun runRemoteCleanup(cleanup: PendingRemoteCleanup, uid: String): Boolean {
         when (cleanup.kind) {

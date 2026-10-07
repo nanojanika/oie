@@ -3,6 +3,7 @@ package ee.nano.data.repository.contract
 import android.database.sqlite.SQLiteConstraintException
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.AdoptedMedicationEntry
+import ee.nano.domain.model.SyncState
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
@@ -19,7 +20,7 @@ import org.junit.Test
 abstract class MedicationContract : RepositoryContract<IMedicationRepository>() {
 
     private fun record(name: String, isCustom: Boolean = false, targetUid: String? = null, id: Long = 0) =
-        MedicationRecord(id = id, name = name, isCustom = isCustom, targetUid = targetUid, createdAt = 1_000L)
+        MedicationRecord(id = id, name = name, isCustom = isCustom, targetUid = targetUid, createdAt = 1_000L, syncState = SyncState.PENDING, updatedAt = CONTRACT_STAMP)
 
     private fun course(
         medicationId: Long,
@@ -31,11 +32,11 @@ abstract class MedicationContract : RepositoryContract<IMedicationRepository>() 
         id: Long = 0,
     ) = MedicationEntry(
         id = id, medicationId = medicationId, startDate = startDate, endDate = endDate, status = status,
-        createdAt = 1_000L, targetUid = targetUid, remoteId = remoteId,
+        createdAt = 1_000L, targetUid = targetUid, remoteId = remoteId, syncState = SyncState.PENDING, updatedAt = CONTRACT_STAMP,
     )
 
     private fun log(entryId: Long, date: String, id: Long = 0) =
-        MedicationTakenLog(id = id, medicationEntryId = entryId, date = date, takenAt = 1_000L)
+        MedicationTakenLog(id = id, medicationEntryId = entryId, date = date, takenAt = 1_000L, syncState = SyncState.PENDING, updatedAt = CONTRACT_STAMP)
 
     private suspend fun insertRecord(medication: MedicationRecord): Long = repository.insertMedicationWithFreshId(medication).id
 

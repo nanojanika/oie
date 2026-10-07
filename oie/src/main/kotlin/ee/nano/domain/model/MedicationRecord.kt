@@ -14,5 +14,7 @@ data class MedicationRecord(
     @ColumnInfo(name = "icon")       val icon: String = "",
     @ColumnInfo(name = "is_custom")  val isCustom: Boolean = false,
     @ColumnInfo(name = "target_uid") val targetUid: String? = null,
-    @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis()
+    @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "sync_state", defaultValue = "SYNCED") val syncState: SyncState = SyncState.SYNCED,
+    @ColumnInfo(name = "updated_at", defaultValue = "0")      val updatedAt: Long = 0L
 )

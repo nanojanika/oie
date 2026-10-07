@@ -30,7 +30,9 @@ data class MedicationTakenLog(
     @ColumnInfo(name = "medication_entry_id")   val medicationEntryId: Long,
     @ColumnInfo(name = "date")                  val date: String,
     @ColumnInfo(name = "taken_at")              val takenAt: Long = System.currentTimeMillis(),
-    @ColumnInfo(name = "taken_by_uid")          val takenByUid: String? = null
+    @ColumnInfo(name = "taken_by_uid")          val takenByUid: String? = null,
+    @ColumnInfo(name = "sync_state", defaultValue = "SYNCED") val syncState: SyncState = SyncState.SYNCED,
+    @ColumnInfo(name = "updated_at", defaultValue = "0")      val updatedAt: Long = 0L
 )
 
 fun medicationTakenFactId(canonicalEntryId: Long, date: String): Long {

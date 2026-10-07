@@ -21,6 +21,8 @@ internal fun <T, K> mergeLocalAndMirror(
     return merged
 }
 
+internal fun Long.knownStamp(): Long? = takeIf { it > 0 }
+
 private fun <T> newerOf(local: T, mirror: T, updatedAt: (T) -> Long?): T {
     val localStamp = updatedAt(local) ?: return mirror
     val mirrorStamp = updatedAt(mirror) ?: return mirror
@@ -33,8 +35,8 @@ internal fun mergeLocalAndMirrorMedication(
     mirror: MedicationLayer,
     mirrorLogs: List<MedicationTakenLog>
 ): Pair<MedicationLayer, List<MedicationTakenLog>> {
-    val records = mergeLocalAndMirror(local.records, mirror.records, id = { it.id })
-    val entries = mergeLocalAndMirror(local.entries, mirror.entries, id = { it.canonicalId })
+    val records = mergeLocalAndMirror(local.records, mirror.records, id = { it.id }, updatedAt = { it.updatedAt.knownStamp() })
+    val entries = mergeLocalAndMirror(local.entries, mirror.entries, id = { it.canonicalId }, updatedAt = { it.updatedAt.knownStamp() })
     val localRecordIds = local.records.mapTo(HashSet()) { it.id }
     val (known, mirrorOnly) = records.partition { it.id in localRecordIds }
     val resolved = mergeMedicationLayers(
@@ -53,7 +55,8 @@ internal fun mergeLocalAndMirrorMedication(
     val logs = mergeLocalAndMirror(
         localLogs.map { log -> log.copy(medicationEntryId = localCanonicalById[log.medicationEntryId] ?: log.medicationEntryId) },
         mirrorLogs,
-        id = { it.medicationEntryId to it.date }
+        id = { it.medicationEntryId to it.date },
+        updatedAt = { it.updatedAt.knownStamp() }
     )
     return resolved to logs
 }

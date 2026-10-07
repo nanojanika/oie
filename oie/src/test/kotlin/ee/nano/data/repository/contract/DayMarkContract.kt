@@ -3,6 +3,7 @@ package ee.nano.data.repository.contract
 import android.database.sqlite.SQLiteConstraintException
 import ee.nano.domain.enum.TimeSlot
 import ee.nano.domain.model.DayRecordConstraints
+import ee.nano.domain.model.SyncState
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.IDayMarkRepository
@@ -16,10 +17,10 @@ import org.junit.Test
 abstract class DayMarkContract : RepositoryContract<IDayMarkRepository>() {
 
     private fun quick(date: String, createdAt: Long, targetUid: String? = null, icon: String = "🤧", id: Long = 0) =
-        QuickMark(id = id, date = date, icon = icon, createdAt = createdAt, targetUid = targetUid)
+        QuickMark(id = id, date = date, icon = icon, createdAt = createdAt, targetUid = targetUid, syncState = SyncState.PENDING, updatedAt = CONTRACT_STAMP)
 
     private fun mark(date: String, targetUid: String? = null, notes: String = "", id: Long = 0) =
-        SymptomMark(id = id, date = date, notes = notes, createdAt = 1_000L, targetUid = targetUid)
+        SymptomMark(id = id, date = date, notes = notes, createdAt = 1_000L, targetUid = targetUid, syncState = SyncState.PENDING, updatedAt = CONTRACT_STAMP)
 
     private fun assertAborts(message: String, write: suspend () -> Unit) {
         val thrown = assertThrows(SQLiteConstraintException::class.java) { runBlocking { write() } }

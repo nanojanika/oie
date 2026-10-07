@@ -13,6 +13,7 @@ import ee.nano.domain.model.PersonExportBlock
 import ee.nano.domain.model.SyncedSymptomCatalogue
 import ee.nano.domain.model.quickMarkLabelsByDate
 import ee.nano.domain.model.symptomFeelingByDate
+import ee.nano.domain.model.knownStamp
 import ee.nano.domain.model.mergeLocalAndMirror
 import ee.nano.domain.model.mergeLocalAndMirrorMedication
 import ee.nano.domain.repository.IDayMarkRepository
@@ -63,14 +64,16 @@ class BuildPersonExportBlockUseCase(
         val symptomMarkRecords = mergeLocalAndMirror(
             dayMarks.getSymptomMarksInRange(startDate, endDate, null),
             ownRemoteData.remoteOwnSymptomMarks.value,
-            id = { it.id }
+            id = { it.id },
+            updatedAt = { it.updatedAt.knownStamp() }
         ).filter { it.date in startDate..endDate }
         val combinedMarks = symptomMarkRecords.map { it.date }.toSet()
 
         val diaryDetails = mergeLocalAndMirror(
             localDiaryDetails(startDate, endDate, null),
             withoutPendingCleanups(ownRemoteData.remoteOwnDiaryDetails.value, null),
-            id = { it.entry.id }
+            id = { it.entry.id },
+            updatedAt = { it.entry.updatedAt.knownStamp() }
         ).filter { it.entry.date in startDate..endDate }
         val ownEntries = diaryDetails.map { it.entry }
 
@@ -96,7 +99,8 @@ class BuildPersonExportBlockUseCase(
         val quickMarks = mergeLocalAndMirror(
             dayMarks.getQuickMarksInRange(startDate, endDate, null),
             ownRemoteData.remoteOwnQuickMarks.value,
-            id = { it.id }
+            id = { it.id },
+            updatedAt = { it.updatedAt.knownStamp() }
         ).filter { it.date in startDate..endDate }
 
         val stationIds = groupStationIdsByDate(
@@ -171,14 +175,16 @@ class BuildPersonExportBlockUseCase(
         val markRecords = mergeLocalAndMirror(
             dayMarks.getSymptomMarksInRange(startDate, endDate, id),
             dependentsData.dependentSymptomMarks.value[id].orEmpty(),
-            id = { it.id }
+            id = { it.id },
+            updatedAt = { it.updatedAt.knownStamp() }
         ).filter { it.date in startDate..endDate }
         val marks = markRecords.map { it.date }.toSet()
 
         val details = mergeLocalAndMirror(
             localDiaryDetails(startDate, endDate, id),
             withoutPendingCleanups(dependentsData.dependentDiaryDetails.value[id].orEmpty(), id),
-            id = { it.entry.id }
+            id = { it.entry.id },
+            updatedAt = { it.entry.updatedAt.knownStamp() }
         ).filter { it.entry.date in startDate..endDate }
         val catalogue = SyncedSymptomCatalogue(symptomCatalog.getAllSymptomsOnce(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
         val diarySymptomSources = listOf(catalogue.symptomsByDate(details))
@@ -188,7 +194,8 @@ class BuildPersonExportBlockUseCase(
         val quickMarks = mergeLocalAndMirror(
             dayMarks.getQuickMarksInRange(startDate, endDate, id),
             dependentsData.dependentQuickMarks.value[id].orEmpty(),
-            id = { it.id }
+            id = { it.id },
+            updatedAt = { it.updatedAt.knownStamp() }
         ).filter { it.date in startDate..endDate }
         
         val (medPeriods, medTaken) = medicationExport(

@@ -10,6 +10,7 @@ import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.QuickMark
+import ee.nano.domain.model.SentRecord
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.testsupport.FakeFirestore
@@ -65,6 +66,72 @@ class DiarySyncManagerTest {
         advanceUntilIdle()
 
         assertEquals(listOf(Write(Op.SET, "marks/$ME/quickMarks/11", quickMarkPayload + ("createdAt" to serverTimestamp))), fake.writes)
+    }
+
+    @Test
+    fun `the outbox writes a quick mark whole, with its own recording time and its edit stamp`() = runManagerTest {
+        manager.uploadQuickMarkAwait(db, ME, DEP, quickMark.copy(createdAt = CREATED_AT, updatedAt = 4_242L), isDependent = true)
+
+        assertEquals(
+            listOf(
+                Write(
+                    Op.SET, "marks/$ME/dependents/$DEP/quickMarks/11",
+                    quickMarkPayload + ("createdAt" to CREATED_AT_TIMESTAMP) + ("updatedAt" to 4_242L)
+                )
+            ),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `the outbox's quick mark write throws on failure and reports nothing`() = runManagerTest {
+        fake.fail("marks/$ME/quickMarks/11", FakeFirestore.permissionDenied())
+
+        assertTrue(runCatching { manager.uploadQuickMarkAwait(db, ME, ME, quickMark, isDependent = false) }.isFailure)
+        assertEquals(emptyList<Write>(), fake.writes)
+        assertEquals(0, rejections)
+    }
+
+    @Test
+    fun `a stamped symptom mark and diary entry carry updatedAt, unstamped ones leave it out`() = runManagerTest {
+        manager.uploadSymptomMarkAwait(db, ME, symptomMark.copy(updatedAt = 5_005L))
+        manager.uploadSymptomMarkAwait(db, CHILD, symptomMark)
+
+        assertEquals(
+            listOf(
+                Write(Op.SET, "marks/$ME/symptomMarks/21", symptomMarkPayload + ("updatedAt" to 5_005L)),
+                Write(Op.SET, "marks/$CHILD/symptomMarks/21", symptomMarkPayload)
+            ),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `the outbox's day mark for a dependent goes under the parent's dependents, its own under the owner`() = runManagerTest {
+        manager.uploadSymptomMarkAwait(db, ME, DEP, symptomMark, isDependent = true)
+        manager.uploadSymptomMarkAwait(db, ME, ME, symptomMark, isDependent = false)
+
+        assertEquals(
+            listOf(
+                Write(Op.SET, "marks/$ME/dependents/$DEP/symptomMarks/21", symptomMarkPayload),
+                Write(Op.SET, "marks/$ME/symptomMarks/21", symptomMarkPayload)
+            ),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `an accepted plain upload is reported as sent, a failed one is not`() = runTest {
+        val sent = mutableListOf<SentRecord>()
+        val reporting = DiarySyncManager(this, { sent += it }) { rejections++ }
+        fake.fail("marks/$ME/symptomMarks/21")
+
+        reporting.uploadQuickMark(db, ME, ME, quickMark, isDependent = false)
+        reporting.uploadSymptomMark(db, ME, symptomMark)
+        reporting.uploadDiaryEntryFull(db, ME, ME, entry, emptyList(), emptyList(), emptyList(), isDependent = false)
+        advanceUntilIdle()
+
+        assertEquals(listOf(SentRecord.Quick(quickMark), SentRecord.Diary(entry, emptyList(), emptyList())), sent)
     }
 
     @Test

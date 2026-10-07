@@ -20,8 +20,11 @@ import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RelationCommands
 import ee.nano.domain.sync.RelationsState
+import ee.nano.domain.sync.OutboxFlush
 import ee.nano.domain.sync.RemoteCleanupFlush
 import ee.nano.domain.sync.RemoteWriteRouter
+import ee.nano.domain.repository.IOutboxRepository
+import ee.nano.sync.OutboxFlusher
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
 import ee.nano.domain.usecase.ExportCsvUseCase
@@ -181,6 +184,12 @@ class KoinGraphTest {
     fun `the remote write gate and the cleanup flusher are process singles shared by every writer`() {
         assertSame(koin.get<RemoteWriteRouter>(), koin.get<RemoteWriteRouter>())
         assertSame(koin.get<RemoteCleanupFlush>(), koin.get<RemoteCleanupFlush>())
+    }
+
+    @Test
+    fun `the outbox flusher is one process single behind its port`() {
+        assertSame(koin.get<OutboxFlusher>(), koin.get<OutboxFlush>())
+        assertSame(koin.get<IOutboxRepository>(), koin.get<IOutboxRepository>())
     }
 
     @Test

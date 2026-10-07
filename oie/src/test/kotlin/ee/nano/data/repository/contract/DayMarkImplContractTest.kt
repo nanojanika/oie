@@ -8,5 +8,5 @@ class DayMarkImplContractTest : DayMarkContract() {
     @get:Rule
     val database = InMemoryDiaryDatabase()
 
-    override fun createRepository() = DayMarkRepositoryImpl(database.dao)
+    override fun createRepository() = DayMarkRepositoryImpl(database.dao) { CONTRACT_STAMP }
 }

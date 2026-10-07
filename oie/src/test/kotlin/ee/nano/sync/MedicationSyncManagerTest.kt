@@ -8,6 +8,7 @@ import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.domain.model.SentRecord
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.testsupport.FakeFirestore
 import ee.nano.testsupport.FakeFirestore.Op
@@ -195,6 +196,61 @@ class MedicationSyncManagerTest {
     }
 
     @Test
+    fun `the outbox's record and course writes carry their edit stamp and complete before returning`() = runManagerTest {
+        manager.uploadMedicationRecordAwait(db, ME, DEP, record.copy(createdAt = RECORDED, updatedAt = 7_001L), isDependent = true)
+        manager.uploadMedicationEntryAwait(db, ME, CHILD, entry.copy(createdAt = RECORDED, updatedAt = 7_002L), record = null, isDependent = false)
+
+        assertEquals(
+            listOf(
+                Write(Op.SET, "marks/$ME/dependents/$DEP/medicationRecords/41", recordPayload() + ("createdAt" to RECORDED_TIMESTAMP) + ("updatedAt" to 7_001L)),
+                Write(Op.SET, "marks/$CHILD/medicationEntries/51", entryPayload() + ("createdAt" to RECORDED_TIMESTAMP) + ("updatedAt" to 7_002L))
+            ),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `the outbox's course write throws on failure and reports nothing, while its record stays best effort`() = runManagerTest {
+        val denied = FakeFirestore.permissionDenied()
+        fake.fail("marks/$ME/medicationEntries/51", denied)
+        assertSame(denied, runCatching { manager.uploadMedicationEntryAwait(db, ME, ME, entry, record, isDependent = false) }.exceptionOrNull())
+        assertEquals(0, rejections)
+
+        fake.fail("marks/$ME/medicationRecords/41", RuntimeException("offline"))
+        manager.uploadMedicationEntryAwait(db, ME, ME, entry.copy(id = 52L, createdAt = RECORDED), record, isDependent = false)
+        assertEquals(listOf(Write(Op.SET, "marks/$ME/medicationEntries/52", entryPayload() + ("createdAt" to RECORDED_TIMESTAMP))), fake.writes)
+    }
+
+    @Test
+    fun `the outbox's record write throws on failure`() = runManagerTest {
+        fake.fail("marks/$ME/medicationRecords/41")
+
+        assertTrue(runCatching { manager.uploadMedicationRecordAwait(db, ME, ME, record, isDependent = false) }.isFailure)
+        assertEquals(emptyList<Write>(), fake.writes)
+        assertEquals(0, rejections)
+    }
+
+    @Test
+    fun `a taken log stamped with an edit time carries it`() = runManagerTest {
+        manager.uploadMedicationTakenLogAwait(db, ME, ME, takenLog.copy(updatedAt = 7_003L)) { _, _ -> false }
+
+        assertEquals(listOf(Write(Op.SET, "marks/$ME/medicationTakenLogs/$FACT_ID", takenLogPayload() + ("updatedAt" to 7_003L))), fake.writes)
+    }
+
+    @Test
+    fun `an accepted record or course upload is reported as sent, a failed one is not`() = runTest {
+        val sent = mutableListOf<SentRecord>()
+        val reporting = MedicationSyncManager(this, { sent += it }) { rejections++ }
+        fake.fail("marks/$ME/medicationRecords/41")
+
+        reporting.uploadMedicationRecord(db, ME, ME, record, isDependent = false)
+        reporting.uploadMedicationEntry(db, ME, CHILD, entry, record = null, isDependent = false)
+        advanceUntilIdle()
+
+        assertEquals(listOf<SentRecord>(SentRecord.Course(entry)), sent)
+    }
+
+    @Test
     fun `awaited taken log is set under the fact id in the resolved own namespace`() = runManagerTest {
         val asked = mutableListOf<Pair<String, String>>()
 
@@ -361,5 +417,7 @@ class MedicationSyncManagerTest {
         )
         val takenLog = MedicationTakenLog(id = 61L, medicationEntryId = 51L, date = "2026-05-04", takenByUid = ME)
         val FACT_ID = medicationTakenFactId(51L, "2026-05-04")
+        const val RECORDED = 1_758_000_000_123L
+        val RECORDED_TIMESTAMP = com.google.firebase.Timestamp(1_758_000_000L, 123_000_000)
     }
 }

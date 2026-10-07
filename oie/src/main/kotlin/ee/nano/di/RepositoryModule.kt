@@ -8,6 +8,7 @@ import ee.nano.data.repository.DiaryEntryRepositoryImpl
 import ee.nano.data.repository.EffectivenessEvidenceRepositoryImpl
 import ee.nano.data.repository.LocalDataWipeImpl
 import ee.nano.data.repository.MedicationRepositoryImpl
+import ee.nano.data.repository.OutboxRepositoryImpl
 import ee.nano.data.repository.PendingCleanupRepositoryImpl
 import ee.nano.data.repository.OieForecastRepository
 import ee.nano.data.repository.SelectedContextRepositoryImpl
@@ -17,6 +18,7 @@ import ee.nano.domain.sync.*
 import ee.nano.notification.MedicationReminderSchedulerImpl
 import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.IFirebaseProvider
+import ee.nano.sync.OutboxFlusher
 import ee.nano.sync.PendingRemoteCleanupFlusher
 import ee.nano.sync.SyncService
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +44,8 @@ val repositoryModule = module {
     single<IDayMarkRepository> { DayMarkRepositoryImpl(get()) }
 
     single<IPendingCleanupRepository> { PendingCleanupRepositoryImpl(get()) }
+
+    single<IOutboxRepository> { OutboxRepositoryImpl(get()) }
 
     single<ILocalDataWipe> { LocalDataWipeImpl(get()) }
 
@@ -79,6 +83,7 @@ val repositoryModule = module {
     single<RemoteCleanupFlush> {
         PendingRemoteCleanupFlusher(get(), get(), get(), get(), get(), get(), get(), get(), get(), get())
     }
+    single { OutboxFlusher(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) } bind OutboxFlush::class
 }
 
 val profileModule = module {

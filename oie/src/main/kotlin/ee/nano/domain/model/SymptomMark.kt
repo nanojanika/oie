@@ -20,5 +20,7 @@ data class SymptomMark(
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "target_uid") val targetUid: String? = null,
     @ColumnInfo(name = "station_id", defaultValue = "23")
-    val stationId: Int = OieStation.DEFAULT.id
+    val stationId: Int = OieStation.DEFAULT.id,
+    @ColumnInfo(name = "sync_state", defaultValue = "SYNCED") val syncState: SyncState = SyncState.SYNCED,
+    @ColumnInfo(name = "updated_at", defaultValue = "0")      val updatedAt: Long = 0L
 )
