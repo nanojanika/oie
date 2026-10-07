@@ -61,7 +61,7 @@ class SettingsSectionContentSourceTest {
 
         assertTrue(
             "AppRoot must always render AppShell with local setup as the only gate",
-            source.contains("AppShell(") && source.contains("forceOieTab = !setupDone")
+            source.contains("AppShell(") && Regex("""forceOieTab\s*=\s*!setupDone""").containsMatchIn(source)
         )
         assertTrue(
             "MainActivity must document local profile setup as the only user-facing entry gate",

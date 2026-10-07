@@ -8,8 +8,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -332,9 +332,12 @@ object MedicationReminderScheduler {
     }
 
     fun rescheduleAllReminders(context: Context) {
-        CoroutineScope(Dispatchers.IO).launch {
+        ReminderCoroutines.scope.launch {
             try {
                 rescheduleAllRemindersGated(context.applicationContext)
+            } catch (e: CancellationException) {
+                ensureActive()
+                AppLog.w(TAG, "rescheduleAllReminders failed", e)
             } catch (e: Exception) {
                 AppLog.w(TAG, "rescheduleAllReminders failed", e)
             }

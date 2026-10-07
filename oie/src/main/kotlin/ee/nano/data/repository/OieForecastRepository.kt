@@ -4,7 +4,6 @@ import ee.nano.data.remote.OpenMeteoRemoteDataSource
 import ee.nano.domain.model.OieForecastSnapshot
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.util.DateUtils
-import ee.nano.util.DefaultClock
 import ee.nano.util.IClock
 import java.io.IOException
 import java.time.Duration
@@ -15,8 +14,6 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -27,8 +24,8 @@ class ForecastTimeoutException(locationId: String, timeout: Duration) :
 
 class OieForecastRepository(
     private val fetch: suspend (locationId: String) -> OieForecastSnapshot?,
-    private val clock: IClock = DefaultClock(),
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val clock: IClock,
+    private val scope: CoroutineScope,
     private val fetchTimeout: Duration = FETCH_TIMEOUT
 ) : IOieForecastRepository {
 
@@ -36,8 +33,8 @@ class OieForecastRepository(
         require(!fetchTimeout.isNegative && !fetchTimeout.isZero) { "fetchTimeout must be positive: $fetchTimeout" }
     }
 
-    constructor(dataSource: OpenMeteoRemoteDataSource, clock: IClock = DefaultClock()) :
-        this(dataSource::getLatestForecast, clock)
+    constructor(dataSource: OpenMeteoRemoteDataSource, clock: IClock, scope: CoroutineScope) :
+        this(dataSource::getLatestForecast, clock, scope)
 
     private class Entry(val day: String, val startedAt: Instant, val sequence: Long, val snapshot: OieForecastSnapshot)
 

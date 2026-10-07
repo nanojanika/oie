@@ -26,9 +26,6 @@ import ee.nano.sync.SyncWorkerFactory
 import ee.nano.sync.awaitSyncReady
 import ee.nano.sync.SyncService
 import androidx.work.WorkManager
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.bind
 import org.koin.dsl.binds
@@ -36,11 +33,9 @@ import org.koin.dsl.module
 
 val repositoryModule = module {
 
-    single { CoroutineScope(Dispatchers.IO + SupervisorJob()) }
-
     single<IOieRepository> { OieRepository(get(), get()) }
 
-    single { OieForecastRepository(get<ee.nano.data.remote.OpenMeteoRemoteDataSource>(), get()) } bind IOieForecastRepository::class
+    single { OieForecastRepository(get<ee.nano.data.remote.OpenMeteoRemoteDataSource>(), get(), scope = get()) } bind IOieForecastRepository::class
 
     single<IDiaryEntryRepository> { DiaryEntryRepositoryImpl(get()) }
 
@@ -56,7 +51,7 @@ val repositoryModule = module {
 
     single<IFirebaseProvider> { FirebaseProviderImpl(androidContext()) }
 
-    single { SyncService(androidContext(), get(), get(), get(), get(), get(), get(), get()) } binds arrayOf(
+    single { SyncService(androidContext(), get(), get(), get(), get(), get(), get(), get(), ioDispatcher = get(IO_DISPATCHER)) } binds arrayOf(
         SyncAuthState::class,
         OwnRemoteData::class,
         LinkedChildrenData::class,
@@ -78,7 +73,7 @@ val repositoryModule = module {
 
     single<IMedicationReminderScheduler> { MedicationReminderSchedulerImpl(androidContext()) }
 
-    single<IPendingExportFileStore> { PendingExportFileStoreImpl(androidContext().cacheDir) }
+    single<IPendingExportFileStore> { PendingExportFileStoreImpl(androidContext().cacheDir, get(IO_DISPATCHER)) }
 
     single {
         val contextRepo = get<ISelectedContextRepository>()

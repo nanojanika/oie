@@ -21,12 +21,16 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import ee.nano.util.AppLog
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MedicationReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -40,9 +44,9 @@ class MedicationReminderReceiver : BroadcastReceiver() {
     private fun handleAlarm(context: Context, intent: Intent) {
         val payload = ReminderPayload.from(intent) ?: return
 
+        val scope = ReminderCoroutines.scope
         val pendingResult = goAsync()
-        val scope = CoroutineScope(Dispatchers.IO)
-        scope.launch {
+        scope.launch(start = CoroutineStart.ATOMIC) {
             try {
                 val today = ee.nano.util.DateUtils.today()
                 if (!payload.isSnooze) {
@@ -82,6 +86,9 @@ class MedicationReminderReceiver : BroadcastReceiver() {
                 } else {
                     AppLog.d(TAG) { "Suppressed reminder ${payload.entryId}; advance=${decision.advanceRecurrence}" }
                 }
+            } catch (e: CancellationException) {
+                ensureActive()
+                AppLog.w(TAG, "Failed to display a reminder", e) { "entry ${payload.entryId}" }
             } catch (e: Exception) {
                 AppLog.w(TAG, "Failed to display a reminder", e) { "entry ${payload.entryId}" }
             } finally {
@@ -245,9 +252,9 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
         MedicationReminderScheduler.cancelSnoozeReminder(context, entryId, targetUid)
 
+        val scope = ReminderCoroutines.scope
         val pendingResult = goAsync()
-        val scope = CoroutineScope(Dispatchers.IO)
-        scope.launch {
+        scope.launch(start = CoroutineStart.ATOMIC) {
             completeTakenAction(
                 work = {
                     recordReminderTaken(
@@ -306,6 +313,9 @@ internal suspend fun completeTakenAction(
 ) {
     try {
         work()
+    } catch (cancelled: CancellationException) {
+        currentCoroutineContext().ensureActive()
+        onFailure(cancelled)
     } catch (error: Throwable) {
         onFailure(error)
     } finally {

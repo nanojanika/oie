@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-class AnalysisOrchestrator(private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)) {
+class AnalysisOrchestrator(private val scope: CoroutineScope) {
 
     private val lock = Any()
     private var latestRequestId: Long = 0L

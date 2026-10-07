@@ -12,14 +12,13 @@ import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.SyncAuthState
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import ee.nano.util.AppLog
 
 internal enum class MedicationSubjectKind { OWN, CHILD, DEPENDENT }
@@ -78,6 +77,7 @@ class ReminderSyncManager(
     private val ownerNickname: () -> String?,
     private val medications: IMedicationRepository,
     private val scope: CoroutineScope,
+    private val ioDispatcher: CoroutineDispatcher,
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = 60_000L
 ) {
@@ -256,7 +256,7 @@ class ReminderSyncManager(
             AppLog.d(tag) { "Synced remote reminder for ${reminderContext.personName ?:"self"} at ${entry.reminderTime}" }
         }
 
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             val targetUid = when (reminderContext.subjectKind) {
                 MedicationSubjectKind.OWN -> null
                 else -> reminderContext.reminderTargetUid ?: reminderContext.subjectUid
@@ -282,7 +282,7 @@ class ReminderSyncManager(
     private suspend fun autoAdoptReminders(
         context: ReminderContext,
         reminders: List<MedicationEntry>
-    ) = withContext(Dispatchers.IO) {
+    ) {
         reminders.forEach { remoteEntry ->
             try {
                 val roomTargetUid = if (context.subjectKind == MedicationSubjectKind.OWN) null else context.subjectUid

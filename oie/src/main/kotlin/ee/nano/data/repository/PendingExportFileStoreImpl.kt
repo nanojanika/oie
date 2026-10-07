@@ -2,15 +2,15 @@ package ee.nano.data.repository
 
 import ee.nano.domain.repository.IPendingExportFileStore
 import ee.nano.util.AppLog
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
 
-class PendingExportFileStoreImpl(cacheDir: File) : IPendingExportFileStore {
+class PendingExportFileStoreImpl(cacheDir: File, private val io: CoroutineDispatcher) : IPendingExportFileStore {
 
     private val dir = File(cacheDir, DIR_NAME)
 
-    override suspend fun write(fileName: String, csv: String): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun write(fileName: String, csv: String): Boolean = withContext(io) {
         val file = fileFor(fileName) ?: return@withContext false
         try {
             dir.mkdirs()
@@ -24,7 +24,7 @@ class PendingExportFileStoreImpl(cacheDir: File) : IPendingExportFileStore {
         }
     }
 
-    override suspend fun read(fileName: String): String? = withContext(Dispatchers.IO) {
+    override suspend fun read(fileName: String): String? = withContext(io) {
         val file = fileFor(fileName) ?: return@withContext null
         try {
             if (file.isFile) file.readText(Charsets.UTF_8) else null
@@ -35,11 +35,11 @@ class PendingExportFileStoreImpl(cacheDir: File) : IPendingExportFileStore {
     }
 
     override suspend fun delete(fileName: String) {
-        withContext(Dispatchers.IO) { fileFor(fileName)?.delete() }
+        withContext(io) { fileFor(fileName)?.delete() }
     }
 
     override suspend fun deleteAllExcept(keep: String?) {
-        withContext(Dispatchers.IO) { removeAllExcept(keep) }
+        withContext(io) { removeAllExcept(keep) }
     }
 
     private fun removeAllExcept(keep: String?) {

@@ -39,6 +39,7 @@ import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
+import ee.nano.data.repository.OieForecastRepository
 import ee.nano.sync.SyncBacklogScheduler
 import ee.nano.sync.SyncService
 import ee.nano.sync.SyncWorkerFactory
@@ -204,6 +205,22 @@ class KoinGraphTest {
     fun `the sync worker factory and the backlog scheduler resolve as process singles`() {
         assertSame(koin.get<SyncWorkerFactory>(), koin.get<SyncWorkerFactory>())
         assertSame(koin.get<SyncBacklogScheduler>(), koin.get<SyncBacklogScheduler>())
+    }
+
+    @Test
+    fun `every process-wide component runs in the one application scope`() {
+        val owners: List<Any> = listOf(
+            syncService,
+            koin.get<OutboxFlusher>(),
+            koin.get<PendingRemoteCleanupFlusher>(),
+            koin.get<SyncBacklogScheduler>(),
+            koin.get<OieForecastRepository>(),
+        )
+
+        owners.forEach { owner ->
+            val field = owner.javaClass.getDeclaredField("scope").apply { isAccessible = true }
+            assertSame("${owner.javaClass.simpleName} has a scope of its own", appScope, field.get(owner))
+        }
     }
 
     @Test

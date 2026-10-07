@@ -1,3 +1,3 @@
 package ee.nano.di
 
-val appModules = listOf(databaseModule, dataModule, repositoryModule, profileModule, medicationModule, viewModelModule)
+val appModules = listOf(coroutineModule, databaseModule, dataModule, repositoryModule, profileModule, medicationModule, viewModelModule)
