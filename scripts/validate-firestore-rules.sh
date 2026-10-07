@@ -56,6 +56,8 @@ require_text 'match /marks/{childUid}/diaryEntries/{entryId}' 'linked parent dia
 require_text 'match /marks/{childUid}/medicationEntries/{entryId}' 'linked parent medication entry write rules'
 require_text 'match /marks/{childUid}/medicationRecords/{recordId}' 'linked parent medication record write rules'
 require_text 'match /marks/{childUid}/medicationTakenLogs/{logId}' 'linked parent medication taken log write rules'
+require_text 'function isValidDiaryEntry(d, ks)' 'shape check of parent writes into a child diary'
+forbid_text 'allow write: if isSignedIn() && isLinkedParent(childUid) && isChildActive(childUid);' 'an unchecked parent write into child marks'
 require_text 'match /{document=**}' 'final deny-all rule'
 
 echo "Firestore rules static validation passed."
