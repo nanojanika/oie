@@ -6,8 +6,8 @@ import android.content.Context
 import android.content.Intent
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 
 internal suspend fun completeBootRescheduling(
@@ -41,6 +41,7 @@ internal val RESCHEDULE_ACTIONS: Set<String> = setOf(
     AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class BootReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -48,9 +49,10 @@ class BootReminderReceiver : BroadcastReceiver() {
         if (action !in RESCHEDULE_ACTIONS) return
 
         AppLog.d(TAG) { "Re-scheduling medication reminders on action: $action" }
+        val scope = ReminderCoroutines.scope
         val pendingResult = goAsync()
         val appContext = context.applicationContext
-        CoroutineScope(Dispatchers.IO).launch {
+        scope.launch(start = CoroutineStart.ATOMIC) {
             completeBootRescheduling(
                 reschedule = { rescheduleAfterBoot(appContext) },
                 onFailure = { error ->

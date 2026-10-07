@@ -53,10 +53,12 @@ import ee.nano.ui.forecast.OieForecastViewModel
 import ee.nano.ui.oie.OieViewModel
 import ee.nano.util.DateUtils
 import ee.nano.util.IClock
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlin.coroutines.ContinuationInterceptor
 
 internal fun correlationViewModel(
     diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
@@ -249,7 +251,9 @@ internal fun syncService(
     reminders: IMedicationReminderScheduler = FakeMedicationReminderScheduler(),
     firebase: IFirebaseProvider = FakeFirebaseProvider(),
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
+    ioDispatcher: CoroutineDispatcher = scope.coroutineContext[ContinuationInterceptor] as? CoroutineDispatcher ?: Dispatchers.Unconfined,
 ) = SyncService(
     context = context, scope = scope, profileStore = profileStore, medications = medications,
     localDataWipe = localDataWipe, reminders = reminders, firebase = firebase, pendingCleanups = pendingCleanups,
+    ioDispatcher = ioDispatcher,
 )

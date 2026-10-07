@@ -5,6 +5,10 @@ import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.ui.diary.reminderEnabledForSave
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
@@ -124,6 +128,40 @@ class MedicationReminderRegressionTest {
         )
 
         assertEquals(failure, reportedFailure)
+        assertTrue(receiverFinished)
+    }
+
+    @Test
+    fun `a cancelled taken action finishes the broadcast without reporting a failure`() = runTest {
+        var reportedFailure: Throwable? = null
+        var receiverFinished = false
+        val job = launch {
+            completeTakenAction(
+                work = { awaitCancellation() },
+                onFailure = { reportedFailure = it },
+                finish = { receiverFinished = true }
+            )
+        }
+        yield()
+
+        job.cancelAndJoin()
+
+        assertNull(reportedFailure)
+        assertTrue(receiverFinished)
+    }
+
+    @Test
+    fun `a taken action that times out inside its work is reported as a failure`() = runTest {
+        var reportedFailure: Throwable? = null
+        var receiverFinished = false
+
+        completeTakenAction(
+            work = { withTimeout(10) { awaitCancellation() } },
+            onFailure = { reportedFailure = it },
+            finish = { receiverFinished = true }
+        )
+
+        assertTrue(reportedFailure is TimeoutCancellationException)
         assertTrue(receiverFinished)
     }
 

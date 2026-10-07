@@ -23,6 +23,7 @@ import ee.nano.domain.repository.IPendingCleanupRepository
 import ee.nano.domain.sync.*
 import ee.nano.notification.ReminderSyncManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -48,7 +49,8 @@ class SyncService(
     private val localDataWipe: ILocalDataWipe,
     private val reminders: IMedicationReminderScheduler,
     private val firebase: IFirebaseProvider,
-    pendingCleanups: IPendingCleanupRepository
+    pendingCleanups: IPendingCleanupRepository,
+    ioDispatcher: CoroutineDispatcher,
 ) : SyncAuthState, OwnRemoteData, LinkedChildrenData, DependentsData, LinkedParentsData, ListenerSettlement,
     RelationsState, RelationCommands, DiaryRemoteWrites, MedicationRemoteWrites, AccountCommands {
     private val authManager = AuthSyncManager(scope)
@@ -121,7 +123,7 @@ class SyncService(
         )
     )
 
-    private val reminderSyncManager = ReminderSyncManager(context, this, this, this, this, ::getOwnerNickname, medications, scope)
+    private val reminderSyncManager = ReminderSyncManager(context, this, this, this, this, ::getOwnerNickname, medications, scope, ioDispatcher)
 
     init {
         tryInit()
