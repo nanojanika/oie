@@ -71,15 +71,21 @@ class FakeFirestore {
 
     fun data(path: String): Map<String, Any?>? = store[path]?.let(::copyOf)
 
-    fun fail(path: String, error: Exception = RuntimeException("offline"), on: On = On.ALL) {
-        faults[path] = Fault(on, error)
+    fun fail(
+        path: String,
+        error: Exception = RuntimeException("offline"),
+        on: On = On.ALL,
+        whenData: ((Map<String, Any?>) -> Boolean)? = null
+    ) {
+        faults[path] = Fault(on, error, whenData)
     }
 
     fun hang(path: String, on: On = On.ALL) {
         faults[path] = Fault(on, error = null)
     }
 
-    fun emit(path: String, fromCache: Boolean = false) = deliver(path, null, fromCache)
+    fun emit(path: String, fromCache: Boolean = false, pendingWrites: Boolean = false) =
+        deliver(path, null, fromCache, pendingWrites)
 
     fun emitError(path: String, error: FirebaseFirestoreException = mockk(name = "listen error")) = deliver(path, error)
 
@@ -154,7 +160,7 @@ class FakeFirestore {
     private fun commit(ws: List<Write>): Task<Void> {
         val staged = HashMap(store)
         for (w in ws) {
-            faultAt(w.path)?.takeIf { it.on.matches(accessOf(w.op)) }?.let { return it.task() }
+            faultAt(w.path)?.takeIf { it.on.matches(accessOf(w.op)) && it.appliesTo(w.data) }?.let { return it.task() }
             if (!apply(staged, w)) {
                 return Tasks.forException(firestoreError("NOT_FOUND", "No document to update: ${w.path}"))
             }
@@ -175,7 +181,7 @@ class FakeFirestore {
     }
 
     private fun <T> read(path: String, result: () -> T): Task<T> =
-        faultAt(path)?.takeIf { it.on.matches(On.READ) }?.task() ?: Tasks.forResult(result())
+        faultAt(path)?.takeIf { it.on.matches(On.READ) && it.whenData == null }?.task() ?: Tasks.forResult(result())
 
     private fun faultAt(path: String): Fault? = faults[path] ?: faults[path.substringBeforeLast('/') + "/*"]
 
@@ -185,11 +191,14 @@ class FakeFirestore {
         Op.DELETE -> On.DELETE
     }
 
-    private fun documentSnapshot(path: String, fromCache: Boolean = false): DocumentSnapshot {
+    private fun documentSnapshot(path: String, fromCache: Boolean = false, pendingWrites: Boolean = false): DocumentSnapshot {
         val fields = store[path]?.let(::copyOf)
         val ref = document(path)
         val snap = mockk<DocumentSnapshot>()
-        every { snap.metadata } returns mockk<SnapshotMetadata> { every { isFromCache } returns fromCache }
+        every { snap.metadata } returns mockk<SnapshotMetadata> {
+            every { isFromCache } returns fromCache
+            every { hasPendingWrites() } returns pendingWrites
+        }
         every { snap.id } returns path.substringAfterLast('/')
         every { snap.reference } returns ref
         every { snap.exists() } returns (fields != null)
@@ -223,13 +232,13 @@ class FakeFirestore {
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun deliver(path: String, error: FirebaseFirestoreException?, fromCache: Boolean = false) {
+    private fun deliver(path: String, error: FirebaseFirestoreException?, fromCache: Boolean = false, pendingWrites: Boolean = false) {
         val targets = listeners.filter { it.path == path && !it.removed }
         check(targets.isNotEmpty()) { "No active listener on $path" }
         targets.forEach { l ->
             if (l.removed) return@forEach
             if (l.isDocument) {
-                (l.listener as EventListener<DocumentSnapshot>).onEvent(if (error == null) documentSnapshot(path, fromCache) else null, error)
+                (l.listener as EventListener<DocumentSnapshot>).onEvent(if (error == null) documentSnapshot(path, fromCache, pendingWrites) else null, error)
             } else {
                 (l.listener as EventListener<QuerySnapshot>).onEvent(if (error == null) querySnapshot(path, fromCache) else null, error)
             }
@@ -240,8 +249,10 @@ class FakeFirestore {
         var removed = false
     }
 
-    private class Fault(val on: On, val error: Exception?) {
+    private class Fault(val on: On, val error: Exception?, val whenData: ((Map<String, Any?>) -> Boolean)? = null) {
         fun <T> task(): Task<T> = error?.let { Tasks.forException<T>(it) } ?: TaskCompletionSource<T>().task
+
+        fun appliesTo(data: Map<String, Any?>?): Boolean = whenData?.invoke(data.orEmpty()) ?: true
     }
 
     private fun pathOf(ref: DocumentReference): String = ref.path

@@ -168,6 +168,94 @@ class ProfileSyncManagerTest {
     }
 
     @Test
+    fun `a refused merge with the role is sent again without it and the parent copies still follow`() = runManagerTest {
+        every { profileStore.isSetupComplete() } returns true
+        every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
+        fake.seed("users/$PARENT/linkedChildren/$CHILD")
+        fake.fail(
+            "users/$PARENT/profile/data", FakeFirestore.permissionDenied(), FakeFirestore.On.SET,
+            whenData = { "role" in it }
+        )
+
+        manager.uploadProfile(fake.db, PARENT)
+
+        assertEquals(
+            listOf(
+                Write(Op.SET, "users/$PARENT/profile/data", mapOf("nickname" to "Ema", "avatar" to "🌷"), merge = true),
+                Write(Op.SET, "users/$CHILD/linkedParents/$PARENT", mapOf("nickname" to "Ema", "avatar" to "🌷"), merge = true)
+            ),
+            fake.writes
+        )
+        assertEquals(1, appLog.count("ProfileSyncManager") { it.startsWith("Profile upload with the role refused; retrying without it") })
+        assertEquals(0, appLog.count("ProfileSyncManager") { it.startsWith("Profile upload failed") })
+    }
+
+    @Test
+    fun `the retry sends the nickname and avatar stored now, and the parent copies follow them`() = runManagerTest {
+        var local = UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
+        every { profileStore.isSetupComplete() } returns true
+        every { profileStore.get() } answers { local.also { local = it.copy(nickname = "Emme", avatar = "🌻") } }
+        fake.seed("users/$PARENT/linkedChildren/$CHILD")
+        fake.fail(
+            "users/$PARENT/profile/data", FakeFirestore.permissionDenied(), FakeFirestore.On.SET,
+            whenData = { "role" in it }
+        )
+
+        manager.uploadProfile(fake.db, PARENT)
+
+        val newer = mapOf("nickname" to "Emme", "avatar" to "🌻")
+        assertEquals(
+            listOf(
+                Write(Op.SET, "users/$PARENT/profile/data", newer, merge = true),
+                Write(Op.SET, "users/$CHILD/linkedParents/$PARENT", newer, merge = true)
+            ),
+            fake.writes
+        )
+    }
+
+    @Test
+    fun `a refused retry is logged once as a failed upload and writes no parent copies`() = runManagerTest {
+        every { profileStore.isSetupComplete() } returns true
+        every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
+        fake.seed("users/$PARENT/linkedChildren/$CHILD")
+        fake.fail("users/$PARENT/profile/data", FakeFirestore.permissionDenied(), FakeFirestore.On.SET)
+
+        manager.uploadProfile(fake.db, PARENT)
+
+        assertTrue(fake.writes.isEmpty())
+        assertEquals(1, appLog.count("ProfileSyncManager") { it.startsWith("Profile upload with the role refused; retrying without it") })
+        assertEquals(1, appLog.count("ProfileSyncManager") { it.startsWith("Profile upload failed") })
+    }
+
+    @Test
+    fun `a merge with the role that fails for another reason is not retried`() = runManagerTest {
+        every { profileStore.isSetupComplete() } returns true
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🦊", role = UserProfile.ROLE_CHILD)
+        fake.fail("users/$CHILD/profile/data", on = FakeFirestore.On.SET, whenData = { "role" in it })
+
+        manager.uploadProfile(fake.db, CHILD)
+
+        assertTrue(fake.writes.isEmpty())
+        assertNull(fake.data("users/$CHILD/profile/data"))
+        assertEquals(1, appLog.count("ProfileSyncManager") { it.startsWith("Profile upload failed") })
+        assertEquals(0, appLog.count("ProfileSyncManager") { it.startsWith("Profile upload with the role refused; retrying without it") })
+    }
+
+    @Test
+    fun `a refused merge without the role is not retried`() = runManagerTest {
+        every { profileStore.isSetupComplete() } returns true
+        every { profileStore.get() } returns UserProfile(nickname = "Mari", avatar = "🦊", role = UserProfile.ROLE_CHILD)
+        fake.seed("users/$CHILD/profile/data", mapOf("role" to UserProfile.ROLE_PARENT))
+        fake.fail("users/$CHILD/profile/data", FakeFirestore.permissionDenied(), FakeFirestore.On.SET)
+
+        manager.uploadProfile(fake.db, CHILD)
+
+        assertTrue(fake.writes.isEmpty())
+        assertEquals(0, appLog.count("ProfileSyncManager") { it.startsWith("Profile upload with the role refused; retrying without it") })
+        assertEquals(1, appLog.count("ProfileSyncManager") { it.startsWith("Profile upload failed") })
+    }
+
+    @Test
     fun `uploadProfile copies nickname and avatar to each linked child's linkedParents entry`() = runManagerTest {
         every { profileStore.get() } returns UserProfile(nickname = "Ema", avatar = "🌷", role = UserProfile.ROLE_PARENT)
         fake.seed("users/$PARENT/linkedChildren/$CHILD")
@@ -444,6 +532,66 @@ class ProfileSyncManagerTest {
         fake.emit("users/$CHILD/profile/data")
 
         verify(exactly = 1) { profileStore.save(UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT, isInactive = true)) }
+    }
+
+    @Test
+    fun `a server-confirmed pending deletion on an active account with no request is cleared`() = runManagerTest {
+        var local = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD)
+        every { profileStore.get() } answers { local }
+        every { profileStore.save(any()) } answers { local = firstArg() }
+        fake.seed("users/$CHILD/profile/data", mapOf("role" to UserProfile.ROLE_CHILD, "pendingDeletion" to true))
+        manager.listenToOwnProfile(fake.db, CHILD) {}
+
+        fake.emit("users/$CHILD/profile/data")
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(Write(Op.UPDATE, "users/$CHILD/profile/data", mapOf("pendingDeletion" to false))),
+            fake.writes
+        )
+        assertEquals(1, appLog.count("ProfileSyncManager", "Cleared a pending deletion that had no request"))
+    }
+
+    @Test
+    fun `a pending deletion keeps its flag while the request exists, on a closed account, or unconfirmed`() = runManagerTest {
+        var local = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD)
+        every { profileStore.get() } answers { local }
+        every { profileStore.save(any()) } answers { local = firstArg() }
+        val profile = "users/$CHILD/profile/data"
+        manager.listenToOwnProfile(fake.db, CHILD) {}
+
+        fake.seed(profile, mapOf("role" to UserProfile.ROLE_CHILD, "pendingDeletion" to true))
+        fake.seed("accountDeletionRequests/$CHILD", mapOf("nickname" to "Mari"))
+        fake.emit(profile)
+        advanceUntilIdle()
+        fake.remove("accountDeletionRequests/$CHILD")
+        fake.emit(profile, fromCache = true)
+        fake.emit(profile, pendingWrites = true)
+        fake.seed(profile, mapOf("role" to UserProfile.ROLE_CHILD, "pendingDeletion" to true, "isInactive" to true))
+        fake.emit(profile)
+        advanceUntilIdle()
+
+        assertTrue(fake.writes.isEmpty())
+    }
+
+    @Test
+    fun `a failed pending-deletion check is logged and a later snapshot tries again`() = runManagerTest {
+        var local = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD)
+        every { profileStore.get() } answers { local }
+        every { profileStore.save(any()) } answers { local = firstArg() }
+        val profile = "users/$CHILD/profile/data"
+        fake.seed(profile, mapOf("role" to UserProfile.ROLE_CHILD, "pendingDeletion" to true))
+        fake.fail("accountDeletionRequests/$CHILD", on = FakeFirestore.On.READ)
+        manager.listenToOwnProfile(fake.db, CHILD) {}
+
+        fake.emit(profile)
+        advanceUntilIdle()
+        fake.fail("accountDeletionRequests/$CHILD", on = FakeFirestore.On.DELETE)
+        fake.emit(profile)
+        advanceUntilIdle()
+
+        assertEquals(1, appLog.count("ProfileSyncManager") { it.startsWith("Clearing a pending deletion without a request failed") })
+        assertEquals(listOf(Write(Op.UPDATE, profile, mapOf("pendingDeletion" to false))), fake.writes)
     }
 
     @Test

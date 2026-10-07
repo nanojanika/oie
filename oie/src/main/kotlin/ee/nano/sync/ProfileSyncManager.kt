@@ -4,6 +4,7 @@ import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import ee.nano.data.local.UserProfileStore
 import ee.nano.domain.model.*
 import kotlinx.coroutines.CancellationException
@@ -15,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.absoluteValue
 import ee.nano.util.AppLog
 
@@ -111,8 +113,25 @@ class ProfileSyncManager(
             }
             val fields = mutableMapOf<String, Any>("nickname" to profile.nickname, "avatar" to profile.avatar)
             if (writeRole) fields["role"] = profile.role
-            profileRef.set(fields, SetOptions.merge()).await()
-            updateLinkedParentProfileCopies(db, uid, profile.nickname, profile.avatar)
+            var uploaded = profile
+            try {
+                profileRef.set(fields, SetOptions.merge()).await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!writeRole || !e.isPermissionDenied()) throw e
+                AppLog.w(TAG, "Profile upload with the role refused; retrying without it", e)
+                uploaded = profileStore.get()
+                try {
+                    profileRef.set(mapOf("nickname" to uploaded.nickname, "avatar" to uploaded.avatar), SetOptions.merge()).await()
+                } catch (retry: CancellationException) {
+                    throw retry
+                } catch (retry: Exception) {
+                    retry.addSuppressed(e)
+                    throw retry
+                }
+            }
+            updateLinkedParentProfileCopies(db, uid, uploaded.nickname, uploaded.avatar)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -258,7 +277,31 @@ class ProfileSyncManager(
                     profileStore.save(local.copy(role = remoteRole, isInactive = isInactive, pendingDeletion = pendingDeletion))
                     if (remoteRole == UserProfile.ROLE_PARENT) onRoleChange(false)
                 }
+                if (pendingDeletion && !isInactive && !doc.metadata.isFromCache && !doc.metadata.hasPendingWrites()) {
+                    clearPendingDeletionWithoutRequest(db, uid, doc.reference)
+                }
             }
+    }
+
+    private val pendingDeletionCheckRunning = AtomicBoolean(false)
+
+    private fun clearPendingDeletionWithoutRequest(db: FirebaseFirestore, uid: String, profileRef: DocumentReference) {
+        if (!pendingDeletionCheckRunning.compareAndSet(false, true)) return
+        scope.launch {
+            try {
+                val request = db.collection("accountDeletionRequests").document(uid).get(Source.SERVER).await()
+                if (!request.exists()) {
+                    profileRef.update("pendingDeletion", false).await()
+                    AppLog.i(TAG) { "Cleared a pending deletion that had no request" }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Clearing a pending deletion without a request failed", e)
+            } finally {
+                pendingDeletionCheckRunning.set(false)
+            }
+        }
     }
 
     fun createDependent(db: FirebaseFirestore, parentUid: String, nickname: String, avatar: String, onLastError: (String) -> Unit) {

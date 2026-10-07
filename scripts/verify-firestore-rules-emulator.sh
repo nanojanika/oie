@@ -380,6 +380,8 @@ expect_status 200 PATCH 'users/own1/profile/data?updateMask.fieldPaths=nickname&
 expect_status 200 PATCH 'users/own1/profile/data?updateMask.fieldPaths=pairingCode' "{\"fields\":{\"pairingCode\":$(str OWN1CODE)}}" own1
 expect_status 200 PATCH 'users/own1/profile/data?updateMask.fieldPaths=nickname&updateMask.fieldPaths=avatar' "{\"fields\":{\"nickname\":$(str Renamed),\"avatar\":$(str owl)}}" own1
 
+expect_status 403 PATCH 'users/own1/profile/data?updateMask.fieldPaths=nickname&updateMask.fieldPaths=avatar&updateMask.fieldPaths=role' "{\"fields\":{\"nickname\":$(str Late),\"avatar\":$(str owl),\"role\":$(str parent)}}" own1
+expect_status 200 PATCH 'users/own1/profile/data?updateMask.fieldPaths=nickname&updateMask.fieldPaths=avatar' "{\"fields\":{\"nickname\":$(str Late),\"avatar\":$(str owl)}}" own1
 expect_status 403 PATCH 'users/own1/profile/data?updateMask.fieldPaths=role' "{\"fields\":{\"role\":$(str parent)}}" own1
 expect_status 403 PATCH 'users/own1/profile/data?updateMask.fieldPaths=role' '{"fields":{}}' own1
 expect_status 403 PATCH 'users/own1/profile/data' "{\"fields\":{\"nickname\":$(str Renamed),\"role\":$(str parent)}}" own1
