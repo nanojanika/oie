@@ -183,7 +183,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
 
         val body = payload.notes.ifBlank { AppStrings.get("notif.med_body_default", lang) }
         val displayName = AppStrings.translateMedicationName(medName, lang, payload.isCustom)
-        val title = payload.targetName?.let { "$it: $displayName" } ?: displayName
+        val title = payload.targetName?.takeIf { it.isNotBlank() }?.let { "$it: $displayName" } ?: displayName
         val notification = androidx.core.app.NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
