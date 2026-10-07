@@ -12,6 +12,7 @@ import ee.nano.domain.model.SentRecord
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SyncState
 import ee.nano.domain.repository.IOutboxRepository
+import kotlinx.coroutines.flow.Flow
 
 class OutboxRepositoryImpl(private val dao: DiaryDao) : IOutboxRepository {
 
@@ -25,6 +26,8 @@ class OutboxRepositoryImpl(private val dao: DiaryDao) : IOutboxRepository {
         dao.getPendingQuickMarks().mapTo(this) { OutboxRow.Quick(it) }
         dao.getPendingSymptomMarks().mapTo(this) { OutboxRow.Symptom(it) }
     }
+
+    override fun observePendingCount(): Flow<Int> = dao.observePendingOutboxCount()
 
     override suspend fun markSynced(row: OutboxRow): Boolean = when (row) {
         is OutboxRow.Record -> dao.markMedicationRecordSynced(row.id, row.updatedAt)

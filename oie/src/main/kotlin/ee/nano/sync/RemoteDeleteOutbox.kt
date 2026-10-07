@@ -11,7 +11,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -26,15 +28,22 @@ internal class RemoteDeleteOutbox(
 
     private val order = Mutex()
 
+    private val liveSends = HashMap<Long, Deferred<Exception?>>()
+
     override fun queueRemoteDelete(kind: String, remoteId: Long, targetUid: String?, sendTo: String?) {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val tombstone = PendingRemoteCleanup.tombstone(kind, remoteId, targetUid, clock())
             var rowId: Long? = null
             val sending = order.withLock {
                 rowId = insertOrNull(tombstone)
-                sendTo?.let { issue(kind, it, remoteId) }
+                sendTo?.let { issue(kind, it, remoteId) }?.also { send -> rowId?.let { liveSends[it] = send } }
             } ?: return@launch
-            when (val failure = sending.await()) {
+            val failure = try {
+                sending.await()
+            } finally {
+                withContext(NonCancellable) { rowId?.let { order.withLock { liveSends.remove(it) } } }
+            }
+            when (failure) {
                 null -> {
                     rowId?.let { deleteRow(it) }
                     onSent(null)
@@ -73,6 +82,7 @@ internal class RemoteDeleteOutbox(
     suspend fun sendQueued(tombstone: PendingRemoteCleanup, uid: String): Boolean {
         val sending = order.withLock {
             if (!pendingCleanups.pendingRemoteCleanupExists(tombstone.id)) return false
+            liveSends[tombstone.id]?.let { return@withLock it }
             val copyStamp = mirror.updatedAtOf(tombstone.kind, tombstone.targetUid, tombstone.loserId)
             if (copyStamp != null && copyStamp > tombstone.survivorId) return true
             issue(tombstone.kind, uid, tombstone.loserId)

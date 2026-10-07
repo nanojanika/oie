@@ -38,7 +38,9 @@ import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
+import ee.nano.sync.SyncBacklogScheduler
 import ee.nano.sync.SyncService
+import ee.nano.sync.SyncWorkerFactory
 import ee.nano.sync.SyncViewModel
 import ee.nano.testsupport.AppLogRule
 import ee.nano.ui.analysis.AnalysisDataViewModel
@@ -194,6 +196,12 @@ class KoinGraphTest {
     fun `the outbox flusher is one process single behind its port`() {
         assertSame(koin.get<OutboxFlusher>(), koin.get<OutboxFlush>())
         assertSame(koin.get<IOutboxRepository>(), koin.get<IOutboxRepository>())
+    }
+
+    @Test
+    fun `the sync worker factory and the backlog scheduler resolve as process singles`() {
+        assertSame(koin.get<SyncWorkerFactory>(), koin.get<SyncWorkerFactory>())
+        assertSame(koin.get<SyncBacklogScheduler>(), koin.get<SyncBacklogScheduler>())
     }
 
     @Test

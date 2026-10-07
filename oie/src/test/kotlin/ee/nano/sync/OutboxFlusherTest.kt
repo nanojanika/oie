@@ -30,6 +30,8 @@ import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -37,6 +39,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -276,6 +279,101 @@ class OutboxFlusherTest {
 
         assertEquals(2, sent("uploadSymptomMarkAwait").size)
         assertEquals(emptyList<Pair<String, Long>>(), pending())
+    }
+
+    @Test
+    fun `a drain sends every pending row, also one written during it, and reports the backlog clear`() = outboxTest {
+        sync.currentUid.value = ME
+        dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY))
+        var wroteMore = false
+        sync.duringAwait = {
+            if (!wroteMore) {
+                wroteMore = true
+                dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+            }
+        }
+
+        assertEquals(DrainResult.CLEAR, flusher().drain())
+
+        assertEquals(1, sent("uploadSymptomMarkAwait").size)
+        assertEquals(1, sent("uploadQuickMarkAwait").size)
+        assertEquals(emptyList<Pair<String, Long>>(), pending())
+        assertEquals(0, outbox.observePendingCount().first())
+    }
+
+    @Test
+    fun `a drain whose send fails asks for a retry and keeps the row`() = outboxTest {
+        sync.currentUid.value = ME
+        dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY))
+        sync.awaitFailure = IllegalStateException("offline")
+
+        assertEquals(DrainResult.RETRY, flusher().drain())
+        assertEquals(listOf("Symptom" to 70L), pending())
+        assertEquals(1, outbox.observePendingCount().first())
+    }
+
+    @Test
+    fun `a drain leaves a rules rejection and a person not writable yet after one try each, without a timer retry`() = outboxTest {
+        sync.currentUid.value = ME
+        dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY))
+        dayMarks.insertSymptomMark(SymptomMark(id = 71, date = DAY, targetUid = CHILD))
+        dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        sync.duringAwait = { call -> if ((call.args[1] as? SymptomMark)?.id == 70L) throw FakeFirestore.permissionDenied() }
+
+        assertEquals(DrainResult.LEFT, flusher().drain())
+        advanceTimeBy(60 * 60_000L)
+        runCurrent()
+
+        assertTrue(sync.writeRejected.value)
+        assertEquals("the refused row is not sent again by a later pass or a timer", 1, sent("uploadSymptomMarkAwait").size)
+        assertEquals(listOf("Symptom" to 70L, "Symptom" to 71L), pending())
+    }
+
+    @Test
+    fun `a drain while signed out sends nothing and leaves the backlog`() = outboxTest {
+        dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY))
+
+        assertEquals(DrainResult.LEFT, flusher().drain())
+        assertTrue(sync.calls.isEmpty())
+    }
+
+    @Test
+    fun `a drain waits for a row another flush is sending instead of sending it again`() = outboxTest {
+        sync.currentUid.value = ME
+        dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY))
+        val release = CompletableDeferred<Unit>()
+        sync.duringAwait = { release.await() }
+        val flusher = flusher()
+        flusher.flushOutbox()
+        runCurrent()
+
+        val drained = async { flusher.drain() }
+        runCurrent()
+        assertFalse(drained.isCompleted)
+        release.complete(Unit)
+
+        assertEquals(DrainResult.CLEAR, drained.await())
+        assertEquals(1, sent("uploadSymptomMarkAwait").size)
+        assertEquals(emptyList<Pair<String, Long>>(), pending())
+    }
+
+    @Test
+    fun `a drain counts the failure of a row another flush was sending`() = outboxTest {
+        sync.currentUid.value = ME
+        dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY))
+        val release = CompletableDeferred<Unit>()
+        sync.duringAwait = { release.await() }
+        sync.awaitFailure = IllegalStateException("offline")
+        val flusher = flusher()
+        flusher.flushOutbox()
+        runCurrent()
+
+        val drained = async { flusher.drain() }
+        runCurrent()
+        release.complete(Unit)
+
+        assertEquals(DrainResult.RETRY, drained.await())
+        assertEquals(1, sent("uploadSymptomMarkAwait").size)
     }
 
     private companion object {

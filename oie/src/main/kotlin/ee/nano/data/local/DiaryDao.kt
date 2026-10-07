@@ -129,6 +129,16 @@ interface DiaryDao : SymptomDao, MedicationDao {
     @Query("SELECT * FROM symptom_marks WHERE sync_state = 'PENDING' ORDER BY updated_at ASC, id ASC")
     suspend fun getPendingSymptomMarks(): List<SymptomMark>
 
+    @Query(
+        "SELECT (SELECT COUNT(*) FROM diary_entries WHERE sync_state = 'PENDING')" +
+            " + (SELECT COUNT(*) FROM quick_marks WHERE sync_state = 'PENDING')" +
+            " + (SELECT COUNT(*) FROM symptom_marks WHERE sync_state = 'PENDING')" +
+            " + (SELECT COUNT(*) FROM medication_records WHERE sync_state = 'PENDING')" +
+            " + (SELECT COUNT(*) FROM medication_entries WHERE sync_state = 'PENDING')" +
+            " + (SELECT COUNT(*) FROM medication_taken_log WHERE sync_state = 'PENDING')"
+    )
+    fun observePendingOutboxCount(): Flow<Int>
+
     @Query("UPDATE diary_entries SET sync_state = 'SYNCED' WHERE id = :id AND updated_at = :updatedAt AND sync_state = 'PENDING'")
     suspend fun markDiaryEntrySynced(id: Long, updatedAt: Long): Int
 
