@@ -68,8 +68,7 @@ class MedicationSyncManagerTest {
 
     @Test
     fun `medication record delete removes the owner's document`() = runManagerTest {
-        manager.deleteMedicationRecordRemote(db, ME, ME, 41L, isDependent = false)
-        advanceUntilIdle()
+        manager.deleteMedicationRecordRemoteAwait(db, ME, ME, 41L, isDependent = false)
 
         assertEquals(listOf(Write(Op.DELETE, "marks/$ME/medicationRecords/41")), fake.writes)
     }
@@ -77,8 +76,8 @@ class MedicationSyncManagerTest {
     @Test
     fun `a dependent's medication record is set and deleted under the parent's dependents`() = runManagerTest {
         manager.uploadMedicationRecord(db, ME, DEP, record, isDependent = true)
-        manager.deleteMedicationRecordRemote(db, ME, DEP, 42L, isDependent = true)
         advanceUntilIdle()
+        manager.deleteMedicationRecordRemoteAwait(db, ME, DEP, 42L, isDependent = true)
 
         assertEquals(
             listOf(
@@ -155,18 +154,12 @@ class MedicationSyncManagerTest {
     }
 
     @Test
-    fun `every medication write and delete rejected by the rules is reported once`() = runManagerTest {
+    fun `every medication upload rejected by the rules is reported once`() = runManagerTest {
         val cases: List<Pair<String, (MedicationSyncManager) -> Unit>> = listOf(
             "marks/$CHILD/medicationRecords/41" to { m -> m.uploadMedicationRecord(db, ME, CHILD, record, isDependent = false) },
-            "marks/$CHILD/medicationRecords/42" to { m -> m.deleteMedicationRecordRemote(db, ME, CHILD, 42L, isDependent = false) },
             "marks/$ME/dependents/$DEP/medicationRecords/43" to { m -> m.uploadMedicationRecord(db, ME, DEP, record.copy(id = 43L), isDependent = true) },
-            "marks/$ME/dependents/$DEP/medicationRecords/44" to { m -> m.deleteMedicationRecordRemote(db, ME, DEP, 44L, isDependent = true) },
             "marks/$CHILD/medicationEntries/51" to { m -> m.uploadMedicationEntry(db, ME, CHILD, entry, null, isDependent = false) },
             "marks/$ME/dependents/$DEP/medicationEntries/51" to { m -> m.uploadMedicationEntry(db, ME, DEP, entry, null, isDependent = true) },
-            "marks/$CHILD/medicationEntries/52" to { m -> m.deleteMedicationEntryRemote(db, ME, CHILD, 52L, isDependent = false) },
-            "marks/$ME/dependents/$DEP/medicationEntries/53" to { m -> m.deleteMedicationEntryRemote(db, ME, DEP, 53L, isDependent = true) },
-            "marks/$CHILD/medicationTakenLogs/61" to { m -> m.deleteMedicationTakenLogRemote(db, ME, CHILD, 61L, isDependent = false) },
-            "marks/$ME/dependents/$DEP/medicationTakenLogs/62" to { m -> m.deleteMedicationTakenLogRemote(db, ME, DEP, 62L, isDependent = true) }
         )
         cases.forEach { (path, write) ->
             val before = rejections
@@ -182,9 +175,8 @@ class MedicationSyncManagerTest {
 
     @Test
     fun `medication entry deletes use the own and the dependent path`() = runManagerTest {
-        manager.deleteMedicationEntryRemote(db, ME, ME, 51L, isDependent = false)
-        manager.deleteMedicationEntryRemote(db, ME, DEP, 52L, isDependent = true)
-        advanceUntilIdle()
+        manager.deleteMedicationEntryRemoteAwait(db, ME, ME, 51L, isDependent = false)
+        manager.deleteMedicationEntryRemoteAwait(db, ME, DEP, 52L, isDependent = true)
 
         assertEquals(
             listOf(
@@ -280,9 +272,8 @@ class MedicationSyncManagerTest {
 
     @Test
     fun `taken log deletes use the own and the dependent path`() = runManagerTest {
-        manager.deleteMedicationTakenLogRemote(db, ME, CHILD, 61L, isDependent = false)
-        manager.deleteMedicationTakenLogRemote(db, ME, DEP, 62L, isDependent = true)
-        advanceUntilIdle()
+        manager.deleteMedicationTakenLogRemoteAwait(db, ME, CHILD, 61L, isDependent = false)
+        manager.deleteMedicationTakenLogRemoteAwait(db, ME, DEP, 62L, isDependent = true)
 
         assertEquals(
             listOf(
@@ -294,14 +285,15 @@ class MedicationSyncManagerTest {
     }
 
     @Test
-    fun `taken log delete failing with a plain exception is only logged`() = runManagerTest {
-        fake.fail("marks/$CHILD/medicationTakenLogs/61")
+    fun `an awaited delete throws its failure to the tombstone queue and reports nothing itself`() = runManagerTest {
+        val denied = FakeFirestore.permissionDenied()
+        fake.fail("marks/$CHILD/medicationTakenLogs/61", denied)
 
-        manager.deleteMedicationTakenLogRemote(db, ME, CHILD, 61L, isDependent = false)
-        advanceUntilIdle()
+        val thrown = runCatching { manager.deleteMedicationTakenLogRemoteAwait(db, ME, CHILD, 61L, isDependent = false) }
 
+        assertSame(denied, thrown.exceptionOrNull())
         assertEquals(0, rejections)
-        assertEquals(1, appLog.count("MedicationSyncManager", "MedicationTakenLog delete failed: offline"))
+        assertTrue(fake.writes.isEmpty())
     }
 
     @Test

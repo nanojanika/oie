@@ -36,9 +36,9 @@ class ToggleDayMarkUseCaseTest {
         get() = sync.calls.map { call ->
             when (call.name) {
                 "uploadDiaryEntryFull" -> "saved ${(call.args[1] as DiaryEntry).id} ${(call.args[2] as List<*>).map { (it as DiarySymptom).symptomId }} ${(call.args[3] as List<*>).size}"
-                "deleteDiaryEntryRemote" -> "deleted ${call.args[1]}"
+                "deleteDiaryEntryRemoteAwait" -> "deleted ${call.args[1]}"
                 "uploadSymptomMark" -> "mark ${(call.args[1] as SymptomMark).id} null"
-                "deleteSymptomMarkRemote" -> "mark null ${call.args[1]}"
+                "deleteSymptomMarkRemoteAwait" -> "mark null ${call.args[1]}"
                 else -> call.name
             }
         }

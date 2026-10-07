@@ -11,11 +11,17 @@ import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.repository.IPersonCacheRepository.Companion.TYPE_CHILD
+import ee.nano.domain.model.PendingRemoteCleanup
+import ee.nano.domain.model.medicationTakenFactId
+import ee.nano.testsupport.FakePendingCleanupRepository
 import ee.nano.testsupport.FakePersonCacheRepository
 import ee.nano.testsupport.FakeSymptomCatalogRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.remoteCleanupFlusher
 import ee.nano.testsupport.remoteWriteRouter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,7 +39,11 @@ class RemoteWriteRouterTest {
         remoteOwnSymptomMarks.value = listOf(SymptomMark(id = 4L, date = DAY))
     }
     private val catalog = FakeSymptomCatalogRepository()
-    private val router = remoteWriteRouter(sync, profile, personCache, catalog, currentStationId = { 23 })
+    private val queue = FakePendingCleanupRepository()
+    private val router = remoteWriteRouter(
+        sync, profile, personCache, catalog, currentStationId = { 23 },
+        remoteDeletes = remoteCleanupFlusher(sync, profile, queue, scope = CoroutineScope(Dispatchers.Unconfined), clock = { DELETED_AT }).remoteDeletes,
+    )
 
     private val mark = SymptomMark(id = 1L, date = DAY)
     private val quickMark = QuickMark(id = 2L, date = DAY, icon = "🌧")
@@ -106,8 +116,8 @@ class RemoteWriteRouterTest {
             listOf(
                 FakeSyncRoles.Call("uploadQuickMark", listOf("me", quickMark, false)),
                 FakeSyncRoles.Call("uploadQuickMark", listOf("child", quickMark, true)),
-                FakeSyncRoles.Call("deleteSymptomMarkRemote", listOf("me", 9L)),
-                FakeSyncRoles.Call("deleteSymptomMarkRemote", listOf("me", 4L)),
+                FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 9L)),
+                FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("me", 4L)),
             ),
             sync.calls
         )
@@ -158,7 +168,94 @@ class RemoteWriteRouterTest {
         assertEquals(FakeSyncRoles.Call("uploadMedicationTakenLog", listOf("child", log.copy(takenByUid = "me"))), sync.calls.single())
     }
 
+    @Test
+    fun `a delete that cannot go out now stays queued as a tombstone for its person`() {
+        sync.currentUid.value = null
+
+        router.deleteQuickMarkRemote(2L, null)
+        router.onSymptomMarkToggled("dep", null, 9L)
+        router.deleteMedicationEntryRemote(3L, "child")
+
+        assertEquals(emptyList<FakeSyncRoles.Call>(), sync.calls)
+        assertEquals(
+            listOf(
+                PendingRemoteCleanup(id = 1, kind = PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, loserId = 2L, survivorId = DELETED_AT),
+                PendingRemoteCleanup(id = 2, kind = PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK, loserId = 9L, survivorId = DELETED_AT, targetUid = "dep"),
+                PendingRemoteCleanup(id = 3, kind = PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY, loserId = 3L, survivorId = DELETED_AT, targetUid = "child"),
+            ),
+            queue.cleanups
+        )
+    }
+
+    @Test
+    fun `a delete for a child the list does not confirm is queued and raises the rejection`() {
+        personCache.savePersonType("gone", TYPE_CHILD)
+
+        router.deleteDiaryEntryRemote(7L, "gone")
+
+        assertEquals(listOf(FakeSyncRoles.Call("reportWriteRejected")), sync.calls)
+        assertEquals(listOf("gone"), queue.cleanups.map { it.targetUid })
+    }
+
+    @Test
+    fun `a delete sent at once leaves no tombstone`() {
+        router.deleteMedicationTakenLogRemote(6L, "dep")
+        router.deleteDependentSymptomMark("dep", 1L)
+
+        assertEquals(
+            listOf(
+                FakeSyncRoles.Call("deleteMedicationTakenLogRemoteAwait", listOf("dep", 6L)),
+                FakeSyncRoles.Call("deleteSymptomMarkRemoteAwait", listOf("dep", 1L)),
+            ),
+            sync.calls
+        )
+        assertTrue(queue.cleanups.isEmpty())
+    }
+
+    @Test
+    fun `writing a record again drops the tombstone of its id, even signed out`() {
+        sync.currentUid.value = null
+        router.deleteQuickMarkRemote(2L, null)
+        router.deleteMedicationTakenLogRemote(medicationTakenFactId(3L, DAY), "dep")
+        router.deleteMedicationEntryRemote(3L, null)
+
+        router.uploadQuickMark(quickMark, null)
+        router.uploadMedicationTakenLog(log, "dep")
+
+        assertEquals(listOf(PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY), queue.cleanups.map { it.kind })
+    }
+
+    @Test
+    fun `a delete named by the own uid is the owner's tombstone`() {
+        sync.awaitFailure = IllegalStateException("offline")
+
+        router.onSymptomMarkToggled("me", null, 9L)
+
+        assertEquals(listOf<String?>(null), queue.cleanups.map { it.targetUid })
+    }
+
+    @Test
+    fun `a delete for a person this device does not list yet waits for the flush`() {
+        sync.dependents.value = emptyList()
+
+        assertFalse(router.onSymptomMarkToggled("dep", null, 9L))
+
+        assertEquals(emptyList<FakeSyncRoles.Call>(), sync.calls)
+        assertEquals(listOf("dep"), queue.cleanups.map { it.targetUid })
+    }
+
+    @Test
+    fun `an adopted course's tombstone is its remote id, and uploading the course drops it`() {
+        sync.currentUid.value = null
+        router.deleteMedicationEntryRemote(30L, null)
+
+        router.uploadMedicationEntry(entry.copy(remoteId = 30L), null, record)
+
+        assertTrue(queue.cleanups.isEmpty())
+    }
+
     private companion object {
         const val DAY = "2026-05-04"
+        const val DELETED_AT = 5L
     }
 }

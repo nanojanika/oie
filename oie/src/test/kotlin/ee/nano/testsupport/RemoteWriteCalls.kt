@@ -17,13 +17,13 @@ internal fun FakeSyncRoles.targetsOf(name: String): List<String> = named(name).m
 internal val FakeSyncRoles.diaryEntriesUploaded: List<Triple<DiaryEntry, List<DiarySymptom>, List<AllergenEntry>>>
     get() = named("uploadDiaryEntryFull").map { Triple(it.args[1] as DiaryEntry, it.args[2] as List<DiarySymptom>, it.args[3] as List<AllergenEntry>) }
 
-internal val FakeSyncRoles.diaryEntriesDeleted: List<Long> get() = named("deleteDiaryEntryRemote").map { it.args[1] as Long }
+internal val FakeSyncRoles.diaryEntriesDeleted: List<Long> get() = named("deleteDiaryEntryRemoteAwait").map { it.args[1] as Long }
 
 internal val FakeSyncRoles.symptomMarksToggled: List<Pair<SymptomMark?, Long?>>
     get() = calls.mapNotNull {
         when (it.name) {
             "uploadSymptomMark" -> (it.args[1] as SymptomMark) to null
-            "deleteSymptomMarkRemote" -> null to (it.args[1] as Long)
+            "deleteSymptomMarkRemoteAwait" -> null to (it.args[1] as Long)
             else -> null
         }
     }
@@ -34,19 +34,19 @@ internal val FakeSyncRoles.quickMarksUploaded: List<QuickMark>
 internal val FakeSyncRoles.quickMarksCorrected: List<QuickMark>
     get() = named("uploadQuickMark").filter { it.args[2] == true }.map { it.args[1] as QuickMark }
 
-internal val FakeSyncRoles.quickMarksDeleted: List<Long> get() = named("deleteQuickMarkRemote").map { it.args[1] as Long }
+internal val FakeSyncRoles.quickMarksDeleted: List<Long> get() = named("deleteQuickMarkRemoteAwait").map { it.args[1] as Long }
 
 internal val FakeSyncRoles.medicationEntriesUploaded: List<MedicationEntry>
     get() = named("uploadMedicationEntry").map { it.args[1] as MedicationEntry }
 
-internal val FakeSyncRoles.medicationEntriesDeleted: List<Long> get() = named("deleteMedicationEntryRemote").map { it.args[1] as Long }
+internal val FakeSyncRoles.medicationEntriesDeleted: List<Long> get() = named("deleteMedicationEntryRemoteAwait").map { it.args[1] as Long }
 
 internal val FakeSyncRoles.medicationRecordsUploaded: List<MedicationRecord>
     get() = named("uploadMedicationRecord").map { it.args[1] as MedicationRecord }
 
-internal val FakeSyncRoles.medicationRecordsDeleted: List<Long> get() = named("deleteMedicationRecordRemote").map { it.args[1] as Long }
+internal val FakeSyncRoles.medicationRecordsDeleted: List<Long> get() = named("deleteMedicationRecordRemoteAwait").map { it.args[1] as Long }
 
 internal val FakeSyncRoles.takenLogsUploaded: List<MedicationTakenLog>
     get() = named("uploadMedicationTakenLog").map { it.args[1] as MedicationTakenLog }
 
-internal val FakeSyncRoles.takenLogsDeleted: List<Long> get() = named("deleteMedicationTakenLogRemote").map { it.args[1] as Long }
+internal val FakeSyncRoles.takenLogsDeleted: List<Long> get() = named("deleteMedicationTakenLogRemoteAwait").map { it.args[1] as Long }

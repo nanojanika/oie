@@ -163,9 +163,8 @@ class DiarySyncManagerTest {
 
     @Test
     fun `quick mark deletes use the own and the dependent path`() = runManagerTest {
-        manager.deleteQuickMarkRemote(db, ME, ME, 11L, isDependent = false)
-        manager.deleteQuickMarkRemote(db, ME, DEP, 12L, isDependent = true)
-        advanceUntilIdle()
+        manager.deleteQuickMarkRemoteAwait(db, ME, ME, 11L, isDependent = false)
+        manager.deleteQuickMarkRemoteAwait(db, ME, DEP, 12L, isDependent = true)
 
         assertEquals(
             listOf(
@@ -186,8 +185,7 @@ class DiarySyncManagerTest {
 
     @Test
     fun `symptom mark delete removes the owner's document`() = runManagerTest {
-        manager.deleteSymptomMarkRemote(db, ME, 21L)
-        advanceUntilIdle()
+        manager.deleteSymptomMarkRemoteAwait(db, ME, ME, 21L, isDependent = false)
 
         assertEquals(listOf(Write(Op.DELETE, "marks/$ME/symptomMarks/21")), fake.writes)
     }
@@ -195,8 +193,8 @@ class DiarySyncManagerTest {
     @Test
     fun `dependent symptom mark upload and delete use the parent's dependents path`() = runManagerTest {
         manager.uploadDependentSymptomMark(db, ME, DEP, symptomMark)
-        manager.deleteDependentSymptomMark(db, ME, DEP, 22L)
         advanceUntilIdle()
+        manager.deleteSymptomMarkRemoteAwait(db, ME, DEP, 22L, isDependent = true)
 
         assertEquals(
             listOf(
@@ -225,9 +223,8 @@ class DiarySyncManagerTest {
 
     @Test
     fun `diary entry deletes use the own and the dependent path`() = runManagerTest {
-        manager.deleteDiaryEntryRemote(db, ME, CHILD, 31L, isDependent = false)
-        manager.deleteDiaryEntryRemote(db, ME, DEP, 32L, isDependent = true)
-        advanceUntilIdle()
+        manager.deleteDiaryEntryRemoteAwait(db, ME, CHILD, 31L, isDependent = false)
+        manager.deleteDiaryEntryRemoteAwait(db, ME, DEP, 32L, isDependent = true)
 
         assertEquals(
             listOf(
@@ -239,21 +236,15 @@ class DiarySyncManagerTest {
     }
 
     @Test
-    fun `every diary write and delete rejected by the rules is reported once`() = runManagerTest {
+    fun `every diary upload rejected by the rules is reported once`() = runManagerTest {
         val cases: List<Pair<String, (DiarySyncManager) -> Unit>> = listOf(
             "marks/$ME/quickMarks/11" to { m -> m.uploadQuickMark(db, ME, ME, quickMark, isDependent = false) },
             "marks/$ME/dependents/$DEP/quickMarks/11" to { m -> m.uploadQuickMark(db, ME, DEP, quickMark, isDependent = true) },
             "marks/$CHILD/quickMarks/11" to { m -> m.uploadQuickMark(db, ME, CHILD, quickMark, isDependent = false, isCorrection = true) },
-            "marks/$ME/quickMarks/12" to { m -> m.deleteQuickMarkRemote(db, ME, ME, 12L, isDependent = false) },
-            "marks/$ME/dependents/$DEP/quickMarks/13" to { m -> m.deleteQuickMarkRemote(db, ME, DEP, 13L, isDependent = true) },
             "marks/$CHILD/symptomMarks/21" to { m -> m.uploadSymptomMark(db, CHILD, symptomMark) },
-            "marks/$CHILD/symptomMarks/22" to { m -> m.deleteSymptomMarkRemote(db, CHILD, 22L) },
             "marks/$ME/diaryEntries/31" to { m -> m.uploadDiaryEntryFull(db, ME, ME, entry, symptoms, allergens, records, isDependent = false) },
             "marks/$ME/dependents/$DEP/diaryEntries/31" to { m -> m.uploadDiaryEntryFull(db, ME, DEP, entry, symptoms, allergens, records, isDependent = true) },
-            "marks/$CHILD/diaryEntries/32" to { m -> m.deleteDiaryEntryRemote(db, ME, CHILD, 32L, isDependent = false) },
-            "marks/$ME/dependents/$DEP/diaryEntries/33" to { m -> m.deleteDiaryEntryRemote(db, ME, DEP, 33L, isDependent = true) },
-            "marks/$ME/dependents/$DEP/symptomMarks/21" to { m -> m.uploadDependentSymptomMark(db, ME, DEP, symptomMark) },
-            "marks/$ME/dependents/$DEP/symptomMarks/23" to { m -> m.deleteDependentSymptomMark(db, ME, DEP, 23L) }
+            "marks/$ME/dependents/$DEP/symptomMarks/21" to { m -> m.uploadDependentSymptomMark(db, ME, DEP, symptomMark) }
         )
         cases.forEach { (path, write) ->
             val before = rejections

@@ -1,0 +1,133 @@
+package ee.nano.sync
+
+import ee.nano.domain.model.PendingRemoteCleanup
+import ee.nano.domain.repository.IPendingCleanupRepository
+import ee.nano.domain.sync.DiaryRemoteWrites
+import ee.nano.domain.sync.MedicationRemoteWrites
+import ee.nano.domain.sync.RemoteDeleteQueue
+import ee.nano.util.AppLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+internal class RemoteDeleteOutbox(
+    private val scope: CoroutineScope,
+    private val pendingCleanups: IPendingCleanupRepository,
+    private val writes: RemoteDeletes,
+    private val mirror: SyncedMirror,
+    private val clock: () -> Long,
+    private val onSent: (Exception?) -> Unit
+) : RemoteDeleteQueue {
+
+    private val order = Mutex()
+
+    override fun queueRemoteDelete(kind: String, remoteId: Long, targetUid: String?, sendTo: String?) {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val tombstone = PendingRemoteCleanup.tombstone(kind, remoteId, targetUid, clock())
+            var rowId: Long? = null
+            val sending = order.withLock {
+                rowId = insertOrNull(tombstone)
+                sendTo?.let { issue(kind, it, remoteId) }
+            } ?: return@launch
+            when (val failure = sending.await()) {
+                null -> {
+                    rowId?.let { deleteRow(it) }
+                    onSent(null)
+                }
+                else -> {
+                    log("remote delete $kind failed", failure) { "id $remoteId" }
+                    if (rowId == null) order.withLock { insertOrNull(tombstone) }
+                    onSent(failure)
+                }
+            }
+        }
+    }
+
+    override fun forgetRemoteDelete(kind: String, remoteId: Long, targetUid: String?, upload: () -> Unit) {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                dropRemoteDelete(kind, remoteId, targetUid)
+            } finally {
+                upload()
+            }
+        }
+    }
+
+    override suspend fun dropRemoteDelete(kind: String, remoteId: Long, targetUid: String?) {
+        order.withLock {
+            try {
+                pendingCleanups.deletePendingRemoteCleanups(kind, remoteId, targetUid)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("tombstone $kind not dropped", e) { "id $remoteId" }
+            }
+        }
+    }
+
+    suspend fun sendQueued(tombstone: PendingRemoteCleanup, uid: String): Boolean {
+        val sending = order.withLock {
+            if (!pendingCleanups.pendingRemoteCleanupExists(tombstone.id)) return false
+            val copyStamp = mirror.updatedAtOf(tombstone.kind, tombstone.targetUid, tombstone.loserId)
+            if (copyStamp != null && copyStamp > tombstone.survivorId) return true
+            issue(tombstone.kind, uid, tombstone.loserId)
+        }
+        sending.await()?.let { throw it }
+        onSent(null)
+        return true
+    }
+
+    private fun issue(kind: String, uid: String, remoteId: Long): Deferred<Exception?> =
+        scope.async(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                writes.send(kind, uid, remoteId)
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e
+            }
+        }
+
+    private suspend fun insertOrNull(tombstone: PendingRemoteCleanup): Long? = try {
+        pendingCleanups.insertPendingRemoteCleanup(tombstone)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        log("tombstone ${tombstone.kind} not queued", e)
+        null
+    }
+
+    private suspend fun deleteRow(id: Long) {
+        try {
+            pendingCleanups.deletePendingRemoteCleanup(id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("tombstone not removed", e)
+        }
+    }
+
+    private fun log(what: String, e: Exception, detail: (() -> String)? = null) {
+        AppLog.w(SYNC_VIEW_MODEL_LOG_TAG, what, e, detail)
+    }
+}
+
+internal class RemoteDeletes(private val diaryWrites: DiaryRemoteWrites, private val medicationWrites: MedicationRemoteWrites) {
+    suspend fun send(kind: String, uid: String, remoteId: Long) {
+        when (kind) {
+            PendingRemoteCleanup.KIND_DELETE_QUICK_MARK -> diaryWrites.deleteQuickMarkRemoteAwait(uid, remoteId)
+            PendingRemoteCleanup.KIND_DELETE_SYMPTOM_MARK -> diaryWrites.deleteSymptomMarkRemoteAwait(uid, remoteId)
+            PendingRemoteCleanup.KIND_DELETE_DIARY_ENTRY -> diaryWrites.deleteDiaryEntryRemoteAwait(uid, remoteId)
+            PendingRemoteCleanup.KIND_DELETE_MEDICATION_ENTRY -> medicationWrites.deleteMedicationEntryRemoteAwait(uid, remoteId)
+            PendingRemoteCleanup.KIND_DELETE_MEDICATION_RECORD -> medicationWrites.deleteMedicationRecordRemoteAwait(uid, remoteId)
+            PendingRemoteCleanup.KIND_DELETE_MEDICATION_TAKEN_LOG -> medicationWrites.deleteMedicationTakenLogRemoteAwait(uid, remoteId)
+            else -> error("not a delete kind: $kind")
+        }
+    }
+}

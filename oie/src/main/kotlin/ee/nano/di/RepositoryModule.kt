@@ -51,7 +51,7 @@ val repositoryModule = module {
 
     single<IFirebaseProvider> { FirebaseProviderImpl(androidContext()) }
 
-    single { SyncService(androidContext(), get(), get(), get(), get(), get(), get()) } binds arrayOf(
+    single { SyncService(androidContext(), get(), get(), get(), get(), get(), get(), get()) } binds arrayOf(
         SyncAuthState::class,
         OwnRemoteData::class,
         LinkedChildrenData::class,
@@ -76,13 +76,14 @@ val repositoryModule = module {
     single {
         val contextRepo = get<ISelectedContextRepository>()
         RemoteWriteRouter(
-            get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
             currentStationId = { contextRepo.selectedContext.value.station.id }
         )
     }
-    single<RemoteCleanupFlush> {
-        PendingRemoteCleanupFlusher(get(), get(), get(), get(), get(), get(), get(), get(), get(), get())
-    }
+    single {
+        PendingRemoteCleanupFlusher(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get())
+    } bind RemoteCleanupFlush::class
+    single<RemoteDeleteQueue> { get<PendingRemoteCleanupFlusher>().remoteDeletes }
     single { OutboxFlusher(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) } bind OutboxFlush::class
 }
 

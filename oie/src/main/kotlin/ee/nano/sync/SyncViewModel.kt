@@ -17,7 +17,6 @@ import ee.nano.domain.sync.LinkedParentsData
 import ee.nano.domain.sync.ListenerSettlement
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RelationCommands
-import ee.nano.domain.sync.RemoteCleanupFlush
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.sync.RelationsState
 import ee.nano.domain.sync.SyncAuthState
@@ -27,13 +26,11 @@ import ee.nano.util.DateUtils
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -54,7 +51,6 @@ class SyncViewModel(
     private val relationCommands: RelationCommands,
     private val diaryWrites: DiaryRemoteWrites,
     private val writes: RemoteWriteRouter,
-    private val remoteCleanups: RemoteCleanupFlush,
     private val updateMeasuredDate: UpdateMeasuredDateUseCase,
     private val accountCommands: AccountCommands,
     private val loadForecastMarkOverlaysUseCase: LoadForecastMarkOverlaysUseCase
@@ -484,8 +480,6 @@ class SyncViewModel(
 
     fun toggleChildSymptomMark(childUid: String, dateStr: String): Unit = writes.toggleChildSymptomMark(childUid, dateStr)
 
-    fun flushPendingRemoteCleanups(): Job = remoteCleanups.flushPendingRemoteCleanups()
-
     init {
         viewModelScope.launch {
             contextRepo.selectedContext.collect { selection.mirror(it) }
@@ -502,13 +496,6 @@ class SyncViewModel(
                     personCache.savePersonType(it.uid, TYPE_CHILD)
                     personCache.savePersonInactive(it.uid, it.isInactive)
                 }
-            }
-        }
-        viewModelScope.launch {
-            combine(currentUid, dependents, linkedChildren) { uid, deps, children ->
-                Triple(uid, deps.map { it.id }.toSet(), children.filterNot { it.isInactive }.map { it.uid }.toSet())
-            }.distinctUntilChanged().collect { (uid, _, _) ->
-                if (uid != null) flushPendingRemoteCleanups()
             }
         }
         viewModelScope.launch {

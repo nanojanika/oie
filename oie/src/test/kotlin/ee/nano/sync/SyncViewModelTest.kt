@@ -1,6 +1,7 @@
 package ee.nano.sync
 
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.model.DependentPerson
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationEntry
@@ -72,6 +73,8 @@ class SyncViewModelTest {
         every { profileStore.profileFlow } returns storedProfile
         every { symptomCatalog.getAllSymptoms() } returns flowOf(emptyList())
         coEvery { pendingCleanups.getPendingRemoteCleanups() } returns emptyList()
+        coEvery { pendingCleanups.insertPendingRemoteCleanup(any()) } returns 1L
+        coEvery { pendingCleanups.deletePendingRemoteCleanup(any()) } returns Unit
         every { contextRepository.selectedContext } returns MutableStateFlow(SelectedAppContext())
     }
 
@@ -83,12 +86,12 @@ class SyncViewModelTest {
     @Test
     fun `linked child toggle deletes existing mark through child route`() {
         sync.childrenSymptomMarks.value = mapOf("child" to listOf(SymptomMark(id = 7L, date = TEST_DATE)))
+        sync.linkedChildren.value = listOf(LinkedChild(uid = "child", nickname = "Mari", avatar = "🦊", colorIndex = 0))
 
         createViewModel().toggleChildSymptomMark("child", TEST_DATE)
 
-        assertCalled("deleteSymptomMarkRemote", "child", 7L)
+        assertCalled("deleteSymptomMarkRemoteAwait", "child", 7L)
         assertNoCall("uploadSymptomMark")
-        assertNoCall("deleteDependentSymptomMark")
         assertNoCall("uploadDependentSymptomMark")
     }
 
@@ -99,20 +102,19 @@ class SyncViewModelTest {
         val (uid, mark) = calls("uploadSymptomMark").single()
         assertEquals("child", uid)
         assertTrue((mark as SymptomMark).let { it.id > 0L && it.date == TEST_DATE && it.createdAt > 0L })
-        assertNoCall("deleteSymptomMarkRemote")
-        assertNoCall("deleteDependentSymptomMark")
+        assertNoCall("deleteSymptomMarkRemoteAwait")
         assertNoCall("uploadDependentSymptomMark")
     }
 
     @Test
     fun `dependent toggle deletes existing mark through dependent route`() {
         sync.dependentSymptomMarks.value = mapOf("dependent" to listOf(SymptomMark(id = 9L, date = TEST_DATE)))
+        sync.dependents.value = listOf(DependentPerson(id = "dependent", nickname = "Isa", avatar = "👴", colorIndex = 0))
 
         createViewModel().toggleDependentSymptomMark("dependent", TEST_DATE)
 
-        assertCalled("deleteDependentSymptomMark", "parent", "dependent", 9L)
+        assertCalled("deleteSymptomMarkRemoteAwait", "dependent", 9L)
         assertNoCall("uploadDependentSymptomMark")
-        assertNoCall("deleteSymptomMarkRemote")
         assertNoCall("uploadSymptomMark")
     }
 
@@ -123,8 +125,7 @@ class SyncViewModelTest {
         val (parentUid, dependentId, mark) = calls("uploadDependentSymptomMark").single()
         assertEquals(listOf("parent", "dependent"), listOf(parentUid, dependentId))
         assertTrue((mark as SymptomMark).let { it.id > 0L && it.date == TEST_DATE && it.createdAt > 0L })
-        assertNoCall("deleteDependentSymptomMark")
-        assertNoCall("deleteSymptomMarkRemote")
+        assertNoCall("deleteSymptomMarkRemoteAwait")
         assertNoCall("uploadSymptomMark")
     }
 
@@ -140,8 +141,7 @@ class SyncViewModelTest {
 
         assertNoCall("uploadSymptomMark")
         assertNoCall("uploadDependentSymptomMark")
-        assertNoCall("deleteSymptomMarkRemote")
-        assertNoCall("deleteDependentSymptomMark")
+        assertNoCall("deleteSymptomMarkRemoteAwait")
     }
 
     @Test
@@ -203,7 +203,7 @@ class SyncViewModelTest {
         val edited = viewModel.onSymptomMarkToggled("own-uid", SymptomMark(id = 7L, date = TEST_DATE), null)
 
         assertFalse(edited)
-        assertNoCall("deleteSymptomMarkRemote")
+        assertNoCall("deleteSymptomMarkRemoteAwait")
         assertNoCall("uploadSymptomMark")
     }
 
@@ -237,17 +237,17 @@ class SyncViewModelTest {
         viewModel.deleteMedicationTakenLogRemote(6L, "closed")
 
         assertNoCall("uploadSymptomMark")
-        assertNoCall("deleteSymptomMarkRemote")
+        assertNoCall("deleteSymptomMarkRemoteAwait")
         assertNoCall("uploadQuickMark")
-        assertNoCall("deleteQuickMarkRemote")
+        assertNoCall("deleteQuickMarkRemoteAwait")
         assertNoCall("uploadDiaryEntryFull")
         assertNoCall("deleteDiaryEntryRemoteAwait")
         assertNoCall("uploadMedicationEntry")
-        assertNoCall("deleteMedicationEntryRemote")
+        assertNoCall("deleteMedicationEntryRemoteAwait")
         assertNoCall("uploadMedicationRecord")
-        assertNoCall("deleteMedicationRecordRemote")
+        assertNoCall("deleteMedicationRecordRemoteAwait")
         assertNoCall("uploadMedicationTakenLog")
-        assertNoCall("deleteMedicationTakenLogRemote")
+        assertNoCall("deleteMedicationTakenLogRemoteAwait")
 
         viewModel.uploadQuickMark(quickMark, "open")
         viewModel.uploadMedicationTakenLog(log, "open")
@@ -279,7 +279,6 @@ class SyncViewModelTest {
         createViewModel().toggleDependentSymptomMark("dependent", TEST_DATE)
 
         assertNoCall("uploadDependentSymptomMark")
-        assertNoCall("deleteDependentSymptomMark")
     }
 
     @Test
@@ -508,9 +507,7 @@ class SyncViewModelTest {
         val record = SymptomRecord(id = 5, nameEt = "Nohu", icon = "🤒")
         coEvery { symptomCatalog.getAllSymptomsOnce() } returns listOf(record, SymptomRecord(id = 6, nameEt = "Köha", icon = "🗣"))
 
-        val viewModel = createViewModel()
-        dispatcher.scheduler.runCurrent()
-        viewModel.flushPendingRemoteCleanups()
+        createViewModel()
         dispatcher.scheduler.runCurrent()
 
         assertCalled("uploadDiaryEntryFullAwait", "parent", survivor, listOf(DiarySymptom(1, 5, 3)), emptyList<Any>(), listOf(record))
@@ -563,7 +560,7 @@ class SyncViewModelTest {
         sync.awaitFailure = IllegalStateException("PERMISSION_DENIED")
 
         createViewModel()
-        dispatcher.scheduler.advanceUntilIdle()
+        dispatcher.scheduler.runCurrent()
 
         assertCalled("deleteDiaryEntryRemoteAwait", "parent", 2L)
 
@@ -619,7 +616,7 @@ class SyncViewModelTest {
         val vm = createViewModel()
         dispatcher.scheduler.advanceUntilIdle()
 
-        for ((start, end) in listOf(null to "2026-05-31", "2026-05-01" to null, " " to "2026-05-31", "2026-05-01" to "")) {
+        for ((start, end) in listOf(null to "2026-05-31", "2026-05-01" to null, "" to "2026-05-31", "2026-05-01" to "")) {
             vm.loadForecastMarkOverlays("2026-05-01", "2026-05-31")
             dispatcher.scheduler.advanceUntilIdle()
             assertEquals(setOf("2026-05-02"), vm.forecastTrendMarkedDates.value)

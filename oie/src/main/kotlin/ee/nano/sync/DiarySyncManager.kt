@@ -170,23 +170,8 @@ class DiarySyncManager(
             .set(quickMarkOutboxToFirestore(mark)).await()
     }
 
-    fun deleteQuickMarkRemote(db: FirebaseFirestore, currentUid: String, uid: String, markId: Long, isDependent: Boolean) {
-        val root = if (isDependent) {
-            db.collection("marks").document(currentUid).collection("dependents").document(uid)
-        } else {
-            db.collection("marks").document(uid)
-        }
-        scope.launch {
-            try {
-                root.collection("quickMarks").document(markId.toString())
-                    .delete()
-                    .await()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logWriteFailure("QuickMark delete failed", e)
-            }
-        }
+    suspend fun deleteQuickMarkRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, markId: Long, isDependent: Boolean) {
+        diaryRoot(db, currentUid, uid, isDependent).collection("quickMarks").document(markId.toString()).delete().await()
     }
 
     fun uploadSymptomMark(db: FirebaseFirestore, uid: String, mark: SymptomMark) {
@@ -229,29 +214,14 @@ class DiarySyncManager(
             .set(symptomMarkToFirestore(mark)).await()
     }
 
-    suspend fun deleteSymptomMarkRemoteAwait(db: FirebaseFirestore, uid: String, markId: Long) {
-        db.collection("marks").document(uid).collection("symptomMarks").document(markId.toString()).delete().await()
+    suspend fun deleteSymptomMarkRemoteAwait(db: FirebaseFirestore, currentUid: String, uid: String, markId: Long, isDependent: Boolean) {
+        diaryRoot(db, currentUid, uid, isDependent).collection("symptomMarks").document(markId.toString()).delete().await()
     }
 
     suspend fun fetchSymptomMarks(db: FirebaseFirestore, uid: String): List<SymptomMark> =
         db.collection("marks").document(uid).collection("symptomMarks")
             .get(com.google.firebase.firestore.Source.SERVER).await()
             .documents.mapNotNull { doc -> runCatching { doc.toSymptomMark() }.getOrNull() }
-
-    fun deleteSymptomMarkRemote(db: FirebaseFirestore, uid: String, markId: Long) {
-        scope.launch {
-            try {
-                db.collection("marks").document(uid)
-                    .collection("symptomMarks").document(markId.toString())
-                    .delete()
-                    .await()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logWriteFailure("SymptomMark delete failed", e)
-            }
-        }
-    }
 
     fun uploadDiaryEntryFull(
         db: FirebaseFirestore,
@@ -282,25 +252,6 @@ class DiarySyncManager(
         }
     }
 
-    fun deleteDiaryEntryRemote(db: FirebaseFirestore, currentUid: String, uid: String, entryId: Long, isDependent: Boolean) {
-        val root = if (isDependent) {
-            db.collection("marks").document(currentUid).collection("dependents").document(uid)
-        } else {
-            db.collection("marks").document(uid)
-        }
-        scope.launch {
-            try {
-                root.collection("diaryEntries").document(entryId.toString())
-                    .delete()
-                    .await()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logWriteFailure("DiaryEntry delete failed", e)
-            }
-        }
-    }
-
     suspend fun uploadDependentSymptomMarkAwait(db: FirebaseFirestore, parentUid: String, dependentId: String, mark: SymptomMark) {
         db.collection("marks").document(parentUid).collection("dependents").document(dependentId)
             .collection("symptomMarks").document(mark.id.toString())
@@ -319,21 +270,6 @@ class DiarySyncManager(
                 throw e
             } catch (e: Exception) {
                 logWriteFailure("uploadDependentSymptomMark failed", e)
-            }
-        }
-    }
-
-    fun deleteDependentSymptomMark(db: FirebaseFirestore, parentUid: String, dependentId: String, markId: Long) {
-        scope.launch {
-            try {
-                db.collection("marks").document(parentUid)
-                    .collection("dependents").document(dependentId)
-                    .collection("symptomMarks").document(markId.toString())
-                    .delete().await()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logWriteFailure("deleteDependentSymptomMark failed", e)
             }
         }
     }
