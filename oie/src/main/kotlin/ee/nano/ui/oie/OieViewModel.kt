@@ -9,6 +9,7 @@ import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.model.mergeMedicationLayers
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.lastMeasuredDay
 import ee.nano.domain.model.OieDataPoint
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.OieStats
@@ -242,9 +243,7 @@ class OieViewModel(
 
                 val today = DateUtils.today()
 
-                val lastMeasuredIso = rawData
-                    .filter { it.value.toFloatOrNull() ?: 0f > 0f }
-                    .maxOfOrNull { it.measured.take(10) }
+                val lastMeasuredIso = rawData.lastMeasuredDay(today)
 
                 val (effectiveStart, effectiveEnd) = when {
                     !isPreset -> {

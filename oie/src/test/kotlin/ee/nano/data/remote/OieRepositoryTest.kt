@@ -2,16 +2,22 @@ package ee.nano.data.remote
 
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.testsupport.TestClock
+import ee.nano.util.DateUtils
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 class OieRepositoryTest {
+
+    private val clock = TestClock(Instant.parse("2026-10-07T05:00:00Z"))
 
     @Test
     fun `default measured fetch uses ohuseire measured pollen indicators only`() = runBlocking {
         val api = RecordingOieApiService()
-        val repository = OieRepository(api)
+        val repository = OieRepository(api, clock)
 
         repository.getOieData("01.06.2026,02.06.2026", OieStation.TARTU)
 
@@ -25,7 +31,7 @@ class OieRepositoryTest {
     @Test
     fun `custom measured fetch keeps selected indicator ids and measured pollen type`() = runBlocking {
         val api = RecordingOieApiService()
-        val repository = OieRepository(api)
+        val repository = OieRepository(api, clock)
 
         repository.getOieDataCustom("48,49", "01.06.2026,30.06.2026", OieStation.PARNU)
 
@@ -33,6 +39,151 @@ class OieRepositoryTest {
         assertEquals("01.06.2026,30.06.2026", api.lastRange)
         assertEquals("27", api.lastStations)
         assertEquals("OIE", api.lastType)
+    }
+
+    @Test
+    fun `a range reaching into the live window ends on the station's last real day, not the archive padding`() = runBlocking {
+        val api = OhuseireLikeApi(lastRealDay = "2026-10-01")
+        val repository = OieRepository(api, clock)
+
+        val rows = repository.getOieData("08.09.2026,07.10.2026", OieStation.TALLINN)
+
+        assertEquals(listOf("08.09.2026,23.09.2026", "24.09.2026,07.10.2026"), api.ranges.sorted())
+        assertEquals("2026-10-01", rows.maxOf { it.measured.take(10) })
+        assertEquals("every real day is kept once", 24, rows.map { it.measured.take(10) }.distinct().size)
+        assertTrue("live rows carry their ids", rows.filter { it.measured >= "2026-09-24" }.all { it.id != null })
+    }
+
+    @Test
+    fun `a range inside the live window is fetched once as asked`() = runBlocking {
+        val api = OhuseireLikeApi(lastRealDay = "2026-10-01")
+        val repository = OieRepository(api, clock)
+
+        val rows = repository.getOieData("25.09.2026,07.10.2026", OieStation.TALLINN)
+
+        assertEquals(listOf("25.09.2026,07.10.2026"), api.ranges)
+        assertEquals("2026-10-01", rows.maxOf { it.measured.take(10) })
+    }
+
+    @Test
+    fun `a historical range is fetched once as asked`() = runBlocking {
+        val api = OhuseireLikeApi(lastRealDay = "2026-10-01")
+        val repository = OieRepository(api, clock)
+
+        val rows = repository.getOieDataForMonth(2026, 8, OieStation.TALLINN)
+
+        assertEquals(listOf("01.08.2026,31.08.2026"), api.ranges)
+        assertEquals(31, rows.map { it.measured.take(10) }.distinct().size)
+    }
+
+    @Test
+    fun `a station silent through the live window loses only the archive's trailing zero days`() = runBlocking {
+        val api = OhuseireLikeApi(lastRealDay = "2026-09-10")
+        val repository = OieRepository(api, clock)
+
+        val rows = repository.getOieData("01.09.2026,07.10.2026", OieStation.TALLINN)
+
+        assertEquals("2026-09-10", rows.maxOf { it.measured.take(10) })
+    }
+
+    @Test
+    fun `a measured zero day inside the live window is the latest measured day`() = runBlocking {
+        val api = OhuseireLikeApi(lastRealDay = "2026-10-01", zeroDays = setOf("2026-10-01"))
+        val repository = OieRepository(api, clock)
+
+        val rows = repository.getOieData("08.09.2026,07.10.2026", OieStation.TALLINN)
+
+        assertEquals("2026-10-01", rows.maxOf { it.measured.take(10) })
+    }
+
+    @Test
+    fun `a historical range loses the archive padding after the station's last real day`() = runBlocking {
+        val api = OhuseireLikeApi(lastRealDay = "2026-09-10")
+        val repository = OieRepository(api, clock)
+
+        val rows = repository.getOieData("01.09.2026,20.09.2026", OieStation.TALLINN)
+
+        assertEquals(listOf("01.09.2026,20.09.2026"), api.ranges)
+        assertEquals("2026-09-10", rows.maxOf { it.measured.take(10) })
+    }
+
+    @Test
+    fun `a decimal comma reading is never taken for padding`() = runBlocking {
+        val api = OhuseireLikeApi(lastRealDay = "2026-09-10", lastDayValue = "1,5")
+        val repository = OieRepository(api, clock)
+
+        val rows = repository.getOieData("01.09.2026,07.10.2026", OieStation.TALLINN)
+
+        assertEquals("2026-09-10", rows.maxOf { it.measured.take(10) })
+    }
+
+    @Test
+    fun `a live call answered in archive form is still cleared of padding`() = runBlocking {
+        val api = OhuseireLikeApi(lastRealDay = "2026-10-01", today = "2026-10-09")
+        val repository = OieRepository(api, clock)
+
+        val rows = repository.getOieData("08.09.2026,07.10.2026", OieStation.TALLINN)
+
+        assertEquals("2026-10-01", rows.maxOf { it.measured.take(10) })
+    }
+
+    @Test
+    fun `an api failure in either part reaches the caller`() = runBlocking {
+        val repository = OieRepository(FailingOieApiService(), clock)
+
+        val failure = runCatching { repository.getOieData("08.09.2026,07.10.2026", OieStation.TALLINN) }
+
+        assertTrue(failure.exceptionOrNull() is java.io.IOException)
+    }
+
+    private class OhuseireLikeApi(
+        private val lastRealDay: String,
+        private val zeroDays: Set<String> = emptySet(),
+        private val lastDayValue: String = "3",
+        private val today: String = "2026-10-07"
+    ) : OieApiService {
+        val ranges = mutableListOf<String>()
+
+        override suspend fun getOieData(
+            indicators: String,
+            range: String,
+            resolution: String,
+            stations: String,
+            type: String
+        ): List<OieMeasurement> {
+            synchronized(ranges) { ranges += range }
+            val (start, end) = range.split(",").map { DateUtils.apiToIso(it) }
+            val archive = start < DateUtils.addDays(today, -14)
+            val ids = indicators.split(",").map { it.toInt() }
+            return DateUtils.generateDateSequence(start, end).toList().flatMap { day ->
+                val real = day <= lastRealDay
+                if (!real && !archive) return@flatMap emptyList()
+                ids.mapIndexed { i, indicator ->
+                    val value = when {
+                        !real || day in zeroDays || indicator != 44 -> "0"
+                        day == lastRealDay -> lastDayValue
+                        else -> "3"
+                    }
+                    OieMeasurement(
+                        id = if (archive) null else day.hashCode() + i,
+                        measured = if (archive) "$day 0${i + 1}:00:00" else "$day 01:00:00",
+                        value = value,
+                        station = stations.toInt(),
+                        indicator = indicator
+                    )
+                }
+            }
+        }
+    }
+
+    private class FailingOieApiService : OieApiService {
+        override suspend fun getOieData(
+            indicators: String,
+            range: String,
+            resolution: String,
+            stations: String,
+            type: String
+        ): List<OieMeasurement> = throw java.io.IOException("ohuseire unreachable")
     }
 
     private class RecordingOieApiService : OieApiService {

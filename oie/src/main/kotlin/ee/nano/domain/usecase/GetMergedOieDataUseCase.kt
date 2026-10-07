@@ -5,6 +5,8 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.enum.OieForecastLocation
 import ee.nano.domain.model.FORECAST_PAST_DAYS
 import ee.nano.domain.model.OieMeasurement
+import ee.nano.domain.model.isPlaceholderValue
+import ee.nano.domain.model.lastMeasuredDay
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.util.DateUtils
@@ -107,11 +109,7 @@ class GetMergedOieDataUseCase(
         today: String
     ): List<OieMeasurement> {
 
-        val validMeasured = rawMeasured.filterNot {
-            val isPlaceholder = it.value == "0" || it.value == "Ei tuvastatud" || it.value.isBlank()
-            val date = it.measured.take(10)
-            isPlaceholder && date >= today
-        }
+        val validMeasured = rawMeasured.filterNot { it.isPlaceholderValue() && it.measured.take(10) >= today }
 
         val location = OieForecastLocation.fromStation(station)
         val forecastSnapshot = try {
@@ -122,11 +120,7 @@ class GetMergedOieDataUseCase(
             null
         }
 
-        val lastMeasured = validMeasured
-            .filter { it.value.isNotBlank() }
-            .map { it.measured.take(10) }
-            .filter { it <= today }
-            .maxOrNull()
+        val lastMeasured = validMeasured.lastMeasuredDay(today)
 
         val merged = mutableListOf<OieMeasurement>()
         val dateSequence = DateUtils.generateDateSequence(startIso, endIso)
