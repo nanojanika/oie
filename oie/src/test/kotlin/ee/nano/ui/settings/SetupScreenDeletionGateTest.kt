@@ -1,0 +1,146 @@
+package ee.nano.ui.settings
+
+import android.app.Application
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import ee.nano.domain.model.UserProfile
+import ee.nano.sync.OwnDataState
+import ee.nano.util.AppLanguage
+import ee.nano.util.AppStrings
+import ee.nano.util.LocalAppLanguage
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [34])
+class SetupScreenDeletionGateTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val lang = AppLanguage.EN
+
+    @Test
+    fun `the delete button is disabled with a loading hint until the own data has loaded`() {
+        var state by mutableStateOf(OwnDataState.LOADING)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides lang) {
+                MaterialTheme {
+                    SetupScreen(
+                        existingProfile = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD),
+                        onCancel = {},
+                        onDeleteAccount = {},
+                        ownDataState = state
+                    ) {}
+                }
+            }
+        }
+
+        composeRule.onNodeWithText(s("settings.account.delete_loading")).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(s("settings.account.delete_btn")).performScrollTo().assertIsNotEnabled()
+
+        state = OwnDataState.READY
+
+        composeRule.onNodeWithText(s("settings.account.delete_btn")).performScrollTo().assertIsEnabled()
+        composeRule.onNodeWithText(s("settings.account.delete_loading")).assertDoesNotExist()
+    }
+
+    @Test
+    fun `while loading, the loading hint wins over the pending-approval hint`() {
+        var state by mutableStateOf(OwnDataState.LOADING)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides lang) {
+                MaterialTheme {
+                    SetupScreen(
+                        existingProfile = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD, pendingDeletion = true),
+                        onCancel = {},
+                        hasLinkedParents = true,
+                        hasOwnRemoteData = true,
+                        ownDataState = state
+                    ) {}
+                }
+            }
+        }
+
+        composeRule.onNodeWithText(s("settings.account.delete_loading")).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(s("settings.account.delete_pending_approval")).assertDoesNotExist()
+
+        state = OwnDataState.READY
+
+        composeRule.onNodeWithText(s("settings.account.delete_pending_approval")).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(s("settings.account.delete_btn")).performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a delete confirmation restored while the own data is loading waits for it`() {
+        var state by mutableStateOf(OwnDataState.READY)
+        val tester = StateRestorationTester(composeRule)
+        tester.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides lang) {
+                MaterialTheme {
+                    SetupScreen(
+                        existingProfile = UserProfile(nickname = "Mari", role = UserProfile.ROLE_PARENT),
+                        onCancel = {},
+                        onDeleteAccount = {},
+                        ownDataState = state
+                    ) {}
+                }
+            }
+        }
+        composeRule.onNodeWithText(s("settings.account.delete_btn")).performScrollTo().performClick()
+        composeRule.onNodeWithText(s("settings.account.delete_title")).assertIsDisplayed()
+
+        state = OwnDataState.LOADING
+        tester.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithText(s("settings.account.delete_title")).assertDoesNotExist()
+
+        state = OwnDataState.READY
+
+        composeRule.onNodeWithText(s("settings.account.delete_title")).assertIsDisplayed()
+    }
+
+    @Test
+    fun `after a failed load the button stays disabled and Try again asks for the data again`() {
+        var reloads = 0
+        var state by mutableStateOf(OwnDataState.FAILED)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides lang) {
+                MaterialTheme {
+                    SetupScreen(
+                        existingProfile = UserProfile(nickname = "Mari", role = UserProfile.ROLE_CHILD),
+                        onCancel = {},
+                        onDeleteAccount = {},
+                        ownDataState = state,
+                        onReloadOwnData = { reloads++; state = OwnDataState.LOADING }
+                    ) {}
+                }
+            }
+        }
+
+        composeRule.onNodeWithText(s("settings.account.delete_load_failed")).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(s("settings.account.delete_btn")).performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText(s("error.retry")).performScrollTo().performClick()
+
+        composeRule.runOnIdle { assertEquals(1, reloads) }
+        composeRule.onNodeWithText(s("settings.account.delete_loading")).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(s("error.retry")).assertDoesNotExist()
+    }
+
+    private fun s(key: String) = AppStrings.get(key, lang)
+}

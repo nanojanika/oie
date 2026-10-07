@@ -113,9 +113,11 @@ internal class FakeSyncRoles :
     override val linkedParentsList = MutableStateFlow<List<LinkedParent>>(emptyList())
     override val linkedParentsSettled = MutableStateFlow(false)
     override val settledListenerKeys = MutableStateFlow<Set<String>>(emptySet())
+    override val failedListenerKeys = MutableStateFlow<Set<String>>(emptySet())
 
     fun settleFailedListener(key: String) {
         settledListenerKeys.value = settledListenerKeys.value + key
+        failedListenerKeys.value = failedListenerKeys.value + key
     }
 
     override val roleChangeRequests = MutableStateFlow<List<RoleChangeRequest>>(emptyList())
@@ -198,4 +200,5 @@ internal class FakeSyncRoles :
     override fun uploadCurrentProfile() { calls += Call("uploadCurrentProfile") }
     override fun getOwnerNickname(): String? = ownerNicknameValue
     override fun rescheduleSyncedReminders() { calls += Call("rescheduleSyncedReminders") }
+    override fun reloadOwnData() { calls += Call("reloadOwnData") }
 }

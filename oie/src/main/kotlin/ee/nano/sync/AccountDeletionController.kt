@@ -26,7 +26,8 @@ internal class AccountDeletionController(
     private val accountCommands: AccountCommands,
     private val profileStore: IUserProfileRepository,
     private val linkedParentsData: LinkedParentsData,
-    private val hasOwnRemoteData: StateFlow<Boolean>,
+    private val hasOwnRemoteData: () -> Boolean,
+    private val ownDataState: () -> OwnDataState,
     private val contextRepo: ISelectedContextRepository,
     private val selection: PersonSelectionState,
     private val monitoredSymptoms: ResettableState,
@@ -38,8 +39,9 @@ internal class AccountDeletionController(
     val accountDeletionInProgress: StateFlow<Boolean> = _accountDeletionInProgress.asStateFlow()
 
     suspend fun deleteAccount(): Boolean {
+        if (ownDataState() != OwnDataState.READY) return false
         val currentProfile = profileStore.profileFlow.value
-        val hasData = hasOwnRemoteData.value
+        val hasData = hasOwnRemoteData()
 
         if (currentProfile.isChild && linkedParentsData.hasLinkedParents.value && !currentProfile.isInactive && hasData) {
             return false

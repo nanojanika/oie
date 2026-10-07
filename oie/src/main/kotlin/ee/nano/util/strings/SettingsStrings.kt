@@ -186,6 +186,14 @@ internal val SettingsStrings = mapOf(
         AppLanguage.ET to "Kustutamise päring saadetud vanemale.",
         AppLanguage.EN to "Deletion request sent to parent."
     ),
+    "settings.account.delete_loading" to mapOf(
+        AppLanguage.ET to "Konto andmed laaditakse…",
+        AppLanguage.EN to "Loading the account's data…"
+    ),
+    "settings.account.delete_load_failed" to mapOf(
+        AppLanguage.ET to "Konto andmeid ei õnnestunud laadida, seega ei saa kontot praegu kustutada.",
+        AppLanguage.EN to "The account's data could not be loaded, so the account can't be deleted right now."
+    ),
     "settings.account.delete_pending_approval" to mapOf(
         AppLanguage.ET to "Konto kustutamine ootab vanema kinnitust.",
         AppLanguage.EN to "Account deletion pending parent approval."

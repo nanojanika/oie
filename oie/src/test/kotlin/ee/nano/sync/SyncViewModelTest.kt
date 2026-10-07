@@ -357,6 +357,8 @@ class SyncViewModelTest {
         every { contextRepository.updateContext(any()) } answers { context.value = firstArg() }
         val remote = CompletableDeferred<Boolean>()
         sync.deleteAccountAnswer = { remote.await() }
+        sync.linkedParentsSettled.value = true
+        sync.linkedParentsLoaded.value = true
         val viewModel = createViewModel()
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.toggleChildSelection("kid")
@@ -405,6 +407,8 @@ class SyncViewModelTest {
     fun `a successful account deletion returns true`() {
         storedProfile.value = UserProfile(nickname = "Mari")
         sync.deleteAccountAnswer = { storedProfile.value = UserProfile(); true }
+        sync.linkedParentsSettled.value = true
+        sync.linkedParentsLoaded.value = true
         val viewModel = createViewModel()
 
         var result: Boolean? = null
@@ -417,9 +421,25 @@ class SyncViewModelTest {
     }
 
     @Test
+    fun `an account deletion before the own data has loaded is refused and nothing is deleted`() {
+        sync.currentUid.value = "kid"
+        storedProfile.value = UserProfile(nickname = "Mari")
+        val viewModel = createViewModel()
+
+        var result: Boolean? = null
+        TestScope(dispatcher).launch { result = viewModel.deleteAccount() }
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(false, result)
+        assertTrue(sync.calls.none { it.name == "deleteAccount" })
+    }
+
+    @Test
     fun `a second account deletion while one runs is refused and deletes once`() {
         val remote = CompletableDeferred<Boolean>()
         sync.deleteAccountAnswer = { remote.await() }
+        sync.linkedParentsSettled.value = true
+        sync.linkedParentsLoaded.value = true
         val viewModel = createViewModel()
         val scope = TestScope(dispatcher)
 

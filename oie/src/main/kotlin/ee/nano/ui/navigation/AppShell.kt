@@ -144,6 +144,7 @@ fun AppShell(
             val linkedParentsLoaded by syncVm.linkedParentsLoaded.collectAsStateWithLifecycle()
             val hasOwnRemoteData by syncVm.hasOwnRemoteData.collectAsStateWithLifecycle()
             val accountDeletionInProgress by syncVm.accountDeletionInProgress.collectAsStateWithLifecycle()
+            val ownDataState by syncVm.ownDataState.collectAsStateWithLifecycle()
 
             SetupScreen(
                 existingProfile = if (setupComplete) currentProfile else null,
@@ -159,7 +160,9 @@ fun AppShell(
                 onRequestAccountDeletion = { syncVm.requestAccountDeletion() },
                 hasLinkedParents = hasLinkedParents,
                 linkedParentsLoaded = linkedParentsLoaded,
-                hasOwnRemoteData = hasOwnRemoteData
+                hasOwnRemoteData = hasOwnRemoteData,
+                ownDataState = ownDataState,
+                onReloadOwnData = { syncVm.reloadOwnData() }
             ) { updated ->
                 syncVm.saveProfile(updated)
                 showEditProfile = false
