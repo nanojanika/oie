@@ -4,11 +4,19 @@ import android.Manifest
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import ee.nano.R
+import ee.nano.app.launchNavigationOf
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.enum.NavSection
 import ee.nano.domain.model.SystemMessage
+import ee.nano.notification.NotificationChannels
+import ee.nano.ui.navigation.LaunchNavigation
+import ee.nano.ui.navigation.target
 import ee.nano.util.AppStrings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -126,6 +134,32 @@ class SystemMessageNotifierTest {
         notifier.notifyNewMessages(UID, listOf(new), complete = true)
         assertEquals(setOf(new.shownKey), store.getShownMessageIds(UID))
         assertEquals(2, posted().size)
+    }
+
+    @Test
+    fun `tapping a system message opens seaded through the single-top launch path`() {
+        val kinds = listOf("role_request", "delete_request", "delete_approved", "child_deletion_approved", "removal", "role_denied")
+        notifier.notifyNewMessages(UID, kinds.mapIndexed { i, type -> SystemMessage("m$i", type, mapOf("childUid" to "kid")) }, complete = true)
+
+        assertEquals(kinds.size, posted().size)
+        kinds.forEach { type ->
+            val kind = checkNotNull(systemNotificationKind(type))
+            val notification = checkNotNull(shadowOf(manager).getNotification("kid", kind.id))
+            assertEquals(NotificationChannels.SYSTEM_CHANNEL_ID, notification.channelId)
+            assertEquals("the app's own small icon", R.drawable.ic_notification, notification.smallIcon.resId)
+            val tap = shadowOf(checkNotNull(notification.contentIntent))
+            assertTrue("the tap's PendingIntent is immutable", tap.isImmutable)
+            assertTrue(tap.isActivityIntent)
+            assertEquals("one PendingIntent per kind", kind.id, tap.requestCode)
+            val singleTop = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            assertEquals("a running app gets the tap in onNewIntent", singleTop, tap.savedIntent.flags and singleTop)
+            assertEquals(SystemMessageNotifier.ACTION_OPEN_SETTINGS, tap.savedIntent.action)
+            val reminderLaunch = checkNotNull(app.packageManager.getLaunchIntentForPackage(app.packageName))
+            assertFalse("a reminder PendingIntent with the same request code is a different PendingIntent", tap.savedIntent.filterEquals(reminderLaunch))
+            val request = launchNavigationOf(tap.savedIntent)
+            assertEquals(LaunchNavigation.Settings, request)
+            assertEquals(NavSection.SETTINGS, checkNotNull(request).target().section)
+        }
     }
 
     private companion object {

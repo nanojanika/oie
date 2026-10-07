@@ -73,6 +73,32 @@ class DatabaseUpdateNoticeTest {
         assertTrue(posted.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
         assertEquals(0, posted.flags and Notification.FLAG_AUTO_CANCEL)
         assertNotNull("tapping the notice opens the app", posted.contentIntent)
+        assertTrue(shadowOf(posted.contentIntent).isImmutable)
+    }
+
+    @Test
+    fun `the notice is on the system channel with the app icon, so blocking reminders does not hide it`() {
+        assertNull(DatabaseUpdateNotice.openOrNotify(app, failingOpen()))
+
+        val posted = checkNotNull(notice())
+        assertEquals("the system channel", NotificationChannels.SYSTEM_CHANNEL_ID, posted.channelId)
+        assertEquals(ee.nano.R.drawable.ic_notification, posted.smallIcon.resId)
+        assertNotNull(manager.getNotificationChannel(NotificationChannels.SYSTEM_CHANNEL_ID))
+        @Suppress("DEPRECATION")
+        assertEquals("heads-up below Android 8", Notification.PRIORITY_HIGH, posted.priority)
+        val reminderLaunch = checkNotNull(app.packageManager.getLaunchIntentForPackage(app.packageName))
+        assertFalse("never the same PendingIntent as a reminder tap", shadowOf(posted.contentIntent).savedIntent.filterEquals(reminderLaunch))
+    }
+
+    @Test
+    fun `with the system channel blocked the notice falls back to the medication channel`() {
+        manager.createNotificationChannel(
+            android.app.NotificationChannel(NotificationChannels.SYSTEM_CHANNEL_ID, "System", NotificationManager.IMPORTANCE_NONE)
+        )
+
+        assertNull(DatabaseUpdateNotice.openOrNotify(app, failingOpen()))
+
+        assertEquals(MedicationReminderReceiver.CHANNEL_ID, checkNotNull(notice()).channelId)
     }
 
     @Test

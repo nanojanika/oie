@@ -1,5 +1,6 @@
 package ee.nano.notification
 
+import ee.nano.R
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.ReminderType
 import ee.nano.domain.model.MedicationEntry
@@ -184,7 +185,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
         val displayName = AppStrings.translateMedicationName(medName, lang, payload.isCustom)
         val title = payload.targetName?.let { "$it: $displayName" } ?: displayName
         val notification = androidx.core.app.NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(body))
@@ -195,7 +196,7 @@ class MedicationReminderReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .setDeleteIntent(dismissPending)
             .apply { if (appLaunchPending != null) setContentIntent(appLaunchPending) }
-            .addAction(android.R.drawable.checkbox_on_background, AppStrings.get("notif.med_taken_btn", lang), takenPending)
+            .addAction(R.drawable.ic_notification_taken, AppStrings.get("notif.med_taken_btn", lang), takenPending)
             .build()
 
         manager.notify(

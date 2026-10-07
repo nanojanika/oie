@@ -18,6 +18,7 @@ import ee.nano.domain.enum.NavSection
 import ee.nano.domain.enum.ReminderType
 import ee.nano.notification.MedicationReminderReceiver
 import ee.nano.notification.ReminderPayload
+import ee.nano.sync.SystemMessageNotifier
 import ee.nano.testsupport.startReceiverKoin
 import ee.nano.testsupport.stopReceiverKoin
 import ee.nano.ui.navigation.LaunchNavigation
@@ -172,6 +173,24 @@ class LaunchNavigationOnceTest {
         val request = checkNotNull(launchNavigationOf(own))
         assertEquals(LaunchNavigation.DiaryMedication(targetUid = null, entryId = 3L), request)
         assertNull(request.target().personUid)
+    }
+
+    @Test
+    fun `a system-message tap opens seaded once and its extra is stripped after handling`() {
+        fun settingsTap() = Intent(SystemMessageNotifier.ACTION_OPEN_SETTINGS).putExtra(SystemMessageNotifier.EXTRA_OPEN_SETTINGS, true)
+        val tap = settingsTap()
+        assertEquals(LaunchTarget(NavSection.SETTINGS), checkNotNull(launchNavigationOf(tap)).target())
+
+        start(Host(tap, null))
+        assertEquals(listOf<LaunchNavigation>(LaunchNavigation.Settings), navigations)
+        assertNull(launchNavigationOf(checkNotNull(host).intent))
+
+        recreate(checkNotNull(host).intent)
+        assertEquals("a recreation does not open Seaded again", 1, navigations.size)
+
+        checkNotNull(host).newIntent(settingsTap())
+        compose.waitForIdle()
+        assertEquals("a second tap on the running app opens Seaded again", 2, navigations.size)
     }
 
     @Test
