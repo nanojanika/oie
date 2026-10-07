@@ -61,6 +61,8 @@ class SyncViewModel(
 
     private val restoredPerson: PersonTarget? = personTargetFromSavedKey(savedState[KEY_ACTIVE_PERSON])
 
+    private val restoredPeriod: SavedPeriod? = SavedPeriod.read(savedState)
+
     val profile: StateFlow<UserProfile> = profileStore.profileFlow
     
     private val selection = PersonSelectionState(contextRepo, personCache, syncAuth, linkedChildrenData, dependentsData) {
@@ -146,10 +148,10 @@ class SyncViewModel(
 
     val showOwnData: StateFlow<Boolean> = selection.showOwnData
 
-    private val _sharedStartDate = MutableStateFlow<String?>(DateUtils.daysAgo(29))
+    private val _sharedStartDate = MutableStateFlow<String?>(contextRepo.selectedContext.value.dateRange.startIso ?: DateUtils.daysAgo(29))
     val sharedStartDate: StateFlow<String?> = _sharedStartDate.asStateFlow()
 
-    private val _sharedEndDate = MutableStateFlow<String?>(DateUtils.today())
+    private val _sharedEndDate = MutableStateFlow<String?>(contextRepo.selectedContext.value.dateRange.endIso ?: DateUtils.today())
     val sharedEndDate: StateFlow<String?> = _sharedEndDate.asStateFlow()
 
     fun setSharedDateRange(start: String, end: String, useCustom: Boolean = true) {
@@ -172,6 +174,19 @@ class SyncViewModel(
             dateRangePreset = preset,
             useCustomRange = false,
             dateRange = newRange
+        ))
+    }
+
+    private fun restorePeriod(period: SavedPeriod) {
+        val custom = period.custom
+        val range = if (custom != null) DateRange(custom.startIso, custom.endIso)
+            else DateRange.of(DateUtils.daysAgo(period.preset.days - 1), DateUtils.today())
+        _sharedStartDate.value = range.startIso
+        _sharedEndDate.value = range.endIso
+        contextRepo.updateContext(contextRepo.selectedContext.value.copy(
+            dateRangePreset = period.preset,
+            useCustomRange = custom != null,
+            dateRange = range
         ))
     }
 
@@ -483,6 +498,7 @@ class SyncViewModel(
             contextRepo.selectedContext.collect {
                 selection.mirror(it)
                 savedState[KEY_ACTIVE_PERSON] = it.activePerson.toSavedKey()
+                SavedPeriod.of(it).write(savedState)
             }
         }
 
@@ -510,6 +526,7 @@ class SyncViewModel(
     }
 
     init {
+        restoredPeriod?.takeIf { !it.matches(contextRepo.selectedContext.value) }?.let(::restorePeriod)
         restoredPerson?.takeIf { it != contextRepo.selectedContext.value.activePerson }?.let { restored ->
             selection.setActivePerson(restored)
             viewModelScope.launch { if (!stillExists(restored)) selection.leaveIfActive(restored) }

@@ -16,7 +16,6 @@ import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.SymptomRecord
-import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.repository.IDayMarkRepository
@@ -44,7 +43,6 @@ sealed class CorrelationUiState {
 
     data class Ready(
         val result: CorrelationResult,
-        val preset: DateRangePreset,
         val unavailableStations: Set<OieStation> = emptySet(),
         val excludedRecordCount: Int = 0
     ) : CorrelationUiState()
@@ -62,9 +60,6 @@ class CorrelationViewModel(
 
     private val _uiState = MutableStateFlow<CorrelationUiState>(CorrelationUiState.Loading)
     val uiState: StateFlow<CorrelationUiState> = _uiState.asStateFlow()
-
-    private val _selectedPreset = MutableStateFlow(DateRangePreset.DAYS_30)
-    val selectedPreset: StateFlow<DateRangePreset> = _selectedPreset.asStateFlow()
 
     private val _symptomMarkedDates = MutableStateFlow<Set<String>>(emptySet())
     val symptomMarkedDates: StateFlow<Set<String>> = _symptomMarkedDates.asStateFlow()
@@ -110,11 +105,6 @@ class CorrelationViewModel(
 
     init { loadCorrelation() }
 
-    fun selectPreset(preset: DateRangePreset) {
-        _selectedPreset.value = preset
-        loadCorrelation()
-    }
-
     fun setExternalSymptomData(
         marks:                List<SymptomMark>,
         diaryDetailsByPerson: Map<String, List<DiaryEntryWithDetails>>
@@ -159,7 +149,6 @@ class CorrelationViewModel(
         loadJob = viewModelScope.launch {
             _uiState.value = CorrelationUiState.Loading
             try {
-                val preset   = _selectedPreset.value
                 val startIso = startDate
                 val endIso   = endDate
                 val targetUid = activeTargetUid
@@ -288,7 +277,6 @@ class CorrelationViewModel(
                 ensureActive()
                 _uiState.value = CorrelationUiState.Ready(
                     result = result,
-                    preset = preset,
                     unavailableStations = unavailableStations,
                     excludedRecordCount = excludedRecordCount
                 )

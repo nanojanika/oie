@@ -3,7 +3,6 @@ package ee.nano.ui.analysis
 import android.util.Log
 import ee.nano.testsupport.recordingAppLog
 import ee.nano.domain.enum.AllergenCategory
-import ee.nano.domain.enum.DateRangePreset
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.OieForecastDay
 import ee.nano.domain.model.OieForecastSnapshot
@@ -669,7 +668,7 @@ class CorrelationViewModelTest {
         advanceUntilIdle()
         assertEquals("the older run is still waiting", CorrelationUiState.Loading, viewModel.uiState.value)
 
-        viewModel.selectPreset(DateRangePreset.DAYS_30)
+        viewModel.loadCorrelation()
         advanceUntilIdle()
         olderRunReleased.complete(Unit)
         advanceUntilIdle()

@@ -157,17 +157,6 @@ fun OieSectionContent(
         viewModel.setActiveTargetUid(uid)
     }
 
-    LaunchedEffect(selectedContext.dateRange, selectedContext.useCustomRange, selectedContext.dateRangePreset) {
-        val range = selectedContext.dateRange
-        if (selectedContext.useCustomRange) {
-            if (range.startIso != null && range.endIso != null) {
-                viewModel.setCustomDateRange(range.startIso!!, range.endIso!!)
-            }
-        } else {
-            viewModel.selectPreset(selectedContext.dateRangePreset)
-        }
-    }
-
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Column(modifier = Modifier

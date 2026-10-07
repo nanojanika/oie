@@ -2,6 +2,7 @@ package ee.nano.ui.oie
 
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.SymptomMark
+import ee.nano.domain.model.SelectedAppContext
 import ee.nano.util.DateUtils
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationLayer
@@ -31,6 +32,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -78,7 +80,11 @@ class OieViewModel(
     private val _uiState = MutableStateFlow<OieUiState>(OieUiState.Loading)
     val uiState: StateFlow<OieUiState> = _uiState.asStateFlow()
 
-    private val _selectedPreset = MutableStateFlow(DateRangePreset.DAYS_30)
+    private var fetchJob: Job? = null
+
+    private val initialPeriod = contextRepo.selectedContext.value.customRangeOrNull()
+
+    private val _selectedPreset = MutableStateFlow(contextRepo.selectedContext.value.dateRangePreset)
     val selectedPreset: StateFlow<DateRangePreset> = _selectedPreset.asStateFlow()
 
     private val _activeTab = MutableStateFlow(ActiveTab.fromSavedName(savedState.get<Any?>(KEY_ACTIVE_TAB) as? String))
@@ -87,13 +93,13 @@ class OieViewModel(
     private val _selectedStation = MutableStateFlow(profileStore.getSelectedStation())
     val selectedStation: StateFlow<OieStation> = _selectedStation.asStateFlow()
 
-    private val _customStartDate = MutableStateFlow<String?>(null)
+    private val _customStartDate = MutableStateFlow(initialPeriod?.first)
     val customStartDate: StateFlow<String?> = _customStartDate.asStateFlow()
 
-    private val _customEndDate = MutableStateFlow<String?>(null)
+    private val _customEndDate = MutableStateFlow(initialPeriod?.second)
     val customEndDate: StateFlow<String?> = _customEndDate.asStateFlow()
 
-    private val _useCustomRange = MutableStateFlow(false)
+    private val _useCustomRange = MutableStateFlow(initialPeriod != null)
     val useCustomRange: StateFlow<Boolean> = _useCustomRange.asStateFlow()
 
     private val _externalSymptomMarks = MutableStateFlow<List<SymptomMark>>(emptyList())
@@ -232,7 +238,8 @@ class OieViewModel(
     private val _activeRangeEnd = MutableStateFlow(DateUtils.today())
 
     fun fetchOieData() {
-        viewModelScope.launch {
+        fetchJob?.cancel()
+        fetchJob = viewModelScope.launch {
             _uiState.value = OieUiState.Loading
             try {
                 val isPreset = !(_useCustomRange.value &&
@@ -440,6 +447,21 @@ class OieViewModel(
                 if (!skip) setStation(station)
             }
         }
+        val initialPreset = _selectedPreset.value
+        viewModelScope.launch {
+            var first = true
+            contextRepo.selectedContext.map { it.dateRangePreset to it.customRangeOrNull() }.distinctUntilChanged().collect { (preset, custom) ->
+                val skip = first && preset == initialPreset && custom == initialPeriod
+                first = false
+                if (skip) return@collect
+                if (custom != null) {
+                    _selectedPreset.value = preset
+                    setCustomDateRange(custom.first, custom.second)
+                } else {
+                    selectPreset(preset)
+                }
+            }
+        }
         viewModelScope.launch {
             contextRepo.selectedContext.map { it.monitoredSymptomIds }.distinctUntilChanged().collect { setMonitoredSymptomIds(it) }
         }
@@ -449,4 +471,10 @@ class OieViewModel(
             }
         }
     }
+}
+
+private fun SelectedAppContext.customRangeOrNull(): Pair<String, String>? {
+    val start = dateRange.startIso
+    val end = dateRange.endIso
+    return if (useCustomRange && !start.isNullOrBlank() && !end.isNullOrBlank()) start to end else null
 }
