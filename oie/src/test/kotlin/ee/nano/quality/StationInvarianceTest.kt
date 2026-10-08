@@ -534,6 +534,7 @@ class StationInvarianceTest {
 
             val profileStore = mockk<IUserProfileRepository>(relaxed = true)
             every { profileStore.getSelectedStation() } returns selected
+            every { profileStore.profileFlow } returns MutableStateFlow(ee.nano.domain.model.UserProfile())
 
             val viewModel = calendarViewModel(
                 medications = medications,

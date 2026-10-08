@@ -11,6 +11,7 @@ import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
+import ee.nano.domain.usecase.SyncMedicationStatusesUseCase
 import ee.nano.util.AppLog
 import ee.nano.util.fallbackOnError
 import kotlinx.coroutines.CancellationException
@@ -314,19 +315,9 @@ internal class CalendarMedicationState(
         currentCoroutineContext().ensureActive()
     }
 
-    private suspend fun syncMedicationStatusesNow() {
-        fallbackOnError(Unit) {
-            val newlyCompletedIds = medications.syncMedicationStatuses(currentDay.value)
-            newlyCompletedIds.forEach { id ->
-                val stored = fallbackOnError(null) { medications.getMedicationEntry(id) }
-                if (stored != null) {
-                    reminderScheduler.cancelReminder(stored)
-                } else {
-                    reminderScheduler.cancelReminder(id, null)
-                }
-            }
-        }
-    }
+    private val syncStatuses = SyncMedicationStatusesUseCase(medications, reminderScheduler)
+
+    private suspend fun syncMedicationStatusesNow() = syncStatuses(currentDay.value)
 
     suspend fun refreshMedicationLists() {
         _activeMedicationEntries.value = fallbackOnError(emptyList()) {

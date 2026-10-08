@@ -8,9 +8,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.enum.MedicationCategory
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.enum.OieSeverity
+import ee.nano.domain.model.UserProfile
+import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.theme.OiePreviewTheme
 
 private val sampleDays = listOf(
@@ -47,3 +50,70 @@ private fun DayCellPreview() {
         }
     }
 }
+
+@PreviewLightDark
+@Preview(name = "Font 2x", fontScale = 2f)
+@Composable
+private fun CalendarSectionViewPreview() {
+    OiePreviewTheme {
+        ProvideAppWindow {
+            CalendarSectionView(
+                state = CalendarSectionState(
+                    calendarState = CalendarUiState.Ready(year = 2026, month = 5, monthLabel = "Mai 2026", days = sampleDays),
+                    activeSubTab = DiarySubTab.ALLERGY,
+                    activeProfile = UserProfile(nickname = "Mari"),
+                    activeTargetName = "Mari",
+                    currentDay = "2026-05-02"
+                ),
+                actions = previewCalendarActions
+            )
+        }
+    }
+}
+
+private val previewCalendarActions = CalendarSectionActions(
+    onNavigateMonth = {},
+    onNavigateToMonth = { _, _ -> },
+    onDayTap = {},
+    onSubTabChanged = {},
+    onUpdateHeader = {},
+    onSymptomDayTap = {},
+    onSymptomDayLongPress = { _, _, _, _ -> false },
+    onToggleSymptomMark = { _, _ -> },
+    onUpdateSymptomMarkNote = { _, _, _, _, _ -> },
+    onUpdateRemoteOwnMark = { false },
+    onMarkMedicationTaken = {},
+    onMarkMedicationTakenOnDate = { _, _ -> },
+    onUnmarkMedicationTaken = {},
+    onUnmarkMedicationTakenOnDate = { _, _, _ -> },
+    onEditMedicationEntry = { _, _ -> },
+    onDeleteMedicationEntry = {},
+    onAddMedicationEntry = {},
+    onSaveMedicationEntry = {},
+    onAddCustomMedication = {},
+    onDismissMedicationPicker = {},
+    onDayMedicationsTap = {},
+    onDismissDayMedications = {},
+    onManageTakenLogsTap = {},
+    onDismissManageTakenLogs = {},
+    onDismissDiarySheet = {},
+    onLanguageChanged = {},
+    onPersonTargetChanged = {},
+    onDateRangePresetChanged = {},
+    onSharedDateRangeChanged = { _, _, _ -> },
+    onSelectedStationChanged = {},
+    onAddCustomSymptom = { _, _ -> },
+    onAddCustomIcon = {},
+    onUpdateSymptomRecord = {},
+    onDeleteSymptomRecord = {},
+    onUpdateMedicationRecord = {},
+    onDeleteMedicationRecord = {},
+    onSaveDiaryEntry = { _, _, _ -> },
+    onDeleteDiaryEntry = {},
+    onQuickMarkInserted = {},
+    onQuickMarkDeleted = {},
+    onQuickMarkUpdated = {},
+    currentPersonKey = { null },
+    onDeleteAllTakenLogsInRange = { _, _, _ -> },
+    onLoadTakenLogsForEntryInRange = { _, _, _ -> emptyList() }
+)

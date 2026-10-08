@@ -20,13 +20,23 @@ import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IOieRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
+import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.sync.DependentsData
+import ee.nano.domain.sync.DiaryRemoteWrites
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.LinkedParentsData
+import ee.nano.domain.sync.ListenerSettlement
+import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RemoteWriteRouter
+import ee.nano.domain.sync.SyncAuthState
 import ee.nano.domain.usecase.MarkMedicationTakenUseCase
 import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import ee.nano.domain.model.SyncedSymptomCatalogue
+import ee.nano.sync.ExportSyncReadiness
+import ee.nano.sync.SyncTarget
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -39,6 +49,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.SharingCommand
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -59,6 +73,14 @@ class CalendarViewModel(
     private val todayProvider: () -> String = DateUtils::today,
     private val dayCheckIntervalMillis: Long = DAY_CHECK_INTERVAL_MILLIS,
     private val profileStore: IUserProfileRepository,
+    private val contextRepo: ISelectedContextRepository,
+    private val syncAuth: SyncAuthState,
+    private val ownRemoteData: OwnRemoteData,
+    private val linkedChildrenData: LinkedChildrenData,
+    private val dependentsData: DependentsData,
+    private val linkedParentsData: LinkedParentsData,
+    private val listenerSettlement: ListenerSettlement,
+    private val diaryWrites: DiaryRemoteWrites,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
@@ -145,6 +167,160 @@ class CalendarViewModel(
     val localSymptomMarks: StateFlow<List<SymptomMark>> = dayMarkState.localSymptomMarks
 
     val localEntryMarkDates: StateFlow<Set<String>> = dayMarkState.localEntryMarkDates
+
+    val headerExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_HEADER, false)
+
+    fun setHeaderExpanded(expanded: Boolean) {
+        savedState[KEY_HEADER] = expanded
+    }
+
+    private val takenLogs = MutableStateFlow<List<MedicationTakenLog>>(emptyList())
+    private var takenLogsShown = false
+    private var takenLogsFor: List<String>? = null
+    private var takenLogsCurrent = false
+    private var takenLogsJob: Job? = null
+
+    private val stateCaches = CalendarStateCaches()
+
+    private val stateSources: List<StateFlow<*>> = listOf(
+        contextRepo.selectedContext, profileStore.profileFlow, diaryWrites.writeRejected,
+        linkedChildrenData.linkedChildren, linkedChildrenData.linkedChildrenLoaded, dependentsData.dependents,
+        linkedParentsData.hasLinkedParents, linkedParentsData.linkedParentsSettled, dependentsData.dependentsSettled,
+        syncAuth.currentUid, listenerSettlement.settledListenerKeys,
+        ownRemoteData.remoteOwnSymptomMarks, ownRemoteData.remoteOwnDiaryDetails, ownRemoteData.remoteOwnQuickMarks,
+        ownRemoteData.remoteOwnMedicationEntries, ownRemoteData.remoteOwnMedicationRecords, ownRemoteData.remoteOwnMedicationTakenLogs,
+        linkedChildrenData.childrenSymptomMarks, linkedChildrenData.childrenDiaryDetails, linkedChildrenData.childrenQuickMarks,
+        linkedChildrenData.childrenMedicationEntries, linkedChildrenData.childrenMedicationRecords, linkedChildrenData.childrenMedicationTakenLogs,
+        dependentsData.dependentSymptomMarks, dependentsData.dependentDiaryDetails, dependentsData.dependentQuickMarks,
+        dependentsData.dependentMedicationEntries, dependentsData.dependentMedicationRecords, dependentsData.dependentMedicationTakenLogs,
+        calendarState, selectedDay, allSymptoms, allCustomIcons, allMedications, allMedicationEntries, takenEntryIdsToday,
+        currentDay, localQuickMarkIds, symptomMarkedDates, localSymptomMarks, localEntryMarkDates, headerExpanded, takenLogs
+    )
+
+    private fun syncedNow() = CalendarSyncedInputs(
+        context = contextRepo.selectedContext.value,
+        profile = profileStore.profileFlow.value,
+        linkedChildren = linkedChildrenData.linkedChildren.value,
+        linkedChildrenLoaded = linkedChildrenData.linkedChildrenLoaded.value,
+        dependents = dependentsData.dependents.value,
+        hasLinkedParents = linkedParentsData.hasLinkedParents.value,
+        own = with(ownRemoteData) {
+            OwnSyncedRows(
+                remoteOwnSymptomMarks.value, remoteOwnDiaryDetails.value, remoteOwnQuickMarks.value,
+                remoteOwnMedicationEntries.value, remoteOwnMedicationRecords.value, remoteOwnMedicationTakenLogs.value
+            )
+        },
+        children = with(linkedChildrenData) {
+            SyncedPersonMaps(
+                childrenSymptomMarks.value, childrenDiaryDetails.value, childrenQuickMarks.value,
+                childrenMedicationEntries.value, childrenMedicationRecords.value, childrenMedicationTakenLogs.value
+            )
+        },
+        dependentRows = with(dependentsData) {
+            SyncedPersonMaps(
+                dependentSymptomMarks.value, dependentDiaryDetails.value, dependentQuickMarks.value,
+                dependentMedicationEntries.value, dependentMedicationRecords.value, dependentMedicationTakenLogs.value
+            )
+        },
+        writeRejected = diaryWrites.writeRejected.value
+    )
+
+    private fun localNow() = CalendarLocalInputs(
+        calendarState = calendarState.value,
+        selectedDay = selectedDay.value,
+        allSymptoms = allSymptoms.value,
+        customIcons = allCustomIcons.value,
+        allMedications = allMedications.value,
+        allMedicationEntries = allMedicationEntries.value,
+        takenEntryIdsToday = takenEntryIdsToday.value,
+        currentDay = currentDay.value,
+        localQuickMarkIds = localQuickMarkIds.value,
+        localMarkedDates = symptomMarkedDates.value,
+        localMarks = localSymptomMarks.value,
+        localEntryMarkDates = localEntryMarkDates.value,
+        headerExpanded = headerExpanded.value,
+        medicationTakenLogs = takenLogs.value
+    )
+
+    private fun stateNow(): CalendarSectionState = buildCalendarSectionState(syncedNow(), localNow(), stateCaches)
+
+    private val _uiState = MutableStateFlow(stateNow())
+
+    val uiState: StateFlow<CalendarSectionState> = _uiState.asStateFlow()
+
+    fun refreshUiState(): StateFlow<CalendarSectionState> {
+        _uiState.value = stateNow()
+        return uiState
+    }
+
+    fun shownPersonKey(): String? = ShownPerson.of(contextRepo.selectedContext.value.activePerson).targetUid
+
+    private var screenEffectsApplied = false
+
+    init {
+        viewModelScope.launch {
+            SharingStarted.WhileSubscribed(5_000).command(_uiState.subscriptionCount)
+                .distinctUntilChanged()
+                .collectLatest { command ->
+                    if (command == SharingCommand.START) {
+                        combine(stateSources) { stateNow() }.collect { state ->
+                            _uiState.value = state
+                            applyScreenEffects(state)
+                        }
+                    }
+                }
+        }
+    }
+
+    private fun applyScreenEffects(state: CalendarSectionState) {
+        if (!screenEffectsApplied) {
+            screenEffectsApplied = true
+            if (restoreArmed && savedState.get<String>(KEY_DAY_PERSON) != state.activeTargetUid) forgetSavedDay()
+        }
+        setExternalMedicationData(
+            entries = state.activeRemoteMedicationEntries.filter { it.id !in state.localEntryIds },
+            records = state.activeRemoteMedicationRecords.filter { it.id !in state.localEntryIds }
+        )
+        setActiveTargetUid(state.activeTargetUid, state.activeTargetName)
+        if (personRowsArrived(state) && state.readOnlyReason != DiaryReadOnlyReason.ChildLoading) {
+            restoreSelectedDay(state.syncedDayRows(), writable = !state.isInactive)
+        }
+        setSelectedStation(state.selectedContext.station)
+        refreshTakenLogs(state.allMedicationDates)
+    }
+
+    private fun personRowsArrived(state: CalendarSectionState): Boolean {
+        val target = state.selectedChildUid?.let { SyncTarget.Child(it) }
+            ?: state.selectedDependentId?.let { SyncTarget.Dependent(it) }
+            ?: SyncTarget.Self
+        return ExportSyncReadiness(
+            signedIn = syncAuth.currentUid.value != null,
+            linkedParentsSettled = linkedParentsData.linkedParentsSettled.value,
+            hasLinkedParents = linkedParentsData.hasLinkedParents.value,
+            linkedChildrenLoaded = linkedChildrenData.linkedChildrenLoaded.value,
+            dependentsSettled = dependentsData.dependentsSettled.value,
+            settledListenerKeys = listenerSettlement.settledListenerKeys.value
+        ).isSynced(target.logLabel())
+    }
+
+    fun setTakenLogsShown(shown: Boolean) {
+        takenLogsShown = shown
+        takenLogsCurrent = false
+        refreshTakenLogs(_uiState.value.allMedicationDates)
+    }
+
+    private fun refreshTakenLogs(dates: List<String>) {
+        val wanted = dates.takeIf { takenLogsShown && it.isNotEmpty() }
+        if (takenLogsCurrent && wanted == takenLogsFor) return
+        takenLogsCurrent = true
+        takenLogsFor = wanted
+        takenLogsJob?.cancel()
+        if (wanted == null) {
+            takenLogs.value = emptyList()
+            return
+        }
+        takenLogsJob = viewModelScope.launch { takenLogs.value = loadTakenLogsInRange(wanted.first(), wanted.last()) }
+    }
 
     init {
         loadCalendar()
@@ -471,6 +647,8 @@ class CalendarViewModel(
         internal const val KEY_DAY_OPENING = "calendar.selectedDayOpening"
 
         internal const val KEY_LAST_OPENING = "calendar.lastOpening"
+
+        internal const val KEY_HEADER = "calendar.headerExpanded"
 
         private val dayLocks = mutableMapOf<String, Mutex>()
 

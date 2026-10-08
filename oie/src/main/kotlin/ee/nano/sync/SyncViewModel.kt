@@ -287,12 +287,10 @@ class SyncViewModel(
     }
 
     val oieHeaderExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_OIE_HEADER, false)
-    val diaryHeaderExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_DIARY_HEADER, false)
     val analysisHeaderExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_ANALYSIS_HEADER, false)
     val forecastHeaderExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_FORECAST_HEADER, false)
 
     fun setOieHeaderExpanded(expanded: Boolean) { savedState[KEY_OIE_HEADER] = expanded }
-    fun setDiaryHeaderExpanded(expanded: Boolean) { savedState[KEY_DIARY_HEADER] = expanded }
     fun setAnalysisHeaderExpanded(expanded: Boolean) { savedState[KEY_ANALYSIS_HEADER] = expanded }
     fun setForecastHeaderExpanded(expanded: Boolean) { savedState[KEY_FORECAST_HEADER] = expanded }
 
@@ -557,7 +555,6 @@ class SyncViewModel(
         const val KEY_ACTIVE_PERSON = "sync.activePerson"
 
         const val KEY_OIE_HEADER = "sync.oieHeaderExpanded"
-        const val KEY_DIARY_HEADER = "sync.diaryHeaderExpanded"
         const val KEY_ANALYSIS_HEADER = "sync.analysisHeaderExpanded"
         const val KEY_FORECAST_HEADER = "sync.forecastHeaderExpanded"
     }
