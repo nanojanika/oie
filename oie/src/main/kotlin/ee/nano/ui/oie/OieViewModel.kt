@@ -38,6 +38,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,7 +70,8 @@ sealed class OieUiState {
         val sortedIndicatorIds: List<Int>,
         val station: OieStation,
         val lastMeasuredDate: String?,
-        val symptomsByDate: Map<String, List<String>> = emptyMap()
+        val symptomsByDate: Map<String, List<String>> = emptyMap(),
+        val latestKnown: Boolean = true
     ) : OieUiState()
     data class Error(val kind: RemoteErrorKind) : OieUiState()
 }
@@ -263,11 +265,13 @@ class OieViewModel(
                     _customStartDate.value?.let { start -> _customEndDate.value?.let { end -> start to end } }
                 } else null
                 val station = _selectedStation.value
+                val cityLatest = if (custom != null) async { cityLatestMeasuredDay(station, refresh) } else null
                 val rawData = loadMeasured(LoadMeasuredOieUseCase.rangeOf(_selectedPreset.value, custom), station, refresh)
 
                 val today = DateUtils.today()
 
-                val lastMeasuredIso = rawData.lastMeasuredDay(today)
+                val latest = cityLatest?.await() ?: CityLatest(rawData.lastMeasuredDay(today), known = true)
+                val lastMeasuredIso = latest.day
 
                 val (effectiveStart, effectiveEnd) = when {
                     custom != null -> custom
@@ -288,7 +292,7 @@ class OieViewModel(
 
                 val stats   = computeStats(data)
                 val sorted  = sortIndicators(stats)
-                _oieState.value = OieUiState.Success(data, stats, sorted, station, lastMeasuredIso)
+                _oieState.value = OieUiState.Success(data, stats, sorted, station, lastMeasuredIso, latestKnown = latest.known)
 
                 if (showSymptoms.value)    loadSymptomMarks()
                 if (_showMedications.value) loadMedicationPeriods()
@@ -298,6 +302,21 @@ class OieViewModel(
                 AppLog.w(TAG, "fetchOieData failed", e)
                 _oieState.value = OieUiState.Error(e.remoteErrorKind())
             }
+        }
+    }
+
+    private class CityLatest(val day: String?, val known: Boolean)
+
+    private suspend fun cityLatestMeasuredDay(station: OieStation, refresh: Boolean): CityLatest {
+        val preset = _selectedPreset.value
+        return try {
+            CityLatest(loadMeasured.latestMeasuredDay(preset, station, refresh), known = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Latest measured day load failed", e)
+            loadMeasured.keptLatestMeasuredDay(preset, station)?.let { CityLatest(it, known = true) }
+                ?: CityLatest(contextRepo.selectedContext.value.takeIf { it.station == station }?.lastMeasuredDate, known = false)
         }
     }
 
@@ -534,7 +553,7 @@ class OieViewModel(
         }
         viewModelScope.launch {
             _oieState.collect { state ->
-                if (state is OieUiState.Success) updateMeasuredDate.setLastMeasuredDate(state.lastMeasuredDate, state.station)
+                if (state is OieUiState.Success && state.latestKnown) updateMeasuredDate.setLastMeasuredDate(state.lastMeasuredDate, state.station)
             }
         }
     }

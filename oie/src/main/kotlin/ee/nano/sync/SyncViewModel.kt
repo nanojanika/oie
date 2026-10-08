@@ -286,14 +286,13 @@ class SyncViewModel(
     private fun publishLastMeasuredDate() {
         viewModelScope.launch {
             contextRepo.selectedContext
-                .map { Triple(it.station, it.dateRangePreset, it.customRangeOrNull()) }
+                .map { it.station to it.dateRangePreset }
                 .distinctUntilChanged()
-                .collectLatest { (station, preset, custom) ->
+                .collectLatest { (station, preset) ->
                     val retries = MEASURED_DATE_RETRY_DELAYS_MS.iterator()
                     while (true) {
                         try {
-                            val rows = loadMeasured(LoadMeasuredOieUseCase.rangeOf(preset, custom), station)
-                            updateMeasuredDate.setLastMeasuredDate(rows.lastMeasuredDay(DateUtils.today()), station)
+                            updateMeasuredDate.setLastMeasuredDate(loadMeasured.latestMeasuredDay(preset, station), station)
                             break
                         } catch (e: CancellationException) {
                             throw e

@@ -26,6 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import ee.nano.testsupport.oieViewModel
+import ee.nano.domain.usecase.LoadMeasuredOieUseCase
 import ee.nano.data.repository.SelectedContextRepositoryImpl
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -297,7 +298,8 @@ class OieViewModelTest {
         val viewModel = oieViewModel(repository = repository, profileStore = profile, contextRepo = customContext(profile, "2026-08-01", "2026-08-20"))
         advanceUntilIdle()
 
-        assertEquals(listOf("01.08.2026,20.08.2026"), repository.ranges)
+        assertEquals(setOf(LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null), "01.08.2026,20.08.2026"), repository.ranges.toSet())
+        assertEquals(2, repository.ranges.size)
         assertEquals(true, viewModel.useCustomRange.value)
         assertEquals(DateRangePreset.DAYS_7, viewModel.selectedPreset.value)
     }
@@ -323,7 +325,112 @@ class OieViewModelTest {
         advanceUntilIdle()
 
         val state = viewModel.oieState.value as OieUiState.Success
-        assertEquals("2026-08-10", state.lastMeasuredDate)
+        assertEquals(listOf("2026-08-10"), state.measurements.map { it.measured.take(10) })
+        assertEquals("the city's latest day, not the custom range's", DateUtils.daysAgo(1), state.lastMeasuredDate)
+    }
+
+    @Test
+    fun `a past custom range shows its rows but publishes the city's latest measured day`() = runTest {
+        val yesterday = DateUtils.daysAgo(1)
+        val repository = RangeRecordingRepository({ range ->
+            val day = if (range == "01.05.2026,20.05.2026") "2026-05-10" else yesterday
+            listOf(OieMeasurement(measured = "$day 01:00:00", value = "20", station = 23, indicator = 44))
+        })
+        val profile = FakeUserProfileRepository()
+        val context = customContext(profile, "2026-05-01", "2026-05-20")
+        val viewModel = oieViewModel(repository = repository, profileStore = profile, contextRepo = context)
+        advanceUntilIdle()
+
+        val state = viewModel.oieState.value as OieUiState.Success
+        assertEquals(listOf("2026-05-10"), state.measurements.map { it.measured.take(10) })
+        assertEquals(yesterday, state.lastMeasuredDate)
+        assertEquals(yesterday, context.selectedContext.value.lastMeasuredDate)
+        assertEquals("Prognoos starts the day after", DateUtils.today(), context.selectedContext.value.forecastDateRange.startIso)
+
+        context.updateContext(context.selectedContext.value.copy(dateRange = DateRange.of("2026-04-01", "2026-04-20")))
+        advanceUntilIdle()
+        assertEquals(1, repository.ranges.count { it == LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null) })
+        assertEquals(yesterday, context.selectedContext.value.lastMeasuredDate)
+    }
+
+    @Test
+    fun `a failed window load still shows the custom range and keeps the city's date`() = runTest {
+        recordingAppLog { lines ->
+            val window = LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null)
+            val repository = RangeRecordingRepository({ range ->
+                if (range == window) error("offline")
+                listOf(OieMeasurement(measured = "2026-05-10 01:00:00", value = "20", station = 23, indicator = 44))
+            })
+            val profile = FakeUserProfileRepository()
+            val context = customContext(profile, "2026-05-01", "2026-05-20").apply {
+                updateContext(selectedContext.value.copy(lastMeasuredDate = DateUtils.daysAgo(2)))
+            }
+            val viewModel = oieViewModel(repository = repository, profileStore = profile, contextRepo = context)
+            advanceUntilIdle()
+
+            val state = viewModel.oieState.value as OieUiState.Success
+            assertEquals(listOf("2026-05-10"), state.measurements.map { it.measured.take(10) })
+            assertEquals(DateUtils.daysAgo(2), state.lastMeasuredDate)
+            assertEquals(DateUtils.daysAgo(2), context.selectedContext.value.lastMeasuredDate)
+            assertTrue(lines.any { it.message == "Latest measured day load failed" && it.error?.message == "offline" })
+            assertEquals(false, state.latestKnown)
+        }
+    }
+
+    @Test
+    fun `refresh with a custom range asks the window afresh and a failed refresh uses its kept day`() = runTest {
+        recordingAppLog {
+            val yesterday = DateUtils.daysAgo(1)
+            val window = LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null)
+            var windowFails = false
+            val repository = RangeRecordingRepository({ range ->
+                if (range == window && windowFails) error("offline")
+                val day = if (range == window) yesterday else "2026-05-10"
+                listOf(OieMeasurement(measured = "$day 01:00:00", value = "20", station = 23, indicator = 44))
+            })
+            val profile = FakeUserProfileRepository()
+            val context = customContext(profile, "2026-05-01", "2026-05-20")
+            val viewModel = oieViewModel(repository = repository, profileStore = profile, contextRepo = context)
+            advanceUntilIdle()
+
+            viewModel.fetchOieData()
+            advanceUntilIdle()
+            assertEquals("Refresh asks the window again", 2, repository.ranges.count { it == window })
+
+            windowFails = true
+            viewModel.fetchOieData()
+            advanceUntilIdle()
+            val state = viewModel.oieState.value as OieUiState.Success
+            assertEquals(yesterday, state.lastMeasuredDate)
+            assertEquals(true, state.latestKnown)
+            assertEquals(yesterday, context.selectedContext.value.lastMeasuredDate)
+        }
+    }
+
+    @Test
+    fun `a date published while the custom range loads is not overwritten after a failed window load`() = runTest {
+        recordingAppLog {
+            val window = LoadMeasuredOieUseCase.rangeOf(DateRangePreset.DAYS_7, null)
+            val customGate = CompletableDeferred<Unit>()
+            val repository = object : IOieRepository by RangeRecordingRepository({ emptyList() }) {
+                override suspend fun getOieData(range: String, station: OieStation): List<OieMeasurement> {
+                    if (range == window) error("offline")
+                    customGate.await()
+                    return listOf(OieMeasurement(measured = "2026-05-10 01:00:00", value = "20", station = 23, indicator = 44))
+                }
+            }
+            val profile = FakeUserProfileRepository()
+            val context = customContext(profile, "2026-05-01", "2026-05-20")
+            val viewModel = oieViewModel(repository = repository, profileStore = profile, contextRepo = context)
+            advanceUntilIdle()
+
+            context.transformContext { it.copy(lastMeasuredDate = DateUtils.daysAgo(1)) }
+            customGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(false, (viewModel.oieState.value as OieUiState.Success).latestKnown)
+            assertEquals(DateUtils.daysAgo(1), context.selectedContext.value.lastMeasuredDate)
+        }
     }
 
     @Test
