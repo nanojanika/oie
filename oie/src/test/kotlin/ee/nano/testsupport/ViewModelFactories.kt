@@ -3,6 +3,7 @@ package ee.nano.testsupport
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import ee.nano.data.local.UserProfileStore
+import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.repository.IDayMarkRepository
 import ee.nano.domain.repository.IDiaryEntryRepository
 import ee.nano.domain.repository.ILocalDataWipe
@@ -27,10 +28,12 @@ import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RemoteCleanupFlush
 import ee.nano.domain.sync.RemoteDeleteQueue
+import ee.nano.domain.sync.RemoteStamps
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.sync.RelationCommands
 import ee.nano.domain.sync.RelationsState
 import ee.nano.domain.sync.SyncAuthState
+import ee.nano.domain.sync.SyncedCollection
 import ee.nano.domain.usecase.BuildPersonExportBlockUseCase
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.domain.usecase.GetEffectivenessTimelineUseCase
@@ -134,8 +137,13 @@ internal fun <R> remoteCleanupFlusher(
         R : DiaryRemoteWrites, R : MedicationRemoteWrites =
     PendingRemoteCleanupFlusher(
         scope, pendingCleanups, diaryEntries, symptomCatalog, dayMarks, sync, sync, sync, profileStore, sync, sync, sync,
-        { _, _, _ -> error("no server read on a checked install") }, closedRestoreCheck(), clock,
+        NoServerReads, closedRestoreCheck(), clock,
     )
+
+private object NoServerReads : RemoteStamps {
+    override suspend fun serverUpdatedAt(uid: String, collection: SyncedCollection, id: Long): Long? = error("no server read on a checked install")
+    override suspend fun serverCopy(uid: String, collection: SyncedCollection, id: Long): ServerCopy? = error("no server read on a checked install")
+}
 
 internal fun appViewModel(
     profiles: IUserProfileRepository = FakeUserProfileRepository(),

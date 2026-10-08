@@ -157,6 +157,51 @@ interface DiaryDao : SymptomDao, MedicationDao {
         markDiaryEntryPending(entryId, updatedAt)
     }
 
+    @Transaction
+    suspend fun adoptServerQuickMark(id: Long, restoredStamp: Long, server: QuickMark): Boolean {
+        val local = getQuickMarkById(id)?.takeIf { it.syncState == SyncState.PENDING && it.updatedAt == restoredStamp } ?: return false
+        return updateQuickMark(
+            server.copy(id = local.id, date = local.date, createdAt = local.createdAt, targetUid = local.targetUid, syncState = SyncState.SYNCED)
+        ) > 0
+    }
+
+    @Transaction
+    suspend fun adoptServerSymptomMark(id: Long, restoredStamp: Long, server: SymptomMark): Boolean {
+        val local = getSymptomMarkById(id)?.takeIf { it.syncState == SyncState.PENDING && it.updatedAt == restoredStamp } ?: return false
+        updateSymptomMark(
+            server.copy(id = local.id, date = local.date, createdAt = local.createdAt, targetUid = local.targetUid, syncState = SyncState.SYNCED)
+        )
+        return true
+    }
+
+    @Transaction
+    suspend fun adoptServerDiaryEntry(id: Long, restoredStamp: Long, server: DiaryEntryWithDetails): Boolean {
+        val local = getEntryById(id)?.takeIf { it.syncState == SyncState.PENDING && it.updatedAt == restoredStamp } ?: return false
+        val symptomIds = localSymptomIds(server) ?: return markDiaryEntrySynced(id, restoredStamp) > 0
+        replaceEntryRows(
+            server.entry.copy(id = local.id, date = local.date, createdAt = local.createdAt, targetUid = local.targetUid, syncState = SyncState.SYNCED),
+            server.symptoms.distinctBy { it.symptomId }.map { it.copy(diaryEntryId = local.id, symptomId = symptomIds.getValue(it.symptomId)) },
+            server.allergens.map { it.copy(id = 0, diaryEntryId = local.id) }
+        )
+        return true
+    }
+
+    private suspend fun localSymptomIds(server: DiaryEntryWithDetails): Map<Long, Long>? {
+        val localRecords = getAllSymptomsOnce()
+        val byId = localRecords.associateBy { it.id }
+        val byName = localRecords.associateBy { it.nameEt.trim() }
+        val serverRecords = server.symptomRecords.associateBy { it.id }
+        return server.symptoms.map { it.symptomId }.distinct().associateWith { serverId ->
+            val record = serverRecords[serverId]
+            val local = byId[serverId]
+            when {
+                record == null -> local?.id ?: return null
+                local != null && (!record.isCustom || local.nameEt.trim() == record.nameEt.trim()) -> local.id
+                else -> byName[record.nameEt.trim()]?.id ?: insertSymptom(record.copy(id = if (local == null) record.id else 0))
+            }
+        }
+    }
+
     @Query("SELECT * FROM quick_marks WHERE id = :id")
     suspend fun getQuickMarkById(id: Long): QuickMark?
 

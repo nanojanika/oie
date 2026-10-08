@@ -10,7 +10,11 @@ import ee.nano.data.repository.MedicationRepositoryImpl
 import ee.nano.data.repository.MonotonicRowStamp
 import ee.nano.data.repository.OutboxRepositoryImpl
 import ee.nano.data.repository.SymptomCatalogRepositoryImpl
+import ee.nano.domain.enum.AllergenCategory
 import ee.nano.domain.model.DependentPerson
+import ee.nano.domain.model.ServerCopy
+import ee.nano.domain.model.DiaryEntryWithDetails
+import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.LinkedChild
@@ -27,6 +31,7 @@ import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.repository.IOutboxRepository
 import ee.nano.domain.sync.SyncedCollection
 import ee.nano.testsupport.FakeFirestore
+import ee.nano.testsupport.FakeMedicationReminderScheduler
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import ee.nano.testsupport.closedRestoreCheck
@@ -38,6 +43,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -61,6 +67,7 @@ class OutboxFlusherTest {
     private val stamp = MonotonicRowStamp { clock }
     private val sync = FakeSyncRoles()
     private val profile = FakeUserProfileRepository()
+    private val reminders = FakeMedicationReminderScheduler()
 
     private val dao get() = db.diaryDao()
     private val diaryEntries by lazy { DiaryEntryRepositoryImpl(dao, stamp) }
@@ -81,7 +88,7 @@ class OutboxFlusherTest {
 
     private fun TestScope.flusher(queue: IOutboxRepository = outbox, restoreCheck: RestoredQueueCheck = closedRestoreCheck()) = OutboxFlusher(
         backgroundScope, queue, diaryEntries, SymptomCatalogRepositoryImpl(dao), medications,
-        sync, sync, sync, profile, sync, sync, sync, restoreCheck
+        sync, sync, sync, profile, sync, sync, sync, restoreCheck, reminders
     )
 
     private suspend fun pending() = outbox.getPendingRows().map { it.javaClass.simpleName to it.id }
@@ -382,7 +389,7 @@ class OutboxFlusherTest {
     }
 
     @Test
-    fun `a restored row whose server copy is newer is not written but marked synced, so the newer copy wins`() = outboxTest {
+    fun `a restored row whose newer server copy cannot be read is not written but marked synced, so the newer copy wins`() = outboxTest {
         val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
         val stamp = dao.getQuickMarksForDate(DAY, null).single().updatedAt
         sync.serverStamps = mapOf(Triple(ME, SyncedCollection.QUICK_MARKS, id) to stamp + 1)
@@ -390,7 +397,7 @@ class OutboxFlusherTest {
 
         assertEquals(DrainResult.CLEAR, flusher(restoreCheck = openRestoreCheck(INSTALLED)).drain())
 
-        assertEquals(listOf(FakeSyncRoles.Call("serverUpdatedAt", listOf(ME, SyncedCollection.QUICK_MARKS, id))), sync.calls)
+        assertEquals(listOf(FakeSyncRoles.Call("serverCopy", listOf(ME, SyncedCollection.QUICK_MARKS, id))), sync.calls)
         assertEquals(SyncState.SYNCED, dao.getQuickMarksForDate(DAY, null).single().syncState)
     }
 
@@ -414,7 +421,7 @@ class OutboxFlusherTest {
                 listOf(ME, SyncedCollection.MEDICATION_ENTRIES, 77L),
                 listOf(ME, SyncedCollection.MEDICATION_TAKEN_LOGS, medicationTakenFactId(77, DAY))
             ),
-            sent("serverUpdatedAt").map { it.args }.toSet()
+            sent("serverCopy").map { it.args }.toSet()
         )
         assertEquals(1, sent("uploadMedicationRecordAwait").size)
         assertEquals(1, sent("uploadMedicationEntryAwait").size)
@@ -430,7 +437,7 @@ class OutboxFlusherTest {
 
         assertEquals(DrainResult.RETRY, flusher(restoreCheck = openRestoreCheck(INSTALLED)).drain())
 
-        assertEquals(listOf("serverUpdatedAt"), sync.callNames())
+        assertEquals(listOf("serverCopy"), sync.callNames())
         assertEquals(listOf("Quick" to id), pending())
     }
 
@@ -463,11 +470,192 @@ class OutboxFlusherTest {
         assertEquals("a marked install reads nothing, whatever the stamps", listOf("uploadQuickMarkAwait"), sync.callNames())
     }
 
+    @Test
+    fun `a superseded restored quick mark and day mark take the server's copy in Room under their own identity`() = outboxTest {
+        val quickId = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        val markId = dayMarks.insertSymptomMark(SymptomMark(id = 70, date = DAY, notes = "vana", createdAt = 600))
+        sync.serverCopies = mapOf(
+            Triple(ME, SyncedCollection.QUICK_MARKS, quickId) to
+                ServerCopy.Quick(QuickMark(id = quickId, date = "2026-01-01", icon = "🌧", createdAt = 9_999, stationId = 2, targetUid = "server", updatedAt = SERVER_STAMP)),
+            Triple(ME, SyncedCollection.SYMPTOM_MARKS, markId) to
+                ServerCopy.Symptom(SymptomMark(id = markId, date = "2026-01-01", notes = "uus", createdAt = 9_999, updatedAt = SERVER_STAMP))
+        )
+        sync.currentUid.value = ME
+
+        assertEquals(DrainResult.CLEAR, flusher(restoreCheck = openRestoreCheck(INSTALLED)).drain())
+
+        assertEquals("nothing is written remotely", listOf("serverCopy", "serverCopy"), sync.callNames())
+        assertEquals(
+            QuickMark(id = quickId, date = DAY, icon = "🌧", createdAt = 500, stationId = 2, syncState = SyncState.SYNCED, updatedAt = SERVER_STAMP),
+            dao.getQuickMarkById(quickId)
+        )
+        assertEquals(
+            SymptomMark(id = markId, date = DAY, notes = "uus", createdAt = 600, syncState = SyncState.SYNCED, updatedAt = SERVER_STAMP),
+            dao.getSymptomMarkById(markId)
+        )
+        assertEquals(0, outbox.observePendingCount().first())
+    }
+
+    @Test
+    fun `a superseded restored diary entry takes the server's symptoms and allergens under this phone's symptom records`() = outboxTest {
+        dao.insertSymptom(SymptomRecord(id = 3, nameEt = "Nohu", icon = "🤧"))
+        dao.insertSymptom(SymptomRecord(id = 901, nameEt = "Siin tehtud", icon = "🌀", isCustom = true))
+        dao.insertSymptom(SymptomRecord(id = 950, nameEt = "Sama nimi", icon = "🌀", isCustom = true))
+        val entryId = diaryEntries.insertEntry(DiaryEntry(id = 60, date = DAY, notes = "kevad", createdAt = 500))
+        diaryEntries.insertDiarySymptom(DiarySymptom(entryId, 3, severity = 2))
+        val server = DiaryEntryWithDetails(
+            entry = DiaryEntry(id = entryId, date = DAY, notes = "suvi", overallSeverity = 2, createdAt = 9_999, updatedAt = SERVER_STAMP),
+            symptoms = listOf(DiarySymptom(entryId, 3, severity = 4), DiarySymptom(entryId, 900), DiarySymptom(entryId, 901, severity = 1), DiarySymptom(entryId, 902)),
+            allergens = listOf(AllergenEntry(id = 5, diaryEntryId = entryId, name = "Kask", category = AllergenCategory.OTHER, severity = 4)),
+            symptomRecords = listOf(
+                SymptomRecord(id = 3, nameEt = "Nohu (server)", icon = "🤧"),
+                SymptomRecord(id = 900, nameEt = "Oma", icon = "⭐", isCustom = true),
+                SymptomRecord(id = 901, nameEt = "Vanas tehtud", icon = "⭐", isCustom = true),
+                SymptomRecord(id = 902, nameEt = " Sama nimi ", icon = "⭐", isCustom = true)
+            )
+        )
+        sync.serverCopies = mapOf(Triple(ME, SyncedCollection.DIARY_ENTRIES, entryId) to ServerCopy.Diary(server))
+        sync.currentUid.value = ME
+
+        assertEquals(DrainResult.CLEAR, flusher(restoreCheck = openRestoreCheck(INSTALLED)).drain())
+
+        assertEquals(listOf("serverCopy"), sync.callNames())
+        assertEquals(
+            DiaryEntry(id = entryId, date = DAY, notes = "suvi", overallSeverity = 2, createdAt = 500, syncState = SyncState.SYNCED, updatedAt = SERVER_STAMP),
+            dao.getEntryById(entryId)
+        )
+        val records = dao.getAllSymptomsOnce()
+        val minted = records.single { it.nameEt == "Vanas tehtud" }
+        assertTrue("a custom id taken here by another symptom is minted afresh", minted.id !in setOf(900L, 901L, 902L, 950L))
+        assertEquals(
+            "a built-in by id, a missing record under its own id, a clash re-minted, a same-named record reused",
+            listOf(3L to 4, 900L to null, minted.id to 1, 950L to null).sortedBy { it.first },
+            dao.getDiarySymptomsForEntry(entryId).map { it.symptomId to it.severity }.sortedBy { it.first }
+        )
+        assertEquals(listOf("Kask" to 4), dao.getAllergensForEntryOnce(entryId).map { it.name to it.severity })
+        assertEquals("a record this phone has is kept", "Nohu", records.single { it.id == 3L }.nameEt)
+        assertEquals(SymptomRecord(id = 900, nameEt = "Oma", icon = "⭐", isCustom = true), records.single { it.id == 900L })
+        assertEquals("Siin tehtud", records.single { it.id == 901L }.nameEt)
+        assertEquals(0, outbox.observePendingCount().first())
+    }
+
+    @Test
+    fun `a superseded restored diary entry naming a symptom with no record anywhere is only marked synced`() = outboxTest {
+        dao.insertSymptom(SymptomRecord(id = 3, nameEt = "Nohu", icon = "🤧"))
+        val entryId = diaryEntries.insertEntry(DiaryEntry(id = 60, date = DAY, notes = "kevad", createdAt = 500))
+        diaryEntries.insertDiarySymptom(DiarySymptom(entryId, 3, severity = 2))
+        val restored = dao.getEntryById(entryId)!!
+        val server = DiaryEntryWithDetails(
+            entry = DiaryEntry(id = entryId, date = DAY, notes = "suvi", updatedAt = SERVER_STAMP),
+            symptoms = listOf(DiarySymptom(entryId, 3, severity = 4), DiarySymptom(entryId, 777)),
+            allergens = emptyList()
+        )
+        sync.serverCopies = mapOf(Triple(ME, SyncedCollection.DIARY_ENTRIES, entryId) to ServerCopy.Diary(server))
+        sync.currentUid.value = ME
+
+        assertEquals(DrainResult.CLEAR, flusher(restoreCheck = openRestoreCheck(INSTALLED)).drain())
+
+        assertEquals(listOf("serverCopy"), sync.callNames())
+        assertEquals(restored.copy(syncState = SyncState.SYNCED), dao.getEntryById(entryId))
+        assertEquals(listOf(3L to 2), dao.getDiarySymptomsForEntry(entryId).map { it.symptomId to it.severity })
+    }
+
+    @Test
+    fun `superseded restored medication rows take the server's copy and keep their medication, remote id and course`() = outboxTest {
+        val record = medications.insertMedicationWithFreshId(MedicationRecord(id = 40, name = "Oma", isCustom = true, createdAt = 500))
+        medications.insertMedicationEntryWithFreshId(MedicationEntry(id = 50, medicationId = 40, startDate = DAY, remoteId = 77, createdAt = 500))
+        medications.insertMedicationTakenLog(MedicationTakenLog(medicationEntryId = 50, date = DAY, takenAt = 900, takenByUid = ME))
+        val log = dao.getMedicationTakenLogForDate(50, DAY, null)!!
+        val restoredCourse = dao.getMedicationEntry(50)!!
+        val factId = medicationTakenFactId(77, DAY)
+        sync.serverCopies = mapOf(
+            Triple(ME, SyncedCollection.MEDICATION_RECORDS, record.id) to ServerCopy.Record(
+                MedicationRecord(id = record.id, name = "Oma 2", dosage = "5 mg", isCustom = false, targetUid = "server", createdAt = 9_999, updatedAt = SERVER_STAMP)
+            ),
+            Triple(ME, SyncedCollection.MEDICATION_ENTRIES, 77L) to ServerCopy.Course(
+                MedicationEntry(id = 77, medicationId = 4_000, startDate = DAY, notes = "uus", reminderEnabled = true, reminderTime = "08:30", remoteId = 77, createdAt = 9_999, updatedAt = SERVER_STAMP)
+            ),
+            Triple(ME, SyncedCollection.MEDICATION_TAKEN_LOGS, factId) to ServerCopy.Taken(
+                MedicationTakenLog(id = factId, medicationEntryId = 77, date = DAY, takenAt = 1_500, takenByUid = "other", updatedAt = SERVER_STAMP)
+            )
+        )
+        sync.currentUid.value = ME
+
+        assertEquals(DrainResult.CLEAR, flusher(restoreCheck = openRestoreCheck(INSTALLED)).drain())
+
+        assertEquals(listOf("serverCopy", "serverCopy", "serverCopy"), sync.callNames())
+        assertEquals(
+            MedicationRecord(id = record.id, name = "Oma 2", dosage = "5 mg", isCustom = true, createdAt = 500, syncState = SyncState.SYNCED, updatedAt = SERVER_STAMP),
+            dao.getMedicationRecord(record.id)
+        )
+        assertEquals(
+            MedicationEntry(
+                id = 50, medicationId = 40, startDate = DAY, notes = "uus", reminderEnabled = true, reminderTime = "08:30", remoteId = 77, createdAt = 500,
+                syncState = SyncState.SYNCED, updatedAt = SERVER_STAMP
+            ),
+            dao.getMedicationEntry(50)
+        )
+        assertEquals(
+            log.copy(takenAt = 1_500, takenByUid = "other", syncState = SyncState.SYNCED, updatedAt = SERVER_STAMP),
+            dao.getMedicationTakenLogById(log.id)
+        )
+        assertEquals(0, outbox.observePendingCount().first())
+        assertEquals(
+            "the restored course's alarm is replaced by the adopted one's",
+            listOf(
+                FakeMedicationReminderScheduler.Call.CancelEntry(restoredCourse),
+                FakeMedicationReminderScheduler.Call.Schedule(dao.getMedicationEntry(50)!!, "Oma 2", "", isCustom = true)
+            ),
+            reminders.calls
+        )
+    }
+
+    @Test
+    fun `a flush that supersedes the last restored row reads the queue again and closes the check`() = outboxTest {
+        val dir = Files.createTempDirectory("no_backup").toFile()
+        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        sync.serverCopies = mapOf(
+            Triple(ME, SyncedCollection.QUICK_MARKS, id) to ServerCopy.Quick(QuickMark(id = id, date = DAY, icon = "🌧", updatedAt = SERVER_STAMP))
+        )
+        sync.currentUid.value = ME
+
+        flusher(restoreCheck = openRestoreCheck(INSTALLED, dir)).flushOutbox().join()
+        assertEquals("🌧", dao.getQuickMarkById(id)!!.icon)
+        assertEquals(emptyList<Pair<String, Long>>(), pending())
+        advanceUntilIdle()
+
+        assertTrue("the read after the supersede wrote the marker", File(dir, "checked").exists())
+        assertEquals("nothing was written remotely", listOf("serverCopy"), sync.callNames())
+    }
+
+    @Test
+    fun `a restored row written again while its server copy was read keeps the new write and sends it`() = outboxTest {
+        val id = dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 500))
+        sync.serverCopies = mapOf(
+            Triple(ME, SyncedCollection.QUICK_MARKS, id) to ServerCopy.Quick(QuickMark(id = id, date = DAY, icon = "🌧", updatedAt = SERVER_STAMP))
+        )
+        val editingFirst = object : IOutboxRepository by outbox {
+            override suspend fun adoptServerCopy(row: OutboxRow, copy: ServerCopy): Boolean {
+                clock = INSTALLED + 1
+                dayMarks.updateQuickMark(dao.getQuickMarkById(id)!!.copy(icon = "🌸"))
+                return outbox.adoptServerCopy(row, copy)
+            }
+        }
+        sync.currentUid.value = ME
+
+        assertEquals(DrainResult.CLEAR, flusher(editingFirst, openRestoreCheck(INSTALLED)).drain())
+
+        assertEquals(listOf("serverCopy", "uploadQuickMarkAwait"), sync.callNames())
+        val stored = dao.getQuickMarkById(id)!!
+        assertEquals("🌸" to SyncState.SYNCED, stored.icon to stored.syncState)
+    }
+
     private companion object {
         const val ME = "me"
         const val CHILD = "kid"
         const val DEP = "dep1"
         const val DAY = "2026-06-15"
         const val INSTALLED = 10_000L
+        const val SERVER_STAMP = 5_000L
     }
 }

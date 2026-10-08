@@ -1,0 +1,97 @@
+package ee.nano.sync
+
+import com.google.firebase.firestore.Source
+import ee.nano.domain.model.ServerCopy
+import ee.nano.domain.sync.SyncedCollection
+import ee.nano.testsupport.FakeFirestore
+import io.mockk.verify
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.fail
+import org.junit.Test
+
+class ServerStampsTest {
+
+    private val fake = FakeFirestore()
+
+    @Test
+    fun `the stamp comes from the server, 0 without one and null without a document`() = runTest {
+        fake.seed("marks/me/quickMarks/9", mapOf("updatedAt" to 2_000L))
+        fake.seed("marks/me/quickMarks/8", mapOf("icon" to "🤧"))
+
+        assertEquals(2_000L, readServerUpdatedAt(personRoot(fake.db, "me", "me", isDependent = false), SyncedCollection.QUICK_MARKS, 9L))
+        assertEquals(0L, readServerUpdatedAt(personRoot(fake.db, "me", "me", isDependent = false), SyncedCollection.QUICK_MARKS, 8L))
+        assertNull(readServerUpdatedAt(personRoot(fake.db, "me", "me", isDependent = false), SyncedCollection.QUICK_MARKS, 7L))
+        val ref = fake.db.collection("marks").document("me").collection("quickMarks").document("9")
+        verify { ref.get(Source.SERVER) }
+    }
+
+    @Test
+    fun `a dependent's record is read under the parent, a child's under the child`() = runTest {
+        fake.seed("marks/me/dependents/dep1/medicationTakenLogs/5", mapOf("updatedAt" to 3L))
+        fake.seed("marks/kid/diaryEntries/6", mapOf("updatedAt" to 4L))
+
+        assertEquals(3L, readServerUpdatedAt(personRoot(fake.db, "me", "dep1", isDependent = true), SyncedCollection.MEDICATION_TAKEN_LOGS, 5L))
+        assertEquals(4L, readServerUpdatedAt(personRoot(fake.db, "me", "kid", isDependent = false), SyncedCollection.DIARY_ENTRIES, 6L))
+    }
+
+    @Test
+    fun `every collection names the subcollection its writer uses`() {
+        assertEquals(
+            listOf("quickMarks", "symptomMarks", "diaryEntries", "medicationRecords", "medicationEntries", "medicationTakenLogs"),
+            SyncedCollection.entries.map { it.firestoreName }
+        )
+    }
+
+    @Test
+    fun `the server copy is read by the mappers, unreadable with its stamp, null without a document`() = runTest {
+        fake.seed("marks/me/quickMarks/9", mapOf("date" to "2026-06-15", "icon" to "🌧", "updatedAt" to 2_000L))
+        fake.seed("marks/me/quickMarks/8", mapOf("date" to "2026-06-15", "updatedAt" to 3_000L))
+        fake.seed(
+            "marks/me/diaryEntries/6",
+            mapOf("date" to "2026-06-15", "notes" to "kevad", "updatedAt" to 4_000L, "symptoms" to listOf(mapOf("symptomId" to 900L, "nameEt" to "Oma", "isCustom" to true)))
+        )
+        fake.seed("marks/me/medicationTakenLogs/5", mapOf("medicationEntryId" to 77L, "date" to "2026-06-15", "takenAt" to 1_500L, "updatedAt" to 5_000L))
+        val root = personRoot(fake.db, "me", "me", isDependent = false)
+
+        val quick = readServerCopy(root, SyncedCollection.QUICK_MARKS, 9L) as ServerCopy.Quick
+        assertEquals("🌧" to 2_000L, quick.mark.icon to quick.updatedAt)
+        assertEquals(ServerCopy.Unreadable(3_000L), readServerCopy(root, SyncedCollection.QUICK_MARKS, 8L))
+        assertNull(readServerCopy(root, SyncedCollection.QUICK_MARKS, 7L))
+        val diary = readServerCopy(root, SyncedCollection.DIARY_ENTRIES, 6L) as ServerCopy.Diary
+        assertEquals(listOf(900L), diary.details.symptomRecords.map { it.id })
+        assertEquals(4_000L, diary.updatedAt)
+        val taken = readServerCopy(root, SyncedCollection.MEDICATION_TAKEN_LOGS, 5L) as ServerCopy.Taken
+        assertEquals(Triple(77L, 1_500L, 5_000L), Triple(taken.log.medicationEntryId, taken.log.takenAt, taken.updatedAt))
+        val ref = fake.db.collection("marks").document("me").collection("diaryEntries").document("6")
+        verify { ref.get(Source.SERVER) }
+    }
+
+    @Test
+    fun `day marks, records and courses map to their copies, and a document missing a field or a fact its time reads as unreadable`() = runTest {
+        fake.seed("marks/me/symptomMarks/1", mapOf("date" to "2026-06-15", "notes" to "uus", "updatedAt" to 10L))
+        fake.seed("marks/me/medicationRecords/2", mapOf("name" to "Oma", "updatedAt" to 20L))
+        fake.seed("marks/me/medicationEntries/3", mapOf("medicationId" to 2L, "startDate" to "2026-06-15", "updatedAt" to 30L))
+        fake.seed("marks/me/medicationEntries/4", mapOf("medicationId" to 2L, "updatedAt" to 40L))
+        fake.seed("marks/me/medicationTakenLogs/5", mapOf("medicationEntryId" to 3L, "date" to "2026-06-15", "updatedAt" to 50L))
+        val root = personRoot(fake.db, "me", "me", isDependent = false)
+
+        assertEquals("uus", (readServerCopy(root, SyncedCollection.SYMPTOM_MARKS, 1L) as ServerCopy.Symptom).mark.notes)
+        assertEquals("Oma", (readServerCopy(root, SyncedCollection.MEDICATION_RECORDS, 2L) as ServerCopy.Record).record.name)
+        assertEquals(30L, (readServerCopy(root, SyncedCollection.MEDICATION_ENTRIES, 3L) as ServerCopy.Course).updatedAt)
+        assertEquals(ServerCopy.Unreadable(40L), readServerCopy(root, SyncedCollection.MEDICATION_ENTRIES, 4L))
+        assertEquals("a fact without its time", ServerCopy.Unreadable(50L), readServerCopy(root, SyncedCollection.MEDICATION_TAKEN_LOGS, 5L))
+    }
+
+    @Test
+    fun `an unreadable server throws`() = runTest {
+        fake.fail("marks/me/symptomMarks/1")
+        try {
+            readServerUpdatedAt(personRoot(fake.db, "me", "me", isDependent = false), SyncedCollection.SYMPTOM_MARKS, 1L)
+            fail("expected the read to throw")
+        } catch (e: RuntimeException) {
+            assertEquals("offline", e.message)
+        }
+    }
+}

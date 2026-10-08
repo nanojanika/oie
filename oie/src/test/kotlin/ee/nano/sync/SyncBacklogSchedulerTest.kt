@@ -12,6 +12,7 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import ee.nano.domain.model.OutboxRow
 import ee.nano.domain.model.PendingRemoteCleanup
 import ee.nano.domain.model.SentRecord
+import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.repository.IOutboxRepository
 import ee.nano.testsupport.AppLogRule
 import ee.nano.testsupport.FakePendingCleanupRepository
@@ -49,6 +50,7 @@ class SyncBacklogSchedulerTest {
         override suspend fun getPendingRows(): List<OutboxRow> = emptyList()
         override fun observePendingCount() = pendingRows
         override suspend fun markSynced(row: OutboxRow) = false
+        override suspend fun adoptServerCopy(row: OutboxRow, copy: ServerCopy) = false
         override suspend fun isUnchanged(row: OutboxRow) = false
         override suspend fun confirmSent(sent: SentRecord) = false
     }

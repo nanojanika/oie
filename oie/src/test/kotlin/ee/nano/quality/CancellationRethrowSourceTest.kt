@@ -116,6 +116,7 @@ class CancellationRethrowSourceTest {
             "sync/AuthSyncManager.kt#signOutAndRestore" to 1,
             "sync/DiarySyncManager.kt#fetchSymptomMarks" to 1,
             "sync/FirestoreListenerManager.kt#mapOrSkip" to 1,
+            "sync/ServerStamps.kt#readServerCopy" to 1,
             "sync/RelationSyncManager.kt#generatePairingCode" to 2,
             "sync/SyncService.kt#tryInit" to 1,
         )

@@ -1,9 +1,12 @@
 package ee.nano.sync
 
+import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.OutboxRow
 import ee.nano.domain.model.SentRecord
+import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.model.medicationTakenFactId
 import ee.nano.domain.repository.IDiaryEntryRepository
+import ee.nano.domain.repository.IMedicationReminderScheduler
 import ee.nano.domain.repository.IMedicationRepository
 import ee.nano.domain.repository.IOutboxRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
@@ -51,7 +54,8 @@ internal class OutboxFlusher(
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
     private val stamps: RemoteStamps,
-    private val restoreCheck: RestoredQueueCheck
+    private val restoreCheck: RestoredQueueCheck,
+    private val reminders: IMedicationReminderScheduler
 ) : OutboxFlush, BacklogDrain {
 
     private val lock = Mutex()
@@ -158,9 +162,11 @@ internal class OutboxFlusher(
         var outcome = SendOutcome.SKIPPED
         try {
             val uid = writableNamespace(row.targetUid, ownUid, dependentsData, linkedChildrenData) ?: return outcome
-            if (restoreCheck.needsCheck(row.updatedAt) && isOlderThanServer(row, uid)) {
-                outcome = if (outbox.markSynced(row)) SendOutcome.SUPERSEDED else SendOutcome.CHANGED
-                AppLog.i(TAG) { "restored ${row.javaClass.simpleName} ${row.id} not sent: the server holds a newer copy ($outcome)" }
+            val newer = if (restoreCheck.needsCheck(row.updatedAt)) newerServerCopy(row, uid) else null
+            if (newer != null) {
+                outcome = if (outbox.adoptServerCopy(row, newer)) SendOutcome.SUPERSEDED else SendOutcome.CHANGED
+                AppLog.i(TAG) { "restored ${row.javaClass.simpleName} ${row.id} not sent: the server holds a newer copy, kept in Room ($outcome)" }
+                if (outcome == SendOutcome.SUPERSEDED && row is OutboxRow.Course) replanAdoptedCourse(row)
                 return outcome
             }
             val write = prepare(row, uid, ownUid)
@@ -184,8 +190,8 @@ internal class OutboxFlusher(
             }
         } finally {
             withContext(NonCancellable) { lock.withLock { inFlight.remove(row.key) } }
+            if (outcome == SendOutcome.CHANGED || outcome == SendOutcome.SUPERSEDED) flushOutbox()
         }
-        if (outcome == SendOutcome.CHANGED || outcome == SendOutcome.SUPERSEDED) flushOutbox()
         return outcome
     }
 
@@ -199,7 +205,21 @@ internal class OutboxFlusher(
         }
     }
 
-    private suspend fun isOlderThanServer(row: OutboxRow, uid: String): Boolean {
+    private suspend fun replanAdoptedCourse(row: OutboxRow.Course) {
+        reminders.cancelReminder(row.entry)
+        val course = medications.getMedicationEntry(row.id) ?: return
+        if (!course.reminderEnabled || course.status == MedicationStatus.COMPLETED) return
+        val record = medications.getMedicationRecord(course.medicationId)
+        reminders.scheduleReminder(course, record?.name.orEmpty(), personName(course.targetUid), isCustom = record?.isCustom == true)
+    }
+
+    private fun personName(targetUid: String?): String? = when (targetUid) {
+        null -> profileStore.profileFlow.value.nickname
+        else -> dependentsData.dependents.value.firstOrNull { it.id == targetUid }?.nickname
+            ?: linkedChildrenData.linkedChildren.value.firstOrNull { it.uid == targetUid }?.nickname
+    }
+
+    private suspend fun newerServerCopy(row: OutboxRow, uid: String): ServerCopy? {
         val (collection, remoteId) = when (row) {
             is OutboxRow.Record -> SyncedCollection.MEDICATION_RECORDS to row.id
             is OutboxRow.Course -> SyncedCollection.MEDICATION_ENTRIES to row.entry.canonicalId
@@ -208,8 +228,7 @@ internal class OutboxFlusher(
             is OutboxRow.Quick -> SyncedCollection.QUICK_MARKS to row.id
             is OutboxRow.Symptom -> SyncedCollection.SYMPTOM_MARKS to row.id
         }
-        val serverStamp = stamps.serverUpdatedAt(uid, collection, remoteId) ?: return false
-        return serverStamp > row.updatedAt
+        return stamps.serverCopy(uid, collection, remoteId)?.takeIf { it.updatedAt > row.updatedAt }
     }
 
     private suspend fun prepare(row: OutboxRow, uid: String, ownUid: String): suspend () -> Unit {

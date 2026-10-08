@@ -5,6 +5,7 @@ import ee.nano.data.repository.contract.InMemoryDiaryDatabase
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.AllergenEntry
 import ee.nano.domain.model.DiaryEntry
+import ee.nano.domain.model.DiaryEntryWithDetails
 import ee.nano.domain.model.DiarySymptom
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
@@ -12,6 +13,7 @@ import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.domain.model.OutboxRow
 import ee.nano.domain.model.QuickMark
 import ee.nano.domain.model.SentRecord
+import ee.nano.domain.model.ServerCopy
 import ee.nano.domain.model.SymptomMark
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.model.SyncState
@@ -164,6 +166,48 @@ class OutboxRepositoryImplTest {
         dao.deleteUnlinkedChildData("kid")
 
         assertEquals(listOf(11L), outbox.getPendingRows().map { it.id })
+    }
+
+    @Test
+    fun `a server copy replaces no row written again or gone, and a copy of another kind only marks the row synced`() = runBlocking {
+        dayMarks.insertQuickMark(QuickMark(id = 11, date = DAY, icon = "🤧", createdAt = 1))
+        dayMarks.insertSymptomMark(SymptomMark(id = 7, date = DAY))
+        medications.insertMedicationWithFreshId(MedicationRecord(id = 40, name = "Oma", isCustom = true))
+        medications.insertMedicationEntryWithFreshId(MedicationEntry(id = 50, medicationId = 40, startDate = DAY))
+        medications.insertMedicationTakenLog(MedicationTakenLog(id = 60, medicationEntryId = 50, date = DAY))
+        diaryEntries.insertEntry(DiaryEntry(id = 70, date = DAY))
+        val read = outbox.getPendingRows()
+        clock = 9_000L
+        dayMarks.updateSymptomMark(dao.getSymptomMarkById(7)!!.copy(notes = "siin"))
+        medications.updateMedicationEntry(dao.getMedicationEntry(50)!!.copy(notes = "siin"))
+        diaryEntries.updateEntry(dao.getEntryById(70)!!.copy(notes = "siin"))
+        dao.deleteMedicationTakenLog(dao.getMedicationTakenLogById(60)!!)
+        val server = 5_000L
+        val copies = mapOf(
+            "Record" to ServerCopy.Diary(DiaryEntryWithDetails(DiaryEntry(id = 40, date = DAY, updatedAt = server), emptyList(), emptyList())),
+            "Course" to ServerCopy.Course(MedicationEntry(id = 50, medicationId = 1, startDate = DAY, notes = "server", updatedAt = server)),
+            "Taken" to ServerCopy.Taken(MedicationTakenLog(id = 1, medicationEntryId = 1, date = DAY, takenAt = 3, updatedAt = server)),
+            "Diary" to ServerCopy.Diary(DiaryEntryWithDetails(DiaryEntry(id = 70, date = DAY, notes = "server", updatedAt = server), emptyList(), emptyList())),
+            "Quick" to ServerCopy.Unreadable(server),
+            "Symptom" to ServerCopy.Symptom(SymptomMark(id = 7, date = DAY, notes = "server", updatedAt = server))
+        )
+
+        val adopted = read.associate { it.javaClass.simpleName to outbox.adoptServerCopy(it, copies.getValue(it.javaClass.simpleName)) }
+
+        assertEquals(
+            mapOf("Record" to true, "Course" to false, "Taken" to false, "Diary" to false, "Quick" to true, "Symptom" to false),
+            adopted
+        )
+        assertEquals("a copy of another kind leaves the content", "Oma", dao.getMedicationRecord(40)!!.name)
+        assertEquals(SyncState.SYNCED, dao.getMedicationRecord(40)!!.syncState)
+        assertEquals("🤧" to SyncState.SYNCED, dao.getQuickMarkById(11)!!.let { it.icon to it.syncState })
+        assertEquals(listOf("siin", "siin", "siin"), listOf(dao.getSymptomMarkById(7)!!.notes, dao.getMedicationEntry(50)!!.notes, dao.getEntryById(70)!!.notes))
+        assertEquals(null, dao.getMedicationTakenLogById(60))
+        assertEquals(
+            "the rows written again stay queued",
+            listOf("Course" to 50L, "Diary" to 70L, "Symptom" to 7L),
+            outbox.getPendingRows().map { it.javaClass.simpleName to it.id }
+        )
     }
 
     private companion object {
