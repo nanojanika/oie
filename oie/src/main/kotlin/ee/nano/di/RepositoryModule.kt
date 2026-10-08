@@ -1,6 +1,5 @@
 package ee.nano.di
 
-import ee.nano.data.local.MedicationDao
 import ee.nano.data.local.UserProfileStore
 import ee.nano.data.remote.OieRepository
 import ee.nano.data.repository.AndroidCsvFilePlatform
@@ -31,29 +30,37 @@ import androidx.work.WorkManager
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.bind
 import org.koin.dsl.binds
+import org.koin.core.module.dsl.bind
+import org.koin.core.module.dsl.binds
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 
 val repositoryModule = module {
 
-    single<IOieRepository> { OieRepository(get(), get()) }
+    single<IOieRepository> { OieRepository(api = get(), clock = get()) }
 
-    single { OieForecastRepository(get<ee.nano.data.remote.OpenMeteoRemoteDataSource>(), get(), scope = get()) } bind IOieForecastRepository::class
+    single { OieForecastRepository(dataSource = get(), clock = get(), scope = get()) } bind IOieForecastRepository::class
 
-    single<IDiaryEntryRepository> { DiaryEntryRepositoryImpl(get()) }
+    single<IDiaryEntryRepository> { DiaryEntryRepositoryImpl(dao = get()) }
 
-    single<ISymptomCatalogRepository> { SymptomCatalogRepositoryImpl(get()) }
+    singleOf(::SymptomCatalogRepositoryImpl) { bind<ISymptomCatalogRepository>() }
 
-    single<IDayMarkRepository> { DayMarkRepositoryImpl(get()) }
+    single<IDayMarkRepository> { DayMarkRepositoryImpl(dao = get()) }
 
-    single<IPendingCleanupRepository> { PendingCleanupRepositoryImpl(get()) }
+    singleOf(::PendingCleanupRepositoryImpl) { bind<IPendingCleanupRepository>() }
 
-    single<IOutboxRepository> { OutboxRepositoryImpl(get()) }
+    singleOf(::OutboxRepositoryImpl) { bind<IOutboxRepository>() }
 
-    single<ILocalDataWipe> { LocalDataWipeImpl(get()) }
+    singleOf(::LocalDataWipeImpl) { bind<ILocalDataWipe>() }
 
-    single<IFirebaseProvider> { FirebaseProviderImpl(androidContext()) }
+    singleOf(::FirebaseProviderImpl) { bind<IFirebaseProvider>() }
 
-    single { SyncService(androidContext(), get(), get(), get(), get(), get(), get(), get(), ioDispatcher = get(IO_DISPATCHER)) } binds arrayOf(
+    single {
+        SyncService(
+            context = androidContext(), scope = get(), profileStore = get(), medications = get(), localDataWipe = get(),
+            reminders = get(), firebase = get(), pendingCleanups = get(), ioDispatcher = get(IO_DISPATCHER)
+        )
+    } binds arrayOf(
         SyncAuthState::class,
         OwnRemoteData::class,
         LinkedChildrenData::class,
@@ -67,32 +74,35 @@ val repositoryModule = module {
         AccountCommands::class,
     )
 
-    single<IEffectivenessEvidenceRepository> {
-        EffectivenessEvidenceRepositoryImpl(get(), get(), get(), get(), get(), get())
-    }
+    singleOf(::EffectivenessEvidenceRepositoryImpl) { bind<IEffectivenessEvidenceRepository>() }
 
-    single<ISelectedContextRepository> { SelectedContextRepositoryImpl(get()) }
+    singleOf(::SelectedContextRepositoryImpl) { bind<ISelectedContextRepository>() }
 
-    single<IMedicationReminderScheduler> { MedicationReminderSchedulerImpl(androidContext()) }
+    singleOf(::MedicationReminderSchedulerImpl) { bind<IMedicationReminderScheduler>() }
 
-    single<IPendingExportFileStore> { PendingExportFileStoreImpl(androidContext().cacheDir, get(IO_DISPATCHER)) }
+    single<IPendingExportFileStore> { PendingExportFileStoreImpl(cacheDir = androidContext().cacheDir, io = get(IO_DISPATCHER)) }
 
     single<ICsvFileWriter> {
-        CsvFileWriterImpl(androidContext().cacheDir, AndroidCsvFilePlatform(androidContext()), get(IO_DISPATCHER))
+        CsvFileWriterImpl(cacheDir = androidContext().cacheDir, platform = AndroidCsvFilePlatform(androidContext()), io = get(IO_DISPATCHER))
     }
 
     single {
         val contextRepo = get<ISelectedContextRepository>()
         RemoteWriteRouter(
-            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            syncAuth = get(), diaryWrites = get(), medicationWrites = get(), profileStore = get(), personCache = get(),
+            ownRemoteData = get(), linkedChildrenData = get(), dependentsData = get(), remoteDeletes = get(), symptomCatalog = get(),
             currentStationId = { contextRepo.selectedContext.value.station.id }
         )
     }
     single {
-        PendingRemoteCleanupFlusher(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get())
+        PendingRemoteCleanupFlusher(
+            scope = get(), pendingCleanups = get(), diaryEntries = get(), symptomCatalog = get(), dayMarks = get(),
+            diaryWrites = get(), medicationWrites = get(), syncAuth = get(), profileStore = get(), ownRemoteData = get(),
+            linkedChildrenData = get(), dependentsData = get()
+        )
     } bind RemoteCleanupFlush::class
     single<RemoteDeleteQueue> { get<PendingRemoteCleanupFlusher>().remoteDeletes }
-    single { OutboxFlusher(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) } bind OutboxFlush::class
+    singleOf(::OutboxFlusher) { bind<OutboxFlush>() }
 
     single {
         val syncAuth = get<SyncAuthState>()
@@ -107,14 +117,17 @@ val repositoryModule = module {
     }
     single {
         val context = androidContext()
-        SyncBacklogScheduler(get(), get(), get(), get(), get(), workManager = { WorkManager.getInstance(context) })
+        SyncBacklogScheduler(
+            scope = get(), syncAuth = get(), profileStore = get(), outbox = get(), pendingCleanups = get(),
+            workManager = { WorkManager.getInstance(context) }
+        )
     }
 }
 
 val profileModule = module {
-    single { UserProfileStore(androidContext()) } binds arrayOf(IUserProfileRepository::class, IPersonCacheRepository::class)
+    singleOf(::UserProfileStore) { binds(listOf(IUserProfileRepository::class, IPersonCacheRepository::class)) }
 }
 
 val medicationModule = module {
-    single<IMedicationRepository> { MedicationRepositoryImpl(get<MedicationDao>()) }
+    single<IMedicationRepository> { MedicationRepositoryImpl(dao = get()) }
 }
