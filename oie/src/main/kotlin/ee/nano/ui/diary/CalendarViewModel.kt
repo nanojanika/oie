@@ -35,7 +35,7 @@ import ee.nano.domain.usecase.SaveDiaryEntryUseCase
 import ee.nano.domain.usecase.SaveMedicationCourseUseCase
 import ee.nano.domain.usecase.ToggleDayMarkUseCase
 import ee.nano.domain.model.SyncedSymptomCatalogue
-import ee.nano.sync.ExportSyncReadiness
+import ee.nano.sync.SyncReadinessSource
 import ee.nano.sync.SyncTarget
 
 import androidx.lifecycle.SavedStateHandle
@@ -83,6 +83,8 @@ class CalendarViewModel(
     private val diaryWrites: DiaryRemoteWrites,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
+
+    private val readiness = SyncReadinessSource(syncAuth, linkedParentsData, linkedChildrenData, dependentsData, listenerSettlement)
 
     private fun currentStationId(): Int = profileStore.getSelectedStation().id
 
@@ -293,14 +295,7 @@ class CalendarViewModel(
         val target = state.selectedChildUid?.let { SyncTarget.Child(it) }
             ?: state.selectedDependentId?.let { SyncTarget.Dependent(it) }
             ?: SyncTarget.Self
-        return ExportSyncReadiness(
-            signedIn = syncAuth.currentUid.value != null,
-            linkedParentsSettled = linkedParentsData.linkedParentsSettled.value,
-            hasLinkedParents = linkedParentsData.hasLinkedParents.value,
-            linkedChildrenLoaded = linkedChildrenData.linkedChildrenLoaded.value,
-            dependentsSettled = dependentsData.dependentsSettled.value,
-            settledListenerKeys = listenerSettlement.settledListenerKeys.value
-        ).isSynced(target.logLabel())
+        return readiness.now().isSynced(target.logLabel())
     }
 
     fun setTakenLogsShown(shown: Boolean) {
@@ -510,6 +505,51 @@ class CalendarViewModel(
 
     fun unmarkRemoteEntryTakenToday(remoteEntryId: Long, remoteLogId: Long, date: String = currentDay.value): Unit =
         medicationState.unmarkRemoteEntryTakenToday(remoteEntryId, remoteLogId, date)
+
+    fun currentUid(): String? = syncAuth.currentUid.value
+
+    fun toggleChildSymptomMark(childUid: String, dateStr: String): Unit = remoteWrites.toggleChildSymptomMark(childUid, dateStr)
+
+    fun toggleDependentSymptomMark(dependentId: String, dateStr: String): Unit = remoteWrites.toggleDependentSymptomMark(dependentId, dateStr)
+
+    fun deleteOwnRemoteSymptomMarkByDate(dateStr: String): Unit = remoteWrites.deleteOwnRemoteSymptomMarkByDate(dateStr)
+
+    fun saveRemoteSymptomMark(
+        childUid: String?,
+        dependentId: String?,
+        dateStr: String,
+        note: String,
+        stationId: Int,
+        openedMark: SymptomMark?,
+        preselectedStationId: Int,
+        now: Long = System.currentTimeMillis()
+    ): Boolean = when (resolveSymptomMarkRoute(childUid, dependentId)) {
+        SymptomMarkRoute.CHILD -> {
+            val uid = requireNotNull(childUid)
+            val live = linkedChildrenData.childrenSymptomMarks.value[uid]?.find { it.date == dateStr }
+            remoteWrites.updateChildSymptomMark(uid, resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, preselectedStationId, now))
+        }
+        SymptomMarkRoute.DEPENDENT -> {
+            val id = requireNotNull(dependentId)
+            val live = dependentsData.dependentSymptomMarks.value[id]?.find { it.date == dateStr }
+            remoteWrites.uploadDependentSymptomMark(id, resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, preselectedStationId, now))
+        }
+        SymptomMarkRoute.NONE -> false
+    }
+
+    fun updateOwnRemoteMark(mark: SymptomMark): Boolean =
+        currentUid() != null && remoteWrites.onSymptomMarkToggled("", mark, null)
+
+    fun uploadMedicationTakenLog(log: MedicationTakenLog, targetUid: String?): Unit = remoteWrites.uploadMedicationTakenLog(log, targetUid)
+
+    fun deleteMedicationTakenLogRemote(logId: Long, targetUid: String?): Unit = remoteWrites.deleteMedicationTakenLogRemote(logId, targetUid)
+
+    fun uploadMedicationEntry(entry: MedicationEntry, targetUid: String?, record: MedicationRecord?): Unit =
+        remoteWrites.uploadMedicationEntry(entry, targetUid, record)
+
+    fun deleteMedicationEntryRemote(entryId: Long, targetUid: String?): Unit = remoteWrites.deleteMedicationEntryRemote(entryId, targetUid)
+
+    fun dismissWriteRejected(): Unit = diaryWrites.dismissWriteRejected()
 
     internal fun updateCurrentDayIfNeeded(): Boolean = medicationState.updateCurrentDayIfNeeded()
 

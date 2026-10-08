@@ -46,9 +46,9 @@ class RemoteWriteRouter(
         )
     }
 
-    fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark) {
+    fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark): Boolean {
         val parentUid = syncAuth.currentUid.value
-        upload(KIND_SYMPTOM, mark.id, dependentId) { parentUid?.let { diaryWrites.uploadDependentSymptomMark(it, dependentId, mark) } }
+        return upload(KIND_SYMPTOM, mark.id, dependentId, needsSignIn = true) { parentUid?.let { diaryWrites.uploadDependentSymptomMark(it, dependentId, mark) } }
     }
 
     fun deleteDependentSymptomMark(dependentId: String, markId: Long) {
@@ -133,9 +133,8 @@ class RemoteWriteRouter(
         deleteRemote(KIND_SYMPTOM, mark.id, null)
     }
 
-    fun updateChildSymptomMark(childUid: String, mark: SymptomMark) {
+    fun updateChildSymptomMark(childUid: String, mark: SymptomMark): Boolean =
         upload(KIND_SYMPTOM, mark.id, childUid) { diaryWrites.uploadSymptomMark(it, mark) }
-    }
 
     fun toggleChildSymptomMark(childUid: String, dateStr: String) {
         if (!canWriteFor(childUid)) return

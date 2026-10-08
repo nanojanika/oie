@@ -10,13 +10,13 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ee.nano.domain.enum.DiarySubTab
 import ee.nano.domain.model.MedicationTakenLog
-import ee.nano.sync.SyncViewModel
+import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.util.AppLanguage
 
 @Composable
 fun CalendarRoute(
     viewModel:     CalendarViewModel,
-    syncViewModel: SyncViewModel,
+    selection:     SharedSelectionActions,
     activeSubTab:  DiarySubTab,
     onSubTabChanged: (DiarySubTab) -> Unit,
     onLanguageChanged: (AppLanguage) -> Unit
@@ -45,7 +45,7 @@ fun CalendarRoute(
 
     val actions = rememberCalendarSectionActions(
         viewModel = viewModel,
-        syncViewModel = syncViewModel,
+        selection = selection,
         state = state,
         onLanguageChanged = onLanguageChanged,
         onSubTabChanged = onSubTabChanged,
@@ -76,7 +76,7 @@ fun CalendarRoute(
 @Composable
 fun rememberCalendarSectionActions(
     viewModel: CalendarViewModel,
-    syncViewModel: SyncViewModel?,
+    selection: SharedSelectionActions,
     state: CalendarSectionState,
     onLanguageChanged: (AppLanguage) -> Unit,
     onSubTabChanged: (DiarySubTab) -> Unit,
@@ -89,7 +89,7 @@ fun rememberCalendarSectionActions(
     setShowManageTakenLogs: (Boolean) -> Unit
 ): CalendarSectionActions = buildCalendarSectionActions(
     viewModel = viewModel,
-    syncViewModel = syncViewModel,
+    selection = selection,
     state = state,
     onLanguageChanged = onLanguageChanged,
     onSubTabChanged = onSubTabChanged,
@@ -104,7 +104,7 @@ fun rememberCalendarSectionActions(
 
 internal fun buildCalendarSectionActions(
     viewModel: CalendarViewModel,
-    syncViewModel: SyncViewModel?,
+    selection: SharedSelectionActions,
     state: CalendarSectionState,
     onLanguageChanged: (AppLanguage) -> Unit,
     onSubTabChanged: (DiarySubTab) -> Unit,
@@ -127,46 +127,26 @@ internal fun buildCalendarSectionActions(
         onSubTabChanged = onSubTabChanged,
         onUpdateHeader = onUpdateHeader,
         onSymptomDayTap = { dateStr ->
-            if (syncViewModel != null && !state.isInactive) {
+            if (!state.isInactive) {
                 val childUid = state.selectedChildUid
                 val depId = state.selectedDependentId
                 when {
-                    childUid != null -> syncViewModel.toggleChildSymptomMark(childUid, dateStr)
-                    depId != null -> syncViewModel.toggleDependentSymptomMark(depId, dateStr)
-                    state.useRemoteOwnData -> syncViewModel.deleteOwnRemoteSymptomMarkByDate(dateStr)
+                    childUid != null -> viewModel.toggleChildSymptomMark(childUid, dateStr)
+                    depId != null -> viewModel.toggleDependentSymptomMark(depId, dateStr)
+                    state.useRemoteOwnData -> viewModel.deleteOwnRemoteSymptomMarkByDate(dateStr)
                 }
             }
         },
         onSymptomDayLongPress = { dateStr, note, stationId, openedMark ->
-            if (syncViewModel == null || state.isInactive) {
-                false
-            } else {
-                val childUid = state.selectedChildUid
-                val depId = state.selectedDependentId
-                val preselected = state.selectedContext.station.id
-                val now = System.currentTimeMillis()
-                when (resolveSymptomMarkRoute(childUid, depId)) {
-                    SymptomMarkRoute.CHILD -> {
-                        val uid = requireNotNull(childUid)
-                        val live = syncViewModel.childrenSymptomMarks.value[uid]?.find { it.date == dateStr }
-                        syncViewModel.updateChildSymptomMark(
-                            uid,
-                            resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, preselected, now)
-                        )
-                        true
-                    }
-                    SymptomMarkRoute.DEPENDENT -> {
-                        val id = requireNotNull(depId)
-                        val live = syncViewModel.dependentSymptomMarks.value[id]?.find { it.date == dateStr }
-                        syncViewModel.uploadDependentSymptomMark(
-                            id,
-                            resolveSymptomMarkForSave(openedMark, live, dateStr, note, stationId, preselected, now)
-                        )
-                        true
-                    }
-                    SymptomMarkRoute.NONE -> false
-                }
-            }
+            !state.isInactive && viewModel.saveRemoteSymptomMark(
+                childUid = state.selectedChildUid,
+                dependentId = state.selectedDependentId,
+                dateStr = dateStr,
+                note = note,
+                stationId = stationId,
+                openedMark = openedMark,
+                preselectedStationId = state.selectedContext.station.id
+            )
         },
         onToggleSymptomMark = { date, note ->
             if (!state.isInactive) viewModel.toggleSymptomMark(date, note ?: "")
@@ -185,8 +165,7 @@ internal fun buildCalendarSectionActions(
             if (!state.isInactive) viewModel.removeEntryDayMark(date, entryId)
         },
         onUpdateRemoteOwnMark = { mark ->
-            val signedIn = !state.isInactive && syncViewModel?.currentUid?.value != null
-            signedIn && syncViewModel != null && syncViewModel.onSymptomMarkToggled("", mark, null)
+            !state.isInactive && viewModel.updateOwnRemoteMark(mark)
         },
         onMarkMedicationTaken = { entryId ->
             if (!state.isInactive) {
@@ -198,11 +177,11 @@ internal fun buildCalendarSectionActions(
                         id = System.currentTimeMillis(),
                         medicationEntryId = entry?.remoteId ?: entryId,
                         date = state.currentDay,
-                        takenByUid = syncViewModel?.currentUid?.value
+                        takenByUid = viewModel.currentUid()
                     )
-                    syncViewModel?.uploadMedicationTakenLog(log, state.selectedChildUid)
+                    viewModel.uploadMedicationTakenLog(log, state.selectedChildUid)
                 } else {
-                    viewModel.markRemoteEntryTakenToday(entryId, syncViewModel?.currentUid?.value)
+                    viewModel.markRemoteEntryTakenToday(entryId, viewModel.currentUid())
                 }
             }
         },
@@ -217,9 +196,9 @@ internal fun buildCalendarSectionActions(
                     log.date == state.currentDay && (log.medicationEntryId == entryId || (rId != null && log.medicationEntryId == rId))
                 }.forEach { log ->
                     if (state.selectedChildUid != null) {
-                        syncViewModel?.deleteMedicationTakenLogRemote(log.id, state.selectedChildUid)
+                        viewModel.deleteMedicationTakenLogRemote(log.id, state.selectedChildUid)
                     } else if (state.selectedDependentId != null) {
-                        syncViewModel?.deleteMedicationTakenLogRemote(log.id, state.selectedDependentId)
+                        viewModel.deleteMedicationTakenLogRemote(log.id, state.selectedDependentId)
                     } else {
                         viewModel.unmarkRemoteEntryTakenToday(log.medicationEntryId, log.id)
                     }
@@ -236,11 +215,11 @@ internal fun buildCalendarSectionActions(
                         id = System.currentTimeMillis(),
                         medicationEntryId = entry?.remoteId ?: entryId,
                         date = date,
-                        takenByUid = syncViewModel?.currentUid?.value
+                        takenByUid = viewModel.currentUid()
                     )
-                    syncViewModel?.uploadMedicationTakenLog(log, state.activeTargetUid)
+                    viewModel.uploadMedicationTakenLog(log, state.activeTargetUid)
                 } else {
-                    viewModel.markRemoteEntryTakenToday(entryId, syncViewModel?.currentUid?.value, date)
+                    viewModel.markRemoteEntryTakenToday(entryId, viewModel.currentUid(), date)
                 }
             }
         },
@@ -249,7 +228,7 @@ internal fun buildCalendarSectionActions(
                 if (entryId in state.localEntryIds) {
                     viewModel.unmarkMedicationTaken(entryId, date)
                 } else if (state.activeTargetUid != null) {
-                    syncViewModel?.deleteMedicationTakenLogRemote(logId, state.activeTargetUid)
+                    viewModel.deleteMedicationTakenLogRemote(logId, state.activeTargetUid)
                 } else {
                     viewModel.unmarkRemoteEntryTakenToday(entryId, logId, date)
                 }
@@ -266,7 +245,7 @@ internal fun buildCalendarSectionActions(
             if (entry.id in state.localEntryIds) {
                 viewModel.deleteMedicationEntry(entry)
             } else {
-                syncViewModel?.deleteMedicationEntryRemote(entry.remoteId ?: entry.id, entry.targetUid ?: state.activeTargetUid)
+                viewModel.deleteMedicationEntryRemote(entry.remoteId ?: entry.id, entry.targetUid ?: state.activeTargetUid)
                 viewModel.deleteMedicationEntryLocal(entry.id)
             }
         },
@@ -290,7 +269,7 @@ internal fun buildCalendarSectionActions(
                 } else {
                     val record = state.mergedMedications.find { it.id == entry.medicationId }
                     if (record != null) {
-                        syncViewModel?.uploadMedicationEntry(entry.copy(id = state.editingEntryId, targetUid = entry.targetUid), state.activeTargetUid, record)
+                        viewModel.uploadMedicationEntry(entry.copy(id = state.editingEntryId, targetUid = entry.targetUid), state.activeTargetUid, record)
                     }
                 }
             } else {
@@ -314,18 +293,10 @@ internal fun buildCalendarSectionActions(
         onDismissDiarySheet = { viewModel.dismissDay() },
         onLanguageChanged = onLanguageChanged,
 
-        onPersonTargetChanged = { targetId ->
-            syncViewModel?.selectExclusivePerson(targetId)
-        },
-        onDateRangePresetChanged = { preset ->
-            syncViewModel?.setDateRangePreset(preset)
-        },
-        onSharedDateRangeChanged = { start, end, useCustom ->
-            syncViewModel?.setSharedDateRange(start, end, useCustom)
-        },
-        onSelectedStationChanged = { station ->
-            syncViewModel?.setSelectedStation(station)
-        },
+        onPersonTargetChanged = { targetId -> selection.selectPerson(targetId) },
+        onDateRangePresetChanged = { preset -> selection.selectPreset(preset) },
+        onSharedDateRangeChanged = { start, end, useCustom -> selection.setRange(start, end, useCustom) },
+        onSelectedStationChanged = { station -> selection.selectStation(station) },
 
         onAddCustomSymptom = { name, icon -> if (!state.isInactive) viewModel.addCustomSymptom(name, icon) },
         onAddCustomIcon = { icon -> if (!state.isInactive) viewModel.addCustomIcon(icon) },
@@ -365,6 +336,6 @@ internal fun buildCalendarSectionActions(
         onLoadTakenLogsForEntryInRange = { entryId, start, end ->
             viewModel.loadTakenLogsForEntryInRange(entryId, start, end)
         },
-        onDismissWriteRejected = { syncViewModel?.dismissWriteRejected() }
+        onDismissWriteRejected = { viewModel.dismissWriteRejected() }
     )
 }

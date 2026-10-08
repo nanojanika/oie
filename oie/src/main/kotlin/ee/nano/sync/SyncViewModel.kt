@@ -17,14 +17,21 @@ import ee.nano.domain.sync.ListenerSettlement
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.sync.SyncAuthState
+import ee.nano.domain.usecase.LoadMeasuredOieUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
+import ee.nano.util.AppLog
 import ee.nano.util.DateUtils
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
@@ -47,6 +54,7 @@ class SyncViewModel(
     private val diaryWrites: DiaryRemoteWrites,
     private val writes: RemoteWriteRouter,
     private val updateMeasuredDate: UpdateMeasuredDateUseCase,
+    private val loadMeasured: LoadMeasuredOieUseCase,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
@@ -169,10 +177,6 @@ class SyncViewModel(
         contextRepo.transformContext { it.copy(monitoredSymptomIds = emptySet()) }
     }
 
-    val oieHeaderExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_OIE_HEADER, false)
-
-    fun setOieHeaderExpanded(expanded: Boolean) { savedState[KEY_OIE_HEADER] = expanded }
-
     fun setLastMeasuredDate(
         date: String?,
         station: OieStation = contextRepo.selectedContext.value.station
@@ -196,7 +200,7 @@ class SyncViewModel(
 
     fun toggleDependentSymptomMark(dependentId: String, dateStr: String): Unit = writes.toggleDependentSymptomMark(dependentId, dateStr)
 
-    fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark): Unit = writes.uploadDependentSymptomMark(dependentId, mark)
+    fun uploadDependentSymptomMark(dependentId: String, mark: SymptomMark) { writes.uploadDependentSymptomMark(dependentId, mark) }
 
     fun deleteDependentSymptomMark(dependentId: String, markId: Long): Unit = writes.deleteDependentSymptomMark(dependentId, markId)
 
@@ -236,7 +240,7 @@ class SyncViewModel(
 
     fun deleteOwnRemoteSymptomMarkByDate(dateStr: String): Unit = writes.deleteOwnRemoteSymptomMarkByDate(dateStr)
 
-    fun updateChildSymptomMark(childUid: String, mark: SymptomMark): Unit = writes.updateChildSymptomMark(childUid, mark)
+    fun updateChildSymptomMark(childUid: String, mark: SymptomMark) { writes.updateChildSymptomMark(childUid, mark) }
 
     fun toggleChildSymptomMark(childUid: String, dateStr: String): Unit = writes.toggleChildSymptomMark(childUid, dateStr)
 
@@ -276,6 +280,31 @@ class SyncViewModel(
             selection.setActivePerson(restored)
             viewModelScope.launch { if (!stillExists(restored)) contextRepo.leaveIfActive(restored) }
         }
+        publishLastMeasuredDate()
+    }
+
+    private fun publishLastMeasuredDate() {
+        viewModelScope.launch {
+            contextRepo.selectedContext
+                .map { Triple(it.station, it.dateRangePreset, it.customRangeOrNull()) }
+                .distinctUntilChanged()
+                .collectLatest { (station, preset, custom) ->
+                    val retries = MEASURED_DATE_RETRY_DELAYS_MS.iterator()
+                    while (true) {
+                        try {
+                            val rows = loadMeasured(LoadMeasuredOieUseCase.rangeOf(preset, custom), station)
+                            updateMeasuredDate.setLastMeasuredDate(rows.lastMeasuredDay(DateUtils.today()), station)
+                            break
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            AppLog.w(SYNC_VIEW_MODEL_LOG_TAG, "Last measured date load failed", e)
+                            if (!retries.hasNext()) break
+                            delay(retries.next())
+                        }
+                    }
+                }
+        }
     }
 
     private fun followContext(previous: SelectedAppContext, context: SelectedAppContext) {
@@ -299,8 +328,8 @@ class SyncViewModel(
     }
 
     internal companion object {
-        const val KEY_ACTIVE_PERSON = "sync.activePerson"
+        val MEASURED_DATE_RETRY_DELAYS_MS = listOf(30_000L, 120_000L, 600_000L)
 
-        const val KEY_OIE_HEADER = "sync.oieHeaderExpanded"
+        const val KEY_ACTIVE_PERSON = "sync.activePerson"
     }
 }

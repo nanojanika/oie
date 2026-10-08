@@ -10,8 +10,6 @@ import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.MedicationPeriodDisplay
 import ee.nano.domain.usecase.ExportCsvUseCase
-import ee.nano.ui.common.rememberSyncReadiness
-import ee.nano.sync.SyncViewModel
 import ee.nano.ui.common.DateInputDialog
 import ee.nano.ui.common.MonitoredSymptomSelector
 import ee.nano.ui.common.rememberIsCompactHeight
@@ -258,7 +256,6 @@ private fun exportPeople(state: AnalysisScreenState, lang: AppLanguage): List<Ex
 @Composable
 internal fun AnalysisExportHost(
     viewModel: AnalysisDataViewModel,
-    syncViewModel: SyncViewModel?,
     state: AnalysisScreenState,
     sheetOpen: Boolean,
     selectedKeys: Set<String>,
@@ -274,7 +271,6 @@ internal fun AnalysisExportHost(
     val activeExportKey = exportPeople.firstOrNull { it.isActive }?.key ?: EXPORT_SELF_KEY
     val selectedKeys = selectedKeys.ifEmpty { setOf(activeExportKey) }
     val exportKeys = exportKeysToUse(selectedKeys, exportPeople, activeExportKey)
-    val exportSyncReadiness = rememberSyncReadiness(syncViewModel)
     val selectedNames = exportPeople
         .filter { it.key in selectedKeys }
         .map { it.displayName }
@@ -287,7 +283,7 @@ internal fun AnalysisExportHost(
         fileName = remember(uiState.startDate, uiState.endDate, exportKeys, lang, state.profile, state.linkedChildren, state.dependents) {
             viewModel.exportFileName(uiState.startDate, uiState.endDate, exportKeys, lang)
         },
-        exportReady = exportSyncReadiness.allSynced(exportKeys),
+        exportReady = state.exportReadiness.allSynced(exportKeys),
         onTogglePerson = { key ->
             onSelectedKeysChange(
                 if (key in selectedKeys) (selectedKeys - key).ifEmpty { setOf(activeExportKey) } else selectedKeys + key

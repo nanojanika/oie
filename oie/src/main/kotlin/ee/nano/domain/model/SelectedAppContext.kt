@@ -13,3 +13,9 @@ data class SelectedAppContext(
     val forecastDateRange: DateRange = DateRange(),
     val lastMeasuredDate: String? = null
 )
+
+fun SelectedAppContext.customRangeOrNull(): Pair<String, String>? {
+    val start = dateRange.startIso
+    val end = dateRange.endIso
+    return if (useCustomRange && !start.isNullOrBlank() && !end.isNullOrBlank()) start to end else null
+}

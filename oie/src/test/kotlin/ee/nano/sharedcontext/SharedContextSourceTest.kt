@@ -39,6 +39,20 @@ class SharedContextSourceTest {
     }
 
     @Test
+    fun `no screen takes SyncViewModel, only the shell that makes it`() {
+        val uiRoot = repoFile("oie/src/main/kotlin/ee/nano/ui")
+        val readers = uiRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" && it.name != "AppShell.kt" }
+            .filter { file -> SYNC_VIEW_MODEL_USE.containsMatchIn(file.readText()) }
+            .map { it.name }
+            .toList()
+        assertEquals(emptyList<String>(), readers)
+        val shell = sourceFile("src/main/kotlin/ee/nano/ui/navigation/AppShell.kt").readText()
+        assertFalse("the shell hands lambdas, not the view model", Regex("""syncVm\s*=\s*syncVm|syncViewModel\s*=""").containsMatchIn(shell))
+        assertFalse(uiRoot.resolve("common/SyncReadiness.kt").exists())
+    }
+
+    @Test
     fun `location buttons carry an always-visible explanation, emitted exactly once`() {
         val controls = sourceFile("src/main/kotlin/ee/nano/ui/common/SharedContextExpandedControls.kt").readText()
         val key = "\"context.place_info\""
@@ -93,8 +107,11 @@ class SharedContextSourceTest {
         assertFalse(childFilter.contains("toggleDependentSelection("))
 
         assertTrue(oie.contains("SharedContextExpandedControls("))
-        assertTrue(oie.contains("onPersonTargetChanged = { syncViewModel.selectExclusivePerson(it) }"))
-        assertTrue(diary.contains("syncViewModel?.selectExclusivePerson(targetId)"))
+        val shell = sourceFile("src/main/kotlin/ee/nano/ui/navigation/AppShell.kt").readText()
+        assertTrue(oie.contains("onPersonTargetChanged = { onEvent(OieEvent.PersonSelected(it)) }"))
+        assertTrue(oie.contains("is OieEvent.PersonSelected -> selection.selectPerson(event.uid)"))
+        assertTrue(diary.contains("onPersonTargetChanged = { targetId -> selection.selectPerson(targetId) }"))
+        assertTrue(shell.contains("override fun selectPerson(uid: String?) = syncVm.selectExclusivePerson(uid)"))
         assertFalse(oie.contains("toggleChildSelection("))
         assertFalse(oie.contains("toggleDependentSelection("))
     }
@@ -129,11 +146,13 @@ class SharedContextSourceTest {
 
         assertTrue(sharedControls.contains("onSharedDateRangeChanged("))
         assertTrue(sharedControls.contains("onSelectedStationChanged("))
-        assertTrue(
-            Regex("onSharedDateRangeChanged\\s*=\\s*\\{\\s*(\\w+),\\s*(\\w+),\\s*(\\w+)\\s*->\\s*syncViewModel\\.setSharedDateRange\\(\\1,\\s*\\2,\\s*\\3\\)\\s*}")
-                .containsMatchIn(oie)
-        )
-        assertTrue(oie.contains("onSelectedStationChanged = { syncViewModel.setSelectedStation(it) }"))
+        val shell = sourceFile("src/main/kotlin/ee/nano/ui/navigation/AppShell.kt").readText()
+        assertTrue(oie.contains("onSharedDateRangeChanged = { s, e, u -> onEvent(OieEvent.SharedRangeChanged(s, e, u)) }"))
+        assertTrue(oie.contains("is OieEvent.SharedRangeChanged -> selection.setRange(event.start, event.end, event.useCustom)"))
+        assertTrue(oie.contains("onSelectedStationChanged = { onEvent(OieEvent.StationSelected(it)) }"))
+        assertTrue(oie.contains("is OieEvent.StationSelected -> selection.selectStation(event.station)"))
+        assertTrue(shell.contains("syncVm.setSharedDateRange(start, end, useCustom)"))
+        assertTrue(shell.contains("override fun selectStation(station: OieStation) = syncVm.setSelectedStation(station)"))
         val analysisVm = sourceFile("src/main/kotlin/ee/nano/ui/analysis/AnalysisDataViewModel.kt").readText()
         assertTrue(analysisVm.contains("if (range.isComplete) setDateRange(range.startIso.orEmpty(), range.endIso.orEmpty())"))
         assertTrue(analysisVm.contains("setStation(context.station)"))
@@ -141,7 +160,7 @@ class SharedContextSourceTest {
         val forecastVm = sourceFile("src/main/kotlin/ee/nano/ui/forecast/OieForecastViewModel.kt").readText()
         assertTrue(forecastVm.contains("followCity(OieForecastLocation.fromStation(station))"))
         assertTrue(forecast.contains("onSelectedStationChanged = { onEvent(ForecastEvent.StationSelected(it)) }"))
-        assertTrue(forecast.contains("is ForecastEvent.StationSelected -> syncViewModel.setSelectedStation(event.station)"))
+        assertTrue(forecast.contains("is ForecastEvent.StationSelected -> selection.selectStation(event.station)"))
     }
 
     @Test
@@ -155,6 +174,8 @@ class SharedContextSourceTest {
         assertFalse(oieVm.contains("OieForecastLocation.fromStation(station)"))
         assertFalse(appShell.contains("setLastMeasuredDate"))
         assertTrue(oieVm.contains("updateMeasuredDate.setLastMeasuredDate(state.lastMeasuredDate, state.station)"))
+        val syncVm = sourceFile("src/main/kotlin/ee/nano/sync/SyncViewModel.kt").readText()
+        assertTrue(syncVm.contains("updateMeasuredDate.setLastMeasuredDate(rows.lastMeasuredDay(DateUtils.today()), station)"))
         assertTrue(forecastVm.contains("setLastMeasuredDate(date, station)"))
         assertTrue(useCase.contains("accepted = current.station == station"))
     }
@@ -191,4 +212,8 @@ class SharedContextSourceTest {
     }
 
     private fun sourceFile(relativePath: String): File = repoFile("oie/$relativePath")
+
+    private companion object {
+        val SYNC_VIEW_MODEL_USE = Regex("""import ee\.nano\.sync\.SyncViewModel|:\s*SyncViewModel\b|<SyncViewModel>|\bee\.nano\.sync\.SyncViewModel\b|\bSyncViewModel\s*\(""")
+    }
 }

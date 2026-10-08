@@ -136,17 +136,6 @@ class SyncViewModelSavedStateTest {
         assertNull(personTargetFromSavedKey("dependent: "))
     }
 
-    @Test
-    fun `an expanded section header is saved and a rebuilt view model shows it expanded`() {
-        val handle = SavedStateHandle()
-        val (_, first) = viewModel(handle)
-        first.setOieHeaderExpanded(true)
-
-        val (_, restored) = viewModel(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }))
-
-        assertEquals(true, restored.oieHeaderExpanded.value)
-    }
-
     private fun copyOf(handle: SavedStateHandle) = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })
 
     @Test
@@ -193,7 +182,10 @@ class SyncViewModelSavedStateTest {
         val seen = mutableListOf<Pair<DateRangePreset, Boolean>>()
         val recording = object : ISelectedContextRepository by context {
             override fun updateContext(updated: SelectedAppContext) {
-                seen += updated.dateRangePreset to updated.useCustomRange
+                val before = context.selectedContext.value
+                if (updated.copy(lastMeasuredDate = before.lastMeasuredDate, forecastDateRange = before.forecastDateRange) != before) {
+                    seen += updated.dateRangePreset to updated.useCustomRange
+                }
                 context.updateContext(updated)
             }
             override fun transformContext(transform: (SelectedAppContext) -> SelectedAppContext) {
