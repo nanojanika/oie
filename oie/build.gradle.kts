@@ -89,6 +89,10 @@ kover {
     }
 }
 
+tasks.withType<Test>().configureEach {
+    maxHeapSize = "2g"
+}
+
 val detektCli = configurations.detachedConfiguration(
     dependencies.create(libs.detekt.cli.get())
 )
