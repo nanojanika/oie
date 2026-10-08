@@ -68,12 +68,19 @@ internal fun correlationViewModel(
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
     medications: IMedicationRepository = FakeMedicationRepository(),
     getMergedOieData: GetMergedOieDataUseCase,
+    contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(FakeUserProfileRepository()),
+    sync: FakeSyncRoles = FakeSyncRoles(),
 ) = CorrelationViewModel(
     diaryEntries = diaryEntries,
     symptomCatalog = symptomCatalog,
     dayMarks = dayMarks,
     medications = medications,
     getMergedOieData = getMergedOieData,
+    contextRepo = contextRepo,
+    ownRemoteData = sync,
+    linkedChildrenData = sync,
+    dependentsData = sync,
+    linkedParentsData = sync,
 )
 
 internal fun oieForecastViewModel(
@@ -227,6 +234,10 @@ internal fun analysisDataViewModel(
     contextRepo = contextRepo,
     pendingExports = pendingExports,
     csvFiles = csvFiles,
+    ownRemoteData = sync,
+    linkedChildrenData = sync,
+    dependentsData = sync,
+    linkedParentsData = sync,
     savedState = savedState,
 )
 

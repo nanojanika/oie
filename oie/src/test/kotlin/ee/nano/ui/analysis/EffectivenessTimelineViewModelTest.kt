@@ -63,12 +63,12 @@ class EffectivenessTimelineViewModelTest {
 
         viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         
-        assertEquals(EffectivenessTimelineUiState.Loading, viewModel.uiState.value)
+        assertEquals(EffectivenessTimelineUiState.Loading, viewModel.timelineState.value)
 
         advanceUntilIdle()
 
-        assertTrue(viewModel.uiState.value is EffectivenessTimelineUiState.Success)
-        assertEquals(analysis, (viewModel.uiState.value as EffectivenessTimelineUiState.Success).analysis)
+        assertTrue(viewModel.timelineState.value is EffectivenessTimelineUiState.Success)
+        assertEquals(analysis, (viewModel.timelineState.value as EffectivenessTimelineUiState.Success).analysis)
     }
 
     @Test
@@ -223,7 +223,7 @@ class EffectivenessTimelineViewModelTest {
         viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
 
-        assertTrue(viewModel.uiState.value is EffectivenessTimelineUiState.RangeTooLong)
+        assertTrue(viewModel.timelineState.value is EffectivenessTimelineUiState.RangeTooLong)
     }
 
     @Test
@@ -233,8 +233,8 @@ class EffectivenessTimelineViewModelTest {
         viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
 
-        assertTrue(viewModel.uiState.value is EffectivenessTimelineUiState.Error)
-        assertEquals("Network error", (viewModel.uiState.value as EffectivenessTimelineUiState.Error).message)
+        assertTrue(viewModel.timelineState.value is EffectivenessTimelineUiState.Error)
+        assertEquals("Network error", (viewModel.timelineState.value as EffectivenessTimelineUiState.Error).message)
     }
 
     @Test
@@ -248,7 +248,7 @@ class EffectivenessTimelineViewModelTest {
         viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
 
-        assertEquals(EffectivenessTimelineUiState.Error(message), viewModel.uiState.value)
+        assertEquals(EffectivenessTimelineUiState.Error(message), viewModel.timelineState.value)
     }
 
     @Test
@@ -272,7 +272,7 @@ class EffectivenessTimelineViewModelTest {
         viewModel = effectivenessTimelineViewModel(getEffectivenessTimelineUseCase = useCase, contextRepo = contextRepo)
         advanceUntilIdle()
 
-        assertEquals(EffectivenessTimelineUiState.Success(analysis), viewModel.uiState.value)
+        assertEquals(EffectivenessTimelineUiState.Success(analysis), viewModel.timelineState.value)
     }
 
     @Test

@@ -30,7 +30,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,95 +58,94 @@ import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CorrelationContent(
-    viewModel: CorrelationViewModel,
-    timelineViewModel: EffectivenessTimelineViewModel? = null,
-    onRetry: () -> Unit,
-    onOpenDiary: () -> Unit,
-    onLanguageChanged: (AppLanguage) -> Unit
+    correlation: CorrelationUiState,
+    timeline: TimelineScreenState,
+    onEvent: (AnalysisEvent) -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val timelineState by (timelineViewModel?.uiState?.collectAsStateWithLifecycle()
-        ?: remember { mutableStateOf(EffectivenessTimelineUiState.Error("Timeline unavailable")) })
-    val selectedTimelineDay by (timelineViewModel?.selectedDay?.collectAsStateWithLifecycle()
-        ?: remember { mutableStateOf(null) })
-    val selectedEvidence by (timelineViewModel?.selectedEvidence?.collectAsStateWithLifecycle()
-        ?: remember { mutableStateOf(null) })
-
-    val lang = LocalAppLanguage.current
+    val timelineState = timeline.timeline
+    val selectedEvidence = timeline.selectedEvidence
+    val onTimelineRetry = { onEvent(AnalysisEvent.RetryTimeline) }
+    val onTimelineDayClick = { day: DailyEffectiveness -> onEvent(AnalysisEvent.TimelineDaySelected(day)) }
+    val onSelectEvidence = { indicator: OieIndicator, cohort: MedicationCohort -> onEvent(AnalysisEvent.EvidenceSelected(indicator, cohort)) }
+    val onClearEvidence = { onEvent(AnalysisEvent.EvidenceCleared) }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        when (val state = uiState) {
+        when (correlation) {
             is CorrelationUiState.Loading -> {
                 CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.Center),
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-            is CorrelationUiState.Error -> {
-                Column(
-                    modifier = Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = AppStrings.get("error.title", lang),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    TextButton(onClick = onRetry) {
-                        Text(AppStrings.get("error.retry", lang))
-                    }
-                }
-            }
+            is CorrelationUiState.Error -> CorrelationErrorContent(
+                modifier = Modifier.align(Alignment.Center),
+                onRetry = { onEvent(AnalysisEvent.RetryCorrelation) }
+            )
             is CorrelationUiState.Ready -> {
                 CorrelationResultCard(
-                    result = state.result,
+                    result = correlation.result,
                     timelineState = timelineState,
                     selectedEvidence = selectedEvidence,
-                    onTimelineRetry = { timelineViewModel?.retry() },
-                    onTimelineDayClick = { timelineViewModel?.selectDay(it) },
-                    onSelectEvidence = { indicator, cohort -> timelineViewModel?.selectEvidence(indicator, cohort) },
-                    onClearEvidence = { timelineViewModel?.clearEvidenceSelection() },
-                    unavailableStations = state.unavailableStations,
-                    excludedRecordCount = state.excludedRecordCount
+                    onTimelineRetry = onTimelineRetry,
+                    onTimelineDayClick = onTimelineDayClick,
+                    onSelectEvidence = onSelectEvidence,
+                    onClearEvidence = onClearEvidence,
+                    unavailableStations = correlation.unavailableStations,
+                    excludedRecordCount = correlation.excludedRecordCount
                 )
             }
             is CorrelationUiState.Empty -> {
                 CorrelationEmptyContent(
-                    hasAnyDataOverall = state.hasAnyDataOverall,
+                    hasAnyDataOverall = correlation.hasAnyDataOverall,
                     timelineState = timelineState,
                     selectedEvidence = selectedEvidence,
-                    onOpenDiary = onOpenDiary,
-                    onTimelineRetry = { timelineViewModel?.retry() },
-                    onTimelineDayClick = { timelineViewModel?.selectDay(it) },
-                    onSelectEvidence = { indicator, cohort -> timelineViewModel?.selectEvidence(indicator, cohort) },
-                    onClearEvidence = { timelineViewModel?.clearEvidenceSelection() }
+                    onOpenDiary = { onEvent(AnalysisEvent.OpenDiary) },
+                    onTimelineRetry = onTimelineRetry,
+                    onTimelineDayClick = onTimelineDayClick,
+                    onSelectEvidence = onSelectEvidence,
+                    onClearEvidence = onClearEvidence
                 )
             }
         }
 
-        if (selectedTimelineDay != null) {
-            val timeline = (timelineState as? EffectivenessTimelineUiState.Success)?.analysis?.timeline ?: emptyList()
+        val selectedDay = timeline.selectedDay
+        if (selectedDay != null) {
             DailySummaryBottomSheet(
-                timeline = timeline,
-                initialDate = selectedTimelineDay?.date,
+                timeline = (timelineState as? EffectivenessTimelineUiState.Success)?.analysis?.timeline ?: emptyList(),
+                initialDate = selectedDay.date,
                 selectedEvidence = selectedEvidence,
-                onDismissRequest = { timelineViewModel?.selectDay(null) },
-                onLanguageChanged = onLanguageChanged
+                onDismissRequest = { onEvent(AnalysisEvent.TimelineDaySelected(null)) },
+                onLanguageChanged = { onEvent(AnalysisEvent.LanguageChanged(it)) }
             )
+        }
+    }
+}
+
+@Composable
+private fun CorrelationErrorContent(modifier: Modifier, onRetry: () -> Unit) {
+    val lang = LocalAppLanguage.current
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = AppStrings.get("error.title", lang),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error
+        )
+        TextButton(onClick = onRetry) {
+            Text(AppStrings.get("error.retry", lang))
         }
     }
 }

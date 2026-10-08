@@ -26,6 +26,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ee.nano.analysis.AnalysisOrchestrator
+import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.SymptomRecord
 import ee.nano.domain.repository.ICsvFileWriter
 import ee.nano.domain.repository.IDayMarkRepository
@@ -36,14 +37,26 @@ import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
 import ee.nano.domain.usecase.GetMergedOieDataUseCase
+import ee.nano.domain.sync.DependentsData
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.sync.LinkedParentsData
+import ee.nano.domain.sync.OwnRemoteData
+import ee.nano.ui.common.targetUid
 import ee.nano.util.IClock
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingCommand
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.getAndUpdate
@@ -60,6 +73,8 @@ private const val TAG = "AnalysisDataViewModel"
 internal const val EXPORT_EVENT_TTL_MS = 30_000L
 
 internal const val KEY_PENDING_SAVE = "analysis.pendingSaveFileName"
+
+internal const val KEY_ANALYSIS_HEADER = "analysis.headerExpanded"
 
 
 data class AnalysisDataUiState(
@@ -119,10 +134,14 @@ class AnalysisDataViewModel(
     private val contextRepo: ISelectedContextRepository,
     private val pendingExports: IPendingExportFileStore,
     private val csvFiles: ICsvFileWriter,
+    ownRemoteData: OwnRemoteData,
+    private val linkedChildrenData: LinkedChildrenData,
+    private val dependentsData: DependentsData,
+    linkedParentsData: LinkedParentsData,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
-    private var lastMeasuredDate: String? = null
+    private var lastMeasuredDate: String? = contextRepo.selectedContext.value.lastMeasuredDate
 
     fun setLastMeasuredDate(date: String?) {
         if (lastMeasuredDate == date) return
@@ -130,7 +149,7 @@ class AnalysisDataViewModel(
         fetchData()
     }
 
-    private var showOwnData: Boolean = true
+    private var showOwnData: Boolean = contextRepo.selectedContext.value.activePerson == PersonTarget.Self
 
     fun setShowOwnData(show: Boolean) {
         if (show == showOwnData) return
@@ -138,7 +157,7 @@ class AnalysisDataViewModel(
         fetchData()
     }
 
-    private var activeTargetUid: String? = null
+    private var activeTargetUid: String? = contextRepo.selectedContext.value.activePerson.targetUid()
 
     fun setActiveTargetUid(uid: String?) {
         if (activeTargetUid == uid) return
@@ -146,12 +165,15 @@ class AnalysisDataViewModel(
         fetchData()
     }
 
-    private val _uiState = MutableStateFlow(
-        AnalysisDataUiState(
-            selectedStation = profileStore.getSelectedStation()
-        )
+    private val _dataState = MutableStateFlow(
+        contextRepo.selectedContext.value.let { context ->
+            AnalysisDataUiState(selectedStation = context.station).let { state ->
+                val range = context.dateRange
+                if (range.isComplete) state.copy(startDate = range.startIso.orEmpty(), endDate = range.endIso.orEmpty()) else state
+            }
+        }
     )
-    val uiState: StateFlow<AnalysisDataUiState> = _uiState.asStateFlow()
+    val dataState: StateFlow<AnalysisDataUiState> = _dataState.asStateFlow()
 
     private val _csvExportEvent = Channel<Pair<Long, CsvExportEvent>>(Channel.CONFLATED)
     val csvExportEvent: Flow<CsvExportEvent> = _csvExportEvent.receiveAsFlow()
@@ -198,30 +220,27 @@ class AnalysisDataViewModel(
     private val orchestrator = AnalysisOrchestrator(scope = viewModelScope)
 
     private val loader = AnalysisDataLoader(
-        orchestrator, _uiState, diaryEntries, dayMarks, medications, getMergedOieData,
+        orchestrator, _dataState, diaryEntries, dayMarks, medications, getMergedOieData,
         showOwnData = { showOwnData },
         activeTargetUid = { activeTargetUid },
         monitoredSymptomIds = { currentMonitoredSymptomIds }
     )
 
     init {
-        fetchData()
-        loadAllSymptoms()
-
         viewModelScope.launch {
             profileStore.showSymptomsFlow.collect { enabled ->
-                _uiState.update { it.copy(showSymptoms = enabled) }
+                _dataState.update { it.copy(showSymptoms = enabled) }
             }
         }
     }
 
     fun setStation(station: OieStation) {
-        if (_uiState.getAndUpdate { it.copy(selectedStation = station) }.selectedStation == station) return
+        if (_dataState.getAndUpdate { it.copy(selectedStation = station) }.selectedStation == station) return
         fetchData()
     }
 
     fun toggleIndicator(id: Int) {
-        _uiState.update { state ->
+        _dataState.update { state ->
             val ids = state.selectedIndicatorIds
             state.copy(selectedIndicatorIds = if (id in ids) ids - id else ids + id)
         }
@@ -229,7 +248,7 @@ class AnalysisDataViewModel(
     }
 
     fun setIndicators(ids: Set<Int>) {
-        _uiState.update { it.copy(selectedIndicatorIds = ids) }
+        _dataState.update { it.copy(selectedIndicatorIds = ids) }
         fetchData()
     }
 
@@ -237,52 +256,52 @@ class AnalysisDataViewModel(
         val range = DateRange.of(start, end)
         val newStart = range.startIso ?: start
         val newEnd = range.endIso ?: end
-        val before = _uiState.getAndUpdate { it.copy(startDate = newStart, endDate = newEnd) }
+        val before = _dataState.getAndUpdate { it.copy(startDate = newStart, endDate = newEnd) }
         if (newStart == before.startDate && newEnd == before.endDate) return
         fetchData()
     }
 
     fun setViewMode(mode: AnalysisViewMode) {
-        _uiState.update { it.copy(viewMode = mode) }
+        _dataState.update { it.copy(viewMode = mode) }
     }
 
     fun toggleShowSymptoms() {
-        profileStore.setShowSymptoms(!_uiState.value.showSymptoms)
+        profileStore.setShowSymptoms(!_dataState.value.showSymptoms)
     }
 
     fun toggleShowMedications() {
-        _uiState.update { it.copy(showMedications = !it.showMedications) }
+        _dataState.update { it.copy(showMedications = !it.showMedications) }
     }
 
     fun toggleShowSum() {
-        _uiState.update { it.copy(showSumSeries = !it.showSumSeries) }
+        _dataState.update { it.copy(showSumSeries = !it.showSumSeries) }
     }
 
     fun selectAllIndicators() {
         val allIds = OieIndicator.values().map { it.id }.toSet()
-        _uiState.update { it.copy(selectedIndicatorIds = allIds) }
+        _dataState.update { it.copy(selectedIndicatorIds = allIds) }
         fetchData()
     }
 
     fun deselectAllIndicators() {
-        _uiState.update { it.copy(selectedIndicatorIds = emptySet()) }
+        _dataState.update { it.copy(selectedIndicatorIds = emptySet()) }
         fetchData()
     }
 
     fun zoomIn() {
-        _uiState.update { it.copy(zoomLevel = (it.zoomLevel + 0.5f).coerceAtMost(4.0f)) }
+        _dataState.update { it.copy(zoomLevel = (it.zoomLevel + 0.5f).coerceAtMost(4.0f)) }
     }
 
     fun zoomOut() {
-        _uiState.update { it.copy(zoomLevel = (it.zoomLevel - 0.5f).coerceAtLeast(1.0f)) }
+        _dataState.update { it.copy(zoomLevel = (it.zoomLevel - 0.5f).coerceAtLeast(1.0f)) }
     }
 
     fun resetZoom() {
-        _uiState.update { it.copy(zoomLevel = 1.0f) }
+        _dataState.update { it.copy(zoomLevel = 1.0f) }
     }
 
     fun setZoom(zoom: Float) {
-        _uiState.update { it.copy(zoomLevel = zoom.coerceIn(1f, 4f)) }
+        _dataState.update { it.copy(zoomLevel = zoom.coerceIn(1f, 4f)) }
     }
 
     private var startZoomApplied = false
@@ -290,7 +309,7 @@ class AnalysisDataViewModel(
     fun applyStartZoom(largeWindow: Boolean) {
         if (startZoomApplied || !largeWindow) return
         startZoomApplied = true
-        setZoom(startZoom(_uiState.value.zoomLevel, largeWindow))
+        setZoom(startZoom(_dataState.value.zoomLevel, largeWindow))
     }
 
     fun exportFileName(startDate: String, endDate: String, selectedKeys: Set<String>, lang: AppLanguage): String =
@@ -304,7 +323,7 @@ class AnalysisDataViewModel(
         lang: AppLanguage = AppLanguage.ET,
         selectedKeys: Set<String> = setOf("self")
     ) {
-        val state = _uiState.value
+        val state = _dataState.value
         val monitoredSymptomIds = currentMonitoredSymptomIds
         viewModelScope.launch {
             val event = try {
@@ -343,15 +362,6 @@ class AnalysisDataViewModel(
         if (currentMonitoredSymptomIds == ids) return
         currentMonitoredSymptomIds = ids
         fetchData()
-    }
-
-    private val _allSymptoms = MutableStateFlow<List<SymptomRecord>>(emptyList())
-    val allSymptoms: StateFlow<List<SymptomRecord>> = _allSymptoms.asStateFlow()
-
-    private fun loadAllSymptoms() {
-        viewModelScope.launch {
-            try { _allSymptoms.value = symptomCatalog.getAllSymptomsOnce() } catch (e: CancellationException) { throw e } catch (_: Exception) {}
-        }
     }
 
     fun setSyncedSymptomRecords(records: List<SymptomRecord>): Unit = loader.setSyncedSymptomRecords(records)
@@ -400,7 +410,85 @@ class AnalysisDataViewModel(
         )
     }
 
+    val headerExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_ANALYSIS_HEADER, false)
+
+    fun setHeaderExpanded(expanded: Boolean) {
+        savedState[KEY_ANALYSIS_HEADER] = expanded
+    }
+
+    private val catalog: StateFlow<List<SymptomRecord>> = flow { emitAll(symptomCatalog.getAllSymptoms()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val feed = AnalysisSyncedFeed(contextRepo, ownRemoteData, linkedChildrenData, dependentsData, linkedParentsData)
+
+    private val stateSources: List<StateFlow<*>> = listOf(
+        _dataState, headerExpanded, contextRepo.selectedContext, profileStore.profileFlow,
+        linkedChildrenData.linkedChildren, dependentsData.dependents, catalog
+    )
+
+    private fun stateNow() = AnalysisScreenState(
+        data = _dataState.value,
+        headerExpanded = headerExpanded.value,
+        selectedContext = contextRepo.selectedContext.value,
+        profile = profileStore.profileFlow.value,
+        linkedChildren = linkedChildrenData.linkedChildren.value,
+        dependents = dependentsData.dependents.value,
+        allSymptoms = catalog.value
+    )
+
+    private val _uiState = MutableStateFlow(stateNow())
+
+    val uiState: StateFlow<AnalysisScreenState> = _uiState.asStateFlow()
+
+    fun refreshUiState(): StateFlow<AnalysisScreenState> {
+        applyFeed()
+        _uiState.value = stateNow()
+        return uiState
+    }
+
+    private var appliedFeed: Pair<AnalysisSyncedSnapshot, List<SymptomRecord>>? = null
+
+    private fun applyFeed(forceFetch: Boolean = false) {
+        val key = feed.snapshot() to catalog.value
+        if (key == appliedFeed && !forceFetch) return
+        appliedFeed = key
+        val (snapshot, localSymptoms) = key
+        val context = snapshot.context
+        val data = analysisDataFeed(snapshot, localSymptoms)
+        loader.batch(forceFetch) {
+            setStation(context.station)
+            val range = context.dateRange
+            if (range.isComplete) setDateRange(range.startIso.orEmpty(), range.endIso.orEmpty())
+            setShowOwnData(snapshot.showOwnData)
+            setActiveTargetUid(context.activePerson.targetUid())
+            setLastMeasuredDate(context.lastMeasuredDate)
+            setSyncedSymptomRecords(data.syncedSymptomRecords)
+            setExternalSymptomData(
+                data.externalMarks, data.externalEntries, data.childAllergensByDate, data.childSymptomIdsByDate, data.childDiarySymptomsByDate
+            )
+            val own = data.ownRemote
+            if (own != null) {
+                setOwnRemoteData(own.marks, own.medicationEntries, own.medicationRecords, own.allergensByDate, own.symptomIdsByDate, own.diarySymptomsByDate)
+            } else {
+                clearOwnRemoteData()
+            }
+            setExternalMedicationData(data.externalMedicationEntries, data.externalMedicationRecords)
+        }
+    }
+
     init {
+        applyFeed(forceFetch = true)
+        viewModelScope.launch {
+            SharingStarted.WhileSubscribed(5_000).command(_uiState.subscriptionCount)
+                .distinctUntilChanged()
+                .collectLatest { command ->
+                    if (command != SharingCommand.START) return@collectLatest
+                    combine(stateSources + feed.sources) { }.collect {
+                        applyFeed()
+                        _uiState.value = stateNow()
+                    }
+                }
+        }
         viewModelScope.launch { pendingExports.deleteAllExcept(pendingSaveFileName) }
         viewModelScope.launch { csvFiles.deleteOldShareFiles() }
 

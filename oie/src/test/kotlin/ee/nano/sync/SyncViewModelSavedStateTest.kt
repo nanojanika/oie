@@ -118,12 +118,10 @@ class SyncViewModelSavedStateTest {
         val handle = SavedStateHandle()
         val (_, first) = viewModel(handle)
         first.setOieHeaderExpanded(true)
-        first.setAnalysisHeaderExpanded(true)
 
         val (_, restored) = viewModel(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }))
 
         assertEquals(true, restored.oieHeaderExpanded.value)
-        assertEquals(true, restored.analysisHeaderExpanded.value)
     }
 
     private fun copyOf(handle: SavedStateHandle) = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })

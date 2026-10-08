@@ -230,7 +230,7 @@ class AnalysisDataViewModelTest {
     @Test
     fun `a successful fetch fills measurements and every record type for the range only`() = runTest {
         seedOwnRecords()
-        val state = loaded().uiState.value
+        val state = loaded().dataState.value
 
         assertFalse(state.isLoading)
         assertFalse(state.loadFailed)
@@ -255,7 +255,7 @@ class AnalysisDataViewModelTest {
         seedOwnRecords()
         val vm = loaded(indicators = emptySet())
 
-        val state = vm.uiState.value
+        val state = vm.dataState.value
         assertTrue(state.measurements.isEmpty())
         assertFalse(state.loadFailed)
         assertEquals(setOf(D2), state.symptomMarkedDates)
@@ -266,7 +266,7 @@ class AnalysisDataViewModelTest {
         vm.deselectAllIndicators()
         advanceUntilIdle()
         assertTrue(oieRepo.requestedStations.isEmpty())
-        assertEquals(setOf(D2), vm.uiState.value.symptomMarkedDates)
+        assertEquals(setOf(D2), vm.dataState.value.symptomMarkedDates)
     }
 
     @Test
@@ -274,11 +274,11 @@ class AnalysisDataViewModelTest {
         seedOwnRecords()
         val vm = loaded()
         val requests = oieRepo.requestedStations.size
-        assertEquals(expectedMeasurementCount, vm.uiState.value.measurements.size)
+        assertEquals(expectedMeasurementCount, vm.dataState.value.measurements.size)
 
         vm.deselectAllIndicators()
         advanceUntilIdle()
-        assertTrue(vm.uiState.value.measurements.isEmpty())
+        assertTrue(vm.dataState.value.measurements.isEmpty())
         assertEquals(requests, oieRepo.requestedStations.size)
     }
 
@@ -292,13 +292,13 @@ class AnalysisDataViewModelTest {
             if (fail) throw IllegalStateException("boom") else rows
         }
         val vm = loaded(useCase)
-        val before = vm.uiState.value
+        val before = vm.dataState.value
 
         records.symptomMarks += SymptomMark(id = 40, date = D5)
         fail = true
         vm.fetchData()
         advanceUntilIdle()
-        val failed = vm.uiState.value
+        val failed = vm.dataState.value
         assertTrue(failed.loadFailed)
         assertFalse(failed.isLoading)
         assertEquals(listOf(measurement(D1, "5")), failed.measurements)
@@ -310,7 +310,7 @@ class AnalysisDataViewModelTest {
         rows = listOf(measurement(D2, "7"))
         vm.fetchData()
         advanceUntilIdle()
-        val retried = vm.uiState.value
+        val retried = vm.dataState.value
         assertFalse(retried.loadFailed)
         assertFalse(retried.isLoading)
         assertEquals(rows, retried.measurements)
@@ -339,12 +339,12 @@ class AnalysisDataViewModelTest {
             }
         }
         val vm = loaded(useCase)
-        assertEquals(initial, vm.uiState.value.measurements)
+        assertEquals(initial, vm.dataState.value.measurements)
 
         phase = 1
         vm.fetchData()
         advanceUntilIdle()
-        assertTrue("first fetch should be suspended", vm.uiState.value.isLoading)
+        assertTrue("first fetch should be suspended", vm.dataState.value.isLoading)
 
         phase = 2
         vm.fetchData()
@@ -353,7 +353,7 @@ class AnalysisDataViewModelTest {
         gate.complete(first)
         advanceUntilIdle()
 
-        val state = vm.uiState.value
+        val state = vm.dataState.value
         assertEquals(second, state.measurements)
         assertFalse(state.isLoading)
         assertFalse(state.loadFailed)
@@ -363,18 +363,18 @@ class AnalysisDataViewModelTest {
     fun `a large window opens at the 1_5x start zoom once and later keeps the user's zoom`() = runTest {
         val vm = loaded()
         vm.applyStartZoom(largeWindow = true)
-        assertEquals(1.5f, vm.uiState.value.zoomLevel)
+        assertEquals(1.5f, vm.dataState.value.zoomLevel)
 
         vm.resetZoom()
         vm.applyStartZoom(largeWindow = true)
-        assertEquals("a later visit keeps the user's 1.0", 1f, vm.uiState.value.zoomLevel)
+        assertEquals("a later visit keeps the user's 1.0", 1f, vm.dataState.value.zoomLevel)
     }
 
     @Test
     fun `a compact window keeps the zoom it has`() = runTest {
         val vm = loaded()
         vm.applyStartZoom(largeWindow = false)
-        assertEquals(1f, vm.uiState.value.zoomLevel)
+        assertEquals(1f, vm.dataState.value.zoomLevel)
         assertEquals(2f, startZoom(2f, largeWindow = true))
     }
 
@@ -383,12 +383,12 @@ class AnalysisDataViewModelTest {
         val vm = loaded()
         vm.applyStartZoom(largeWindow = false)
         vm.applyStartZoom(largeWindow = true)
-        assertEquals("the pane was maximised", 1.5f, vm.uiState.value.zoomLevel)
+        assertEquals("the pane was maximised", 1.5f, vm.dataState.value.zoomLevel)
 
         vm.resetZoom()
         vm.applyStartZoom(largeWindow = false)
         vm.applyStartZoom(largeWindow = true)
-        assertEquals("a second resize keeps the user's 1.0", 1f, vm.uiState.value.zoomLevel)
+        assertEquals("a second resize keeps the user's 1.0", 1f, vm.dataState.value.zoomLevel)
     }
 
     @Test
@@ -424,7 +424,7 @@ class AnalysisDataViewModelTest {
 
         assertTrue(firstCancelled)
         assertEquals("only the second load read the diary", 1, entryReads)
-        val state = vm.uiState.value
+        val state = vm.dataState.value
         assertEquals(setOf(D2), state.symptomMarkedDates)
         assertFalse(state.isLoading)
         assertFalse(state.loadFailed)
@@ -434,7 +434,7 @@ class AnalysisDataViewModelTest {
     fun `a throwing repository range query empties only that record type without flagging loadFailed`() = runTest {
         seedOwnRecords()
         coEvery { diaryEntries.getDiarySymptomsInRange(any(), any(), any()) } throws IllegalStateException("db")
-        val state = loaded().uiState.value
+        val state = loaded().dataState.value
 
         assertFalse(state.loadFailed)
         assertTrue(state.symptomSeverityByDate.isEmpty())
@@ -466,7 +466,7 @@ class AnalysisDataViewModelTest {
         vm.fetchData()
         advanceUntilIdle()
 
-        val state = vm.uiState.value
+        val state = vm.dataState.value
         assertEquals(setOf(D5), state.symptomMarkedDates)
         assertEquals(mapOf(D3 to 5), state.symptomSeverityByDate)
         assertEquals(mapOf(D3 to listOf(1L)), state.symptomIdsByDate)
@@ -488,7 +488,7 @@ class AnalysisDataViewModelTest {
         vm.fetchData()
         advanceUntilIdle()
 
-        val state = vm.uiState.value
+        val state = vm.dataState.value
         assertEquals(setOf(D3), state.symptomMarkedDates)
         assertEquals(mapOf(D4 to 3), state.symptomSeverityByDate)
         assertEquals(listOf("Sõltlaseravim"), state.medicationPeriods.map { it.medicationName })
@@ -522,7 +522,7 @@ class AnalysisDataViewModelTest {
         )
         advanceUntilIdle()
 
-        val state = vm.uiState.value
+        val state = vm.dataState.value
         assertEquals(setOf(D2, D5), state.symptomMarkedDates)
         assertEquals(mapOf(D3 to 4, D5 to 2), state.symptomSeverityByDate)
         assertEquals(listOf(1L, 2L, 3L), state.symptomIdsByDate.getValue(D3))
@@ -537,7 +537,7 @@ class AnalysisDataViewModelTest {
     fun `clearing the own remote data drops it and leaves the local records`() = runTest {
         seedOwnRecords()
         val vm = loaded()
-        val localOnly = vm.uiState.value.recordFields()
+        val localOnly = vm.dataState.value.recordFields()
         vm.setOwnRemoteData(
             marks = listOf(SymptomMark(id = 10, date = D5)),
             medicationEntries = listOf(MedicationEntry(id = 2, medicationId = 2, startDate = D4, createdAt = 0)),
@@ -547,11 +547,11 @@ class AnalysisDataViewModelTest {
             diarySymptomsByDate = mapOf(D4 to listOf(DiarySymptom(99, 3, 5)))
         )
         advanceUntilIdle()
-        assertNotEquals(localOnly, vm.uiState.value.recordFields())
+        assertNotEquals(localOnly, vm.dataState.value.recordFields())
 
         vm.clearOwnRemoteData()
         advanceUntilIdle()
-        assertEquals(localOnly, vm.uiState.value.recordFields())
+        assertEquals(localOnly, vm.dataState.value.recordFields())
 
         clearMocks(medications, diaryEntries, dayMarks, answers = false)
         vm.clearOwnRemoteData()
@@ -572,7 +572,7 @@ class AnalysisDataViewModelTest {
 
         assertEquals(
             listOf("Testravim" to D2, "Testravim" to D1),
-            vm.uiState.value.medicationPeriods.map { it.medicationName to it.startDate }
+            vm.dataState.value.medicationPeriods.map { it.medicationName to it.startDate }
         )
     }
 
@@ -580,13 +580,13 @@ class AnalysisDataViewModelTest {
     fun `switching station fetches that station's pollen and leaves the records unchanged`() = runTest {
         seedOwnRecords()
         val vm = loaded()
-        val before = vm.uiState.value
+        val before = vm.dataState.value
         assertTrue(before.measurements.all { it.station == OieStation.TALLINN.id })
 
         vm.setStation(OieStation.TARTU)
         advanceUntilIdle()
 
-        val after = vm.uiState.value
+        val after = vm.dataState.value
         assertEquals(OieStation.TARTU, oieRepo.requestedStations.last())
         assertEquals(OieStation.TARTU, after.selectedStation)
         assertEquals(expectedMeasurementCount, after.measurements.size)
@@ -600,12 +600,12 @@ class AnalysisDataViewModelTest {
         val context = SelectedContextRepositoryImpl(profileStore)
         val vm = loaded(contextRepo = context)
         val gated = mapOf(D3 to HealthEvent(D3, symptomSeverity = 4, symptomIds = listOf(1L)))
-        assertTrue("before the change other records count too", vm.uiState.value.healthEventsByDate != gated)
+        assertTrue("before the change other records count too", vm.dataState.value.healthEventsByDate != gated)
 
         context.updateContext(context.selectedContext.value.copy(monitoredSymptomIds = setOf(1L)))
         advanceUntilIdle()
 
-        assertEquals(gated, vm.uiState.value.healthEventsByDate)
+        assertEquals(gated, vm.dataState.value.healthEventsByDate)
     }
 
     @Test
@@ -618,7 +618,7 @@ class AnalysisDataViewModelTest {
 
         vm.updateMonitoredSymptomIds(setOf(1L))
         advanceUntilIdle()
-        val gated = vm.uiState.value
+        val gated = vm.dataState.value
         assertTrue(gated.symptomMarkedDates.isEmpty())
         assertEquals(mapOf(D3 to HealthEvent(D3, symptomSeverity = 4, symptomIds = listOf(1L))), gated.healthEventsByDate)
         assertEquals(mapOf(D3 to 4), gated.symptomSeverityByDate)
@@ -628,7 +628,7 @@ class AnalysisDataViewModelTest {
 
         vm.updateMonitoredSymptomIds(setOf(1L, -1L))
         advanceUntilIdle()
-        val restored = vm.uiState.value
+        val restored = vm.dataState.value
         assertEquals(setOf(D2, D5), restored.symptomMarkedDates)
         assertEquals(
             mapOf(
@@ -649,14 +649,14 @@ class AnalysisDataViewModelTest {
         vm.updateMonitoredSymptomIds(setOf(1L))
         advanceUntilIdle()
 
-        val events = vm.uiState.value.healthEventsByDate
+        val events = vm.dataState.value.healthEventsByDate
         assertTrue(events.getValue(D3).allergens.isEmpty())
         assertFalse(D5 in events)
         assertFalse(D6 in events)
 
         vm.updateMonitoredSymptomIds(setOf(1L, -1L))
         advanceUntilIdle()
-        val restored = vm.uiState.value.healthEventsByDate
+        val restored = vm.dataState.value.healthEventsByDate
         assertEquals(listOf(AllergenEvent("Lepp", 2)), restored.getValue(D5).allergens)
         assertEquals(listOf(AllergenEvent("Kask", 4)), restored.getValue(D6).allergens)
     }
@@ -670,9 +670,9 @@ class AnalysisDataViewModelTest {
         vm.updateMonitoredSymptomIds(setOf(1L))
         advanceUntilIdle()
 
-        val ids = vm.uiState.value.symptomIdsByDate
+        val ids = vm.dataState.value.symptomIdsByDate
         assertEquals(mapOf(D3 to listOf(1L), D6 to listOf(1L)), ids)
-        assertFalse(D5 in vm.uiState.value.healthEventsByDate)
+        assertFalse(D5 in vm.dataState.value.healthEventsByDate)
     }
 
     @Test
@@ -683,7 +683,7 @@ class AnalysisDataViewModelTest {
         vm.setSyncedSymptomRecords(listOf(record))
         advanceUntilIdle()
 
-        assertEquals(listOf(record), vm.uiState.value.syncedSymptomRecords)
+        assertEquals(listOf(record), vm.dataState.value.syncedSymptomRecords)
     }
 
     @Test

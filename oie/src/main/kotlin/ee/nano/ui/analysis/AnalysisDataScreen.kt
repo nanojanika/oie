@@ -8,11 +8,7 @@ import ee.nano.domain.enum.OieIndicator
 import ee.nano.domain.enum.OieSeverity
 import ee.nano.domain.enum.OieStation
 import ee.nano.domain.model.DateRange
-import ee.nano.domain.model.DependentPerson
-import ee.nano.domain.model.LinkedChild
 import ee.nano.domain.model.MedicationPeriodDisplay
-import ee.nano.domain.model.PersonTarget
-import ee.nano.domain.model.UserProfile
 import ee.nano.domain.usecase.ExportCsvUseCase
 import ee.nano.ui.common.rememberSyncReadiness
 import ee.nano.sync.SyncViewModel
@@ -22,12 +18,12 @@ import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.common.rememberIsLargeWindow
 import ee.nano.ui.common.rememberIsWiderThanTall
 import ee.nano.ui.common.rememberWindowHeight
-import ee.nano.ui.common.setStateSaver
 import ee.nano.ui.diary.medicationCategoryColor
 import ee.nano.ui.theme.MedicationBandAlpha
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationRowAlpha
 import ee.nano.ui.theme.isDark
+import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
 import ee.nano.util.LocalAppLanguage
@@ -111,45 +107,208 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+@Composable
+fun AnalysisDataContent(
+    state: AnalysisScreenState,
+    onEvent: (AnalysisEvent) -> Unit,
+    forcedViewMode: AnalysisViewMode? = null
+) {
+    val uiState = state.data
+    val viewMode = forcedViewMode ?: uiState.viewMode
+    val compactHeight = rememberIsCompactHeight()
+    val largeWindow = rememberIsLargeWindow()
+    LaunchedEffect(largeWindow) { onEvent(AnalysisEvent.WindowSized(largeWindow)) }
+
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Column(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
+
+        AnimatedVisibility(
+            visible = state.headerExpanded,
+            enter   = expandVertically() + fadeIn(),
+            exit    = shrinkVertically() + fadeOut()
+        ) {
+            AnalysisDataControls(state, forcedViewMode, onEvent)
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(modifier = Modifier.fillMaxSize().widthIn(max = 1200.dp)) {
+                DataContentArea(
+                    uiState      = uiState,
+                    viewMode     = viewMode,
+                    monitoredSymptomIds = state.monitoredSymptomIds,
+                    allSymptoms  = state.allSymptoms + uiState.syncedSymptomRecords,
+                    onRetry      = { onEvent(AnalysisEvent.RetryData) },
+                    onZoomChange = { onEvent(AnalysisEvent.ZoomChanged(it)) },
+                    largeWindow  = largeWindow
+                )
+            }
+        }
+
+        ActionBar(
+            onExport    = if (viewMode == AnalysisViewMode.TABLE) ({ onEvent(AnalysisEvent.ExportRequested) }) else null,
+            modifier    = Modifier.padding(horizontal = 16.dp, vertical = if (compactHeight) 0.dp else 2.dp),
+            zoomLevel   = uiState.zoomLevel,
+            onZoomIn    = { onEvent(AnalysisEvent.ZoomIn) },
+            onZoomOut   = { onEvent(AnalysisEvent.ZoomOut) },
+            onZoomReset = { onEvent(AnalysisEvent.ZoomReset) },
+            showZoomControls = viewMode == AnalysisViewMode.GRAPH,
+            compactHeight = compactHeight
+        )
+    }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AnalysisDataContent(
-    viewModel:    AnalysisDataViewModel,
-    syncViewModel: SyncViewModel? = null,
-    headerExpanded: Boolean = true,
-    forcedViewMode: AnalysisViewMode? = null
+private fun AnalysisDataControls(
+    state: AnalysisScreenState,
+    forcedViewMode: AnalysisViewMode?,
+    onEvent: (AnalysisEvent) -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val viewMode = forcedViewMode ?: uiState.viewMode
-    val monitoredSymptomIds by syncViewModel?.monitoredSymptomIds?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptySet()) }
+    val uiState = state.data
+    val lang = LocalAppLanguage.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (forcedViewMode == null) ViewModeToggle(uiState.viewMode, onEvent)
+
+        FilterChip(
+            selected = uiState.showSymptoms,
+            onClick  = { onEvent(AnalysisEvent.ShowSymptomsToggled) },
+            label    = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelSmall) },
+            colors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        )
+
+        if (uiState.showSymptoms) {
+            MonitoredSymptomSelector(
+                monitoredSymptomIds = state.monitoredSymptomIds,
+                allSymptoms = state.allSymptoms,
+                onToggleSymptom = { symptomId -> onEvent(AnalysisEvent.MonitoredSymptomToggled(symptomId)) },
+                onClearAll = { onEvent(AnalysisEvent.MonitoredSymptomsCleared) }
+            )
+        }
+
+        FilterChip(
+            selected = uiState.showMedications,
+            onClick  = { onEvent(AnalysisEvent.ShowMedicationsToggled) },
+            label    = { Text("💊 ${AppStrings.get("med.title", lang)}", style = MaterialTheme.typography.labelSmall) },
+            colors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
+                selectedLabelColor     = MedicationBlue
+            )
+        )
+
+        IndicatorSelector(
+            selectedIds   = uiState.selectedIndicatorIds,
+            onToggle      = { onEvent(AnalysisEvent.IndicatorToggled(it)) },
+            onSelectAll   = { onEvent(AnalysisEvent.AllIndicatorsSelected) },
+            onDeselectAll = { onEvent(AnalysisEvent.AllIndicatorsDeselected) },
+            showSum       = uiState.showSumSeries,
+            onToggleSum   = { onEvent(AnalysisEvent.ShowSumToggled) }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ViewModeToggle(viewMode: AnalysisViewMode, onEvent: (AnalysisEvent) -> Unit) {
+    val lang = LocalAppLanguage.current
+    SingleChoiceSegmentedButtonRow {
+        SegmentedButton(
+            selected = viewMode == AnalysisViewMode.GRAPH,
+            onClick  = { onEvent(AnalysisEvent.ViewModeSelected(AnalysisViewMode.GRAPH)) },
+            shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+            icon     = {}
+        ) { Icon(Icons.Filled.ShowChart, AppStrings.get("analysis.graph", lang), Modifier.size(16.dp)) }
+        SegmentedButton(
+            selected = viewMode == AnalysisViewMode.TABLE,
+            onClick  = { onEvent(AnalysisEvent.ViewModeSelected(AnalysisViewMode.TABLE)) },
+            shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+            icon     = {}
+        ) { Icon(Icons.Filled.BarChart, AppStrings.get("analysis.table", lang), Modifier.size(16.dp)) }
+    }
+}
+
+internal fun activeExportKey(state: AnalysisScreenState, lang: AppLanguage): String =
+    exportPeople(state, lang).firstOrNull { it.isActive }?.key ?: EXPORT_SELF_KEY
+
+private fun exportPeople(state: AnalysisScreenState, lang: AppLanguage): List<ExportPersonOption> = exportPersonOptions(
+    activePerson = state.selectedContext.activePerson,
+    profile = state.profile,
+    linkedChildren = state.linkedChildren,
+    dependents = state.dependents,
+    lang = lang
+)
+
+@Composable
+internal fun AnalysisExportHost(
+    viewModel: AnalysisDataViewModel,
+    syncViewModel: SyncViewModel?,
+    state: AnalysisScreenState,
+    sheetOpen: Boolean,
+    selectedKeys: Set<String>,
+    onSelectedKeysChange: (Set<String>) -> Unit,
+    onCloseSheet: () -> Unit
+) {
+    CsvExportEffects(viewModel)
+    if (!sheetOpen) return
+
+    val uiState = state.data
+    val lang = LocalAppLanguage.current
+    val exportPeople = exportPeople(state, lang)
+    val activeExportKey = exportPeople.firstOrNull { it.isActive }?.key ?: EXPORT_SELF_KEY
+    val selectedKeys = selectedKeys.ifEmpty { setOf(activeExportKey) }
+    val exportKeys = exportKeysToUse(selectedKeys, exportPeople, activeExportKey)
+    val exportSyncReadiness = rememberSyncReadiness(syncViewModel)
+    val selectedNames = exportPeople
+        .filter { it.key in selectedKeys }
+        .map { it.displayName }
+        .ifEmpty { exportPeople.firstOrNull { it.key == activeExportKey }?.let { listOf(it.displayName) } ?: emptyList() }
+    ExportSetupSheet(
+        uiState = uiState,
+        people = exportPeople,
+        selectedKeys = selectedKeys,
+        selectedNames = selectedNames,
+        fileName = remember(uiState.startDate, uiState.endDate, exportKeys, lang, state.profile, state.linkedChildren, state.dependents) {
+            viewModel.exportFileName(uiState.startDate, uiState.endDate, exportKeys, lang)
+        },
+        exportReady = exportSyncReadiness.allSynced(exportKeys),
+        onTogglePerson = { key ->
+            onSelectedKeysChange(
+                if (key in selectedKeys) (selectedKeys - key).ifEmpty { setOf(activeExportKey) } else selectedKeys + key
+            )
+        },
+        onDismiss = onCloseSheet,
+        onSave = {
+            onCloseSheet()
+            viewModel.exportCsv(CsvExportAction.SAVE, lang, exportKeys)
+        },
+        onShare = {
+            onCloseSheet()
+            viewModel.exportCsv(CsvExportAction.SHARE, lang, exportKeys)
+        }
+    )
+}
+
+@Composable
+private fun CsvExportEffects(viewModel: AnalysisDataViewModel) {
     val context = LocalContext.current
     val lang = LocalAppLanguage.current
-    val compactHeight = rememberIsCompactHeight()
-    val largeWindow = rememberIsLargeWindow()
-    LaunchedEffect(largeWindow) { viewModel.applyStartZoom(largeWindow) }
-    val allSymptoms by (syncViewModel?.allSymptoms?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyList()) })
-    val selectedContext    by syncViewModel?.selectedContext?.collectAsStateWithLifecycle()
-        ?: remember { mutableStateOf(null) }
-    val activeProfile      by syncViewModel?.profile?.collectAsStateWithLifecycle()
-        ?: remember { mutableStateOf<UserProfile?>(null) }
-    val linkedChildren     by syncViewModel?.linkedChildren?.collectAsStateWithLifecycle()
-        ?: remember { mutableStateOf(emptyList<LinkedChild>()) }
-    val dependents         by syncViewModel?.dependents?.collectAsStateWithLifecycle()
-        ?: remember { mutableStateOf(emptyList<DependentPerson>()) }
-    val exportPeople = exportPersonOptions(
-        activePerson = selectedContext?.activePerson ?: PersonTarget.Self,
-        profile = activeProfile,
-        linkedChildren = linkedChildren,
-        dependents = dependents,
-        lang = lang
-    )
-    val activeExportKey = exportPeople.firstOrNull { it.isActive }?.key ?: EXPORT_SELF_KEY
-    var showExportSheet by rememberSaveable { mutableStateOf(false) }
-    var selectedExportPersonKeys by rememberSaveable(saver = setStateSaver<String>()) {
-        mutableStateOf(setOf(activeExportKey))
-    }
     val saveDocumentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
@@ -164,12 +323,8 @@ fun AnalysisDataContent(
             Toast.makeText(appContext, AppStrings.get(key, lang), if (saved) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
         }
     }
-    val openExportSheet = {
-        selectedExportPersonKeys = setOf(activeExportKey)
-        showExportSheet = true
-    }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(viewModel) {
         viewModel.csvExportEvent.collect { event ->
             when (event) {
                 is CsvExportEvent.Save -> saveDocumentLauncher.launch(event.payload.fileName)
@@ -191,165 +346,6 @@ fun AnalysisDataContent(
                     Toast.makeText(context, AppStrings.get("analysis.export_failed", lang), Toast.LENGTH_LONG).show()
             }
         }
-    }
-
-    LaunchedEffect(selectedContext?.station) {
-        val station = selectedContext?.station
-        if (station != null && station != uiState.selectedStation) {
-            viewModel.setStation(station)
-        }
-    }
-
-    LaunchedEffect(selectedContext?.dateRange) {
-        val range = selectedContext?.dateRange
-        if (range?.isComplete == true && (range.startIso != uiState.startDate || range.endIso != uiState.endDate)) {
-            viewModel.setDateRange(range.startIso.orEmpty(), range.endIso.orEmpty())
-        }
-    }
-
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-    Column(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
-
-        AnimatedVisibility(
-            visible = headerExpanded,
-            enter   = expandVertically() + fadeIn(),
-            exit    = shrinkVertically() + fadeOut()
-        ) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (forcedViewMode == null) {
-                        SingleChoiceSegmentedButtonRow {
-                            SegmentedButton(
-                                selected = uiState.viewMode == AnalysisViewMode.GRAPH,
-                                onClick  = { viewModel.setViewMode(AnalysisViewMode.GRAPH) },
-                                shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                                icon     = {}
-                            ) { Icon(Icons.Filled.ShowChart, AppStrings.get("analysis.graph", lang), Modifier.size(16.dp)) }
-                            SegmentedButton(
-                                selected = uiState.viewMode == AnalysisViewMode.TABLE,
-                                onClick  = { viewModel.setViewMode(AnalysisViewMode.TABLE) },
-                                shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                                icon     = {}
-                            ) { Icon(Icons.Filled.BarChart, AppStrings.get("analysis.table", lang), Modifier.size(16.dp)) }
-                        }
-                    }
-
-                    FilterChip(
-                        selected = uiState.showSymptoms,
-                        onClick  = { viewModel.toggleShowSymptoms() },
-                        label    = { Text(AppStrings.get("oie.symptoms", lang), style = MaterialTheme.typography.labelSmall) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor     = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    )
-
-                    if (uiState.showSymptoms) {
-                        MonitoredSymptomSelector(
-                            monitoredSymptomIds = monitoredSymptomIds,
-                            allSymptoms = allSymptoms,
-                            onToggleSymptom = { symptomId -> 
-                                syncViewModel?.toggleMonitoredSymptom(symptomId)
-                            },
-                            onClearAll = { syncViewModel?.clearMonitoredSymptoms() }
-                        )
-                    }
-
-                    FilterChip(
-                        selected = uiState.showMedications,
-                        onClick  = { viewModel.toggleShowMedications() },
-                        label    = { Text("💊 ${AppStrings.get("med.title", lang)}", style = MaterialTheme.typography.labelSmall) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MedicationBlue.copy(alpha = 0.18f),
-                            selectedLabelColor     = MedicationBlue
-                        )
-                    )
-
-                    IndicatorSelector(
-                        selectedIds   = uiState.selectedIndicatorIds,
-                        onToggle      = { viewModel.toggleIndicator(it) },
-                        onSelectAll   = { viewModel.selectAllIndicators() },
-                        onDeselectAll = { viewModel.deselectAllIndicators() },
-                        showSum       = uiState.showSumSeries,
-                        onToggleSum   = { viewModel.toggleShowSum() }
-                    )
-                }
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(modifier = Modifier.fillMaxSize().widthIn(max = 1200.dp)) {
-                DataContentArea(
-                    uiState      = uiState,
-                    viewMode     = viewMode,
-                    monitoredSymptomIds = monitoredSymptomIds,
-                    allSymptoms  = allSymptoms + uiState.syncedSymptomRecords,
-                    onRetry      = { viewModel.fetchData() },
-                    onZoomChange = { viewModel.setZoom(it) },
-                    largeWindow  = largeWindow
-                )
-            }
-        }
-
-        ActionBar(
-            onExport    = if (viewMode == AnalysisViewMode.TABLE) openExportSheet else null,
-            modifier    = Modifier.padding(horizontal = 16.dp, vertical = if (compactHeight) 0.dp else 2.dp),
-            zoomLevel   = uiState.zoomLevel,
-            onZoomIn    = { viewModel.zoomIn() },
-            onZoomOut   = { viewModel.zoomOut() },
-            onZoomReset = { viewModel.resetZoom() },
-            showZoomControls = viewMode == AnalysisViewMode.GRAPH,
-            compactHeight = compactHeight
-        )
-    }
-    }
-
-    if (showExportSheet) {
-        val exportKeys = exportKeysToUse(selectedExportPersonKeys, exportPeople, activeExportKey)
-        val exportSyncReadiness = rememberSyncReadiness(syncViewModel)
-        val selectedNames = exportPeople
-            .filter { it.key in selectedExportPersonKeys }
-            .map { it.displayName }
-            .ifEmpty { exportPeople.firstOrNull { it.key == activeExportKey }?.let { listOf(it.displayName) } ?: emptyList() }
-        ExportSetupSheet(
-            uiState = uiState,
-            people = exportPeople,
-            selectedKeys = selectedExportPersonKeys,
-            selectedNames = selectedNames,
-            fileName = remember(uiState.startDate, uiState.endDate, exportKeys, lang, activeProfile, linkedChildren, dependents) {
-                viewModel.exportFileName(uiState.startDate, uiState.endDate, exportKeys, lang)
-            },
-            exportReady = exportSyncReadiness.allSynced(exportKeys),
-            onTogglePerson = { key ->
-                selectedExportPersonKeys = if (key in selectedExportPersonKeys) {
-                    (selectedExportPersonKeys - key).ifEmpty { setOf(activeExportKey) }
-                } else {
-                    selectedExportPersonKeys + key
-                }
-            },
-            onDismiss = { showExportSheet = false },
-            onSave = {
-                showExportSheet = false
-                viewModel.exportCsv(CsvExportAction.SAVE, lang, exportKeys)
-            },
-            onShare = {
-                showExportSheet = false
-                viewModel.exportCsv(CsvExportAction.SHARE, lang, exportKeys)
-            }
-        )
     }
 }
 
