@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,8 +36,8 @@ class MedicationListSectionReadOnlyTest {
         composeRule.onNodeWithText(AppStrings.get("med.add_course", lang)).assertDoesNotExist()
         composeRule.onNodeWithText(AppStrings.get("med.mark_taken", lang)).assertDoesNotExist()
         composeRule.onNodeWithText(AppStrings.get("med.undo_taken", lang)).assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(AppStrings.get("action.delete", lang)).assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(AppStrings.get("action.edit", lang)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(AppStrings.get("action.delete", lang), substring = true).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(AppStrings.get("action.edit", lang), substring = true).assertDoesNotExist()
         composeRule.onNodeWithText(AppStrings.get("med.taken_today", lang)).assertIsDisplayed()
     }
 
@@ -46,6 +48,8 @@ class MedicationListSectionReadOnlyTest {
         composeRule.onNodeWithText(AppStrings.get("med.add_course", lang)).assertIsDisplayed()
         composeRule.onNodeWithText(AppStrings.get("med.mark_taken", lang)).assertIsDisplayed()
         composeRule.onNodeWithText(AppStrings.get("med.undo_taken", lang)).assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription(AppStrings.get("action.delete", lang), substring = true).assertCountEquals(2)
+        composeRule.onAllNodesWithContentDescription(AppStrings.get("action.edit", lang), substring = true).assertCountEquals(2)
     }
 
     private fun show(readOnly: Boolean) {

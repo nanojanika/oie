@@ -70,7 +70,7 @@ class CatalogMedicationDialogRestorationTest {
         val tester = StateRestorationTester(composeRule)
         tester.setContent { Catalog(listOf(first, second), onUpdate = { updated += it }) }
 
-        composeRule.onAllNodesWithContentDescription(s("catalog.edit_medication"))[1].performClick()
+        composeRule.onAllNodesWithContentDescription(s("catalog.edit_medication"), substring = true)[1].performClick()
         composeRule.onAllNodes(hasSetTextAction())[0].performTextClearance()
         composeRule.onAllNodes(hasSetTextAction())[0].performTextInput("Teine uus")
 
@@ -93,7 +93,7 @@ class CatalogMedicationDialogRestorationTest {
         val tester = StateRestorationTester(composeRule)
         tester.setContent { Catalog(shown) }
 
-        composeRule.onAllNodesWithContentDescription(s("catalog.edit_medication"))[1].performClick()
+        composeRule.onAllNodesWithContentDescription(s("catalog.edit_medication"), substring = true)[1].performClick()
         composeRule.onNodeWithText(s("action.save")).assertExists()
 
         shown = listOf(first)

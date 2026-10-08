@@ -14,10 +14,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -25,7 +28,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.AVATAR_OPTIONS
+import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.SymptomRecord
+import ee.nano.ui.diary.MedicationCatalogItem
 import ee.nano.ui.diary.SymptomPicker
 import ee.nano.ui.settings.DependentAvatarPicker
 import ee.nano.util.AppLanguage
@@ -141,6 +146,28 @@ class TouchTargetsTest {
         composeRule.onNodeWithTag("day-chip")
             .assertWidthIsEqualTo(44.dp)
             .assertTouchTargetIsAtLeast(MIN_TOUCH_TARGET)
+    }
+
+    @Test
+    fun catalogRowButtonsAreLaidOutAt48dp() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalAppLanguage provides AppLanguage.EN) {
+                MaterialTheme {
+                    MedicationCatalogItem(MedicationRecord(id = 1, name = "Mymed", isCustom = true), onEdit = {}, onDelete = {})
+                }
+            }
+        }
+
+        listOf("Edit medication: Mymed", "Delete: Mymed").forEach { label ->
+            composeRule.onNodeWithContentDescription(label)
+                .assertWidthIsAtLeast(40.dp)
+                .assertHeightIsAtLeast(40.dp)
+                .assertTouchTargetIsAtLeast(MIN_TOUCH_TARGET)
+        }
+        val edit = composeRule.onNodeWithContentDescription("Edit medication: Mymed").fetchSemanticsNode().boundsInRoot
+        val delete = composeRule.onNodeWithContentDescription("Delete: Mymed").fetchSemanticsNode().boundsInRoot
+        val pitch = delete.center.x - edit.center.x
+        assertTrue("button pitch ${pitch}px", pitch >= with(composeRule.density) { MIN_TOUCH_TARGET.toPx() } - 0.5f)
     }
 
     private fun SemanticsNodeInteraction.assertTouchTargetIsAtLeast(min: Dp): SemanticsNodeInteraction {

@@ -7,7 +7,10 @@ import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
@@ -67,7 +70,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val SYMPTOM_EMOJIS = listOf(
+internal val SYMPTOM_EMOJIS = listOf(
     "🤧", "🤒", "🫳", "😷", "👁", "🔴", "😤", "🤕", "😴", "🧣", "👃", "😢", 
     "🔥", "🩸", "🌡️", "💊", "🌿", "🤢", "🤮", "🥵", "🥶", "🫠", "🥴", "😵", "🩹", "🩺"
 )
@@ -333,10 +336,7 @@ private fun SymptomEditDialog(
                     color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
                 )
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement   = Arrangement.spacedBy(4.dp)
-                ) {
+                FlowRow(modifier = Modifier.selectableGroup()) {
                     SYMPTOM_EMOJIS.forEach { emoji ->
                         EmojiButton(
                             emoji    = emoji,
@@ -395,10 +395,12 @@ private fun EmojiButton(
 
     Box(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .size(40.dp)
+            .testTag("symptom-emoji-$emoji")
             .clip(CircleShape)
             .background(bg)
-            .clickable(onClick = onClick),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(

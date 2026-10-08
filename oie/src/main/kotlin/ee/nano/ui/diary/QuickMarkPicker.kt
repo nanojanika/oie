@@ -7,7 +7,12 @@ import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,8 +20,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -122,23 +125,18 @@ fun QuickMarkPicker(
                     color      = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.60f)
                 )
 
-                val allIcons = PREDEFINED_QUICK_MARK_ICONS + customIcons.map { it.icon }
+                val allIcons = (PREDEFINED_QUICK_MARK_ICONS + customIcons.map { it.icon }).distinct()
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
+                FlowRow(modifier = Modifier.selectableGroup()) {
                     allIcons.forEach { emoji ->
                         EmojiButton(
                             emoji    = emoji,
                             selected = emoji == selectedIcon,
-                            onClick  = { selectedIcon = if (selectedIcon == emoji) null else emoji }
+                            onClick  = { selectedIcon = emoji }
                         )
                     }
 
-                    OutlinedButton(
-                        onClick = { showCustomDlg = true },
-                        modifier = Modifier.height(44.dp)
-                    ) {
+                    OutlinedButton(onClick = { showCustomDlg = true }) {
                         Text("+", fontSize = 16.sp)
                         Spacer(Modifier.width(4.dp))
                         Text(AppStrings.get("quickmark.add_custom", lang), style = MaterialTheme.typography.labelSmall)
@@ -174,17 +172,18 @@ private fun EmojiButton(
     val bg = if (selected) MaterialTheme.colorScheme.primaryContainer
              else MaterialTheme.colorScheme.surfaceVariant
 
-    Text(
-        text      = emoji,
-        fontSize  = 24.sp,
-        textAlign = TextAlign.Center,
-        modifier  = Modifier
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
             .size(44.dp)
+            .testTag("quickmark-emoji-$emoji")
             .clip(CircleShape)
             .background(bg)
-            .clickable(onClick = onClick)
-            .padding(8.dp)
-    )
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text = emoji, fontSize = 24.sp, textAlign = TextAlign.Center)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

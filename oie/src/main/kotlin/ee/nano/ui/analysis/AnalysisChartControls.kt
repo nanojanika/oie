@@ -38,8 +38,7 @@ fun ActionBar(
             ) {
                 IconButton(
                     onClick = onZoomOut,
-                    enabled = zoomLevel > 1f,
-                    modifier = if (compactHeight) Modifier.size(32.dp) else Modifier
+                    enabled = zoomLevel > 1f
                 ) {
                     Icon(
                         Icons.Filled.ZoomOut,
@@ -49,10 +48,7 @@ fun ActionBar(
                         modifier = if (compactHeight) Modifier.size(20.dp) else Modifier
                     )
                 }
-                TextButton(
-                    onClick = onZoomReset,
-                    modifier = if (compactHeight) Modifier.height(32.dp) else Modifier
-                ) {
+                TextButton(onClick = onZoomReset) {
                     Text(
                         "×${String.format(Locale.ROOT, "%.1f", zoomLevel)}",
                         style = if (compactHeight) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
@@ -61,8 +57,7 @@ fun ActionBar(
                 }
                 IconButton(
                     onClick = onZoomIn,
-                    enabled = zoomLevel < 4f,
-                    modifier = if (compactHeight) Modifier.size(32.dp) else Modifier
+                    enabled = zoomLevel < 4f
                 ) {
                     Icon(
                         Icons.Filled.ZoomIn,
@@ -79,10 +74,7 @@ fun ActionBar(
 
         if (onExport != null) {
             if (compactHeight) {
-                IconButton(
-                    onClick = onExport,
-                    modifier = Modifier.size(32.dp)
-                ) {
+                IconButton(onClick = onExport) {
                     Icon(
                         imageVector = Icons.Filled.Download,
                         contentDescription = AppStrings.get("analysis.csv_export", lang),

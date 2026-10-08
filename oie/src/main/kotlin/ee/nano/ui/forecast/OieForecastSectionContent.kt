@@ -495,7 +495,7 @@ internal fun ValuesView(
                 showLegend = false
             )
         }
-        items(state.selectableDays) { day ->
+        items(state.selectableDays, key = { it.date }) { day ->
             ForecastDayValueCard(
                 day = day,
                 isMarked = day.date in markedDates,

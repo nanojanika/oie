@@ -163,7 +163,7 @@ fun MedicationComparisonOverview(
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                items(allComparisons) { comparison ->
+                                items(allComparisons, key = { it.indicator }) { comparison ->
                                     OieComparisonCard(
                                         comparison = comparison,
                                         modifier = Modifier.width(cardWidth),
