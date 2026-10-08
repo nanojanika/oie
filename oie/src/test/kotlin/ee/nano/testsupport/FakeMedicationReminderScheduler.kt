@@ -12,6 +12,7 @@ internal class FakeMedicationReminderScheduler : IMedicationReminderScheduler {
         data class CancelEntry(val entry: MedicationEntry) : Call
         data class CancelAndScheduleNext(val entry: MedicationEntry, val medicationName: String, val personName: String?, val isCustom: Boolean) : Call
         data object RescheduleAll : Call
+        data object ReplanAll : Call
     }
 
     val calls = mutableListOf<Call>()
@@ -46,6 +47,13 @@ internal class FakeMedicationReminderScheduler : IMedicationReminderScheduler {
 
     override fun rescheduleAllReminders() {
         calls += Call.RescheduleAll
+    }
+
+    var replanSucceeds = true
+
+    override suspend fun replanAllReminders(): Boolean {
+        calls += Call.ReplanAll
+        return replanSucceeds
     }
 
     private fun keysOf(entry: MedicationEntry): List<Pair<Long, String?>> {

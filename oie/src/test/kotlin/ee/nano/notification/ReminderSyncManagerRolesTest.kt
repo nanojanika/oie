@@ -2,6 +2,7 @@ package ee.nano.notification
 
 import android.app.AlarmManager
 import android.app.Application
+import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import ee.nano.data.local.DiaryDatabase
 import ee.nano.domain.model.DependentPerson
@@ -20,6 +21,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +30,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowAlarmManager
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -36,12 +40,16 @@ class ReminderSyncManagerRolesTest {
     private lateinit var app: Application
     private val roles = FakeSyncRoles()
     private val medications = FakeMedicationRepository()
+    private var replans = 0
+    private var replanSucceeds = true
 
     @Before
     fun setUp() {
         DiaryDatabase.resetInstanceForTests()
         app = ApplicationProvider.getApplicationContext()
         startReceiverKoin(app)
+        app.getSharedPreferences(ExactAlarmGrant.PREFS, Context.MODE_PRIVATE).edit().clear().commit()
+        File(app.noBackupFilesDir, "reminders_planned_on_this_install").delete()
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
     }
 
@@ -92,6 +100,40 @@ class ReminderSyncManagerRolesTest {
         assertEquals(listOf(null), medications.entries.map { it.targetUid })
     }
 
+    @Test
+    fun `the first start on an install plans every Room reminder once, a later start does not`() = runTest {
+        manager().start()
+        runCurrent()
+        assertEquals(1, replans)
+        assertTrue(InstallReplanMarker.isDone(app))
+
+        manager().start()
+        runCurrent()
+        assertEquals(1, replans)
+    }
+
+    @Test
+    fun `a first-start replan that could not open the database is tried again at the next start`() = runTest {
+        replanSucceeds = false
+        manager().start()
+        runCurrent()
+        assertFalse(InstallReplanMarker.isDone(app))
+
+        replanSucceeds = true
+        manager().start()
+        runCurrent()
+        assertEquals(2, replans)
+        assertTrue(InstallReplanMarker.isDone(app))
+    }
+
+    @Test
+    fun `an alarm set before the first start does not hide it`() = runTest {
+        ExactAlarmGrant.record(app, allowed = true)
+        manager().start()
+        runCurrent()
+        assertEquals(1, replans)
+    }
+
     private fun TestScope.manager() = ReminderSyncManager(
         context = app,
         syncAuth = roles,
@@ -103,6 +145,7 @@ class ReminderSyncManagerRolesTest {
         scope = backgroundScope,
         ioDispatcher = StandardTestDispatcher(testScheduler),
         dayCheckIntervalMillis = 60_000L,
+        replanAllReminders = { replans++; replanSucceeds },
     )
 
     private fun record(id: Long, name: String) = MedicationRecord(id = id, name = name)

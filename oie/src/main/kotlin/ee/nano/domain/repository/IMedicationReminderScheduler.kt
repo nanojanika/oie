@@ -12,4 +12,6 @@ interface IMedicationReminderScheduler {
     fun cancelAndScheduleNext(entry: MedicationEntry, medicationName: String, personName: String? = null, isCustom: Boolean)
 
     fun rescheduleAllReminders()
+
+    suspend fun replanAllReminders(): Boolean
 }

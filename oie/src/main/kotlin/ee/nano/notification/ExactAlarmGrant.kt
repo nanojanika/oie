@@ -6,7 +6,7 @@ import android.os.Build
 
 internal object ExactAlarmGrant {
 
-    private const val PREFS = "exact_alarm_grant"
+    internal const val PREFS = "exact_alarm_grant"
     private const val KEY_ALLOWED = "allowed"
 
     fun allowed(context: Context): Boolean {

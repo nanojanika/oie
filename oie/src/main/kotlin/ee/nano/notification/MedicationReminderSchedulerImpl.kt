@@ -23,4 +23,7 @@ class MedicationReminderSchedulerImpl(context: Context) : IMedicationReminderSch
 
     override fun rescheduleAllReminders() =
         MedicationReminderScheduler.rescheduleAllReminders(appContext)
+
+    override suspend fun replanAllReminders(): Boolean =
+        MedicationReminderScheduler.rescheduleAllRemindersGated(appContext)
 }
