@@ -34,10 +34,10 @@ import ee.nano.util.LocalAppLanguage
 fun CalendarSectionContent(
     viewModel:     CalendarViewModel,
     syncViewModel: SyncViewModel? = null,
-    initialSubTab: DiarySubTab    = DiarySubTab.SYMPTOM,
+    activeSubTab:  DiarySubTab,
+    onSubTabChanged: (DiarySubTab) -> Unit,
     onLanguageChanged: (AppLanguage) -> Unit
 ) {
-    var activeSubTab   by rememberSaveable { mutableStateOf(initialSubTab) }
     var showMedicationPicker    by rememberSaveable { mutableStateOf(false) }
     var editingEntryId          by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedDateForEntry    by rememberSaveable { mutableStateOf<String?>(null) }
@@ -64,8 +64,9 @@ fun CalendarSectionContent(
         syncViewModel = syncViewModel,
         state = state,
         onLanguageChanged = onLanguageChanged,
-        onSubTabChanged = { activeSubTab = it },
+        onSubTabChanged = onSubTabChanged,
         onUpdateHeader = {
+
             if (syncViewModel != null) syncViewModel.setDiaryHeaderExpanded(it)
             else localHeaderExpanded = it
         },
@@ -77,18 +78,13 @@ fun CalendarSectionContent(
         setShowManageTakenLogs = { showManageTakenLogs = it }
     )
 
-    val lastSheetContext = remember { mutableStateOf(state.activeTargetUid to state.readOnlyReason) }
-    LaunchedEffect(state.activeTargetUid, state.readOnlyReason) {
-        val (previousTarget, previousReason) = lastSheetContext.value
-        lastSheetContext.value = state.activeTargetUid to state.readOnlyReason
-        if (shouldCloseDiarySheets(previousTarget, previousReason, state.activeTargetUid, state.readOnlyReason)) {
-            showMedicationPicker = false
-            editingEntryId = null
-            selectedDateForEntry = null
-            showDayMedicationsDialog = false
-            showManageTakenLogs = false
-            viewModel.dismissDay()
-        }
+    val sheetsStale = closeStaleDiarySheets(state) {
+        showMedicationPicker = false
+        editingEntryId = null
+        selectedDateForEntry = null
+        showDayMedicationsDialog = false
+        showManageTakenLogs = false
+        viewModel.dismissDay()
     }
 
     CalendarStateMaintenance(viewModel, state, syncViewModel)
@@ -96,10 +92,11 @@ fun CalendarSectionContent(
     CalendarSyncOrchestration(viewModel, syncViewModel, state)
 
     CalendarSectionView(
-        state = state,
+        state = if (sheetsStale) state.withoutSheets() else state,
         actions = actions
     )
 }
+
 
 @Composable
 fun rememberCalendarSectionState(
@@ -395,15 +392,6 @@ internal fun resolveDiaryReadOnlyReason(
     return if (child.isInactive) DiaryReadOnlyReason.ChildInactive(child.nickname)
     else DiaryReadOnlyReason.None
 }
-
-internal fun shouldCloseDiarySheets(
-    previousTarget: String?,
-    previousReason: DiaryReadOnlyReason,
-    target: String?,
-    reason: DiaryReadOnlyReason
-): Boolean =
-    previousTarget != target ||
-        (reason != DiaryReadOnlyReason.None && reason::class != previousReason::class)
 
 @Composable
 fun rememberCalendarSectionActions(

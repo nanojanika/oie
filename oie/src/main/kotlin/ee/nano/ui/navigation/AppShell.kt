@@ -25,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -76,23 +78,24 @@ fun AppShell(
     var currentLanguage by remember { mutableStateOf(profileStore.getLanguage()) }
 
     val (initialSectionName, initialSubTabName) = remember {
-        if (forceOieTab) {
-            NavSection.OIE.name to DiarySubTab.SYMPTOM.name
-        } else {
-            when (profile.resolvedDefaultTab) {
-                UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY.name  to DiarySubTab.ALLERGY.name
-                UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE.name to DiarySubTab.SYMPTOM.name
-                else                            -> NavSection.DIARY.name  to DiarySubTab.SYMPTOM.name
-            }
-        }
+        startSection(forceOieTab, profile.resolvedDefaultTab).name to
+            homeDiarySubTab(if (forceOieTab) "" else profile.resolvedDefaultTab).name
     }
+    val homeSection = startSection(setupPending = profile.nickname.isBlank(), resolvedDefaultTab = profile.resolvedDefaultTab)
 
     var activeSectionName by rememberSaveable { mutableStateOf(initialSectionName) }
     var diarySubTabName   by rememberSaveable { mutableStateOf(initialSubTabName) }
     var showEditProfile   by rememberSaveable { mutableStateOf(false) }
 
+    val sectionStates = rememberSaveableStateHolder()
+    var sectionGenerations by rememberSaveable { mutableStateOf(IntArray(NavSection.entries.size)) }
+
     LaunchNavigationEffect(launchNavigation.takeUnless { showEditProfile }, onLaunchNavigationHandled) { request ->
         val target = request.target()
+        setOf(NavSection.valueOf(activeSectionName), target.section).forEach { section ->
+            sectionStates.removeState(sectionStateKey(section, sectionGenerations))
+            sectionGenerations = sectionGenerations.copyOf().also { it[section.ordinal]++ }
+        }
         activeSectionName = target.section.name
         target.diarySubTab?.let { diarySubTabName = it.name }
         if (target.selectsPerson) syncVm.selectExclusivePerson(target.personUid)
@@ -167,11 +170,15 @@ fun AppShell(
             ShellScaffold(
                 navigation    = navigation,
                 activeSection = activeSection,
-                onSelect      = { activeSectionName = it.name }
+                startSection  = homeSection,
+                onSelect      = { activeSectionName = it.name },
+                sectionKey    = sectionStateKey(activeSection, sectionGenerations),
+                sectionStates = sectionStates
             ) {
                 SectionContent(
                     activeSection       = activeSection,
                     diarySubTab         = diarySubTab,
+                    onDiarySubTabChanged = { diarySubTabName = it.name },
                     oieVm            = oieVm,
                     forecastVm          = forecastVm,
                     calendarVm          = calendarVm,
@@ -186,12 +193,7 @@ fun AppShell(
                         ee.nano.notification.NotificationChannels.refresh(context, newLang)
                     },
                     onDefaultTabChanged = { newTab ->
-                        val (_, subTab) = when (newTab) {
-                            UserProfile.DEFAULT_TAB_ALLERGY -> NavSection.DIARY  to DiarySubTab.ALLERGY
-                            UserProfile.DEFAULT_TAB_OIE  -> NavSection.OIE to DiarySubTab.SYMPTOM
-                            else                            -> NavSection.DIARY  to DiarySubTab.SYMPTOM
-                        }
-                        diarySubTabName = subTab.name
+                        diarySubTabName = homeDiarySubTab(newTab).name
                     },
                     onOpenDiary = { activeSectionName = NavSection.DIARY.name }
                 )
@@ -201,13 +203,26 @@ fun AppShell(
 }
 }
 
+internal fun startSection(setupPending: Boolean, resolvedDefaultTab: String): NavSection =
+    if (setupPending || resolvedDefaultTab == UserProfile.DEFAULT_TAB_OIE) NavSection.OIE else NavSection.DIARY
+
+internal fun sectionStateKey(section: NavSection, generations: IntArray): String =
+    "${section.name}#${generations[section.ordinal]}"
+
+internal fun homeDiarySubTab(resolvedDefaultTab: String): DiarySubTab =
+    if (resolvedDefaultTab == UserProfile.DEFAULT_TAB_ALLERGY) DiarySubTab.ALLERGY else DiarySubTab.SYMPTOM
+
 @Composable
 internal fun ShellScaffold(
     navigation:    ShellNavigation,
     activeSection: NavSection,
+    startSection:  NavSection,
     onSelect:      (NavSection) -> Unit,
+    sectionKey:    String = activeSection.name,
+    sectionStates: SaveableStateHolder = rememberSaveableStateHolder(),
     section:       @Composable () -> Unit
 ) {
+    BackHandler(enabled = activeSection != startSection) { onSelect(startSection) }
     Scaffold(
         contentWindowInsets = shellContentInsets(),
         bottomBar = {
@@ -222,7 +237,7 @@ internal fun ShellScaffold(
                     AppNavigationRail(activeSection = activeSection, iconOnly = navigation.iconOnly, onSelect = onSelect)
                 }
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    section()
+                    sectionStates.SaveableStateProvider(sectionKey) { section() }
                 }
             }
             UndoBar()
@@ -242,6 +257,7 @@ internal fun Modifier.shellContentPadding(innerPadding: PaddingValues): Modifier
 private fun SectionContent(
     activeSection:       NavSection,
     diarySubTab:         DiarySubTab,
+    onDiarySubTabChanged: (DiarySubTab) -> Unit,
     oieVm:            OieViewModel,
     forecastVm:          OieForecastViewModel,
     calendarVm:          CalendarViewModel,
@@ -264,7 +280,8 @@ private fun SectionContent(
         NavSection.DIARY           -> CalendarSectionContent(
             viewModel     = calendarVm,
             syncViewModel = syncVm,
-            initialSubTab = diarySubTab,
+            activeSubTab  = diarySubTab,
+            onSubTabChanged = onDiarySubTabChanged,
             onLanguageChanged = onLanguageChanged
         )
         NavSection.ANALYSIS        -> CorrelationSectionContent(syncVm, analysisDataVm, correlationVm, onLanguageChanged, onOpenDiary)
