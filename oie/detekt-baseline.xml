@@ -106,7 +106,7 @@
     <ID>TooManyFunctions:ProfileSyncManager.kt$ProfileSyncManager</ID>
     <ID>TooManyFunctions:RelationSyncManager.kt$RelationSyncManager</ID>
     <ID>TooManyFunctions:SymptomDao.kt$SymptomDao</ID>
-    <ID>TooManyFunctions:SyncService.kt$SyncService : SyncAuthStateOwnRemoteDataLinkedChildrenDataDependentsDataLinkedParentsDataListenerSettlementRelationsStateRelationCommandsDiaryRemoteWritesMedicationRemoteWritesAccountCommands</ID>
+    <ID>TooManyFunctions:SyncService.kt$SyncService : SyncAuthStateOwnRemoteDataLinkedChildrenDataDependentsDataLinkedParentsDataListenerSettlementRelationsStateRelationCommandsDiaryRemoteWritesMedicationRemoteWritesAccountCommandsRemoteStamps</ID>
     <ID>TooManyFunctions:SyncViewModel.kt$SyncViewModel : ViewModel</ID>
     <ID>TooManyFunctions:UserProfileStore.kt$UserProfileStore : IUserProfileRepositoryIPersonCacheRepository</ID>
   </CurrentIssues>

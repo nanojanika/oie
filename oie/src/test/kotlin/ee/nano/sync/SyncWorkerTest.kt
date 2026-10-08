@@ -24,6 +24,7 @@ import ee.nano.testsupport.FakePendingCleanupRepository
 import ee.nano.testsupport.FakeSymptomCatalogRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
+import ee.nano.testsupport.closedRestoreCheck
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -131,7 +132,7 @@ class SyncWorkerTest {
         queue.insertPendingRemoteCleanup(PendingRemoteCleanup.tombstone(PendingRemoteCleanup.KIND_DELETE_QUICK_MARK, 9L, null, 1L))
         val flusher = PendingRemoteCleanupFlusher(
             backgroundScope, queue, FakeDiaryEntryRepository(), FakeSymptomCatalogRepository(), FakeDayMarkRepository(), sync, sync, sync,
-            FakeUserProfileRepository(), sync, sync, sync, clock = { 1L }
+            FakeUserProfileRepository(), sync, sync, sync, sync, closedRestoreCheck(), clock = { 1L }
         )
 
         sync.awaitFailure = IllegalStateException("offline")
@@ -183,5 +184,5 @@ class SyncWorkerTest {
         symptoms: SymptomCatalogRepositoryImpl,
         medications: MedicationRepositoryImpl,
         sync: FakeSyncRoles
-    ) = OutboxFlusher(backgroundScope, outbox, diary, symptoms, medications, sync, sync, sync, FakeUserProfileRepository(), sync, sync)
+    ) = OutboxFlusher(backgroundScope, outbox, diary, symptoms, medications, sync, sync, sync, FakeUserProfileRepository(), sync, sync, sync, closedRestoreCheck())
 }

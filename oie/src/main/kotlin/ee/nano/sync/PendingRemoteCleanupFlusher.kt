@@ -13,7 +13,9 @@ import ee.nano.domain.sync.LinkedChildrenData
 import ee.nano.domain.sync.MedicationRemoteWrites
 import ee.nano.domain.sync.OwnRemoteData
 import ee.nano.domain.sync.RemoteCleanupFlush
+import ee.nano.domain.sync.RemoteStamps
 import ee.nano.domain.sync.SyncAuthState
+import ee.nano.domain.sync.SyncedCollection
 import ee.nano.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +42,8 @@ internal class PendingRemoteCleanupFlusher(
     ownRemoteData: OwnRemoteData,
     private val linkedChildrenData: LinkedChildrenData,
     private val dependentsData: DependentsData,
+    private val stamps: RemoteStamps,
+    private val restoreCheck: RestoredQueueCheck,
     clock: () -> Long = System::currentTimeMillis
 ) : RemoteCleanupFlush, BacklogDrain {
 
@@ -53,7 +57,7 @@ internal class PendingRemoteCleanupFlusher(
     private val retryScheduled = AtomicBoolean(false)
 
     val remoteDeletes = RemoteDeleteOutbox(
-        scope, pendingCleanups, RemoteDeletes(diaryWrites, medicationWrites), SyncedMirror(ownRemoteData, linkedChildrenData, dependentsData), clock,
+        scope, pendingCleanups, RemoteDeletes(diaryWrites, medicationWrites), SyncedMirror(ownRemoteData, linkedChildrenData, dependentsData, ::restoredCopyStamp), clock,
         onSent = { failure -> if (failure == null) retryDelayMillis.set(FIRST_RETRY_DELAY_MILLIS) else onSendFailure(failure) }
     )
 
@@ -127,6 +131,7 @@ internal class PendingRemoteCleanupFlusher(
             logCleanupFailure("pending remote cleanups unreadable", e)
             return DrainResult.RETRY
         }
+        restoreCheck.onQueueRead(pending.map(::restoreStamp))
         var failed = false
         var retryable = false
         var left = false
@@ -170,7 +175,10 @@ internal class PendingRemoteCleanupFlusher(
         when (cleanup.kind) {
             in PendingRemoteCleanup.DELETE_KINDS -> return remoteDeletes.sendQueued(cleanup, uid)
             PendingRemoteCleanup.KIND_DIARY_ENTRY -> {
-                diaryEntries.getEntryById(cleanup.survivorId)?.let { survivor ->
+                val survivor = diaryEntries.getEntryById(cleanup.survivorId)
+                val restored = survivor != null && restoreCheck.needsCheck(survivor.updatedAt)
+                fun newerOnServer(stamp: Long?) = survivor != null && stamp != null && stamp > survivor.updatedAt
+                if (survivor != null && !(restored && newerOnServer(serverStamp(uid, survivor.id)))) {
                     val symptoms = diaryEntries.getDiarySymptomsForEntry(survivor.id)
                     val symptomIds = symptoms.map { it.symptomId }.toSet()
                     diaryWrites.uploadDiaryEntryFullAwait(
@@ -178,13 +186,18 @@ internal class PendingRemoteCleanupFlusher(
                         symptomCatalog.getAllSymptomsOnce().filter { it.id in symptomIds }
                     )
                 }
-                if (cleanup.loserId != cleanup.survivorId) diaryWrites.deleteDiaryEntryRemoteAwait(uid, cleanup.loserId)
+                if (cleanup.loserId != cleanup.survivorId && !(restored && newerOnServer(serverStamp(uid, cleanup.loserId)))) {
+                    diaryWrites.deleteDiaryEntryRemoteAwait(uid, cleanup.loserId)
+                }
             }
             PendingRemoteCleanup.KIND_RECONCILE_SELF_MARKS -> {
                 if (cleanup.targetUid != null) return true
-                val plan = planSelfMarkReconcile(dayMarks.getAllSelfSymptomMarks(), diaryWrites.fetchSymptomMarks(uid))
+                val remoteMarks = diaryWrites.fetchSymptomMarks(uid)
+                val plan = planSelfMarkReconcile(dayMarks.getAllSelfSymptomMarks(), remoteMarks)
+                val serverStamps = remoteMarks.associate { it.id to it.updatedAt }
                 plan.survivors.forEach { planned ->
                     val fresh = dayMarks.getSymptomMarkById(planned.id) ?: return@forEach
+                    if (restoreCheck.needsCheck(fresh.updatedAt) && (serverStamps[fresh.id] ?: 0L) > fresh.updatedAt) return@forEach
                     val merged = fresh.copy(notes = DayRecordMerge.notes(listOf(fresh.notes, planned.notes)))
                     if (merged != fresh) dayMarks.updateSymptomMark(merged)
                     diaryWrites.uploadSymptomMarkAwait(uid, merged)
@@ -195,6 +208,14 @@ internal class PendingRemoteCleanupFlusher(
         }
         return true
     }
+
+    private suspend fun serverStamp(uid: String, entryId: Long): Long? = stamps.serverUpdatedAt(uid, SyncedCollection.DIARY_ENTRIES, entryId)
+
+    private suspend fun restoredCopyStamp(tombstone: PendingRemoteCleanup, uid: String): Long? =
+        if (restoreCheck.needsCheck(tombstone.survivorId)) stamps.serverUpdatedAt(uid, collectionOf(tombstone.kind), tombstone.loserId) else null
+
+    private fun restoreStamp(cleanup: PendingRemoteCleanup): Long =
+        if (cleanup.kind in PendingRemoteCleanup.DELETE_KINDS) cleanup.survivorId else 0L
 
     private companion object {
         const val FIRST_RETRY_DELAY_MILLIS = 30_000L

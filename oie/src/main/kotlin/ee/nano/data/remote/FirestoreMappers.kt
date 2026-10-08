@@ -140,7 +140,7 @@ private fun quickMarkFields(mark: QuickMark): Map<String, Any?> = mapOf(
 internal fun updatedAtField(updatedAt: Long): Map<String, Any?> =
     if (updatedAt > 0) mapOf("updatedAt" to updatedAt) else emptyMap()
 
-private fun DocumentSnapshot.updatedAtOf(): Long = get("updatedAt").asLongOrNull()?.takeIf { it > 0 } ?: 0L
+internal fun DocumentSnapshot.updatedAtOf(): Long = get("updatedAt").asLongOrNull()?.takeIf { it > 0 } ?: 0L
 
 fun symptomMarkToFirestore(mark: SymptomMark): Map<String, Any?> = mapOf(
     "date"      to mark.date,

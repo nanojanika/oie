@@ -52,7 +52,7 @@ class SyncService(
     pendingCleanups: IPendingCleanupRepository,
     ioDispatcher: CoroutineDispatcher,
 ) : SyncAuthState, OwnRemoteData, LinkedChildrenData, DependentsData, LinkedParentsData, ListenerSettlement,
-    RelationsState, RelationCommands, DiaryRemoteWrites, MedicationRemoteWrites, AccountCommands {
+    RelationsState, RelationCommands, DiaryRemoteWrites, MedicationRemoteWrites, AccountCommands, RemoteStamps {
     private val authManager = AuthSyncManager(scope)
     private val profileManager = ProfileSyncManager(scope, profileStore)
     private val _writeRejected = MutableStateFlow(false)
@@ -279,6 +279,8 @@ class SyncService(
     }
     override suspend fun deleteMedicationTakenLogRemoteAwait(uid: String, logId: Long) =
         awaitedWrite(uid) { current, isDep -> medicationManager.deleteMedicationTakenLogRemoteAwait(dbOrThrow(), current, uid, logId, isDep) }
+    override suspend fun serverUpdatedAt(uid: String, collection: SyncedCollection, id: Long): Long? =
+        awaitedWrite(uid) { current, isDep -> readServerUpdatedAt(personRoot(dbOrThrow(), current, uid, isDep), collection, id) }
     override fun uploadDiaryEntry(uid: String, entry: DiaryEntry) =
         uploadDiaryEntryFull(uid, entry, emptyList(), emptyList(), emptyList())
 

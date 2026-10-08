@@ -21,10 +21,14 @@ import ee.nano.notification.MedicationReminderSchedulerImpl
 import ee.nano.sync.FirebaseProviderImpl
 import ee.nano.sync.IFirebaseProvider
 import ee.nano.sync.OutboxFlusher
+import ee.nano.sync.OUTBOX_CHECKED_MARKER
 import ee.nano.sync.PendingRemoteCleanupFlusher
+import ee.nano.sync.RestoredQueueCheck
+import ee.nano.sync.TOMBSTONES_CHECKED_MARKER
 import ee.nano.sync.SyncBacklogScheduler
 import ee.nano.sync.SyncWorkerFactory
 import ee.nano.sync.awaitSyncReady
+import ee.nano.sync.firstInstallTime
 import ee.nano.sync.SyncService
 import androidx.work.WorkManager
 import org.koin.android.ext.koin.androidContext
@@ -34,6 +38,7 @@ import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.binds
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
+import java.io.File
 
 val repositoryModule = module {
 
@@ -72,6 +77,7 @@ val repositoryModule = module {
         DiaryRemoteWrites::class,
         MedicationRemoteWrites::class,
         AccountCommands::class,
+        RemoteStamps::class,
     )
 
     singleOf(::EffectivenessEvidenceRepositoryImpl) { bind<IEffectivenessEvidenceRepository>() }
@@ -95,14 +101,23 @@ val repositoryModule = module {
         )
     }
     single {
+        val context = androidContext()
         PendingRemoteCleanupFlusher(
             scope = get(), pendingCleanups = get(), diaryEntries = get(), symptomCatalog = get(), dayMarks = get(),
             diaryWrites = get(), medicationWrites = get(), syncAuth = get(), profileStore = get(), ownRemoteData = get(),
-            linkedChildrenData = get(), dependentsData = get()
+            linkedChildrenData = get(), dependentsData = get(), stamps = get(),
+            restoreCheck = RestoredQueueCheck({ File(context.noBackupFilesDir, TOMBSTONES_CHECKED_MARKER) }, { firstInstallTime(context) })
         )
     } bind RemoteCleanupFlush::class
     single<RemoteDeleteQueue> { get<PendingRemoteCleanupFlusher>().remoteDeletes }
-    singleOf(::OutboxFlusher) { bind<OutboxFlush>() }
+    single {
+        val context = androidContext()
+        OutboxFlusher(
+            scope = get(), outbox = get(), diaryEntries = get(), symptomCatalog = get(), medications = get(), diaryWrites = get(),
+            medicationWrites = get(), syncAuth = get(), profileStore = get(), linkedChildrenData = get(), dependentsData = get(),
+            stamps = get(), restoreCheck = RestoredQueueCheck({ File(context.noBackupFilesDir, OUTBOX_CHECKED_MARKER) }, { firstInstallTime(context) })
+        )
+    } bind OutboxFlush::class
 
     single {
         val syncAuth = get<SyncAuthState>()
