@@ -14,14 +14,30 @@ import ee.nano.domain.model.OieMeasurement
 import ee.nano.domain.model.OieStats
 import ee.nano.domain.repository.IOieForecastRepository
 import ee.nano.domain.repository.ISelectedContextRepository
+import ee.nano.domain.repository.ISymptomCatalogRepository
 import ee.nano.domain.repository.IUserProfileRepository
+import ee.nano.domain.model.DateRange
+import ee.nano.domain.model.PersonTarget
+import ee.nano.domain.model.SymptomRecord
+import ee.nano.domain.model.SyncedSymptomCatalogue
+import ee.nano.domain.sync.DependentsData
+import ee.nano.domain.sync.LinkedChildrenData
+import ee.nano.domain.usecase.ForecastMarkOverlays
+import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingCommand
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
@@ -72,8 +88,12 @@ sealed interface OieForecastUiState {
 
 class OieForecastViewModel(
     private val repository: IOieForecastRepository,
-    profileRepository: IUserProfileRepository,
-    contextRepo: ISelectedContextRepository,
+    private val profileRepository: IUserProfileRepository,
+    private val contextRepo: ISelectedContextRepository,
+    private val symptomCatalog: ISymptomCatalogRepository,
+    private val linkedChildrenData: LinkedChildrenData,
+    private val dependentsData: DependentsData,
+    private val loadOverlays: LoadForecastMarkOverlaysUseCase,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
     private val locations = OieForecastLocation.entries
@@ -84,10 +104,11 @@ class OieForecastViewModel(
     private val lastMeasuredDate: String?
         get() = lastMeasuredDateByStation[selectedLocation.mappedStationId]
 
-    private val _uiState = MutableStateFlow<OieForecastUiState>(
+    private val _forecastState = MutableStateFlow<OieForecastUiState>(
         OieForecastUiState.Loading(selectedLocation, locations)
     )
-    val uiState: StateFlow<OieForecastUiState> = _uiState.asStateFlow()
+
+    val forecastState: StateFlow<OieForecastUiState> = _forecastState.asStateFlow()
 
     private var loadJob: Job? = null
 
@@ -107,7 +128,7 @@ class OieForecastViewModel(
         if (date == null) lastMeasuredDateByStation.remove(station.id) else lastMeasuredDateByStation[station.id] = date
         if (station.id != selectedLocation.mappedStationId) return
         selectedDayDate = null
-        val before = _uiState.getAndUpdate { current ->
+        val before = _forecastState.getAndUpdate { current ->
             if (current is OieForecastUiState.Content) current.snapshot.toUiState(current.selectedLocation) else current
         }
         if (before is OieForecastUiState.Unavailable || before is OieForecastUiState.Error) {
@@ -117,24 +138,36 @@ class OieForecastViewModel(
 
     fun retryForecastRead() {
         repository.invalidate(selectedLocation.locationId)
+        overlayEntries.update { it + 1 }
         launchLoad(selectedLocation.locationId)
     }
 
     fun onScreenShown() {
+        overlayEntries.update { it + 1 }
         launchLoad(selectedLocation.locationId)
     }
 
+    private fun followCity(location: OieForecastLocation) {
+        if (_uiState.subscriptionCount.value > 0) {
+            selectLocation(location)
+        } else if (location != selectedLocation) {
+            loadJob?.cancel()
+            updateSelectedLocation(location)
+            _forecastState.value = OieForecastUiState.Loading(location, locations)
+        }
+    }
+
     fun selectLocation(location: OieForecastLocation) {
-        if ((location == selectedLocation) && (uiState.value !is OieForecastUiState.Error)) return
+        if ((location == selectedLocation) && (_forecastState.value !is OieForecastUiState.Error)) return
         updateSelectedLocation(location)
         launchLoad(location.locationId)
     }
 
     fun selectDay(date: String) {
-        val content = uiState.value as? OieForecastUiState.Content ?: return
+        val content = _forecastState.value as? OieForecastUiState.Content ?: return
         val day = content.selectableDays.firstOrNull { it.date == date } ?: return
         selectedDayDate = day.date
-        _uiState.update { state ->
+        _forecastState.update { state ->
             val shown = state as? OieForecastUiState.Content ?: return@update state
             val shownDay = shown.selectableDays.firstOrNull { it.date == date } ?: return@update state
             val trendMeasurements = computeTrendMeasurements(
@@ -158,15 +191,15 @@ class OieForecastViewModel(
 
     private suspend fun loadLatestForecast(locationId: String) {
         updateSelectedLocation(OieForecastLocation.fromLocationId(locationId) ?: selectedLocation)
-        _uiState.value = OieForecastUiState.Loading(selectedLocation, locations)
+        _forecastState.value = OieForecastUiState.Loading(selectedLocation, locations)
         try {
             val snapshot = repository.getLatestForecast(selectedLocation.locationId)
-            _uiState.value = snapshot.toUiState(selectedLocation)
+            _forecastState.value = snapshot.toUiState(selectedLocation)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logForecastLoadFailure(selectedLocation.locationId, e)
-            _uiState.value = OieForecastUiState.Error(selectedLocation, locations, e.remoteErrorKind())
+            _forecastState.value = OieForecastUiState.Error(selectedLocation, locations, e.remoteErrorKind())
         }
     }
 
@@ -334,16 +367,135 @@ class OieForecastViewModel(
             .sortedBy { EXPECTED_VISIBLE_SPECIES_ORDER.indexOf(it).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }
     }
 
+    val headerExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_HEADER, false)
+
+    fun setHeaderExpanded(expanded: Boolean) {
+        savedState[KEY_HEADER] = expanded
+    }
+
+    private val allSymptoms: StateFlow<List<SymptomRecord>> = symptomCatalog.getAllSymptoms()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private data class OverlayScope(val accountUid: String?, val activePerson: PersonTarget, val monitoredSymptomIds: Set<Long>)
+
+    private data class LoadedOverlays(val scope: OverlayScope?, val overlays: ForecastMarkOverlays)
+
+    private fun scopeNow(): OverlayScope {
+        val context = contextRepo.selectedContext.value
+        return OverlayScope(profileRepository.profileFlow.value.firebaseUid, context.activePerson, context.monitoredSymptomIds)
+    }
+
+    private val overlays = MutableStateFlow(LoadedOverlays(null, ForecastMarkOverlays.NONE))
+    private var overlayJob: Job? = null
+
+    private val overlayEntries = MutableStateFlow(0)
+
+    private var overlayKey: OverlayKey? = null
+
+    private data class OverlayKey(
+        val entry: Int,
+        val firstDate: String?,
+        val lastDate: String?,
+        val scope: OverlayScope,
+        val allSymptoms: List<SymptomRecord>
+    )
+
+    private val stateSources: List<StateFlow<*>> = listOf(
+        _forecastState, activeTab, headerExpanded, contextRepo.selectedContext, profileRepository.profileFlow,
+        linkedChildrenData.linkedChildren, dependentsData.dependents, allSymptoms, profileRepository.showSymptomsFlow, overlays,
+        overlayEntries
+    )
+
+    private fun stateNow() = ForecastScreenState(
+        forecast = _forecastState.value,
+        activeTab = activeTab.value,
+        headerExpanded = headerExpanded.value,
+        selectedContext = contextRepo.selectedContext.value,
+        profile = profileRepository.profileFlow.value,
+        linkedChildren = linkedChildrenData.linkedChildren.value,
+        dependents = dependentsData.dependents.value,
+        allSymptoms = allSymptoms.value,
+        showSymptoms = profileRepository.showSymptomsFlow.value,
+        overlays = overlays.value.takeIf { it.scope == scopeNow() }?.overlays ?: ForecastMarkOverlays.NONE
+    )
+
+    private val _uiState = MutableStateFlow(stateNow())
+
+    val uiState: StateFlow<ForecastScreenState> = _uiState.asStateFlow()
+
+    fun refreshUiState(): StateFlow<ForecastScreenState> {
+        _uiState.value = stateNow()
+        return uiState
+    }
+
+    private fun applyScreenEffects(state: ForecastScreenState) {
+        if (state.forecast is OieForecastUiState.Loading) return
+        val dates = (state.forecast as? OieForecastUiState.Content)?.selectableDays?.map { it.date }.orEmpty()
+        val key = OverlayKey(overlayEntries.value, dates.firstOrNull(), dates.lastOrNull(), scopeNow(), state.allSymptoms)
+        if (key == overlayKey) return
+        overlayKey = key
+        loadForecastMarkOverlays(key.firstDate, key.lastDate)
+    }
+
+    fun loadForecastMarkOverlays(startDate: String?, endDate: String?) {
+        overlayJob?.cancel()
+        if (startDate.isNullOrBlank() || endDate.isNullOrBlank()) {
+            overlays.value = LoadedOverlays(scopeNow(), ForecastMarkOverlays.NONE)
+            return
+        }
+        val range = DateRange.of(startDate, endDate)
+        val start = range.startIso ?: startDate
+        val end = range.endIso ?: endDate
+        overlayJob = viewModelScope.launch {
+            val scope = scopeNow()
+            try {
+                val catalogue = SyncedSymptomCatalogue(symptomCatalog.getAllSymptoms().first(), SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
+                val loaded = loadOverlays(
+                    start, end, scope.monitoredSymptomIds, scope.activePerson, catalogue::symptomsOf, symptomRecords = { catalogue.all }
+                )
+                ensureActive()
+                overlays.value = LoadedOverlays(scope, loaded)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w("OieForecast", "Overlay load failed", e)
+                overlays.value = LoadedOverlays(scope, ForecastMarkOverlays.NONE)
+            }
+        }
+    }
+
+    init {
+        viewModelScope.launch {
+            SharingStarted.WhileSubscribed(5_000).command(_uiState.subscriptionCount)
+                .distinctUntilChanged()
+                .collectLatest { command ->
+                    if (command == SharingCommand.START) {
+                        combine(stateSources) { stateNow() }.collect { state ->
+                            _uiState.value = state
+                            applyScreenEffects(state)
+                        }
+                    }
+                }
+        }
+    }
+
     init {
         viewModelScope.launch {
             contextRepo.selectedContext.map { it.station to it.lastMeasuredDate }.distinctUntilChanged().collect { (station, date) ->
                 setLastMeasuredDate(date, station)
             }
         }
+        viewModelScope.launch {
+            contextRepo.selectedContext.map { it.station }.distinctUntilChanged().collect { station ->
+                followCity(OieForecastLocation.fromStation(station))
+            }
+        }
     }
 
     internal companion object {
         const val KEY_ACTIVE_TAB = "forecast.activeTab"
+
+        const val KEY_HEADER = "forecast.headerExpanded"
         private const val PAST_FORECAST_DAYS = 8
         private const val MAX_FORECAST_DAYS = 15
 

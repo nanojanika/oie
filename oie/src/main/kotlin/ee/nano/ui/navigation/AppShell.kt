@@ -48,7 +48,7 @@ import ee.nano.ui.common.ProvideAppWindow
 import ee.nano.ui.common.rememberWindowSizeClass
 import ee.nano.ui.diary.CalendarRoute
 import ee.nano.ui.diary.CalendarViewModel
-import ee.nano.ui.forecast.OieForecastSectionContent
+import ee.nano.ui.forecast.ForecastRoute
 import ee.nano.ui.forecast.OieForecastViewModel
 import ee.nano.ui.oie.OieSectionContent
 import ee.nano.ui.oie.OieViewModel
@@ -65,7 +65,6 @@ fun AppShell(
     onLaunchNavigationHandled: (LaunchNavigation) -> Unit = {}
 ) {
     val oieVm:       OieViewModel         = koinViewModel()
-    val forecastVm:     OieForecastViewModel = koinViewModel()
     val analysisDataVm: AnalysisDataViewModel   = koinViewModel()
     val correlationVm:  CorrelationViewModel    = koinViewModel()
     val syncVm:         SyncViewModel           = koinViewModel()
@@ -180,7 +179,6 @@ fun AppShell(
                     diarySubTab         = diarySubTab,
                     onDiarySubTabChanged = { diarySubTabName = it.name },
                     oieVm            = oieVm,
-                    forecastVm          = forecastVm,
                     analysisDataVm      = analysisDataVm,
                     correlationVm       = correlationVm,
                     syncVm              = syncVm,
@@ -256,7 +254,6 @@ private fun SectionContent(
     diarySubTab:         DiarySubTab,
     onDiarySubTabChanged: (DiarySubTab) -> Unit,
     oieVm:            OieViewModel,
-    forecastVm:          OieForecastViewModel,
     analysisDataVm:      AnalysisDataViewModel,
     correlationVm:       CorrelationViewModel,
     syncVm:              SyncViewModel,
@@ -269,8 +266,8 @@ private fun SectionContent(
 ) {
     when (activeSection) {
         NavSection.OIE          -> OieSectionContent(oieVm, syncVm, onLanguageChanged)
-        NavSection.OIE_FORECAST -> OieForecastSectionContent(
-            viewModel = forecastVm,
+        NavSection.OIE_FORECAST -> ForecastRoute(
+            viewModel = koinViewModel<OieForecastViewModel>(),
             syncViewModel = syncVm,
             onLanguageChanged = onLanguageChanged
         )

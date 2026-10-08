@@ -25,7 +25,11 @@ data class ForecastMarkOverlays(
     val markIconsByDate: Map<String, List<String>>,
     val symptomsByDate: Map<String, List<String>>,
     val medicationPeriods: List<MedicationPeriodDisplay>
-)
+) {
+    companion object {
+        val NONE = ForecastMarkOverlays(emptySet(), emptyMap(), emptyMap(), emptyList())
+    }
+}
 
 class LoadForecastMarkOverlaysUseCase(
     private val diaryEntries: IDiaryEntryRepository,

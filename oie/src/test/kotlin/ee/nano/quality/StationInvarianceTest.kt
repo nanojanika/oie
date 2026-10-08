@@ -62,7 +62,8 @@ import ee.nano.testsupport.FakeMedicationReminderScheduler
 import ee.nano.testsupport.calendarViewModel
 import ee.nano.testsupport.oieViewModel
 import ee.nano.testsupport.analysisDataViewModel
-import ee.nano.testsupport.syncViewModel
+import ee.nano.testsupport.FakeForecastRepository
+import ee.nano.testsupport.oieForecastViewModel
 
 
 private val fixedClock get() = TestClock("2026-08-14T00:00:00Z")
@@ -602,6 +603,8 @@ class StationInvarianceTest {
             val profileStore = mockk<UserProfileStore>(relaxed = true)
             every { profileStore.get() } returns ee.nano.domain.model.UserProfile()
             every { profileStore.profileFlow } returns MutableStateFlow(ee.nano.domain.model.UserProfile())
+            every { profileStore.showSymptomsFlow } returns MutableStateFlow(true)
+            every { profileStore.getSelectedStation() } returns selected
 
             val contextRepo = mockk<ISelectedContextRepository>(relaxed = true)
             every { contextRepo.selectedContext } returns
@@ -617,15 +620,19 @@ class StationInvarianceTest {
                     mapOf(SECOND_PERSON_UID to fixture.evidence.symptomMarks.filter { it.targetUid == SECOND_PERSON_UID })
             }
 
-            val viewModel = syncViewModel(profileStore = profileStore, personCache = profileStore, medications = medications, diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, contextRepo = contextRepo, sync = sync)
+            val viewModel = oieForecastViewModel(
+                repository = FakeForecastRepository(), profileRepository = profileStore, contextRepo = contextRepo,
+                diaryEntries = diaryEntries, symptomCatalog = symptomCatalog, dayMarks = dayMarks, medications = medications, sync = sync
+            )
             viewModel.loadForecastMarkOverlays(SEASON_START_DATE, SEASON_END_DATE)
             dispatcher.scheduler.advanceUntilIdle()
+            val overlays = viewModel.refreshUiState().value.overlays
 
             return ForecastOverlays(
-                markedDates = viewModel.forecastTrendMarkedDates.value,
-                iconsByDate = viewModel.forecastMarkIconsByDate.value,
-                symptomsByDate = viewModel.forecastSymptomsByDate.value,
-                medicationPeriods = viewModel.forecastMedicationPeriods.value
+                markedDates = overlays.trendMarkedDates,
+                iconsByDate = overlays.markIconsByDate,
+                symptomsByDate = overlays.symptomsByDate,
+                medicationPeriods = overlays.medicationPeriods
             )
         } finally {
             Dispatchers.resetMain()

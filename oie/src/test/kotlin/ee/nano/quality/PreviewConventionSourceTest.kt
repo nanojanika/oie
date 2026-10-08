@@ -179,7 +179,8 @@ class PreviewConventionSourceTest {
         val LIGHT_DARK = setOf(
             "EffectivenessTimelinePreview", "TimelineColumnPreview", "DailySummaryBottomSheetFullPreview",
             "AppBottomBarPreview", "AppBottomBarIconOnlyPreview", "AppNavigationRailPreview",
-            "OieCardPreview", "SeverityBadgePreview", "DayCellPreview", "ForecastDayValueCardPreview", "UndoSnackbarPreview"
+            "OieCardPreview", "SeverityBadgePreview", "DayCellPreview", "ForecastDayValueCardPreview", "UndoSnackbarPreview",
+            "ForecastScreenPreview"
         )
         val FONT_2X = setOf(
             "AppBottomBarPreview", "AppBottomBarEnglishPreview", "AppNavigationRailPreview", "AppNavigationRailEnglishPreview",

@@ -20,13 +20,11 @@ import ee.nano.domain.sync.RelationCommands
 import ee.nano.domain.sync.RemoteWriteRouter
 import ee.nano.domain.sync.RelationsState
 import ee.nano.domain.sync.SyncAuthState
-import ee.nano.domain.usecase.LoadForecastMarkOverlaysUseCase
 import ee.nano.domain.usecase.UpdateMeasuredDateUseCase
 import ee.nano.util.DateUtils
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -58,7 +56,6 @@ class SyncViewModel(
     private val writes: RemoteWriteRouter,
     private val updateMeasuredDate: UpdateMeasuredDateUseCase,
     private val accountCommands: AccountCommands,
-    private val loadForecastMarkOverlaysUseCase: LoadForecastMarkOverlaysUseCase,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
@@ -68,9 +65,7 @@ class SyncViewModel(
 
     val profile: StateFlow<UserProfile> = profileStore.profileFlow
     
-    private val selection = PersonSelectionState(contextRepo, personCache, syncAuth, linkedChildrenData, dependentsData) {
-        reloadForecastMarkOverlays()
-    }
+    private val selection = PersonSelectionState(contextRepo, personCache, syncAuth, linkedChildrenData, dependentsData)
 
     val selectedContext: StateFlow<SelectedAppContext> = selection.selectedContext
 
@@ -215,84 +210,23 @@ class SyncViewModel(
     private val _monitoredSymptomIds = MutableStateFlow<Set<Long>>(profileStore.getMonitoredSymptomIds())
     val monitoredSymptomIds: StateFlow<Set<Long>> = _monitoredSymptomIds.asStateFlow()
 
-    private val _forecastTrendMarkedDates = MutableStateFlow<Set<String>>(emptySet())
-    val forecastTrendMarkedDates: StateFlow<Set<String>> = _forecastTrendMarkedDates.asStateFlow()
-
-    private val _forecastMarkIconsByDate = MutableStateFlow<Map<String, List<String>>>(emptyMap())
-    val forecastMarkIconsByDate: StateFlow<Map<String, List<String>>> = _forecastMarkIconsByDate.asStateFlow()
-
-    private val _forecastSymptomsByDate = MutableStateFlow<Map<String, List<String>>>(emptyMap())
-    val forecastSymptomsByDate: StateFlow<Map<String, List<String>>> = _forecastSymptomsByDate.asStateFlow()
-
-    private val _forecastMedicationPeriods = MutableStateFlow<List<MedicationPeriodDisplay>>(emptyList())
-    val forecastMedicationPeriods: StateFlow<List<MedicationPeriodDisplay>> = _forecastMedicationPeriods.asStateFlow()
-
-    private var forecastMarkOverlayRange: Pair<String, String>? = null
-
     fun toggleMonitoredSymptom(id: Long) {
         val next = _monitoredSymptomIds.updateAndGet { current -> if (id in current) current - id else current + id }
         profileStore.setMonitoredSymptomIds(next)
         contextRepo.transformContext { it.copy(monitoredSymptomIds = next) }
-        reloadForecastMarkOverlays()
     }
 
     fun clearMonitoredSymptoms() {
         _monitoredSymptomIds.value = emptySet()
         profileStore.setMonitoredSymptomIds(emptySet())
         contextRepo.transformContext { it.copy(monitoredSymptomIds = emptySet()) }
-        reloadForecastMarkOverlays()
-    }
-
-    private fun reloadForecastMarkOverlays() {
-        forecastMarkOverlayRange?.let { (start, end) -> loadForecastMarkOverlays(start, end) }
-    }
-
-    fun loadForecastMarkOverlays(startDate: String?, endDate: String?) {
-        if (startDate.isNullOrBlank() || endDate.isNullOrBlank()) {
-            forecastMarkOverlayRange = null
-            _forecastTrendMarkedDates.value = emptySet()
-            _forecastMarkIconsByDate.value = emptyMap()
-            _forecastSymptomsByDate.value = emptyMap()
-            _forecastMedicationPeriods.value = emptyList()
-            return
-        }
-
-        val normalized = DateRange.of(startDate, endDate)
-        val start = normalized.startIso ?: startDate
-        val end = normalized.endIso ?: endDate
-        forecastMarkOverlayRange = start to end
-
-        viewModelScope.launch {
-            try {
-                val symptomIds = _monitoredSymptomIds.value
-                val activePerson = selectedContext.value.activePerson
-                val symptomCatalogue = SyncedSymptomCatalogue(allSymptoms.value, SyncedSymptomCatalogue.ANALYSIS_FIRST_SYNTHETIC_ID)
-                val overlays = loadForecastMarkOverlaysUseCase(
-                    start, end, symptomIds, activePerson, symptomCatalogue::symptomsOf, symptomRecords = { symptomCatalogue.all }
-                )
-
-                _forecastTrendMarkedDates.value = overlays.trendMarkedDates
-                _forecastMarkIconsByDate.value = overlays.markIconsByDate
-                _forecastSymptomsByDate.value = overlays.symptomsByDate
-                _forecastMedicationPeriods.value = overlays.medicationPeriods
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _forecastTrendMarkedDates.value = emptySet()
-                _forecastMarkIconsByDate.value = emptyMap()
-                _forecastSymptomsByDate.value = emptyMap()
-                _forecastMedicationPeriods.value = emptyList()
-            }
-        }
     }
 
     val oieHeaderExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_OIE_HEADER, false)
     val analysisHeaderExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_ANALYSIS_HEADER, false)
-    val forecastHeaderExpanded: StateFlow<Boolean> = savedState.getStateFlow(KEY_FORECAST_HEADER, false)
 
     fun setOieHeaderExpanded(expanded: Boolean) { savedState[KEY_OIE_HEADER] = expanded }
     fun setAnalysisHeaderExpanded(expanded: Boolean) { savedState[KEY_ANALYSIS_HEADER] = expanded }
-    fun setForecastHeaderExpanded(expanded: Boolean) { savedState[KEY_FORECAST_HEADER] = expanded }
 
     fun setLastMeasuredDate(
         date: String?,
@@ -408,25 +342,19 @@ class SyncViewModel(
             snapshot = { _monitoredSymptomIds.value.let { ids -> { _monitoredSymptomIds.value = ids } } },
             reset = { _monitoredSymptomIds.value = emptySet() }
         ),
-        rangeAndOverlays = ResettableState(
+        sharedRange = ResettableState(
             snapshot = {
                 val sharedStartDate = _sharedStartDate.value
                 val sharedEndDate = _sharedEndDate.value
-                val forecastTrendMarkedDates = _forecastTrendMarkedDates.value
-                val forecastMarkIconsByDate = _forecastMarkIconsByDate.value
                 val restore: () -> Unit = {
                     _sharedStartDate.value = sharedStartDate
                     _sharedEndDate.value = sharedEndDate
-                    _forecastTrendMarkedDates.value = forecastTrendMarkedDates
-                    _forecastMarkIconsByDate.value = forecastMarkIconsByDate
                 }
                 restore
             },
             reset = {
                 _sharedStartDate.value = null
                 _sharedEndDate.value = null
-                _forecastTrendMarkedDates.value = emptySet()
-                _forecastMarkIconsByDate.value = emptyMap()
             }
         ),
         forecastHorizonDays = FORECAST_HORIZON_DAYS
@@ -556,6 +484,5 @@ class SyncViewModel(
 
         const val KEY_OIE_HEADER = "sync.oieHeaderExpanded"
         const val KEY_ANALYSIS_HEADER = "sync.analysisHeaderExpanded"
-        const val KEY_FORECAST_HEADER = "sync.forecastHeaderExpanded"
     }
 }

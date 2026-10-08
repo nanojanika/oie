@@ -27,13 +27,12 @@ class PersonSelectionStateTest {
         linkedChildren.value = listOf(LinkedChild("child", "Mia", "🐱", 0))
         dependents.value = listOf(DependentPerson("dep", "Isa", "👴", 0))
     }
-    private var reloads = 0
-    private val selection = PersonSelectionState(context, personCache, sync, sync, sync) { reloads++ }
+    private val selection = PersonSelectionState(context, personCache, sync, sync, sync)
 
     private fun active() = context.flow.value.activePerson
 
     @Test
-    fun `selecting a person sets the filters, updates the shared context, then reloads the overlays`() {
+    fun `selecting a person sets the filters and updates the shared context`() {
         selection.setActivePerson(PersonTarget.LinkedChild("child"))
         assertEquals(setOf("child") to emptySet<String>(), selection.selectedChildUids.value to selection.selectedDependentIds.value)
         assertEquals(false, selection.showOwnData.value)
@@ -45,7 +44,6 @@ class PersonSelectionStateTest {
         selection.setActivePerson(PersonTarget.Self)
         assertEquals(emptySet<String>() to emptySet<String>(), selection.selectedChildUids.value to selection.selectedDependentIds.value)
         assertEquals(true, selection.showOwnData.value)
-        assertEquals(3, reloads)
     }
 
     @Test

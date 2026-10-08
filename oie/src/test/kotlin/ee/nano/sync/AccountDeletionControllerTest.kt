@@ -36,7 +36,7 @@ class AccountDeletionControllerTest {
         linkedChildren.value = listOf(LinkedChild("child", "Mia", "🐱", 0))
         dependents.value = listOf(DependentPerson("dep", "Isa", "👴", 0))
     }
-    private val selection = PersonSelectionState(context, FakePersonCacheRepository(profile), sync, sync, sync) {}
+    private val selection = PersonSelectionState(context, FakePersonCacheRepository(profile), sync, sync, sync)
     private val hasOwnRemoteData = MutableStateFlow(false)
     private val ownDataState = MutableStateFlow(OwnDataState.READY)
 
@@ -47,7 +47,7 @@ class AccountDeletionControllerTest {
         snapshot = { events += "snapshot monitored"; { events += "restore monitored (filters restored: ${!filtersCleared()})" } },
         reset = { events += "reset monitored (filters cleared: ${filtersCleared()})" }
     )
-    private val rangeAndOverlays = ResettableState(
+    private val sharedRange = ResettableState(
         snapshot = { events += "snapshot range"; { events += "restore range (filters restored: ${!filtersCleared()})" } },
         reset = { events += "reset range (filters cleared: ${filtersCleared()})" }
     )
@@ -55,7 +55,7 @@ class AccountDeletionControllerTest {
     private fun TestScope.controller(commands: AccountCommands = sync) = AccountDeletionController(
         backgroundScope, commands, profile, sync, { hasOwnRemoteData.value }, { ownDataState.value }, context, selection,
         monitoredSymptoms = monitoredSymptoms,
-        rangeAndOverlays = rangeAndOverlays,
+        sharedRange = sharedRange,
         forecastHorizonDays = 4
     )
 

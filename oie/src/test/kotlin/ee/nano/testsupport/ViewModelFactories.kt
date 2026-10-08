@@ -80,11 +80,20 @@ internal fun oieForecastViewModel(
     repository: IOieForecastRepository,
     profileRepository: IUserProfileRepository,
     contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profileRepository),
+    diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
+    symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
+    dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
+    medications: IMedicationRepository = FakeMedicationRepository(),
+    sync: FakeSyncRoles = FakeSyncRoles(),
     savedState: SavedStateHandle = SavedStateHandle(),
 ) = OieForecastViewModel(
     repository = repository,
     profileRepository = profileRepository,
     contextRepo = contextRepo,
+    symptomCatalog = symptomCatalog,
+    linkedChildrenData = sync,
+    dependentsData = sync,
+    loadOverlays = LoadForecastMarkOverlaysUseCase(diaryEntries, symptomCatalog, dayMarks, medications, sync, sync, sync, sync),
     savedState = savedState,
 )
 
@@ -227,7 +236,6 @@ internal fun <R> syncViewModel(
     diaryEntries: IDiaryEntryRepository = FakeDiaryEntryRepository(),
     symptomCatalog: ISymptomCatalogRepository = FakeSymptomCatalogRepository(),
     dayMarks: IDayMarkRepository = FakeDayMarkRepository(),
-    medications: IMedicationRepository = FakeMedicationRepository(),
     pendingCleanups: IPendingCleanupRepository = FakePendingCleanupRepository(),
     contextRepo: ISelectedContextRepository,
     sync: R,
@@ -253,7 +261,6 @@ internal fun <R> syncViewModel(
     writes = remoteWriteRouter(sync, profileStore, personCache, symptomCatalog, { contextRepo.selectedContext.value.station.id }, flusher.remoteDeletes),
     updateMeasuredDate = UpdateMeasuredDateUseCase(contextRepo),
     accountCommands = sync,
-    loadForecastMarkOverlaysUseCase = LoadForecastMarkOverlaysUseCase(diaryEntries, symptomCatalog, dayMarks, medications, sync, sync, sync, sync),
     savedState = savedState,
 ) }
 

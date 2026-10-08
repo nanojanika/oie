@@ -20,8 +20,7 @@ internal class PersonSelectionState(
     private val personCache: IPersonCacheRepository,
     private val syncAuth: SyncAuthState,
     private val linkedChildrenData: LinkedChildrenData,
-    private val dependentsData: DependentsData,
-    private val reloadForecastOverlays: () -> Unit
+    private val dependentsData: DependentsData
 ) {
 
     private val _selectedContext = MutableStateFlow(contextRepo.selectedContext.value)
@@ -77,7 +76,6 @@ internal class PersonSelectionState(
     fun setActivePerson(target: PersonTarget) {
         applyFilters(target)
         contextRepo.transformContext { it.copy(activePerson = target) }
-        reloadForecastOverlays()
     }
 
     private fun filtersFor(target: PersonTarget): Triple<Set<String>, Set<String>, Boolean> = when (target) {

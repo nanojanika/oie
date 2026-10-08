@@ -14,8 +14,6 @@ class AtomicStateFlowUpdateSourceTest {
     private val allowlist = listOf(
         Allowed("main/kotlin/ee/nano/sync/SyncViewModel.kt", "_sharedStartDate", 1),
         Allowed("main/kotlin/ee/nano/sync/SyncViewModel.kt", "_sharedEndDate", 1),
-        Allowed("main/kotlin/ee/nano/sync/SyncViewModel.kt", "_forecastTrendMarkedDates", 1),
-        Allowed("main/kotlin/ee/nano/sync/SyncViewModel.kt", "_forecastMarkIconsByDate", 1),
     )
 
     @Test
