@@ -3,6 +3,7 @@ package ee.nano.domain.model
 import ee.nano.domain.enum.OieStation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,6 +24,16 @@ class SelectedAppContextTest {
             DateRange("2026-07-01", "2026-07-03"),
             DateRange.of("2026-07-03", "2026-07-01")
         )
+    }
+
+    @Test
+    fun `bounds are the two dates only when both are picked, matching isComplete`() {
+        assertEquals("2026-07-01" to "2026-07-03", DateRange("2026-07-01", "2026-07-03").bounds)
+        listOf(DateRange(), DateRange("2026-07-01", null), DateRange(null, "2026-07-03"), DateRange(" ", "2026-07-03"), DateRange("2026-07-01", ""))
+            .forEach { range ->
+                assertNull(range.bounds)
+                assertFalse(range.isComplete)
+            }
     }
 
     @Test

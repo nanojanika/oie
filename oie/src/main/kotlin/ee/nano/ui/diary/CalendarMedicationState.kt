@@ -290,24 +290,25 @@ internal class CalendarMedicationState(
     }
 
     private suspend fun refreshActiveMedicationEntries() {
-        _activeMedicationEntries.value = fallbackOnError(emptyList()) {
-            if (session.activeTargetUid != null) {
-                medications.getActiveMedicationEntriesTarget(session.activeTargetUid!!)
-            } else {
-                medications.getActiveMedicationEntriesOwn()
-            }
-        }
+        reloadActiveMedicationEntries()
         refreshTakenToday()
+    }
+
+    private suspend fun reloadActiveMedicationEntries() {
+        _activeMedicationEntries.value = fallbackOnError(emptyList()) {
+            forActiveTarget(medications::getActiveMedicationEntriesTarget, medications::getActiveMedicationEntriesOwn)
+        }
     }
 
     private suspend fun refreshAllMedicationEntries() {
         _allMedicationEntries.value = fallbackOnError(emptyList()) {
-            if (session.activeTargetUid != null) {
-                medications.getAllMedicationEntriesTarget(session.activeTargetUid!!)
-            } else {
-                medications.getAllMedicationEntriesOwn()
-            }
+            forActiveTarget(medications::getAllMedicationEntriesTarget, medications::getAllMedicationEntriesOwn)
         }
+    }
+
+    private suspend fun <T> forActiveTarget(target: suspend (String) -> T, own: suspend () -> T): T {
+        val targetUid = session.activeTargetUid
+        return if (targetUid != null) target(targetUid) else own()
     }
 
     suspend fun syncMedicationStatuses() {
@@ -320,12 +321,7 @@ internal class CalendarMedicationState(
     private suspend fun syncMedicationStatusesNow() = syncStatuses(currentDay.value)
 
     suspend fun refreshMedicationLists() {
-        _activeMedicationEntries.value = fallbackOnError(emptyList()) {
-            if (session.activeTargetUid != null) medications.getActiveMedicationEntriesTarget(session.activeTargetUid!!) else medications.getActiveMedicationEntriesOwn()
-        }
-
-        _allMedicationEntries.value = fallbackOnError(emptyList()) {
-            if (session.activeTargetUid != null) medications.getAllMedicationEntriesTarget(session.activeTargetUid!!) else medications.getAllMedicationEntriesOwn()
-        }
+        reloadActiveMedicationEntries()
+        refreshAllMedicationEntries()
     }
 }

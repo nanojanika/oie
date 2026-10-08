@@ -90,10 +90,11 @@ fun PeriodStatsCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                if (!highestPeakStat?.peakDate.isNullOrEmpty()) {
+                val peakDate = highestPeakStat?.peakDate
+                if (!peakDate.isNullOrEmpty()) {
                     LabelledValue(
                         label = AppStrings.get("stats.peak_date", lang),
-                        value = highestPeakStat!!.peakDate
+                        value = peakDate
                     )
                 }
                 if (risingCount > 0) {
