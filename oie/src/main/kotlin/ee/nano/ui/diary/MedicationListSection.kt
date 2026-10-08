@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
@@ -23,6 +22,7 @@ import ee.nano.ui.common.ClearWhenTurnedReadOnly
 import ee.nano.domain.enum.MedicationStatus
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
+import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationGrey
 import ee.nano.ui.theme.MedicationStripAlpha
@@ -209,7 +209,7 @@ fun MedicationListSection(
                             }
                             IconButton(onClick = { onEdit(entry) }) {
                                 Icon(
-                                    imageVector        = Icons.Default.ChevronRight,
+                                    imageVector        = AppIcons.ChevronRight,
                                     contentDescription = "${AppStrings.get("action.edit", lang)}: $courseLabel",
                                     modifier           = Modifier.size(16.dp),
                                     tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)

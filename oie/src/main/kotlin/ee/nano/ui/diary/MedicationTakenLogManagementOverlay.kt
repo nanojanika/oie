@@ -10,8 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
@@ -29,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
+import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.MedicationGrey
 import ee.nano.util.AppStrings
 import ee.nano.util.DateUtils
@@ -364,7 +363,7 @@ fun MedicationTakenLogManagementOverlay(
                         overlayMonth--
                         if (overlayMonth < 1) { overlayMonth = 12; overlayYear-- }
                     }) {
-                        Icon(Icons.Default.ChevronLeft, contentDescription = AppStrings.get("calendar.prev_month", lang))
+                        Icon(AppIcons.ChevronLeft, contentDescription = AppStrings.get("calendar.prev_month", lang))
                     }
                     Text(
                         text       = monthLabel,
@@ -375,7 +374,7 @@ fun MedicationTakenLogManagementOverlay(
                         overlayMonth++
                         if (overlayMonth > 12) { overlayMonth = 1; overlayYear++ }
                     }) {
-                        Icon(Icons.Default.ChevronRight, contentDescription = AppStrings.get("calendar.next_month", lang))
+                        Icon(AppIcons.ChevronRight, contentDescription = AppStrings.get("calendar.next_month", lang))
                     }
                 }
 

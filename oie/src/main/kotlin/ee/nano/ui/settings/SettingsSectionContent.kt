@@ -6,6 +6,7 @@ import ee.nano.domain.enum.ThemeMode
 import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.diary.SectionLabel
+import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -36,9 +37,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.RadioButtonChecked
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -237,9 +235,9 @@ private fun LanguagePicker(lang: AppLanguage, onLanguageChanged: ((AppLanguage) 
             ) {
                 Icon(
                     imageVector        = if (lang == langKey)
-                        Icons.Default.RadioButtonChecked
+                        AppIcons.RadioButtonChecked
                     else
-                        Icons.Default.RadioButtonUnchecked,
+                        AppIcons.RadioButtonUnchecked,
                     contentDescription = null,
                     tint               = if (lang == langKey)
                         MaterialTheme.colorScheme.primary

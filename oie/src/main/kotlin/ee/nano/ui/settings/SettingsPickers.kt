@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.RadioButtonChecked
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +19,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.ThemeMode
 import ee.nano.ui.diary.SectionLabel
+import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.ui.theme.Spacing
@@ -67,9 +65,9 @@ internal fun <T> RadioOptions(
             ) {
                 Icon(
                     imageVector        = if (selected == key)
-                        Icons.Default.RadioButtonChecked
+                        AppIcons.RadioButtonChecked
                     else
-                        Icons.Default.RadioButtonUnchecked,
+                        AppIcons.RadioButtonUnchecked,
                     contentDescription = null,
                     tint               = if (selected == key)
                         MaterialTheme.colorScheme.primary

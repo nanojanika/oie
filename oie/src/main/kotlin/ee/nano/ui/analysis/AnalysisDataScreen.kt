@@ -18,6 +18,7 @@ import ee.nano.ui.common.rememberIsLargeWindow
 import ee.nano.ui.common.rememberIsWiderThanTall
 import ee.nano.ui.common.rememberWindowHeight
 import ee.nano.ui.diary.medicationCategoryColor
+import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.MedicationBandAlpha
 import ee.nano.ui.theme.MedicationBlue
 import ee.nano.ui.theme.MedicationRowAlpha
@@ -47,13 +48,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.ShowChart
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.ZoomIn
-import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -96,8 +90,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -235,13 +227,13 @@ private fun ViewModeToggle(viewMode: AnalysisViewMode, onEvent: (AnalysisEvent) 
             onClick  = { onEvent(AnalysisEvent.ViewModeSelected(AnalysisViewMode.GRAPH)) },
             shape    = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
             icon     = {}
-        ) { Icon(Icons.Filled.ShowChart, AppStrings.get("analysis.graph", lang), Modifier.size(16.dp)) }
+        ) { Icon(AppIcons.ShowChart, AppStrings.get("analysis.graph", lang), Modifier.size(16.dp)) }
         SegmentedButton(
             selected = viewMode == AnalysisViewMode.TABLE,
             onClick  = { onEvent(AnalysisEvent.ViewModeSelected(AnalysisViewMode.TABLE)) },
             shape    = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
             icon     = {}
-        ) { Icon(Icons.Filled.BarChart, AppStrings.get("analysis.table", lang), Modifier.size(16.dp)) }
+        ) { Icon(AppIcons.BarChart, AppStrings.get("analysis.table", lang), Modifier.size(16.dp)) }
     }
 }
 

@@ -19,10 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Pending
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,6 +47,7 @@ import ee.nano.ui.common.AdaptiveTopBar
 import ee.nano.ui.common.CompactSharedContextSummary
 import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.rememberIsCompactHeight
+import ee.nano.ui.theme.AppIcons
 import ee.nano.util.NicknameKind
 import ee.nano.util.displayNickname
 import ee.nano.util.AppLanguage
@@ -88,7 +85,7 @@ fun CalendarSectionView(
             actions = {
                 IconButton(onClick = { actions.onUpdateHeader(!state.headerExpanded) }) {
                     Icon(
-                        imageVector = if (state.headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        imageVector = if (state.headerExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
                         contentDescription = if (state.headerExpanded) AppStrings.get("calendar.collapse_header", lang)
                         else AppStrings.get("calendar.expand_header", lang)
                     )
@@ -131,7 +128,7 @@ fun CalendarSectionView(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                         ) {
-                            Icon(Icons.Default.Pending, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                            Icon(AppIcons.Pending, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                             Text(
                                 text = diaryReadOnlyMessage(state.readOnlyReason, lang),
                                 style = MaterialTheme.typography.bodySmall,
@@ -151,7 +148,7 @@ fun CalendarSectionView(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                         ) {
-                            Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                            Icon(AppIcons.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                             Text(
                                 text = AppStrings.get("sync.write_rejected", lang),
                                 style = MaterialTheme.typography.bodySmall,

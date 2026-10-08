@@ -6,6 +6,7 @@ import ee.nano.domain.model.LinkedParent
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.PairingStatus
 import ee.nano.ui.diary.SectionLabel
+import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.NicknameKind
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -471,7 +471,7 @@ private fun LinkedChildrenList(
         modifier = Modifier.fillMaxWidth(),
         enabled  = isFirebase
     ) {
-        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(AppIcons.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
         Text(AppStrings.get("settings.add_child", lang))
     }

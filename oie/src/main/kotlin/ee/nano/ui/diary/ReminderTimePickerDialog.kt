@@ -6,9 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -27,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import ee.nano.domain.model.MedicationReminderTime
 import ee.nano.ui.common.rememberIsCompactHeight
+import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 import java.time.LocalTime
@@ -65,7 +63,7 @@ fun ReminderTimePickerDialog(
                 if (!compactHeight) Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
                     IconButton(onClick = { chosenKeyboardEntry = !keyboardEntry }) {
                         Icon(
-                            imageVector        = if (keyboardEntry) Icons.Outlined.Schedule else Icons.Outlined.Keyboard,
+                            imageVector        = if (keyboardEntry) AppIcons.ScheduleOutlined else AppIcons.KeyboardOutlined,
                             contentDescription = AppStrings.get(
                                 if (keyboardEntry) "med.picker.time_dial" else "med.picker.time_keyboard",
                                 lang

@@ -11,10 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -34,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import ee.nano.domain.model.AccountDeletionRequest
 import ee.nano.domain.model.RoleChangeRequest
 import ee.nano.sync.PairingStatus
+import ee.nano.ui.theme.AppIcons
 import ee.nano.util.NicknameKind
 import ee.nano.util.displayNickname
 import ee.nano.util.AppLanguage
@@ -208,7 +205,7 @@ private fun PairingCodeShown(code: String, lang: AppLanguage, onCopy: () -> Unit
     )
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         OutlinedButton(onClick = onCopy) {
-            Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
+            Icon(AppIcons.ContentCopy, null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(Spacing.xs))
             Text(AppStrings.get("settings.copy_code", lang))
         }

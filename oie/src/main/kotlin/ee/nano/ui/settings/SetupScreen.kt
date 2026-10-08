@@ -3,6 +3,7 @@ package ee.nano.ui.settings
 import ee.nano.domain.model.AVATAR_OPTIONS
 import ee.nano.domain.model.UserProfile
 import ee.nano.sync.OwnDataState
+import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
 
@@ -31,7 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Pending
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -265,7 +265,7 @@ private fun RoleChangeSection(
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
     ) {
         if (roleChangePending) {
-            Icon(Icons.Default.Pending, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(AppIcons.Pending, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(Spacing.sm))
             Text(AppStrings.get("settings.role.pending", lang))
         } else {

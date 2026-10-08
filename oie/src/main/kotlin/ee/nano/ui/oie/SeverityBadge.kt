@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ee.nano.domain.enum.OieSeverity
@@ -45,7 +47,7 @@ fun OhuseireOieLevelBadge(
     ) {
         if (icon != null) {
             Icon(
-                imageVector        = icon,
+                imageVector        = ImageVector.vectorResource(icon),
                 contentDescription = null,
                 tint               = Color.White,
                 modifier           = Modifier.size((sizeDp * 0.55f).dp)

@@ -7,6 +7,7 @@ import ee.nano.ui.common.SharedContextExpandedControls
 import ee.nano.ui.common.SharedSelectionActions
 import ee.nano.ui.common.rememberIsCompactHeight
 import ee.nano.ui.common.setStateSaver
+import ee.nano.ui.theme.AppIcons
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
 import ee.nano.util.LocalAppLanguage
@@ -19,9 +20,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -201,7 +199,7 @@ private fun AnalysisTopBar(
         actions = {
             IconButton(onClick = { onEvent(AnalysisEvent.HeaderExpanded(!headerExpanded)) }) {
                 Icon(
-                    imageVector        = if (headerExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    imageVector        = if (headerExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
                     contentDescription = if (headerExpanded) AppStrings.get("analysis.collapse_header", lang)
                                          else AppStrings.get("analysis.expand_header", lang)
                 )

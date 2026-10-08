@@ -1,17 +1,15 @@
 package ee.nano.ui.theme
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ThumbDown
-import androidx.compose.material.icons.filled.ThumbUp
+import androidx.annotation.DrawableRes
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import ee.nano.R
 import ee.nano.domain.enum.OieSeverity
 
 data class OieSeverityStyle(
     val color: Color,
     val badgeColor: Color,
-    val badgeIcon: ImageVector?,
+    @param:DrawableRes val badgeIcon: Int?,
     val container: (ColorScheme) -> Color,
     val onContainer: (ColorScheme) -> Color,
     val containerBorder: Color?,
@@ -21,7 +19,7 @@ data class OieSeverityStyle(
 private val NoneStyle = OieSeverityStyle(
     color = SeverityNone,
     badgeColor = OhuseireGreen,
-    badgeIcon = Icons.Filled.ThumbUp,
+    badgeIcon = R.drawable.ic_thumb_up,
     container = { it.surfaceContainerLow },
     onContainer = { it.onSurface },
     containerBorder = null,
@@ -31,7 +29,7 @@ private val NoneStyle = OieSeverityStyle(
 private val LowStyle = OieSeverityStyle(
     color = SeverityLow,
     badgeColor = OhuseireGreen,
-    badgeIcon = Icons.Filled.ThumbUp,
+    badgeIcon = R.drawable.ic_thumb_up,
     container = { it.primaryContainer },
     onContainer = { it.onPrimaryContainer },
     containerBorder = SeverityLow,
@@ -51,7 +49,7 @@ private val ModerateStyle = OieSeverityStyle(
 private val HighStyle = OieSeverityStyle(
     color = SeverityHigh,
     badgeColor = OhuseireRed,
-    badgeIcon = Icons.Filled.ThumbDown,
+    badgeIcon = R.drawable.ic_thumb_down,
     container = { it.errorContainer },
     onContainer = { it.onErrorContainer },
     containerBorder = null,

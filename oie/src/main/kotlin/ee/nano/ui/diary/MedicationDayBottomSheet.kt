@@ -8,7 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,6 +23,7 @@ import ee.nano.domain.model.MedicationEntry
 import ee.nano.domain.model.MedicationRecord
 import ee.nano.domain.model.MedicationTakenLog
 import ee.nano.ui.common.LanguageSwitcher
+import ee.nano.ui.theme.AppIcons
 import ee.nano.ui.theme.MedicationGrey
 import ee.nano.util.AppLanguage
 import ee.nano.util.AppStrings
@@ -271,7 +271,7 @@ fun MedicationDayContent(
                             }
                             IconButton(onClick = { onEdit(entry) }) {
                                 Icon(
-                                    imageVector        = Icons.Default.ChevronRight,
+                                    imageVector        = AppIcons.ChevronRight,
                                     contentDescription = "${AppStrings.get("action.edit", lang)}: $courseLabel",
                                     modifier           = Modifier.size(16.dp),
                                     tint               = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
