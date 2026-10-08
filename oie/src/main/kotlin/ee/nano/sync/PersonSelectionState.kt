@@ -58,14 +58,6 @@ internal class PersonSelectionState(
         }
     }
 
-    fun selectAllChildren() {
-        _selectedChildUids.value = linkedChildrenData.linkedChildren.value.map { it.uid }.toSet()
-    }
-
-    fun deselectAllChildren() {
-        _selectedChildUids.value = emptySet()
-    }
-
     fun toggleDependentSelection(id: String) {
         if (_selectedContext.value.activePerson == PersonTarget.ManagedDependent(id)) {
             setActivePerson(PersonTarget.Self)
@@ -122,22 +114,6 @@ internal class PersonSelectionState(
         }
 
         setActivePerson(PersonTarget.LinkedChild(uid))
-    }
-
-    class Snapshot(val selectedChildUids: Set<String>, val selectedDependentIds: Set<String>, val showOwnData: Boolean)
-
-    fun snapshot() = Snapshot(_selectedChildUids.value, _selectedDependentIds.value, _showOwnData.value)
-
-    fun reset() {
-        _selectedChildUids.value = emptySet()
-        _selectedDependentIds.value = emptySet()
-        _showOwnData.value = true
-    }
-
-    fun restore(snapshot: Snapshot) {
-        _selectedChildUids.value = snapshot.selectedChildUids
-        _selectedDependentIds.value = snapshot.selectedDependentIds
-        _showOwnData.value = snapshot.showOwnData
     }
 }
 

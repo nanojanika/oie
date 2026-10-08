@@ -11,10 +11,7 @@ class AtomicStateFlowUpdateSourceTest {
 
     private data class Allowed(val path: String, val holder: String, val count: Int)
 
-    private val allowlist = listOf(
-        Allowed("main/kotlin/ee/nano/sync/SyncViewModel.kt", "_sharedStartDate", 1),
-        Allowed("main/kotlin/ee/nano/sync/SyncViewModel.kt", "_sharedEndDate", 1),
-    )
+    private val allowlist = emptyList<Allowed>()
 
     @Test
     fun `no non-test source read-modify-writes a MutableStateFlow`() {

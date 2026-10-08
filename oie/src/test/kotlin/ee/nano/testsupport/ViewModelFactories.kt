@@ -53,6 +53,7 @@ import ee.nano.ui.analysis.EffectivenessTimelineViewModel
 import ee.nano.ui.diary.CalendarViewModel
 import ee.nano.ui.forecast.OieForecastViewModel
 import ee.nano.ui.oie.OieViewModel
+import ee.nano.ui.settings.ProfileEditorViewModel
 import ee.nano.ui.settings.SettingsViewModel
 import ee.nano.util.DateUtils
 import ee.nano.util.IClock
@@ -134,7 +135,26 @@ internal fun <R> remoteCleanupFlusher(
         scope, pendingCleanups, diaryEntries, symptomCatalog, dayMarks, sync, sync, sync, profileStore, sync, sync, sync, clock,
     )
 
-internal fun appViewModel(profiles: IUserProfileRepository = FakeUserProfileRepository()) = AppViewModel(profiles)
+internal fun appViewModel(
+    profiles: IUserProfileRepository = FakeUserProfileRepository(),
+    sync: FakeSyncRoles = FakeSyncRoles(),
+) = AppViewModel(profiles = profiles, relationsState = sync, relationCommands = sync)
+
+internal fun profileEditorViewModel(
+    profiles: IUserProfileRepository = FakeUserProfileRepository(),
+    contextRepo: ISelectedContextRepository = SelectedContextRepositoryImpl(profiles),
+    sync: FakeSyncRoles = FakeSyncRoles(),
+) = ProfileEditorViewModel(
+    profiles = profiles,
+    contextRepo = contextRepo,
+    syncAuth = sync,
+    ownRemoteData = sync,
+    linkedParentsData = sync,
+    listenerSettlement = sync,
+    relationsState = sync,
+    relationCommands = sync,
+    accountCommands = sync,
+)
 
 internal fun <R> settingsViewModel(
     profiles: IUserProfileRepository = FakeUserProfileRepository(),
@@ -270,8 +290,7 @@ internal fun <R> syncViewModel(
     sync: R,
     savedState: SavedStateHandle = SavedStateHandle(),
 ) where R : SyncAuthState, R : OwnRemoteData, R : LinkedChildrenData, R : DependentsData, R : LinkedParentsData,
-        R : ListenerSettlement, R : RelationsState, R : RelationCommands, R : DiaryRemoteWrites,
-        R : MedicationRemoteWrites, R : AccountCommands = remoteCleanupFlusher(
+        R : ListenerSettlement, R : DiaryRemoteWrites, R : MedicationRemoteWrites = remoteCleanupFlusher(
     sync, profileStore, pendingCleanups, diaryEntries, symptomCatalog, dayMarks
 ).also { it.start() }.let { flusher -> SyncViewModel(
     profileStore = profileStore,
@@ -284,12 +303,9 @@ internal fun <R> syncViewModel(
     dependentsData = sync,
     linkedParentsData = sync,
     listenerSettlement = sync,
-    relationsState = sync,
-    relationCommands = sync,
     diaryWrites = sync,
     writes = remoteWriteRouter(sync, profileStore, personCache, symptomCatalog, { contextRepo.selectedContext.value.station.id }, flusher.remoteDeletes),
     updateMeasuredDate = UpdateMeasuredDateUseCase(contextRepo),
-    accountCommands = sync,
     savedState = savedState,
 ) }
 

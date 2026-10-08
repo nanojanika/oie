@@ -14,12 +14,12 @@ import ee.nano.util.AppLog
 import ee.nano.util.DateUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
-internal class ResettableState(val snapshot: () -> (() -> Unit), val reset: () -> Unit)
+import kotlinx.coroutines.withContext
 
 internal class AccountDeletionController(
     private val scope: CoroutineScope,
@@ -29,9 +29,6 @@ internal class AccountDeletionController(
     private val hasOwnRemoteData: () -> Boolean,
     private val ownDataState: () -> OwnDataState,
     private val contextRepo: ISelectedContextRepository,
-    private val selection: PersonSelectionState,
-    private val monitoredSymptoms: ResettableState,
-    private val sharedRange: ResettableState,
     private val forecastHorizonDays: Int
 ) {
 
@@ -46,21 +43,11 @@ internal class AccountDeletionController(
         if (currentProfile.isChild && linkedParentsData.hasLinkedParents.value && !currentProfile.isInactive && hasData) {
             return false
         }
-        if (_accountDeletionInProgress.value) return false
-        _accountDeletionInProgress.value = true
+        if (!_accountDeletionInProgress.compareAndSet(expect = false, update = true)) return false
 
-        val snapshot = UiResetSnapshot(
-            restoreMonitoredSymptoms = monitoredSymptoms.snapshot(),
-            selection = selection.snapshot(),
-            restoreSharedRange = sharedRange.snapshot(),
-            context = contextRepo.selectedContext.value
-        )
+        val before = contextRepo.selectedContext.value
         val emptyProfile = UserProfile()
-        monitoredSymptoms.reset()
-        selection.reset()
-        sharedRange.reset()
-
-        contextRepo.updateContext(SelectedAppContext(
+        val reset = SelectedAppContext(
             activePerson = PersonTarget.Self,
             station = OieStation.fromIdOrDefault(emptyProfile.selectedStation),
             dateRange = DateRange(),
@@ -68,21 +55,22 @@ internal class AccountDeletionController(
             useCustomRange = false,
             monitoredSymptomIds = emptySet(),
             forecastDateRange = DateRange.of(DateUtils.today(), DateUtils.daysAhead(forecastHorizonDays - 1))
-        ))
+        )
+        contextRepo.updateContext(reset)
 
         return scope.async {
             var deleted = false
             try {
-                deleted = accountCommands.deleteAccount()
+                deleted = withContext(NonCancellable) { accountCommands.deleteAccount() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                AppLog.w(SYNC_VIEW_MODEL_LOG_TAG, "deleteAccount failed", e)
+                AppLog.w(ACCOUNT_DELETION_LOG_TAG, "deleteAccount failed", e)
             } finally {
                 try {
-                    if (!deleted) snapshot.restore()
+                    if (!deleted) contextRepo.transformContext { now -> restored(now, reset, before) }
                 } catch (e: Exception) {
-                    AppLog.w(SYNC_VIEW_MODEL_LOG_TAG, "Restoring after a failed account deletion failed", e)
+                    AppLog.w(ACCOUNT_DELETION_LOG_TAG, "Restoring after a failed account deletion failed", e)
                 } finally {
                     _accountDeletionInProgress.value = false
                 }
@@ -90,18 +78,20 @@ internal class AccountDeletionController(
             deleted
         }.await()
     }
-
-    private inner class UiResetSnapshot(
-        val restoreMonitoredSymptoms: () -> Unit,
-        val selection: PersonSelectionState.Snapshot,
-        val restoreSharedRange: () -> Unit,
-        val context: SelectedAppContext
-    ) {
-        fun restore() {
-            restoreMonitoredSymptoms()
-            this@AccountDeletionController.selection.restore(selection)
-            restoreSharedRange()
-            contextRepo.updateContext(context)
-        }
-    }
 }
+
+internal fun restored(now: SelectedAppContext, reset: SelectedAppContext, before: SelectedAppContext): SelectedAppContext {
+    fun <T> pick(field: (SelectedAppContext) -> T): T = if (field(now) == field(reset)) field(before) else field(now)
+    return SelectedAppContext(
+        activePerson = pick { it.activePerson },
+        station = pick { it.station },
+        dateRange = pick { it.dateRange },
+        dateRangePreset = pick { it.dateRangePreset },
+        useCustomRange = pick { it.useCustomRange },
+        monitoredSymptomIds = pick { it.monitoredSymptomIds },
+        forecastDateRange = pick { it.forecastDateRange },
+        lastMeasuredDate = pick { it.lastMeasuredDate },
+    )
+}
+
+private const val ACCOUNT_DELETION_LOG_TAG = "AccountDeletion"

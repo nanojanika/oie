@@ -1,13 +1,13 @@
 package ee.nano.sync
 
-import ee.nano.domain.model.DependentPerson
-import ee.nano.domain.model.LinkedChild
+import ee.nano.domain.enum.DateRangePreset
+import ee.nano.domain.enum.OieStation
+import ee.nano.domain.model.DateRange
 import ee.nano.domain.model.PersonTarget
 import ee.nano.domain.model.SelectedAppContext
 import ee.nano.domain.model.UserProfile
 import ee.nano.domain.repository.ISelectedContextRepository
 import ee.nano.domain.sync.AccountCommands
-import ee.nano.testsupport.FakePersonCacheRepository
 import ee.nano.testsupport.FakeSyncRoles
 import ee.nano.testsupport.FakeUserProfileRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -32,45 +32,43 @@ class AccountDeletionControllerTest {
         override fun updateContext(context: SelectedAppContext) { flow.value = context }
     }
     private val profile = FakeUserProfileRepository()
-    private val sync = FakeSyncRoles().apply {
-        linkedChildren.value = listOf(LinkedChild("child", "Mia", "🐱", 0))
-        dependents.value = listOf(DependentPerson("dep", "Isa", "👴", 0))
-    }
-    private val selection = PersonSelectionState(context, FakePersonCacheRepository(profile), sync, sync, sync)
+    private val sync = FakeSyncRoles()
     private val hasOwnRemoteData = MutableStateFlow(false)
     private val ownDataState = MutableStateFlow(OwnDataState.READY)
 
-    private val events = mutableListOf<String>()
-    private fun filtersCleared() = selection.selectedChildUids.value.isEmpty() && selection.showOwnData.value
-
-    private val monitoredSymptoms = ResettableState(
-        snapshot = { events += "snapshot monitored"; { events += "restore monitored (filters restored: ${!filtersCleared()})" } },
-        reset = { events += "reset monitored (filters cleared: ${filtersCleared()})" }
-    )
-    private val sharedRange = ResettableState(
-        snapshot = { events += "snapshot range"; { events += "restore range (filters restored: ${!filtersCleared()})" } },
-        reset = { events += "reset range (filters cleared: ${filtersCleared()})" }
+    private val chosen = SelectedAppContext(
+        activePerson = PersonTarget.LinkedChild("child"),
+        station = OieStation.JOHVI,
+        dateRange = DateRange("2026-08-01", "2026-08-20"),
+        dateRangePreset = DateRangePreset.DAYS_7,
+        useCustomRange = true,
+        monitoredSymptomIds = setOf(5L),
     )
 
     private fun TestScope.controller(commands: AccountCommands = sync) = AccountDeletionController(
-        backgroundScope, commands, profile, sync, { hasOwnRemoteData.value }, { ownDataState.value }, context, selection,
-        monitoredSymptoms = monitoredSymptoms,
-        sharedRange = sharedRange,
+        backgroundScope, commands, profile, sync, { hasOwnRemoteData.value }, { ownDataState.value }, context,
         forecastHorizonDays = 4
     )
 
+    private fun assertReset() {
+        val reset = context.flow.value
+        assertEquals(PersonTarget.Self, reset.activePerson)
+        assertEquals(DateRange(), reset.dateRange)
+        assertEquals(DateRangePreset.DAYS_30, reset.dateRangePreset)
+        assertFalse(reset.useCustomRange)
+        assertEquals(emptySet<Long>(), reset.monitoredSymptomIds)
+    }
+
     @Test
     fun `before the own data has loaded the deletion is refused and nothing is reset or deleted`() = runTest {
-        selection.setActivePerson(PersonTarget.LinkedChild("child"))
+        context.flow.value = chosen
         ownDataState.value = OwnDataState.LOADING
-        val before = context.flow.value
         val deletion = controller()
 
         assertFalse(deletion.deleteAccount())
 
         assertTrue(sync.calls.none { it.name == "deleteAccount" })
-        assertTrue(events.isEmpty())
-        assertEquals(before, context.flow.value)
+        assertEquals(chosen, context.flow.value)
         assertFalse(deletion.accountDeletionInProgress.value)
 
         ownDataState.value = OwnDataState.FAILED
@@ -92,45 +90,46 @@ class AccountDeletionControllerTest {
     }
 
     @Test
-    fun `a failed deletion resets in the original order and restores in the same order`() = runTest {
-        selection.setActivePerson(PersonTarget.LinkedChild("child"))
-        sync.deleteAccountResult = false
-        val before = context.flow.value
-        val deletion = controller()
+    fun `a failed deletion resets the whole context while it runs and puts it back exactly`() = runTest {
+        context.flow.value = chosen
+        val release = CompletableDeferred<Boolean>()
+        val slow = object : AccountCommands by sync {
+            override suspend fun deleteAccount(): Boolean = release.await()
+        }
+        val deletion = controller(slow)
 
-        assertFalse(deletion.deleteAccount())
+        val result = async { deletion.deleteAccount() }
+        runCurrent()
+        assertReset()
+        assertTrue(deletion.accountDeletionInProgress.value)
 
-        assertEquals(
-            listOf(
-                "snapshot monitored", "snapshot range",
-                "reset monitored (filters cleared: false)", "reset range (filters cleared: true)",
-                "restore monitored (filters restored: false)", "restore range (filters restored: true)",
-            ),
-            events
-        )
-        assertEquals(setOf("child"), selection.selectedChildUids.value)
-        assertEquals(emptySet<String>(), selection.selectedDependentIds.value)
-        assertFalse(selection.showOwnData.value)
-        assertEquals(before, context.flow.value)
+        release.complete(false)
+        assertFalse(result.await())
+        assertEquals(chosen, context.flow.value)
         assertFalse("the flag is released after a failure", deletion.accountDeletionInProgress.value)
     }
 
     @Test
-    fun `a dependent's filters are restored too`() = runTest {
-        selection.setActivePerson(PersonTarget.ManagedDependent("dep"))
-        sync.deleteAccountResult = false
+    fun `a failed deletion keeps a field another writer changed while it ran`() = runTest {
+        context.flow.value = chosen
+        val release = CompletableDeferred<Boolean>()
+        val slow = object : AccountCommands by sync {
+            override suspend fun deleteAccount(): Boolean = release.await()
+        }
+        val deletion = controller(slow)
 
-        assertFalse(controller().deleteAccount())
+        val result = async { deletion.deleteAccount() }
+        runCurrent()
+        context.flow.value = context.flow.value.copy(lastMeasuredDate = "2026-10-07", activePerson = PersonTarget.ManagedDependent("dep"))
+        release.complete(false)
 
-        assertEquals(setOf("dep"), selection.selectedDependentIds.value)
-        assertEquals(emptySet<String>(), selection.selectedChildUids.value)
-        assertFalse(selection.showOwnData.value)
+        assertFalse(result.await())
+        assertEquals(chosen.copy(lastMeasuredDate = "2026-10-07", activePerson = PersonTarget.ManagedDependent("dep")), context.flow.value)
     }
 
     @Test
-    fun `a remote delete that throws restores the ui and releases the flag`() = runTest {
-        selection.setActivePerson(PersonTarget.LinkedChild("child"))
-        val before = context.flow.value
+    fun `a remote delete that throws restores the context and releases the flag`() = runTest {
+        context.flow.value = chosen
         val throwing = object : AccountCommands by sync {
             override suspend fun deleteAccount(): Boolean = throw IllegalStateException("network")
         }
@@ -138,8 +137,7 @@ class AccountDeletionControllerTest {
 
         assertFalse(deletion.deleteAccount())
 
-        assertEquals(setOf("child"), selection.selectedChildUids.value)
-        assertEquals(before, context.flow.value)
+        assertEquals(chosen, context.flow.value)
         assertFalse(deletion.accountDeletionInProgress.value)
     }
 
@@ -154,10 +152,10 @@ class AccountDeletionControllerTest {
         val first = async { deletion.deleteAccount() }
         runCurrent()
         assertTrue(deletion.accountDeletionInProgress.value)
-        val eventsDuringFirst = events.toList()
+        context.flow.value = chosen
 
         assertFalse(deletion.deleteAccount())
-        assertEquals("the refused call snapshots and resets nothing", eventsDuringFirst, events)
+        assertEquals("the refused call resets nothing", chosen, context.flow.value)
 
         release.complete(true)
         assertTrue(first.await())
@@ -165,15 +163,13 @@ class AccountDeletionControllerTest {
     }
 
     @Test
-    fun `a successful deletion leaves the reset ui and releases the flag`() = runTest {
-        selection.setActivePerson(PersonTarget.LinkedChild("child"))
+    fun `a successful deletion leaves the reset context and releases the flag`() = runTest {
+        context.flow.value = chosen
         val deletion = controller()
 
         assertTrue(deletion.deleteAccount())
 
-        assertEquals(listOf("snapshot monitored", "snapshot range", "reset monitored (filters cleared: false)", "reset range (filters cleared: true)"), events)
-        assertEquals(PersonTarget.Self, context.flow.value.activePerson)
-        assertEquals(emptySet<String>(), selection.selectedChildUids.value)
+        assertReset()
         assertFalse(deletion.accountDeletionInProgress.value)
     }
 
@@ -183,9 +179,11 @@ class AccountDeletionControllerTest {
         sync.hasLinkedParents.value = true
         hasOwnRemoteData.value = true
 
+        context.flow.value = chosen
+
         assertFalse(controller().deleteAccount())
 
-        assertTrue(events.isEmpty())
+        assertEquals(chosen, context.flow.value)
         assertFalse(FakeSyncRoles.Call("deleteAccount") in sync.calls)
     }
 }

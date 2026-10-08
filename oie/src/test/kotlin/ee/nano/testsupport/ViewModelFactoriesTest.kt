@@ -12,6 +12,7 @@ class ViewModelFactoriesTest {
     private val guarded = listOf(
         "CorrelationViewModel", "OieForecastViewModel", "EffectivenessTimelineViewModel", "CalendarViewModel",
         "OieViewModel", "AnalysisDataViewModel", "SyncViewModel", "SyncService", "AppViewModel", "SettingsViewModel",
+        "ProfileEditorViewModel",
     )
 
     private val unguarded = mapOf(
